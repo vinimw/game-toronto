@@ -359,6 +359,8 @@ async function main(){
     await writeFile(join(bundle,'north-entrance-comparison.html'),entranceComparisonHtml(matchedEntrance,entranceWalk));
     const streaming=await evaluateWorldStreaming(browser,started.target,bundle,safeMessage);
     checks.worldStreaming={status:streaming.status,report:'world-streaming.json'};
+    for(const scenario of streaming.cases)if(scenario.streaming?.video?.status==='failed')
+      issues.push({type:'streaming-video-fidelity',severity:'evidence-warning',message:scenario.streaming.video.error,mobile:scenario.mobile});
     if(streaming.status!=='passed')issues.push({type:'world-streaming-failed',message:'Consulte world-streaming.json.'});
     for(const failure of streaming.network.expectedNetworkFailures??[])
       issues.push({type:'streaming-network-simulation',...failure,expected:true});
