@@ -197,3 +197,8 @@ points.push(
   terrainView('94-milestone-west-road','West Road · entrada no corredor',[-164,530],174188399,[4,2.8,-5],[-2,1.3,14]),
   terrainView('90-milestone-cafe-access','Grenadier Café · aproximação à soleira exterior',[-74.5,779],125699284,[2,1.8,3],[.55,1,-3.15]),
 );
+
+points.push(
+  terrainView('89-release-zoo','High Park Zoo · exterior em Deer Pen Road',[24.59,840.54],14344718,[4,2.4,-6],[-4,1.3,1]),
+  terrainView('90-release-playground','Jamie Bell Adventure Playground · exterior',[613.05,1007.07],14344877,[-2,3,5],[25,2,-25]),
+);

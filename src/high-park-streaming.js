@@ -1,3 +1,4 @@
+import {southernLandmarks,buildSouthernLandmark} from './high-park-south.js';
 import {corridors,corridorModelKeys,loadCorridor} from './park-corridor-trees.js';
 import {buildGrenadierStop,cafeApronMaps,stopBounds} from './grenadier-stop.js';
 import {buildNorthernSports} from './park-sports.js';
@@ -308,12 +309,22 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     },
   });
   if(world.dataset==='high-park-expanded')for(const corridor of corridors)manifests.push({
-    id:'high-park:'+corridor.id,bounds:corridor.bounds,loadRadius:92,keepRadius:167,lane:'corridor',
+    id:'high-park:'+corridor.id,bounds:corridor.bounds,loadRadius:corridor.beds?104:92,keepRadius:167,lane:'corridor',
     lods:['high','balanced'],hasDetail:()=>quality!=='low',assets:{source:'Shared authored maple and oak GLBs',shared:corridorModelKeys},
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const art=await loadCorridor(world,corridor,quality,signal);
       return {mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),dispose:art.dispose};
+    },
+  });
+  if(world.dataset==='high-park-expanded')for(const site of southernLandmarks)manifests.push({
+    id:'high-park:south-landmark:'+site.osmId,bounds:site.bounds,loadRadius:95,keepRadius:174,lane:'south-landmark',
+    lods:['basic'],assets:{source:'OSM outline and municipal reference; illustrative model',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const group=buildSouthernLandmark(world,site);
+      return {mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
+        dispose(){group.removeFromParent();disposeScene(group);}};
     },
   });
   const stream=new WorldStreaming(manifests);
@@ -359,7 +370,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       await stream.prime(sector=>{
         if(sector.id===mapleSector)return maple;
         if(sector.id===pondDetailId)return pond;
-        if(sector.id==='high-park:grenadier-stop'||sector.id==='high-park:northern-sports'){
+        if(sector.lane==='south-landmark'||sector.id==='high-park:grenadier-stop'||sector.id==='high-park:northern-sports'){
           if(!focus)return false;
           const [x,z]=focus,[a,b,c,d]=sector.bounds;
           return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d))<105;

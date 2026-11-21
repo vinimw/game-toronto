@@ -19,15 +19,15 @@ export async function evaluateConnectedExploration(browser,target,bundle){
       await enterHighPark(page,context,mobile);
       const plan=await page.evaluate(id=>window.planExplorationReview(id),id);
       if(plan.status!=='planned'){results.push({id,mobile,status:'unavailable',plan});continue;}
-      await page.evaluate(({segments})=>{
+      await page.evaluate(({segments,longRoute})=>{
         const [x,z]=segments[0].from,[u,v]=segments[0].to;
         window.stageCameraReview([x,z],Math.atan2(x-u,z-v));
         const slider=document.querySelector('#speed-slider');
-        slider.value='3.5';slider.dispatchEvent(new Event('input',{bubbles:true}));
+        slider.value=longRoute?'5':'3.5';slider.dispatchEvent(new Event('input',{bubbles:true}));
         const label=document.createElement('div');label.id='connection-video-overlay';
         label.style='position:fixed;top:16%;left:8px;background:#17291edc;color:white;padding:7px;font:12px monospace;z-index:90;pointer-events:none';
         document.body.append(label);
-      },plan);
+      },{...plan,longRoute:id==='high-park-north-south'});
       if(!mobile)recording=await startViewportVideo(page,viewport,12,{touchControls:false});
       await page.keyboard.down('w');
       let run;
@@ -63,7 +63,7 @@ export async function evaluateConnectedExploration(browser,target,bundle){
               overlay.textContent=id+' · '+meters.toFixed(0)+' m · '+snapshot.sectors.filter(s=>s.state==='active').length+' setores';
               lastSample=now;
             }
-            if(now-start>120000||now-lastProgress>4000){finish('blocked',now,p);return;}
+            if(now-start>(id==='high-park-north-south'?225000:120000)||now-lastProgress>4000){finish('blocked',now,p);return;}
             requestAnimationFrame(step);
           }
           requestAnimationFrame(step);

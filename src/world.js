@@ -1,3 +1,4 @@
+import {southernBlocks} from './high-park-south.js';
 import {buildingPlacement,addBuildingFoundation} from './building-grounding.js';
 import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
@@ -44,10 +45,9 @@ export function buildWorld(scene,world,portals=[],evidence){
   const {terrain}=world;
   const texture=terrainTexture(real);
   const hill=terrain&&world.cherryEnabled!==false;
-  let hillSky,originalAtmosphere,atHill=false;
-  if(hill){
-    originalAtmosphere={background:scene.background,near:scene.fog.near,far:scene.fog.far};
-    scene.userData.disposeHillSky=()=>{if(hillSky!==scene.background)hillSky?.dispose();};
+  if(terrain){
+    scene.background=cherrySky();
+    scene.fog=new THREE.Fog(0xd3dfe2,138,680);
   }
   if(!terrain){
     const groundGeometry=new THREE.PlaneGeometry(8000,8000);
@@ -159,7 +159,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   });
   buildingBatches?.attach();
   if(world.entranceEnabled)furniture.push(...entranceGateBlocks(world));
-  if(terrain)furniture.push(...tennisBlocks(world),...trainFootprints(world));
+  if(terrain)furniture.push(...tennisBlocks(world),...trainFootprints(world),...southernBlocks(world));
   cameraObstacles.push(...furniture);
   const collisionFeatures=furniture.length?[...world.features,...furniture]:world.features;
   const canWalk=createWalkTest(collisionFeatures,world.bbox||[-1000,-1000,1000,1000]);
@@ -175,17 +175,6 @@ export function buildWorld(scene,world,portals=[],evidence){
   };
   const setDetailFocus=real?(x,z)=>{
     detailFocus=[x,z];
-    if(hill){
-      const near=Number.isFinite(x)&&z>(atHill?145:185);
-      if(near!==atHill){
-        atHill=near;
-        if(near)hillSky??=cherrySky();
-        scene.background=near?hillSky:originalAtmosphere.background;
-        scene.fog.color.set(near?0xc9d6d9:style.sky);
-        scene.fog.near=near?125:originalAtmosphere.near;
-        scene.fog.far=near?620:originalAtmosphere.far;
-      }
-    }
     vegetation.setDetailFocus?.(x,z);
     entrance?.setDetailFocus(x,z);
     for(const {model} of landmarks)model.setFocus?.(x,z);
