@@ -1,0 +1,9 @@
+# High Park V2 · backlog
+
+- Validar desempenho e streaming em Safari iOS e Chrome Android físicos antes de expandir a cobertura artística.
+- Revisar ativações em campo de visão com vídeo e telemetria por setor.
+- Revisar os 14 casos arquitetônicos de fundação extrema e acessos internos com fontes ou levantamento.
+- Completar recintos externos do Zoo, equipamentos do playground e estruturas esportivas conforme dados verificados.
+- Ampliar materiais, vegetação e microdetalhes em um passe global alinhado a Toronto.
+- Validar itinerário digital do Trackless Train antes de modelar circulação.
+- Considerar interiores, NPCs, animais interativos, clima e ciclo dia/noite em etapas futuras.
