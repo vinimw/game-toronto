@@ -162,7 +162,9 @@ export function addPathBatches(scene,paths,style,pathWidth,texture,onGeometry,re
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.computeVertexNormals();worldUVs(geometry,false,real);
-    const base=new THREE.MeshLambertMaterial({color,map:texture,side:THREE.DoubleSide});
+    const surfaceKind=typeof key==='object'?realPathAppearance(key).surface:'trail';
+    const roughness=surfaceKind==='paved'?.86:surfaceKind==='road'?.82:surfaceKind==='rail'?.72:.95;
+    const base=new THREE.MeshStandardMaterial({color,map:texture,roughness,metalness:0,side:THREE.DoubleSide});
     if(terrain)parkSurfaceFinish(base,'path',true);
     const mesh=new THREE.Mesh(geometry,typeof key==='object'?materialFor(key,base):base);
     if(mesh.material!==base)base.dispose();

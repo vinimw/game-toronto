@@ -21,6 +21,7 @@ import {highParkStreaming} from './high-park-streaming.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
 import {parkEnvironment} from './park-environment.js';
+import {createForestPlacements} from './park-forest.js';
 const material=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
 function flat(points,height,color){
   const s=new THREE.Shape(); points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
@@ -32,7 +33,7 @@ function makeBuilding(f,index){
   if(points.length<3)return null;
   const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
   const h=buildingHeight(f.tags);
-  const color=f.osmId===cafeWay?new THREE.Color(0x789292):new THREE.Color().setHSL(.07+rand()*.08,.13+rand()*.13,.65+rand()*.13);
+  const color=f.osmId===cafeWay?new THREE.Color(0x90634f):new THREE.Color().setHSL(.07+rand()*.08,.13+rand()*.13,.65+rand()*.13);
   const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:1,steps:1}),new THREE.MeshLambertMaterial({color}));
   mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;mesh.castShadow=false;
   const roof=flat(points,h+.04,rand()>.5?0x958575:0x8b8580); const group=new THREE.Group();group.add(mesh,roof);return group;
@@ -47,7 +48,8 @@ export function buildWorld(scene,world,portals=[],evidence){
   const hill=terrain&&world.cherryEnabled!==false;
   if(terrain){
     scene.background=cherrySky();
-    scene.fog=new THREE.Fog(0xd3dfe2,138,680);
+    // Keep distant woodland legible on the long north–south sightlines.
+    scene.fog=new THREE.Fog(0xc3d1d0,275,1120);
   }
   if(!terrain){
     const groundGeometry=new THREE.PlaneGeometry(8000,8000);
@@ -69,6 +71,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     evidence?.polygon(feature,mesh);
   }
   let entrance=null,quality='high',detailFocus=[];
+  const forestTrees=terrain&&world.dataset==='high-park-expanded'?createForestPlacements(world):[];
   if(hill){
     let grass;
     for(const mesh of scene.children.filter(object=>object.name==='terrain-chunk')){
@@ -119,6 +122,8 @@ export function buildWorld(scene,world,portals=[],evidence){
   },{
     getSeasonalTreePlacements:()=>vegetation?.seasonalTreePlacements??[],
     setSeasonalFallbackVisible:visible=>vegetation?.setSeasonalFallbackVisible?.(visible),
+    forestTrees,
+    setForestFallbackVisible:(ids,visible)=>vegetation?.setForestFallbackVisible?.(ids,visible),
     onSakuraArt:(art,active)=>{
       if(active){activeSakuraArts.add(art);art.setOccluders(cameraOccluders);}
       else activeSakuraArts.delete(art);
@@ -166,7 +171,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   for(const {model} of landmarks)model.decorate?.({canWalk,paths});
   if(furniture.length&&!real)clearings.push([60,114.5,10]);
   vegetation=world.vegetation===false?{trees:0,cameraVolumes:[],setQuality(){}}:
-    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment);
+    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment,forestTrees);
   const {trees,cameraVolumes,vegetationMetrics}=vegetation;
   const setCameraOccluders=ids=>{
     cameraOccluders=new Set(ids);

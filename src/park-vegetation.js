@@ -6,6 +6,7 @@ import {realParkStyle,realParkDetailRadius,pathWidth,realPathAppearance,qualityP
 
 import {grovePosition,parkEnvironment} from './park-environment.js';
 import {sakuraWoodGeometry,sakuraCrownGeometry} from './sakura-geometry.js';
+import {createCameraVolumeIndex} from './camera-volume-index.js';
 
 // One entry per existing species, retaining its seeded placement.
 const springFoliage=[0x86a960,0x5b7b58,0xb2b969,0x668356,0xaab477,0x769b5c];
@@ -106,7 +107,7 @@ function forkedTrunk(){
   return result;
 }
 
-export function plantPark(scene,world,portals,blocked,clearings=[],environment=parkEnvironment(world)){
+export function plantPark(scene,world,portals,blocked,clearings=[],environment=parkEnvironment(world),forestTrees=[]){
   const real=world.mode==='osm',{style,grove:sakuraGrove}=environment;
   const rand=seeded(99471), segments=pathSegments(world.features,real);
   const footpaths=segments.filter(segment=>segment.edge<=1.65);
@@ -202,6 +203,24 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
     cameraVolumes.push({id:treeId,kind:'tree',center:[x,crownY,z],radii:[width,depth,width]});
     cameraVolumes.push({id:treeId,kind:'tree',center:[x,crownY/2,z],radii:[.32*trunkWidth,crownY*.58,.32*trunkWidth]});
     return true;
+  }
+  // The forest GLB sectors use these same stable positions. Keep a lightweight
+  // instanced canopy visible until its detailed sector is ready, and suppress
+  // nearby generic placements so the fallback never doubles the grove.
+  const forestFallbacks=new Map();
+  for(const item of forestTrees){
+    const point=[item.x,item.z],tree=style.trees[item.variant%style.trees.length];
+    const scale=item.scale,width=tree.width*scale,height=tree.height*scale,depth=tree.depth*scale;
+    if(!clear(point,width*1.2))continue;
+    const [x,z]=point,treeId=item.id,crownY=height-depth*.65;
+    forestFallbacks.set(treeId,[]);trees.push(point);
+    add('trunk',x,crownY*.5,z,scale*(.77+width*.18),crownY,scale*(.77+width*.18),0x826249,treeId,item.yaw);
+    add(tree.shape,x,crownY,z,width,depth,width*.9,tree.leaf,treeId,item.yaw);
+    if(tree.shape==='spread'||tree.shape==='round'){
+      add(tree.shape,x+width*.52,crownY-depth*.29,z+width*.16,width*.72,depth*.71,width*.72,tree.leaf,treeId,item.yaw);
+      cameraVolumes.push({id:treeId,kind:'tree',center:[x+width*.52,crownY-depth*.29,z+width*.16],radii:[width*.74,depth*.75,width*.74]});
+    }
+    cameraVolumes.push({id:treeId,kind:'tree',center:[x,crownY,z],radii:[width,depth,width]});
   }
   if(real){
     // Round-robin quotas keep distant woods from consuming the verge budget.
@@ -302,7 +321,7 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
   const treeInstances=new Map();
   // Keep the instance transform invertible for the lighting shader.
   const invisibleMatrix=new THREE.Matrix4().makeScale(.0001,.0001,.0001).setPosition(0,-10,0);
-  let hiddenTrees=new Set(),seasonalFallbackVisible=true;
+  let hiddenTrees=new Set(),forestCovered=new Set(),seasonalFallbackVisible=true;
   function setCameraOccluders(ids){
     const previous=hiddenTrees;
     hiddenTrees=new Set(ids);
@@ -310,11 +329,17 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
     for(const id of hiddenTrees)if(!previous.has(id))updateTree(id);
   }
   function updateTree(id){
-    const visible=!hiddenTrees.has(id)&&(!seasonalTreeIds.has(id)||seasonalFallbackVisible);
+    const visible=!hiddenTrees.has(id)&&!forestCovered.has(id)&&(!seasonalTreeIds.has(id)||seasonalFallbackVisible);
     for(const {batch,index,matrix} of treeInstances.get(id)??[]){
       batch.setMatrixAt(index,visible?matrix:invisibleMatrix);
       batch.instanceMatrix.addUpdateRange(index*16,16);
       batch.instanceMatrix.needsUpdate=true;
+    }
+  }
+  function setForestFallbackVisible(ids,visible){
+    for(const id of ids){
+      if(visible)forestCovered.delete(id);else forestCovered.add(id);
+      updateTree(id);
     }
   }
   function setSeasonalFallbackVisible(visible){
@@ -344,8 +369,12 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
   for(const item of new Set(Object.values(geometry))){
     if(![...groups.keys()].some(shape=>geometry[shape]===item))item.dispose();
   }
+  // Camera obstruction only needs trees close to the current camera/player ray.
+  // Keep the public array stable because park-camera iterates it every frame.
+  const updateCameraVolumes=createCameraVolumeIndex(cameraVolumes);
   let profile='high',focusX=null,focusZ=null,dirty=true;
   function updateDetails(x=null,z=null){
+    updateCameraVolumes(x,z);
     if(!dirty&&x===focusX&&z===focusZ)return;
     if(!dirty&&x!==null&&focusX!==null&&Math.hypot(x-focusX,z-focusZ)<5)return;
     dirty=false;focusX=x;focusZ=z;
@@ -376,12 +405,12 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
     const detailsEnabled=Object.fromEntries(detailBatches.map(({batch})=>[batch.name.slice(5),batch.count]));
     return {procedural:true,environment:environment.id,
       seasonal:sakuraGrove?{id:sakuraGrove.id,position:center,treePositions:blossomPositions,petals:count('petal')}:null,
-      placed:{trees:trees.length,shrubInstances:count('shrub'),grass:count('grass'),flowers:count('flower')},
+      placed:{trees:trees.length,forestFallbackTrees:forestFallbacks.size,shrubInstances:count('shrub'),grass:count('grass'),flowers:count('flower')},
       detailInstancesEnabled:detailsEnabled,grid:{bounds,order:'Norte a sul nas linhas, oeste a leste nas colunas.',
         treeCounts:grid('trunk','sakuraWood'),shrubInstanceCounts:grid('shrub')}};
   }
   if(world.terrain)for(const {center} of cameraVolumes)center[1]+=world.terrain.at(center[0],center[2]);
-  return {trees:trees.length,cameraVolumes,setCameraOccluders,seasonalTreePlacements,
+  return {trees:trees.length,cameraVolumes,setCameraOccluders,setForestFallbackVisible,seasonalTreePlacements,
     setSeasonalFallbackVisible,vegetationMetrics:real?vegetationMetrics:undefined,
     setDetailFocus:real?updateDetails:undefined,setQuality(next){
     profile=Object.hasOwn(qualityProfiles,next)?next:'balanced';

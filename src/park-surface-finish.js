@@ -40,6 +40,11 @@ export function parkSurfaceFinish(material,kind,expanded=false){
       `:''}
       ${kind==='ground'?'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,.86,.72),smoothstep(.66,.91,broad)*.53);':''}
     `);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      float soilRoughness=parkNoise(parkSurfacePosition.xz*2.7)*.14;
+      roughnessFactor=clamp(roughnessFactor+soilRoughness-.07,.62,1.);
+    `);
   };
   return material;
 }

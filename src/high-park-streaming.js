@@ -17,9 +17,8 @@ import {parkEnvironment,grovePosition} from './park-environment.js';
 import {buildPondShore,pondBounds,pondDetailId,pondId} from './grenadier-pond.js';
 import {buildMapleGarden,mapleWay,mapleSector,mapleBounds} from './maple-garden.js';
 import {WorldStreaming} from './world-streaming.js';
+import {forestSectors,buildForestSector} from './park-forest.js';
 
-const pilot=[-225,-201,225,170];
-const intersects=([ax,az,bx,bz],[cx,cz,dx,dz])=>ax<dx&&bx>cx&&az<dz&&bz>cz;
 const includes=([x,z],[a,b,c,d])=>x>=a&&z>=b&&x<c&&z<d;
 
 function estimatedGeometry(root){
@@ -46,8 +45,14 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     getSeasonalTreePlacements=()=>[],
     setSeasonalFallbackVisible=()=>{},
     onSakuraArt=()=>{},
+    forestTrees=[],
+    setForestFallbackVisible=()=>{},
   }=options;
-  const sectors=terrainSectors(world.terrain).filter(sector=>intersects(sector.bounds,pilot));
+  // Stream all generic building batches across the imported park. The old
+  // north pilot filter left southern buildings mounted as static world geometry.
+  const sectors=terrainSectors(world.terrain);
+  const forest=world.dataset==='high-park-expanded'?forestSectors(forestTrees):[];
+  let quality='high';
   const buildings=new Map(sectors.map(sector=>[sector.id,[]]));
   const manifests=sectors.map(sector=>({
     id:sector.id,bounds:sector.bounds,loadRadius:140,keepRadius:228,lane:'geometry',lods:['context'],
@@ -76,6 +81,20 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       }catch(error){batch.dispose();disposeScene(group);throw error;}
     },
   }));
+  for(const sector of forest)manifests.push({
+    id:sector.id,bounds:sector.bounds,loadRadius:154,keepRadius:236,lane:'forest',bias:-18,
+    lods:['high','balanced'],hasDetail:()=>quality!=='low',continuousPresentation:true,
+    assets:{source:'GLBs autorais distribuídos sobre polígonos OSM natural=wood/landuse=forest',
+      get shared(){return [...new Set(sector.trees.map(tree=>tree.variant))]
+        .map(index=>['maple-43','maple-79','oak-31','oak-67'][index]+'-'+(quality==='high'?'high':'balanced')+'.glb');}},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const start=performance.now(),art=await buildForestSector(world,sector.trees,quality,signal);
+      return {mount(){scene.add(art.root);setForestFallbackVisible(art.treeIds,false);},
+        buildMs:performance.now()-start,estimatedGeometryBytes:estimatedGeometry(art.root),
+        dispose(){setForestFallbackVisible(art.treeIds,true);art.dispose();}};
+    },
+  });
   let assetStats=()=>null,entranceExclusiveAssetStats=()=>null,entranceArt=null,gateLease,fallback,gateBounds,renderer,disposed=false;
   if(world.entranceEnabled){
     manifests.push({
@@ -126,7 +145,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
   const seasonalLayers=new Map();
   const memoryAnchor=cherryEnabled?resolveMemoryPoints('high-park',world,
     createWalkTest(world.features,world.bbox),[cherryHill.memory])[0]?.position:null;
-  let cherryStats=()=>null,trees,quality='high';
+  let cherryStats=()=>null,trees;
   const cherryLod=()=>cherryLayers.has(quality)?quality:cherryLayers.has('low')?'low':null;
   let blend=0,lowCoverage=0,lastBlendTime;
   const updateCherryCoverage=(position,now)=>{
@@ -362,6 +381,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     setQuality(next){
       if(next===quality)return;
       quality=next;
+      for(const sector of stream.sectors)if(sector.lane==='forest')stream.evict(sector);
       for(const sector of stream.sectors)
         if(sector.lane==='corridor'||sector.id===mapleSector||((sector.id.startsWith(cherryHill.id+':')||sector.id.startsWith((seasonalGrove?.id??'')+':'))&&!sector.hasDetail()))stream.evict(sector);
       showCherryLod();showSeasonalLod();
@@ -380,6 +400,11 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
           const [x,z]=focus,[a,b,c,d]=sector.bounds;
           return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d))<65;
         }
+        if(sector.lane==='forest'){
+          if(!focus)return false;
+          const [x,z]=focus,[a,b,c,d]=sector.bounds;
+          return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d))<94;
+        }
         return !sector.id.startsWith('west-road-sakura:')&&cherry===sector.id.startsWith(cherryHill.id+':');
       });
       if(maple&&garden){garden.coverage.value=1;garden.root.visible=true;}
@@ -391,6 +416,11 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       const sectors=stream.stats();
       return {cherryHill:{futureMemoryPosition:memoryAnchor,lod:cherryLod(),detailCoverage:blend,lowCoverage,trees:trees?.length??0,assets:cherryStats(),
         estimatedTextureBytes:cherryLod()?estimatedTextures(cherryLayers.get(cherryLod()).root,{shadow:{}}):0},
+        forest:{plannedTrees:forestTrees.length,sectors:forest.length,activeSectors:sectors.filter(item=>item.id.startsWith('high-park:forest:')&&item.state==='active').length,
+          activeTrees:sectors.filter(item=>item.id.startsWith('high-park:forest:')&&item.state==='active')
+            .reduce((sum,item)=>sum+(forest.find(part=>part.id===item.id)?.trees.length??0),0),
+          lod:quality==='low'?'fallback':quality,distribution:{clusterCount:new Set(forestTrees.map(tree=>tree.cluster)).size,
+            maple:forestTrees.filter(tree=>tree.variant<2).length,oak:forestTrees.filter(tree=>tree.variant>=2).length}},
         mapleGarden:{...sectors.find(sector=>sector.id===mapleSector),lod:garden?.quality??null,instances:garden?.count??0,coverage:garden?.coverage.value??0},
         grenadierPond:{...sectors.find(sector=>sector.id===pondDetailId),
           shoreInstances:shore?.count??0,lod:shore?.quality??null,coverage:shore?.coverage.value??0,
