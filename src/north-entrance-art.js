@@ -21,8 +21,10 @@ const trees=[
   [null,-51,-111,'maple-43',1.19,3.4],
 ];
 const area=[-65,-168,33,-68];
+const surfaceArea=[-65,-168,33,-24];
 function weight(x,z){
-  return THREE.MathUtils.smoothstep(Math.min(x-area[0],z-area[1],area[2]-x,area[3]-z),0,11);
+  const lateral=THREE.MathUtils.smoothstep(Math.min(x-surfaceArea[0],surfaceArea[2]-x),0,11);
+  return lateral*THREE.MathUtils.smoothstep(z-surfaceArea[1],0,11)*(1-THREE.MathUtils.smoothstep(z,-92,-24));
 }
 
 export function entranceGateBlocks(world){
@@ -67,7 +69,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
   function overlay(geometry,key){
     geometry.computeBoundingBox();
     const {min,max}=geometry.boundingBox;
-    if(max.x<=area[0]||max.z<=area[1]||min.x>=area[2]||min.z>=area[3])return;
+    if(max.x<=surfaceArea[0]||max.z<=surfaceArea[1]||min.x>=surfaceArea[2]||min.z>=surfaceArea[3])return;
     const position=geometry.attributes.position,index=geometry.index;
     const count=index?.count??position.count,vertices=[],colors=[],uv=[];
     const height=key==='grass'?.001:.045;

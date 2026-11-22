@@ -1,3 +1,4 @@
+import {drapeSurface} from './terrain-surface-drape.js';
 import {parkSurfaceFinish} from './park-surface-finish.js';
 import * as THREE from 'three';
 import {seeded} from './geo.js';
@@ -158,9 +159,10 @@ export function addPathBatches(scene,paths,style,pathWidth,texture,onGeometry,re
   }
   for(const [key,vertices] of batches){
     const color=colors.get(key)??key;
-    drape(vertices);
+    const refined=terrain?drapeSurface(vertices,terrain):{positions:vertices};
     const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geometry.userData.sourceVertexMap=refined.sourceVertexMap;
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(refined.positions,3));
     geometry.computeVertexNormals();worldUVs(geometry,false,real);
     const surfaceKind=typeof key==='object'?realPathAppearance(key).surface:'trail';
     const roughness=surfaceKind==='paved'?.86:surfaceKind==='road'?.82:surfaceKind==='rail'?.72:.95;

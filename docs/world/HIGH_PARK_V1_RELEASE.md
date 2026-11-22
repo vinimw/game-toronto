@@ -35,3 +35,9 @@ O vídeo auxiliar mobile passou com os mesmos limites de quadro. O baseline havi
 Neste ensaio, a antecedência maior das células de paisagismo não reduziu os contadores dos percursos anteriores. Permaneceram três ativações em campo de visão no percurso norte desktop, quatro no corredor oeste desktop e duas no oeste mobile. Os setores detectados foram `north-corridor`, `arrival-planting`, `north-sports-grove-0`, `west-road-corridor`, `west-bank-planting`, `west-cherry-cafe-grove-0` e `cherry-trail-planting`. A rota norte–sul teve três ativações desktop e nenhuma no mobile emulado. O JSON preserva os eventos para inspeção e a avaliação perceptual em aparelho físico continua pendente.
 
 Arquivos principais em `artifacts/reviews/latest/`: `report.html`, `metadata.json`, `connected-exploration.json`, `world-streaming.json` e `high-park-north-south-connected.webm`. O pacote fica em `artifacts/reviews/game-love-review.zip`.
+
+## Final fix · navegação e acabamento
+
+A execução posterior ao baseline 89bf461 corrige o terreno que escondia a água no ponto X=-442/Z=473, preserva a colisão e acrescenta diagnóstico com ID OSM. Também trata fachadas genéricas prioritárias, a transição superficial da entrada, o assentamento do pavimento nas encostas e as conexões externas do Zoo e Jamie Bell. O inventário de árvores e a arquitetura de streaming permanecem intactos.
+
+Consulte [a auditoria e as limitações](../art/high-park-final-fix.md). `navigation-final-fix.json` registra os quatro testes de margem em teclado/touch, 1×/15×; a execução final deve ter commit correspondente e Git limpo. Resultados históricos acima não representam automaticamente esta execução: os resultados atuais estão no metadata do novo ZIP e no relatório agregado de avaliação. O fechamento artístico continua sujeito à inspeção das imagens, especialmente aos modelos ainda simplificados do sul e às construções de contexto.

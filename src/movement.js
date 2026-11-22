@@ -34,13 +34,28 @@ export function overlapsPolygon(point, polygon, radius) {
   return polygon.some((a, i) => nearSegment(point, a, polygon[(i + 1) % polygon.length]) <= radius);
 }
 
-export function createWalkTest(features, bbox) {
-  const obstacles = features.filter(f => ['water', 'building'].includes(f.kind)||f.tags?.leisure==='swimming_pool')
-    .map(feature=>({points:feature.points,bounds:cameraBoundsOf(feature)}));
-  return (x, z, radius = PLAYER_RADIUS) => Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(radius) && radius >= 0 &&
-    x > bbox[0] + radius && x < bbox[2] - radius && z > bbox[1] + radius && z < bbox[3] - radius &&
-    !obstacles.some(({points,bounds:[minX,minZ,maxX,maxZ]}) =>
-      x>=minX-radius&&x<=maxX+radius&&z>=minZ-radius&&z<=maxZ+radius&&overlapsPolygon([x,z],points,radius));
+export function createWalkTest(features, bbox, {onReject}={}) {
+  const obstacles=features.filter(f=>['water','building'].includes(f.kind)||f.tags?.leisure==='swimming_pool')
+    .map(feature=>({feature,bounds:cameraBoundsOf(feature)}));
+  function inspect(x,z,radius=PLAYER_RADIUS,current=null){
+    let reason=null,feature=null,distance=null;
+    if(![x,z,radius].every(Number.isFinite)||radius<0)reason='invalid-coordinate';
+    else if(x<=bbox[0]+radius||x>=bbox[2]-radius||z<=bbox[1]+radius||z>=bbox[3]-radius)reason='region-boundary';
+    else for(const {feature:f,bounds:[a,b,c,d]} of obstacles){
+      if(x<a-radius||x>c+radius||z<b-radius||z>d+radius)continue;
+      if(!overlapsPolygon([x,z],f.points,radius))continue;
+      feature=f;reason=f.kind;distance=Math.min(...f.points.map((p,i)=>nearSegment([x,z],p,f.points[(i+1)%f.points.length])));break;
+    }
+    return {allowed:reason===null,reason,osmId:feature?.osmId??feature?.id??null,distanceToEdge:distance,current,destination:[x,z],radius};
+  }
+  const walk=(x,z,radius=PLAYER_RADIUS,current=null)=>{
+    // Preserve the inexpensive boolean path unless diagnostics are requested.
+    if(!onReject)return Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(radius)&&radius>=0&&
+      x>bbox[0]+radius&&x<bbox[2]-radius&&z>bbox[1]+radius&&z<bbox[3]-radius&&
+      !obstacles.some(({feature:f,bounds:[a,b,c,d]})=>x>=a-radius&&x<=c+radius&&z>=b-radius&&z<=d+radius&&overlapsPolygon([x,z],f.points,radius));
+    const result=inspect(x,z,radius,current);if(!result.allowed)onReject(result);return result.allowed;
+  };
+  walk.inspect=inspect;return walk;
 }
 
 // Small steps prevent tunnelling; independent axes allow sliding along walls.
@@ -54,8 +69,8 @@ export function movePlayer(position, delta, canWalk, dt) {
   let [x, z] = position;
   const steps = Math.max(1, Math.ceil(distance / (PLAYER_RADIUS / 2)));
   for (let i = 0; i < steps; i++) {
-    if (canWalk(x + delta[0] / steps, z)) x += delta[0] / steps;
-    if (canWalk(x, z + delta[1] / steps)) z += delta[1] / steps;
+    if (canWalk(x + delta[0] / steps, z, PLAYER_RADIUS, [x,z])) x += delta[0] / steps;
+    if (canWalk(x, z + delta[1] / steps, PLAYER_RADIUS, [x,z])) z += delta[1] / steps;
   }
   const dx = x - position[0], dz = z - position[1];
   const executed = Math.hypot(dx, dz);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {pointInPolygon} from './geo.js';
 import {corridorClearance} from './park-corridor-understory.js';
 import geography from './high-park-south-osm.json' with {type:'json'};
@@ -31,6 +32,7 @@ export function southernBlocks(world){
 export function buildSouthernLandmark(world,site){
   const root=new THREE.Group();
   root.name='south-landmark:'+site.osmId;
+  root.userData={osmId:site.osmId,system:'southern-landmark',approximation:'OSM outline; equipment arrangement and exterior fence dimensions are illustrative'};
   const {sign,towers}=southernPlacements(world,site);
   const playground=site.osmId===203862363;
   const timber=new THREE.MeshStandardMaterial({color:0x805b3d,roughness:.88});
@@ -54,9 +56,19 @@ export function buildSouthernLandmark(world,site){
     for(const [i,tower] of layout.entries()){
       const {x,z,height,scale}=tower,floor=world.terrain.at(x,z),half=1.05*scale,deck=floor+height;
       for(const dx of [-half,half])for(const dz of [-half,half]){
-        box(x+dx,floor+height*.48,z+dz,.18,height*.98,.18);
+        const foot=world.terrain.at(x+dx,z+dz);
+        box(x+dx,(foot+deck)/2-.04,z+dz,.20,deck-foot+.08,.20);
       }
       box(x,deck,z,2.65*scale,.24,2.65*scale);
+      // Broad timber parapets and spaced battlements give the documented
+      // castle silhouette; precise equipment placement is not surveyed.
+      for(const side of [-1,1]){
+        box(x+side*half,deck+.43,z,.14,.70,2*half);
+        for(let tooth=-1;tooth<=1;tooth++){
+          box(x+side*half,deck+.92,z+tooth*half*.8,.20,.32,.35).material=accent;
+          box(x+tooth*half*.8,deck+.92,z+side*half,.35,.32,.20).material=accent;
+        }
+      }
       for(const level of [.40,.82]){
         for(const dx of [-half,half])box(x+dx,deck+level,z,.11,.09,2*half);
         for(const dz of [-half,half])box(x,deck+level,z+dz,2*half,.09,.11);
@@ -79,12 +91,14 @@ export function buildSouthernLandmark(world,site){
       deck.position.copy(start).add(end).multiplyScalar(.5);
       deck.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),axis.normalize());root.add(deck);
       for(const side of [-1,1]){
-        const offset=new THREE.Vector3(side*.48,0,0).applyQuaternion(deck.quaternion),points=[];
-        for(const t of [0,.28,.55,.8,1]){
-          const p=start.clone().lerp(end,t).add(offset);p.y+=.48;points.push(...p.toArray());
+        const offset=new THREE.Vector3(side*.48,0,0).applyQuaternion(deck.quaternion);
+        let previous=null;
+        for(const t of [0,.2,.4,.6,.8,1]){
+          const foot=start.clone().lerp(end,t).add(offset),top=foot.clone();top.y+=.85;
+          beam(foot.toArray(),top.toArray(),.045);
+          if(previous)beam(previous.toArray(),top.toArray(),.045,accent);
+          previous=top;
         }
-        const rail=new THREE.BufferGeometry();rail.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-        root.add(new THREE.Line(rail,new THREE.LineBasicMaterial({color:0x705c48})));
       }
     }
     if(layout.length){
@@ -102,13 +116,14 @@ export function buildSouthernLandmark(world,site){
     const ctx=canvas.getContext('2d');
     ctx.fillStyle='#204b46';ctx.fillRect(0,0,512,128);
     ctx.fillStyle='#efe1bf';ctx.textAlign='center';ctx.font='bold 31px sans-serif';
-    ctx.fillText(site.osmId===23661410?'HIGH PARK ANIMAL DISPLAY':'JAMIE BELL PLAYGROUND',256,58);
+    ctx.fillText(site.osmId===23661410?'HIGH PARK ZOO':'JAMIE BELL PLAYGROUND',256,58);
     ctx.font='23px sans-serif';ctx.fillText(site.osmId===23661410?'DEER PEN ROAD':'HIGH PARK · ADVENTURE PARK',256,94);
     const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
     const panel=new THREE.Mesh(new THREE.PlaneGeometry(1.62,.41),new THREE.MeshStandardMaterial({
       map,roughness:.86,side:THREE.DoubleSide,
     }));
-    panel.position.set(x,y+1.43,z);root.add(panel);
+    panel.position.set(x,y+1.43,z+.012);root.add(panel);
+    const reverse=panel.clone();reverse.position.z=z-.012;reverse.rotation.y=Math.PI;root.add(reverse);
     if(!playground){
       // Gate and short fence wings are based on documented north/south visitor
       // access, but their exact placement and dimensions are artistic estimates.
@@ -122,24 +137,55 @@ export function buildSouthernLandmark(world,site){
       }
       if(tangent){
         const [dx,dz]=tangent,sideX=-dz,sideZ=dx;
+        const clear=corridorClearance(world,site.bounds);
         for(const side of [-1,1]){
-          const pier=box(x+side*1.9*sideX,y+1.31,z+side*1.9*sideZ,.22,2.62,.22);
-          const cap=box(x+side*1.9*sideX,y+2.70,z+side*1.9*sideZ,.32,.16,.32);cap.material=accent;
-          for(const length of [2.7,3.35])for(let picket=0;picket<7;picket++){
-            const along=side*(2.2+picket*.20),offset=length;
-            box(x+sideX*along+dx*offset,y+.39,z+sideZ*along+dz*offset,.07,.66,.07).material=accent;
+          const px=x+side*1.9*sideX,pz=z+side*1.9*sideZ,foot=world.terrain.at(px,pz);
+          box(px,(foot+y+2.62)/2,pz,.24,y+2.62-foot,.24);
+          box(px,y+2.70,pz,.34,.16,.34).material=accent;
+          // Connected exterior wings follow HRDEM at every post. Do not draw
+          // a guessed enclosure across a mapped pedestrian corridor.
+          const route=Array.from({length:15},(_,i)=>{
+            const along=side*(1.9+Math.min(i,7)*.95),depth=Math.max(0,i-7)*1.3;
+            return [x+sideX*along+dx*depth,z+sideZ*along+dz*depth];
+          });
+          let previous=null;
+          for(const p of route){
+            if(!clear(p,.25)){previous=null;continue;}
+            const h=world.terrain.at(...p);
+            box(p[0],h+.72,p[1],.13,1.48,.13).material=accent;
+            if(previous){
+              for(const level of [.27,.72,1.19])beam([previous[0],previous[2]+level,previous[1]],[p[0],h+level,p[1]],.045,accent);
+              const length=Math.hypot(p[0]-previous[0],p[1]-previous[1]);
+              for(let t=.20;t<length;t+=.20){
+                const u=t/length,xx=previous[0]+(p[0]-previous[0])*u,zz=previous[1]+(p[1]-previous[1])*u;
+                const hh=world.terrain.at(xx,zz);
+                box(xx,hh+.70,zz,.025,1.25,.025).material=accent;
+              }
+            }
+            previous=[p[0],p[1],h];
           }
-          for(const height of [.34,.76,1.18]){
-            const rail=box(x+sideX*side*4.3+dx*3.35,y+height,z+sideZ*side*4.3+dz*3.35,.08,.08,2.1);
-            rail.rotation.y=Math.atan2(dx,dz);rail.material=timber;
-          }
-          pier.material=timber;
         }
         const lintel=box(x,y+2.48,z,4.2,.28,.34);lintel.rotation.y=Math.atan2(dx,dz);
         const canopy=new THREE.Mesh(new THREE.ConeGeometry(2.22,.38,4),roof);
         canopy.rotation.y=Math.PI/4;canopy.position.set(x,y+2.82,z);root.add(canopy);
       }
     }
+  }
+  // Keep the richer connections and fence to one draw per solid material.
+  root.updateMatrixWorld(true);
+  const batches=new Map();
+  for(const mesh of [...root.children]){
+    if(!mesh.isMesh||mesh.material.map)continue;
+    const geometry=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
+    geometry.applyMatrix4(mesh.matrixWorld);
+    geometry.deleteAttribute('uv');
+    const list=batches.get(mesh.material)??[];list.push(geometry);batches.set(mesh.material,list);
+    root.remove(mesh);mesh.geometry.dispose();
+  }
+  for(const [material,parts] of batches){
+    const mesh=new THREE.Mesh(mergeGeometries(parts),material);mesh.name=root.name+':exterior';
+    mesh.userData={...root.userData};mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+    for(const part of parts)part.dispose();
   }
   return root;
 }

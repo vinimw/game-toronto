@@ -38,6 +38,11 @@ export function parkSurfaceFinish(material,kind,expanded=false){
         diffuseColor.rgb*=mix(vec3(1.),aggregate+(wear*.14+grain*.34),mix(.25,1.,corridor));
       `}
       `:''}
+      ${kind==='path'?`
+        float aggregateGrain=parkNoise(p*22.);
+        float nearGrain=1.-smoothstep(.025,.16,length(fwidth(p)));
+        diffuseColor.rgb*=1.+(aggregateGrain-.5)*.17*nearGrain;
+      `:''}
       ${kind==='ground'?'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,.86,.72),smoothstep(.66,.91,broad)*.53);':''}
     `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`

@@ -1,3 +1,4 @@
+import {waterTerrainCut} from './water-terrain-cut.js';
 import {parkSurfaceFinish} from './park-surface-finish.js';
 import * as THREE from 'three';
 import {pointInPolygon} from './geo.js';
@@ -51,7 +52,7 @@ export function terrainSectors(terrain,step=terrainSectorStep){
   return sectors;
 }
 
-export function addTerrainChunks(scene,terrain,areas,style,texture){
+export function addTerrainChunks(scene,terrain,areas,style,texture,waters=[]){
   const material=parkSurfaceFinish(new THREE.MeshStandardMaterial({map:texture,vertexColors:true,roughness:.96,metalness:0}),'ground',true);
   const base=new THREE.Color(style.ground),grass=new THREE.Color(style.meadow);
   const wood=new THREE.Color(style.woodland),sport=new THREE.Color(0x8a9d69);
@@ -75,11 +76,23 @@ export function addTerrainChunks(scene,terrain,areas,style,texture){
         indices.push(a,c,a+1,a+1,c,c+1);
       }
     }
-    const geometry=new THREE.BufferGeometry();
+    let geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    geometry.setIndex(indices);geometry.computeVertexNormals();worldUVs(geometry,false,true);
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();geometry=waterTerrainCut(geometry,waters);
+    worldUVs(geometry,false,true);
     const mesh=new THREE.Mesh(geometry,material);mesh.name='terrain-chunk';scene.add(mesh);
+  }
+  for(const water of waters){
+    const positions=[],level=terrain.waterLevel(water.points),ring=densify([...water.points,water.points[0]],1);
+    for(let i=1;i<ring.length;i++){
+      const a=ring[i-1],b=ring[i],ay=terrain.at(...a),by=terrain.at(...b);
+      positions.push(a[0],ay,a[1],b[0],by,b[1],a[0],level,a[1],b[0],by,b[1],b[0],level,b[1],a[0],level,a[1]);
+    }
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
+    const bank=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x756c4f,roughness:1,side:THREE.DoubleSide}));
+    bank.name='osm-water-bank:'+water.osmId;bank.userData={osmId:water.osmId,system:'water-terrain-integration',approximation:'render-only vertical bank between HRDEM edge and estimated water level'};scene.add(bank);
   }
 }
 
