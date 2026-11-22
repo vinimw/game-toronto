@@ -81,7 +81,7 @@ function evidenceCaptures(metadata){
   });
   const byId=new Map();
   for(const capture of [...metadata.captures,...evidence]){
-    if(typeof capture.id!=='string'||!/^\d{2}-[a-z0-9-]+$/.test(capture.id)||byId.has(capture.id))
+    if(typeof capture.id!=='string'||!/^\d{2,3}-[a-z0-9-]+$/.test(capture.id)||byId.has(capture.id))
       throw new Error('Identificador de captura inválido ou duplicado: '+String(capture.id));
     byId.set(capture.id,capture);
   }

@@ -32,19 +32,69 @@ export function buildSouthernLandmark(world,site){
   const root=new THREE.Group();
   root.name='south-landmark:'+site.osmId;
   const {sign,towers}=southernPlacements(world,site);
-  const timber=new THREE.MeshStandardMaterial({color:0x805b3d,roughness:.9});
-  const roof=new THREE.MeshStandardMaterial({color:0x7d4140,roughness:.85});
+  const playground=site.osmId===203862363;
+  const timber=new THREE.MeshStandardMaterial({color:0x805b3d,roughness:.88});
+  const roof=new THREE.MeshStandardMaterial({color:playground?0x914f40:0x526048,roughness:.84});
+  const accent=new THREE.MeshStandardMaterial({color:playground?0xc78549:0x69795b,roughness:.8});
   function box(x,y,z,sx,sy,sz){
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),timber);
     mesh.position.set(x,y,z);root.add(mesh);
+    return mesh;
   }
-  towers.forEach(([x,z],i)=>{
-    const floor=world.terrain.at(x,z),height=2.85+(i%2)*.55;
-    box(x,floor+height/2-.15,z,2.6,height+.3,2.6);
-    const cap=new THREE.Mesh(new THREE.ConeGeometry(2.05,1.35,4),roof);
-    cap.rotation.y=Math.PI/4;cap.position.set(x,floor+height+.675,z);root.add(cap);
-    for(const side of [-1,1])box(x+side*.9,floor+height*.76,z+1.32,.19,.68,.09);
-  });
+  function beam(a,b,r=.07,material=timber){
+    const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),axis=end.clone().sub(start);
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.86,r,axis.length(),7),material);
+    mesh.position.copy(start).add(end).multiplyScalar(.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());root.add(mesh);
+  }
+  if(playground){
+    // OSM identifies the park boundary, not equipment locations. This connected
+    // timber play structure is an explicitly illustrative V1 composition.
+    const layout=towers.map(([x,z],i)=>({x,z,height:i===1?3.35:2.75+i*.22,scale:i===1?1.12:.92}));
+    for(const [i,tower] of layout.entries()){
+      const {x,z,height,scale}=tower,floor=world.terrain.at(x,z),half=1.05*scale,deck=floor+height;
+      for(const dx of [-half,half])for(const dz of [-half,half]){
+        box(x+dx,floor+height*.48,z+dz,.18,height*.98,.18);
+      }
+      box(x,deck,z,2.65*scale,.24,2.65*scale);
+      for(const level of [.40,.82]){
+        for(const dx of [-half,half])box(x+dx,deck+level,z,.11,.09,2*half);
+        for(const dz of [-half,half])box(x,deck+level,z+dz,2*half,.09,.11);
+      }
+      for(let rung=0;rung<6;rung++){
+        const y=floor+.40+rung*(height-.55)/5;
+        beam([x-half*1.12,y,z-.52],[x-half*1.12,y,z+.52],.035,accent);
+      }
+      if(i===1){
+        const cap=new THREE.Mesh(new THREE.ConeGeometry(1.9*scale,1.12,4),roof);
+        cap.rotation.y=Math.PI/4;cap.position.set(x,deck+height*.43,z);root.add(cap);
+        for(const dx of [-half,half])for(const dz of [-half,half])
+          beam([x+dx,deck,z+dz],[x,deck+height*.43-.08,z],.075,roof);
+      }
+    }
+    for(let i=0;i<layout.length-1;i++){
+      const a=layout[i],b=layout[i+1],start=new THREE.Vector3(a.x,world.terrain.at(a.x,a.z)+a.height,a.z),
+        end=new THREE.Vector3(b.x,world.terrain.at(b.x,b.z)+b.height,b.z),axis=end.clone().sub(start);
+      const deck=new THREE.Mesh(new THREE.BoxGeometry(.82,.17,axis.length()),accent);
+      deck.position.copy(start).add(end).multiplyScalar(.5);
+      deck.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),axis.normalize());root.add(deck);
+      for(const side of [-1,1]){
+        const offset=new THREE.Vector3(side*.48,0,0).applyQuaternion(deck.quaternion),points=[];
+        for(const t of [0,.28,.55,.8,1]){
+          const p=start.clone().lerp(end,t).add(offset);p.y+=.48;points.push(...p.toArray());
+        }
+        const rail=new THREE.BufferGeometry();rail.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+        root.add(new THREE.Line(rail,new THREE.LineBasicMaterial({color:0x705c48})));
+      }
+    }
+    if(layout.length){
+      const tower=layout[0],floor=world.terrain.at(tower.x,tower.z),startY=floor+tower.height;
+      const slide=new THREE.Mesh(new THREE.BoxGeometry(.92,.14,4.3),roof);
+      slide.position.set(tower.x-2.7,startY-1.25,tower.z+1.75);slide.rotation.x=.52;slide.rotation.y=.25;root.add(slide);
+      for(const side of [-.5,.5])beam([tower.x-2.7+side,startY-.10,tower.z-.35],
+        [tower.x-2.7+side,startY-2.35,tower.z+3.85],.055,accent);
+    }
+  }
   if(sign){
     const [x,z]=sign,y=world.terrain.at(x,z);
     for(const dx of [-.72,.72])box(x+dx,y+.68,z,.13,1.55,.13);
@@ -59,6 +109,37 @@ export function buildSouthernLandmark(world,site){
       map,roughness:.86,side:THREE.DoubleSide,
     }));
     panel.position.set(x,y+1.43,z);root.add(panel);
+    if(!playground){
+      // Gate and short fence wings are based on documented north/south visitor
+      // access, but their exact placement and dimensions are artistic estimates.
+      const path=world.features.filter(feature=>feature.kind==='path');let tangent=null,bestDistance=Infinity;
+      for(const feature of path)for(let i=1;i<feature.points.length;i++){
+        const a=feature.points[i-1],b=feature.points[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+        if(!length)continue;
+        const t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(length*length),0,1);
+        const distance=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
+        if(distance<bestDistance){bestDistance=distance;tangent=[dx/length,dz/length];}
+      }
+      if(tangent){
+        const [dx,dz]=tangent,sideX=-dz,sideZ=dx;
+        for(const side of [-1,1]){
+          const pier=box(x+side*1.9*sideX,y+1.31,z+side*1.9*sideZ,.22,2.62,.22);
+          const cap=box(x+side*1.9*sideX,y+2.70,z+side*1.9*sideZ,.32,.16,.32);cap.material=accent;
+          for(const length of [2.7,3.35])for(let picket=0;picket<7;picket++){
+            const along=side*(2.2+picket*.20),offset=length;
+            box(x+sideX*along+dx*offset,y+.39,z+sideZ*along+dz*offset,.07,.66,.07).material=accent;
+          }
+          for(const height of [.34,.76,1.18]){
+            const rail=box(x+sideX*side*4.3+dx*3.35,y+height,z+sideZ*side*4.3+dz*3.35,.08,.08,2.1);
+            rail.rotation.y=Math.atan2(dx,dz);rail.material=timber;
+          }
+          pier.material=timber;
+        }
+        const lintel=box(x,y+2.48,z,4.2,.28,.34);lintel.rotation.y=Math.atan2(dx,dz);
+        const canopy=new THREE.Mesh(new THREE.ConeGeometry(2.22,.38,4),roof);
+        canopy.rotation.y=Math.PI/4;canopy.position.set(x,y+2.82,z);root.add(canopy);
+      }
+    }
   }
   return root;
 }
