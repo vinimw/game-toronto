@@ -1,3 +1,4 @@
+import {evaluateFinalFix} from './final-fix.mjs';
 import {evaluateGroundingWalk} from './grounding-walk.mjs';
 import {evaluateConnectedExploration} from './connected-exploration.mjs';
 import {evaluateCherryHill} from './cherry-hill.mjs';
@@ -376,6 +377,9 @@ async function main(){
     const cafe=await evaluateCherryHill(browser,started.target,bundle,safeMessage,{cafe:true});
     checks.grenadierCafe={status:cafe.status,report:'grenadier-cafe.json'};
     if(cafe.status!=='passed')issues.push({type:'grenadier-cafe-failed',message:cafe.error??'Percurso local incompleto.'});
+    const finalFix=await evaluateFinalFix(browser,started.target,bundle);
+    checks.shoreNavigation={status:finalFix.status,report:'navigation-final-fix.json'};
+    if(finalFix.status!=='passed')issues.push({type:'shore-navigation-failed',message:'Consulte navigation-final-fix.json.'});
     const connected=await evaluateConnectedExploration(browser,started.target,bundle);
     checks.connectedExploration={status:connected.status,report:'connected-exploration.json'};
     if(connected.status!=='passed')issues.push({type:'connected-exploration-partial',message:'Consulte o ponto de bloqueio no diagnóstico.'});
@@ -457,7 +461,7 @@ async function main(){
     if(standalone)await writeReport(join(bundle,standaloneFiles[0]),{...reportData,standalone:true});
 
     // Explicit allowlist. Nothing outside this staging directory can enter the archive.
-    const files=['metadata.json','performance.json','console-errors.json','geographic-correspondence.json',
+    const files=[...finalFix.files,'metadata.json','performance.json','console-errors.json','geographic-correspondence.json',
       'report.html','connected-exploration.json',...connected.videos,'grenadier-cafe.json',...(cafe.video?[cafe.video]:[]),'maple-garden.json',...(maple.video?[maple.video]:[]),'grenadier-pond.json',...(pond.video?[pond.video]:[]),'cherry-hill.json',...(cherry.video?[cherry.video]:[]),'world-streaming.json',...streaming.videos,...entranceFiles,'high-park-terrain-review.json','building-grounding.json',...(groundingWalk.video?[groundingWalk.video]:[]),...terrainFiles,'memory-gameplay.json',...movementFiles,...standaloneFiles,...geographicFiles,...captures.flatMap(capture=>capture.file?[capture.file]:[]),...comparisonFiles];
     if((await run('zip',['-q','-X',archive,...files],{cwd:bundle})).code!==0)
       throw new Error('Falha ao criar o ZIP.');

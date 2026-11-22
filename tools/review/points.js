@@ -217,3 +217,11 @@ points.push(
   terrainView('105-forest-south-mobile','Balanced mobile · bosque sul',
     [343.66,1320],729091710,[-5,3.1,-8],[6,3.1,11],'mobile'),
 );
+
+points.push(
+  terrainView('106-shore-reported','Margem relatada · X -442 / Z 473',[-442,473],174225267,[0,3.075,6.816],[0,1.48,-3]),
+  terrainView('107-shore-mobile','Margem relatada · mobile',[-442,473],174225267,[0,3.075,6.816],[0,1.48,-3],'mobile'),
+  terrainView('108-context-sports','Edifício de contexto · área esportiva',[-49,337],43806358,[8,4,9],[-12,3,0]),
+  terrainView('109-zoo-mobile','Zoo · aproximação mobile',[24.59,840.54],14344718,[4,2.4,-6],[-4,1.3,1],'mobile'),
+  terrainView('110-playground-mobile','Jamie Bell · torres conectadas',[613.05,1007.07],14344877,[-2,3,5],[25,2,-25],'mobile'),
+);

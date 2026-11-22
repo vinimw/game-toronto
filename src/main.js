@@ -287,6 +287,31 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
   cameraClearance=null;
 };
 if(reviewCapture){
+  window.inspectCollisionReview=(x,z,details=true)=>details?({probe:stats.canWalk.inspect(x,z),rejections:stats.collisionTrace,
+    terrain:stats.terrain?.at(x,z),water:world.features.filter(f=>f.kind==='water').map(f=>({osmId:f.osmId,level:stats.terrain?.waterLevel(f.points)}))}):{probe:stats.canWalk.inspect(x,z)};
+  window.inspectSceneObject=(x=.5,y=.5)=>{
+    const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x*2-1,1-y*2),camera);
+    return ray.intersectObjects(manager.active.scene.children,true).slice(0,10).map(hit=>{
+      const data=hit.object.userData,bounds=new THREE.Box3().setFromObject(hit.object);
+      const feature=data.features?.find(f=>hit.faceIndex>=f.firstTriangle&&hit.faceIndex<f.firstTriangle+f.triangles);
+      return {name:hit.object.name,metadata:feature??data,faceIndex:hit.faceIndex,
+        material:[].concat(hit.object.material??[]).map(m=>({type:m.type,name:m.name,color:m.color?.getHexString()})),
+        bounds:{min:bounds.min.toArray(),max:bounds.max.toArray()},sector:data.sector??hit.object.parent?.name};
+    });
+  };
+  window.hideCollisionReview=()=>{const root=manager.active.scene.getObjectByName('debug-collisions');if(root)root.visible=false;document.querySelector('#collision-review-legend')?.remove();};
+  window.showCollisionReview=()=>{
+    const root=new THREE.Group();root.name='debug-collisions';
+    for(const f of world.features.filter(f=>['water','building'].includes(f.kind))){
+      const points=[...f.points,f.points[0]].map(([x,z])=>new THREE.Vector3(x,(stats.terrain?.at(x,z)??0)+.08,z));
+      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:f.kind==='water'?0x00ffff:0xff4455,depthTest:false}));line.userData.osmId=f.osmId;line.renderOrder=100;root.add(line);
+    }
+    manager.active.scene.add(root);
+    const label=document.createElement('div');label.id='collision-review-legend';
+    label.style='position:fixed;top:38%;left:10px;max-width:310px;background:#142b35ed;color:white;padding:10px;z-index:99;font:12px monospace;pointer-events:none';
+    label.textContent='CYAN: WATER / OSM 174225267 · RED: BUILDING · player radius 0.35 m';document.body.append(label);
+    return {waterId:174225267};
+  };
   window.groundingReviewHeight=(x,z)=>stats.terrain?.at(x,z)??0;
   window.planExplorationReview=id=>{
     const connection=explorationConnections.find(route=>route.id===id);
