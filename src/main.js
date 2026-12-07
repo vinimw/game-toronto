@@ -90,6 +90,11 @@ async function startGame(){
 }
 retry.addEventListener('click',startGame);
 const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:buildWorld,avatar,
+  async preparePresentation(destination){
+    destination.stats.setQuality(quality);
+    if(!destination.stats.streaming?.primeArrival)return;
+    destination.visualReadiness=await destination.stats.streaming.primeArrival(destination.spawn);
+  },
   onBusy(busy){
     controls.reset();
     if(busy){transitionStarted=performance.now();firstImageMs=movementReadyMs=firstLandmarkVisibleMs=firstLandmarkDetailedMs=null;gameState.save();hideToast();closeModal();toggleMap(false);nearPortal=null;nearMemory=null;$('action-wrap').classList.add('hidden');}
@@ -289,6 +294,7 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
 if(reviewCapture){
   window.inspectCollisionReview=(x,z,details=true)=>details?({probe:stats.canWalk.inspect(x,z),rejections:stats.collisionTrace,
     terrain:stats.terrain?.at(x,z),water:world.features.filter(f=>f.kind==='water').map(f=>({osmId:f.osmId,level:stats.terrain?.waterLevel(f.points)}))}):{probe:stats.canWalk.inspect(x,z)};
+  window.inspectWorldObstacles=()=>stats.physicalObstacles.list();
   window.inspectSceneObject=(x=.5,y=.5)=>{
     const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x*2-1,1-y*2),camera);
     return ray.intersectObjects(manager.active.scene.children,true).slice(0,10).map(hit=>{
@@ -306,10 +312,20 @@ if(reviewCapture){
       const points=[...f.points,f.points[0]].map(([x,z])=>new THREE.Vector3(x,(stats.terrain?.at(x,z)??0)+.08,z));
       const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:f.kind==='water'?0x00ffff:0xff4455,depthTest:false}));line.userData.osmId=f.osmId;line.renderOrder=100;root.add(line);
     }
+    for(const obstacle of stats.physicalObstacles.list()){
+      const {x,z,radius,id}=obstacle;
+      if(!radius||Math.hypot(x-avatar.root.position.x,z-avatar.root.position.z)>30)continue;
+      const points=Array.from({length:25},(_,i)=>{
+        const angle=i*Math.PI/12,px=x+Math.cos(angle)*radius,pz=z+Math.sin(angle)*radius;
+        return new THREE.Vector3(px,(stats.terrain?.at(px,pz)??0)+.1,pz);
+      });
+      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0xffb634,depthTest:false}));
+      line.name=id;line.userData={...obstacle};line.renderOrder=100;root.add(line);
+    }
     manager.active.scene.add(root);
     const label=document.createElement('div');label.id='collision-review-legend';
     label.style='position:fixed;top:38%;left:10px;max-width:310px;background:#142b35ed;color:white;padding:10px;z-index:99;font:12px monospace;pointer-events:none';
-    label.textContent='CYAN: WATER / OSM 174225267 · RED: BUILDING · player radius 0.35 m';document.body.append(label);
+    label.textContent='CYAN: WATER / OSM 174225267 · RED: BUILDING · GOLD: SOLID OBJECT · player radius 0.35 m';document.body.append(label);
     return {waterId:174225267};
   };
   window.groundingReviewHeight=(x,z)=>stats.terrain?.at(x,z)??0;
@@ -325,13 +341,15 @@ if(reviewCapture){
     recentering.reset();
   };
 }
+if(reviewCapture)window.prepareReviewPresentation=()=>stats.streaming?.primeArrival([avatar.root.position.x,avatar.root.position.z]);
 if(reviewCapture)window.inspectWorldStreaming=()=>({
+  arrival:manager.active?.visualReadiness??null,
   ...stats?.streaming?.stats(),
   firstImageMs,movementReadyMs,firstLandmarkVisibleMs,firstLandmarkDetailedMs,lastRenderMs,sceneActivationMs:firstRender-transitionStarted,
   renderer:{...renderer.info.memory,...renderer.info.render},
 });
 const reviewPoint=new THREE.Vector3();
-const bodySampleHeights=[.15,1.25,2.45];
+const bodySampleHeights=[.15,1.15,2.08];
 function inspectCameraBody(){
   camera.updateMatrixWorld();
   const destination=camera.position.toArray();
@@ -382,7 +400,7 @@ function animate(now){
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
   const cameraYaw=view.yaw;
-  avatar.update(dt,motion.animationSpeed);
+  avatar.update(dt,motion.animationSpeed,{terrain:stats.terrain,castShadow:Boolean(stats.entranceArt)&&quality!=='low'});
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock);
 

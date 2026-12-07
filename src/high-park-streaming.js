@@ -329,7 +329,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
   });
   if(world.dataset==='high-park-expanded')for(const corridor of corridors)manifests.push({
     id:'high-park:'+corridor.id,bounds:corridor.bounds,loadRadius:corridor.beds?126:114,keepRadius:167,lane:'corridor',
-    lods:['high','balanced'],hasDetail:()=>quality!=='low',assets:{source:'Shared authored maple and oak GLBs',shared:corridorModelKeys},
+    lods:['high','balanced'],assets:{source:'Shared authored maple and oak GLBs',shared:corridorModelKeys},
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const art=await loadCorridor(world,corridor,quality,signal);
@@ -385,6 +385,19 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       for(const sector of stream.sectors)
         if(sector.lane==='corridor'||sector.id===mapleSector||((sector.id.startsWith(cherryHill.id+':')||sector.id.startsWith((seasonalGrove?.id??'')+':'))&&!sector.hasDetail()))stream.evict(sector);
       showCherryLod();showSeasonalLod();
+    },
+    async primeArrival([x,z]){
+      const near=sector=>{
+        const [a,b,c,d]=sector.bounds;
+        return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d));
+      };
+      const targets=stream.sectors.filter(sector=>{
+        if(sector.hasDetail&&!sector.hasDetail())return false;
+        if(sector.id==='high-park:north-entrance')return near(sector)<44;
+        return ['forest','corridor','south-landmark','geometry'].includes(sector.lane)&&near(sector)<38;
+      });
+      await stream.prime(sector=>targets.includes(sector));
+      return {ready:targets.every(sector=>sector.state==='active'),sectors:targets.map(({id,state})=>({id,state}))};
     },
     async prime({cherry=false,pond=false,maple=false,focus=null}={}){
       await stream.prime(sector=>{

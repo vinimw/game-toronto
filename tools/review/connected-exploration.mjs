@@ -28,6 +28,7 @@ export async function evaluateConnectedExploration(browser,target,bundle){
         label.style='position:fixed;top:16%;left:8px;background:#17291edc;color:white;padding:7px;font:12px monospace;z-index:90;pointer-events:none';
         document.body.append(label);
       },plan);
+      const presentation=await page.evaluate(()=>window.prepareReviewPresentation());
       if(!mobile)recording=await startViewportVideo(page,viewport,12,{touchControls:false});
       await page.keyboard.down('w');
       let run;
@@ -75,7 +76,7 @@ export async function evaluateConnectedExploration(browser,target,bundle){
       const video=file?{file,validation:await recording.stop(join(bundle,file))}:null;
       const {intervals,samples:timeline,...detail}=run;
       const ordered=[...intervals].sort((a,b)=>a-b);
-      results.push({id,mobile,plan,...detail,video,errors,status:errors.length?'failed':run.status,
+      results.push({id,mobile,plan,presentation,...detail,video,errors,status:errors.length?'failed':run.status,
         ...frameStatistics(intervals),timeline,
         visiblePopIns:[...timeline.reduce((counts,sample)=>{
           for(const sector of sample.sectors)

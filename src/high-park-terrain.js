@@ -82,7 +82,7 @@ export function addTerrainChunks(scene,terrain,areas,style,texture,waters=[]){
     geometry.setIndex(indices);
     geometry.computeVertexNormals();geometry=waterTerrainCut(geometry,waters);
     worldUVs(geometry,false,true);
-    const mesh=new THREE.Mesh(geometry,material);mesh.name='terrain-chunk';scene.add(mesh);
+    const mesh=new THREE.Mesh(geometry,material);mesh.name='terrain-chunk';mesh.receiveShadow=true;scene.add(mesh);
   }
   for(const water of waters){
     const positions=[],level=terrain.waterLevel(water.points),ring=densify([...water.points,water.points[0]],1);

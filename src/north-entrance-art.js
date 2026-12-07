@@ -20,6 +20,10 @@ const trees=[
   [null,-39,-124,'maple-79',.96,1.8],
   [null,-51,-111,'maple-43',1.19,3.4],
 ];
+export const entranceTreeObstacles=trees.map(([osmId,x,z,variant,scale],index)=>({
+  id:'north-tree:'+index,osmId,x,z,kind:'tree',sector:'north-entrance',
+  radius:(variant.startsWith('maple')?.64:.55)*scale,height:(variant.startsWith('maple')?13.8:11.7)*scale,
+}));
 const area=[-65,-168,33,-68];
 const surfaceArea=[-65,-168,33,-24];
 function weight(x,z){
@@ -102,7 +106,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     g.computeVertexNormals();
     const mesh=new THREE.Mesh(g,overlays[key]);mesh.receiveShadow=true;mesh.renderOrder=key==='grass'?1:2;root.add(mesh);
   }
-  for(const chunk of scene.children.filter(object=>object.name==='terrain-chunk'))overlay(chunk.geometry,'grass');
+  // The terrain itself supplies the shared grass finish and receives gate shadows.
   const gatePosition=latLonToLocal(gateAnchor.lat,gateAnchor.lon,world.origin);
   const gate=entranceGate(world,models['north-gate']);
   gate.traverse(mesh=>{

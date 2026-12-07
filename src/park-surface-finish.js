@@ -30,7 +30,7 @@ export function parkSurfaceFinish(material,kind,expanded=false){
       float mottling=parkNoise(p*.16)*.62+parkNoise(p*.78)*.38;
       ${kind==='ground'?`
         vec3 spring=mix(vec3(.73,.86,.66),vec3(1.09,1.12,.88),smoothstep(.22,.79,mottling));
-        diffuseColor.rgb*=mix(vec3(1.),spring+grain*.32,mix(.32,.94,corridor));
+        diffuseColor.rgb*=mix(vec3(1.),spring+grain*.32,.64);
       `:`
         float wear=parkNoise(p*1.9)-.5;
         wear+=(contour-.5)*.68;
