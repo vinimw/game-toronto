@@ -19,6 +19,30 @@ function box(root,material,size,position){
 function cylinder(root,material,radius,length,position,rotation,segments=12){
   const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,segments),material);
   mesh.position.set(...position);mesh.rotation.set(...rotation);root.add(mesh);
+  return mesh;
+}
+
+function brickTexture(){
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#c6b7a2';ctx.fillRect(0,0,256,128);
+  for(let row=0;row<6;row++)for(let col=0;col<5;col++){
+    const offset=row%2?26:0,x=col*52-offset+2,y=row*21+2;
+    const tone=(row*17+col*29)%5;
+    ctx.fillStyle=['#8c5646','#965e4c','#a36a52','#885343','#a16a54'][tone];
+    ctx.fillRect(x,y,48,17);
+  }
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(2.5,1.3);map.anisotropy=4;
+  return map;
+}
+
+function signTexture(){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#324c43';ctx.fillRect(0,0,512,128);
+  ctx.strokeStyle='#d1b782';ctx.lineWidth=5;ctx.strokeRect(8,8,496,112);
+  ctx.fillStyle='#f3e8d2';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold 43px Georgia,serif';ctx.fillText('GRENADIER CAFÉ',256,66);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
 
 export function trainFootprints(world){
@@ -89,6 +113,16 @@ export function buildGrenadierStop(world,quality,apronMaps=[]){
     const ring=cafe.points.slice(0,-1),floor=buildingPlacement(world,cafe).floor;
     const outline=ring.map(([x,z])=>new THREE.Vector2(x,z));
     const center=ring.reduce(([x,z],p)=>[x+p[0]/ring.length,z+p[1]/ring.length],[0,0]);
+    const masonry=brickTexture();
+    const brick=new THREE.MeshStandardMaterial({map:masonry,roughness:.91,metalness:0,side:THREE.DoubleSide});
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+      if(length<1.2)continue;
+      const midpoint=[(a[0]+b[0])/2,(a[1]+b[1])/2],outward=new THREE.Vector2(midpoint[0]-center[0],midpoint[1]-center[1]).normalize();
+      const panel=new THREE.Mesh(new THREE.BoxGeometry(length,3.37,.07),brick);
+      panel.position.set(midpoint[0]+outward.x*.045,floor+1.82,midpoint[1]+outward.y*.045);
+      panel.rotation.y=-Math.atan2(dz,dx);exterior.add(panel);
+    }
     const roof=[];
     for(let i=0;i<ring.length;i++){
       const a=ring[i],b=ring[(i+1)%ring.length];
@@ -116,8 +150,23 @@ export function buildGrenadierStop(world,quality,apronMaps=[]){
             approach:[x-Math.sin(angle)*sign*2,0,z+Math.cos(angle)*sign*2]});
         }
         const window=box(exterior,m.trim,[...dim,.19],[x,y,z+.07]);window.rotation.y=angle;
-        const glass=box(exterior,m.glass,[dim[0]-.22,dim[1]-.23,.07],[x,y,z+.17]);glass.rotation.y=angle;
-        const mullion=box(exterior,m.trim,[.067,dim[1]-.10,.07],[x,y,z+.21]);mullion.rotation.y=angle;
+        if(door){
+          const leaf=box(exterior,m.wood,[dim[0]-.18,dim[1]-.17,.09],[x,y,z+.19]);leaf.rotation.y=angle;
+          const pane=box(exterior,m.glass,[dim[0]-.32,.74,.035],[x,y+.50,z+.25]);pane.rotation.y=angle;
+          const handle=cylinder(exterior,m.brass,.045,.12,[x+Math.cos(angle)*.43,y-.05,z+Math.sin(angle)*.43],[Math.PI/2,0,angle],8);
+          handle.rotation.z=Math.PI/2;
+          const canopy=box(exterior,m.roof,[2.65,.12,1.18],[x,y+1.48,z+.82]);canopy.rotation.y=angle;
+          for(const side of [-1,1]){
+            const column=box(exterior,m.trim,[.09,1.42,.09],[x+side*1.05,y+.70,z+.90]);column.rotation.y=angle;
+          }
+        }else{
+          const glass=box(exterior,m.glass,[dim[0]-.22,dim[1]-.23,.07],[x,y,z+.17]);glass.rotation.y=angle;
+          const mullion=box(exterior,m.trim,[.067,dim[1]-.10,.07],[x,y,z+.21]);mullion.rotation.y=angle;
+        }
+        if(facade===0&&t===.5){
+          const plaque=new THREE.Mesh(new THREE.PlaneGeometry(3.7,.74),new THREE.MeshStandardMaterial({map:signTexture(),roughness:.82,side:THREE.DoubleSide}));
+          plaque.position.set(x,floor+3.12,z+.13);plaque.rotation.y=angle;exterior.add(plaque);
+        }
       }
     }
     const [entrance]=exterior.userData.entrances;

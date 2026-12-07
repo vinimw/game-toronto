@@ -1,3 +1,7 @@
+import {corridorTreeObstacles} from './park-corridor-trees.js';
+import {cherryPlacements} from './cherry-hill-art.js';
+import {createObstacleGrid} from './world-obstacles.js';
+import {southernBlocks} from './high-park-south.js';
 import {buildingPlacement,addBuildingFoundation} from './building-grounding.js';
 import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
@@ -15,11 +19,12 @@ import {buildDemoCafe} from './demo-cafe.js';
 import {plantPark} from './park-vegetation.js';
 import {addPathBatches,terrainTexture,worldUVs} from './park-surfaces.js';
 import {pathWidth} from './visual-settings.js';
-import {entranceGateBlocks} from './north-entrance-art.js';
+import {entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
 import {parkEnvironment} from './park-environment.js';
+import {createForestPlacements} from './park-forest.js';
 const material=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
 function flat(points,height,color){
   const s=new THREE.Shape(); points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
@@ -31,10 +36,32 @@ function makeBuilding(f,index){
   if(points.length<3)return null;
   const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
   const h=buildingHeight(f.tags);
-  const color=f.osmId===cafeWay?new THREE.Color(0x789292):new THREE.Color().setHSL(.07+rand()*.08,.13+rand()*.13,.65+rand()*.13);
+  const zooContext=[225522402,225522403,225522404,225522405,225522406,225522407].includes(f.osmId);
+  const color=zooContext?new THREE.Color(0x704f3c):f.osmId===cafeWay?new THREE.Color(0x90634f):new THREE.Color().setHSL(.065+rand()*.045,.18+rand()*.13,.30+rand()*.14);
   const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:1,steps:1}),new THREE.MeshLambertMaterial({color}));
   mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;mesh.castShadow=false;
-  const roof=flat(points,h+.04,rand()>.5?0x958575:0x8b8580); const group=new THREE.Group();group.add(mesh,roof);return group;
+  mesh.userData={osmId:f.osmId,system:'osm-context-building',representation:'generic footprint extrusion; facade colors are approximate'};
+  const roof=flat(points,h+.04,0x62635c); const group=new THREE.Group();group.userData={...mesh.userData};group.add(mesh,roof);
+  // Only conspicuous context buildings on the principal walks. Openings are
+  // an illustrative facade treatment, not a measured architectural survey.
+  const priority=zooContext||[43806358,174188410,125699285,225522407,287897795,318032889,808436226,225522399].includes(f.osmId);
+  if(priority){
+    group.userData.representation=zooContext
+      ?'Mapped Zoo context building; timber finish is illustrative; individual structure identity unverified'
+      :'OSM footprint and tagged height; approximate facade rhythm, roof coping and muted masonry';
+    for(let i=1;i<points.length;i++){
+      const [ax,az]=points[i-1],[bx,bz]=points[i],dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+      if(length<1)continue;
+      const coping=new THREE.Mesh(new THREE.BoxGeometry(length,.18,.14),material(0x55594e));
+      coping.position.set((ax+bx)/2,h-.12,(az+bz)/2);coping.rotation.y=-Math.atan2(dz,dx);group.add(coping);
+      const count=Math.floor(length/3.5),levels=Math.max(1,Math.floor(h/3.2));
+      for(let level=0;level<levels;level++)for(let window=0;window<count;window++){
+        const t=(window+1)/(count+1),panel=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.1,.07),material(0x5d716e));
+        panel.position.set(ax+dx*t,1.85+level*3.2,az+dz*t);panel.rotation.y=-Math.atan2(dz,dx);group.add(panel);
+      }
+    }
+  }
+  return group;
 }
 export function buildWorld(scene,world,portals=[],evidence){
   const real=world.mode==='osm',environment=parkEnvironment(world),{style}=environment;
@@ -44,10 +71,10 @@ export function buildWorld(scene,world,portals=[],evidence){
   const {terrain}=world;
   const texture=terrainTexture(real);
   const hill=terrain&&world.cherryEnabled!==false;
-  let hillSky,originalAtmosphere,atHill=false;
-  if(hill){
-    originalAtmosphere={background:scene.background,near:scene.fog.near,far:scene.fog.far};
-    scene.userData.disposeHillSky=()=>{if(hillSky!==scene.background)hillSky?.dispose();};
+  if(terrain){
+    scene.background=cherrySky();
+    // Keep distant woodland legible on the long north–south sightlines.
+    scene.fog=new THREE.Fog(0xc3d1d0,275,1120);
   }
   if(!terrain){
     const groundGeometry=new THREE.PlaneGeometry(8000,8000);
@@ -57,7 +84,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   }
   const greens=world.features.filter(f=>f.kind==='green'),paths=world.features.filter(f=>f.kind==='path'||f.kind==='rail');
   const buildings=world.features.filter(f=>f.kind==='building'),waters=world.features.filter(f=>f.kind==='water');
-  if(terrain)addTerrainChunks(scene,terrain,[...world.features.filter(f=>f.kind==='sport'),...greens],style,texture);
+  if(terrain)addTerrainChunks(scene,terrain,[...world.features.filter(f=>f.kind==='sport'),...greens],style,texture,waters);
   if(terrain){
     const garden=greens.find(feature=>feature.osmId===mapleWay);
     if(garden)scene.add(mapleGardenBase(world,garden));
@@ -69,6 +96,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     evidence?.polygon(feature,mesh);
   }
   let entrance=null,quality='high',detailFocus=[];
+  const forestTrees=terrain&&world.dataset==='high-park-expanded'?createForestPlacements(world):[];
   if(hill){
     let grass;
     for(const mesh of scene.children.filter(object=>object.name==='terrain-chunk')){
@@ -86,6 +114,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     if(terrain&&feature.osmId===pondId){
       const base=mesh.material;pond=pondWater(base);mesh.material=pond.material;base.dispose();
     }
+    mesh.name='osm-water:'+feature.osmId;mesh.userData={osmId:feature.osmId,system:'osm-water-surface'};
     scene.add(mesh);
     evidence?.polygon(feature,mesh);
   });
@@ -119,6 +148,8 @@ export function buildWorld(scene,world,portals=[],evidence){
   },{
     getSeasonalTreePlacements:()=>vegetation?.seasonalTreePlacements??[],
     setSeasonalFallbackVisible:visible=>vegetation?.setSeasonalFallbackVisible?.(visible),
+    forestTrees,
+    setForestFallbackVisible:(ids,visible)=>vegetation?.setForestFallbackVisible?.(ids,visible),
     onSakuraArt:(art,active)=>{
       if(active){activeSakuraArts.add(art);art.setOccluders(cameraOccluders);}
       else activeSakuraArts.delete(art);
@@ -159,14 +190,23 @@ export function buildWorld(scene,world,portals=[],evidence){
   });
   buildingBatches?.attach();
   if(world.entranceEnabled)furniture.push(...entranceGateBlocks(world));
-  if(terrain)furniture.push(...tennisBlocks(world),...trainFootprints(world));
+  if(terrain)furniture.push(...tennisBlocks(world),...trainFootprints(world),...southernBlocks(world));
   cameraObstacles.push(...furniture);
   const collisionFeatures=furniture.length?[...world.features,...furniture]:world.features;
-  const canWalk=createWalkTest(collisionFeatures,world.bbox||[-1000,-1000,1000,1000]);
+  const collisionTrace=[];
+  const debugCollisions=import.meta.env?.DEV&&new URLSearchParams(globalThis.location?.search).has('collision-debug');
+  const physicalObstacles=createObstacleGrid();
+  const canWalk=createWalkTest(collisionFeatures,world.bbox||[-1000,-1000,1000,1000],{environment:physicalObstacles,onReject:debugCollisions?event=>{if(event.current)collisionTrace.push(event);if(collisionTrace.length>500)collisionTrace.shift();}:undefined});
   for(const {model} of landmarks)model.decorate?.({canWalk,paths});
   if(furniture.length&&!real)clearings.push([60,114.5,10]);
   vegetation=world.vegetation===false?{trees:0,cameraVolumes:[],setQuality(){}}:
-    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment);
+    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment,forestTrees);
+  for(const obstacle of vegetation.physicalObstacles??[])physicalObstacles.add(obstacle);
+  if(world.entranceEnabled)for(const obstacle of entranceTreeObstacles)physicalObstacles.add(obstacle);
+  if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
+  if(hill)for(const [index,tree] of cherryPlacements(world).entries())physicalObstacles.add({
+    id:'cherry-hill:tree:'+index,sector:'cherry-hill',kind:'tree',x:tree.x,z:tree.z,radius:.31*tree.scale,height:5*tree.scale,
+  });
   const {trees,cameraVolumes,vegetationMetrics}=vegetation;
   const setCameraOccluders=ids=>{
     cameraOccluders=new Set(ids);
@@ -175,17 +215,6 @@ export function buildWorld(scene,world,portals=[],evidence){
   };
   const setDetailFocus=real?(x,z)=>{
     detailFocus=[x,z];
-    if(hill){
-      const near=Number.isFinite(x)&&z>(atHill?145:185);
-      if(near!==atHill){
-        atHill=near;
-        if(near)hillSky??=cherrySky();
-        scene.background=near?hillSky:originalAtmosphere.background;
-        scene.fog.color.set(near?0xc9d6d9:style.sky);
-        scene.fog.near=near?125:originalAtmosphere.near;
-        scene.fog.far=near?620:originalAtmosphere.far;
-      }
-    }
     vegetation.setDetailFocus?.(x,z);
     entrance?.setDetailFocus(x,z);
     for(const {model} of landmarks)model.setFocus?.(x,z);
@@ -220,7 +249,7 @@ export function buildWorld(scene,world,portals=[],evidence){
       [px-1.8,pz-.125],[px+1.8,pz-.125],[px+1.8,pz+.125],[px-1.8,pz+.125],
     ]});
   }
-  return {terrain,buildingPlacements,streaming,get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
+  return {terrain,buildingPlacements,streaming,collisionTrace,physicalObstacles,get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};
 }

@@ -2,6 +2,14 @@ export function latLonToLocal(lat, lon, origin) {
   const metersPerLon = 111320 * Math.cos(origin.lat * Math.PI / 180);
   return [(lon - origin.lon) * metersPerLon, -(lat - origin.lat) * 111320];
 }
+export function localToLatLon([x,z],origin){
+  const metersPerLon=111320*Math.cos(origin.lat*Math.PI/180);
+  return {lat:origin.lat-z/111320,lon:origin.lon+x/metersPerLon};
+}
+export function reprojectLocal(point,from,to){
+  const {lat,lon}=localToLatLon(point,from);
+  return latLonToLocal(lat,lon,to);
+}
 export function pointInPolygon(point, polygon) {
   const [x,z] = point;
   let inside = false;

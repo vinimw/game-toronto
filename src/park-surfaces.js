@@ -1,3 +1,4 @@
+import {drapeSurface} from './terrain-surface-drape.js';
 import {parkSurfaceFinish} from './park-surface-finish.js';
 import * as THREE from 'three';
 import {seeded} from './geo.js';
@@ -158,11 +159,14 @@ export function addPathBatches(scene,paths,style,pathWidth,texture,onGeometry,re
   }
   for(const [key,vertices] of batches){
     const color=colors.get(key)??key;
-    drape(vertices);
+    const refined=terrain?drapeSurface(vertices,terrain):{positions:vertices};
     const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geometry.userData.sourceVertexMap=refined.sourceVertexMap;
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(refined.positions,3));
     geometry.computeVertexNormals();worldUVs(geometry,false,real);
-    const base=new THREE.MeshLambertMaterial({color,map:texture,side:THREE.DoubleSide});
+    const surfaceKind=typeof key==='object'?realPathAppearance(key).surface:'trail';
+    const roughness=surfaceKind==='paved'?.86:surfaceKind==='road'?.82:surfaceKind==='rail'?.72:.95;
+    const base=new THREE.MeshStandardMaterial({color,map:texture,roughness,metalness:0,side:THREE.DoubleSide});
     if(terrain)parkSurfaceFinish(base,'path',true);
     const mesh=new THREE.Mesh(geometry,typeof key==='object'?materialFor(key,base):base);
     if(mesh.material!==base)base.dispose();

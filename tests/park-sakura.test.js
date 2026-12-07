@@ -1,3 +1,4 @@
+import {createWalkTest as geographicWalkTest} from '../src/movement.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -21,8 +22,10 @@ test('spring grove is confined to the real corridor and foliage leaves the mappe
     assert.ok(seasonal.petals>0&&seasonal.petals<=14*38);
     const sidewalk=raw.features.find(feature=>feature.osmId===174188399);
     assert.ok(nearestOnPath(seasonal.position,[sidewalk]).dist<.001);
+    const clearGeography=geographicWalkTest(world.features,world.bbox);
     for(const point of seasonal.treePositions){
-      assert.ok(stats.canWalk(...point,2));
+      assert.ok(clearGeography(...point,2));
+      assert.equal(stats.canWalk.inspect(...point).reason,'tree');
       for(const path of raw.features.filter(feature=>feature.kind==='path'))
         for(let i=1;i<path.points.length;i++)
           assert.ok(nearSegment(point,path.points[i-1],path.points[i])>pathWidth(path)/2+2);

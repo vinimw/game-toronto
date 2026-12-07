@@ -63,7 +63,7 @@ export const realParkStyle={
   ground:0x9baa7a, meadow:0x99ab6d, woodland:0x829266,
   trail:0xcdb389, paved:0xb9b3a6, road:0xa3a099,
   contactOpacity:{low:0,balanced:.36,high:.44},
-  treeLimit:490, detailLimit:2120, treeSpacing:3.65,
+  treeLimit:950, detailLimit:4300, treeSpacing:3.65,
   trees:[
     {shape:'round',height:6.3,width:2.16,depth:1.57,leaf:0x77934c},
     {shape:'spire',height:7.6,width:1.30,depth:1.98,leaf:0x506f53},
@@ -73,4 +73,4 @@ export const realParkStyle={
     {shape:'round',height:7.8,width:2.02,depth:1.93,leaf:0x657c4c},
   ],
 };
-export const realParkDetailRadius={low:28,balanced:48,high:82};
+export const realParkDetailRadius={low:34,balanced:61,high:96};

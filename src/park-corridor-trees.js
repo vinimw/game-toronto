@@ -27,6 +27,18 @@ export const corridors=[
   {"id":"pond-hillside-garden-grove-2","bounds":[-193.22,1003.72,-133.93,1034.95],"trees":[[-185.22,1011.72],[-157.67,1026.37],[-141.93,1026.95]]},
 ];
 
+export function corridorTreeObstacles(world){
+  return corridors.flatMap(corridor=>{
+    const clear=corridorClearance(world,corridor.bounds);
+    return corridor.trees.flatMap(([x,z],index)=>{
+      if(!clear([x,z],3))return [];
+      const random=seeded(Math.abs(Math.round(x*167+z*29)));
+      random();
+      const scale=Boolean(corridor.beds)||milestone(corridor.id) ? .76+random()*.34:.84;
+      return [{id:corridor.id+':tree:'+index,sector:corridor.id,kind:'tree',x,z,radius:.55*scale,height:11.7*scale}];
+    });
+  });
+}
 export async function loadCorridor(world,corridor,quality,signal){
   const module=await import('./environment-assets.js');
   signal.throwIfAborted();

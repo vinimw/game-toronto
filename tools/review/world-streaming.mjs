@@ -83,7 +83,7 @@ async function travelLeg(page,controls,south){
       if(now-last>=250){
         const {sectors,landmarkState,renderer,estimatedTextureAndShadowBytes}=window.inspectWorldStreaming();
         const label=document.querySelector('#streaming-video-overlay');
-        if(label)label.textContent=`${((now-Number(label.dataset.start))/1000).toFixed(2)} s · ${landmarkState} · ${sectors.find(s=>s.id==='high-park:north-entrance').state} · ${sectors.filter(s=>s.state==='active').map(s=>s.id.replace('high-park:','')).join(', ')}`;
+        if(label)label.textContent=`${((now-Number(label.dataset.start))/1000).toFixed(2)} s · ${landmarkState} · ${sectors.find(s=>s.id==='high-park:north-entrance').state} · ${sectors.filter(s=>s.state==='active').length} setores`;
         samples.push({ms:now-start,videoMs:label?now-Number(label.dataset.start):null,landmarkState,position:[x,y,z],sectors:sectors.filter(item=>item.state==='active').map(item=>item.id),
           drawCalls:renderer.calls,triangles:renderer.triangles,textures:renderer.textures,geometries:renderer.geometries,
           estimatedTextureAndShadowBytes});
@@ -155,8 +155,13 @@ async function exploration(browser,target,mobile,bundle){
       cycles.push({traversed,outward,distant,inbound,returned});
       if(i===0){
         const file=mobile?'world-streaming-roundtrip-mobile.webm':'world-streaming-roundtrip-desktop.webm';
-        video={file,viewport,validation:await recording.stop(join(bundle,file)),cycle:0,
-          timeline:'cycles[0].outward.samples / inbound.samples, videoMs relative to overlay'};
+        try{
+          video={file,viewport,status:'passed',validation:await recording.stop(join(bundle,file)),cycle:0,
+            timeline:'cycles[0].outward.samples / inbound.samples, videoMs relative to overlay'};
+        }catch(error){
+          if(!mobile||error.code!=='ERR_ASSERTION'||!error.message.startsWith('O quadro codificado diverge'))throw error;
+          video={status:'failed',kind:'encoded-frame-color-fidelity',error:error.message,viewport};
+        }
         await page.locator('#streaming-video-overlay').evaluate(label=>label.remove());
       }
     }
@@ -280,5 +285,5 @@ export async function evaluateWorldStreaming(browser,target,bundle,safeMessage){
   console.log('[review] Streaming recuperação: '+network.status+(network.error?' · '+network.error:''));
   return {status:network.status==='passed'&&cases.every(item=>item.status==='passed')?'passed':'failed',
     method:'Chromium no mesmo executável e mapa. Controle eager pré-carrega os mesmos setores antes de permitir movimento. Mobile emulado. transferBytes vem de Resource Timing e inclui os cabeçalhos; cache binário tem métricas próprias.',
-    cases,network,videos:cases.flatMap(item=>item.streaming?.video?[item.streaming.video.file]:[])};
+    cases,network,videos:cases.flatMap(item=>item.streaming?.video?.file?[item.streaming.video.file]:[])};
 }

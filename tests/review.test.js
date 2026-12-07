@@ -71,6 +71,8 @@ test('baseline identity comes from the exact archived metadata and duplicate IDs
     await assert.rejects(openReviewZip(source,dir,{expectedSha256:''}),/64 dígitos/);
     await assert.rejects(openReviewZip(join(dir,'outro.zip'),dir),/Baseline solicitado indisponível: outro.zip/);
     await assert.rejects(buildComparison(review([capture,capture],10),previous),/duplicado/);
+    const extended=review([capture,{...capture,id:'100-forest-north-woods',file:'screenshots/100-forest-north-woods.png'}],11);
+    assert.equal((await buildComparison(extended,extended)).captures.length,2);
   }finally{await rm(dir,{recursive:true,force:true});}
 });
 

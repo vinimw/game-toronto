@@ -12,8 +12,8 @@ function localPoint(geo, origin) {
 }
 
 export class SceneManager {
-  constructor({manifest,loadRegion,buildScene,avatar,sharedResources=[],onBusy=()=>{},onProgress=()=>{},fade=async()=>{},onActivate=()=>{}}) {
-    Object.assign(this,{manifest,loadRegion,buildScene,avatar,onBusy,onProgress,fade,onActivate});
+  constructor({manifest,loadRegion,buildScene,avatar,sharedResources=[],onBusy=()=>{},onProgress=()=>{},fade=async()=>{},onActivate=()=>{},preparePresentation=async()=>{}}) {
+    Object.assign(this,{manifest,loadRegion,buildScene,avatar,onBusy,onProgress,fade,onActivate,preparePresentation});
     this.sharedResources=new Set([...collectResources(avatar.root),...sharedResources]);
     this.active=null;this.loading=false;
     const ids=new Set();
@@ -91,6 +91,7 @@ export class SceneManager {
       try {
         destination=this.create(prepared);
         if(prepared.world.streamingEager)await destination.stats.streaming?.prime();
+        await this.preparePresentation(destination);
         this.activate(destination);
       } catch(error) {
         if(destination&&this.active!==destination){

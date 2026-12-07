@@ -1,3 +1,5 @@
+import {evaluateWorldCollision} from './world-collision.mjs';
+import {evaluateFinalFix} from './final-fix.mjs';
 import {evaluateGroundingWalk} from './grounding-walk.mjs';
 import {evaluateConnectedExploration} from './connected-exploration.mjs';
 import {evaluateCherryHill} from './cherry-hill.mjs';
@@ -359,6 +361,8 @@ async function main(){
     await writeFile(join(bundle,'north-entrance-comparison.html'),entranceComparisonHtml(matchedEntrance,entranceWalk));
     const streaming=await evaluateWorldStreaming(browser,started.target,bundle,safeMessage);
     checks.worldStreaming={status:streaming.status,report:'world-streaming.json'};
+    for(const scenario of streaming.cases)if(scenario.streaming?.video?.status==='failed')
+      issues.push({type:'streaming-video-fidelity',severity:'evidence-warning',message:scenario.streaming.video.error,mobile:scenario.mobile});
     if(streaming.status!=='passed')issues.push({type:'world-streaming-failed',message:'Consulte world-streaming.json.'});
     for(const failure of streaming.network.expectedNetworkFailures??[])
       issues.push({type:'streaming-network-simulation',...failure,expected:true});
@@ -374,6 +378,12 @@ async function main(){
     const cafe=await evaluateCherryHill(browser,started.target,bundle,safeMessage,{cafe:true});
     checks.grenadierCafe={status:cafe.status,report:'grenadier-cafe.json'};
     if(cafe.status!=='passed')issues.push({type:'grenadier-cafe-failed',message:cafe.error??'Percurso local incompleto.'});
+    const collisionAudit=await evaluateWorldCollision(browser,started.target,bundle);
+    checks.worldCollision={status:collisionAudit.status,report:'world-collision-audit.json'};
+    if(collisionAudit.status!=='passed')issues.push({type:'world-collision-failed',message:'Consulte world-collision-audit.json.'});
+    const finalFix=await evaluateFinalFix(browser,started.target,bundle);
+    checks.shoreNavigation={status:finalFix.status,report:'navigation-final-fix.json'};
+    if(finalFix.status!=='passed')issues.push({type:'shore-navigation-failed',message:'Consulte navigation-final-fix.json.'});
     const connected=await evaluateConnectedExploration(browser,started.target,bundle);
     checks.connectedExploration={status:connected.status,report:'connected-exploration.json'};
     if(connected.status!=='passed')issues.push({type:'connected-exploration-partial',message:'Consulte o ponto de bloqueio no diagnóstico.'});
@@ -455,7 +465,7 @@ async function main(){
     if(standalone)await writeReport(join(bundle,standaloneFiles[0]),{...reportData,standalone:true});
 
     // Explicit allowlist. Nothing outside this staging directory can enter the archive.
-    const files=['metadata.json','performance.json','console-errors.json','geographic-correspondence.json',
+    const files=[...collisionAudit.files,...finalFix.files,'metadata.json','performance.json','console-errors.json','geographic-correspondence.json',
       'report.html','connected-exploration.json',...connected.videos,'grenadier-cafe.json',...(cafe.video?[cafe.video]:[]),'maple-garden.json',...(maple.video?[maple.video]:[]),'grenadier-pond.json',...(pond.video?[pond.video]:[]),'cherry-hill.json',...(cherry.video?[cherry.video]:[]),'world-streaming.json',...streaming.videos,...entranceFiles,'high-park-terrain-review.json','building-grounding.json',...(groundingWalk.video?[groundingWalk.video]:[]),...terrainFiles,'memory-gameplay.json',...movementFiles,...standaloneFiles,...geographicFiles,...captures.flatMap(capture=>capture.file?[capture.file]:[]),...comparisonFiles];
     if((await run('zip',['-q','-X',archive,...files],{cwd:bundle})).code!==0)
       throw new Error('Falha ao criar o ZIP.');

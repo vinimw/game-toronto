@@ -1,3 +1,4 @@
+import {createWalkTest as geographicWalkTest} from '../src/movement.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
@@ -67,6 +68,7 @@ test('OSM visual details respect path clearance and quality reduces nearby detai
     const routes=world.features.filter(feature=>feature.kind==='path');
     const lawns=world.features.filter(feature=>feature.tags.landuse==='grass');
     const transform=new THREE.Matrix4();
+    const clearGeography=geographicWalkTest(world.features,world.bbox);
     assert.ok(widths.length>0);
     for(const {feature,width} of widths){
       assert.ok(Math.abs(width-realPathAppearance(feature).width)<.001);
@@ -77,7 +79,7 @@ test('OSM visual details respect path clearance and quality reduces nearby detai
       for(let i=0;i<batch.count;i++){
         batch.getMatrixAt(i,transform);
         const point=[transform.elements[12],transform.elements[14]];
-        assert.ok(stats.canWalk(...point,0));
+        assert.ok(clearGeography(...point,0));
         for(const f of routes)for(let j=1;j<f.points.length;j++)
           assert.ok(nearSegment(point,f.points[j-1],f.points[j])>=Math.max(pathWidth(f),realPathAppearance(f).width)/2);
         if(batch===vegetation[0]){

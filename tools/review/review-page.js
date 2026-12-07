@@ -7,7 +7,7 @@ import {loadRegion} from '../../src/scenes/load-region.js';
 import {buildWorld} from '../../src/world.js';
 import {createCharacter} from '../../src/character.js';
 import {qualityProfiles} from '../../src/visual-settings.js';
-import {latLonToLocal} from '../../src/geo.js';
+import {latLonToLocal,localToLatLon} from '../../src/geo.js';
 import {collectRenderedGeometry} from './rendered-geometry.js';
 import {validateNavigation} from './navigation.js';
 import {points} from './points.js';
@@ -87,7 +87,7 @@ function frameCamera(point,world,[x,z]){
 
 function geographicPosition([x,z],origin){
   if(!origin)return null;
-  return {lat:origin.lat-z/111320,lon:origin.lon+x/(111320*Math.cos(origin.lat*Math.PI/180))};
+  return localToLatLon([x,z],origin);
 }
 
 async function prepare(id){

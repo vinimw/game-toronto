@@ -1,50 +1,136 @@
 import * as THREE from 'three';
-const standard = (c,r=.96) => new THREE.MeshStandardMaterial({color:c,roughness:r});
-function mesh(geo,mat,parent,x,y,z,sx=1,sy=1,sz=1){ const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true; parent.add(m);return m; }
-export function createCharacter(scene) {
-  const root=new THREE.Group(); scene.add(root);
-  const skin=standard(0xf4c6a9), hair=standard(0x232129), coat=standard(0xf2eee2), red=standard(0xa45056), shoes=standard(0x383544);
-  const body=new THREE.Group(); root.add(body);
-  mesh(new THREE.CylinderGeometry(.30,.24,.84,9),coat,body,0,1.26,0);
-  mesh(new THREE.CylinderGeometry(.26,.39,.47,10),red,body,0,.75,0);
-  mesh(new THREE.SphereGeometry(.24,12,10),skin,body,0,2.05,0);
-  mesh(new THREE.SphereGeometry(.249,12,10,0,Math.PI*2,0,Math.PI*.57),hair,body,0,2.13,0);
-  mesh(new THREE.SphereGeometry(.19,10,8),hair,body,0,1.95,.19,1.15,1.36,.78);
-  mesh(new THREE.SphereGeometry(.146,8,6),hair,body,0,1.86,.28,.82,1.36,.7);
-  const leftArm=new THREE.Group();leftArm.position.set(-.325,1.56,0);body.add(leftArm);
-  const rightArm=new THREE.Group();rightArm.position.set(.325,1.56,0);body.add(rightArm);
-  const sleeve=new THREE.CylinderGeometry(.093,.071,.54,7);
-  const hand=new THREE.SphereGeometry(.076,7,5);
-  for(const arm of [leftArm,rightArm]){
-    mesh(sleeve,coat,arm,0,-.25,0);
-    mesh(hand,skin,arm,0,-.55,0,.86,1.22,.78);
+
+const material=color=>new THREE.MeshStandardMaterial({color,roughness:.88});
+const sphere=new THREE.SphereGeometry(1,16,12);
+
+function shape(parent,geometry,mat,position,scale=[1,1,1]){
+  const mesh=new THREE.Mesh(geometry,mat);
+  mesh.position.set(...position);
+  mesh.scale.set(...scale);
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function joint(parent,x,y,z=0){
+  const bone=new THREE.Bone();
+  bone.position.set(x,y,z);
+  parent.add(bone);
+  return bone;
+}
+
+// Ring profiles give the cloth and sleeves a fitted, continuous silhouette.
+function profile(rings,depth){
+  const geometry=new THREE.LatheGeometry(rings.map(([y,r])=>new THREE.Vector2(r,y)),24);
+  geometry.scale(1,1,depth);
+  return geometry;
+}
+
+const thigh=.375,shin=.365;
+const sole=.075;
+
+function solveLeg(leg,hipHeight,footY,forward){
+  const down=Math.max(.2,hipHeight-footY-sole);
+  const length=Math.min(Math.hypot(down,forward),thigh+shin-.0001);
+  const knee=Math.PI-Math.acos(THREE.MathUtils.clamp((thigh*thigh+shin*shin-length*length)/(2*thigh*shin),-1,1));
+  const hip=Math.atan2(forward,down)+Math.acos(THREE.MathUtils.clamp((thigh*thigh+length*length-shin*shin)/(2*thigh*length),-1,1));
+  leg.hip.rotation.x=hip;
+  leg.knee.rotation.x=-knee;
+  leg.ankle.rotation.x=knee-hip;
+}
+
+export function createCharacter(scene){
+  const root=new THREE.Group();
+  root.name='character-v2';
+  scene.add(root);
+  const skin=material(0xf0bb9d),hair=material(0x211e27),cloth=material(0xf3ecdd),red=material(0xa63145),shoe=material(0x302832);
+  const torso=joint(root,0,.81);
+  shape(torso,profile([[0,.21],[.045,.24],[.20,.213],[.37,.25],[.55,.30],[.65,.28],[.71,.155],[.72,.115]],.65),cloth,[0,0,0]);
+  const skirt=shape(torso,profile([[-.40,.35],[-.29,.318],[-.14,.274],[0,.224],[.035,.223]],.77),red,[0,0,0]);
+  skirt.material.side=THREE.DoubleSide;
+  const neck=joint(torso,0,.70);
+  shape(neck,sphere,skin,[0,.045,0],[.105,.15,.105]);
+  shape(neck,sphere,skin,[0,.305,-.015],[.197,.245,.178]);
+  shape(neck,sphere,skin,[0,.242,-.085],[.15,.139,.13]);
+  shape(neck,sphere,hair,[0,.38,.02],[.211,.204,.184]);
+  shape(neck,sphere,hair,[0,.285,.121],[.185,.228,.12]);
+  shape(neck,sphere,hair,[0,.267,.251],[.116,.135,.106]);
+  for(const side of [-1,1]){
+    shape(neck,sphere,skin,[side*.18,.297,.001],[.032,.064,.036]);
+    shape(neck,sphere,hair,[side*.164,.368,-.066],[.055,.141,.097]).rotation.z=side*.18;
   }
-  const leftLeg=new THREE.Group(),rightLeg=new THREE.Group();
-  leftLeg.position.set(-.13,.61,0);rightLeg.position.set(.13,.61,0);body.add(leftLeg,rightLeg);
-  const shin=new THREE.CylinderGeometry(.097,.074,.55,7);
-  const shoe=new THREE.BoxGeometry(.17,.11,.27);
-  for(const leg of [leftLeg,rightLeg]){
-    mesh(shin,skin,leg,0,-.26,0);
-    mesh(shoe,shoes,leg,0,-.545,-.06);
+
+  const arms=[],legs=[];
+  const sleeve=profile([[-.29,.058],[-.18,.071],[-.045,.087],[.015,.09],[.085,.02]],.94);
+  const upperLeg=profile([[-.375,.061],[-.31,.074],[-.13,.093],[0,.091]],.96);
+  const lowerLeg=profile([[-.365,.045],[-.29,.051],[-.14,.073],[0,.061]],.97);
+  for(const side of [-1,1]){
+    const shoulder=joint(torso,side*.27,.58),elbow=joint(shoulder,0,-.285);
+    shape(shoulder,sleeve,cloth,[0,0,0]);
+    shape(elbow,sphere,skin,[0,-.115,0],[.05,.157,.05]);
+    shape(elbow,sphere,skin,[0,-.258,-.011],[.052,.073,.036]);
+    arms.push({shoulder,elbow,side});
+    const hip=joint(root,side*.126,.81),knee=joint(hip,0,-thigh),ankle=joint(knee,0,-shin);
+    shape(hip,upperLeg,skin,[0,0,0]);
+    shape(knee,lowerLeg,skin,[0,0,0]);
+    shape(knee,sphere,skin,[0,0,0],[.062,.068,.063]);
+    shape(ankle,sphere,shoe,[0,-.015,-.065],[.069,.060,.15]);
+    legs.push({hip,knee,ankle,side});
   }
-  // Stylized shadow base (simple geometry, independent of renderer shadows).
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(.55,20),new THREE.MeshBasicMaterial({color:0x354c43,transparent:true,opacity:.18,depthWrite:false}));
-  disc.rotation.x=-Math.PI/2;disc.position.y=.043;root.add(disc);
-  let clock=0,stride=0,cadence=2;
+
+  const shadowMaterial=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{strength:{value:.19}},
+    vertexShader:'varying vec2 point; void main(){ point=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:'varying vec2 point; uniform float strength; void main(){ float a=max(0.0,1.0-dot(point,point)); gl_FragColor=vec4(.19,.21,.15,a*a*strength); }',
+  });
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.45,.87),shadowMaterial);
+  shadow.rotation.x=-Math.PI/2;
+  shadow.position.y=.042;
+  root.add(shadow);
+  let phase=0,time=0,gait=0,running=0,turn=0,lastYaw=null;
+  const ease=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
+  const sample=new THREE.Vector3(),normal=new THREE.Vector3(),planeNormal=new THREE.Vector3(0,0,1);
   return {
     root,
-    update(dt,speed){
-      const blend=1-Math.exp(-12*dt);
-      const targetCadence=speed>.1?(speed>6?11:8):2;
-      cadence+=(targetCadence-cadence)*blend;
-      stride+=(Math.min(.55,speed*.085)-stride)*blend;
-      clock+=dt*cadence;
-      const swing=Math.sin(clock)*stride;
-      leftLeg.rotation.x=swing;rightLeg.rotation.x=-swing;
-      leftArm.rotation.x=-swing*.68;rightArm.rotation.x=swing*.68;
-      body.position.y=Math.abs(swing)*.095;
-      body.rotation.y=swing*.12;
-
-    }
+    update(dt,speed,{terrain,castShadow=false}={}){
+      time+=dt;
+      const headingDelta=lastYaw===null?0:Math.atan2(Math.sin(root.rotation.y-lastYaw),Math.cos(root.rotation.y-lastYaw));
+      lastYaw=root.rotation.y;
+      turn=ease(turn,THREE.MathUtils.clamp(headingDelta/Math.max(.001,dt),-2.5,2.5),10,dt);
+      const pace=Math.max(0,Math.min(speed,9));
+      gait=ease(gait,pace>.08?Math.min(1,pace/2):0,13,dt);
+      running=ease(running,THREE.MathUtils.smoothstep(pace,5.4,8.8),8,dt);
+      phase=(phase+dt*Math.min(pace/(1.08+.46*running),3.2))%1;
+      const hipHeight=.81-gait*(.045+.025*running)+gait*.021*Math.cos(phase*Math.PI*4);
+      torso.position.y=hipHeight+.008*Math.sin(time*2.2);
+      torso.rotation.set(-gait*(.055+.16*running),gait*.10*Math.sin(phase*Math.PI*2),-.035*turn);
+      neck.rotation.y=-.04*turn;
+      skirt.scale.z=1+.28*gait;
+      root.updateMatrixWorld(true);
+      for(const [i,leg] of legs.entries()){
+        const cycle=(phase+i*.5)%1;
+        const progress=cycle<.6?cycle/.6:(cycle-.6)/.4;
+        const forward=(cycle<.6?1-2*progress:-Math.cos(Math.PI*progress))*(.24+.16*running)*gait;
+        const lift=cycle<.6?0:Math.sin(progress*Math.PI)*(.145+.105*running)*gait;
+        sample.set(leg.side*.126,0,-forward).applyMatrix4(root.matrixWorld);
+        const elevation=terrain?THREE.MathUtils.clamp(terrain.at(sample.x,sample.z)-root.position.y,-.09,.15):0;
+        leg.hip.position.y=hipHeight;
+        solveLeg(leg,hipHeight,elevation+lift,forward);
+        const {shoulder,elbow,side}=arms[i];
+        shoulder.rotation.x=-forward*(1.45+.6*running);
+        shoulder.rotation.z=side*(.10+.08*gait);
+        elbow.rotation.x=.16+.45*running+Math.max(0,shoulder.rotation.x)*.34;
+      }
+      shadow.visible=!castShadow;
+      if(terrain){
+        const x=root.position.x,z=root.position.z;
+        normal.set(-(terrain.at(x+.4,z)-terrain.at(x-.4,z))/.8,1,
+          -(terrain.at(x,z+.4)-terrain.at(x,z-.4))/.8).normalize();
+        normal.applyAxisAngle(THREE.Object3D.DEFAULT_UP,-root.rotation.y);
+        shadow.quaternion.setFromUnitVectors(planeNormal,normal);
+        shadow.position.y=.055;
+      }
+    },
   };
 }

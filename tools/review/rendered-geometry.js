@@ -10,8 +10,8 @@ export function collectRenderedGeometry(){
       mesh.updateWorldMatrix(true,false);
       const vertices=mesh.geometry.getAttribute('position'),a=new THREE.Vector3(),b=new THREE.Vector3();
       const midpoint=(i,j)=>{
-        a.fromBufferAttribute(vertices,i);
-        b.fromBufferAttribute(vertices,j);
+        a.fromBufferAttribute(vertices,mesh.geometry.userData.sourceVertexMap?.[i]??i);
+        b.fromBufferAttribute(vertices,mesh.geometry.userData.sourceVertexMap?.[j]??j);
         a.add(b).multiplyScalar(.5).applyMatrix4(mesh.matrixWorld);
         return [a.x,a.z];
       };

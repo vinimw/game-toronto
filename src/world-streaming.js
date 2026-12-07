@@ -35,7 +35,7 @@ export class WorldStreaming {
         }
         sector.pendingInitialPresentation=false;
         sector.wasLate=false;
-        sector.lastEvent={at:this.now(),type:'mount',textureUploadMs:result.textureUploadMs??0,
+        sector.lastEvent={at:this.now(),type:'mount',inView:sector.inView??false,inside:sector.inside??false,textureUploadMs:result.textureUploadMs??0,
           assetPreparationMs:result.assetPreparationMs??null};
         sector.activationMs=this.now()-start;
         sector.buildMs=result.buildMs??null;

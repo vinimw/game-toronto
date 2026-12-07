@@ -197,3 +197,31 @@ points.push(
   terrainView('94-milestone-west-road','West Road · entrada no corredor',[-164,530],174188399,[4,2.8,-5],[-2,1.3,14]),
   terrainView('90-milestone-cafe-access','Grenadier Café · aproximação à soleira exterior',[-74.5,779],125699284,[2,1.8,3],[.55,1,-3.15]),
 );
+
+points.push(
+  terrainView('89-release-zoo','High Park Zoo · exterior em Deer Pen Road',[24.59,840.54],14344718,[4,2.4,-6],[-4,1.3,1]),
+  terrainView('90-release-playground','Jamie Bell Adventure Playground · exterior',[613.05,1007.07],14344877,[-2,3,5],[25,2,-25]),
+);
+
+// Added for the High Park V1 art pass. These matched-height viewpoints follow
+// imported pedestrian ways and emphasize forest context between landmarks.
+points.push(
+  terrainView('100-forest-north-woods','Bosque norte · caminhada na borda das quadras',
+    [100.98,352.86],966454273,[-5,3.1,-8],[4,3.5,11]),
+  terrainView('101-forest-west-woods','Bosque oeste · caminho entre copas',
+    [-385.73,531.78],1188372880,[-5,3.1,-8],[5,3.3,12]),
+  terrainView('102-forest-east-woods','Bosque leste · trilha e fundo arbóreo',
+    [566.57,817.02],808224753,[-5,3.1,-8],[6,3.3,12]),
+  terrainView('104-forest-south-woods','Bosque sul · trilha e fundo arbóreo',
+    [343.66,1320],729091710,[-5,3.1,-8],[6,3.1,11]),
+  terrainView('105-forest-south-mobile','Balanced mobile · bosque sul',
+    [343.66,1320],729091710,[-5,3.1,-8],[6,3.1,11],'mobile'),
+);
+
+points.push(
+  terrainView('106-shore-reported','Margem relatada · X -442 / Z 473',[-442,473],174225267,[0,3.075,6.816],[0,1.48,-3]),
+  terrainView('107-shore-mobile','Margem relatada · mobile',[-442,473],174225267,[0,3.075,6.816],[0,1.48,-3],'mobile'),
+  terrainView('108-context-sports','Edifício de contexto · área esportiva',[-49,337],43806358,[8,4,9],[-12,3,0]),
+  terrainView('109-zoo-mobile','Zoo · aproximação mobile',[24.59,840.54],14344718,[4,2.4,-6],[-4,1.3,1],'mobile'),
+  terrainView('110-playground-mobile','Jamie Bell · torres conectadas',[613.05,1007.07],14344877,[-2,3,5],[25,2,-25],'mobile'),
+);

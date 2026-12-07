@@ -23,11 +23,12 @@ export async function evaluateConnectedExploration(browser,target,bundle){
         const [x,z]=segments[0].from,[u,v]=segments[0].to;
         window.stageCameraReview([x,z],Math.atan2(x-u,z-v));
         const slider=document.querySelector('#speed-slider');
-        slider.value='3.5';slider.dispatchEvent(new Event('input',{bubbles:true}));
+        slider.value='1';slider.dispatchEvent(new Event('input',{bubbles:true}));
         const label=document.createElement('div');label.id='connection-video-overlay';
         label.style='position:fixed;top:16%;left:8px;background:#17291edc;color:white;padding:7px;font:12px monospace;z-index:90;pointer-events:none';
         document.body.append(label);
       },plan);
+      const presentation=await page.evaluate(()=>window.prepareReviewPresentation());
       if(!mobile)recording=await startViewportVideo(page,viewport,12,{touchControls:false});
       await page.keyboard.down('w');
       let run;
@@ -57,13 +58,15 @@ export async function evaluateConnectedExploration(browser,target,bundle){
             if(now-lastSample>=220){
               const snapshot=window.inspectWorldStreaming();
               samples.push({ms:now-start,position:p,meters,next,renderer:snapshot.renderer,
+                estimatedTextureAndShadowBytes:snapshot.estimatedTextureAndShadowBytes,
                 sectors:snapshot.sectors.filter(s=>s.state==='active'||s.state==='loading').map(s=>({
-                  id:s.id,state:s.state,activationMs:s.activationMs,visiblePopInCount:s.visiblePopInCount,
+                  id:s.id,state:s.state,activationMs:s.activationMs,buildMs:s.buildMs,
+                  estimatedGeometryBytes:s.estimatedGeometryBytes,lastEvent:s.lastEvent,visiblePopInCount:s.visiblePopInCount,
                 }))});
               overlay.textContent=id+' · '+meters.toFixed(0)+' m · '+snapshot.sectors.filter(s=>s.state==='active').length+' setores';
               lastSample=now;
             }
-            if(now-start>120000||now-lastProgress>4000){finish('blocked',now,p);return;}
+            if(now-start>(id==='high-park-north-south'?520000:240000)||now-lastProgress>4000){finish('blocked',now,p);return;}
             requestAnimationFrame(step);
           }
           requestAnimationFrame(step);
@@ -73,7 +76,7 @@ export async function evaluateConnectedExploration(browser,target,bundle){
       const video=file?{file,validation:await recording.stop(join(bundle,file))}:null;
       const {intervals,samples:timeline,...detail}=run;
       const ordered=[...intervals].sort((a,b)=>a-b);
-      results.push({id,mobile,plan,...detail,video,errors,status:errors.length?'failed':run.status,
+      results.push({id,mobile,plan,presentation,...detail,video,errors,status:errors.length?'failed':run.status,
         ...frameStatistics(intervals),timeline,
         visiblePopIns:[...timeline.reduce((counts,sample)=>{
           for(const sector of sample.sectors)

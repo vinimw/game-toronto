@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import {parkSurfaceFinish} from './park-surface-finish.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Generic context buildings share one draw call per visible spatial batch.
 // Custom landmarks keep their original meshes and material controls.
 export function terrainBuildingBatches(scene){
-  const chunks=new Map();
+  const chunks=new Map(),identities=new Map();
   return {
     add(group,point){
       const key=point.map(value=>Math.floor(value/160)).join(':');
@@ -27,6 +28,7 @@ export function terrainBuildingBatches(scene){
           colors[i+2]=b*(tint?.getZ(vertex)??1);
         }
         geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+        const records=identities.get(key)??[];records.push({firstTriangle:parts.reduce((n,g)=>n+g.attributes.position.count/3,0),triangles:geometry.attributes.position.count/3,...group.userData});identities.set(key,records);
         parts.push(geometry);
         mesh.geometry.dispose();mesh.material.dispose();
       }
@@ -36,10 +38,10 @@ export function terrainBuildingBatches(scene){
       chunks.clear();
     },
     attach(){
-      const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-      for(const parts of chunks.values()){
+      const material=parkSurfaceFinish(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.91}),'wall');
+      for(const [key,parts] of chunks){
         const mesh=new THREE.Mesh(mergeGeometries(parts),material);
-        mesh.name='terrain-buildings';
+        mesh.name='terrain-buildings:'+key;mesh.userData={system:'terrain-building-batches',sector:key,features:identities.get(key)};
         scene.add(mesh);
         for(const part of parts)part.dispose();
       }
