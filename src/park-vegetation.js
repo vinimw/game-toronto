@@ -146,6 +146,7 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
     grass:grassTuft(),
     ...(real?{flower:new THREE.CircleGeometry(1,5).rotateX(-Math.PI/2)}:{}),
     stone:new THREE.IcosahedronGeometry(1),
+    boulder:new THREE.IcosahedronGeometry(1),
     contact:new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),
     ...(spring?{
       sakuraWood:sakuraWoodGeometry(),sakuraPale:sakuraCrownGeometry(0),sakuraRose:sakuraCrownGeometry(1),
@@ -274,7 +275,13 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
       const tint=rand()<.24?(spring?0xa6b574:0xb8a568):(spring?0x87a25f:0x77954c);
       add('grass',x,.008,z,size*.92,size*1.23,size*.92,tint);
     }
-    else add('stone',x,size*.21,z,size*.78,size*.54,size,0xb1a58b);
+    else {
+      // Keep pebbles traversable. A small subset of verge stones are boulders
+      // only where the same placement clearance accepts their full scale.
+      const boulder=world.terrain&&i%4===0&&clear(point,1.12);
+      const rockSize=boulder?size*3.15:size;
+      add(boulder?'boulder':'stone',x,rockSize*.21,z,rockSize*.78,rockSize*.54,rockSize,0xb1a58b);
+    }
   }
   const blossomPositions=[],seasonalTreePlacements=[],seasonalTreeIds=new Set();
   const center=sakuraGrove?grovePosition(world,sakuraGrove):null;
@@ -410,7 +417,19 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
         treeCounts:grid('trunk','sakuraWood'),shrubInstanceCounts:grid('shrub')}};
   }
   if(world.terrain)for(const {center} of cameraVolumes)center[1]+=world.terrain.at(center[0],center[2]);
-  return {trees:trees.length,cameraVolumes,setCameraOccluders,setForestFallbackVisible,seasonalTreePlacements,
+  const physicalObstacles=[];
+  for(const shape of ['trunk','sakuraWood','boulder']){
+    for(const [index,item] of (groups.get(shape)??[]).entries()){
+      const size=new THREE.Vector3().setFromMatrixScale(item.matrix);
+      physicalObstacles.push({
+        id:item.treeId??'stone:'+index,sector:'park-vegetation',
+        kind:shape==='boulder'?'stone':'tree',x:item.x,z:item.z,
+        radius:shape==='boulder'?Math.min(size.x,size.z)*.8:size.x*(shape==='trunk'?.27:.32),
+        height:shape==='boulder'?size.y*1.5:size.y,
+      });
+    }
+  }
+  return {trees:trees.length,physicalObstacles,cameraVolumes,setCameraOccluders,setForestFallbackVisible,seasonalTreePlacements,
     setSeasonalFallbackVisible,vegetationMetrics:real?vegetationMetrics:undefined,
     setDetailFocus:real?updateDetails:undefined,setQuality(next){
     profile=Object.hasOwn(qualityProfiles,next)?next:'balanced';

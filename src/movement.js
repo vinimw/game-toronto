@@ -34,7 +34,7 @@ export function overlapsPolygon(point, polygon, radius) {
   return polygon.some((a, i) => nearSegment(point, a, polygon[(i + 1) % polygon.length]) <= radius);
 }
 
-export function createWalkTest(features, bbox, {onReject}={}) {
+export function createWalkTest(features, bbox, {onReject,environment}={}) {
   const obstacles=features.filter(f=>['water','building'].includes(f.kind)||f.tags?.leisure==='swimming_pool')
     .map(feature=>({feature,bounds:cameraBoundsOf(feature)}));
   function inspect(x,z,radius=PLAYER_RADIUS,current=null){
@@ -46,13 +46,15 @@ export function createWalkTest(features, bbox, {onReject}={}) {
       if(!overlapsPolygon([x,z],f.points,radius))continue;
       feature=f;reason=f.kind;distance=Math.min(...f.points.map((p,i)=>nearSegment([x,z],p,f.points[(i+1)%f.points.length])));break;
     }
-    return {allowed:reason===null,reason,osmId:feature?.osmId??feature?.id??null,distanceToEdge:distance,current,destination:[x,z],radius};
+    const hit=reason===null?environment?.query(x,z,radius):null;
+    if(hit){reason=hit.obstacle.kind;distance=hit.distance;}
+    return {allowed:reason===null,reason,...(hit?{obstacleId:hit.obstacle.id,sector:hit.obstacle.sector}:{}),osmId:feature?.osmId??feature?.id??null,distanceToEdge:distance,current,destination:[x,z],radius};
   }
   const walk=(x,z,radius=PLAYER_RADIUS,current=null)=>{
     // Preserve the inexpensive boolean path unless diagnostics are requested.
     if(!onReject)return Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(radius)&&radius>=0&&
       x>bbox[0]+radius&&x<bbox[2]-radius&&z>bbox[1]+radius&&z<bbox[3]-radius&&
-      !obstacles.some(({feature:f,bounds:[a,b,c,d]})=>x>=a-radius&&x<=c+radius&&z>=b-radius&&z<=d+radius&&overlapsPolygon([x,z],f.points,radius));
+      !environment?.query(x,z,radius)&&!obstacles.some(({feature:f,bounds:[a,b,c,d]})=>x>=a-radius&&x<=c+radius&&z>=b-radius&&z<=d+radius&&overlapsPolygon([x,z],f.points,radius));
     const result=inspect(x,z,radius,current);if(!result.allowed)onReject(result);return result.allowed;
   };
   walk.inspect=inspect;return walk;
