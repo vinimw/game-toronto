@@ -285,7 +285,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
   const maple=world.features.find(feature=>feature.osmId===mapleWay);
   let garden,gardenTick;
   if(maple)manifests.push({
-    id:mapleSector,bounds:mapleBounds,loadRadius:75,keepRadius:150,lane:'garden',
+    id:mapleSector,bounds:mapleBounds,loadRadius:103,keepRadius:150,lane:'garden',
     lods:['high','balanced','low'],continuousPresentation:true,
     assets:{source:'OSM 251569209 and procedural planting',shared:[]},
     async load(signal,frame){
@@ -328,7 +328,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     },
   });
   if(world.dataset==='high-park-expanded')for(const corridor of corridors)manifests.push({
-    id:'high-park:'+corridor.id,bounds:corridor.bounds,loadRadius:corridor.beds?104:92,keepRadius:167,lane:'corridor',
+    id:'high-park:'+corridor.id,bounds:corridor.bounds,loadRadius:corridor.beds?126:114,keepRadius:167,lane:'corridor',
     lods:['high','balanced'],hasDetail:()=>quality!=='low',assets:{source:'Shared authored maple and oak GLBs',shared:corridorModelKeys},
     async load(signal,frame){
       await frame();signal.throwIfAborted();

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {pointInPolygon} from './geo.js';
+import {pointInPolygon,seeded} from './geo.js';
 import {corridorClearance} from './park-corridor-understory.js';
 import geography from './high-park-south-osm.json' with {type:'json'};
 
@@ -49,6 +49,30 @@ export function buildSouthernLandmark(world,site){
     mesh.position.copy(start).add(end).multiplyScalar(.5);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.normalize());root.add(mesh);
   }
+  const clear=corridorClearance(world,site.bounds);
+  // Low, non-blocking planting beside the existing access, outside mapped paths.
+  const plants=new THREE.MeshStandardMaterial({color:0x66734b,roughness:1,side:THREE.DoubleSide});
+  const random=seeded(site.osmId);
+  if(sign){
+    const [x,z]=sign;
+    for(let n=0;n<120;n++){
+      const angle=random()*Math.PI*2, radius=2+random()*15;
+      const px=x+Math.cos(angle)*radius,pz=z+Math.sin(angle)*radius;
+      if(!pointInPolygon([px,pz],site.points)||!clear([px,pz],.55))continue;
+      if(towers.some(([tx,tz])=>Math.hypot(px-tx,pz-tz)<2.5))continue;
+      const positions=[];
+      for(let blade=0;blade<7;blade++){
+        const turn=blade*2.39996,dx=Math.cos(turn),dz=Math.sin(turn);
+        positions.push(-dz*.045,0,dx*.045,dz*.045,0,-dx*.045,dx*.24,.18+random()*.28,dz*.24);
+      }
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      geometry.computeVertexNormals();
+      const mesh=new THREE.Mesh(geometry,plants);
+      mesh.position.set(px,world.terrain.at(px,pz)-.01,pz);
+      root.add(mesh);
+    }
+  }
   if(playground){
     // OSM identifies the park boundary, not equipment locations. This connected
     // timber play structure is an explicitly illustrative V1 composition.
@@ -77,9 +101,9 @@ export function buildSouthernLandmark(world,site){
         const y=floor+.40+rung*(height-.55)/5;
         beam([x-half*1.12,y,z-.52],[x-half*1.12,y,z+.52],.035,accent);
       }
-      if(i===1){
-        const cap=new THREE.Mesh(new THREE.ConeGeometry(1.9*scale,1.12,4),roof);
-        cap.rotation.y=Math.PI/4;cap.position.set(x,deck+height*.43,z);root.add(cap);
+      {
+        const cap=new THREE.Mesh(new THREE.ConeGeometry(1.75*scale,i===1?1.6:1.15,4),roof);
+        cap.rotation.y=Math.PI/4;cap.position.set(x,deck+height*.46,z);root.add(cap);
         for(const dx of [-half,half])for(const dz of [-half,half])
           beam([x+dx,deck,z+dz],[x,deck+height*.43-.08,z],.075,roof);
       }
@@ -97,6 +121,14 @@ export function buildSouthernLandmark(world,site){
           const foot=start.clone().lerp(end,t).add(offset),top=foot.clone();top.y+=.85;
           beam(foot.toArray(),top.toArray(),.045);
           if(previous)beam(previous.toArray(),top.toArray(),.045,accent);
+          if(previous){
+            const midpoint=previous.clone().lerp(top,.5);
+            midpoint.y-=.28;
+            const rope=top.clone();rope.y-=.25;
+            const startRope=previous.clone();startRope.y-=.25;
+            beam(startRope.toArray(),midpoint.toArray(),.025,accent);
+            beam(midpoint.toArray(),rope.toArray(),.025,accent);
+          }
           previous=top;
         }
       }
@@ -137,7 +169,6 @@ export function buildSouthernLandmark(world,site){
       }
       if(tangent){
         const [dx,dz]=tangent,sideX=-dz,sideZ=dx;
-        const clear=corridorClearance(world,site.bounds);
         for(const side of [-1,1]){
           const px=x+side*1.9*sideX,pz=z+side*1.9*sideZ,foot=world.terrain.at(px,pz);
           box(px,(foot+y+2.62)/2,pz,.24,y+2.62-foot,.24);
