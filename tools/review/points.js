@@ -80,8 +80,8 @@ points.push(
   entranceView('50-north-path-edge','Entrada norte · trilha e borda',[-20,-105],[-3.9,2.05,2],[-1.8,1.3,-8]),
   entranceView('51-north-entrance-mobile','Entrada norte · composição mobile',[-15,-114],[-5,2.95,-31],[-1.7,3.0,-4.6],'mobile'),
   entranceView('52-north-area-aerial','Entrada norte · visão aérea oblíqua',[-16,-115],[-5,37,-35],[-2,0,14]),
-  {...entranceView('54-north-tree-before','Entrada norte · árvores anteriores',[-23,-100],[-8,2.7,-16],[-12,7,1]),legacyEntrance:true},
-  entranceView('55-north-tree-after','Entrada norte · árvores novas',[-23,-100],[-8,2.7,-16],[-12,7,1]),
+  {...entranceView('54-north-tree-before','Entrada norte · árvores anteriores',[-23,-100.65],[-8,2.7,-16],[-12,7,1]),legacyEntrance:true},
+  entranceView('55-north-tree-after','Entrada norte · árvores novas',[-23,-100.65],[-8,2.7,-16],[-12,7,1]),
 );
 points.push({...points.find(point=>point.id==='51-north-entrance-mobile'),
   id:'53-north-entrance-mobile-before',label:'Entrada norte · mobile anterior',legacyEntrance:true});

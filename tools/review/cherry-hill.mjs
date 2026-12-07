@@ -55,7 +55,7 @@ export async function evaluateCherryHill(browser,target,bundle,safeMessage,{pond
     const north=await stats(page);
     assert.equal(north.cherryHill.assets,null);
     assert.ok(north.cherryHill.futureMemoryPosition);
-    const startPose=cafe?[-149.9,761.41]:maple?[-125,795]:[-198,561];
+    const startPose=cafe?[-149.9,761.41]:maple?[-125,795]:[-199,561];
     await stage(startPose,Math.PI);
     const position=()=>page.locator('#game canvas').evaluate(canvas=>JSON.parse(canvas.dataset.reviewPose).position.local);
     await page.waitForFunction(z=>JSON.parse(document.querySelector('#game canvas').dataset.reviewPose).position.local[2]===z,startPose[1]);
