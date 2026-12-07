@@ -7,3 +7,5 @@
 - Ampliar materiais, vegetação e microdetalhes em um passe global alinhado a Toronto.
 - Validar itinerário digital do Trackless Train antes de modelar circulação.
 - Considerar interiores, NPCs, animais interativos, clima e ciclo dia/noite em etapas futuras.
+
+O [briefing de Toronto](TORONTO_CITY_EXPANSION_BRIEF.md) define a interface geográfica. A lista acima reúne trabalhos posteriores. Testes em aparelho físico e defeitos encontrados na aceitação da V1 devem ser rastreados separadamente.

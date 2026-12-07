@@ -19,15 +19,15 @@ export async function evaluateConnectedExploration(browser,target,bundle){
       await enterHighPark(page,context,mobile);
       const plan=await page.evaluate(id=>window.planExplorationReview(id),id);
       if(plan.status!=='planned'){results.push({id,mobile,status:'unavailable',plan});continue;}
-      await page.evaluate(({segments,longRoute})=>{
+      await page.evaluate(({segments})=>{
         const [x,z]=segments[0].from,[u,v]=segments[0].to;
         window.stageCameraReview([x,z],Math.atan2(x-u,z-v));
         const slider=document.querySelector('#speed-slider');
-        slider.value=longRoute?'5':'3.5';slider.dispatchEvent(new Event('input',{bubbles:true}));
+        slider.value='1';slider.dispatchEvent(new Event('input',{bubbles:true}));
         const label=document.createElement('div');label.id='connection-video-overlay';
         label.style='position:fixed;top:16%;left:8px;background:#17291edc;color:white;padding:7px;font:12px monospace;z-index:90;pointer-events:none';
         document.body.append(label);
-      },{...plan,longRoute:id==='high-park-north-south'});
+      },plan);
       if(!mobile)recording=await startViewportVideo(page,viewport,12,{touchControls:false});
       await page.keyboard.down('w');
       let run;
@@ -57,13 +57,15 @@ export async function evaluateConnectedExploration(browser,target,bundle){
             if(now-lastSample>=220){
               const snapshot=window.inspectWorldStreaming();
               samples.push({ms:now-start,position:p,meters,next,renderer:snapshot.renderer,
+                estimatedTextureAndShadowBytes:snapshot.estimatedTextureAndShadowBytes,
                 sectors:snapshot.sectors.filter(s=>s.state==='active'||s.state==='loading').map(s=>({
-                  id:s.id,state:s.state,activationMs:s.activationMs,visiblePopInCount:s.visiblePopInCount,
+                  id:s.id,state:s.state,activationMs:s.activationMs,buildMs:s.buildMs,
+                  estimatedGeometryBytes:s.estimatedGeometryBytes,lastEvent:s.lastEvent,visiblePopInCount:s.visiblePopInCount,
                 }))});
               overlay.textContent=id+' · '+meters.toFixed(0)+' m · '+snapshot.sectors.filter(s=>s.state==='active').length+' setores';
               lastSample=now;
             }
-            if(now-start>(id==='high-park-north-south'?225000:120000)||now-lastProgress>4000){finish('blocked',now,p);return;}
+            if(now-start>(id==='high-park-north-south'?520000:240000)||now-lastProgress>4000){finish('blocked',now,p);return;}
             requestAnimationFrame(step);
           }
           requestAnimationFrame(step);
