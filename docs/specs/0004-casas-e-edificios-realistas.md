@@ -57,6 +57,7 @@ Implementada em `feat/graphics-realism`. Documentação: [docs/art/building-faca
 
 ## Notas posteriores
 *(append-only)*
+- **0005:** mede e trata o custo de carregamento criado por esta spec (1,84 M de triângulos e 163 chamadas de desenho no High Park, sombra 2048², folhas extras): pré-carga com progresso real, pré-compilação de shaders e arredores montados antes de liberar o jogador. Não reduz triângulos nem o mapa de sombra.
 
 ## Escopo ampliado e iteração 2 (mesma spec, mesmo PR)
 Regra do projeto confirmada pelo usuário: **uma spec por PR**; ajustes pedidos antes do PR ser mesclado entram nesta spec, não em novas. Após testar a primeira versão, o usuário avaliou que as casas "ainda parecem Minecraft" e enviou uma imagem de referência (`docs/references/target-look.webp`): luz quente com sombras salpicadas, copas densas e detalhadas, grama e flores, caminho de terra pintado, fundo suave. Por isso este PR cobre o gráfico como um todo, em etapas, e o título passou de "casas" para "gráfico".

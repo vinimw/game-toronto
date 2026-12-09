@@ -12,8 +12,12 @@ function localPoint(geo, origin) {
 }
 
 export class SceneManager {
-  constructor({manifest,loadRegion,buildScene,avatar,sharedResources=[],onBusy=()=>{},onProgress=()=>{},fade=async()=>{},onActivate=()=>{},preparePresentation=async()=>{}}) {
-    Object.assign(this,{manifest,loadRegion,buildScene,avatar,onBusy,onProgress,fade,onActivate,preparePresentation});
+  constructor({manifest,loadRegion,buildScene,avatar,sharedResources=[],onBusy=()=>{},onProgress=()=>{},fade=async()=>{},onActivate=()=>{},preparePresentation=async()=>{},
+    progress=null,prepareDownloads=async()=>{},warmup=async()=>{},yieldToPaint=async()=>{}}) {
+    // `progress` (LoadingProgress) receives measured phases; the other hooks
+    // download region files, warm up the GPU and let the screen repaint between
+    // blocking steps. All are optional so the manager stays usable headless.
+    Object.assign(this,{manifest,loadRegion,buildScene,avatar,onBusy,onProgress,fade,onActivate,preparePresentation,progress,prepareDownloads,warmup,yieldToPaint});
     this.sharedResources=new Set([...collectResources(avatar.root),...sharedResources]);
     this.active=null;this.loading=false;
     const ids=new Set();
@@ -71,28 +75,43 @@ export class SceneManager {
     this.active=null;
   }
 
-  async load(id,entryId) {
+  async load(id,entryId,{keepProgress=false}={}) {
     if(this.loading)return false; // No overlapping transitions or double taps.
     const definition=this.manifest[id];
     if(!definition?.entries[entryId])throw new Error(`Unknown region entry: ${id}/${entryId}`);
     this.loading=true;
     let previous=null;
+    const {progress}=this;
     try {
       this.onBusy(true);
+      if(!keepProgress)progress?.reset();
       await this.fade(true,definition.name);
+      // Region files first, with measured bytes, so a network failure leaves
+      // the current scene untouched and tells the player what failed.
+      progress?.begin('download');
+      await this.prepareDownloads(definition);
+      progress?.complete('download');
       // Keep the old scene for recoverable data/validation errors. Only data,
       // never a second GPU scene, is prepared while it remains alive.
       this.onProgress('Dados geográficos');
+      progress?.begin('build',{total:3,detail:'Lendo o mapa'});
       const prepared=this.prepare(id,entryId,await this.loadRegion(definition,this.onProgress));
+      progress?.advance('build',1,{detail:'Montando terreno, edifícios e vegetação'});
       if(this.active)previous={prepared:this.active,position:[this.avatar.root.position.x,this.avatar.root.position.z],yaw:this.avatar.root.rotation.y};
       this.onProgress('Terreno e navegação');
       this.unload();
       let destination;
       try {
+        await this.yieldToPaint(); // Show the phase before the blocking build.
         destination=this.create(prepared);
+        progress?.complete('build');
+        progress?.begin('arrival',{total:1,detail:'Arredores da chegada'});
         if(prepared.world.streamingEager)await destination.stats.streaming?.prime();
-        await this.preparePresentation(destination);
+        await this.preparePresentation(destination,progress);
+        progress?.complete('arrival');
         this.activate(destination);
+        await this.warmup(destination,progress);
+        progress?.finish();
       } catch(error) {
         if(destination&&this.active!==destination){
           destination.stats.streaming?.dispose();
@@ -101,9 +120,13 @@ export class SceneManager {
         this.unload();
         // Rebuild the old scene only after partial destination disposal.
         if(previous)this.activate(this.create(previous.prepared),previous.position,previous.yaw);
+        progress?.fail(error);
         throw error;
       }
       return true;
+    } catch(error) {
+      progress?.fail(error);
+      throw error;
     } finally {
       try {await this.fade(false,definition.name);}
       finally {this.loading=false;this.onBusy(false);}

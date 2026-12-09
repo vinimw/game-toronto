@@ -102,21 +102,28 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
   shadow.rotation.x=-Math.PI/2;
   shadow.position.y=.042;
   root.add(shadow);
-  let approved;
-  const ready=load ? Promise.resolve().then(load).then(asset=>{
+  let approved,loadError=null;
+  // A failed download leaves the procedural avatar and records why, so the
+  // loading screen can offer a retry instead of failing silently.
+  const attach=source=>Promise.resolve().then(source).then(asset=>{
     approved=prepareApprovedAvatar(asset,root);
     for(const child of root.children) if(child.isBone) child.visible=false;
+    loadError=null;
     return true;
   }).catch(error=>{
+    loadError=error;
     console.warn('Could not load the approved avatar',error);
     return false;
-  }) : Promise.resolve(false);
+  });
+  let ready=load ? attach(load) : Promise.resolve(false);
   let phase=0,time=0,gait=0,running=0,turn=0,lastYaw=null;
   const ease=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
   const sample=new THREE.Vector3(),normal=new THREE.Vector3(),planeNormal=new THREE.Vector3(0,0,1);
   return {
     root,
-    ready,
+    get ready(){return ready;},
+    get loadError(){return loadError;},
+    retryApproved(source=load){return ready=source?attach(source):Promise.resolve(false);},
     resetMotion(){approved?.reset();},
     diagnostics(){return approved?.diagnostics()??{state:'fallback'};},
     update(dt,speed,options={}){

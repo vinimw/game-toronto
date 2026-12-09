@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
+import {assets} from '../asset-fetch.js';
 import {FootIK} from './foot-ik.js';
 import {Springs} from './springs.js';
 import {prepareLocomotionLoop} from './locomotion-loop.js';
@@ -9,8 +10,10 @@ import {playbackRate, requiredClips, selectClip, strideSpeeds, transitionClips} 
 import physics from './physics.json' with {type:'json'};
 
 let asset;
-export function loadApprovedAvatar() {
-  return asset ??= new GLTFLoader().loadAsync(assetUrl('assets/characters/character_deformacao.glb'))
+// The first caller decides who sees byte progress; later callers share the promise.
+export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
+  return asset ??= assets.load('assets/characters/character_deformacao.glb',{onBytes,signal})
+    .then(bytes=>{onDecode?.();return new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'));})
     .catch(error=>{asset=undefined;throw error;});
 }
 

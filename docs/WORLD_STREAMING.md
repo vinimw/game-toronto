@@ -126,3 +126,7 @@ node tools/review/production-base.mjs /toronto-live/
 O teste serve apenas `dist` e percorre o jogo com mouse/teclado e touch
 emulado. O Review Export registra os vídeos e a linha do tempo de ida
 e volta no diagnóstico de streaming.
+- Antes de liberar o primeiro quadro (spec 0005), `primeSurroundings` monta
+  todos os setores com `distância ≤ loadRadius` na chegada, os programas de cada
+  setor são compilados em paralelo antes de entrar na cena e o loading mostra
+  bytes e trechos reais. Detalhes em [LOADING](LOADING.md).

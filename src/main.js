@@ -20,6 +20,11 @@ import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 import {drawLocalMap} from './local-map.js';
+import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
+import {AssetLoadError,assets} from './asset-fetch.js';
+import {preloadAssets,prefetchAssets} from './preload.js';
+import {avatarAsset,regionAssets,shouldPrefetch} from './preload-plan.js';
+import {loadApprovedAvatar} from './approved-character/avatar.js';
 const $=id=>document.getElementById(id);
 const flags=new URLSearchParams(location.search);
 const reviewCapture=import.meta.env.DEV&&flags.get('review')==='1';
@@ -57,7 +62,12 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.16;
 $('game').appendChild(renderer.domElement);
-const avatar=createCharacter(new THREE.Group());
+// Real, measured loading progress. The avatar is a required download: it is
+// counted here and awaited before the first scene so it never swaps in later.
+const progress=new LoadingProgress();
+const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
+progress.addTotal('download',assets.expectedBytes(avatarAsset));
+const avatar=createCharacter(new THREE.Group(),{load:()=>loadApprovedAvatar({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
 const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
@@ -77,24 +87,160 @@ const transition=$('scene-transition');
 const retry=$('transition-retry');
 let firstLandmarkVisibleMs=null,firstLandmarkDetailedMs=null,lastRenderMs=null;
 let transitionStarted=0,firstImageMs=null,movementReadyMs=null,firstRender=0;
+const bar=$('transition-bar'),fill=$('transition-fill'),content=document.querySelector('.transition-content');
+let paintQueued=false;
+function paintProgress(snapshot=progress.snapshot()){
+  if('failed' in content.dataset)return; // An error message is showing; keep it.
+  const percent=snapshot.percent;
+  fill.style.transform='scaleX('+snapshot.fraction.toFixed(4)+')';
+  bar.setAttribute('aria-valuenow',String(percent));
+  bar.setAttribute('aria-valuetext',percent+'% · '+snapshot.label);
+  $('transition-percent').textContent=percent+'%';
+  $('transition-stage').textContent=snapshot.label+(snapshot.detail?' · '+snapshot.detail:'');
+  $('transition-bytes').textContent=snapshot.bytesTotal>0&&snapshot.phaseId==='download'
+    ?formatBytes(snapshot.bytesDone)+' de '+formatBytes(snapshot.bytesTotal)+(snapshot.etaSeconds!==null?' · '+formatEta(snapshot.etaSeconds):''):'';
+  $('transition-hint').textContent=snapshot.slow&&snapshot.phaseId==='download'
+    ?'Conexão lenta. A primeira visita baixa mais; nas próximas, os arquivos já estarão guardados neste aparelho.':'';
+}
+progress.subscribe(()=>{
+  if(paintQueued)return;
+  paintQueued=true;
+  requestAnimationFrame(()=>{paintQueued=false;paintProgress();});
+});
+paintProgress();
+// Blocks on the player's choice after a failure. Downloaded files stay cached,
+// so "Tentar novamente" resumes instead of starting from zero.
+function askPlayer(title,message,actions){
+  transition.classList.remove('hidden');transition.style.opacity='1';
+  content.dataset.failed='';
+  $('transition-label').textContent=title;
+  $('transition-stage').textContent=message;
+  $('transition-bytes').textContent='';$('transition-hint').textContent='';
+  const buttons=[retry,$('transition-alt')];
+  return new Promise(resolve=>{
+    buttons.forEach((button,index)=>{
+      const action=actions[index];
+      button.hidden=!action;
+      if(!action)return;
+      button.textContent=action.label;
+      button.onclick=()=>{
+        for(const item of buttons){item.hidden=true;item.onclick=null;}
+        delete content.dataset.failed;
+        resolve(action.id);
+      };
+    });
+    buttons.find(button=>!button.hidden)?.focus();
+  });
+}
+const failureText=error=>error instanceof AssetLoadError?error.message:(error?.message??'Erro desconhecido.');
+async function ensureAvatar(){
+  if(avatarSettled)return;
+  for(;;){
+    if(await avatar.ready){avatarSettled=true;return;}
+    const choice=await askPlayer('Não foi possível baixar a personagem.',failureText(avatar.loadError)+' Verifique a conexão.',
+      [{id:'retry',label:'Tentar novamente'},{id:'simple',label:'Continuar com a personagem simples'}]);
+    if(choice==='simple'){avatarSettled=true;return;}
+    progress.reset();
+    progress.addTotal('download',assets.expectedBytes(avatarAsset));
+    $('transition-label').textContent='Carregando Toronto…';
+    avatar.retryApproved();
+  }
+}
+let avatarSettled=false;
 async function startGame(){
   retry.hidden=true;
-  try{await manager.load('toronto','start');showToast('Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');}
+  delete content.dataset.failed;
+  try{
+    await ensureAvatar();
+    await manager.load('toronto','start',{keepProgress:true});
+    showToast('Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
+    afterFirstScene();
+  }
   catch(error){
     console.error('Initial region failed:',error);
     transition.classList.remove('hidden');transition.style.opacity='1';
+    content.dataset.failed='';
     $('transition-label').textContent='Não foi possível abrir Toronto.';
-    $('transition-stage').textContent='';
-    $('transition-bytes').textContent='';
-    retry.hidden=false;retry.focus();
+    $('transition-stage').textContent=failureText(error);
+    $('transition-bytes').textContent='';$('transition-hint').textContent='';
+    retry.hidden=false;retry.onclick=startGame;retry.focus();
   }
 }
-retry.addEventListener('click',startGame);
-const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:buildWorld,avatar,
-  async preparePresentation(destination){
+// Park files are small next to the avatar; fetch them in the background while
+// the player is still in Toronto, unless the connection asks us not to.
+function afterFirstScene(){
+  const hint=connectionHint();
+  void assets.prune();
+  if(!shouldPrefetch({saveData:hint.saveData,verySlow:hint.verySlow,demo:flags.get('map')==='demo'}))return;
+  void prefetchAssets(parkFiles(),{assets,idle:callback=>('requestIdleCallback' in window?requestIdleCallback(callback,{timeout:4000}):setTimeout(callback,400))});
+}
+const parkFiles=()=>regionAssets('high-park',{expanded:flags.get('park')==='expanded',quality});
+// Lets the loading screen repaint before a blocking step; never waits on a hidden tab.
+const nextPaint=()=>new Promise(resolve=>{
+  const timer=setTimeout(resolve,120);
+  requestAnimationFrame(()=>setTimeout(()=>{clearTimeout(timer);resolve();},0));
+});
+// Waits for the real downloads of a region. A failure asks the player; a retry
+// reuses whatever already reached the cache.
+async function downloadRegion(definition){
+  if(flags.get('map')==='demo'||definition.id!=='high-park')return;
+  const paths=regionAssets(definition.id,{expanded:flags.get('park')==='expanded',quality});
+  for(;;){
+    try{await preloadAssets(paths,{assets,progress,concurrency:mobile?2:3});return;}
+    catch(error){
+      console.warn('Region download failed:',error);
+      const choice=await askPlayer('Não foi possível baixar '+definition.name+'.',failureText(error),
+        [{id:'retry',label:'Tentar novamente'},{id:'cancel',label:'Voltar'}]);
+      if(choice==='cancel')throw error;
+      $('transition-label').textContent='Carregando '+definition.name+'…';
+      progress.reset();
+    }
+  }
+}
+// Renders the destination from the arrival point in four directions while the
+// loading screen is still opaque: programs compile, the shadow map is
+// allocated and geometry/textures reach the GPU before the player sees them.
+async function warmUp(destination,phases){
+  const warm=camera.clone();
+  const [x,z]=[avatar.root.position.x,avatar.root.position.z];
+  const y=(destination.stats.terrain?.at(x,z)??0)+2.4;
+  const place=index=>{
+    warm.position.set(x,y,z);
+    warm.rotation.set(-.12,destination.yaw+index*Math.PI/2,0,'YXZ');
+    warm.updateMatrixWorld(true);
+  };
+  const programsBefore=renderer.info.programs?.length??0;
+  phases?.begin('compile',{total:1,detail:'Programas de sombreamento'});
+  try{
+    destination.stats.updateCharacterShadow?.(avatar.root.position);
+    place(0);
+    if(renderer.compileAsync)await renderer.compileAsync(destination.scene,warm);
+  }catch(error){console.warn('Shader precompile skipped:',error);}
+  phases?.complete('compile');
+  phases?.begin('frame',{total:4,detail:'Enviando a cena para a GPU'});
+  for(let index=0;index<4;index++){
+    try{place(index);renderer.render(destination.scene,warm);}
+    catch(error){console.warn('Warm-up render skipped:',error);break;}
+    phases?.advance('frame',1);
+    await nextPaint();
+  }
+  phases?.complete('frame');
+  warmUpStats={programsBefore,programsAfter:renderer.info.programs?.length??0};
+}
+let warmUpStats=null;
+const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:buildWorld,avatar,progress,
+  prepareDownloads:downloadRegion,warmup:warmUp,yieldToPaint:nextPaint,
+  async preparePresentation(destination,phases){
     destination.stats.setQuality(quality);
-    if(!destination.stats.streaming?.primeArrival)return;
-    destination.visualReadiness=await destination.stats.streaming.primeArrival(destination.spawn);
+    const streaming=destination.stats.streaming;
+    if(!streaming?.primeArrival)return;
+    // Build everything the streaming queue wants around the arrival point, so
+    // nothing pops in after the screen goes away. Progress counts sectors.
+    await streaming.primeSurroundings(destination.spawn,{report:({done,total,sector})=>{
+      if(!done&&total)phases?.begin('arrival',{total,detail:'0 de '+total+' trechos'});
+      else if(sector)phases?.advance('arrival',1,{detail:done+' de '+total+' trechos'});
+    }});
+    destination.visualReadiness=await streaming.primeArrival(destination.spawn);
   },
   onBusy(busy){
     controls.reset();
@@ -102,15 +248,12 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(!busy&&manager.active)movementReadyMs=performance.now()-transitionStarted;
     $('app').setAttribute('aria-busy',String(busy));
   },
-  onProgress(stage,bytes){
-    $('transition-stage').textContent=stage;
-    if(Number.isFinite(bytes))$('transition-bytes').textContent=
-      Math.round(bytes/1024).toLocaleString('pt-BR')+' KiB de dados recebidos';
-  },
+  onProgress(){}, // Measured phases come from `progress`; this hook only remains for callers that want raw stages.
   async fade(opaque,name){
-    if(opaque){$('transition-stage').textContent='Preparando região';$('transition-bytes').textContent='';}
+    const alreadyOpaque=opaque&&!transition.classList.contains('hidden')&&transition.style.opacity==='1';
     transition.classList.remove('hidden');
     $('transition-label').textContent=`Carregando ${name}…`;
+    if(alreadyOpaque)return; // First load: the page already starts on the loading screen.
     const animation=transition.animate([{opacity:opaque?0:1},{opacity:opaque?1:0}],
       {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:220,fill:'forwards'});
     try{await animation.finished;}finally{transition.style.opacity=opaque?'1':'0';animation.cancel();}
@@ -210,9 +353,9 @@ function showHelp(){
   select.onchange=()=>{quality=select.value;applyQuality();};
 }
 function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hidden');}
-function showToast(msg){
+function showToast(msg,duration=3000){
   hideToast();const el=$('toast');el.textContent=msg;el.classList.remove('hidden');
-  showToast.timer=setTimeout(hideToast,3000);
+  showToast.timer=setTimeout(hideToast,duration);
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
 $('btn-album').addEventListener('click',showAlbum);$('btn-help').addEventListener('click',showHelp);
@@ -236,7 +379,7 @@ new ResizeObserver(()=>{if(mapOpen)drawMiniMap();}).observe($('map-canvas'));
 async function interact(){
   if(manager.loading||modalOpen||mapOpen)return;
   if(nearPortal){
-    try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast('Não foi possível carregar o local. Tente novamente.');}
+    try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Verifique a conexão e tente de novo.':'Não foi possível carregar o local. Tente novamente.',6000);}
   }else{
     const point=nearbyMemory(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
@@ -351,6 +494,8 @@ if(reviewCapture){
     recentering.reset();
   };
 }
+if(import.meta.env.DEV||reviewCapture)window.inspectLoading=()=>({...progress.snapshot(),error:progress.error?.message??null,
+  timings:progress.timings(),fetch:{...assets.stats},avatar:avatar.diagnostics().state??'approved',avatarError:avatar.loadError?.message??null,warmUp:warmUpStats,programs:renderer.info.programs?.length??0,programNames:(renderer.info.programs??[]).map(program=>program.name+':'+program.cacheKey.length)});
 if(reviewCapture)window.prepareReviewPresentation=()=>stats.streaming?.primeArrival([avatar.root.position.x,avatar.root.position.z]);
 if(reviewCapture)window.inspectWorldStreaming=()=>({
   arrival:manager.active?.visualReadiness??null,
@@ -476,7 +621,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   camera.getWorldDirection(viewDirection);
   if(!world.streamingEager)stats.streaming?.update([avatar.root.position.x,avatar.root.position.z],
     dt>0?[(avatar.root.position.x-previousPosition[0])/dt,(avatar.root.position.z-previousPosition[1])/dt]:[0,0],
-    [viewDirection.x,viewDirection.z],{renderer,position:[camera.position.x,camera.position.z],
+    [viewDirection.x,viewDirection.z],{renderer,camera,position:[camera.position.x,camera.position.z],
       cosHalfFov:1/Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*camera.aspect)});
   const shadowMode=stats.updateCharacterShadow(avatar.root.position);
   renderer.shadowMap.enabled=shadowMode!=='contact';

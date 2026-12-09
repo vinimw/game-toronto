@@ -2,10 +2,10 @@ const distance=([x,z],[west,north,east,south])=>Math.hypot(Math.max(west-x,0,x-e
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 
 export class WorldStreaming {
-  constructor(sectors,{now=()=>performance.now(),frame=nextFrame,graceMs=1400}={}){
+  constructor(sectors,{now=()=>performance.now(),frame=nextFrame,graceMs=1400,precompile=async()=>{}}={}){
     this.sectors=sectors.map(sector=>({...sector,state:'idle',lastUsed:null,priority:null,activationMs:null,
       buildMs:null,activations:0,failures:0,lateVisits:0,initialVisits:0,firstPresentationCount:0,lateActivationCount:0,visiblePopInCount:0,wasInside:null,result:null,retireAt:0}));
-    Object.assign(this,{now,frame,graceMs});
+    Object.assign(this,{now,frame,graceMs,precompile});
     this.loading=new Set();
     this.disposed=false;
   }
@@ -23,6 +23,9 @@ export class WorldStreaming {
         await this.frame();
         controller.signal.throwIfAborted();
         result=await sector.load(controller.signal,this.frame);
+        controller.signal.throwIfAborted();
+        // Programs for the new meshes compile in parallel before they enter the scene.
+        if(result.root)await this.precompile(result.root,controller.signal).catch(()=>{});
         controller.signal.throwIfAborted();
         result.mount();
         sector.result=result;
@@ -108,13 +111,19 @@ export class WorldStreaming {
     sector.retireAt=0;
   }
 
-  async prime(accept=()=>true){
+  async prime(accept=()=>true,{retries=0,onSettled=()=>{}}={}){
     this.priming=true;
     try{
-      // Only deterministic capture and the eager comparison use this path.
+      // Deterministic capture, the eager comparison and the pre-release
+      // preparation use this path. One builder per lane, lanes in parallel.
       const lanes=new Set(this.sectors.map(sector=>sector.lane));
       await Promise.all([...lanes].map(async lane=>{
-        for(const sector of this.sectors.filter(sector=>accept(sector)&&sector.lane===lane&&(!sector.hasDetail||sector.hasDetail())))await this.attach(sector);
+        for(const sector of this.sectors.filter(sector=>accept(sector)&&sector.lane===lane&&(!sector.hasDetail||sector.hasDetail()))){
+          let attempts=0;
+          do await this.attach(sector);
+          while(sector.state==='failed'&&attempts++<retries&&!this.disposed);
+          onSettled(sector);
+        }
       }));
     }finally{this.priming=false;}
   }

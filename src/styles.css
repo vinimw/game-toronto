@@ -62,9 +62,20 @@ button{touch-action:manipulation}
 #data-status[data-origin="osm"]{color:#edfae9;background:#365749}
 #osm-attribution{color:inherit;white-space:nowrap;text-decoration:underline}
 
-.transition-content{text-align:center}
+.transition-content{text-align:center;width:min(420px,100%)}
 .transition-content strong{display:block;font:500 26px Georgia,serif}
 #transition-stage{display:block;margin-top:8px;min-height:1.2em}
-#transition-retry{position:static;width:auto;height:auto;padding:.65rem 1rem;margin-top:12px;font-size:inherit}
-
-#transition-retry[hidden]{display:none}
+.load-bar{height:8px;margin:16px auto 6px;border-radius:99px;background:#354639;background:color-mix(in srgb,#354639 16%,transparent);overflow:hidden}
+.load-fill{position:relative;overflow:hidden;display:block;height:100%;width:100%;border-radius:inherit;background:#b75d70;transform:scaleX(0);transform-origin:left center;transition:transform .25s linear}
+.load-percent{display:block;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+#transition-bytes,#transition-hint{display:block;min-height:1.3em;margin-top:4px;font-variant-numeric:tabular-nums}
+#transition-hint{font-size:12px;line-height:1.4;opacity:.85}
+.load-fill:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff7,transparent);transform:translateX(-100%);animation:load-shimmer 1.5s linear infinite}
+@keyframes load-shimmer{to{transform:translateX(100%)}}
+.transition-content[data-failed] .load-fill:after{animation:none}
+.transition-content[data-failed] .load-fill{background:#8a3a3a}
+.transition-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px}
+.transition-actions button{position:static;width:auto;height:auto;min-height:44px;padding:.65rem 1.1rem;font-size:inherit;border-radius:999px;background:#b75d70;color:#fff;font-weight:700}
+.transition-actions button.secondary{background:#f0e8da;color:#475d50}
+.transition-actions button[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.load-fill{transition:none}.load-fill:after{animation:none}}
