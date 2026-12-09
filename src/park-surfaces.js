@@ -169,6 +169,7 @@ export function addPathBatches(scene,paths,style,pathWidth,texture,onGeometry,re
     const base=new THREE.MeshStandardMaterial({color,map:texture,roughness,metalness:0,side:THREE.DoubleSide});
     if(terrain)parkSurfaceFinish(base,'path',true);
     const mesh=new THREE.Mesh(geometry,typeof key==='object'?materialFor(key,base):base);
+    mesh.receiveShadow=true;
     if(mesh.material!==base)base.dispose();
     scene.add(mesh);
     overlay?.(geometry,color);

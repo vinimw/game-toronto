@@ -118,7 +118,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
     firstRender=performance.now();
-    renderer.shadowMap.enabled=Boolean(stats.entranceArt);
+    renderer.shadowMap.enabled=quality!=='low';
     renderer.shadowMap.type=THREE.PCFShadowMap;
     avatar.root.position.y=stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
     avatar.resetMotion();
@@ -404,7 +404,7 @@ function animate(now){
   const cameraYaw=view.yaw;
   avatar.update(dt,motion.animationSpeed,{sprinting:running,multiplier:player.multiplier,quality,
     discontinuity:timing.real>.16,terrain:stats.terrain,
-    castShadow:Boolean(stats.entranceArt)&&quality!=='low'});
+    castShadow:quality!=='low'});
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock);
 
@@ -465,7 +465,8 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     dt>0?[(avatar.root.position.x-previousPosition[0])/dt,(avatar.root.position.z-previousPosition[1])/dt]:[0,0],
     [viewDirection.x,viewDirection.z],{renderer,position:[camera.position.x,camera.position.z],
       cosHalfFov:1/Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*camera.aspect)});
-  renderer.shadowMap.enabled=Boolean(stats.entranceArt);
+  const shadowMode=stats.updateCharacterShadow(avatar.root.position);
+  renderer.shadowMap.enabled=shadowMode!=='contact';
   const renderStart=performance.now();
   renderer.render(manager.active.scene,camera);
   lastRenderMs=performance.now()-renderStart;
@@ -487,7 +488,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     position:{local:avatar.root.position.toArray(),headingRadians:avatar.root.rotation.y},
     orbit:{yaw:cameraYaw,pitch:view.pitch,renderedYaw:diagnostics.cameraYaw},
     movement:diagnostics,
-    avatar:avatar.diagnostics(),
+    avatar:{...avatar.diagnostics(),shadowMode},
     portals:manager.active.portals.map(({id,position})=>({id,position})),
     memoryPoints:stats.memoryPoints.map(({memory,position})=>({
       id:memory.id,position,radius:memory.radius,anchor:memory.anchor,

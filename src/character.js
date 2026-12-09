@@ -121,9 +121,17 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
     diagnostics(){return approved?.diagnostics()??{state:'fallback'};},
     update(dt,speed,options={}){
       const {terrain,castShadow=false,sprinting=false}=options;
+      shadow.visible=!castShadow;
+      if(terrain&&shadow.visible){
+        const x=root.position.x,z=root.position.z;
+        normal.set(-(terrain.at(x+.4,z)-terrain.at(x-.4,z))/.8,1,
+          -(terrain.at(x,z+.4)-terrain.at(x,z-.4))/.8).normalize();
+        normal.applyAxisAngle(THREE.Object3D.DEFAULT_UP,-root.rotation.y);
+        shadow.quaternion.setFromUnitVectors(planeNormal,normal);
+        shadow.position.y=.055;
+      }
       if(approved){
         approved.update(dt,speed,options);
-        shadow.visible=!castShadow;
         return;
       }
       time+=dt;
@@ -159,15 +167,6 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
         shoulder.rotation.x=-armSwing*gait*(.43+.39*running);
         shoulder.rotation.z=side*(.09+.045*gait);
         elbow.rotation.x=.14+gait*(.37+.52*running)+Math.max(0,shoulder.rotation.x)*.28;
-      }
-      shadow.visible=!castShadow;
-      if(terrain){
-        const x=root.position.x,z=root.position.z;
-        normal.set(-(terrain.at(x+.4,z)-terrain.at(x-.4,z))/.8,1,
-          -(terrain.at(x,z+.4)-terrain.at(x,z-.4))/.8).normalize();
-        normal.applyAxisAngle(THREE.Object3D.DEFAULT_UP,-root.rotation.y);
-        shadow.quaternion.setFromUnitVectors(planeNormal,normal);
-        shadow.position.y=.055;
       }
     },
   };
