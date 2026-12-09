@@ -57,7 +57,8 @@ export function shoreRing(points,maxLength=1.5){
 export const bankInset=drop=>THREE.MathUtils.clamp(drop*1.7,.35,2.4);
 
 const hash=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
-const grass=new THREE.Color(0x93a567),soil=new THREE.Color(0x7b7c51),mud=new THREE.Color(0x504b37);
+export const bankColors={grass:new THREE.Color(0x93a567),soil:new THREE.Color(0x7b7c51),mud:new THREE.Color(0x504b37)};
+const {grass,soil,mud}=bankColors;
 
 // A sloped, shaded bank from the terrain edge down to the waterline.
 export function bankGeometry(points,level,terrain){
@@ -86,7 +87,7 @@ export function bankGeometry(points,level,terrain){
 
 // Foam and shallows start where the bank meets the water. Their alpha pulses
 // with the clock so the edge laps instead of sitting still.
-function bandMaterial(pulse){
+export function bandMaterial(pulse){
   const material=new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,depthWrite:false,roughness:.55,
     polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,side:THREE.DoubleSide});
   material.onBeforeCompile=shader=>{
@@ -100,6 +101,19 @@ function bandMaterial(pulse){
   };
   material.customProgramCacheKey=()=>'water-edge-'+pulse;
   return material;
+}
+
+// A tuft of six leaning blades, shared by ponds and streams.
+export function createReedGeometry(){
+  const blades=[];
+  for(let i=0;i<6;i++){
+    const angle=i*2.399,x=Math.cos(angle),z=Math.sin(angle);
+    blades.push(x*.05-z*.025,0,z*.05+x*.025,x*.05+z*.025,0,z*.05-x*.025,x*.2,.55+i*.07,z*.2);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 const edgeShallow=new THREE.Color(0x5b9a68),midShallow=new THREE.Color(0x4a9486),deepShallow=new THREE.Color(0x3b8d9c),foamColor=new THREE.Color(0xeef4ea);
@@ -171,14 +185,7 @@ export function buildWaterEdge({points,level,terrain,osmId=0,plants=true}){
     list.forEach((item,index)=>{place(item);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);mesh.setColorAt(index,tint.setHex(colour(index)));});
     root.add(mesh);
   };
-  const blades=[];
-  for(let i=0;i<6;i++){
-    const angle=i*2.399,x=Math.cos(angle),z=Math.sin(angle);
-    blades.push(x*.05-z*.025,0,z*.05+x*.025,x*.05+z*.025,0,z*.05-x*.025,x*.2,.55+i*.07,z*.2);
-  }
-  const reedGeometry=new THREE.BufferGeometry();
-  reedGeometry.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
-  reedGeometry.computeVertexNormals();
+  const reedGeometry=createReedGeometry();
   make(reedGeometry,reeds,([x,z,scale,yaw])=>{dummy.position.set(x,level-.04,z);dummy.scale.set(scale,scale*1.2,scale);dummy.rotation.set(0,yaw,0);},
     index=>[0x6b7d45,0x7f8f4e,0x5d7340][index%3]);
   make(new THREE.CircleGeometry(1,9,.5,Math.PI*1.88).rotateX(-Math.PI/2),pads,([x,z,radius,yaw])=>{dummy.position.set(x,y+.015,z);dummy.scale.set(radius,1,radius);dummy.rotation.set(0,yaw,0);},

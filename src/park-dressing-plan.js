@@ -1,4 +1,4 @@
-import {seeded} from './geo.js';
+import {nearestOnPath,seeded} from './geo.js';
 import {corridorClearance} from './park-corridor-understory.js';
 import {realPathAppearance} from './visual-settings.js';
 import {along,dressingObstacles,facing,offset,polyline} from './entrance-dressing-plan.js';
@@ -51,6 +51,21 @@ export function planParkDressing(world,cell,{blocked=()=>false,nearBlossom=()=>f
     clearOfPaths(point,radius)&&!blocked(point,radius)&&
     (ignorePlaced||placed.every(item=>Math.hypot(item.x-point[0],item.z-point[1])>item.radius+radius));
   const footprint={bench:.55,lamp:.3,bin:.4,table:1.25,signpost:.3,log:.85};
+  // Benches, bins and picnic tables mapped in OSM stand where they are; the sorted ones are kept only
+  // for worlds without mapped furniture.
+  const mappedTypes={bench:'bench',bin:'bin',table:'table'};
+  const mapped=(world.points??[]).filter(point=>mappedTypes[point.type]);
+  const hasMapped=mapped.length>0;
+  if(hasMapped){
+    const trails=world.features.filter(walkableForDressing);
+    for(const point of mapped){
+      const position=[point.x,point.z];
+      if(!inside(position,bounds)||exclusions.some(box=>inside(position,box,2))||blocked(position,.3))continue;
+      const edge=nearestOnPath(position,trails).point,type=mappedTypes[point.type];
+      const item={type,id:'',x:position[0],z:position[1],yaw:facing(position,edge)+(type==='table'?Math.PI/2:0),radius:footprint[type],mapped:true};
+      plan.furniture.push(item);placed.push(item);
+    }
+  }
   // Long stretches of path would otherwise make a heavy cell: thin the scenery
   // so no cell carries more than about this much path.
   const pathBudget=340;
@@ -76,6 +91,7 @@ export function planParkDressing(world,cell,{blocked=()=>false,nearBlossom=()=>f
     const route=scenic.has(feature.osmId),pace=route?.62:1;
     let nextBench=18+furnitureRand()*50,nextLamp=10+furnitureRand()*14,nextBush=2+bushRand()*10,nextRock=30+rockRand()*70;
     let nextBed=14+detailRand()*40,nextClump=2+detailRand()*8,nextSign=30+detailRand()*80,nextTable=55+detailRand()*90,nextLog=25+detailRand()*60;
+    if(hasMapped)nextBench=nextTable=Infinity;
     let lampSide=furnitureRand()<.5?-1:1;
     const bench=(at,side,extra,withBin)=>{
       const position=offset(at,side*(half+extra));

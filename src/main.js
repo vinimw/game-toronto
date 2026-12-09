@@ -162,6 +162,17 @@ async function startGame(){
     await manager.load('toronto','start',{keepProgress:true});
     showToast('Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
     afterFirstScene();
+    // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
+    if(import.meta.env.DEV&&flags.has('at')){
+      const [x,z,yaw=0]=flags.get('at').split(',').map(Number);
+      if([x,z,yaw].every(Number.isFinite)){
+        await manager.load('high-park','toronto-gate',{keepProgress:true});
+        avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+        avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
+        Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+        stats.streaming?.primeArrival?.([x,z]);
+      }
+    }
   }
   catch(error){
     console.error('Initial region failed:',error);

@@ -25,7 +25,7 @@ export const corridors=[
   {id:'west-cherry-cafe-grove-4',bounds:[-153,740,-100,819],trees:[[-138,784],[-145,790],[-130,793],[-117,804],[-107,787]]},
   {"id":"pond-hillside-garden-grove-0","bounds":[-288.06,863.45,-210.38,913.55],"trees":[[-280.06,871.45],[-256.83,888.55],[-232.72,892.35],[-218.38,905.55]]},
   {"id":"pond-hillside-garden-grove-1","bounds":[-202.46,911.62,-173.99,996.76],"trees":[[-194.46,919.62],[-181.99,937.49],[-187.47,964.84],[-185.71,988.76]]},
-  {"id":"pond-hillside-garden-grove-2","bounds":[-193.22,1003.72,-133.93,1034.95],"trees":[[-185.22,1011.72],[-157.67,1026.37],[-141.93,1026.95]]},
+  {"id":"pond-hillside-garden-grove-2","bounds":[-193.22,1003.72,-133.93,1034.95],"trees":[[-185.22,1011.72]]},
 ];
 
 export function corridorTreeObstacles(world){

@@ -130,17 +130,79 @@ export function buildMapleGarden(world,feature,quality){
     const angle=i*Math.PI/36;
     return [center[0]+Math.cos(angle)*9,center[1]+Math.sin(angle)*9];
   });
-  const apron=drapedSurface(world,apronRing,[ring],.036);
-  const concrete=material(0xcac6b7);
-  concrete.polygonOffset=true;concrete.polygonOffsetFactor=-2;
-  root.add(new THREE.Mesh(geometry(apron),concrete));
+  const apron=drapedSurface(world,apronRing,[ring],.036),apronColors=[],paving=new THREE.Color();
+  for(let i=0;i<apron.length;i+=3){
+    const x=apron[i],z=apron[i+2],r=Math.hypot(x-center[0],z-center[1]);
+    // Flagstones: each ~1.3 m cell gets its own warm or cool grey; the rim darkens into a worn edge.
+    const cell=Math.sin(Math.floor(x/1.3)*12.9898+Math.floor(z/1.3)*78.233)*43758.5453,tone=cell-Math.floor(cell);
+    paving.setHex(0xd0ccbd).lerp(new THREE.Color(tone<.5?0xbdb8a8:0xdad5c6),.55*Math.abs(tone-.5)*2+.1);
+    paving.lerp(new THREE.Color(0x9b9684),THREE.MathUtils.smoothstep(r,8.2,9)*.55);
+    apronColors.push(...paving.toArray());
+  }
+  const apronGeometry=geometry(apron);
+  apronGeometry.setAttribute('color',new THREE.Float32BufferAttribute(apronColors,3));
+  const concrete=material(0xffffff);
+  concrete.vertexColors=true;concrete.polygonOffset=true;concrete.polygonOffsetFactor=-2;
+  root.add(new THREE.Mesh(apronGeometry,concrete));
+  // A low stone curb frames the bed so its edge reads as a built border instead of a flat decal.
+  const curb=[],curbTop=.2,curbWidth=.2;
+  for(let i=0;i<ring.length;i++){
+    const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],dx=u-x,dz=v-z,length=Math.hypot(dx,dz)||1;
+    let nx=dz/length,nz=-dx/length;
+    if(((x+u)/2-center[0])*nx+((z+v)/2-center[1])*nz<0){nx=-nx;nz=-nz;}
+    const gx=curbWidth*nx,gz=curbWidth*nz,y=p=>height(p[0],p[1]);
+    const a=[x,y([x,z]),z],b=[u,y([u,v]),v],c=[x+gx,y([x+gx,z+gz]),z+gz],d=[u+gx,y([u+gx,v+gz]),v+gz];
+    const up=value=>[value[0],value[1]+curbTop,value[2]];
+    // top, outer face
+    curb.push(...up(a),...up(c),...up(b),...up(b),...up(c),...up(d));
+    curb.push(...c,...d,...up(c),...up(c),...d,...up(d));
+  }
+  const curbMaterial=material(0xb7b1a2);curbMaterial.polygonOffset=true;curbMaterial.polygonOffsetFactor=-3;
+  root.add(new THREE.Mesh(geometry(curb),curbMaterial));
+  // Narcissus border: a cream and yellow ring just inside the curb makes the leaf outline read from afar.
+  const edgeBloom=[];
+  for(let i=0;i<ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    for(let t=0;t<length;t+=quality==='low'?.8:.42){
+      const f=t/length,x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f,dx=center[0]-x,dz=center[1]-z,d=Math.hypot(dx,dz)||1;
+      edgeBloom.push([x+dx/d*.3+(random()-.5)*.1,z+dz/d*.3+(random()-.5)*.1]);
+    }
+  }
+  const narcissus=new THREE.InstancedMesh(flowerGeometry,[material(0x5d7f43),material(0xffffff)],edgeBloom.length);
+  edgeBloom.forEach(([x,z],index)=>{
+    pose.position.set(x,height(x,z)+bedHeight,z);pose.rotation.y=random()*6.28;pose.scale.setScalar(.62+random()*.2);pose.updateMatrix();
+    narcissus.setMatrixAt(index,pose.matrix);
+    narcissus.setColorAt(index,tint.setHex([0xf6efd8,0xf2d45c,0xfff7e6,0xe9c34a][index%4]));
+  });
+  root.add(narcissus);
+  // Four stone urns on square plinths, with a full, rounded crown of mixed flowers.
+  const urnProfile=[[0,.2],[.3,.2],[.31,.26],[.2,.34],[.15,.46],[.2,.58],[.34,.72],[.4,.8],[.38,.86],[.32,.84],[.28,.78],[0,.76]].map(([x,y])=>new THREE.Vector2(x,y));
+  const urnGeometry=mergeGeometries([new THREE.LatheGeometry(urnProfile,quality==='low'?8:16),new THREE.BoxGeometry(.78,.2,.78).translate(0,.1,0).toNonIndexed(),new THREE.BoxGeometry(.64,.08,.64).translate(0,.24,0).toNonIndexed()].map(g=>g.index?g.toNonIndexed():g));
+  urnGeometry.computeVertexNormals();
+  const bloomPieces=[];
+  const clump=new THREE.IcosahedronGeometry(.22,1);
+  for(let i=0;i<9;i++){
+    const angle=i*2.399,radius=i?.2+.04*(i%3):0,piece=clump.clone().scale(1,.8,1).translate(Math.cos(angle)*radius,.95+(i?0:.12)+.03*(i%2),Math.sin(angle)*radius);
+    bloomPieces.push(piece.toNonIndexed());
+  }
+  const domeGeometry=mergeGeometries(bloomPieces);clump.dispose();
+  const urns=new THREE.InstancedMesh(urnGeometry,material(0xc9c2b2),4),domes=new THREE.InstancedMesh(domeGeometry,material(0xffffff),4);
+  for(let k=0;k<4;k++){
+    const angle=Math.PI/4+k*Math.PI/2,x=center[0]+Math.cos(angle)*8.2,z=center[1]+Math.sin(angle)*8.2;
+    pose.position.set(x,height(x,z)+.04,z);pose.rotation.y=angle;pose.scale.setScalar(1.6);pose.updateMatrix();
+    urns.setMatrixAt(k,pose.matrix);domes.setMatrixAt(k,pose.matrix);
+    domes.setColorAt(k,tint.setHex([0xd8384f,0xf6eedd,0xe56b7d,0xedbb45][k]));
+  }
+  urns.castShadow=domes.castShadow=true;
+  root.add(urns,domes);
   const paths=world.features.filter(f=>f.kind==='path'&&f.points.some(([x,z])=>Math.hypot(x-center[0],z-center[1])<38));
   const clear=(point,margin)=>paths.every(path=>path.points.slice(1).every((end,i)=>nearSegment(point,path.points[i],end)>margin));
   const shrubs=[];
   for(let i=0;i<100;i++){
     const angle=i*Math.PI/50;
     const point=[center[0]+Math.cos(angle)*20.2,center[1]+Math.sin(angle)*21.7];
-    if(clear(point,2.2))shrubs.push(point);
+    // The mapped OSM hedges (park-barriers.js) now draw this ring; no second row of round shrubs.
+    if(false&&clear(point,2.2))shrubs.push(point);
   }
   const crown=new THREE.IcosahedronGeometry(1,quality==='low'?0:1);
   const positions=crown.getAttribute('position');
@@ -194,5 +256,5 @@ export function buildMapleGarden(world,feature,quality){
   root.add(treeBatch);
 
   root.add(batch);
-  return {root,coverage,quality,count:samples.length+bloomSamples.length+shrubs.length+trees.length};
+  return {root,coverage,quality,count:samples.length+bloomSamples.length+edgeBloom.length+shrubs.length+trees.length};
 }
