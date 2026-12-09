@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {leafGlow} from './park-surface-finish.js';
 import {createFoliageAtlas,createGroundShadowTexture,createSignTexture,createWireTexture} from './entrance-dressing-textures.js';
 import {compose,createMesher} from './dressing-mesher.js';
-import {bench,bin,fenceBay,lamp,rock,sign} from './dressing-props.js';
+import {bed,bench,bin,fenceBay,lamp,log,rock,sign,signpost,table} from './dressing-props.js';
 import {bushCards,buffers,groundCover,toGeometry} from './dressing-foliage.js';
 
 // Wraps a material's compile hook so several patches can stack.
@@ -114,7 +114,7 @@ export function buildEntranceDressing(plan,terrain,{high=true,resources=createDr
   const placeBase=(x,z,yaw,lift=0)=>new THREE.Matrix4().compose(new THREE.Vector3(x,groundAt(x,z)+lift,z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(0,yaw,0)),new THREE.Vector3(1,1,1));
   let signMatrix=null;
-  const spotRadius={bench:1.15,lamp:.55,bin:.6,sign:1.9};
+  const spotRadius={bench:1.15,lamp:.55,bin:.6,sign:1.9,signpost:.5,table:1.5,log:1.1};
   for(const item of plan.furniture){
     const y=Math.min(groundAt(item.x,item.z),groundAt(item.x+Math.sin(item.yaw)*.5,item.z+Math.cos(item.yaw)*.5),
       groundAt(item.x-Math.sin(item.yaw)*.5,item.z-Math.cos(item.yaw)*.5))-.02;
@@ -123,6 +123,9 @@ export function buildEntranceDressing(plan,terrain,{high=true,resources=createDr
     else if(item.type==='lamp')lamp(solid,base,context,item.banners);
     else if(item.type==='bin')bin(solid,base,context);
     else if(item.type==='sign'){sign(solid,base,context);signMatrix=base;}
+    else if(item.type==='signpost')signpost(solid,base,context);
+    else if(item.type==='table')table(solid,base,context);
+    else if(item.type==='log')log(solid,base,context);
     spots.push([item.x,item.z,spotRadius[item.type],1]);
   }
   for(const fence of plan.fences){
@@ -146,6 +149,10 @@ export function buildEntranceDressing(plan,terrain,{high=true,resources=createDr
   for(const item of plan.rocks){
     rock(solid,item.x,groundAt(item.x,item.z)-.05,item.z,item);
     spots.push([item.x,item.z,item.scale*1.15,1]);
+  }
+  for(const item of plan.beds??[]){
+    bed(solid,item.x,groundAt(item.x,item.z),item.z,item);
+    spots.push([item.x,item.z,item.radius*1.25,1]);
   }
   for(const bush of plan.bushes){
     bushCards(cards,solid,bush,groundAt(bush.x,bush.z),high);

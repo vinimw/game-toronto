@@ -106,7 +106,7 @@ test('cell plans never touch a path, a building or an excluded area',()=>{
   for(const cell of sample){
     const plan=cellPlan(cell);
     const paths=data.features.filter(feature=>feature.kind==='path'&&feature.points.some(point=>inBox(point,[cell.bounds[0]-20,cell.bounds[1]-20,cell.bounds[2]+20,cell.bounds[3]+20])));
-    const things=[...plan.furniture,...plan.bushes,...plan.rocks,...plan.tufts,...plan.flowers];
+    const things=[...plan.furniture,...plan.bushes,...plan.rocks,...plan.tufts,...plan.flowers,...plan.beds];
     for(const item of things){
       assert.ok(!exclusions.some(box=>inBox([item.x,item.z],box)),'item inside an excluded area');
       for(const path of paths){
@@ -152,4 +152,18 @@ test('furniture sits mostly on paved paths, and a typical cell stays within budg
     assert.ok(lamps>0,'paved paths get lamps');
     assert.ok(data.features.some(walkableForDressing));
   }finally{globalThis.OffscreenCanvas=previous;}
+});
+
+test('the walk to Cherry Hill gets beds, trail markers, tables and logs; other paths do not',async()=>{
+  const {cherryRouteWays}=await import('../src/scenic-route.js');
+  const ids=new Set(data.features.map(feature=>feature.osmId));
+  for(const id of cherryRouteWays)assert.ok(ids.has(id),'scenic way '+id+' exists in the data');
+  const scenicCells=cells.filter(cell=>cellPlan(cell).beds.length>0);
+  assert.ok(scenicCells.length>=6,'cells with beds '+scenicCells.length);
+  const kinds=new Set(cells.flatMap(cell=>cellPlan(cell).furniture.map(item=>item.type)));
+  for(const kind of ['signpost','table','log'])assert.ok(kinds.has(kind),kind+' appears along the route');
+  const plain=cellPlan(scenicCells[0],{scenic:new Set()});
+  assert.equal(plain.beds.length,0);
+  assert.ok(!plain.furniture.some(item=>['signpost','table','log'].includes(item.type)));
+  assert.deepEqual(cellPlan(scenicCells[0]),cellPlan(scenicCells[0]));
 });

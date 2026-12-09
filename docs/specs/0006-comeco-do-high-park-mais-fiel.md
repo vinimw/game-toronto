@@ -67,5 +67,17 @@ Pedido: a decoração ainda estava simples e com defeitos. Mesma spec (mesmo PR)
 
 Não medido: FPS em celular físico; perfil Low não conferido visualmente.
 
+### Iteração 4 — água e caminho até Cherry Hill
+
+Pedido: ajustar a água e detalhar mais o caminho da chegada, passando pelo primeiro bosque de sakuras, até a Cherry Hill. Mesma spec (mesmo PR).
+
+- **Água** (`src/grenadier-pond.js`, `src/world.js`): o shader agora reflete um céu (azul no alto, claro no horizonte, com manchas de nuvem), tem corpo verde-azulado mais profundo, ondulação em três escalas e brilho do sol em pontos; o mesmo material vale para todos os lagos do mapa (antes só o Grenadier Pond). No Grenadier Pond, a faixa de águas rasas (mais verde, translúcida) e uma linha fina de espuma acompanham a margem, e há vitórias-régias em grupos, algumas com flor rosa.
+- **Caminho até Cherry Hill** (`src/scenic-route.js`): as 21 vias OSM do trajeto portão norte → primeiro bosque → Cherry Hill (~1,36 km, calculado com `planParkConnection` e guardado como dado porque a busca leva segundos) recebem mais bancos e postes e peças novas: placas de trilha, mesas de piquenique, troncos caídos, canteiros de flores com pedrinhas e moitas de flores silvestres com tufos e arbustos nos campos abertos. Fora do trajeto nada disso aparece.
+- Peças novas em `src/dressing-props.js` (`signpost`, `table`, `log`, `bed`); obstáculos físicos para mesas e troncos.
+- Pedras com menos musgo e malha mais suave; núcleo dos arbustos mais claro.
+- Medido: células do trajeto continuam abaixo de 30 mil triângulos e 3 draws; testes (193) e build passam. Conferido no navegador: lago e margem, trecho entre o bosque e a Cherry Hill.
+
+Não medido: FPS em celular físico; Low não conferido visualmente.
+
 ## Notas posteriores
 *(append-only)*

@@ -8,7 +8,7 @@ import {buildingPlacement,addBuildingFoundation} from './building-grounding.js';
 import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
 import {tennisBlocks} from './park-sports.js';
-import {pondId,pondWater} from './grenadier-pond.js';
+import {pondWater} from './grenadier-pond.js';
 import {hillSurface,cherrySky} from './cherry-hill-surfaces.js';
 import {cherryHill} from './cherry-hill-manifest.js';
 import {resolveMemoryPoints} from './memories.js';
@@ -130,11 +130,11 @@ export function buildWorld(scene,world,portals=[],evidence){
     }
   }
   const pathLayers=[];
-  let pond;
+  const ponds=[];
   waters.forEach(feature=>{
     const mesh=flat(feature.points,terrain?.waterLevel(feature.points)??.02,style.water);
-    if(terrain&&feature.osmId===pondId){
-      const base=mesh.material;pond=pondWater(base);mesh.material=pond.material;base.dispose();
+    if(terrain){
+      const base=mesh.material,pond=pondWater(base);ponds.push(pond);mesh.material=pond.material;base.dispose();
     }
     mesh.name='osm-water:'+feature.osmId;mesh.userData={osmId:feature.osmId,system:'osm-water-surface'};
     scene.add(mesh);
@@ -257,7 +257,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   function setQuality(profile){
     quality=profile;
     setFacadeDetail(profile);
-    pond?.setQuality(profile);
+    for(const pond of ponds)pond.setQuality(profile);
     streaming?.setQuality(profile);
     vegetation.setQuality(profile);
     entrance?.setQuality(profile);
@@ -267,7 +267,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   const regionId=scene.name.startsWith('region:')?scene.name.slice('region:'.length):null;
   const memoryPoints=resolveMemoryPoints(regionId,world,canWalk);
   const animateMarkers=addMemoryMarkers(scene,memoryPoints,terrain);
-  const animateMemoryMarkers=clock=>{animateMarkers(clock);pond?.update(clock);};
+  const animateMemoryMarkers=clock=>{animateMarkers(clock);for(const pond of ponds)pond.update(clock);};
   for(const portal of world.mode==='osm'?[]:portals){
     const gate=new THREE.Group();gate.name=portal.id;gate.position.set(portal.position[0],0,portal.position[1]);
     const gateMaterial=material(0x85664c);

@@ -128,11 +128,11 @@ export function rock(mesher,x,y,z,item){
   const stones=[[0,0,1,item.yaw],[Math.cos(item.yaw+2)*scale*.95,Math.sin(item.yaw+2)*scale*.95,.3+random*.2,item.yaw+1]];
   stones.forEach(([dx,dz,size,yaw],index)=>{
     const s=scale*size,seed=Math.floor((random+index)*9);
-    mesher.add(rockGeometry(seed,index||scale<1.05?1:2),compose(new THREE.Matrix4(),[x+dx,y+.04*s,z+dz],[0,yaw,0],[.9*s,.58*s,.74*s]),stone,{
+    mesher.add(rockGeometry(seed,index?1:2),compose(new THREE.Matrix4(),[x+dx,y+.04*s,z+dz],[0,yaw,0],[.9*s,.58*s,.74*s]),stone,{
       kind:KIND.stone,ground:y-.2,
       paint:(point,normal,[r,g,b])=>{
         const top=THREE.MathUtils.smoothstep(normal.y,.35,.9),n=noise3(point.x*2.4,point.y*2.4,point.z*2.4);
-        const m=top*(.35+.5*n);
+        const m=top*(.1+.32*n);
         return [r*(1-m)+moss.r*m,g*(1-m)+moss.g*m,b*(1-m)+moss.b*m];
       },
     });
@@ -148,5 +148,55 @@ export function fenceBay(mesher,base,length,slope,context,posts){
   for(const [px,py,pz] of posts){
     box(mesher,new THREE.Matrix4(),[px,py+.6,pz],[.13,1.2,.13],0x6e472a,wood({ground:py}));
     box(mesher,new THREE.Matrix4(),[px,py+1.22,pz],[.18,.045,.18],0x835632,wood({ground:py}));
+  }
+}
+
+// Trail marker: timber post with a cap and two painted arrow boards.
+export function signpost(mesher,base,context){
+  box(mesher,base,[0,1.05,0],[.13,2.1,.13],darkWood,wood(context));
+  box(mesher,base,[0,2.13,0],[.2,.05,.2],0x835632,wood(context));
+  box(mesher,base,[0,.07,0],[.22,.14,.22],stone,{...context,kind:KIND.stone});
+  [[1.78,.3,1],[1.46,-.2,-1]].forEach(([y,turn,dir],index)=>{
+    const long=.78+index*.12,at=[dir*long/2*.5,y,.075];
+    box(mesher,base,at,[long,.2,.035],0x2f5a3c,wood(context),[0,turn*.2,0]);
+    box(mesher,base,[at[0]+dir*(long/2+.02),y,.075],[.14,.14,.035],0x2f5a3c,wood(context),[0,turn*.2,Math.PI/4]);
+    box(mesher,base,at.map((v,i)=>i===2?v+.02:v),[long*.84,.03,.012],0xefe6c8,{...context,kind:KIND.cloth},[0,turn*.2,0]);
+  });
+}
+
+// Picnic table: three top planks, two bench planks per side, trestle legs.
+export function table(mesher,base,context){
+  for(let i=0;i<3;i++)box(mesher,base,[0,.76,-.24+i*.24],[1.9,.05,.21],woods[i],wood(context));
+  for(const side of [-1,1])for(let i=0;i<2;i++)box(mesher,base,[0,.45,side*(.7+i*.17)],[1.9,.045,.16],woods[3+i],wood(context));
+  for(const x of [-.72,.72]){
+    for(const side of [-1,1])box(mesher,base,[x,.38,side*.31],[.07,.82,.06],darkWood,wood(context),[side*.34,0,0]);
+    box(mesher,base,[x,.58,0],[.06,.05,1.0],darkWood,wood(context));
+    box(mesher,base,[x,.4,0],[.06,.06,1.55],darkWood,wood(context));
+  }
+}
+
+// Fallen log: a tapered trunk with cut ends and moss along the top.
+const mossy=new THREE.Color(0x58803a);
+export function log(mesher,base,context){
+  const trunk=new THREE.CylinderGeometry(.19,.24,2.1,8,1,true).rotateZ(Math.PI/2);
+  mesher.add(trunk,compose(base,[0,.22,0]),0x6c4b33,{...context,kind:KIND.wood,paint:(point,normal,[r,g,b])=>{
+    const m=THREE.MathUtils.smoothstep(normal.y,.25,.85)*.75;
+    return [r*(1-m)+mossy.r*m,g*(1-m)+mossy.g*m,b*(1-m)+mossy.b*m];
+  }});
+  for(const [x,radius,dir] of [[-1.05,.19,-1],[1.05,.24,1]]){
+    mesher.add(new THREE.CircleGeometry(radius,8).rotateY(dir*Math.PI/2),compose(base,[x,.22,0]),0xcfa874,wood(context));
+    mesher.add(new THREE.RingGeometry(radius*.45,radius*.55,8).rotateY(dir*Math.PI/2),compose(base,[x+dir*.004,.22,0]),0xa97d4c,wood(context));
+  }
+  box(mesher,base,[.35,.4,.08],[.07,.07,.3],0x5d4029,wood(context),[.5,0,.35]);
+}
+
+// Flower bed: a low mound of dark soil ringed by pebbles (the flowers are cards, added by the plan).
+export function bed(mesher,x,y,z,item){
+  mesher.add(new THREE.IcosahedronGeometry(1,1),compose(new THREE.Matrix4(),[x,y+.02,z],[0,item.yaw,0],[item.radius,.13,item.radius]),0x5b4533,{ground:y-.1,kind:KIND.grass});
+  const count=Math.max(8,Math.round(item.radius*8));
+  for(let i=0;i<count;i++){
+    const angle=i/count*Math.PI*2,r=item.radius*.98,size=.15+((i*7)%5)*.018;
+    mesher.add(new THREE.IcosahedronGeometry(1,0),compose(new THREE.Matrix4(),[x+Math.cos(angle)*r,y+.05,z+Math.sin(angle)*r],[0,angle*3,0],[size*1.3,size*.7,size]),
+      i%3?0xaaa396:0x8d877c,{kind:KIND.stone,ground:y-.1});
   }
 }

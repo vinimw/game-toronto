@@ -37,7 +37,7 @@ export function bushCards(cards,solid,item,groundY,high){
   const radius=item.size,height=radius*(.9+rand()*.35);
   const wx=.85+rand()*.35,wz=.85+rand()*.35,centreY=groundY+height*.45;
   const tint=new THREE.Color();
-  solid.add(new THREE.IcosahedronGeometry(1,0),compose(new THREE.Matrix4(),[item.x,centreY-.04,item.z],[0,item.yaw,0],[radius*.62*wx,height*.42,radius*.62*wz]),0x35552f,{ground:groundY,kind:KIND.grass});
+  solid.add(new THREE.IcosahedronGeometry(1,0),compose(new THREE.Matrix4(),[item.x,centreY-.04,item.z],[0,item.yaw,0],[radius*.56*wx,height*.4,radius*.56*wz]),0x44693a,{ground:groundY,kind:KIND.grass});
   const place=(tile,direction,distance,size,color,roll,lift=0)=>{
     const t1=Math.abs(direction.y)>.95?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0).cross(direction).normalize();
     const t2=direction.clone().cross(t1),c=Math.cos(roll),s=Math.sin(roll);

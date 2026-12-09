@@ -153,6 +153,8 @@ export function dressingObstacles(plan,sector){
   return [
     ...plan.furniture.map(item=>item.type==='bench'?solid(item,{halfX:.98,halfZ:.3,yaw:item.yaw,height:.9})
       :item.type==='sign'?solid(item,{halfX:1.5,halfZ:.22,yaw:item.yaw,height:2.8})
+      :item.type==='table'?solid(item,{halfX:.95,halfZ:.78,yaw:item.yaw,height:.8})
+      :item.type==='log'?solid(item,{halfX:1.05,halfZ:.24,yaw:item.yaw,height:.5})
       :solid(item,item.type==='lamp'?{radius:.2,height:3.6}:{radius:.34,height:.85})),
     ...plan.fences.map(fence=>solid(fence,{halfX:fence.length/2,halfZ:.1,yaw:fence.yaw,height:1.1})),
     ...plan.bushes.map((bush,index)=>solid({...bush,id:sector+':bush:'+index},{radius:bush.size*.5,height:bush.size})),
