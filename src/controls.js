@@ -79,10 +79,14 @@ export function bindGameControls({canvas, joystick, stick, runButton, inputs, ca
 }
 
 
-export function movementInput(inputs){
-  const {keys,joystickX,joystickY}=inputs;
+export function keyboardMovement(keys){
   return [
-    Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))+joystickX,
-    Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))+joystickY,
+    Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),
+    Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),
   ];
+}
+
+export function movementInput(inputs){
+  const [right,forward]=keyboardMovement(inputs.keys);
+  return [right+inputs.joystickX,forward+inputs.joystickY];
 }

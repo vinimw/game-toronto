@@ -15,7 +15,7 @@ import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
 import {createCharacter} from './character.js';
 import {finitePoint, resolveCamera, frameTiming, frameMetrics, normalizeMoveInput, projectCameraMovement} from './movement.js';
-import {bindGameControls,movementInput} from './controls.js';
+import {bindGameControls,keyboardMovement,movementInput} from './controls.js';
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
@@ -372,14 +372,16 @@ function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
   if(!manager.active)return;
   const blocked=manager.loading||modalOpen||mapOpen;
-  const [right,forward]=blocked?[0,0]:movementInput(inputs);
+  const [keyRight,keyForward]=keyboardMovement(inputs.keys);
+  const keyboard=Boolean(keyRight||keyForward);
+  const [right,forward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
   const coupled=usesCoupledRig();
   const turn=coupled&&!blocked?coupledRig.step({right,forward,dt,yaw:view.yaw,
-    manualYaw:current.yaw,dragging:controls.isCameraDragging()}):null;
+    manualYaw:current.yaw,dragging:controls.isCameraDragging(),keyboard}):null;
   const blend=-Math.expm1(-dt*cameraSettings.orbit);
   if(turn){
     view.yaw=turn.cameraYaw;
-    if(!turn.manual)current.yaw=view.yaw;
+    if(!turn.manual&&!turn.planar)current.yaw=view.yaw;
   }else if(!coupled)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit});
   view.pitch+=(current.pitch-view.pitch)*blend;
   view.distance+=(current.distance-view.distance)*blend;
@@ -392,7 +394,11 @@ function animate(now){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   }
-  if(turn)avatar.root.rotation.y=turn.locomotionHeading;
+  if(turn?.planar){
+    if(motion.heading!==null)
+      avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
+    coupledRig.heading=turn.locomotionHeading=avatar.root.rotation.y;
+  }else if(turn)avatar.root.rotation.y=turn.locomotionHeading;
   if(!coupled){
     const recenteredYaw=blocked?null:recentering.update({
       right,forward,heading:avatar.root.rotation.y,movementHeading:motion.heading,yaw:view.yaw,dt,elapsed:timing.real,
@@ -430,7 +436,7 @@ function animate(now){
       cameraFollowMode:recentering.mode,followState:recentering.phase,followTimeSeconds:recentering.clock,rotation:recentering.rotation};
     if(turn)Object.assign(diagnostics,{frame:++reviewFrame,dt,speed:motion.speed,
       locomotionHeading:turn.locomotionHeading,cameraTargetYaw:turn.targetYaw,manual:turn.manual,
-      angularFollow:!turn.manual,followState:turn.manual?'manual':'follow'});
+      angularFollow:!turn.manual&&!turn.planar,followState:turn.manual?'manual':turn.planar?'keyboard':'follow'});
     if(reviewCapture)diagnostics.obstruction.body=inspectCameraBody();
     if(debugPanel){
       const format=vector=>vector.map(value=>value.toFixed(2)).join(' / ');

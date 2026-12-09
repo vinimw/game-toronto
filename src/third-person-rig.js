@@ -4,8 +4,7 @@ import {cameraSettings} from './visual-settings.js';
 
 export const coupledRigSettings={turnRate:Math.PI*2/3,cameraHalfLife:.12};
 
-// Right is a steering rate. Stick magnitude is throttle, including a pure
-// sideways command; only negative forward input reverses the drive.
+// The analog stick steers a driven arc. Keyboard axes stay relative to the view.
 export class ThirdPersonRig {
   constructor(heading=0,{turnRate,cameraHalfLife}=coupledRigSettings){
     this.turnRate=turnRate;
@@ -14,6 +13,7 @@ export class ThirdPersonRig {
   }
   reset(heading){
     this.heading=heading;
+    this.planar=false;
     this.manual=false;
     this.pendingManual=false;
   }
@@ -22,13 +22,22 @@ export class ThirdPersonRig {
     this.pendingManual=true;
   }
   align(){
+    this.planar=false;
     this.manual=false;
     this.pendingManual=false;
   }
 
-  step({right,forward,dt,yaw,manualYaw,dragging=false}){
+  step({right,forward,dt,yaw,manualYaw,dragging=false,keyboard=false}){
     const [steer,drive]=normalizeMoveInput(right,forward);
     const throttle=Math.hypot(steer,drive);
+    if(keyboard||throttle>0)this.planar=keyboard;
+    if(this.planar){
+      const manual=dragging||this.pendingManual;
+      this.pendingManual=false;
+      const cameraYaw=advanceCameraYaw(yaw,manualYaw,dt,{rate:cameraSettings.orbit});
+      return {move:{right:steer,forward:drive,yaw:cameraYaw},cameraYaw,targetYaw:manualYaw,
+        locomotionHeading:this.heading,manual,planar:true};
+    }
     const turn=-steer*this.turnRate*dt;
     const midHeading=this.heading+turn/2;
     this.heading=angleDelta(0,this.heading+turn);

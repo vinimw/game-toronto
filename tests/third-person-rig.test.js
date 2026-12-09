@@ -96,3 +96,27 @@ test('a short orbit gesture holds the view at rest until travel resumes',()=>{
   assert.equal(resumed.manual,false);
   assert.ok(resumed.cameraYaw<idle.cameraYaw);
 });
+
+for(const fps of [30,60,120]){
+  test(`coupled view preserves right and forward keyboard axes at ${fps} Hz`,()=>{
+    const step=sim(fps);
+    let result;
+    for(let i=0;i<fps;i++)result=step(1,0,{keyboard:true});
+    close(result.position[0],5.1);
+    close(result.position[1],0);
+    close(result.cameraYaw,0);
+    for(let i=0;i<fps;i++)result=step(1,1,{keyboard:true});
+    close(result.position[0],5.1+5.1*Math.SQRT1_2);
+    close(result.position[1],-5.1*Math.SQRT1_2);
+    close(result.speed,5.1);
+    close(result.cameraYaw,0);
+    for(let i=0;i<fps;i++)result=step(0,1,{keyboard:true});
+    close(result.position[0],5.1+5.1*Math.SQRT1_2);
+    close(result.position[1],-5.1*(1+Math.SQRT1_2));
+    result=step(0,0);
+    assert.equal(result.planar,true);
+    close(result.cameraYaw,0);
+    result=step(1,0);
+    assert.equal(result.move.right,0); // Analog input switches back to steering.
+  });
+}

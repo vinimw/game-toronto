@@ -35,6 +35,7 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
   const id=mobile?'mobile':'desktop',viewport=mobile?{width:390,height:844}:{width:1280,height:720};
   const context=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
   const page=await context.newPage(),stages=[],errors=[];
+  const keyboardPlanar=!mobile&&!prototype;
   page.on('pageerror',error=>errors.push(error.message));
   let recording;
   try{
@@ -43,7 +44,9 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
     await page.goto(new URL(path,server).href);
     await page.waitForSelector('#game canvas[data-review-pose]');
     let dispatch,stick;
-    if(!prototype){
+    if(keyboardPlanar){
+      await page.waitForFunction(()=>document.querySelector('#app').getAttribute('aria-busy')==='false');
+    }else if(!prototype){
       ({dispatch,stick}=await enterHighPark(page,context,mobile));
       await page.evaluate(()=>window.stageCameraReview([-45,-85],Math.PI));
       await page.waitForFunction(()=>JSON.parse(document.querySelector('#game canvas').dataset.reviewPose).movement.cameraFollowMode==='third-person-coupled');
@@ -120,6 +123,29 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
 
     await page.evaluate(()=>{document.documentElement.dataset.movementStage='Rig em terceira pessoa · '+(innerWidth<600?'Mobile':'Desktop');});
     if(video)recording=await startViewportVideo(page,viewport,fps,{touchControls:mobile});
+    if(keyboardPlanar){
+      const expectedSpeed=5.1;
+      for(const [name,right,forward] of [
+        ['D · deslocamento lateral',1,0],
+        ['W+D · deslocamento diagonal',1,1],
+        ['W · seguir em frente',0,1],
+      ]){
+        const stage=await observe(name,900,()=>steer(right,forward));
+        const magnitude=Math.hypot(right,forward);
+        const driven=stage.frames.filter(frame=>frame.followState==='keyboard'
+          && Math.abs(frame.input[0]-right/magnitude)<.01 && Math.abs(frame.input[1]-forward/magnitude)<.01);
+        assert.ok(driven.length>12,'Amostras de teclado insuficientes.');
+        const reference=driven[0];
+        assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'cameraYaw'))<.002));
+        assert.ok(driven.every(frame=>frame.projected.every((value,axis)=>
+          Math.abs(value-expectedSpeed*[right,forward][axis]/magnitude)<.08)));
+      }
+      await steer();
+      assert.deepEqual(errors,[]);
+      const file=recording?'coupled-camera-'+id+'.webm':null;
+      const videoValidation=recording?await recording.stop(join(bundle,file)):null;
+      return {id,status:'passed',viewport,stages,video:file,videoValidation};
+    }
     const straight=await observe('1 · Frente',1200,()=>steer(0,1));
     assert.ok(straight.frames.slice(-10).every(f=>f.speed>4&&Math.abs(f.cameraCharacterErrorDegrees)<.05));
     const right=await observe('2 · Diagonal direita · personagem e câmera juntas',1700,()=>steer(1,1));
