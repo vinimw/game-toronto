@@ -121,6 +121,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     renderer.shadowMap.enabled=Boolean(stats.entranceArt);
     renderer.shadowMap.type=THREE.PCFShadowMap;
     avatar.root.position.y=stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
+    avatar.resetMotion();
     current.yaw=active.yaw;Object.assign(view,current);recentering.reset();coupledRig.reset(active.yaw);cameraClearance=null;
     note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)':(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
     const source=$('data-status');
@@ -264,7 +265,7 @@ const controls=bindGameControls({canvas:renderer.domElement,joystick:$('joystick
   onCameraInput:()=>usesCoupledRig()?coupledRig.orbitManually():recentering.manualInput()});
 $('btn-recenter').addEventListener('click',requestRecenter);
 const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:touchHud.matches});
-function resetTiming(){controls.reset();previous=performance.now();accum=frameCounter=0;}
+function resetTiming(){controls.reset();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 function drawMiniMap(){
@@ -286,6 +287,7 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
     !stats.canWalk(x,z)||!Number.isFinite(yaw))throw new Error('Invalid High Park review pose.');
   avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   avatar.root.rotation.y=current.yaw=yaw;
+  avatar.resetMotion();
   current.pitch=cameraSettings.pitch;current.distance=cameraSettings.distance;
   Object.assign(view,current);
   recentering.reset();coupledRig.reset(yaw);
@@ -400,7 +402,9 @@ function animate(now){
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
   const cameraYaw=view.yaw;
-  avatar.update(dt,motion.animationSpeed,{terrain:stats.terrain,castShadow:Boolean(stats.entranceArt)&&quality!=='low'});
+  avatar.update(dt,motion.animationSpeed,{sprinting:running,multiplier:player.multiplier,quality,
+    discontinuity:timing.real>.16,terrain:stats.terrain,
+    castShadow:Boolean(stats.entranceArt)&&quality!=='low'});
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock);
 
@@ -483,6 +487,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     position:{local:avatar.root.position.toArray(),headingRadians:avatar.root.rotation.y},
     orbit:{yaw:cameraYaw,pitch:view.pitch,renderedYaw:diagnostics.cameraYaw},
     movement:diagnostics,
+    avatar:avatar.diagnostics(),
     portals:manager.active.portals.map(({id,position})=>({id,position})),
     memoryPoints:stats.memoryPoints.map(({memory,position})=>({
       id:memory.id,position,radius:memory.radius,anchor:memory.anchor,

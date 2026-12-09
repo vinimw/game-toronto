@@ -1,0 +1,132 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {assetUrl} from '../asset-url.js';
+import {FootIK} from './foot-ik.js';
+import {Springs} from './springs.js';
+import {requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
+import physics from './physics.json' with {type:'json'};
+
+let asset;
+export function loadApprovedAvatar() {
+  return asset ??= new GLTFLoader().loadAsync(assetUrl('assets/characters/character_deformacao.glb'))
+    .catch(error=>{asset=undefined;throw error;});
+}
+
+export function prepareApprovedAvatar({scene, animations}, root) {
+  const model = clone(scene);
+  const secondary = ['hair','cloth'].flatMap(group=>physics[group].chains.flat());
+  const bones = new Map();
+  const meshes = [];
+  model.traverse(object=>{
+    if (object.isBone) bones.set(object.name,object);
+    if (object.isSkinnedMesh) meshes.push(object);
+  });
+  if (!meshes.length) throw new Error('Approved avatar has no skinned mesh');
+  const names = [...secondary,...physics.colliders.map(collider=>collider.bone),
+    ...['Thigh','Shin','Foot','Toe'].flatMap(part=>['L','R'].map(side=>part+'.'+side))];
+  for (const name of names) {
+    const bone = bones.get(THREE.PropertyBinding.sanitizeNodeName(name));
+    if (!bone) throw new Error('Approved avatar missing bone '+name);
+    bones.set(name,bone);
+  }
+
+  const bounds = new THREE.Box3().setFromObject(model);
+  const height = bounds.max.y-bounds.min.y;
+  if (!Number.isFinite(height) || height<.25 || height>4) throw new Error('Invalid approved avatar bounds');
+  const scale = 1.98/height;
+  const visual = new THREE.Group();
+  visual.name='approved-avatar';
+  visual.rotation.y=Math.PI;
+  visual.scale.setScalar(scale);
+  model.position.y=-bounds.min.y;
+  visual.add(model);
+  let triangles=0;
+  for (const mesh of meshes) {
+    mesh.frustumCulled=false;
+    triangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3;
+  }
+
+  const secondaryTracks = new Set(secondary.map(THREE.PropertyBinding.sanitizeNodeName));
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = new Map();
+  for (const original of animations) {
+    const clip = original.clone();
+    clip.tracks = clip.tracks.filter(track=>{
+      const {nodeName,propertyName} = THREE.PropertyBinding.parseTrackName(track.name);
+      if (secondaryTracks.has(nodeName)) return false;
+      if (nodeName!=='Root') return true;
+      return propertyName!=='position' && !(clip.name==='Turn' && propertyName==='quaternion');
+    });
+    const action = mixer.clipAction(clip);
+    if (transitionClips.has(clip.name)) {
+      action.setLoop(THREE.LoopOnce,1);
+      action.clampWhenFinished=true;
+    }
+    actions.set(clip.name,action);
+  }
+  for (const name of requiredClips) if (!actions.has(name)) throw new Error('Approved avatar missing clip '+name);
+
+  const springs = new Springs(bones,physics,scale);
+  const feet = new FootIK(bones,scale);
+  const previous = new THREE.Vector3();
+  let active, elapsed=0, time=0, heading=root.rotation.y, initialized=false, shadows=false, resets=0, rate=1;
+  function play(name, fade=.18) {
+    if (name===active) return;
+    const next = actions.get(name);
+    next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
+    if (active && fade) {
+      actions.get(active).fadeOut(fade);
+      next.fadeIn(fade);
+    }
+    active=name;
+    elapsed=0;
+    feet.reset();
+  }
+  function reset() {
+    resets++;
+    mixer.stopAllAction();
+    active=undefined;
+    play('Idle',0);
+    mixer.update(0);
+    springs.reset();
+    feet.reset();
+    initialized=false;
+  }
+  root.add(visual);
+  reset();
+  return {
+    reset,
+    update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false}={}) {
+      const actualSpeed = speed*multiplier;
+      const teleportDistance = Math.max(6,actualSpeed*dt+2);
+      if (discontinuity || (initialized && root.position.distanceToSquared(previous)>teleportDistance**2)) reset();
+      const delta = initialized ? root.rotation.y-heading : 0;
+      heading=root.rotation.y;
+      previous.copy(root.position);
+      initialized=true;
+      const next = selectClip(active,elapsed,speed,sprinting,multiplier,Math.atan2(Math.sin(delta),Math.cos(delta)));
+      play(next);
+      const action = actions.get(active);
+      const strideSpeed = strideSpeeds[active]*scale;
+      rate = strideSpeed ? THREE.MathUtils.clamp(speed/strideSpeed,.30,1.75) : 1;
+      action.setEffectiveTimeScale(rate);
+      elapsed+=dt;
+      time+=dt;
+      mixer.update(dt);
+      root.updateWorldMatrix(true,true);
+      // At traversal speeds far beyond the calibrated clip stride, horizontal
+      // locks release sooner. Vertical IK remains planted to the sampled grade.
+      const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
+      feet.update(dt,root,terrain,active,action.time/action.getClip().duration,
+        quality==='low'?0:quality==='balanced'?.65:.82,lockStrength);
+      springs.update(dt,time,quality);
+      const nextShadow = castShadow && quality!=='low';
+      if (nextShadow!==shadows) {
+        shadows=nextShadow;
+        for (const mesh of meshes) mesh.castShadow=shadows;
+      }
+    },
+    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale};},
+  };
+}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {loadApprovedAvatar, prepareApprovedAvatar} from './approved-character/avatar.js';
 
 const material=color=>new THREE.MeshStandardMaterial({color,roughness:.88});
 const sphere=new THREE.SphereGeometry(1,16,12);
@@ -40,14 +41,27 @@ function solveLeg(leg,hipHeight,footY,forward){
   leg.ankle.rotation.x=knee-hip;
 }
 
-export function createCharacter(scene){
+export function createCharacter(scene,{load=typeof window==='undefined'?null:loadApprovedAvatar}={}){
   const root=new THREE.Group();
   root.name='character-v2';
   scene.add(root);
   const skin=material(0xf0bb9d),hair=material(0x211e27),cloth=material(0xf3ecdd),red=material(0xa63145),shoe=material(0x302832);
   const torso=joint(root,0,.81);
   shape(torso,profile([[0,.21],[.045,.24],[.20,.213],[.37,.25],[.55,.30],[.65,.28],[.71,.155],[.72,.115]],.65),cloth,[0,0,0]);
-  const skirt=shape(torso,profile([[-.40,.35],[-.29,.318],[-.14,.274],[0,.224],[.035,.223]],.77),red,[0,0,0]);
+  const skirtGeometry=profile([[-.40,.35],[-.29,.318],[-.14,.274],[0,.224],[.035,.223]],.77);
+  const clothStride=skirtGeometry.clone();
+  const strideVertices=clothStride.getAttribute('position');
+  for(let i=0;i<strideVertices.count;i++){
+    const y=strideVertices.getY(i),z=strideVertices.getZ(i);
+    const hem=THREE.MathUtils.smoothstep(-y,.055,.39);
+    const forward=THREE.MathUtils.smoothstep(-z,0,.24);
+    strideVertices.setZ(i,z-.27*hem*forward);
+  }
+  clothStride.computeVertexNormals();
+  skirtGeometry.morphAttributes.position=[strideVertices.clone()];
+  skirtGeometry.morphAttributes.normal=[clothStride.getAttribute('normal').clone()];
+  clothStride.dispose();
+  const skirt=shape(torso,skirtGeometry,red,[0,0,0]);
   skirt.material.side=THREE.DoubleSide;
   const neck=joint(torso,0,.70);
   shape(neck,sphere,skin,[0,.045,0],[.105,.15,.105]);
@@ -88,39 +102,63 @@ export function createCharacter(scene){
   shadow.rotation.x=-Math.PI/2;
   shadow.position.y=.042;
   root.add(shadow);
+  let approved;
+  const ready=load ? Promise.resolve().then(load).then(asset=>{
+    approved=prepareApprovedAvatar(asset,root);
+    for(const child of root.children) if(child.isBone) child.visible=false;
+    return true;
+  }).catch(error=>{
+    console.warn('Could not load the approved avatar',error);
+    return false;
+  }) : Promise.resolve(false);
   let phase=0,time=0,gait=0,running=0,turn=0,lastYaw=null;
   const ease=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
   const sample=new THREE.Vector3(),normal=new THREE.Vector3(),planeNormal=new THREE.Vector3(0,0,1);
   return {
     root,
-    update(dt,speed,{terrain,castShadow=false}={}){
+    ready,
+    resetMotion(){approved?.reset();},
+    diagnostics(){return approved?.diagnostics()??{state:'fallback'};},
+    update(dt,speed,options={}){
+      const {terrain,castShadow=false,sprinting=false}=options;
+      if(approved){
+        approved.update(dt,speed,options);
+        shadow.visible=!castShadow;
+        return;
+      }
       time+=dt;
       const headingDelta=lastYaw===null?0:Math.atan2(Math.sin(root.rotation.y-lastYaw),Math.cos(root.rotation.y-lastYaw));
       lastYaw=root.rotation.y;
       turn=ease(turn,THREE.MathUtils.clamp(headingDelta/Math.max(.001,dt),-2.5,2.5),10,dt);
       const pace=Math.max(0,Math.min(speed,9));
       gait=ease(gait,pace>.08?Math.min(1,pace/2):0,13,dt);
-      running=ease(running,THREE.MathUtils.smoothstep(pace,5.4,8.8),8,dt);
-      phase=(phase+dt*Math.min(pace/(1.08+.46*running),3.2))%1;
-      const hipHeight=.81-gait*(.045+.025*running)+gait*.021*Math.cos(phase*Math.PI*4);
+      running=ease(running,sprinting?THREE.MathUtils.smoothstep(pace,.25,4):0,9,dt);
+      const cadence=(1.83+.47*running)*THREE.MathUtils.smoothstep(pace,0,5.1);
+      phase=(phase+dt*cadence)%1;
+      const bounce=Math.cos(phase*Math.PI*4);
+      const hipHeight=.81+gait*(-.031-.013*running-(.031+.019*running)*bounce);
       torso.position.y=hipHeight+.008*Math.sin(time*2.2);
-      torso.rotation.set(-gait*(.055+.16*running),gait*.10*Math.sin(phase*Math.PI*2),-.035*turn);
+      torso.rotation.set(-gait*(.10+.14*running),gait*(.11+.04*running)*Math.sin(phase*Math.PI*2),-.035*turn);
       neck.rotation.y=-.04*turn;
-      skirt.scale.z=1+.28*gait;
+      skirt.morphTargetInfluences[0]=gait*(.78+.22*running);
       root.updateMatrixWorld(true);
+      const stance=.50-.08*running;
       for(const [i,leg] of legs.entries()){
         const cycle=(phase+i*.5)%1;
-        const progress=cycle<.6?cycle/.6:(cycle-.6)/.4;
-        const forward=(cycle<.6?1-2*progress:-Math.cos(Math.PI*progress))*(.24+.16*running)*gait;
-        const lift=cycle<.6?0:Math.sin(progress*Math.PI)*(.145+.105*running)*gait;
+        const grounded=cycle<stance;
+        const progress=grounded?cycle/stance:(cycle-stance)/(1-stance);
+        const stride=.20+.075*running;
+        const forward=(grounded?1-2*progress:-Math.cos(Math.PI*progress))*stride*gait;
+        const lift=grounded?0:Math.sin(progress*Math.PI)**1.5*(.11+.065*running)*gait;
         sample.set(leg.side*.126,0,-forward).applyMatrix4(root.matrixWorld);
         const elevation=terrain?THREE.MathUtils.clamp(terrain.at(sample.x,sample.z)-root.position.y,-.09,.15):0;
         leg.hip.position.y=hipHeight;
         solveLeg(leg,hipHeight,elevation+lift,forward);
         const {shoulder,elbow,side}=arms[i];
-        shoulder.rotation.x=-forward*(1.45+.6*running);
-        shoulder.rotation.z=side*(.10+.08*gait);
-        elbow.rotation.x=.16+.45*running+Math.max(0,shoulder.rotation.x)*.34;
+        const armSwing=Math.sin((cycle-stance*.5)*Math.PI*2+Math.PI/2);
+        shoulder.rotation.x=-armSwing*gait*(.43+.39*running);
+        shoulder.rotation.z=side*(.09+.045*gait);
+        elbow.rotation.x=.14+gait*(.37+.52*running)+Math.max(0,shoulder.rotation.x)*.28;
       }
       shadow.visible=!castShadow;
       if(terrain){
