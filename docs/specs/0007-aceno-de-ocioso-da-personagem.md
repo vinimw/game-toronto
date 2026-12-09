@@ -58,3 +58,4 @@ Se o jogador deixar a personagem parada por 5 segundos sem fazer nada, ela deve 
 
 ## Notas posteriores
 *(append-only)*
+- **0009:** a virada para a câmera passou a ter passos procedurais dos pés e durar 1,3 s (antes 0,9 s); o IK dos pés deixa de só soltar a trava (decisão 3); ver 0009.

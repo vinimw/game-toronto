@@ -7,8 +7,10 @@
 export const IDLE_FIRST_DELAY = 5;
 export const IDLE_REPEAT_DELAY = 15;
 // Length of one greeting, and how long an interrupted one takes to ease out.
-export const GREETING_DURATION = 4.4;
+export const GREETING_DURATION = 4.9;
 export const GREETING_CANCEL_SECONDS = .35;
+// Seconds the body takes to turn to the camera (and to turn back).
+export const TURN_SECONDS = 1.3;
 // Wave oscillation, in cycles per second, while the hand is up.
 export const WAVE_FREQUENCY = 1.6;
 
@@ -21,13 +23,14 @@ const smooth = (from, to, t) => {
 // greeting. Every channel is 0 at both ends, so the pose joins the idle clip
 // without a pop. `out` is reused: no allocation per frame.
 export function greetingPose(time, out = {}) {
-  out.turn = smooth(0, .9, time) * (1 - smooth(3.6, 4.4, time));
-  out.raise = smooth(.55, 1.25, time) * (1 - smooth(3.3, 4, time));
-  const hand = smooth(1.2, 1.5, time) * (1 - smooth(3, 3.3, time));
-  out.wave = Math.sin(Math.PI * 2 * WAVE_FREQUENCY * Math.max(0, time - 1.2)) * hand;
+  // The body turns over ~1.3 s, long enough for the feet to take real steps.
+  out.turn = smooth(0, TURN_SECONDS, time) * (1 - smooth(3.6, 3.6 + TURN_SECONDS, time));
+  out.raise = smooth(.8, 1.5, time) * (1 - smooth(3.3, 4, time));
+  const hand = smooth(1.5, 1.8, time) * (1 - smooth(3, 3.3, time));
+  out.wave = Math.sin(Math.PI * 2 * WAVE_FREQUENCY * Math.max(0, time - 1.5)) * hand;
   // The smile only lives while she squarely faces the camera: it fades in once
   // the turn has landed and is gone before the body starts turning back.
-  out.smile = smooth(.9, 1.4, time) * (1 - smooth(3, 3.5, time));
+  out.smile = smooth(TURN_SECONDS, 1.8, time) * (1 - smooth(3, 3.5, time));
   return out;
 }
 

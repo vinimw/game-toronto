@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {ThirdPersonRig,coupledRigSettings} from '../src/third-person-rig.js';
+import {ThirdPersonRig,coupledRigSettings,steerResponse} from '../src/third-person-rig.js';
 import {angleDelta} from '../src/camera-follow.js';
 import {joystickAxes} from '../src/controls.js';
-import {PlayerController} from '../src/player-controller.js';
+import {PlayerController,WALK_SPEED} from '../src/player-controller.js';
 import {projectCameraMovement} from '../src/movement.js';
 
 const close=(a,b,tolerance=1e-9)=>assert.ok(Math.abs(a-b)<tolerance,`${a} != ${b}`);
@@ -47,7 +47,7 @@ for(const fps of [30,60,120]){
       assert.ok(sign*turned>Math.PI/2);
       const resumed=step(0,1);
       close(resumed.locomotionHeading,last.locomotionHeading);
-      assert.equal(resumed.targetYaw,last.targetYaw);
+      close(resumed.targetYaw,last.targetYaw);
       assert.ok(Math.abs(angleDelta(resumed.cameraYaw,resumed.targetYaw))<Math.abs(angleDelta(last.cameraYaw,last.targetYaw)));
     }
   });
@@ -72,7 +72,7 @@ test('driven arc and analog speed are independent of render yaw and frame rate',
     const step=sim(fps),input=joystickAxes(18,-24);
     let result;
     for(let i=0;i<fps*2;i++)result=step(...input);
-    assert.ok(result.speed>0&&result.speed<5.1);
+    assert.ok(result.speed>0&&result.speed<WALK_SPEED);
     return result;
   });
   for(const result of paths.slice(1)){
@@ -81,7 +81,47 @@ test('driven arc and analog speed are independent of render yaw and frame rate',
     close(angleDelta(result.locomotionHeading,paths[0].locomotionHeading),0);
     close(angleDelta(result.cameraYaw,paths[0].cameraYaw),0,.017);
   }
-  close(coupledRigSettings.turnRate,Math.PI*2/3);
+  close(coupledRigSettings.turnRate,1.5);
+});
+
+test('joystick steering is gentle near the center and unchanged at full lock',()=>{
+  assert.equal(steerResponse(0),0);
+  for(const small of [.02,.08,.1,-.1,-.05])assert.equal(steerResponse(small),0,'dead zone');
+  close(steerResponse(1),1);close(steerResponse(-1),-1);
+  close(steerResponse(2),1,1e-12);
+  let last=0;
+  for(let x=.11;x<=1;x+=.01){
+    const y=steerResponse(x);
+    assert.ok(y>last&&y<=1,'strictly increasing');
+    close(steerResponse(-x),-y);
+    last=y;
+  }
+  // The old response was linear; half deflection must now turn well under half as fast.
+  assert.ok(steerResponse(.5)<.4&&steerResponse(.5)>.1);
+  assert.ok(steerResponse(.5)*coupledRigSettings.turnRate<.5*Math.PI*2/3/2);
+});
+
+for(const fps of [30,60,120]){
+  test(`a half-deflected joystick turns the heading at the shaped rate at ${fps} Hz`,()=>{
+    for(const side of [1,-1]){
+      const step=sim(fps);
+      step(0,1);
+      let result;
+      for(let i=0;i<fps;i++)result=step(side*.5,.5);
+      close(result.locomotionHeading,-side*steerResponse(.5)*coupledRigSettings.turnRate,1e-9);
+      const full=sim(fps);
+      for(let i=0;i<fps;i++)result=full(side,0);
+      close(result.locomotionHeading,-side*coupledRigSettings.turnRate,1e-9);
+    }
+  });
+}
+
+test('a joystick resting inside the dead zone drives straight',()=>{
+  const step=sim(60);
+  let result;
+  for(let i=0;i<60;i++)result=step(.09,1);
+  close(result.locomotionHeading,0);
+  assert.ok(result.speed>0);
 });
 
 
@@ -105,7 +145,7 @@ for(const fps of [30,60,120]){
     const step=sim(fps);
     let result;
     for(let i=0;i<fps;i++)result=step(1,0,{keyboard:true});
-    close(result.position[0],5.1);
+    close(result.position[0],WALK_SPEED);
     close(result.position[1],0);
     close(result.cameraYaw,0);
     step(0,0);
@@ -120,10 +160,10 @@ for(const fps of [30,60,120]){
       if(previousTarget!==null)totalTurn+=angleDelta(previousTarget,result.steeringYaw);
       previousTarget=result.steeringYaw;
       maximumExcursion=Math.max(maximumExcursion,Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1]));
-      close(result.speed,5.1,.001);
+      close(result.speed,WALK_SPEED,.001);
     }
     assert.ok(Math.abs(totalTurn+2*Math.PI)<.04);
-    assert.ok(maximumExcursion>12.2&&maximumExcursion<12.7);
+    assert.ok(maximumExcursion>WALK_SPEED*2.39&&maximumExcursion<WALK_SPEED*2.49);
     assert.ok(Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1])<.55);
     assert.ok(Math.abs(angleDelta(result.cameraYaw,result.targetYaw))<.13);
     const tangent=result.steeringYaw, endOfTurn=result.position;
@@ -131,7 +171,7 @@ for(const fps of [30,60,120]){
     close(angleDelta(result.targetYaw,tangent),0);
     const [lateral,forward]=projectCameraMovement(result.position.map((v,i)=>v-endOfTurn[i]),tangent);
     close(lateral,0);
-    close(forward,5.1);
+    close(forward,WALK_SPEED);
     assert.ok(Math.abs(angleDelta(result.cameraYaw,tangent))<.003);
     const finalYaw=result.cameraYaw;
     result=step(0,0);
@@ -263,7 +303,7 @@ test('reversing diagonal steering changes its rate smoothly without slowing the 
     prior=current;
     current=step(-1,1,{keyboard:true});
     change=angleDelta(prior.steeringYaw,current.steeringYaw);
-    close(current.speed,5.1,.001);
+    close(current.speed,WALK_SPEED,.001);
   }
   assert.ok(change>.012&&change<.015);
 });

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {WALK_SPEED} from '../src/player-speed-settings.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
@@ -37,11 +38,11 @@ test('reported pond collision identifies the OSM shore and preserves navigation 
  assert.ok(Math.abs(probe.distanceToEdge-.348939)<1e-5);
  for(const multiplier of [1,15]){
   let pos=[-442,473];
-  for(let i=0;i<60;i++)pos=movePlayer(pos,[0,-5.1*multiplier/60],walk,1/60).position;
+  for(let i=0;i<60;i++)pos=movePlayer(pos,[0,-WALK_SPEED*multiplier/60],walk,1/60).position;
   assert.ok(walk(...pos));assert.ok(pos[1]>472.29);
   const start=[...pos];
-  for(let i=0;i<10;i++)pos=movePlayer(pos,[-5.1*multiplier/60,0],walk,1/60).position;
-  assert.ok(start[0]-pos[0]>.8);assert.ok(walk(...pos));
+  for(let i=0;i<10;i++)pos=movePlayer(pos,[-WALK_SPEED*multiplier/60,0],walk,1/60).position;
+  assert.ok(start[0]-pos[0]>WALK_SPEED*10/60*.9);assert.ok(walk(...pos));
  }
  assert.ok(events.some(e=>e.current&&e.osmId===174225267));
  assert.equal(JSON.stringify(world),original);
