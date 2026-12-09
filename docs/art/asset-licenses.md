@@ -21,3 +21,9 @@ e os mapas de Poly Haven.
 O [avatar aprovado](approved-character.md) é o modelo ativo no jogo. A documentação registra sua origem, o SHA-256 e as condições conhecidas do pacote recebido.
 
 O estudo do quimono foi derivado do STL `asian-girl-in-kimono.stl` fornecido pelo usuário. A derivação reduz a malha e adiciona cores por vértice. O autor e os termos de redistribuição do STL não foram informados. O GLB derivado fica nos artefatos locais. Os scripts de estudo estão no [arquivo de arte](../../tools/art/archive/character-v3/README.md).
+
+## Vegetação (Fab)
+
+- **Devongreen stylized plant**, de Enkarra3D (https://www.fab.com/listings/c411c8cf-b1e5-4cc7-bc4a-3969d7dd0b8a), usado nos arbustos da entrada norte ([spec 0012](../specs/0012-arbustos-devongreen-na-entrada.md)). Anunciado como gratuito; a licença efetiva (Fab Standard) deve ser conferida pelo responsável do projeto. O GLB em `public/assets/north-entrance/devongreen.glb` é uma versão otimizada por `tools/optimize-devongreen.mjs`; o original fica fora do git, em `/assets/`.
+- **Vegetation Stylized Kit**, de Lux Art Studios: baixado, **não usado**. A licença exige crédito visível no projeto e proíbe tornar os assets extraíveis por terceiros; só entra após decisão explícita.
+- **Créditos no jogo:** quando houver tela de créditos (fim do jogo), listar Enkarra3D e, se o Lux Kit entrar, LUX ART STUDIOS.

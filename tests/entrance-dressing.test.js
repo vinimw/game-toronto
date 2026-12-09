@@ -77,6 +77,33 @@ test('the geometry stays within a small triangle and draw-call budget',async()=>
   }finally{globalThis.OffscreenCanvas=previous;}
 });
 
+test('Devongreen shrubs replace every shrub with one shared instanced draw, and fall back without the model',async()=>{
+  const canvas=class{constructor(width,height){this.width=width;this.height=height;}
+    getContext(){return new Proxy({},{get:(_,name)=>name==='createLinearGradient'||name==='createRadialGradient'?()=>({addColorStop(){}}):()=>{}});}};
+  const previous=globalThis.OffscreenCanvas;
+  globalThis.OffscreenCanvas=canvas;
+  try{
+    const THREE=await import('three');
+    const {buildEntranceDressing,devongreenShrub}=await import('../src/entrance-dressing.js');
+    const terrain={at:(x,z)=>.002*x+.001*z};
+    const shrubs={geometry:new THREE.BoxGeometry(1,1,1),material:new THREE.MeshBasicMaterial()};
+    const expected=plan.bushes.filter(devongreenShrub).length;
+    assert.equal(expected,plan.bushes.length,'every shrub of the plan is replaced');
+    const plain=buildEntranceDressing(plan,terrain),swapped=buildEntranceDressing(plan,terrain,{shrubs});
+    const batch=swapped.group.children.filter(mesh=>mesh.name==='entrance-devongreen');
+    assert.equal(batch.length,1);
+    assert.equal(batch[0].count,expected);
+    assert.equal(batch[0].geometry,shrubs.geometry);assert.equal(batch[0].material,shrubs.material);
+    assert.equal(swapped.drawCalls,plain.drawCalls+1);
+    assert.ok(!plain.group.children.some(mesh=>mesh.name==='entrance-devongreen'),'no model, no instances');
+    const matrix=new THREE.Matrix4(),position=new THREE.Vector3();
+    plan.bushes.filter(devongreenShrub).forEach((bush,index)=>{
+      batch[0].getMatrixAt(index,matrix);position.setFromMatrixPosition(matrix);
+      assert.ok(Math.abs(position.x-bush.x)<1e-4&&Math.abs(position.z-bush.z)<1e-4,'planted where the old shrub stood');
+    });
+  }finally{globalThis.OffscreenCanvas=previous;}
+});
+
 // ---- Streamed dressing along every walkable path ----
 const {dressingCells,planParkDressing,walkableForDressing}=await import('../src/park-dressing-plan.js');
 const {zooBounds}=await import('../src/high-park-zoo.js');

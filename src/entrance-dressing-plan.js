@@ -104,7 +104,7 @@ export function planEntranceDressing(world,trunks=[]){
     const [x,z]=spot(rand()<.6||!sideLine?mainLine:sideLine,3,55,1.1,3.6);
     return {x,z,radius:.45,scale:.55+rand()*.95,yaw:rand()*Math.PI*2,id:'north-prop:rock:'+Math.round(x*10)+':'+Math.round(z*10)};
   });
-  scatter(plan.bushes,34,tries=>{
+  scatter(plan.bushes,18,tries=>{
     const line=tries%3===2&&sideLine?sideLine:mainLine;
     const [x,z]=spot(line,2,Math.min(line.length-2,reach),1.3,6),size=.85+rand()*.75;
     return {x,z,radius:size*.8,size,yaw:rand()*Math.PI*2,flowering:rand()<.5,variant:tries};
