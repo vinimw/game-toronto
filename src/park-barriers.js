@@ -129,6 +129,13 @@ function hedgeGeometry(){
     p.setXYZ(i,x,y+(y>.3?bump*1.4:0),z*(1+bump));
   }
   geometry.computeVertexNormals();
+  // Leafy mottling and a darker foot, multiplied with each hedge's own green.
+  const colors=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=.5+.5*Math.sin(x*95+z*11)*Math.sin(y*23+x*41),shade=.72+.2*(y+.5)+.22*n;
+    colors.set([shade*(.97+.05*n),shade,shade*.93],i*3);
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
   return geometry;
 }
 
@@ -174,7 +181,7 @@ export function buildBarriers(world,sector){
   }
   const extra=[];
   if(hedges.length){
-    const material=new THREE.MeshStandardMaterial({roughness:.95}),mesh=new THREE.InstancedMesh(hedgeGeometry(),material,hedges.length);
+    const material=new THREE.MeshStandardMaterial({roughness:.95,vertexColors:true}),mesh=new THREE.InstancedMesh(hedgeGeometry(),material,hedges.length);
     const dummy=new THREE.Object3D(),tint=new THREE.Color(),greens=[0x3f6b30,0x4a7a38,0x396330];
     let n=0;
     for(const [x,y,z,length,yaw,pitch,variant] of hedges){

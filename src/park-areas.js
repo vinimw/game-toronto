@@ -115,10 +115,17 @@ export function buildAreas(world,sector){
       }
     };
     if(area.type==='flowerbed'){
+      for(let k=1;k<points.length;k++){
+        // low stone curb around the bed
+        const [ax,az]=points[k-1],[bx,bz]=points[k],length=Math.hypot(bx-ax,bz-az);
+        if(length<.05)continue;
+        const ya=terrain.at(ax,az),yb=terrain.at(bx,bz);
+        mesher.add(unit,compose(new THREE.Matrix4(),[(ax+bx)/2,(ya+yb)/2+.07,(az+bz)/2],[0,Math.atan2(-(bz-az),bx-ax),-Math.atan2(yb-ya,length)],[length+.05,.16,.16]),0xb7b1a2,{kind:KIND.stone});
+      }
       const tints=[0xe5667a,0xf2c14e,0xf5f0e6,0xb985d9,0xf08a4b];
-      around(THREE.MathUtils.clamp(Math.round(size*3),10,70),.1,(x,z)=>{
+      around(THREE.MathUtils.clamp(Math.round(size*6),20,100),.12,(x,z)=>{
         const y=terrain.at(x,z);
-        mounds.push([x,y+.06,z,.11+random()*.08]);blooms.push([x,y+.17+random()*.1,z,.045+random()*.03,tints[Math.floor(random()*tints.length)]]);
+        mounds.push([x,y+.06,z,.11+random()*.08]);blooms.push([x,y+.2+random()*.1,z,.06+random()*.035,tints[Math.floor(random()*tints.length)]]);
       });
     }else if(area.type==='playground'){
       let n=0;

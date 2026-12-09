@@ -53,7 +53,7 @@ test('OSM areas (flower beds, playgrounds, dog runs, rinks, scrub, wetland) buil
     for(const sector of sectors){
       const art=buildAreas(world,sector);
       triangles+=art.triangles;
-      assert.ok(art.triangles<40000,sector.id+' '+art.triangles);
+      assert.ok(art.triangles<70000,sector.id+' '+art.triangles);
       art.root.traverse(mesh=>{
         const p=mesh.geometry?.attributes.position;
         if(p)for(let i=0;i<p.count*3;i++)assert.ok(Number.isFinite(p.array[i]),sector.id+' '+mesh.name);

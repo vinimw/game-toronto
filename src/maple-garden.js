@@ -159,6 +159,35 @@ export function buildMapleGarden(world,feature,quality){
   }
   const curbMaterial=material(0xb7b1a2);curbMaterial.polygonOffset=true;curbMaterial.polygonOffsetFactor=-3;
   root.add(new THREE.Mesh(geometry(curb),curbMaterial));
+  // Narcissus border: a cream and yellow ring just inside the curb makes the leaf outline read from afar.
+  const edgeBloom=[];
+  for(let i=0;i<ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    for(let t=0;t<length;t+=quality==='low'?.8:.42){
+      const f=t/length,x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f,dx=center[0]-x,dz=center[1]-z,d=Math.hypot(dx,dz)||1;
+      edgeBloom.push([x+dx/d*.3+(random()-.5)*.1,z+dz/d*.3+(random()-.5)*.1]);
+    }
+  }
+  const narcissus=new THREE.InstancedMesh(flowerGeometry,[material(0x5d7f43),material(0xffffff)],edgeBloom.length);
+  edgeBloom.forEach(([x,z],index)=>{
+    pose.position.set(x,height(x,z)+bedHeight,z);pose.rotation.y=random()*6.28;pose.scale.setScalar(.62+random()*.2);pose.updateMatrix();
+    narcissus.setMatrixAt(index,pose.matrix);
+    narcissus.setColorAt(index,tint.setHex([0xf6efd8,0xf2d45c,0xfff7e6,0xe9c34a][index%4]));
+  });
+  root.add(narcissus);
+  // Four stone urns brimming with flowers on the paved apron.
+  const urnProfile=[[0,0],[.3,0],[.32,.1],[.2,.2],[.17,.4],[.26,.58],[.4,.74],[.36,.8],[.32,.76],[0,.72]].map(([x,y])=>new THREE.Vector2(x,y));
+  const urnGeometry=new THREE.LatheGeometry(urnProfile,quality==='low'?8:14);
+  const domeGeometry=new THREE.IcosahedronGeometry(.4,1).scale(1,.75,1).translate(0,.85,0);
+  const urns=new THREE.InstancedMesh(urnGeometry,material(0xc9c2b2),4),domes=new THREE.InstancedMesh(domeGeometry,material(0xffffff),4);
+  for(let k=0;k<4;k++){
+    const angle=Math.PI/4+k*Math.PI/2,x=center[0]+Math.cos(angle)*8.2,z=center[1]+Math.sin(angle)*8.2;
+    pose.position.set(x,height(x,z)+.04,z);pose.rotation.y=angle;pose.scale.setScalar(1.5);pose.updateMatrix();
+    urns.setMatrixAt(k,pose.matrix);domes.setMatrixAt(k,pose.matrix);
+    domes.setColorAt(k,tint.setHex([0xc7384a,0xf3ecdc,0xd9566a,0xe7b94a][k]));
+  }
+  urns.castShadow=domes.castShadow=true;
+  root.add(urns,domes);
   const paths=world.features.filter(f=>f.kind==='path'&&f.points.some(([x,z])=>Math.hypot(x-center[0],z-center[1])<38));
   const clear=(point,margin)=>paths.every(path=>path.points.slice(1).every((end,i)=>nearSegment(point,path.points[i],end)>margin));
   const shrubs=[];
@@ -220,5 +249,5 @@ export function buildMapleGarden(world,feature,quality){
   root.add(treeBatch);
 
   root.add(batch);
-  return {root,coverage,quality,count:samples.length+bloomSamples.length+shrubs.length+trees.length};
+  return {root,coverage,quality,count:samples.length+bloomSamples.length+edgeBloom.length+shrubs.length+trees.length};
 }
