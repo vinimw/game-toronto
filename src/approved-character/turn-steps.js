@@ -8,10 +8,16 @@ import {MathUtils, Quaternion, Vector3} from 'three';
 // Twist (rad) a planted foot tolerates while the body is turning (~43°), the
 // twist that still triggers a final step once the body has stopped, and the
 // step's length in seconds and lift in metres.
-export const STEP_LAG = .75;
+export const STEP_LAG = .65;
 export const STEP_SETTLE = .1;
 export const STEP_SECONDS = .26;
-export const STEP_LIFT = .07;
+export const STEP_LIFT = .11;
+// While turning, feet land this far (metres) outside their usual spot, and a
+// foot never passes closer than STEP_GAP to the planted one: with the baggy
+// trousers a foot that crosses right next to the other one is hidden by it.
+// The extra spread goes away (with a last step) once the body stops.
+export const STEP_SPREAD = .07;
+export const STEP_GAP = .24;
 // How fast the IK takes over from (or hands back to) the clip, per second.
 const ENGAGE_RATE = 14;
 // Body yaw rate (rad/s) above which the body counts as "turning".
@@ -34,7 +40,7 @@ export class TurnSteps {
   constructor(footIK) {
     this.ik = footIK;
     this.legs = footIK.feet.map(() => ({
-      planted: new Vector3(), yaw: 0, stepping: false, time: 0, from: new Vector3(), fromLag: 0,
+      planted: new Vector3(), yaw: 0, stepping: false, time: 0, from: new Vector3(), fromLag: 0, wide: 0,
     }));
     this.lags = [0, 0];
     this.stepping = [false, false];
@@ -55,6 +61,9 @@ export class TurnSteps {
     this.weight = 0;
     this.steps = 0;
     this.previousYaw = 0;
+    this.spread = 0;
+    this.need = [0, 0];
+    this.outward = new Vector3();
     for (const leg of this.legs) { leg.stepping = false; leg.time = 0; }
     this.stepping[0] = this.stepping[1] = false;
     this.lags[0] = this.lags[1] = 0;
@@ -71,15 +80,23 @@ export class TurnSteps {
       this.previousYaw = bodyYaw;
       legs.forEach((leg, i) => {
         ik.feet[i].ankle.getWorldPosition(leg.planted);
-        leg.yaw = bodyYaw; leg.stepping = false; lags[i] = 0; stepping[i] = false;
+        leg.yaw = bodyYaw; leg.stepping = false; leg.wide = 0; lags[i] = 0; stepping[i] = false;
       });
     }
     this.weight = MathUtils.damp(this.weight, want ? 1 : 0, ENGAGE_RATE, dt);
     if (!want && this.weight < .01) { this.reset(); return; }
     const rate = dt > 0 ? Math.abs(wrap(bodyYaw - this.previousYaw)) / dt : 0;
     this.previousYaw = bodyYaw;
-    legs.forEach((leg, i) => { lags[i] = leg.stepping ? lags[i] : wrap(leg.yaw - bodyYaw); stepping[i] = leg.stepping; });
-    const start = chooseStep(lags, stepping, rate > TURNING_RATE);
+    const turning = rate > TURNING_RATE;
+    this.spread = MathUtils.damp(this.spread, turning ? STEP_SPREAD : 0, 6, dt);
+    const {need} = this;
+    legs.forEach((leg, i) => {
+      lags[i] = leg.stepping ? lags[i] : wrap(leg.yaw - bodyYaw);
+      stepping[i] = leg.stepping;
+      // A foot still planted wide has to settle back once the body is still.
+      need[i] = Math.abs(lags[i]) + (turning ? 0 : leg.wide * 3);
+    });
+    const start = chooseStep(need, stepping, turning);
     if (start >= 0) {
       const leg = legs[start];
       leg.stepping = true; leg.time = 0; leg.from.copy(leg.planted); leg.fromLag = lags[start];
@@ -94,17 +111,42 @@ export class TurnSteps {
       if (leg.stepping) {
         leg.time += dt;
         const s = Math.min(1, leg.time / STEP_SECONDS), e = stepEase(s);
-        target.lerpVectors(leg.from, home, e);
+        this.landing(home, root, this.spread);
+        this.arc(target, leg.from, home, root, e, legs[1 - i].planted);
         lag = leg.fromLag * (1 - e);
         lift = Math.sin(Math.PI * s) * STEP_LIFT;
         lags[i] = lag;
         if (s >= 1) {
           leg.stepping = false; stepping[i] = false;
-          leg.planted.copy(home); leg.planted.y = ground; leg.yaw = bodyYaw; lags[i] = 0;
+          leg.planted.copy(home); leg.planted.y = ground; leg.yaw = bodyYaw; lags[i] = 0; leg.wide = this.spread;
         }
       } else target.copy(leg.planted);
       target.y = ground + lift;
       this.solve(foot, target, lag, this.weight, lift);
+    }
+  }
+
+  // Where a foot lands: its spot under the body, pushed `spread` away from the body's centre.
+  landing(home, root, spread) {
+    const out = this.outward.set(home.x - root.position.x, 0, home.z - root.position.z);
+    const length = out.length();
+    if (length > 1e-4 && spread > 0) home.addScaledVector(out, spread / length);
+  }
+
+  // Moves `target` from `from` to `to` around the body's centre (not through it),
+  // keeping at least STEP_GAP from the planted foot `other`.
+  arc(target, from, to, root, e, other) {
+    const cx = root.position.x, cz = root.position.z;
+    const a0 = Math.atan2(from.z - cz, from.x - cx), a1 = Math.atan2(to.z - cz, to.x - cx);
+    const r0 = Math.hypot(from.x - cx, from.z - cz), r1 = Math.hypot(to.x - cx, to.z - cz);
+    const angle = a0 + wrap(a1 - a0) * e, radius = r0 + (r1 - r0) * e;
+    target.set(cx + Math.cos(angle) * radius, 0, cz + Math.sin(angle) * radius);
+    const dx = target.x - other.x, dz = target.z - other.z, gap = Math.hypot(dx, dz);
+    // The gap only matters mid-step: the landing spot is the foot's own place.
+    const clear = Math.sin(Math.PI * e);
+    if (gap < STEP_GAP && gap > 1e-4) {
+      const push = (STEP_GAP - gap) * clear;
+      target.x += dx / gap * push; target.z += dz / gap * push;
     }
   }
 
