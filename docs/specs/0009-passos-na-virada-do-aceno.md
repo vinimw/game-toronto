@@ -1,0 +1,39 @@
+# 0009 · Passos naturais na virada do aceno
+
+- **Status:** implementada
+- **Data:** 2026-12-09
+- **Área:** personagem, performance
+- **Depende de:** 0001 (item 10: GLB aprovado byte a byte; item 11: IK dos pés), 0007 (aceno de ocioso: virada via grupo visual, `greeting.update`, `GreetingBones`)
+- **Afeta:** `src/approved-character/avatar.js`, `idle-greeting.js` (virada de 0,9 s para 1,3 s, demais curvas deslocadas), novo `turn-steps.js`, peso do `FootIK` (cai a zero enquanto os passos estão ativos); 0007 (decisão 3: o IK dos pés só "soltava" a trava, agora dá passos)
+- **Specs lidas antes de começar:** 0001, 0007
+
+## Contexto
+Na 0007 a personagem se vira para a câmera girando o corpo todo sobre os pés parados (o IK só afrouxava a trava dos pés). Visualmente ela "desliza" girando. O pedido: fazer o movimento de virar de verdade, com os pés se mexendo de forma natural.
+
+## Decisão
+**Passos procedurais com IK**, em `turn-steps.js`, por cima do clipe `Idle`:
+1. Quando o gesto começa, os dois pés ficam plantados no mundo. O corpo gira (grupo visual, como na 0007); cada pé plantado mantém posição e direção, ou seja, a perna "torce".
+2. Quando a torção de um pé passa de `STEP_LAG` (≈43°) com o corpo girando, esse pé levanta (`STEP_LIFT` 7 cm), cruza em `STEP_SECONDS` (0,26 s, com suavização) e pousa debaixo do corpo, alinhado. **No máximo um pé no ar**, escolhido o de maior torção (`chooseStep`, função pura testada), então sempre há um pé de apoio. Com o corpo parado, uma sobra de torção maior que `STEP_SETTLE` ainda gera um último passo, então os pés terminam sempre alinhados.
+3. A posição "de casa" do pé é a que o clipe produz debaixo do corpo já girado (o osso do tornozelo depois do `mixer.update`), então não é preciso modelar quadril nem pose do clipe.
+4. Solução de IK de dois ossos com a mesma matemática do `FootIK` (reaproveita `pointBone`), pé deitado no chão e girado no eixo vertical pela torção. O IK entra e sai com amortecimento (`damp`, ~0,1 s); o `FootIK` comum cai a zero enquanto os passos estão ativos e volta depois.
+5. Ativo só enquanto `greeting.active` e `speed < .1`: qualquer movimento do jogador cancela o gesto e os passos se desfazem em ~0,1 s.
+6. **Virada mais longa** (`TURN_SECONDS` 1,3 s, antes 0,9 s) para caber de 3 a 5 passos em meia-volta; as curvas de braço, aceno e sorriso foram deslocadas junto (`GREETING_DURATION` 4,9 s). Fica a 140°/s em média para 180°, mais natural que 200°/s com os pés correndo.
+7. Sem alocação por quadro: vetores preparados no construtor, `pointBone` já fazia o mesmo.
+
+## Alternativas consideradas
+- **Reaproveitar o clipe `Turn` do GLB**: gira só ~68° para um lado (a rotação raiz é descartada), então meia-volta pediria repetir o clipe 3 vezes, com emenda quebrada entre repetições, e para o outro lado seria a mesma perna. Descartado.
+- **Clipe `Walk` no lugar**: passos "de esteira", sem pé plantado no chão, que desliza ao girar. Descartado.
+- **Girar mais devagar sem passos**: continuaria um pé deslizando; o pedido era mexer os pés.
+- **Novo clipe autoral no GLB**: alteraria o arquivo aprovado (spec 0001, item 10).
+
+## Impactos e riscos
+- Custo: duas soluções de IK por quadro só durante ~1,3 s a cada 20 s; o `FootIK` comum fica desligado nesse tempo.
+- Joelhos: o ponto de dobra vem da pose do clipe, então em meias-voltas muito rápidas o joelho pode parecer girar; olhado em quadros, a pose ficou plausível.
+- Avatar de fallback (sem GLB) segue sem gesto.
+- Constantes (`STEP_LAG`, `STEP_SECONDS`, `STEP_LIFT`, `TURN_SECONDS`) nomeadas para ajuste fino.
+
+## Resultado
+`turn-steps.js` (novo), integrado ao `avatar.js` (peso do `FootIK` agora `1 - turnSteps.weight`, `turnSteps.update(...)` antes das molas, diagnóstico `turnSteps` com o número de passos). Testes novos em `tests/turn-steps.test.js`: escolha do passo, suavização, meia-volta (um pé sempre plantado, pé plantado não desliza, 3 a 8 passos, termina alinhado, valores finitos), entrega de volta ao clipe e `reset`. `npm test` (216), build de Pages e `check-pages-dist` passam. Verificado no navegador embutido (dev, `?idle-first=2`): em recortes das pernas quadro a quadro, um pé fica plantado enquanto o outro levanta e pousa, 4 passos na virada de meia-volta, e os pés terminam juntos virados para a câmera. **Não verificado:** celular real, Safari, perfil `low`, e a volta (desvirar) em recortes, só pelo contador de passos e pela lógica.
+
+## Notas posteriores
+*(append-only)*

@@ -4,6 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
 import {FootIK} from './foot-ik.js';
+import {TurnSteps} from './turn-steps.js';
 import {Springs} from './springs.js';
 import {IdleGreeting} from './idle-greeting.js';
 import {createSmile, setSmile, GreetingBones} from './greeting-bones.js';
@@ -77,6 +78,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
 
   const springs = new Springs(bones,physics,scale);
   const feet = new FootIK(bones,scale);
+  const turnSteps = new TurnSteps(feet);
   const previous = new THREE.Vector3();
   const greeting = new IdleGreeting(greetingTiming);
   const gesture = new GreetingBones(bones);
@@ -109,6 +111,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     mixer.update(0);
     springs.reset();
     feet.reset();
+    turnSteps.reset();
     initialized=false;
   }
   root.add(visual);
@@ -149,12 +152,14 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       // At traversal speeds far beyond the calibrated clip stride, horizontal
       // locks release sooner. Vertical IK remains planted to the sampled grade.
       const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
-      // Planted feet would fight the turn, so the lock eases off while greeting.
-      const footWeight = (quality==='low'?0:quality==='balanced'?.65:.82)*(1-pose.turn);
+      // While the body turns on the spot the feet take real steps (turnSteps),
+      // so the ordinary foot lock hands over to them and back.
+      const footWeight = (quality==='low'?0:quality==='balanced'?.65:.82)*(1-turnSteps.weight);
       // The sprint's short contact needs less IK influence so it can release
       // into the authored lift without an abrupt adjustment at the seam.
       feet.update(dt,root,terrain,active,action.time/action.getClip().duration,
         active==='Sprint'?footWeight*.45:footWeight,lockStrength);
+      turnSteps.update(dt,root,terrain,greeting.active&&speed<.1,root.rotation.y+pose.turn*facing);
       springs.update(dt,time,quality);
       const nextShadow = castShadow && quality!=='low';
       if (nextShadow!==shadows) {
@@ -162,6 +167,6 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
         for (const mesh of meshes) mesh.castShadow=shadows;
       }
     },
-    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,greeting:greeting.phase,greetingCount:greeting.count};},
+    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,greeting:greeting.phase,greetingCount:greeting.count,turnSteps:turnSteps.steps};},
   };
 }
