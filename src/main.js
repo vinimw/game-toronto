@@ -381,7 +381,7 @@ function animate(now){
   const blend=-Math.expm1(-dt*cameraSettings.orbit);
   if(turn){
     view.yaw=turn.cameraYaw;
-    if(!turn.manual&&!turn.planar)current.yaw=view.yaw;
+    if(!turn.manual&&(!turn.planar||turn.following))current.yaw=view.yaw;
   }else if(!coupled)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit});
   view.pitch+=(current.pitch-view.pitch)*blend;
   view.distance+=(current.distance-view.distance)*blend;
@@ -436,7 +436,7 @@ function animate(now){
       cameraFollowMode:recentering.mode,followState:recentering.phase,followTimeSeconds:recentering.clock,rotation:recentering.rotation};
     if(turn)Object.assign(diagnostics,{frame:++reviewFrame,dt,speed:motion.speed,
       locomotionHeading:turn.locomotionHeading,cameraTargetYaw:turn.targetYaw,manual:turn.manual,
-      angularFollow:!turn.manual&&!turn.planar,followState:turn.manual?'manual':turn.planar?'keyboard':'follow'});
+      angularFollow:!turn.manual&&(!turn.planar||turn.following),followState:turn.manual?'manual':turn.planar?'keyboard':'follow'});
     if(reviewCapture)diagnostics.obstruction.body=inspectCameraBody();
     if(debugPanel){
       const format=vector=>vector.map(value=>value.toFixed(2)).join(' / ');

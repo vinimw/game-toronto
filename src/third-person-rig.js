@@ -14,6 +14,8 @@ export class ThirdPersonRig {
   reset(heading){
     this.heading=heading;
     this.planar=false;
+    this.keyboardYaw=null;
+    this.keyboardOverride=0;
     this.manual=false;
     this.pendingManual=false;
   }
@@ -23,6 +25,8 @@ export class ThirdPersonRig {
   }
   align(){
     this.planar=false;
+    this.keyboardYaw=null;
+    this.keyboardOverride=0;
     this.manual=false;
     this.pendingManual=false;
   }
@@ -32,11 +36,19 @@ export class ThirdPersonRig {
     const throttle=Math.hypot(steer,drive);
     if(keyboard||throttle>0)this.planar=keyboard;
     if(this.planar){
-      const manual=dragging||this.pendingManual;
+      if(dragging||this.pendingManual)this.keyboardOverride=cameraSettings.manualOverrideDelay;
+      const manual=this.keyboardOverride>0;
+      this.keyboardOverride=Math.max(0,this.keyboardOverride-dt);
       this.pendingManual=false;
-      const cameraYaw=advanceCameraYaw(yaw,manualYaw,dt,{rate:cameraSettings.orbit});
-      return {move:{right:steer,forward:drive,yaw:cameraYaw},cameraYaw,targetYaw:manualYaw,
-        locomotionHeading:this.heading,manual,planar:true};
+      if(!throttle)this.keyboardYaw=null;
+      else this.keyboardYaw??=yaw;
+      // Keep a held keyboard gesture in its original world-space basis,
+      // independent of either the automatic follow or manual orbit.
+      const following=!manual&&drive>0;
+      const targetYaw=following?angleDelta(0,this.keyboardYaw-Math.atan2(steer,drive)):manualYaw;
+      const cameraYaw=advanceCameraYaw(yaw,targetYaw,dt,{rate:following?this.cameraRate:cameraSettings.orbit});
+      return {move:{right:steer,forward:drive,yaw:this.keyboardYaw??cameraYaw},cameraYaw,targetYaw,
+        locomotionHeading:this.heading,manual,planar:true,following};
     }
     const turn=-steer*this.turnRate*dt;
     const midHeading=this.heading+turn/2;

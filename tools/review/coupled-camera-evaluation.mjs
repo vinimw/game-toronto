@@ -130,13 +130,20 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
         ['W+D · deslocamento diagonal',1,1],
         ['W · seguir em frente',0,1],
       ]){
-        const stage=await observe(name,900,()=>steer(right,forward));
+        const stage=await observe(name,1350,()=>steer(right,forward));
         const magnitude=Math.hypot(right,forward);
         const driven=stage.frames.filter(frame=>frame.followState==='keyboard'
           && Math.abs(frame.input[0]-right/magnitude)<.01 && Math.abs(frame.input[1]-forward/magnitude)<.01);
         assert.ok(driven.length>12,'Amostras de teclado insuficientes.');
         const reference=driven[0];
-        assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'cameraYaw'))<.002));
+        const tail=driven.at(-1);
+        assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'commandYaw'))<.002));
+        if(!forward)assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'cameraYaw'))<.002));
+        else {
+          assert.ok(driven.every(frame=>frame.angularFollow));
+          assert.ok(Math.abs(change(tail,{...tail,cameraYaw:tail.characterHeading},'cameraYaw'))<.08);
+          if(right)assert.ok(Math.abs(change(reference,tail,'cameraYaw'))>.30);
+        }
         assert.ok(driven.every(frame=>frame.projected.every((value,axis)=>
           Math.abs(value-expectedSpeed*[right,forward][axis]/magnitude)<.08)));
       }

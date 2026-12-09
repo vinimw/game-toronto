@@ -8,11 +8,12 @@ import {PlayerController} from '../src/player-controller.js';
 const close=(a,b,tolerance=1e-9)=>assert.ok(Math.abs(a-b)<tolerance,`${a} != ${b}`);
 function sim(fps,heading=0){
   const rig=new ThirdPersonRig(heading),player=new PlayerController();
-  let yaw=heading,position=[0,0];
+  let yaw=heading,lookYaw=heading,position=[0,0];
   return (right,forward,extra={})=>{
     const dt=1/fps;
-    const result=rig.step({right,forward,dt,yaw,manualYaw:yaw,...extra});
+    const result=rig.step({right,forward,dt,yaw,manualYaw:lookYaw,...extra});
     yaw=result.cameraYaw;
+    if(!result.manual&&(!result.planar||result.following))lookYaw=yaw;
     const motion=player.move(position,{...result.move,dt,canWalk:()=>true});
     position=motion.position;
     return {...result,position,speed:motion.speed};
@@ -109,14 +110,32 @@ for(const fps of [30,60,120]){
     close(result.position[0],5.1+5.1*Math.SQRT1_2);
     close(result.position[1],-5.1*Math.SQRT1_2);
     close(result.speed,5.1);
-    close(result.cameraYaw,0);
+    close(result.move.yaw,0);
+    assert.ok(Math.abs(angleDelta(result.cameraYaw,-Math.PI/4))<.003);
+    assert.equal(result.following,true);
     for(let i=0;i<fps;i++)result=step(0,1,{keyboard:true});
     close(result.position[0],5.1+5.1*Math.SQRT1_2);
     close(result.position[1],-5.1*(1+Math.SQRT1_2));
+    const finalYaw=result.cameraYaw;
+    assert.ok(Math.abs(finalYaw)<.003);
     result=step(0,0);
     assert.equal(result.planar,true);
-    close(result.cameraYaw,0);
+    close(result.cameraYaw,finalYaw);
     result=step(1,0);
     assert.equal(result.move.right,0); // Analog input switches back to steering.
   });
 }
+
+test('manual orbit takes priority over the keyboard diagonal follow',()=>{
+  const rig=new ThirdPersonRig();
+  const dt=1/60;
+  const first=rig.step({right:1,forward:1,dt,yaw:0,manualYaw:0,keyboard:true});
+  assert.ok(first.cameraYaw<0);
+  const manual=rig.step({right:1,forward:1,dt,yaw:first.cameraYaw,manualYaw:.7,keyboard:true,dragging:true});
+  assert.ok(manual.cameraYaw>first.cameraYaw);
+  assert.equal(manual.following,false);
+  assert.equal(manual.move.yaw,first.move.yaw);
+  const released=rig.step({right:1,forward:1,dt,yaw:manual.cameraYaw,manualYaw:.7,keyboard:true});
+  assert.equal(released.manual,true);
+  assert.equal(released.following,false);
+});
