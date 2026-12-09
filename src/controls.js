@@ -77,7 +77,9 @@ export function bindGameControls({canvas, joystick, stick, runButton, inputs, ca
       if (runPointer === e.pointerId) { runPointer = null; inputs.runTouch = false; }
     });
   }
-  return {reset,isCameraDragging:()=>cameraPointer!==null};
+  return {reset,isCameraDragging:()=>cameraPointer!==null,
+    // True while any finger or button is held on the canvas, joystick or run button.
+    isPressing:()=>cameraPointer!==null||joystickPointer!==null||runPointer!==null};
 }
 
 

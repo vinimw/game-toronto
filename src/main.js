@@ -67,7 +67,14 @@ $('game').appendChild(renderer.domElement);
 const progress=new LoadingProgress();
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
 progress.addTotal('download',assets.expectedBytes(avatarAsset));
-const avatar=createCharacter(new THREE.Group(),{load:()=>loadApprovedAvatar({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
+// Review-only shortcut (?idle-first=1&idle-repeat=3) to shorten the idle greeting waits in dev.
+const greetingTiming={};
+if(import.meta.env.DEV){
+  const first=Number(flags.get('idle-first')),repeat=Number(flags.get('idle-repeat'));
+  if(first>=0&&flags.has('idle-first'))greetingTiming.firstDelay=first;
+  if(repeat>=0&&flags.has('idle-repeat'))greetingTiming.repeatDelay=repeat;
+}
+const avatar=createCharacter(new THREE.Group(),{greeting:greetingTiming,load:()=>loadApprovedAvatar({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
 const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
@@ -404,6 +411,12 @@ window.addEventListener('keydown',e=>{
   inputs.keys.add(key);
 });
 window.addEventListener('keyup',e=>inputs.keys.delete(e.key.toLowerCase()));
+// Any input at all counts as "doing something" for the idle greeting; the frame
+// loop consumes the flag. Hovering the mouse does not.
+let playerActive=false;
+const markActive=()=>{playerActive=true;};
+for(const type of ['keydown','pointerdown','wheel','touchstart'])addEventListener(type,markActive,{capture:true,passive:true});
+addEventListener('pointermove',e=>{if(e.buttons)playerActive=true;},{capture:true,passive:true});
 const controls=bindGameControls({canvas:renderer.domElement,joystick:$('joystick'),stick:$('stick'),
   inputs,camera:current,settings:cameraSettings,enabled:()=>!manager.loading&&!modalOpen&&!mapOpen,
   onCameraInput:yawDelta=>usesCoupledRig()?coupledRig.orbitManually(yawDelta):recentering.manualInput()});
@@ -560,9 +573,13 @@ function animate(now){
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
   const cameraYaw=view.yaw;
+  const still=!blocked&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
+    &&!right&&!forward&&motion.speed<.05;
+  playerActive=false;
   avatar.update(dt,motion.animationSpeed,{sprinting:running,multiplier:player.multiplier,quality,
     discontinuity:timing.real>.16,terrain:stats.terrain,
-    castShadow:quality!=='low'});
+    castShadow:quality!=='low',still,
+    faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock);
 

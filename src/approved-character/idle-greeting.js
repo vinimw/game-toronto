@@ -1,0 +1,100 @@
+// Idle greeting: when the player leaves the avatar alone, she turns to the
+// camera, waves and smiles. Everything here is pure arithmetic on seconds that
+// the caller supplies, so timing is testable without a clock, a DOM or Three.js.
+
+// Seconds of stillness before the first greeting, and between later ones
+// (counted from the moment the previous greeting finished).
+export const IDLE_FIRST_DELAY = 5;
+export const IDLE_REPEAT_DELAY = 15;
+// Length of one greeting, and how long an interrupted one takes to ease out.
+export const GREETING_DURATION = 4.4;
+export const GREETING_CANCEL_SECONDS = .35;
+// Wave oscillation, in cycles per second, while the hand is up.
+export const WAVE_FREQUENCY = 2.2;
+
+const smooth = (from, to, t) => {
+  const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
+  return x * x * (3 - 2 * x);
+};
+
+// Fills `out` with channel values in [0,1] (wave in [-1,1]) for a point in the
+// greeting. Every channel is 0 at both ends, so the pose joins the idle clip
+// without a pop. `out` is reused: no allocation per frame.
+export function greetingPose(time, out = {}) {
+  out.turn = smooth(0, .9, time) * (1 - smooth(3.6, 4.4, time));
+  out.raise = smooth(.55, 1.25, time) * (1 - smooth(3.3, 4, time));
+  const hand = smooth(1.2, 1.5, time) * (1 - smooth(3, 3.3, time));
+  out.wave = Math.sin(Math.PI * 2 * WAVE_FREQUENCY * Math.max(0, time - 1.2)) * hand;
+  out.smile = smooth(.5, 1.1, time) * (1 - smooth(3.5, 4.2, time));
+  out.head = smooth(.7, 1.4, time) * (1 - smooth(3.3, 4, time));
+  return out;
+}
+
+// phase: 'waiting' (counting stillness), 'greeting' (playing) or
+// 'cancelling' (the player acted; easing the pose out).
+export class IdleGreeting {
+  constructor({firstDelay = IDLE_FIRST_DELAY, repeatDelay = IDLE_REPEAT_DELAY,
+    duration = GREETING_DURATION, cancelSeconds = GREETING_CANCEL_SECONDS} = {}) {
+    this.firstDelay = firstDelay;
+    this.repeatDelay = repeatDelay;
+    this.duration = duration;
+    this.cancelSeconds = cancelSeconds;
+    this.pose = greetingPose(0);
+    this.reset();
+  }
+
+  reset() {
+    this.phase = 'waiting';
+    this.wait = this.firstDelay; // seconds of stillness still needed
+    this.time = 0;               // seconds into the current greeting
+    this.fade = 0;               // 1 while playing, easing to 0 when cancelled
+    this.count = 0;              // greetings completed since the last reset
+    greetingPose(0, this.pose);
+  }
+
+  get active() { return this.phase !== 'waiting'; }
+
+  // `still` is true while the player is doing nothing at all.
+  update(dt, still) {
+    if (!(dt > 0)) dt = 0;
+    if (!still) {
+      if (this.phase === 'greeting') this.phase = 'cancelling';
+      // Any activity restarts the sequence: 5 s first, then 15 s between.
+      this.wait = this.firstDelay;
+      this.count = 0;
+    }
+    if (this.phase === 'waiting') {
+      if (still) {
+        this.wait -= dt;
+        if (this.wait <= 0) {
+          this.phase = 'greeting';
+          this.time = 0;
+          this.fade = 1;
+        }
+      }
+    } else if (this.phase === 'greeting') {
+      this.time += dt;
+      if (this.time >= this.duration) {
+        this.phase = 'waiting';
+        this.time = 0;
+        this.fade = 0;
+        this.wait = this.repeatDelay;
+        this.count++;
+      }
+    } else {
+      this.fade -= dt / this.cancelSeconds;
+      if (this.fade <= 0) {
+        this.phase = 'waiting';
+        this.time = 0;
+        this.fade = 0;
+      }
+    }
+    if (this.phase === 'waiting') greetingPose(0, this.pose);
+    else {
+      const pose = greetingPose(this.time, this.pose);
+      const fade = this.fade;
+      pose.turn *= fade; pose.raise *= fade; pose.wave *= fade; pose.smile *= fade; pose.head *= fade;
+    }
+    return this.pose;
+  }
+}
