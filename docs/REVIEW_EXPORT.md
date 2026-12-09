@@ -236,3 +236,7 @@ comparativos da entrada, das árvores e do viewport mobile. Consulte
 gravado em `north-entrance-walk.webm`. A estimativa de memória em
 `performance.json` se baseia nos recursos renderizados e nas dimensões das
 texturas e das sombras. A captura mobile usa emulação de navegador.
+
+## Edifícios com telhado inferido (spec 0004)
+
+A auditoria de limites soma `roofRise` e `roofExtent` registrados por edifício ao estimado. A evidência de cartografia dos edifícios genéricos usa o contorno do OSM, não a malha do telhado. Ver [fachadas e telhados](art/building-facades.md).

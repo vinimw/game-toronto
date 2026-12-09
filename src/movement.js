@@ -79,10 +79,14 @@ export function movePlayer(position, delta, canWalk, dt) {
   return {position: [x, z], speed: executed / dt, heading: executed > 1e-6 ? Math.atan2(-dx, -dz) : null};
 }
 
+// Storeys assumed when OSM gives neither height nor building:levels. These are
+// visual/collision estimates by building type, not surveyed heights.
+const defaultLevels = {garage: 1, garages: 1, shed: 1, carport: 1, apartments: 4};
 export function buildingHeight(tags = {}) {
   const height = Number.parseFloat(tags.height);
   const levels = Number.parseFloat(tags['building:levels']);
-  return Math.min(42, height > 0 ? height : Math.max(3, (levels > 0 ? levels : 2) * 3.2));
+  const assumed = defaultLevels[tags.building] ?? 2;
+  return Math.min(42, height > 0 ? height : Math.max(3, (levels > 0 ? levels : assumed) * 3.2));
 }
 
 const cameraBounds=new WeakMap();

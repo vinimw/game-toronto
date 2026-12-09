@@ -68,6 +68,7 @@ O progresso (memórias descobertas, inventário e álbum) fica no `localStorage`
 - Personagem animada aprovada (GLB com 36 ossos), com IK de pés e molas de cabelo e roupa, em três níveis de qualidade (High, Balanced, Low). Um avatar procedural serve de fallback. Veja [Personagem aprovada](docs/art/approved-character.md).
 - Duas regiões ligadas por portais (Toronto demonstrativa e High Park), com apenas uma região construída por vez. Veja [Regiões e transições](docs/REGION_SCENES.md).
 - Mapa local, caminhos, edifícios, água e áreas verdes a partir do OSM; terreno HRDEM e **streaming de setores** na prévia ampliada. Veja [World streaming](docs/WORLD_STREAMING.md).
+- Edifícios do OSM com telhados, janelas, portas e materiais inferidos de forma procedural (ilustrativos; veja [fachadas](docs/art/building-facades.md)).
 - Arte estilizada autoral: entrada norte, vegetação em `InstancedMesh`, Cherry Hill, Grenadier Pond, Maple Leaf Gardens e Zoo. Veja [docs/art](docs/art/).
 - Uma memória fictícia com narrativa, imagem opcional e álbum persistido.
 - Interface responsiva para desktop e celular, contador de FPS e painel de velocidade de desenvolvimento.

@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import {parkSurfaceFinish} from './park-surface-finish.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {applyFacadeShader} from './facade-shader.js';
+
+// Every part of a merged batch must expose the same attributes. Parts that do
+// not describe a facade (foundations, landmarks, boxes) get neutral values,
+// which the facade shader treats as "no pattern".
+function ensureFacadeAttributes(geometry){
+  const count=geometry.attributes.position.count;
+  if(!geometry.getAttribute('aFacade'))geometry.setAttribute('aFacade',new THREE.BufferAttribute(new Float32Array(count*4),4));
+  if(!geometry.getAttribute('aSurface'))geometry.setAttribute('aSurface',new THREE.BufferAttribute(new Float32Array(count*3),3));
+}
 
 // Generic context buildings share one draw call per visible spatial batch.
 // Custom landmarks keep their original meshes and material controls.
@@ -17,6 +27,7 @@ export function terrainBuildingBatches(scene){
         // The merged material is untextured. Retain a common vertex layout
         // for the roof, walls and independently generated foundation.
         geometry.deleteAttribute('uv');
+        ensureFacadeAttributes(geometry);
         geometry.applyMatrix4(mesh.matrixWorld);
         const colors=new Float32Array(geometry.attributes.position.count*3);
         const {r,g,b}=mesh.material.color;
@@ -38,7 +49,7 @@ export function terrainBuildingBatches(scene){
       chunks.clear();
     },
     attach(){
-      const material=parkSurfaceFinish(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.91}),'wall');
+      const material=applyFacadeShader(parkSurfaceFinish(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.91}),'wall'));
       for(const [key,parts] of chunks){
         const mesh=new THREE.Mesh(mergeGeometries(parts),material);
         mesh.name='terrain-buildings:'+key;mesh.userData={system:'terrain-building-batches',sector:key,features:identities.get(key)};

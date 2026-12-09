@@ -24,6 +24,8 @@ import {pathWidth} from './visual-settings.js';
 import {entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
+import {makeFacadeBuilding} from './building-facade.js';
+import {setFacadeDetail} from './facade-shader.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
 import {parkEnvironment} from './park-environment.js';
 import {createForestPlacements} from './park-forest.js';
@@ -44,6 +46,10 @@ function makeBuilding(f,index){
   const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
   const h=contextHeight(f);
   const zooContext=zooShelters.has(f.osmId);
+  // Conspicuous context buildings on the principal walks keep their bespoke treatment.
+  const priority=zooContext||[43806358,174188410,125699285,225522407,287897795,318032889,808436226,225522399].includes(f.osmId);
+  // Everything else gets inferred roofs and a procedural facade (docs/specs/0004).
+  if(!priority&&f.osmId!==cafeWay){const generic=makeFacadeBuilding(f,h,index);if(generic)return generic;}
   const color=zooContext?new THREE.Color(0x704f3c):f.osmId===cafeWay?new THREE.Color(0x90634f):new THREE.Color().setHSL(.065+rand()*.045,.18+rand()*.13,.30+rand()*.14);
   const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:1,steps:1}),new THREE.MeshLambertMaterial({color}));
   mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;mesh.castShadow=false;
@@ -51,7 +57,6 @@ function makeBuilding(f,index){
   const roof=flat(points,h+.04,zooContext?0x4f5c47:0x62635c); const group=new THREE.Group();group.userData={...mesh.userData};group.add(mesh,roof);
   // Only conspicuous context buildings on the principal walks. Openings are
   // an illustrative facade treatment, not a measured architectural survey.
-  const priority=zooContext||[43806358,174188410,125699285,225522407,287897795,318032889,808436226,225522399].includes(f.osmId);
   if(priority){
     group.userData.representation=zooContext
       ?'Mapped Zoo context building; timber finish is illustrative; individual structure identity unverified'
@@ -143,6 +148,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   const furniture=[],cameraObstacles=[],clearings=[];
   const buildingPlacements=[];
   function captureBuildingBounds(model,record){
+    record.roofRise=model.userData?.roofRise??0;record.roofExtent=model.userData?.roofExtent;
     if(!world.captureBuildingBounds)return;
     const bounds=new THREE.Box3().setFromObject(model,true);
     if(!bounds.isEmpty())record.renderedWorldBounds={min:bounds.min.toArray(),max:bounds.max.toArray()};
@@ -200,7 +206,17 @@ export function buildWorld(scene,world,portals=[],evidence){
         addBuildingFoundation(mesh,feature.points,placement,world.steppedGrounding===false?null:terrain);
         captureBuildingBounds(mesh,record);
         if(buildingBatches)buildingBatches.add(mesh,feature.points[0]);
-        else {scene.add(mesh);evidence?.polygon(feature,mesh.children[1]);}
+        else {
+          scene.add(mesh);
+          if(evidence){
+            // Inferred roofs overhang the footprint, so review evidence for them
+            // uses the OSM outline itself; bespoke buildings still report their roof.
+            const generic=Boolean(mesh.userData.roofShape);
+            const outline=generic?flat(feature.points,0,0x000000):mesh.children[1];
+            evidence.polygon(feature,outline);
+            if(generic){outline.geometry.dispose();outline.material.dispose();}
+          }
+        }
       }
       cameraObstacles.push({...blocker,height:contextHeight(feature)+floor});
     }
@@ -239,6 +255,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   }:undefined;
   function setQuality(profile){
     quality=profile;
+    setFacadeDetail(profile);
     pond?.setQuality(profile);
     streaming?.setQuality(profile);
     vegetation.setQuality(profile);
