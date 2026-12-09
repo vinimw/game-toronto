@@ -5,11 +5,12 @@ import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
 import {FootIK} from './foot-ik.js';
 import {TurnSteps} from './turn-steps.js';
+import {StrideFeet} from './stride-feet.js';
 import {Springs} from './springs.js';
 import {IdleGreeting} from './idle-greeting.js';
 import {createSmile, setSmile, GreetingBones} from './greeting-bones.js';
 import {prepareLocomotionLoop} from './locomotion-loop.js';
-import {playbackRate, requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
+import {legacyPlaybackRate, playbackRate, requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
 import physics from './physics.json' with {type:'json'};
 
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle));
@@ -21,7 +22,7 @@ export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
     .catch(error=>{asset=undefined;throw error;});
 }
 
-export function prepareApprovedAvatar({scene, animations}, root, {greeting:greetingTiming}={}) {
+export function prepareApprovedAvatar({scene, animations}, root, {greeting:greetingTiming,stride:strideMatching=true}={}) {
   const model = clone(scene);
   const secondary = ['hair','cloth'].flatMap(group=>physics[group].chains.flat());
   const bones = new Map();
@@ -79,6 +80,8 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   const springs = new Springs(bones,physics,scale);
   const feet = new FootIK(bones,scale);
   const turnSteps = new TurnSteps(feet);
+  const stride = new StrideFeet(feet);
+  const travel = new THREE.Vector3(), moved = new THREE.Vector3();
   const previous = new THREE.Vector3();
   const greeting = new IdleGreeting(greetingTiming);
   const gesture = new GreetingBones(bones);
@@ -112,6 +115,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     springs.reset();
     feet.reset();
     turnSteps.reset();
+    stride.reset();
     initialized=false;
   }
   root.add(visual);
@@ -124,6 +128,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       if (discontinuity || (initialized && root.position.distanceToSquared(previous)>teleportDistance**2)) reset();
       const delta = initialized ? root.rotation.y-heading : 0;
       heading=root.rotation.y;
+      if (initialized) moved.copy(root.position).sub(previous); else moved.set(0,0,0);
       previous.copy(root.position);
       initialized=true;
       // Idle greeting: the body turns toward `faceYaw` through the visual group,
@@ -138,7 +143,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       play(next, strideSpeeds[next] ? .10 : .18);
       const action = actions.get(active);
       const strideSpeed = strideSpeeds[active]*scale;
-      rate = playbackRate(active,actualSpeed);
+      rate = (strideMatching?playbackRate:legacyPlaybackRate)(active,actualSpeed);
       action.setEffectiveTimeScale(rate);
       elapsed+=dt;
       time+=dt;
@@ -154,12 +159,18 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
       // While the body turns on the spot the feet take real steps (turnSteps),
       // so the ordinary foot lock hands over to them and back.
-      const footWeight = (quality==='low'?0:quality==='balanced'?.65:.82)*(1-turnSteps.weight);
+      const footWeight = (quality==='low'?0:quality==='balanced'?.65:.82)*(1-turnSteps.weight)*(1-stride.weight);
       // The sprint's short contact needs less IK influence so it can release
       // into the authored lift without an abrupt adjustment at the seam.
       feet.update(dt,root,terrain,active,action.time/action.getClip().duration,
         active==='Sprint'?footWeight*.45:footWeight,lockStrength);
       turnSteps.update(dt,root,terrain,greeting.active&&speed<.1,root.rotation.y+pose.turn*facing);
+      // Locomotion feet are planted to the ground speed (stride matching).
+      const length = Math.hypot(moved.x,moved.z);
+      if (length>1e-4) travel.set(moved.x/length,0,moved.z/length);
+      else travel.set(-Math.sin(root.rotation.y),0,-Math.cos(root.rotation.y));
+      stride.update(dt,root,terrain,strideMatching&&actualSpeed>.1&&turnSteps.weight<.01,active,
+        action.time/action.getClip().duration,action.getClip().duration/rate,actualSpeed,travel);
       springs.update(dt,time,quality);
       const nextShadow = castShadow && quality!=='low';
       if (nextShadow!==shadows) {
@@ -167,6 +178,6 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
         for (const mesh of meshes) mesh.castShadow=shadows;
       }
     },
-    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,greeting:greeting.phase,greetingCount:greeting.count,turnSteps:turnSteps.steps};},
+    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,greeting:greeting.phase,greetingCount:greeting.count,turnSteps:turnSteps.steps,strideWeight:stride.weight};},
   };
 }

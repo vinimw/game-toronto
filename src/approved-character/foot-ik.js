@@ -27,6 +27,8 @@ export class FootIK {
     this.delta = new Quaternion();
     this.rotation = new Quaternion();
     this.local = new Quaternion();
+    this.ankleWorld = new Vector3();
+    this.toeWorld = new Vector3();
     this.locks = 0;
   }
 
@@ -49,6 +51,33 @@ export class FootIK {
     bone.parent.getWorldQuaternion(local);
     bone.quaternion.slerp(local.invert().multiply(delta.multiply(rotation)),weight);
     bone.updateWorldMatrix(false,false);
+  }
+
+  // Two-bone IK of one leg to `target` (the ankle's world position), then the
+  // foot laid flat on the ground and twisted `lag` radians about the vertical.
+  solveLeg(foot, target, weight, lag = 0) {
+    const {hip, knee, direction, pole, middle, ankleWorld, toeWorld, scale} = this;
+    const {thigh, shin, ankle, toe, first, second} = foot;
+    thigh.getWorldPosition(hip);
+    shin.getWorldPosition(knee);
+    direction.copy(target).sub(hip);
+    const reach = MathUtils.clamp(direction.length(), Math.abs(first - second) + .02 * scale, first + second - .018 * scale);
+    direction.normalize();
+    target.copy(hip).addScaledVector(direction, reach);
+    const along = (first * first - second * second + reach * reach) / (2 * reach);
+    pole.copy(knee).sub(hip);
+    pole.addScaledVector(direction, -direction.dot(pole));
+    if (pole.lengthSq() < 1e-8) pole.set(0, 0, 1);
+    middle.copy(hip).addScaledVector(direction, along)
+      .addScaledVector(pole.normalize(), Math.sqrt(Math.max(0, first * first - along * along)));
+    this.pointBone(thigh, shin, middle, weight);
+    this.pointBone(shin, ankle, target, weight);
+    ankle.getWorldPosition(ankleWorld);
+    toe.getWorldPosition(toeWorld).sub(ankleWorld);
+    const cos = Math.cos(lag), sin = Math.sin(lag);
+    middle.set(ankleWorld.x + toeWorld.x * cos + toeWorld.z * sin, target.y - (.078 - .032) * scale,
+      ankleWorld.z - toeWorld.x * sin + toeWorld.z * cos);
+    this.pointBone(ankle, toe, middle, weight * .9);
   }
 
   update(dt, root, terrain, clip, phase, weight, lockStrength) {

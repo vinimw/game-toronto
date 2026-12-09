@@ -8,10 +8,32 @@ export const strideSpeeds = {
   Sprint:.31/(17/24*.44),
 };
 
-export function playbackRate(clip, actualSpeed) {
+// Stride matching. The game moves far faster than the clips' own legs cover the
+// ground (Walk is 5.1 m/s, a clip foot pushes back at ~0.5 m/s), so the feet slid.
+// A planted foot can only travel as far as the leg reaches: `strideReach` is how
+// far (metres) it can be ahead of, and behind, the body. The stance of one step
+// is then at most 2*reach of ground travel, which fixes the cadence needed at
+// each speed (`rateCap` bounds it). `stanceFraction` and `cycleSeconds` come from
+// the clips (cycle at rate 1, loop seam trimmed).
+export const strideReach = {Walk:.46, Run:.5, Sprint:.52};
+export const rateCap = {Walk:2.0, Run:2.2, Sprint:2.4};
+export const stanceFraction = {Walk:.62, Run:.50, Sprint:.44};
+export const cycleSeconds = {Walk:29/24, Run:20/24, Sprint:17/24};
+export const minimumRate = .24;
+
+// The pace before stride matching, kept for comparing in the browser (?stride=off).
+export function legacyPlaybackRate(clip, actualSpeed) {
   const reference = clip==='Walk' ? WALK_SPEED : RUN_SPEED;
   const pace = clip==='Walk' ? 1.20 : clip==='Run' ? 1.34 : clip==='Sprint' ? 1.50 : 0;
   return pace ? Math.max(.24,Math.min(1.75,actualSpeed/reference*pace)) : 1;
+}
+
+export function playbackRate(clip, actualSpeed) {
+  if (!(clip in strideReach)) return 1;
+  const reference = clip==='Walk' ? WALK_SPEED : RUN_SPEED;
+  const pace = actualSpeed/reference*(clip==='Walk' ? 1.20 : clip==='Run' ? 1.34 : 1.50);
+  const matched = actualSpeed*stanceFraction[clip]*cycleSeconds[clip]/(2*strideReach[clip]);
+  return Math.max(minimumRate,Math.min(rateCap[clip],Math.max(pace,matched)));
 }
 
 export function selectClip(active, elapsed, speed, sprinting, multiplier, yawDelta) {

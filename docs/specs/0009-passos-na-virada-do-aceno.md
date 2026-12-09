@@ -1,10 +1,10 @@
-# 0009 · Passos naturais na virada do aceno
+# 0009 · Passos naturais na virada do aceno e passada casada com o chão
 
 - **Status:** implementada
 - **Data:** 2026-12-09
 - **Área:** personagem, performance
 - **Depende de:** 0001 (item 10: GLB aprovado byte a byte; item 11: IK dos pés), 0007 (aceno de ocioso: virada via grupo visual, `greeting.update`, `GreetingBones`)
-- **Afeta:** `src/approved-character/avatar.js`, `idle-greeting.js` (virada de 0,9 s para 1,3 s, demais curvas deslocadas), novo `turn-steps.js`, peso do `FootIK` (cai a zero enquanto os passos estão ativos); 0007 (decisão 3: o IK dos pés só "soltava" a trava, agora dá passos)
+- **Afeta:** `src/approved-character/locomotion.js` (`playbackRate`), novo `stride-feet.js`, `foot-ik.js` (`solveLeg` compartilhado), `src/approved-character/avatar.js`, `idle-greeting.js` (virada de 0,9 s para 1,3 s, demais curvas deslocadas), novo `turn-steps.js`, peso do `FootIK` (cai a zero enquanto os passos estão ativos); 0007 (decisão 3: o IK dos pés só "soltava" a trava, agora dá passos)
 - **Specs lidas antes de começar:** 0001, 0007
 
 ## Contexto
@@ -35,6 +35,20 @@ Na 0007 a personagem se vira para a câmera girando o corpo todo sobre os pés p
 
 ## Resultado
 `turn-steps.js` (novo), integrado ao `avatar.js` (peso do `FootIK` agora `1 - turnSteps.weight`, `turnSteps.update(...)` antes das molas, diagnóstico `turnSteps` com o número de passos). Testes novos em `tests/turn-steps.test.js`: escolha do passo, suavização, meia-volta (um pé sempre plantado, pé plantado não desliza, 3 a 8 passos, termina alinhado, valores finitos), entrega de volta ao clipe e `reset`. `npm test` (216), build de Pages e `check-pages-dist` passam. Verificado no navegador embutido (dev, `?idle-first=2`): em recortes das pernas quadro a quadro, um pé fica plantado enquanto o outro levanta e pousa, 4 passos na virada de meia-volta, e os pés terminam juntos virados para a câmera. **Revisão:** distância mínima entre os tornozelos na simulação de meia-volta subiu de ~14 cm para ~21 cm (teste: > 17 cm) e o pé levanta > 15 cm; em recortes das pernas (zoom máximo) os dois pés ficam visíveis em quase todos os quadros, com 5 passos; só de lado (~90°) um pé continua parcialmente atrás da perna, o que é oclusão normal. **Não verificado:** celular real, Safari, perfil `low`, e a volta (desvirar) em recortes, só pelo contador de passos e pela lógica.
+
+## Escopo ampliado: passada casada com o chão (mesma branch, a pedido do usuário)
+**Pedido:** ao andar e correr a personagem parece "andar e flutuar sobre o chão". O usuário decidiu **manter as velocidades de movimento** (Caminhar 5,1 / Correr 9,0 un/s) e fazer a passada acompanhar o chão, com movimento maior na corrida.
+
+**Diagnóstico (medido no navegador, avatar real, `diagnostics`):** o pé de apoio andava junto com o corpo: ~85% da velocidade (4,3 m/s a 5,1 un/s; 7,6 m/s a 9 un/s). Os clipes `Walk`/`Run` empurram o pé para trás a só ~0,5 a 1 m/s; a 5,1 un/s o corpo anda 5× mais rápido que a passada, daí o "patinar". O comprimento da perna é 0,82 m, então não dá para travar o pé em velocidades humanas ilimitadas.
+
+**Decisão:**
+1. **Cadência casada** (`locomotion.js`): o `playbackRate` agora é o necessário para que uma fase de apoio cubra no máximo `2 × strideReach` (0,46 / 0,50 / 0,52 m de alcance à frente e atrás) de chão, limitado por `rateCap` (2,0 / 2,2 / 2,4). A velocidades baixas dá a cadência natural (a 1 un/s, passo de ~0,75 m); a 5,1 un/s o `Walk` roda a 2,0× (andar rápido).
+2. **Pé plantado no chão** (`stride-feet.js`, IK dos dois pés): no apoio o pé fica fixo no mundo, plantado `min(alcance, v·T_apoio/2)` à frente do corpo (centrado no corpo na metade do apoio); no balanço ele vai do último ponto para onde o corpo estará no próximo apoio (com a elevação que o clipe dá). Passada do pé além do alcance atrás do corpo: o pé arrasta no chão (um escorregão pequeno, e só no fim do apoio) em vez de ficar esticado no ar. Usa o mesmo `solveLeg` do `FootIK`/`TurnSteps`; só vale para `Walk`/`Run`/`Sprint` com velocidade > 0,1; o `FootIK` comum desliga enquanto ele atua.
+3. Não mexe na escolha do clipe nem nas velocidades. `?stride=off` (só em dev) liga o ritmo antigo, para comparar.
+
+**Alternativas:** reduzir as velocidades (rejeitado pelo usuário); só esticar passada sem IK (não trava o pé); trocar `Walk` por `Run` conforme a velocidade (quebraria o modelo "caminhar/correr" e os testes de `selectClip`).
+
+**Resultado:** deslize médio do pé de apoio, medido em quadros de contato a 60 FPS simulados (antes → depois, m/s): 5,1 un/s 4,3 → 0,27; 9 un/s (Run) 7,6 → 0,87; 18 un/s (3,5×) 16,1 → 1,8; 1 un/s 0,88 → 0,06. Ou seja, de ~85% da velocidade para ~5 a 10%. Testes: `tests/stride-feet.test.js` (pé de apoio escorrega < 20% da velocidade em Walk 1 e 2 e Run 2,5; handoff e `reset`), `approved-character.test.js` (cadência, limites e a regra do alcance). **Não verificado:** como a corrida em alta velocidade parece num celular real; as pernas ficam mais abertas e a cadência sobe (2,0× / 2,2×), então se parecer "robótico" ajustar `rateCap` e `strideReach` em `locomotion.js`.
 
 ## Notas posteriores
 *(append-only)*

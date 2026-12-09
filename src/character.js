@@ -41,7 +41,7 @@ function solveLeg(leg,hipHeight,footY,forward){
   leg.ankle.rotation.x=knee-hip;
 }
 
-export function createCharacter(scene,{load=typeof window==='undefined'?null:loadApprovedAvatar,greeting}={}){
+export function createCharacter(scene,{load=typeof window==='undefined'?null:loadApprovedAvatar,greeting,stride}={}){
   const root=new THREE.Group();
   root.name='character-v2';
   scene.add(root);
@@ -106,7 +106,7 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
   // A failed download leaves the procedural avatar and records why, so the
   // loading screen can offer a retry instead of failing silently.
   const attach=source=>Promise.resolve().then(source).then(asset=>{
-    approved=prepareApprovedAvatar(asset,root,{greeting});
+    approved=prepareApprovedAvatar(asset,root,{greeting,stride});
     for(const child of root.children) if(child.isBone) child.visible=false;
     loadError=null;
     return true;
