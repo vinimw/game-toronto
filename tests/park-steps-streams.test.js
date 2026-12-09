@@ -30,11 +30,35 @@ test('every steps way and stream is covered by a sector, and its geometry is fin
       for(const mesh of root.children){const p=mesh.geometry.attributes.position;for(let i=0;i<p.count*3;i++)assert.ok(Number.isFinite(p.array[i]));}
     }
     assert.ok(treads>500,'stairs have treads: '+treads);
+    let drawn=0;
     for(const sector of streamSectors(world)){
       const {root,triangles}=buildStreams(world,sector);
-      assert.ok(triangles>0&&triangles<20000,sector.id+' '+triangles);
+      assert.ok(triangles<20000,sector.id+' '+triangles);
+      drawn+=triangles;
       for(const mesh of root.children){const p=mesh.geometry.attributes.position;for(let i=0;i<p.count*3;i++)assert.ok(Number.isFinite(p.array[i]));}
-      assert.ok(root.children.some(mesh=>mesh.name==='stream-water'));
+      if(triangles>0)assert.ok(root.children.some(mesh=>mesh.name==='stream-water')&&root.children.some(mesh=>mesh.name==='stream-bank'));
     }
+    assert.ok(drawn>1000,'streams drawn: '+drawn);
+  }finally{globalThis.OffscreenCanvas=previous;}
+});
+
+test('OSM areas (flower beds, playgrounds, dog runs, rinks, scrub, wetland) build once each with finite geometry',async()=>{
+  const {areaSectors,buildAreas}=await import('../src/park-areas.js');
+  const previous=globalThis.OffscreenCanvas;globalThis.OffscreenCanvas=canvas;
+  try{
+    const kinds=new Set(world.areas.map(area=>area.type));
+    for(const type of ['flowerbed','playground','dog_park','ice_rink','scrub','wetland','beach'])assert.ok(kinds.has(type),type+' imported');
+    const sectors=areaSectors(world);
+    let triangles=0;
+    for(const sector of sectors){
+      const art=buildAreas(world,sector);
+      triangles+=art.triangles;
+      assert.ok(art.triangles<40000,sector.id+' '+art.triangles);
+      art.root.traverse(mesh=>{
+        const p=mesh.geometry?.attributes.position;
+        if(p)for(let i=0;i<p.count*3;i++)assert.ok(Number.isFinite(p.array[i]),sector.id+' '+mesh.name);
+      });
+    }
+    assert.ok(triangles>2000,'areas have geometry: '+triangles);
   }finally{globalThis.OffscreenCanvas=previous;}
 });

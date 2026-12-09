@@ -3,6 +3,7 @@ import {buildHighParkZoo,zooBounds} from './high-park-zoo.js';
 import {boardwalkSectors,buildBoardwalks} from './park-boardwalks.js';
 import {buildSteps,stepSectors} from './park-steps.js';
 import {buildStreams,streamSectors} from './park-streams.js';
+import {areaSectors,buildAreas} from './park-areas.js';
 import {corridors,corridorModelKeys,loadCorridor} from './park-corridor-trees.js';
 import {buildGrenadierStop,cafeApronMaps,stopBounds} from './grenadier-stop.js';
 import {buildNorthernSports} from './park-sports.js';
@@ -459,6 +460,17 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       const art=buildStreams(world,sector);
       return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),
         dispose(){art.root.removeFromParent();disposeScene(art.root);}};
+    },
+  });
+  // OSM play areas, dog runs, rinks, flower beds, scrub and wetland: ground patches and small props.
+  if(world.dataset==='high-park-expanded'&&world.terrain)for(const sector of areaSectors(world))manifests.push({
+    id:sector.id,bounds:sector.bounds,loadRadius:105,keepRadius:174,lane:'south-landmark',
+    lods:['basic'],assets:{source:'OSM leisure/landuse/natural areas; illustrative props',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const art=buildAreas(world,sector);
+      return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),
+        dispose(){art.root.removeFromParent();disposeScene(art.root);art.resources.dispose();for(const material of art.materials)material.dispose();}};
     },
   });
   const stream=new WorldStreaming(manifests,{precompile});

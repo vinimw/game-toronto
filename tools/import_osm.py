@@ -166,6 +166,30 @@ def collect_waterways(raw, nodes, origin, bounds):
     return result
 
 
+# Closed OSM areas the game dresses in place: play areas, dog runs, rinks, flower beds, wild margins.
+AREA_TYPES = {('leisure','playground'):'playground', ('leisure','dog_park'):'dog_park', ('leisure','ice_rink'):'ice_rink',
+              ('landuse','flowerbed'):'flowerbed', ('natural','scrub'):'scrub', ('natural','wetland'):'wetland', ('natural','beach'):'beach'}
+
+
+def collect_areas(raw, nodes, origin, bounds):
+    """Closed ways of AREA_TYPES, clipped to the bbox, ordered by OSM id."""
+    result = []
+    for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
+        tags = element.get('tags', {})
+        kind = next((name for (key, value), name in AREA_TYPES.items() if tags.get(key) == value), None)
+        ids = element.get('nodes', [])
+        if kind is None or len(ids) < 4 or ids[0] != ids[-1] or any(node_id not in nodes for node_id in ids):
+            continue
+        points = [project(nodes[n]['lat'], nodes[n]['lon'], origin, rounded=False) for n in ids]
+        for part, ring in enumerate(clip_polygon(points, bounds), 1):
+            rounded = [[round(x, 2), round(z, 2)] for x, z in ring]
+            if len({tuple(point) for point in rounded}) < 3:
+                continue
+            result.append({'osmId': element['id'], 'part': part, 'type': kind, 'name': tags.get('name', ''),
+                           'surface': tags.get('surface'), 'points': rounded})
+    return result
+
+
 def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=None):
     """Normalize the archived OSM Map API response, using its original node IDs."""
     expected = tuple(raw['bounds'][key] for key in ('minlat','minlon','maxlat','maxlon'))
@@ -230,6 +254,7 @@ def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=No
     }
     if points is not None:
         result['waterways'] = collect_waterways(raw, nodes, origin, bounds)
+        result['areas'] = collect_areas(raw, nodes, origin, bounds)
         result['points'] = points
         result['coverage']['pointsByType'] = {kind: sum(p['type'] == kind for p in points) for kind in POINT_TYPES.values()}
     return result

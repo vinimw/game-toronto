@@ -7,7 +7,9 @@ import {disposeScene} from './scene-resources.js';
 // OSM `highway=steps`: until now drawn as a plain trail. Each way becomes a run of treads that
 // follow the terrain, so the climb reads as stairs. The walk itself stays on the terrain surface.
 const TREAD=.34,unit=new THREE.BoxGeometry(1,1,1);
-const finish={wood:[0x8d6a41,KIND.wood],metal:[0x70757b,KIND.iron],concrete:[0xaaa59a,KIND.stone],default:[0x9a958a,KIND.stone]};
+// [tread, riser, kind] per surface: a lighter worn top, a darker face and a stone or timber grain.
+const finish={wood:[0x9a7448,0x6c4e31,KIND.wood],metal:[0x7d8288,0x565b61,KIND.iron],concrete:[0xb4ad9e,0x8e887b,KIND.stone],default:[0xa59f90,0x7f7a6d,KIND.stone]};
+const rail=0x4b4f52;
 
 export const stepWays=world=>world.features.filter(f=>f.kind==='path'&&f.tags?.highway==='steps'&&f.points.length>=2);
 export const stepSectors=world=>cellSectors('high-park:steps:',stepWays(world));
@@ -20,17 +22,28 @@ export async function buildSteps(world,sector,{frame=null,signal=null}={}){
   const [west,north,east,south]=sector.bounds;
   let count=0;
   for(const feature of sector.features){
-    const [color,kind]=finish[feature.tags.surface]??finish.default,width=stepWidth(feature),points=feature.points;
-    let carried=0;
+    const [top,face,kind]=finish[feature.tags.surface]??finish.default,width=stepWidth(feature),points=feature.points;
+    const long=points.reduce((n,p,i)=>i?n+Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1]):0,0)>3.5,railed=long;
+    let carried=0,index=0;
     for(let i=1;i<points.length;i++){
       const [ax,az]=points[i-1],[bx,bz]=points[i],length=Math.hypot(bx-ax,bz-az);
       if(length<1e-6)continue;
-      const dx=(bx-ax)/length,dz=(bz-az)/length,yaw=Math.atan2(-dz,dx);
-      for(let s=TREAD/2-carried;s<length;s+=TREAD){
+      const dx=(bx-ax)/length,dz=(bz-az)/length,yaw=Math.atan2(-dz,dx),nx=-dz,nz=dx;
+      for(let s=TREAD/2-carried;s<length;s+=TREAD,index++){
         const x=ax+dx*s,z=az+dz*s;
         if(x<west||x>=east||z<north||z>=south)continue;
-        const top=terrain.at(x,z)+.07,rise=Math.max(.14,Math.abs(terrain.at(x+dx*TREAD,z+dz*TREAD)-terrain.at(x-dx*TREAD,z-dz*TREAD))/2);
-        mesher.add(unit,compose(base,[x,top-rise/2-.04,z],[0,yaw,0],[TREAD-.025,rise+.08,width]),color,{kind,tone:((count++*11)%7-3)*.012});
+        const yLow=terrain.at(x-dx*TREAD,z-dz*TREAD),yHigh=terrain.at(x+dx*TREAD,z+dz*TREAD);
+        const surface=terrain.at(x,z)+.07,rise=Math.max(.14,Math.abs(yHigh-yLow)/2),tone=((count++*11)%7-3)*.012;
+        // Riser block, then a slightly wider worn tread on top of it.
+        mesher.add(unit,compose(base,[x,surface-rise/2-.04,z],[0,yaw,0],[TREAD-.03,rise+.08,width-.08]),face,{kind,tone});
+        mesher.add(unit,compose(base,[x-dx*.012,surface-.025,z-dz*.012],[0,yaw,0],[TREAD,.05,width]),top,{kind,tone:tone+.02});
+        if(!railed)continue;
+        const pitch=Math.atan2(yHigh-yLow,TREAD*2);
+        for(const side of [-1,1]){
+          const ox=nx*side*(width/2+.05),oz=nz*side*(width/2+.05);
+          mesher.add(unit,compose(base,[x+ox,surface+.9,z+oz],[0,yaw,-pitch],[TREAD*1.02,.05,.05]),rail,{kind:KIND.iron});
+          if(index%3===0)mesher.add(unit,compose(base,[x+ox,surface+.45,z+oz],[0,yaw,0],[.06,.92,.06]),rail,{kind:KIND.iron});
+        }
       }
       carried=((length-(TREAD/2-carried))%TREAD+TREAD)%TREAD;
     }
