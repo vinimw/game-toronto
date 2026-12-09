@@ -15,7 +15,7 @@ import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
 import {createCharacter} from './character.js';
 import {finitePoint, resolveCamera, frameTiming, frameMetrics, normalizeMoveInput, projectCameraMovement} from './movement.js';
-import {bindGameControls,keyboardMovement,movementInput} from './controls.js';
+import {bindGameControls,keyboardMovement,movementInput,wantsToRun} from './controls.js';
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
@@ -62,7 +62,8 @@ const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
-const inputs={keys:new Set(),joystickX:0,joystickY:0,runTouch:false};
+const inputs={keys:new Set(),joystickX:0,joystickY:0,runMode:false};
+const runModeButtons=[$('btn-run-mode'),$('mobile-run')];
 const current={yaw:Math.PI*.55,pitch:cameraSettings.pitch,distance:cameraSettings.distance};
 const view={...current};
 const requestedReviewMode=reviewCapture?flags.get('camera-follow'):null;
@@ -188,7 +189,7 @@ function showAlbum(){
 }
 function showHelp(){
   if(manager.loading)return;
-  showModal(`<p class="eyebrow">COMO JOGAR</p><h2 id="modal-title" class="memory-title">Um passeio por Toronto</h2><p class="memory-copy">Este protótipo valida a câmera, a movimentação, a importação de ruas e o sistema de memórias.</p><div class="help-rows"><p><strong>W A S D</strong><span>Caminhar</span></p><p><strong>Mouse / gesto</strong><span>Girar câmera</span></p><p><strong>Shift / ↟</strong><span>Correr</span></p><p><strong>E / tocar</strong><span>Interagir perto da memória</span></p><p><strong>M / I</strong><span>Mapa / Álbum</span></p><p><strong>Scroll</strong><span>Zoom da câmera</span></p></div><fieldset class="visual-settings"><legend>Câmera e gráficos</legend>
+  showModal(`<p class="eyebrow">COMO JOGAR</p><h2 id="modal-title" class="memory-title">Um passeio por Toronto</h2><p class="memory-copy">Este protótipo valida a câmera, a movimentação, a importação de ruas e o sistema de memórias.</p><div class="help-rows"><p><strong>W A S D</strong><span>Caminhar</span></p><p><strong>Mouse / gesto</strong><span>Girar câmera</span></p><p><strong>↟ Correr</strong><span>Alternar entre andar e correr</span></p><p><strong>Shift</strong><span>Correr enquanto pressionado</span></p><p><strong>E / tocar</strong><span>Interagir perto da memória</span></p><p><strong>M / I</strong><span>Mapa / Álbum</span></p><p><strong>Scroll</strong><span>Zoom da câmera</span></p></div><fieldset class="visual-settings"><legend>Câmera e gráficos</legend>
     <label>Acompanhamento<select id="camera-follow-mode"><option value="stable">Estável</option><option value="third-person-coupled">Terceira pessoa com curvas</option></select></label>
     <button id="camera-recenter" type="button">Recentralizar câmera</button>
     <label>Distância da câmera<input id="camera-distance" type="range" min="${cameraSettings.minDistance}" max="${cameraSettings.maxDistance}" step="0.1" value="${current.distance}"></label>
@@ -249,7 +250,7 @@ window.addEventListener('keydown',e=>{
   const key=e.key.toLowerCase();
   if(key==='escape'){closeModal();toggleMap(false);return;}
   const editing=e.target.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]');
-  if(editing||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(editing||e.ctrlKey||e.metaKey||e.altKey||key===' '&&runModeButtons.includes(e.target))return;
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();
   if(manager.loading||modalOpen)return;
   if(mapOpen){if(key==='m'&&!e.repeat)toggleMap(false);return;}
@@ -261,9 +262,14 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>inputs.keys.delete(e.key.toLowerCase()));
 const controls=bindGameControls({canvas:renderer.domElement,joystick:$('joystick'),stick:$('stick'),
-  runButton:$('mobile-run'),inputs,camera:current,settings:cameraSettings,enabled:()=>!manager.loading&&!modalOpen&&!mapOpen,
+  inputs,camera:current,settings:cameraSettings,enabled:()=>!manager.loading&&!modalOpen&&!mapOpen,
   onCameraInput:yawDelta=>usesCoupledRig()?coupledRig.orbitManually(yawDelta):recentering.manualInput()});
 $('btn-recenter').addEventListener('click',requestRecenter);
+for(const button of runModeButtons)button.addEventListener('click',()=>{
+  if(!manager.active||manager.loading||modalOpen||mapOpen)return;
+  inputs.runMode=!inputs.runMode;
+  for(const control of runModeButtons)control.setAttribute('aria-pressed',String(inputs.runMode));
+});
 const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:touchHud.matches});
 function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}
 window.addEventListener('blur',resetTiming);
@@ -390,7 +396,7 @@ function animate(now){
   view.distance+=(current.distance-view.distance)*blend;
   const command=turn?.move??{right,forward,yaw:recentering.movementYaw({right,forward,yaw:view.yaw})};
   const commandYaw=command.yaw;
-  const running=inputs.keys.has('shift')||inputs.runTouch;
+  const running=wantsToRun(inputs);
   const previousPosition=[avatar.root.position.x,avatar.root.position.z];
   const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk});
   if(finitePoint(motion.position)){

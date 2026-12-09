@@ -68,13 +68,15 @@ export function bindGameControls({canvas, joystick, stick, runButton, inputs, ca
     if (joystickPointer !== e.pointerId) return;
     joystickPointer = null; inputs.joystickX = inputs.joystickY = 0; stick.style.transform = 'translate(0px,0px)';
   });
-  listen(runButton, 'pointerdown', e => {
-    if (!enabled() || runPointer !== null) return;
-    runPointer = e.pointerId; inputs.runTouch = true; capture(runButton, e);
-  });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(runButton, type, e => {
-    if (runPointer === e.pointerId) { runPointer = null; inputs.runTouch = false; }
-  });
+  if(runButton){
+    listen(runButton, 'pointerdown', e => {
+      if (!enabled() || runPointer !== null) return;
+      runPointer = e.pointerId; inputs.runTouch = true; capture(runButton, e);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(runButton, type, e => {
+      if (runPointer === e.pointerId) { runPointer = null; inputs.runTouch = false; }
+    });
+  }
   return {reset,isCameraDragging:()=>cameraPointer!==null};
 }
 
@@ -89,4 +91,8 @@ export function keyboardMovement(keys){
 export function movementInput(inputs){
   const [right,forward]=keyboardMovement(inputs.keys);
   return [right+inputs.joystickX,forward+inputs.joystickY];
+}
+
+export function wantsToRun(inputs){
+  return Boolean(inputs.runMode||inputs.runTouch||inputs.keys.has('shift'));
 }
