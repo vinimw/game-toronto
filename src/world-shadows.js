@@ -1,4 +1,24 @@
-import {Vector3} from 'three';
+import {ShaderChunk, Vector3} from 'three';
+
+// The sun shadow only covers a box around the player. Without a fade, shadows
+// end at its border like a mask. Fade them out radially near the border so
+// they dissolve into plain light. Patched once, before any program compiles;
+// point-light shadows (a different function) are left alone.
+export const shadowEdgeFade = {start: .5, end: .96};
+export function patchShadowEdgeFade(chunk = ShaderChunk) {
+  const source = chunk.shadowmap_pars_fragment;
+  if (source.includes('shadowEdgeFade')) return true;
+  const split = source.indexOf('float getPointShadow');
+  const head = split < 0 ? source : source.slice(0, split), tail = split < 0 ? '' : source.slice(split);
+  const original = 'return mix( 1.0, shadow, shadowIntensity );';
+  if (!head.includes(original)) return false;
+  const faded = `// shadowEdgeFade
+			float shadowEdgeFade = 1.0 - smoothstep( ${shadowEdgeFade.start.toFixed(2)}, ${shadowEdgeFade.end.toFixed(2)}, length( shadowCoord.xy * 2.0 - 1.0 ) );
+			return mix( 1.0, mix( 1.0, shadow, shadowEdgeFade ), shadowIntensity );`;
+  chunk.shadowmap_pars_fragment = head.split(original).join(faded) + tail;
+  return true;
+}
+patchShadowEdgeFade();
 
 export function configureShadowMap(shadow, {extent, near, far, size, bias, normalBias, radius}) {
   if (shadow.mapSize.x !== size || shadow.mapSize.y !== size) {

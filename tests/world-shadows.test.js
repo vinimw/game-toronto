@@ -48,3 +48,15 @@ test('shadow target moves in whole texels so edges do not crawl',()=>{
     assert.ok(Math.abs(along-Math.round(along))<1e-6);
   }
 });
+
+test('directional shadows fade out toward the map border instead of ending like a mask',async()=>{
+  const {ShaderChunk}=await import('three');
+  const {patchShadowEdgeFade}=await import('../src/world-shadows.js');
+  assert.equal(patchShadowEdgeFade(),true);
+  const chunk=ShaderChunk.shadowmap_pars_fragment;
+  assert.match(chunk,/shadowEdgeFade/);
+  const point=chunk.indexOf('float getPointShadow');
+  if(point>0)assert.ok(!chunk.slice(point).includes('shadowEdgeFade'),'point-light shadows untouched');
+  assert.equal(patchShadowEdgeFade(),true,'idempotent');
+  assert.equal((chunk.match(/float shadowEdgeFade =/g)??[]).length,(ShaderChunk.shadowmap_pars_fragment.match(/float shadowEdgeFade =/g)??[]).length);
+});
