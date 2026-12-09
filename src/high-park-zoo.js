@@ -7,6 +7,7 @@ import {createDressingResources,groundShade} from './entrance-dressing.js';
 import {buildWaterEdge} from './water-edge.js';
 import {pondWater} from './grenadier-pond.js';
 import {animalReach,buildAnimal} from './zoo-animals.js';
+import {ZooAnimal,createAnimalModel,createZooLife} from './zoo-animation.js';
 import {nearSegment,pointInPolygon,seeded} from './geo.js';
 import {corridorClearance} from './park-corridor-understory.js';
 import {drapeSurfaceUniform} from './terrain-surface-drape.js';
@@ -137,6 +138,19 @@ export function zooPlacements(world,pen){
     return p&&{species:pen.species,position:p,yaw:random()*Math.PI*2,graze:random()<.45,variant:i,scale:.92+random()*.16};
   }).filter(Boolean);
   return {props,trees,animals};
+}
+
+// Where an animal of this paddock may walk: inside the fence with a margin, and
+// clear of the mapped buildings, props and trees that `zooPlacements` set down.
+export function zooWalkable(world,pen,{props,trees}){
+  const buildings=world.features.filter(f=>f.kind==='building'&&f.points.some(p=>pointInPolygon(p,pen.points)));
+  return (x,z)=>{
+    const p=[x,z];
+    if(!insideClear(pen.points,p,1.1))return false;
+    if(buildings.some(b=>pointInPolygon(p,b.points)||b.points.some((q,i)=>i>0&&nearSegment(p,b.points[i-1],q)<1)))return false;
+    if(props.some(prop=>Math.hypot(x-prop.position[0],z-prop.position[1])<(prop.kind==='pond'?prop.radius*1.3:prop.radius)+.5))return false;
+    return !trees.some(tree=>Math.hypot(x-tree.position[0],z-tree.position[1])<1);
+  };
 }
 
 function roadSide(world){
@@ -405,7 +419,17 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
 
   await pause();
   // Exhibits: props first so animals avoid them, then the animals.
-  const ponds=[],pondWaters=[];
+  const ponds=[],pondWaters=[],life=createZooLife(),animalShade=[];
+  // Each animal is its own skinned mesh, so it can walk; the paddock meshes keep only the still props.
+  const addAnimal=(kind,variant,[x,z],yaw,scale,graze,stand,seed)=>{
+    const mesher=createMesher(),rig=buildAnimal(mesher,kind,identity,{variant});
+    const model=createAnimalModel(mesher.build(),rig,resources.props);
+    model.root.name='zoo:animal:'+kind;root.add(model.root);
+    const animal=life.add(new ZooAnimal({kind,variant,position:[x,z],yaw,scale,graze,model,rig,stand,terrain,seed}));
+    animalShade.push([x,z,animalReach[kind]??.8,1]);
+    animal.shade={offset:(animalShade.length-1)*4,radius:animalReach[kind]??.8};
+    return animal;
+  };
   for(const pen of zooPens){
     const random=seeded(pen.osmId+7),{props,trees,animals}=zooPlacements(world,pen),solid=mesherFor('pen:'+pen.osmId);
     trees.forEach(({position:[x,z],scale,yaw},index)=>{
@@ -441,10 +465,10 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
       else if(prop.kind==='shelter'){shelter(solid,B,c);spots.push([x,z,2.1,1]);}
       else if(prop.kind==='boulders'){boulders(solid,x,y-.05,z,random,prop.radius);spots.push([x,z,2.2,1]);}
     }
+    const stand=zooWalkable(world,pen,{props,trees}),mates=[];
     for(const item of animals){
-      const [x,z]=item.position,y=terrain.at(x,z);
-      buildAnimal(solid,item.species,placeAt(x,y,z,item.yaw,item.scale),item);
-      spots.push([x,z,(animalReach[item.species]??.8)*item.scale,1]);
+      const animal=addAnimal(item.species,item.variant,item.position,item.yaw,item.scale,item.graze,stand,pen.osmId+item.variant*131);
+      animal.others=mates;mates.push(animal);
     }
     await pause();
   }
@@ -459,15 +483,17 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
 
   // A few free-roaming peafowl along the walkway, as at the real zoo.
   const solid=mesherFor('walkway');
-  const random=seeded(4242),road=world.features.find(f=>f.osmId===DEER_PEN_ROAD);
+  const random=seeded(4242),road=world.features.find(f=>f.osmId===DEER_PEN_ROAD),walkwayBirds=[];
   for(const [index,t] of [.18,.46,.71].entries()){
     const i=Math.floor(t*(road.points.length-1)),a=road.points[i],b=road.points[i+1];
     const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
     for(const side of [-1,1]){
       const p=[a[0]+dx*.5-dz/l*side*4.6,a[1]+dz*.5+dx/l*side*4.6];
       if(!clear(p,.4)||zooPens.some(pen=>pointInPolygon(p,pen.points)))continue;
-      buildAnimal(solid,'peafowl',placeAt(p[0],terrain.at(...p),p[1],random()*Math.PI*2),{variant:index===1?0:1});
-      spots.push([p[0],p[1],.6,1]);break;
+      const home=p;
+      const near=(x,z)=>Math.hypot(x-home[0],z-home[1])<3.2&&clear([x,z],.4)&&!zooPens.some(pen=>pointInPolygon([x,z],pen.points));
+      const bird=addAnimal('peafowl',index===1?0:1,p,random()*Math.PI*2,1,false,near,4242+index);
+      bird.others=walkwayBirds;walkwayBirds.push(bird);break;
     }
   }
 
@@ -529,6 +555,19 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
     const shade=new THREE.Mesh(shadeGeometry,resources.shade);
     shade.name='zoo:contact-shade';shade.renderOrder=1;root.add(shade);
   }
+  // Moving animals carry their contact shade: one more mesh whose quads follow them.
+  const walkingShade=groundShade(animalShade,terrain);
+  if(walkingShade){
+    walkingShade.attributes.position.setUsage(THREE.DynamicDrawUsage);
+    const shade=new THREE.Mesh(walkingShade,resources.shade);
+    shade.name='zoo:animal-shade';shade.renderOrder=1;shade.frustumCulled=false;root.add(shade);
+    for(const animal of life.animals)animal.shade.attribute=walkingShade.attributes.position;
+    for(const animal of life.animals)animal.apply(0);
+  }
+  // The paddock ground is drawn whenever any animal can be in view, so it drives the clock.
+  ground.onBeforeRender=(renderer,scene,camera)=>life.update(performance.now()/1000,camera);
+  root.userData.life=life;
+  if(import.meta.env?.DEV)globalThis.__zooLife=life; // Review captures inspect the animals.
   root.userData.signs=signs.map(({species,osmId})=>({species,osmId}));
   return root;
 }
