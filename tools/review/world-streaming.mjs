@@ -101,6 +101,8 @@ async function travelLeg(page,controls,south){
     stalls:result.stalls,longFrames:stops.filter(ms=>ms>50).length,samples:result.samples};
 }
 
+// The former X=-8 line intersects a physical trunk at Z≈94.
+const travelLaneX=-6.5;
 async function exploration(browser,target,mobile,bundle){
   const {page,context,errors,failures,viewport}=await open(browser,target,mobile);
   let recording,video;
@@ -117,9 +119,9 @@ async function exploration(browser,target,mobile,bundle){
     const before=await capture(page);
     assert.ok(before.assets?.downloads>0);
 
-    await stage(page,[-8,-104],Math.PI);
-    await page.waitForFunction(()=>Math.abs(JSON.parse(document.querySelector('#game canvas').dataset.reviewPose).position.local[0]+8)<.001);
-    await stage(page,[-8,-104],Math.PI);
+    await stage(page,[travelLaneX,-104],Math.PI);
+    await page.waitForFunction(x=>Math.abs(JSON.parse(document.querySelector('#game canvas').dataset.reviewPose).position.local[0]-x)<.001,travelLaneX);
+    await stage(page,[travelLaneX,-104],Math.PI);
     await page.locator('#speed-panel input').evaluate(slider=>{
       slider.value='5';
       slider.dispatchEvent(new Event('input',{bubbles:true}));
@@ -127,7 +129,7 @@ async function exploration(browser,target,mobile,bundle){
     const cycles=[];
     for(let i=0;i<(mobile?1:2);i++){
       if(i===0){
-        await stage(page,[-8,-104],0);
+        await stage(page,[travelLaneX,-104],0);
         await page.evaluate(()=>{
           const label=document.createElement('div');
           label.id='streaming-video-overlay';
@@ -145,7 +147,7 @@ async function exploration(browser,target,mobile,bundle){
       assert.equal(distant.entranceExclusiveAssets.decodedActive,1);
       assert.ok(distant.renderer.textures<before.renderer.textures,'Texturas da entrada continuam no renderer.');
       const traversed=before.sectors.filter(({id,bounds:[x,z,east,south]})=>
-        id!==entrance&&x<=-8&&east>-8&&z<outward.end[2]&&south>outward.start[2]).map(sector=>sector.id);
+        id!==entrance&&x<=travelLaneX&&east>travelLaneX&&z<outward.end[2]&&south>outward.start[2]).map(sector=>sector.id);
       assert.ok(traversed.length>=3,'O percurso precisa cruzar pelo menos três setores do piloto.');
       const inbound=await travelLeg(page,controls,false);
       await waitEntrance(page);
@@ -255,7 +257,7 @@ async function networkRecovery(browser,target){
       }finally{releaseMap();}
     })()]);
     await waitEntrance(page,'failed');
-    await stage(page,[-8,-104],Math.PI);
+    await stage(page,[travelLaneX,-104],Math.PI);
     const walk=await hold(page,controls,()=>sampleMovement(page,750));
     assert.ok(walk.at(-1).position[2]-walk[0].position[2]>2,'A falha bloqueou os controles.');
     const failed=await capture(page);

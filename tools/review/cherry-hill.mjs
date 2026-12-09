@@ -55,7 +55,7 @@ export async function evaluateCherryHill(browser,target,bundle,safeMessage,{pond
     const north=await stats(page);
     assert.equal(north.cherryHill.assets,null);
     assert.ok(north.cherryHill.futureMemoryPosition);
-    const startPose=cafe?[-149.9,761.41]:maple?[-125,795]:[-198,561];
+    const startPose=cafe?[-149.9,761.41]:maple?[-125,795]:[-199,561];
     await stage(startPose,Math.PI);
     const position=()=>page.locator('#game canvas').evaluate(canvas=>JSON.parse(canvas.dataset.reviewPose).position.local);
     await page.waitForFunction(z=>JSON.parse(document.querySelector('#game canvas').dataset.reviewPose).position.local[2]===z,startPose[1]);
@@ -172,9 +172,30 @@ export async function evaluateCherryHill(browser,target,bundle,safeMessage,{pond
         document.querySelector('#cherry-streaming-overlay').textContent='Margem leste · pausa para observar o lago';
       });
       await page.waitForTimeout(3400);
-      legs.push(await walk('Subida de volta à trilha',shoreYaw-Math.PI,780,3));
+      const junction=legs[0].end;
+      const returnYaw=Math.atan2(shoreX-junction[0],shoreZ-junction[2]);
+      legs.push(await walk('Subida de volta à trilha',returnYaw,junction[2],3));
+      // The northbound side of the return corridor is offset from the
+      // shore approach. Walk the connector before driving straight again.
+      async function changeLane(targetX){
+        const [x,,z]=await position();
+        const east=targetX>x;
+        await stage([x,z],east?-Math.PI/2:Math.PI/2);
+        await page.locator('#speed-panel input').evaluate(slider=>{
+          slider.value='1';slider.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+        await page.keyboard.down('w');
+        try{
+          await page.waitForFunction(({targetX,east})=>{
+            const x=JSON.parse(document.querySelector('#game canvas').dataset.reviewPose).position.local[0];
+            return east?x>=targetX:x<=targetX;
+          },{targetX,east},{timeout:2500});
+        }finally{await page.keyboard.up('w');}
+      }
+      await changeLane(-196.85);
       legs.push(await walk('Afastamento',0,498,5));
       legs.push(await walk('Retorno à margem',Math.PI,780,5));
+      await changeLane(junction[0]);
       legs.push(await walk('Margem reativada',shoreYaw,840,3));
       const video='grenadier-pond-walk.webm';
       const playback=await recording.stop(join(bundle,video));
