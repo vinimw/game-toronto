@@ -40,15 +40,15 @@ de obstruções do jogo.
 
 - `three-player-controller` 0.6.3 (MIT) vincula o yaw da câmera à
   orientação do corpo na locomoção. O pacote aceita Three.js 0.159 ou
-  posterior e requer `three-mesh-bvh`. O exemplo usa WebGL, como o Game
-  Love. [CameraSystem](https://github.com/hh-hang/three-player-controller/blob/master/src/systems/CameraSystem.ts)
+  posterior e requer `three-mesh-bvh`. O exemplo usa WebGL, como o
+  Toronto Live. [CameraSystem](https://github.com/hh-hang/three-player-controller/blob/master/src/systems/CameraSystem.ts)
 - `meshwalk` 2.1.0 (MIT) atualiza o alvo por frame e usa uma varredura
   esférica para a câmera. Declara Three.js `^0.185.1`, faixa que exclui a
-  versão 0.187.0 do Game Love, e depende de `camera-controls`.
+  versão 0.187.0 do Toronto Live, e depende de `camera-controls`.
   [ThirdPersonCameraControls](https://github.com/yomotsu/meshwalk/blob/master/src/TPS/ThirdPersonCameraControls.ts)
 - As skills `character-camera`, `character-kit` e `character-input`
   (MIT) orientaram a separação entre input, locomoção, modelo e órbita.
-  O kit usa Three.js 0.187.0 com WebGPU e Jolt. O Game Love usa WebGL e o
+  O kit usa Three.js 0.187.0 com WebGPU e Jolt. O Toronto Live usa WebGL e o
   próprio sistema de colisões.
   [Skills de personagem](https://github.com/wolffe/three.js-skills/tree/main/skills/character)
 

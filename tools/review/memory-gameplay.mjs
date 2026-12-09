@@ -181,7 +181,7 @@ async function exercise(browser,server,bundle,mobile,safeMessage){
     await page.reload();
     await waitRegion('toronto');
     await showUnlocked();
-    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('game-love-progress-v1')));
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('toronto-live-progress-v1')));
     assert.deepEqual(saved.discoveredMemories,[MEMORY_ID]);
     assert.deepEqual(saved.unlockedMemories,[MEMORY_ID]);
     assert.equal(saved.version,2);

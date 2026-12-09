@@ -2,7 +2,7 @@
 
 | Arquivo | Origem | Licença e uso |
 | --- | --- | --- |
-| north-gate.glb | Modelagem original em Blender, escopo Game Love | Asset autoral do projeto. O desenho aproxima a arquitetura documentada nas referências da entrada. |
+| north-gate.glb | Modelagem original em Blender, escopo Toronto Live | Asset autoral do projeto. O desenho aproxima a arquitetura documentada nas referências da entrada. |
 | maple-*, oak-*, sakura-*.glb | Gerador e atlas autorais em tools/art | Assets autorais do projeto. Folhas e flores recortadas por máscara, sem fotografias. |
 | asphalt_track-*.jpg | [Poly Haven · Asphalt Track](https://polyhaven.com/a/asphalt_track) | CC0. Diffuse, normal GL e ARM de 1K reamostrados para 512 px. |
 | concrete_pavement-*.jpg | [Poly Haven · Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | CC0. Diffuse, normal GL e ARM de 1K reamostrados para 512 px. |

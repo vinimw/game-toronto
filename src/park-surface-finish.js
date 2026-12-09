@@ -43,13 +43,64 @@ export function parkSurfaceFinish(material,kind,expanded=false){
         float nearGrain=1.-smoothstep(.025,.16,length(fwidth(p)));
         diffuseColor.rgb*=1.+(aggregateGrain-.5)*.17*nearGrain;
       `:''}
-      ${kind==='ground'?'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,.86,.72),smoothstep(.66,.91,broad)*.53);':''}
+      ${kind==='ground'?`diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,.86,.72),smoothstep(.66,.91,broad)*.53);
+        // Painted meadow: warm sunlit patches, brush-like blade streaks and
+        // tiny flowers that fade out with distance (no geometry).
+        float lit=parkNoise(p*.09+7.)*.6+parkNoise(p*.31)*.4;
+        diffuseColor.rgb*=mix(vec3(.86,.96,.82),vec3(1.14,1.08,.86),smoothstep(.3,.75,lit));
+        float near=1.-smoothstep(16.,48.,length(fwidth(p))*900.);
+        float blade=parkNoise(vec2(p.x*7.,p.y*1.4)+parkNoise(p*.8)*3.);
+        diffuseColor.rgb*=1.+(blade-.5)*.16*near;
+        vec2 cellId=floor(p*2.6),cellUv=fract(p*2.6)-.5;
+        float h1=fract(sin(dot(cellId,vec2(12.9898,78.233)))*43758.5453);
+        float h2=fract(sin(dot(cellId,vec2(39.346,11.135)))*24634.6345);
+        vec2 off=(vec2(h1,h2)-.5)*.5;
+        float dotMask=1.-smoothstep(.05,.1,length(cellUv-off));
+        float bloom=smoothstep(.55,.8,parkNoise(p*.12+3.));
+        vec3 petal=h2<.3?vec3(1.25,1.2,1.05):h2<.55?vec3(1.3,1.05,.22):h2<.8?vec3(1.15,.42,.55):vec3(.8,.62,1.1);
+        diffuseColor.rgb=mix(diffuseColor.rgb,petal*.8,dotMask*step(.55,h1)*bloom*near*.85);
+      `:''}
     `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       float soilRoughness=parkNoise(parkSurfacePosition.xz*2.7)*.14;
       roughnessFactor=clamp(roughnessFactor+soilRoughness-.07,.62,1.);
     `);
+  };
+  return material;
+}
+
+// Warms and lifts a dark paving or asphalt texture toward sunlit packed earth,
+// like the dirt paths in the art reference. Chains any earlier onBeforeCompile.
+export function warmPathTone(material,strength=.8){
+  const previous=material.onBeforeCompile,previousKey=material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey=()=>`warm-path-${strength}|${previousKey()}`;
+  material.onBeforeCompile=(shader,renderer)=>{
+    previous?.call(material,shader,renderer);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 earth=pow(max(diffuseColor.rgb,vec3(.001)),vec3(.4))*vec3(1.42,1.16,.88);
+      diffuseColor.rgb=mix(diffuseColor.rgb,earth,${strength.toFixed(2)});`);
+  };
+  return material;
+}
+
+// Sunlit, slightly yellower foliage with a warm glow when the camera looks
+// toward the sun through the leaves (cheap stand-in for translucency).
+export function leafGlow(material){
+  const previous=material.onBeforeCompile,previousKey=material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey=()=>`leaf-glow|${previousKey()}`;
+  material.onBeforeCompile=(shader,renderer)=>{
+    previous?.call(material,shader,renderer);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        diffuseColor.rgb*=vec3(1.1,1.12,.9);`)
+      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS>0
+        {
+          float backlit=pow(clamp(dot(-normalize(vViewPosition),directionalLights[0].direction),0.,1.),2.2);
+          reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.82,.32)*directionalLights[0].color*backlit*.55;
+        }
+        #endif`);
   };
   return material;
 }

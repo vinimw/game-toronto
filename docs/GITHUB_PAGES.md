@@ -8,7 +8,7 @@ inicia a publicação.
 1. No GitHub, abra Settings → Pages.
 2. Em Build and deployment → Source, selecione GitHub Actions.
 3. Após enviar o commit para a branch principal, acompanhe Actions →
-   Deploy Game Love to GitHub Pages. O job deploy mostra a URL publicada.
+   Deploy Toronto Live to GitHub Pages. O job deploy mostra a URL publicada.
 4. Abra a URL do projeto com a query `?park=expanded`, por exemplo
    `https://USUARIO.github.io/REPOSITORIO/?park=expanded`.
 

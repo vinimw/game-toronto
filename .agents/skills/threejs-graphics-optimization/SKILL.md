@@ -1,6 +1,6 @@
 ---
 name: threejs-graphics-optimization
-description: Profile GLB, instancing, texture, shadow and LOD costs for Game Love on WebGL.
+description: Profile GLB, instancing, texture, shadow and LOD costs for Toronto Live on WebGL.
 ---
 1. Keep the binary cache separate from GPU ownership. Attach live meshes and materials to SceneManager and discard failed load promises.
 2. Instance repeated parts, alpha-mask foliage and bound shadows. Inspect transitions between High, Balanced and Low.

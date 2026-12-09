@@ -1,4 +1,4 @@
-# Game Love · Development Rules
+# Toronto Live · Development Rules
 
 - Purpose: emotionally grounded exploration game in third person; real Toronto geography + stylized art.
 - Preserve separation between geographic data (`tools/`, `src/map-loader.js`) and visual representation (`src/world.js`).

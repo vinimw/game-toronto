@@ -1,4 +1,4 @@
-# Hatchling Hill no Game Love
+# Hatchling Hill no Toronto Live
 
 O trecho fica na Cherry Hill Trail, a oeste do Grenadier Café e na
 encosta acima da margem leste de Grenadier Pond. A trilha é a via
@@ -31,11 +31,11 @@ GLBs autorais que já existiam. O modo abaixo exporta os dois novos Low
 com menos ramos e cards florais, preservando o atlas e a escala.
 
 ```sh
-python3 tools/art/build_leaf_cards.py /tmp/game-love-leaves
-blender --background --factory-startup --python-exit-code 1 --python tools/art/build_north_entrance.py -- public/assets/north-entrance /tmp/game-love-leaves --sakura-low
+python3 tools/art/build_leaf_cards.py /tmp/toronto-live-leaves
+blender --background --factory-startup --python-exit-code 1 --python tools/art/build_north_entrance.py -- public/assets/north-entrance /tmp/toronto-live-leaves --sakura-low
 ```
 
-GLBs, atlas e elementos de solo são autorais do Game Love. As fotos
+GLBs, atlas e elementos de solo são autorais do Toronto Live. As fotos
 externas foram usadas apenas como referência visual, sem incorporação
 aos assets. Fontes do restante do parque constam em asset-licenses.md.
 

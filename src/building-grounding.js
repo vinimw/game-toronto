@@ -43,7 +43,8 @@ export function buildingPlacement(world,feature){
 // by the same spatial batching path as the building walls and roof.
 export function addBuildingFoundation(group,points,placement,terrain){
   if(!placement.foundation)return;
-  const vertices=[],colors=[];
+  const vertices=[],colors=[],facade=[],surface=[];
+  let along=0;
   const stepped=terrain&&placement.high-placement.low>steppedFoundationThreshold;
   const depth=placement.bottom-placement.floor;
   for(let i=0;i<points.length;i++){
@@ -54,12 +55,17 @@ export function addBuildingFoundation(group,points,placement,terrain){
       const point=t=>[THREE.MathUtils.lerp(x,u,t),THREE.MathUtils.lerp(z,v,t)];
       const a=point(panel/count),b=point((panel+1)/count);
       const bottom=stepped?buildingGrade(terrain,[a,b]).low-foundationOverlap-placement.floor:depth;
+      const span=Math.hypot(b[0]-a[0],b[1]-a[1]),u0=along;along+=span;
       const band=Math.min(0,bottom+Math.floor((-bottom)*.4/.35)*.35);
       const wall=(lo,hi,tint)=>{
         if(hi<=lo)return;
         vertices.push(a[0],lo,a[1],b[0],lo,b[1],a[0],hi,a[1],
           b[0],lo,b[1],b[0],hi,b[1],a[0],hi,a[1]);
         for(let vertex=0;vertex<6;vertex++)colors.push(tint,tint,tint);
+        // Stone/concrete plinth pattern from the facade shader (surface kind 3,
+        // see building-facade.js): u along the perimeter, v up from the plinth base.
+        const corner=[[u0,lo-bottom],[u0+span,lo-bottom],[u0,hi-bottom],[u0+span,lo-bottom],[u0+span,hi-bottom],[u0,hi-bottom]];
+        for(const [cu,cv] of corner){facade.push(cu,cv,span,3);surface.push(3,.5,0);}
       };
       if(stepped)wall(bottom,band,.76);
       wall(stepped?band:bottom,0,1);
@@ -68,7 +74,9 @@ export function addBuildingFoundation(group,points,placement,terrain){
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setAttribute('aFacade',new THREE.Float32BufferAttribute(facade,4));
+  geometry.setAttribute('aSurface',new THREE.Float32BufferAttribute(surface,3));
   geometry.computeVertexNormals();
-  const material=new THREE.MeshLambertMaterial({color:0x82776b,vertexColors:true,side:THREE.DoubleSide});
+  const material=new THREE.MeshLambertMaterial({color:0x9b968b,vertexColors:true,side:THREE.DoubleSide});
   const mesh=new THREE.Mesh(geometry,material);mesh.name='building-foundation';group.add(mesh);
 }

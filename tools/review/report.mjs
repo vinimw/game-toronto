@@ -70,12 +70,12 @@ export async function writeReport(file,{metadata,performance,geography,issues,im
   const geo=geography.cartography;
   const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src \'self\' file: data:; style-src \'unsafe-inline\'">'+
-    '<title>Game Love · Revisão</title><style>body{margin:0 auto;padding:1.5rem;max-width:1120px;font:16px/1.55 system-ui,sans-serif;color:#26372d;background:#f9f6eb}'+
+    '<title>Toronto Live · Revisão</title><style>body{margin:0 auto;padding:1.5rem;max-width:1120px;font:16px/1.55 system-ui,sans-serif;color:#26372d;background:#f9f6eb}'+
     'h1,h2,h3{line-height:1.2}h2{margin-top:2.5rem}figure{margin:0}img{width:100%;height:auto;display:block;background:#e5dfcc}'+
     'figcaption{padding:.45rem 0}.gallery,.pair{display:grid;gap:1rem}.gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}'+
     '.pair{grid-template-columns:repeat(2,minmax(0,1fr))}table{border-collapse:collapse;display:block;overflow:auto}td,th{text-align:left;padding:.35rem .6rem;border-bottom:1px solid #d6d6c8}'+
     'pre{overflow:auto}details{margin:.75rem 0}summary{cursor:pointer}</style><main>'+
-    '<h1>Game Love · Revisão</h1><p>'+h(metadata.exportedAt)+' · pipeline '+h(metadata.pipelineVersion??'legado')+
+    '<h1>Toronto Live · Revisão</h1><p>'+h(metadata.exportedAt)+' · pipeline '+h(metadata.pipelineVersion??'legado')+
     ' · '+h(metadata.status==='partial'?'Pacote parcial':'Capturas concluídas')+'</p>'+
     '<p>Commit <code>'+h(metadata.git?.commit)+'</code>'+ (metadata.git?.dirty?' · alterações locais':'')+
     ' · Chromium '+h(metadata.browser?.version)+'</p>'+details('Build e testes',metadata.checks)+

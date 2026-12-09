@@ -4,6 +4,7 @@ import {latLonToLocal} from './geo.js';
 import {densify} from './high-park-terrain.js';
 import {collectResources} from './scene-resources.js';
 import {realPathAppearance} from './visual-settings.js';
+import {warmPathTone,leafGlow} from './park-surface-finish.js';
 
 // Site anchor estimated from the municipal photograph and Colborne Lodge Dr.
 // The six primary trees correspond to mapped OSM points; species are art choices.
@@ -65,7 +66,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     top:sun.shadow.camera.top,bottom:sun.shadow.camera.bottom,near:sun.shadow.camera.near,far:sun.shadow.camera.far};
   const terrain=world.terrain;
   const originalSky=scene.background,originalFog=scene.fog.clone();
-  const sky=new THREE.Color(0xbccfdf);
+  const haze=new THREE.Color(0xdde0d6); // warm, slightly bluish aerial haze
   const root=new THREE.Group();root.name='north-entrance-art';scene.add(root);
   const materials=Object.fromEntries(Object.entries(surfaces).map(([key,maps])=>[key,
     new THREE.MeshStandardMaterial({...maps,color:key==='grass'?0xd6e3bb:0xcbd0cd,
@@ -98,6 +99,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
       const mat=materials[key].clone();
       mat.vertexColors=true;mat.transparent=true;mat.depthWrite=false;mat.polygonOffset=key!=='grass';
       mat.polygonOffsetFactor=-1;
+      if(key==='asphalt'||key==='pavement')warmPathTone(mat,key==='asphalt'?1:.7);
       overlays[key]=mat;
     }
     const g=new THREE.BufferGeometry();
@@ -145,8 +147,8 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
           const key=variant.split('-')[0],texture=part.material.map;
           if(leafMaps.has(key))material.map=leafMaps.get(key);
           else leafMaps.set(key,texture);
-          material.alphaTest=.44;material.transparent=false;
-          material.side=THREE.DoubleSide;material.depthWrite=true;
+          material.alphaTest=.34;material.transparent=false;
+          material.side=THREE.DoubleSide;material.depthWrite=true;leafGlow(material);
         }
         const geometry=part.matrixWorld.equals(new THREE.Matrix4())?part.geometry:part.geometry.clone().applyMatrix4(part.matrixWorld);
         const batch=new THREE.InstancedMesh(geometry,material,selection.length);
@@ -187,12 +189,11 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
       }
     }
     for(const batch of batches)batch.visible=visibleBatches.has(batch);
-    const near=Math.hypot(gatePosition[0]-x,gatePosition[1]-z)<80;
-    sun.castShadow=profile!=='low'&&near;
-    scene.background=near?sky:originalSky;
-    scene.fog.color.copy(near?sky:originalFog.color);
-    scene.fog.near=near?94:originalFog.near;
-    scene.fog.far=near?310:originalFog.far;
+    // Blend the entrance haze in and out with distance so the fog never jumps.
+    const mix=1-THREE.MathUtils.smoothstep(Math.hypot(gatePosition[0]-x,gatePosition[1]-z),80,170);
+    scene.fog.color.copy(originalFog.color).lerp(haze,mix);
+    scene.fog.near=THREE.MathUtils.lerp(originalFog.near,60,mix);
+    scene.fog.far=THREE.MathUtils.lerp(originalFog.far,430,mix);
   }
   function setDetailFocus(x,z){
     if(!Number.isFinite(x)||!Number.isFinite(z)){lastFocus=null;refresh();return;}
@@ -255,7 +256,6 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     configureShadowMap(sun.shadow,{extent:33,near:15,far:140,size:profile==='high'?1536:1024,
       normalBias:.08,bias:-.0002,radius:2.2});
   }
-  anchorShadow(profile);
   for(const [geometry,color] of paths)overlay(geometry,color===world.pathStyle.paved?'pavement':'asphalt');
   return {
     gateBlocks,cameraVolumes,
@@ -272,11 +272,6 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     },
     setQuality(next){
       profile=next;
-      const size=next==='high'?1536:1024;
-      if(size!==sun.shadow.mapSize.x){
-        sun.shadow.map?.dispose();sun.shadow.map=null;
-        sun.shadow.mapSize.set(size,size);
-      }
       refresh();
     },
     setDetailFocus,setOccluders,anchorShadow,

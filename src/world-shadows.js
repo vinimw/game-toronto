@@ -1,4 +1,24 @@
-import {Vector3} from 'three';
+import {ShaderChunk, Vector3} from 'three';
+
+// The sun shadow only covers a box around the player. Without a fade, shadows
+// end at its border like a mask. Fade them out radially near the border so
+// they dissolve into plain light. Patched once, before any program compiles;
+// point-light shadows (a different function) are left alone.
+export const shadowEdgeFade = {start: .5, end: .96};
+export function patchShadowEdgeFade(chunk = ShaderChunk) {
+  const source = chunk.shadowmap_pars_fragment;
+  if (source.includes('shadowEdgeFade')) return true;
+  const split = source.indexOf('float getPointShadow');
+  const head = split < 0 ? source : source.slice(0, split), tail = split < 0 ? '' : source.slice(split);
+  const original = 'return mix( 1.0, shadow, shadowIntensity );';
+  if (!head.includes(original)) return false;
+  const faded = `// shadowEdgeFade
+			float shadowEdgeFade = 1.0 - smoothstep( ${shadowEdgeFade.start.toFixed(2)}, ${shadowEdgeFade.end.toFixed(2)}, length( shadowCoord.xy * 2.0 - 1.0 ) );
+			return mix( 1.0, mix( 1.0, shadow, shadowEdgeFade ), shadowIntensity );`;
+  chunk.shadowmap_pars_fragment = head.split(original).join(faded) + tail;
+  return true;
+}
+patchShadowEdgeFade();
 
 export function configureShadowMap(shadow, {extent, near, far, size, bias, normalBias, radius}) {
   if (shadow.mapSize.x !== size || shadow.mapSize.y !== size) {
@@ -20,31 +40,41 @@ export function configureShadowMap(shadow, {extent, near, far, size, bias, norma
   shadow.radius = radius;
 }
 
-const localProfiles = {
-  high: {extent:5, near:.5, far:30, size:512, bias:-.00025, normalBias:.015, radius:1.9},
-  balanced: {extent:5, near:.5, far:30, size:256, bias:-.00035, normalBias:.024, radius:1.5},
+// One sun shadow follows the player everywhere, trees and gate included. It
+// replaces the old entrance-anchored map and the 10 m local map: switching
+// between them resized the map and made tree shadows pop in and out.
+const followProfiles = {
+  high: {extent:34, near:10, far:190, size:2048, bias:-.0002, normalBias:.06, radius:2},
+  balanced: {extent:30, near:10, far:190, size:1536, bias:-.0003, normalBias:.07, radius:1.6},
 };
+const lightDistance = 90;
 
-export function createCharacterShadow(scene, sun) {
-  const offset = sun.position.clone().sub(sun.target.position).normalize().multiplyScalar(14);
-  const entranceOffset = new Vector3(-44,63,-32).normalize().multiplyScalar(14);
+// `fixedDirection` (toward the sun) lets a scene use one steeper sun everywhere;
+// the old entrance zone used it while the rest of the park used the authored
+// angle, so both light and shadows changed when crossing 25 m from the gate.
+export function createCharacterShadow(scene, sun, fixedDirection = null) {
+  const direction = (fixedDirection ?? sun.position.clone().sub(sun.target.position)).clone().normalize();
+  const right = new Vector3().crossVectors(new Vector3(0,1,0), direction).normalize();
+  const up = new Vector3().crossVectors(direction, right).normalize();
+  const snapped = new Vector3();
   scene.add(sun.target);
-  return (position, profile, entrance) => {
-    const settings = localProfiles[profile];
+  return (position, profile) => {
+    const settings = followProfiles[profile];
     if (!settings) {
       sun.castShadow = false;
       return 'contact';
     }
-    const gate = entrance?.evidence.gate.position;
-    if (gate && Math.hypot(position.x-gate[0],position.z-gate[1])<25) {
-      entrance.anchorShadow(profile);
-      sun.castShadow = true;
-      return 'entrance';
+    // Snapping the target to whole shadow texels along the light's axes keeps
+    // shadow edges from crawling while the player moves. The sun angle is the
+    // authored one.
+    const texel = 2*settings.extent/settings.size;
+    snapped.copy(position);
+    for (const axis of [right, up]) {
+      const along = position.dot(axis);
+      snapped.addScaledVector(axis, Math.round(along/texel)*texel - along);
     }
-    // Translating the target and light together keeps the authored sun angle
-    // while fitting the shadow map around the current player.
-    sun.target.position.copy(position);
-    sun.position.copy(position).add(gate ? entranceOffset : offset);
+    sun.target.position.copy(snapped);
+    sun.position.copy(snapped).addScaledVector(direction, lightDistance);
     configureShadowMap(sun.shadow, settings);
     sun.castShadow = true;
     return 'local';

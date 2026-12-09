@@ -292,7 +292,7 @@ async function expandedTerrain(){
   const memory=stats.memoryPoints[0],marker=memory&&scene.getObjectByName('memory:'+memory.memory.id);
   const memoryGrounded=Boolean(marker&&Math.abs(marker.position.y-terrain.at(...memory.position))<.001);
   const chunks=scene.children.filter(mesh=>mesh.name==='terrain-chunk').length;
-  const buildings=stats.buildingPlacements.map(({feature,placement,height,renderedWorldBounds,entrances})=>{
+  const buildings=stats.buildingPlacements.map(({feature,placement,height,renderedWorldBounds,entrances,roofRise=0,roofExtent})=>{
     const points=feature.points,x=points.map(p=>p[0]),z=points.map(p=>p[1]);
     const center=[(Math.min(...x)+Math.max(...x))/2,(Math.min(...z)+Math.max(...z))/2];
     const basement=Number(feature.tags?.layer)<0||feature.tags?.location==='underground';
@@ -302,8 +302,9 @@ async function expandedTerrain(){
     const overlay=exterior?new THREE.Box3().setFromObject(exterior,true):null;
     const actual=renderedWorldBounds?new THREE.Box3(new THREE.Vector3(...renderedWorldBounds.min),new THREE.Vector3(...renderedWorldBounds.max)):null;
     if(actual&&overlay)actual.union(overlay);
-    const estimated={min:[Math.min(...x),placement.bottom,Math.min(...z)],
-      max:[Math.max(...x),placement.floor+(overlay?6.25:height),Math.max(...z)]};
+    // Inferred roofs (docs/specs/0004) rise above the eave and overhang the footprint slightly.
+    const estimated={min:[Math.min(...x,roofExtent?.[0]??Infinity),placement.bottom,Math.min(...z,roofExtent?.[1]??Infinity)],
+      max:[Math.max(...x,roofExtent?.[2]??-Infinity),placement.floor+(overlay?6.25:height+roofRise),Math.max(...z,roofExtent?.[3]??-Infinity)]};
     const delta=actual?{min:actual.min.toArray().map((value,i)=>value-estimated.min[i]),
       max:actual.max.toArray().map((value,i)=>value-estimated.max[i])}:null;
     const doors=(exterior?.userData.entrances??entrances??[]).map(({threshold,approach,...access})=>{
@@ -347,5 +348,5 @@ async function expandedTerrain(){
       'Superfícies esportivas cartográficas, sem equipamentos detalhados.',
       'Precisão vertical local não verificada em campo. A superfície do lago não é batimetria.']};
 }
-window.gameLoveReview={version:reviewPipelineVersion,prepare,measure,motion,geography,expandedTerrain,
+window.torontoLiveReview={version:reviewPipelineVersion,prepare,measure,motion,geography,expandedTerrain,
   renderedGeometry:()=>evidenceByScene.get(manager.active?.scene)??[]};

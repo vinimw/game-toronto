@@ -1,4 +1,4 @@
-# Exportação de revisão do Game Love
+# Exportação de revisão do Toronto Live
 
 No macOS, com Node.js 20.19+ (ou 22.12+), Python 3 e os utilitários `zip` e `unzip` disponíveis:
 
@@ -10,13 +10,13 @@ npm run review:export
 Para comparar o último export com um ZIP preservado de uma versão anterior:
 
 ```sh
-npm run review:compare -- --baseline /caminho/do/game-love-review-anterior.zip
+npm run review:compare -- --baseline /caminho/do/toronto-live-review-anterior.zip
 ```
 
 O comando publica `artifacts/reviews/comparison/report.html`, um resumo
 `comparison.json` e imagens lado a lado no HTML. Para incluir a comparação
 no próprio ZIP e no HTML do novo export, use
-`npm run review:export -- --baseline /caminho/do/game-love-review-anterior.zip`.
+`npm run review:export -- --baseline /caminho/do/toronto-live-review-anterior.zip`.
 A referência é copiada para uma área temporária. O relatório registra o
 SHA-256 dessa cópia e lê a data e o commit diretamente do
 `metadata.json` arquivado, mesmo quando o ZIP já contém uma comparação.
@@ -31,7 +31,7 @@ O exportador usa o Chromium do Playwright quando instalado e tenta o Google Chro
 
 O comando executa o build em um diretório temporário e roda os testes antes da captura. Reutiliza uma página de revisão do Vite nas portas 5173, 5174, 5175 ou 5177, quando disponível. Para apontar para outro servidor de desenvolvimento local, use `REVIEW_URL=http://127.0.0.1:5177 npm run review:export`. Caso necessário, o exportador cria um servidor em loopback a partir da porta 4178, que é encerrado ao final. Para sempre criar um servidor separado, use `REVIEW_ISOLATED=1 npm run review:export`. O navegador usa um perfil descartável.
 
-O pacote fica em `artifacts/reviews/game-love-review.zip`, e a cópia aberta do último relatório em `artifacts/reviews/latest/`. A execução seguinte substitui os resultados anteriores. O ZIP automático contém os quatro relatórios JSON, as capturas produzidas e, quando disponível, o snapshot de origem OSM compactado.
+O pacote fica em `artifacts/reviews/toronto-live-review.zip`, e a cópia aberta do último relatório em `artifacts/reviews/latest/`. A execução seguinte substitui os resultados anteriores. O ZIP automático contém os quatro relatórios JSON, as capturas produzidas e, quando disponível, o snapshot de origem OSM compactado.
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -96,8 +96,8 @@ Para anexar um MP4 de 15–30 segundos gravado manualmente no jogo:
 
 ```sh
 cp /caminho/da/gravacao.mp4 artifacts/reviews/latest/high-park-walk.mp4
-(cd artifacts/reviews/latest && zip -q ../game-love-review.zip high-park-walk.mp4)
-unzip -tq artifacts/reviews/game-love-review.zip
+(cd artifacts/reviews/latest && zip -q ../toronto-live-review.zip high-park-walk.mp4)
+unzip -tq artifacts/reviews/toronto-live-review.zip
 ```
 
 Revise o vídeo antes de compartilhar. Uma nova exportação volta a gerar o ZIP automático sem o anexo manual.
@@ -236,3 +236,7 @@ comparativos da entrada, das árvores e do viewport mobile. Consulte
 gravado em `north-entrance-walk.webm`. A estimativa de memória em
 `performance.json` se baseia nos recursos renderizados e nas dimensões das
 texturas e das sombras. A captura mobile usa emulação de navegador.
+
+## Edifícios com telhado inferido (spec 0004)
+
+A auditoria de limites soma `roofRise` e `roofExtent` registrados por edifício ao estimado. A evidência de cartografia dos edifícios genéricos usa o contorno do OSM, não a malha do telhado. Ver [fachadas e telhados](art/building-facades.md).

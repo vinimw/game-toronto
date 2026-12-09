@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {nearSegment,pointInPolygon,seeded} from './geo.js';
+import {leafGlow} from './park-surface-finish.js';
 import {corridors} from './park-corridor-trees.js';
 import {cherryHill} from './cherry-hill-manifest.js';
 import {entranceArtBounds} from './north-entrance-art.js';
@@ -92,7 +93,7 @@ export function createForestPlacements(world,{target=2400,seed=74219}={}){
       const broadleaf=rand()<.21,kind=broadleaf?(dominant==='maple'?'maple':'oak'):dominant;
       const variant=kind==='maple'?(rand()<.56?0:1):(rand()<.55?2:3);
       const item={id:`forest:${placements.length}`,x:tx,z:tz,variant,
-        scale:.76+rand()*.47,yaw:rand()*Math.PI*2,
+        scale:.92+rand()*.55,yaw:rand()*Math.PI*2,
         spacing:step*(.84+rand()*.28),cluster:groups};
       placements.push(item);
       const key=Math.floor(tx/cell)+':'+Math.floor(tz/cell),list=grid.get(key)??[];
@@ -139,14 +140,16 @@ export async function buildForestSector(world,trees,quality,signal){
         if(!part.isMesh)return;
         const leaf=part.material.name?.startsWith('LeafCards');
         const material=leaf?part.material.clone():part.material;
-        if(leaf){material.alphaTest=.43;material.transparent=false;material.side=THREE.DoubleSide;}
-        const batch=new THREE.InstancedMesh(part.geometry,material,selection.length);
-        batch.name='forest:'+VARIANTS[variant]+':'+lod;batch.castShadow=false;batch.receiveShadow=false;
-        for(let i=0;i<selection.length;i++){
-          const tree=selection[i];
+        if(leaf){material.alphaTest=.33;material.transparent=false;material.side=THREE.DoubleSide;leafGlow(material);}
+        // High quality doubles the leaf cards (second copy, turned and slightly smaller) for fuller crowns.
+        const copies=leaf&&quality==='high'?2:1;
+        const batch=new THREE.InstancedMesh(part.geometry,material,selection.length*copies);
+        batch.name='forest:'+VARIANTS[variant]+':'+lod;batch.castShadow=true;batch.receiveShadow=false; // dappled light under the canopy
+        for(let i=0;i<selection.length*copies;i++){
+          const tree=selection[i%selection.length],second=i>=selection.length;
           pose.position.set(tree.x,world.terrain.at(tree.x,tree.z),tree.z);
-          pose.rotation.y=tree.yaw;
-          const scale=tree.scale*(quality==='high'?1:.96);
+          pose.rotation.y=tree.yaw+(second?1.9:0);
+          const scale=tree.scale*(quality==='high'?1:.96)*(second?.93:1);
           pose.scale.setScalar(scale);pose.updateMatrix();
           batch.setMatrixAt(i,matrix.multiplyMatrices(pose.matrix,part.matrixWorld));
           const variation=.91+(i%7)*.018;

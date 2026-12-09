@@ -6,3 +6,5 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | --- | --- | --- | --- | --- |
 | [0001](0001-baseline-arquitetura-atual.md) | Baseline: arquitetura e decisões do estado atual da `main` | implementada | mapa-dados, render, personagem, controles, camera, memorias, performance, build-tooling, assets | tudo |
 | [0002](0002-processo-de-specs.md) | Processo de specs para toda task | implementada | processo | todas as tasks futuras |
+| [0003](0003-renomear-para-toronto-live.md) | Renomear o projeto para "Toronto Live" e atualizar o README | implementada | processo, ui, memorias, build-tooling, assets | 0001 (itens 15, 18, 20), skills, Review Export, progresso salvo |
+| [0004](0004-casas-e-edificios-realistas.md) | Gráfico mais realista e pintado (casas, luz, vegetação, chão) | proposta | render, mapa-dados, performance, assets | `world.js`, lotes de edifícios, `buildingHeight`, auditoria do Review Export |

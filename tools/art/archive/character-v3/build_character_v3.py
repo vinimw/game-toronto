@@ -117,7 +117,7 @@ for obj in objects:
  for modifier in list(obj.modifiers):bpy.ops.object.modifier_apply(modifier=modifier.name)
  bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
 bpy.ops.object.armature_add(enter_editmode=True)
-rig=bpy.context.object;rig.name='GameLoveCharacterRig';arm=rig.data
+rig=bpy.context.object;rig.name='TorontoLiveCharacterRig';arm=rig.data
 arm.edit_bones.remove(arm.edit_bones[0])
 def bone(name,head,tail,parent=None):
  b=arm.edit_bones.new(name);b.head=head;b.tail=tail

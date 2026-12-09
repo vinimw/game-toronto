@@ -67,7 +67,7 @@ export async function loadWorld(onProgress=()=>{}){
     if(!response.ok)throw new Error('Recorte OSM indisponível.');
     return prepareHighParkMap(await readGeography(response,bytes=>onProgress('Dados geográficos',bytes)));
   }catch(error){
-    console.info('Game Love: High Park DEMO foi carregado como fallback.',error.message);
+    console.info('Toronto Live: High Park DEMO foi carregado como fallback.',error.message);
     return {...makeDemoWorld(),fallbackReason:error.message};
   }
 }
