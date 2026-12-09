@@ -14,3 +14,7 @@ O carregamento compartilha o asset e mantém a mesma raiz de personagem entre re
 - Trocas de cena, reposicionamentos de revisão, retomada da aba e descontinuidades reiniciam os bloqueios dos pés e as molas.
 
 Diagnóstico de desenvolvimento em `?review=1`: o campo `avatar` em `canvas.dataset.reviewPose` registra clipe, cadência, pés apoiados, resets, triângulos e escala. O teste de produção com base `/game-toronto/` exige uma resposta HTTP 200 para o GLB no próprio subdiretório.
+
+## Texturas
+
+O atlas de cor, normal e rugosidade/metal tem centenas de ilhas UV pequenas e restos de outras cores entre elas. Na carga, `src/approved-character/atlas-seams.js` preenche, num worker, cada texel fora das ilhas com a cor da ilha mais próxima, para que filtragem e mipmaps não desenhem pontilhados nas costuras. O GLB não muda e os texels das ilhas ficam iguais. Spec 0014.

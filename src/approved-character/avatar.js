@@ -9,15 +9,23 @@ import {Springs} from './springs.js';
 import {IdleGreeting} from './idle-greeting.js';
 import {createSmile, setSmile, GreetingBones} from './greeting-bones.js';
 import {prepareLocomotionLoop} from './locomotion-loop.js';
+import {cleanAvatarAtlas} from './atlas-seams.js';
 import {playbackRate, requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
 import physics from './physics.json' with {type:'json'};
 
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle));
-let asset;
+let asset, atlasReport=null;
+export const avatarAtlasReport=()=>atlasReport;
 // The first caller decides who sees byte progress; later callers share the promise.
 export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
   return asset ??= assets.load('assets/characters/character_deformacao.glb',{onBytes,signal})
     .then(bytes=>{onDecode?.();return new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'));})
+    .then(async gltf=>{
+      // Clean the atlas gutter once, before the first upload (spec 0014).
+      // On failure the original textures stay in use.
+      atlasReport=await cleanAvatarAtlas(gltf).catch(error=>({error:error.message}));
+      return gltf;
+    })
     .catch(error=>{asset=undefined;throw error;});
 }
 
@@ -167,6 +175,6 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
         for (const mesh of meshes) mesh.castShadow=shadows;
       }
     },
-    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,greeting:greeting.phase,greetingCount:greeting.count,turnSteps:turnSteps.steps};},
+    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.phase,greetingCount:greeting.count,turnSteps:turnSteps.steps};},
   };
 }
