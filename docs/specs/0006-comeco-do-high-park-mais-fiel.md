@@ -55,5 +55,17 @@ O usuário pediu que a decoração fosse além do começo e lembrou que esta é 
 
 Não medido: FPS em celular físico com vários setores montados ao mesmo tempo (até cerca de 9 células de 128 m ao redor do jogador).
 
+### Iteração 3 — acabamento gráfico
+
+Pedido: a decoração ainda estava simples e com defeitos. Mesma spec (mesmo PR).
+
+- Código dividido em `src/dressing-mesher.js` (acumulador de geometria com tipo de superfície por vértice), `src/dressing-props.js` (bancos com ripas e ferro curvo, postes torneados com lanterna de vidro iluminada, faixas com cauda de andorinha, lixeira com cintas e tampa, placa com telhado e pedras, cerca com mão-francesa, pedras irregulares com musgo no topo) e `src/dressing-foliage.js` (arbustos e cobertura de chão).
+- Materiais: grão de madeira, ferro riscado, pedra salpicada e vidro emissivo vêm de um shader sobre as propriedades por vértice (sem texturas novas); a folhagem ganha manchas largas de luz e sombra para que dois arbustos não pareçam iguais; folhas com nervuras e brilho de borda na atlas.
+- Sombra de contato: decalques suaves sob arbustos, pedras e mobiliário (1 draw call extra), sem passe de sombra.
+- Tufos de grama com lâminas curvas independentes (menos espetados); densidade por célula limitada pelo comprimento de caminho para não pesar em trechos longos.
+- Orçamento medido: chegada ~16,7 mil triângulos em 5 draws; células em média 8,7 mil, pior caso 19,4 mil, até 3 draws. Testes (192) e build passam. Conferido no navegador na chegada, numa célula distante e no bosque de sakuras.
+
+Não medido: FPS em celular físico; perfil Low não conferido visualmente.
+
 ## Notas posteriores
 *(append-only)*

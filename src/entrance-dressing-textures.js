@@ -16,16 +16,24 @@ function canvas(width,height){
 
 function leaf(ctx,x,y,length,angle,width,dark,light){
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-  const gradient=ctx.createLinearGradient(0,0,length,0);
-  gradient.addColorStop(0,dark);gradient.addColorStop(1,light);
+  const gradient=ctx.createLinearGradient(0,-width,0,width);
+  gradient.addColorStop(0,light);gradient.addColorStop(.55,dark);gradient.addColorStop(1,dark);
   ctx.fillStyle=gradient;
   ctx.beginPath();ctx.moveTo(0,0);
-  ctx.bezierCurveTo(length*.25,-width,length*.72,-width*.85,length,0);
-  ctx.bezierCurveTo(length*.72,width*.85,length*.25,width,0,0);
+  ctx.bezierCurveTo(length*.2,-width*1.05,length*.62,-width*.95,length,0);
+  ctx.bezierCurveTo(length*.62,width*.95,length*.2,width*1.05,0,0);
   ctx.fill();
-  ctx.strokeStyle='rgba(22,48,24,.5)';ctx.lineWidth=1.4;ctx.stroke();
-  ctx.strokeStyle='rgba(235,255,190,.3)';ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(length*.05,0);ctx.lineTo(length*.9,0);ctx.stroke();
+  ctx.strokeStyle='rgba(18,42,20,.55)';ctx.lineWidth=1.5;ctx.stroke();
+  // sun-catching edge, midrib and side veins
+  ctx.strokeStyle='rgba(245,255,190,.4)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(length*.1,-width*.78);ctx.quadraticCurveTo(length*.5,-width*.95,length*.9,-width*.1);ctx.stroke();
+  ctx.strokeStyle='rgba(225,250,170,.35)';ctx.lineWidth=1.1;
+  ctx.beginPath();ctx.moveTo(length*.04,0);ctx.lineTo(length*.92,0);ctx.stroke();
+  ctx.lineWidth=.8;
+  for(let i=1;i<=4;i++){
+    const t=i*.2;
+    ctx.beginPath();ctx.moveTo(length*t,0);ctx.lineTo(length*(t+.14),-width*.62);ctx.moveTo(length*t,0);ctx.lineTo(length*(t+.14),width*.62);ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -41,10 +49,10 @@ function blossom(ctx,x,y,radius,tint,rand){
 }
 
 function paintLeaves(ctx,seed){
-  const rand=seeded(seed),greens=[['#3a6a2a','#8db652'],['#44742f','#a2c75c'],['#4f8035','#b8d46b'],['#2f5c25','#79a644']];
+  const rand=seeded(seed),greens=[['#3a6a2a','#a5ca5e'],['#44742f','#b6d868'],['#4f8035','#c8e07a'],['#2f5c25','#8fb74c']];
   ctx.save();ctx.beginPath();ctx.rect(6,6,244,244);ctx.clip();
   for(let layer=0;layer<3;layer++){
-    for(let i=0;i<22;i++){
+    for(let i=0;i<28;i++){
       const stem=i%3,rootX=128+(stem-1)*36,spread=(rand()-.5)*2.5;
       const [dark,light]=greens[(i+layer)%greens.length];
       leaf(ctx,rootX+(rand()-.5)*20,246-layer*10-rand()*30,58+rand()*40,-Math.PI/2+spread*.62,15+rand()*12,dark,light);
@@ -66,7 +74,7 @@ function paintHydrangea(ctx,seed){
   heads.sort((a,b)=>b[1]-a[1]);
   for(const [x,y] of heads){
     const lift=1-Math.min(1,(y-24)/190),tint=lift>.6?'#fbf8ef':lift>.3?'#f0eee0':'#dfe5cb';
-    blossom(ctx,x,y,7+rand()*4.5,tint,rand);
+    blossom(ctx,x,y,8+rand()*5,tint,rand);
   }
   ctx.restore();
 }
@@ -165,5 +173,16 @@ export function createSignTexture(){
   ctx.font='28px "Georgia",serif';ctx.fillStyle='#d9d2b6';ctx.fillText('Parque High Park',52,252);
   const texture=new THREE.CanvasTexture(surface);
   texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;texture.name='entrance-sign';
+  return texture;
+}
+
+// Soft dark falloff, used as a contact shadow under shrubs, stones and furniture.
+export function createGroundShadowTexture(){
+  const surface=canvas(128,128),ctx=surface.getContext('2d');
+  const gradient=ctx.createRadialGradient(64,64,6,64,64,62);
+  gradient.addColorStop(0,'rgba(255,255,255,1)');gradient.addColorStop(.45,'rgba(255,255,255,.62)');gradient.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+  const texture=new THREE.CanvasTexture(surface);
+  texture.colorSpace=THREE.SRGBColorSpace;texture.name='entrance-contact-shade';
   return texture;
 }

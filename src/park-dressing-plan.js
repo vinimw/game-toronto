@@ -49,7 +49,18 @@ export function planParkDressing(world,cell,{blocked=()=>false,nearBlossom=()=>f
     clearOfPaths(point,radius)&&!blocked(point,radius)&&
     (ignorePlaced||placed.every(item=>Math.hypot(item.x-point[0],item.z-point[1])>item.radius+radius));
   const footprint={bench:.55,lamp:.3,bin:.4};
-  const bushSpacing=10/Math.max(.35,density);
+  // Long stretches of path would otherwise make a heavy cell: thin the scenery
+  // so no cell carries more than about this much path.
+  const pathBudget=340;
+  let pathHere=0;
+  for(const feature of world.features){
+    if(!walkableForDressing(feature))continue;
+    const line=polyline(feature.points);
+    for(let s=0;s<line.length;s+=4){const {x,z}=along(line,s);if(inside([x,z],bounds))pathHere+=4;}
+  }
+  const thin=Math.min(1,pathBudget/Math.max(pathHere,1));
+  density*=thin;
+  const bushSpacing=10/Math.max(.25,density);
   const petal=[1,.8,.88]; // flowers beside the blossoming trees lean pink
 
   for(const feature of world.features){
@@ -80,11 +91,11 @@ export function planParkDressing(world,cell,{blocked=()=>false,nearBlossom=()=>f
       // neighbouring cell reproduces the same sequence.
       if(s>=nextBench){
         const side=furnitureRand()<.5?-1:1,extra=.85+furnitureRand()*.4,withBin=furnitureRand()<.45;
-        nextBench+=(paved?52:110)+furnitureRand()*45;
+        nextBench+=((paved?52:110)+furnitureRand()*45)/Math.max(.45,thin);
         if(here)bench(at,side,extra,withBin);
       }
       if(paved&&s>=nextLamp){
-        nextLamp+=34+furnitureRand()*10;lampSide=-lampSide;
+        nextLamp+=(34+furnitureRand()*10)/Math.max(.45,thin);lampSide=-lampSide;
         const position=offset(at,lampSide*(half+.6)),banners=furnitureRand()<.3;
         if(here&&!sloped(...position)&&free(position,footprint.lamp)){
           const item={type:'lamp',id:'',x:position[0],z:position[1],yaw:0,radius:footprint.lamp,banners};
