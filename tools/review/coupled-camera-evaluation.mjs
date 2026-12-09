@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import {angleDelta} from '../../src/camera-follow.js';
+import {WALK_SPEED} from '../../src/player-speed-settings.js';
 import {enterHighPark} from './camera-evaluation.mjs';
 import {startViewportVideo} from './full-viewport-video.mjs';
 
@@ -124,7 +125,7 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
     await page.evaluate(()=>{document.documentElement.dataset.movementStage='Rig em terceira pessoa · '+(innerWidth<600?'Mobile':'Desktop');});
     if(video)recording=await startViewportVideo(page,viewport,fps,{touchControls:mobile});
     if(keyboardPlanar){
-      const expectedSpeed=5.1;
+      const expectedSpeed=WALK_SPEED;
       for(const [name,right,forward] of [
         ['D · deslocamento lateral',1,0],
         ['W · seguir em frente',0,1],
