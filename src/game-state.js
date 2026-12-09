@@ -1,13 +1,27 @@
 export {MEMORY_ID} from './memories.js';
 import {MEMORY_ID} from './memories.js';
 
-const SAVE_KEY='game-love-progress-v1';
+const SAVE_KEY='toronto-live-progress-v1';
 const SAVE_VERSION=2;
+// Keys from before the project was renamed. They are only read, never written,
+// so progress saved under the previous name survives. See docs/specs/0003.
+const LEGACY_SAVE_KEY='game-love-progress-v1';
+const LEGACY_MEMORY_KEY='game-love-memory-001';
 const cleanIds=value=>Array.isArray(value)?[...new Set(value.filter(item=>typeof item==='string'&&item))]:[];
 
+function readSave(storage) {
+  for(const key of [SAVE_KEY,LEGACY_SAVE_KEY]){
+    try {
+      const raw=storage?.getItem(key),parsed=JSON.parse(raw||'null');
+      if(parsed&&typeof parsed==='object')return {saved:parsed,serialized:key===SAVE_KEY?raw:undefined};
+    }catch{}
+  }
+  return {saved:undefined,serialized:undefined};
+}
+
 export function createGameState(storage) {
-  let saved,serialized;
-  try {serialized=storage?.getItem(SAVE_KEY);saved=JSON.parse(serialized||'null');}catch{}
+  const {saved,serialized:loaded}=readSave(storage);
+  let serialized=loaded;
   const state={
     discoveredMemories:cleanIds(saved?.discoveredMemories),
     unlockedMemories:cleanIds(saved?.unlockedMemories),
@@ -15,7 +29,7 @@ export function createGameState(storage) {
     progress:saved?.progress && typeof saved.progress==='object' && !Array.isArray(saved.progress)?saved.progress:{},
   };
   try {
-    if(storage?.getItem('game-love-memory-001')==='unlocked' && !state.unlockedMemories.includes(MEMORY_ID))
+    if(storage?.getItem(LEGACY_MEMORY_KEY)==='unlocked' && !state.unlockedMemories.includes(MEMORY_ID))
       state.unlockedMemories.push(MEMORY_ID);
   }catch{}
   state.discoveredMemories=cleanIds([...state.discoveredMemories,...state.unlockedMemories]);

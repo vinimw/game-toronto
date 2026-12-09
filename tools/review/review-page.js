@@ -347,5 +347,5 @@ async function expandedTerrain(){
       'Superfícies esportivas cartográficas, sem equipamentos detalhados.',
       'Precisão vertical local não verificada em campo. A superfície do lago não é batimetria.']};
 }
-window.gameLoveReview={version:reviewPipelineVersion,prepare,measure,motion,geography,expandedTerrain,
+window.torontoLiveReview={version:reviewPipelineVersion,prepare,measure,motion,geography,expandedTerrain,
   renderedGeometry:()=>evidenceByScene.get(manager.active?.scene)??[]};
