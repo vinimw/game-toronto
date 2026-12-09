@@ -1,6 +1,6 @@
 // The clip already closes at the same pose, but its incoming and outgoing
-// tangents differ at the wrap. Round only the two key intervals at that seam.
-export function smoothWalkLoop(track, duration) {
+// tangents differ at the wrap. Round only the keys immediately around that seam.
+export function smoothLoopSeam(track, duration) {
   const {times,values,ValueTypeName} = track;
   const last=times.length-1;
   if(last<3 || Math.abs(times[0])>1e-5 || Math.abs(times[last]-duration)>1e-5) return;
@@ -16,15 +16,16 @@ export function smoothWalkLoop(track, duration) {
   const final=align(end);
   // This correction applies only to tracks that already close at the seam.
   if (first.some((value,i)=>Math.abs(value-final[i])>1e-4)) return;
-  const before=align(pose(last-1)), after=align(pose(1));
-  const beforeBefore=align(pose(last-2)), afterAfter=align(pose(2));
-  const startSpan=times[1]-times[0], endSpan=times[last]-times[last-1];
+  const incoming=last-1, outgoing=1;
+  const before=align(pose(incoming)), after=align(pose(outgoing));
+  const beforeBefore=align(pose(incoming-1)), afterAfter=align(pose(outgoing+1));
+  const startSpan=times[outgoing]-times[0], endSpan=times[last]-times[incoming];
   if (startSpan<=0 || endSpan<=0) return;
   const slope=(a,b,span)=>a.map((value,i)=>(b[i]-value)/span);
   const from=slope(before,first,endSpan), to=slope(first,after,startSpan);
   const seam=from.map((value,i)=>(value+to[i])*.5);
-  const beforeSlope=slope(beforeBefore,before,times[last-1]-times[last-2]);
-  const afterSlope=slope(after,afterAfter,times[2]-times[1]);
+  const beforeSlope=slope(beforeBefore,before,times[incoming]-times[incoming-1]);
+  const afterSlope=slope(after,afterAfter,times[outgoing+1]-times[outgoing]);
   const newTimes=[], samples=[];
   const append=(time,value)=>{
     if(quaternion){
@@ -46,21 +47,21 @@ export function smoothWalkLoop(track, duration) {
     }
   }
   append(times[0],first);
-  round(times[0],times[1],first,after,seam,afterSlope);
-  for(let i=1;i<last;i++)append(times[i],pose(i));
-  round(times[last-1],times[last],before,first,beforeSlope,seam);
+  round(times[0],times[outgoing],first,after,seam,afterSlope);
+  for(let i=outgoing;i<=incoming;i++)append(times[i],pose(i));
+  round(times[incoming],times[last],before,first,beforeSlope,seam);
   append(times[last],first);
   track.times=new Float32Array(newTimes);
   track.values=new Float32Array(samples);
 }
 
-export function prepareWalkLoop(clip) {
+export function prepareLocomotionLoop(clip) {
   const firstFrame=Math.min(...clip.tracks.map(track=>track.times[0]));
   if (firstFrame>0 && firstFrame<clip.duration) {
     // Three.js holds the first key from time zero to its timestamp. The
-    // exported Walk starts at frame 1, so trim that hold on every repeat.
+    // exported locomotion starts at frame 1, so trim that hold on every repeat.
     for (const track of clip.tracks) track.shift(-firstFrame);
     clip.duration-=firstFrame;
   }
-  for (const track of clip.tracks) smoothWalkLoop(track,clip.duration);
+  for (const track of clip.tracks) smoothLoopSeam(track,clip.duration);
 }

@@ -4,7 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {FootIK} from './foot-ik.js';
 import {Springs} from './springs.js';
-import {prepareWalkLoop} from './walk-loop.js';
+import {prepareLocomotionLoop} from './locomotion-loop.js';
 import {playbackRate, requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
 import physics from './physics.json' with {type:'json'};
 
@@ -59,7 +59,7 @@ export function prepareApprovedAvatar({scene, animations}, root) {
       if (nodeName!=='Root') return true;
       return propertyName!=='position' && !(clip.name==='Turn' && propertyName==='quaternion');
     });
-    if (clip.name==='Walk') prepareWalkLoop(clip);
+    if (clip.name in strideSpeeds) prepareLocomotionLoop(clip);
     const action = mixer.clipAction(clip);
     if (transitionClips.has(clip.name)) {
       action.setLoop(THREE.LoopOnce,1);
@@ -126,8 +126,11 @@ export function prepareApprovedAvatar({scene, animations}, root) {
       // At traversal speeds far beyond the calibrated clip stride, horizontal
       // locks release sooner. Vertical IK remains planted to the sampled grade.
       const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
+      const footWeight = quality==='low'?0:quality==='balanced'?.65:.82;
+      // The sprint's short contact needs less IK influence so it can release
+      // into the authored lift without an abrupt adjustment at the seam.
       feet.update(dt,root,terrain,active,action.time/action.getClip().duration,
-        quality==='low'?0:quality==='balanced'?.65:.82,lockStrength);
+        active==='Sprint'?footWeight*.45:footWeight,lockStrength);
       springs.update(dt,time,quality);
       const nextShadow = castShadow && quality!=='low';
       if (nextShadow!==shadows) {
