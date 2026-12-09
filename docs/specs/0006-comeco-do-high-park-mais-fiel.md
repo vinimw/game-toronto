@@ -79,5 +79,17 @@ Pedido: ajustar a água e detalhar mais o caminho da chegada, passando pelo prim
 
 Não medido: FPS em celular físico; Low não conferido visualmente.
 
+### Iteração 5 — água e margem mais reais
+
+Pedido: a água ainda estava simples (lago pequeno com paredão marrom reto e superfície lisa). Mesma spec (mesmo PR).
+
+- **Margem** (`src/water-edge.js`, `src/high-park-terrain.js`): o paredão vertical marrom virou um barranco inclinado com gradiente de cor (grama, solo, lama úmida), com inclinação proporcional à altura; os contornos grosseiros do OSM dos lagos pequenos são arredondados (Chaikin) para a água, o corte do terreno e a margem, sem mexer no polígono de colisão.
+- **Água rasa e espuma:** faixas translúcidas verde-azuladas a partir da linha d'água e uma linha de espuma que pulsa com o relógio, em todos os lagos.
+- **Plantas:** juncos nas águas rasas e vitórias-régias (algumas com flor) nos lagos; o Grenadier Pond mantém seus juncos e arbustos de margem.
+- **Movimento** (`src/grenadier-pond.js`): o shader da água passa a ter ondas viajando em duas direções sobre o ruído, ondulação mais rápida e brilho do sol; o material vale para todos os lagos.
+- Testes (197) e build passam; conferido no navegador no lago pequeno do jardim e na margem do Grenadier Pond. O movimento foi conferido pelo código (relógio compartilhado), não por captura.
+
+Não medido: FPS em celular físico; Low não conferido visualmente.
+
 ## Notas posteriores
 *(append-only)*

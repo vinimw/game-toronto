@@ -1,4 +1,5 @@
 import {waterTerrainCut} from './water-terrain-cut.js';
+import {bankGeometry} from './water-edge.js';
 import {parkSurfaceFinish} from './park-surface-finish.js';
 import * as THREE from 'three';
 import {pointInPolygon} from './geo.js';
@@ -85,14 +86,10 @@ export function addTerrainChunks(scene,terrain,areas,style,texture,waters=[]){
     const mesh=new THREE.Mesh(geometry,material);mesh.name='terrain-chunk';mesh.receiveShadow=true;scene.add(mesh);
   }
   for(const water of waters){
-    const positions=[],level=terrain.waterLevel(water.points),ring=densify([...water.points,water.points[0]],1);
-    for(let i=1;i<ring.length;i++){
-      const a=ring[i-1],b=ring[i],ay=terrain.at(...a),by=terrain.at(...b);
-      positions.push(a[0],ay,a[1],b[0],by,b[1],a[0],level,a[1],b[0],by,b[1],b[0],level,b[1],a[0],level,a[1]);
-    }
-    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
-    const bank=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x756c4f,roughness:1,side:THREE.DoubleSide}));
-    bank.name='osm-water-bank:'+water.osmId;bank.userData={osmId:water.osmId,system:'water-terrain-integration',approximation:'render-only vertical bank between HRDEM edge and estimated water level'};scene.add(bank);
+    const bank=new THREE.Mesh(bankGeometry(water.points,terrain.waterLevel(water.points),terrain),
+      new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));
+    bank.name='osm-water-bank:'+water.osmId;bank.receiveShadow=true;
+    bank.userData={osmId:water.osmId,system:'water-terrain-integration',approximation:'render-only sloped bank between HRDEM edge and estimated water level'};scene.add(bank);
   }
 }
 
