@@ -41,7 +41,7 @@ export function setSmile(mesh, amount) {
 // Rotations of the right arm and head, written in world axes so they read the
 // same however the avatar is turned. Each bone gets the world rotation applied
 // on top of whatever the animation mixer produced this frame.
-const LIFT = 1.3, BEND = 1.9, FORWARD = .18, WAGGLE = .17, HAND_WAGGLE = 0, TILT = .12, NOD = .06;
+const LIFT = 1.3, ROLL = 1.35, BEND = 1.9, FORWARD = .18, WAGGLE = .24, HAND_WAGGLE = 0, TILT = .12, NOD = .06;
 
 export class GreetingBones {
   constructor(bones) {
@@ -51,6 +51,8 @@ export class GreetingBones {
     this.axis = new THREE.Vector3();
     this.right = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
+    this.along = new THREE.Vector3();
+    this.elbow = new THREE.Vector3();
     this.parent = new THREE.Quaternion();
     this.spin = new THREE.Quaternion();
     this.local = new THREE.Quaternion();
@@ -78,6 +80,13 @@ export class GreetingBones {
     // Swing the raised arm toward the viewer about the vertical axis.
     axis.copy(up);
     this.turn(this.upper, pose.raise * FORWARD);
+    // Roll the upper arm about its own length so the elbow hinge ends up
+    // facing forward; bending it then folds the forearm straight up. Bending
+    // about any other axis twists the forearm and wrist skin.
+    this.upper.getWorldPosition(this.elbow);
+    this.fore.getWorldPosition(this.along);
+    axis.copy(this.along).sub(this.elbow).normalize();
+    this.turn(this.upper, pose.raise * ROLL);
     axis.set(sin, 0, cos);
     this.turn(this.fore, pose.raise * BEND + pose.wave * WAGGLE);
     this.turn(this.head, pose.head * TILT);
