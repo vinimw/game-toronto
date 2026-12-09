@@ -8,7 +8,6 @@ import {KIND,compose} from './dressing-mesher.js';
 const ball3=new THREE.IcosahedronGeometry(1,3),ball0=new THREE.IcosahedronGeometry(1,0),ball2=new THREE.IcosahedronGeometry(1,2),ball1=new THREE.IcosahedronGeometry(1,1);
 const tube5=new THREE.CylinderGeometry(1,1,1,5,1,true),tube7=new THREE.CylinderGeometry(1,1,1,7,1,true);
 const up=new THREE.Vector3(0,1,0),tmpA=new THREE.Vector3(),tmpB=new THREE.Vector3(),tmpQ=new THREE.Quaternion();
-const col=new THREE.Color();
 
 // Light belly and shaded back from the vertex normal: cheap volume under the sun.
 function pelt(belly){
@@ -19,15 +18,23 @@ function pelt(belly){
   };
 }
 
+// Rigid rig shared by every animal: each part of the model follows one bone and
+// `rig.pivots` records where that bone turns. Bones are laid out as
+// body > (neck > head, four legs, tail, extra), so the same animator drives all.
+export const BONE={body:0,neck:1,head:2,legFL:3,legFR:4,legBL:5,legBR:6,tail:7,extra:8};
+export const BONE_PARENT=[-1,0,1,0,0,0,0,0,0];
+const newRig=()=>({pivots:Array.from({length:9},()=>[0,0,0]),graze:{neck:-.8,head:-.4},legLength:.7});
+
 class Kit{
-  constructor(mesher,base,ground){this.mesher=mesher;this.base=base;this.ground=ground;}
-  frame(base){return new Kit(this.mesher,base,this.ground);}
+  constructor(mesher,base,ground,bone=BONE.body,rig=newRig()){this.mesher=mesher;this.base=base;this.ground=ground;this.bone=bone;this.rig=rig;}
+  frame(base){return new Kit(this.mesher,base,this.ground,this.bone,this.rig);}
+  use(bone,pivot){this.bone=bone;if(pivot)this.rig.pivots[bone]=pivot.slice();return this;}
   at(position,rotation=[0,0,0]){
     return this.frame(compose(this.base,position,rotation));
   }
   blob([x,y,z],[rx,ry,rz],color,{rot=[0,0,0],detail=1,belly=null,kind=KIND.fur,ground=false}={}){
     this.mesher.add(detail>=3?ball3:detail>=2?ball2:detail<=0?ball0:ball1,compose(this.base,[x,y,z],rot,[rx,ry,rz]),color,
-      {kind,paint:belly===null?null:pelt(belly),ground:ground?this.ground:null});
+      {kind,paint:belly===null?null:pelt(belly),ground:ground?this.ground:null,bone:this.bone});
   }
   // Tapered cylinder between two points of the local frame.
   limb(a,b,r0,r1,color,{sides=7,kind=KIND.fur,ground=false}={}){
@@ -43,7 +50,7 @@ class Kit{
       position.setX(i,position.getX(i)*radius);position.setZ(i,position.getZ(i)*radius);
     }
     geometry.computeVertexNormals();
-    this.mesher.add(geometry,this.base.clone().multiply(local),color,{kind,ground:ground?this.ground:null});
+    this.mesher.add(geometry,this.base.clone().multiply(local),color,{kind,ground:ground?this.ground:null,bone:this.bone});
     geometry.dispose();
   }
   // A chain of tapering limbs through points: horns, antlers, necks, tails.
@@ -85,37 +92,46 @@ function head(kit,{skull,snout,color,nose=0x2a2019,ear=null,earColor=color,eyeY=
   }
 }
 
-// Generic walking quadruped. All lengths in metres, animal faces +X.
-function quadruped(kit,{variant,graze},s){
-  const look=((variant*37)%7-3)*.12;
+// Generic walking quadruped, built in a neutral standing pose. All lengths in
+// metres, animal faces +X. Grazing, looking around and walking are bone motions.
+function quadruped(kit,_options,s){
   const [bl,bh,bw]=s.body,by=s.legFront+s.legOffset;
   const belly=s.belly??s.coat;
+  kit.use(BONE.body);
   kit.blob([0,by,0],[bl,bh,bw],s.coat,{belly,detail:s.bodyDetail??2});
   kit.blob([bl*.5,by+(s.chestLift??0),0],[bl*.55,bh*1.04,bw*1.02],s.front??s.coat,{belly,detail:1});
   kit.blob([-bl*.55,by+(s.rumpLift??.02),0],[bl*.55,bh*1.02,bw*1.04],s.rear??s.coat,{belly,detail:1});
   // Legs: front pair under the chest, hind pair under the rump with a backward hock.
-  const fz=bw*.62,fx=bl*.52,rx=-bl*.55;
+  const fz=bw*.62,fx=bl*.52,rx=-bl*.55,hoof=s.hoof??0x2b2119,legColor=s.legColor??s.coat;
   for(const side of [-1,1]){
-    const hoof=s.hoof??0x2b2119;
-    leg(kit,[fx,by-bh*.4,side*fz],[fx+.01,s.legFront*.5,side*fz*1.04],[fx+.03,0,side*fz*1.05],s.legFrontR,s.legColor??s.coat,hoof);
-    leg(kit,[rx,by-bh*.35,side*fz],[rx-.08,s.legBack*.52,side*fz*1.05],[rx+.02,0,side*fz*1.06],s.legBackR,s.legColor??s.coat,hoof);
+    const index=side<0?0:1;
+    const frontHip=[fx,by-bh*.4,side*fz];
+    kit.use(BONE.legFL+index,frontHip);
+    leg(kit,frontHip,[fx+.01,s.legFront*.5,side*fz*1.04],[fx+.03,0,side*fz*1.05],s.legFrontR,legColor,hoof);
+    const rearHip=[rx,by-bh*.35,side*fz];
+    kit.use(BONE.legBL+index,rearHip);
+    leg(kit,rearHip,[rx-.08,s.legBack*.52,side*fz*1.05],[rx+.02,0,side*fz*1.06],s.legBackR,legColor,hoof);
   }
   // Neck and head.
-  const neckAngle=graze?s.neckGraze:s.neck;
-  const base=[bl*.78,by+bh*(s.neckLift??.25),0],reach=s.neckLength*(graze?.92:1);
-  const tip=[base[0]+Math.cos(neckAngle)*Math.cos(look)*reach,base[1]+Math.sin(neckAngle)*reach,Math.sin(look)*Math.cos(neckAngle)*reach];
-  const mid=[(base[0]+tip[0])/2,(base[1]+tip[1])/2+.02,(base[2]+tip[2])/2];
+  const base=[bl*.78,by+bh*(s.neckLift??.25),0],reach=s.neckLength;
+  const tip=[base[0]+Math.cos(s.neck)*reach,base[1]+Math.sin(s.neck)*reach,0];
+  const mid=[(base[0]+tip[0])/2,(base[1]+tip[1])/2+.02,0];
+  kit.use(BONE.neck,base);
   kit.chain([base,mid,tip],s.neckR[0],s.neckR[1],s.neckColor??s.coat);
   kit.blob(base,[s.neckR[0]*1.05,s.neckR[0]*1.05,s.neckR[0]*1.05],s.neckColor??s.coat,{detail:1});
-  const pitch=graze?(s.grazePitch??-1.05):(s.headPitch??-.35);
-  const face=kit.at(tip,[0,look,pitch+(neckAngle<0?neckAngle*.2:0)]);
+  const pitch=s.headPitch??-.35;
+  const face=kit.at(tip,[0,0,pitch]).use(BONE.head,tip);
   head(face,{skull:s.skull,snout:s.snout,color:s.headColor??s.coat,nose:s.nose,ear:s.ear,earColor:s.earColor,eyeY:s.eyeY});
-  s.headExtras?.(face,{graze});
+  s.headExtras?.(face);
+  kit.rig.graze={neck:s.neckGraze-s.neck,head:(s.grazePitch??-1.05)-pitch};
+  kit.rig.legLength=s.legFront;
   // Tail.
-  const tail=s.tail??{length:.25,r:.04,up:.4,color:s.coat};
-  kit.chain([[-bl*.95,by+bh*.35,0],[-bl*.95-tail.length*.5,by+bh*.35+tail.up*tail.length*.3,0],[-bl*.95-tail.length,by+bh*.35-(tail.droop??.05),0]],
+  const tail=s.tail??{length:.25,r:.04,up:.4,color:s.coat},root=[-bl*.95,by+bh*.35,0];
+  kit.use(BONE.tail,root);
+  kit.chain([root,[-bl*.95-tail.length*.5,by+bh*.35+tail.up*tail.length*.3,0],[-bl*.95-tail.length,by+bh*.35-(tail.droop??.05),0]],
     tail.r,tail.r*.6,tail.color??s.coat);
   if(tail.tuft)kit.blob([-bl*.95-tail.length,by+bh*.35-(tail.droop??.05)-.04,0],[tail.r*1.5,tail.r*2.6,tail.r*1.4],tail.tuft,{detail:1});
+  kit.use(BONE.body);
   s.bodyExtras?.(kit,{by,bl,bh,bw});
 }
 
@@ -243,42 +259,53 @@ const species={
       tail:{length:.04,r:.02,up:0,color:coat},headPitch:-.1,grazePitch:-.5,neckLift:.1,
     });
   },
-  emu(kit,{graze,variant}){
-    const look=((variant*37)%7-3)*.12,plume=0x5b4d40,skin=0x7e8f9d;
+  emu(kit){
+    const plume=0x5b4d40,skin=0x7e8f9d;
+    kit.use(BONE.body);
     kit.blob([-.04,1.05,0],[.5,.4,.34],plume,{belly:0x3f352c,detail:2});
     kit.blob([-.4,.95,0],[.3,.3,.3],0x4c4036,{detail:1});
     kit.blob([.15,1.1,0],[.3,.28,.3],0x65564a,{detail:1});
     for(const [x,y,z,r] of [[-.2,1.28,.14,.2],[-.2,1.26,-.14,.2],[.1,1.3,.1,.17],[.1,1.3,-.1,.17],[-.35,1.05,.15,.18],[-.35,1.05,-.15,.18]])kit.blob([x,y,z],[r*1.4,r,r],0x6d5d4f,{detail:1,rot:[0,0,.3]});
+    kit.blob([.38,1.2,0],[.14,.1,.14],plume,{detail:1});
     for(const side of [-1,1]){
       const z=side*.13;
+      kit.use(BONE.legFL+(side<0?0:1),[-.02,.84,z]);
       kit.chain([[-.02,.82,z],[.05,.62,z*1.1],[.0,.38,z*1.15]],.07,.04,0x76695c,{ground:true});
       kit.chain([[0,.38,z*1.15],[.04,.2,z*1.2],[.05,.04,z*1.2]],.036,.028,skin,{ground:true});
       for(const t of [-.45,0,.45])kit.chain([[.05,.04,z*1.2],[.2,.015,z*1.2+t*.1]],.026,.016,0x5d5148,{sides:5,ground:true});
     }
-    const neck=graze?[[.42,1.12,0],[.7,.62,0],[.84,.18,.04*look]]:[[.32,1.22,0],[.45,1.55,look*.1],[.5,1.88,look*.35],[.58,2.02,look*.5]];
+    const neck=[[.32,1.22,0],[.45,1.55,0],[.5,1.88,0],[.58,2.02,0]];
+    kit.use(BONE.neck,neck[0]);
     kit.chain(neck,.075,.04,skin);
-    const tip=neck.at(-1),face=kit.at(tip,[0,look,graze?-1.3:-.25]);
+    const tip=neck.at(-1),face=kit.at(tip,[0,0,-.25]).use(BONE.head,tip);
     face.blob([.04,0,0],[.1,.06,.06],0x3f3a36,{detail:1});
     face.blob([.14,-.01,0],[.07,.03,.04],0x2a2622,{detail:1,kind:KIND.iron});
     for(const s of [-1,1])face.eye([.05,.04,s*.055],.024);
-    kit.blob([.38,1.2,0],[.14,.1,.14],plume,{detail:1});
+    kit.rig.graze={neck:-1.2,head:-.5};kit.rig.legLength=.8;
   },
   peafowl(kit,{variant}){
     const male=variant===0,blue=0x1c4f93,green=0x2c6a47,brown=0x75604a,leg=0x8a7a6a,head=male?blue:0x8b7762;
+    kit.use(BONE.body);
     for(const s of [-1,1]){
+      kit.use(BONE.legFL+(s<0?0:1),[0,.42,s*.06]);
       kit.chain([[0,.4,s*.06],[.02,.2,s*.07],[.03,.02,s*.07]],.018,.012,leg,{sides:5,ground:true});
       for(const t of [-.4,0,.4])kit.chain([[.03,.02,s*.07],[.11,.01,s*.07+t*.05]],.012,.008,leg,{sides:5,ground:true});
     }
+    kit.use(BONE.body);
     kit.blob([0,.52,0],[.28,.17,.14],male?blue:brown,{belly:male?0x113a6c:0xc4b49a,detail:1});
+    kit.use(BONE.neck,[.18,.62,0]);
     kit.chain([[.18,.62,0],[.24,.8,0],[.26,.94,0]],.05,.028,head,{sides:6});
-    const face=kit.at([.27,.97,0],[0,0,-.2]);
+    const face=kit.at([.27,.97,0],[0,0,-.2]).use(BONE.head,[.27,.97,0]);
+    kit.rig.graze={neck:-.95,head:-.35};kit.rig.legLength=.4;
     face.blob([.02,0,0],[.06,.045,.04],head,{detail:1});
     face.blob([.09,-.01,0],[.04,.015,.015],0xb8a88a,{detail:1,kind:KIND.iron});
     for(const s of [-1,1])face.eye([.03,.02,s*.035],.012);
     if(male){
-      for(let i=0;i<5;i++){const a=-.5+i*.25;kit.chain([[.27,1.0,0],[.27-.02*Math.sin(a),1.1,Math.sin(a)*.06],[.26,1.18,Math.sin(a)*.1]],.004,.004,0x1c4f93,{sides:5});kit.blob([.26,1.19,Math.sin(a)*.1],[.014,.018,.014],0x2a7bd0,{detail:1});}
+      const crest=kit.frame(kit.base).use(BONE.head);
+      for(let i=0;i<5;i++){const a=-.5+i*.25;crest.chain([[.27,1.0,0],[.27-.02*Math.sin(a),1.1,Math.sin(a)*.06],[.26,1.18,Math.sin(a)*.1]],.004,.004,0x1c4f93,{sides:5});crest.blob([.26,1.19,Math.sin(a)*.1],[.014,.018,.014],0x2a7bd0,{detail:1});}
       // Display fan: a scalloped ring of long feathers, each ending in a gold, blue and dark "eye".
       const greens=[0x2f6c45,0x3d7a4a,0x6f8a3c,0x2c5f4a];
+      kit.use(BONE.extra,[-.2,.52,0]);
       for(let i=0;i<13;i++){
         const a=-1.2+i*.2,length=.78+.06*Math.cos(i*1.9),sa=Math.sin(a),ca=Math.cos(a);
         const centre=[-.2,.52+ca*length*.5,sa*length*.5];
@@ -289,6 +316,7 @@ const species={
       }
       kit.blob([-.2,.7,0],[.03,.4,.5],0x2c5f4a,{detail:1});
     }else{
+      kit.use(BONE.tail,[-.22,.5,0]);
       kit.chain([[-.22,.5,0],[-.4,.42,0],[-.55,.3,0]],.06,.03,brown);
     }
   },
@@ -303,7 +331,9 @@ function coatOf(kind,variant){return coats[kind][variant%coats[kind].length];}
 // Silhouette radius, used for the ground contact shade under each animal.
 export const animalReach={bison:1.3,reindeer:1,llama:.95,yak:1.3,mouflon:.7,barbary:.75,capybara:.65,emu:.8,peafowl:.55};
 
-export function buildAnimal(mesher,kind,base,options){
-  col.set(0xffffff);
-  species[kind](new Kit(mesher,base,base.elements[13]-.02),options);
+// Adds one animal, in its own space, to `mesher` and returns its rig.
+export function buildAnimal(mesher,kind,base,options={}){
+  const kit=new Kit(mesher,base,base.elements[13]-.02);
+  species[kind](kit,options);
+  return kit.rig;
 }

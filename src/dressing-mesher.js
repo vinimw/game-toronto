@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Surface kinds read by the props shader (grain, scratches, glow, ...).
 export const KIND={iron:0,wood:1,stone:2,grass:3,glass:4,cloth:5,fur:6};
-const keep=new Set(['position','normal','uv','color','aKind']);
+const keep=new Set(['position','normal','uv','color','aKind','skinIndex','skinWeight']);
 
 // Accumulates vertex-coloured primitives into one non-indexed geometry.
 // Every vertex also carries a surface kind and metric uvs (x, y+z in metres
@@ -14,7 +14,7 @@ export function createMesher(){
   return {
     // `ground` darkens vertices near the soil (a cheap contact shadow); `paint`
     // may replace the colour per vertex from world position and normal.
-    add(source,matrix,color,{ground=null,paint=null,tone=0,kind=KIND.iron}={}){
+    add(source,matrix,color,{ground=null,paint=null,tone=0,kind=KIND.iron,bone}={}){
       const geometry=source.index?source.toNonIndexed():source.clone();
       scale.setFromMatrixScale(matrix);
       const count=geometry.attributes.position.count;
@@ -38,6 +38,13 @@ export function createMesher(){
       }
       geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
       geometry.setAttribute('aKind',new THREE.BufferAttribute(new Float32Array(count).fill(kind),1));
+      // Rigid skinning: every vertex follows exactly one bone (animated animals).
+      if(bone!==undefined){
+        const indices=new Uint16Array(count*4),weights=new Float32Array(count*4);
+        for(let i=0;i<count;i++){indices[i*4]=bone;weights[i*4]=1;}
+        geometry.setAttribute('skinIndex',new THREE.BufferAttribute(indices,4));
+        geometry.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
+      }
       for(const name of Object.keys(geometry.attributes))if(!keep.has(name))geometry.deleteAttribute(name);
       parts.push(geometry);
     },

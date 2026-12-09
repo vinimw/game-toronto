@@ -12,6 +12,7 @@ export function collectResources(root) {
   root.traverse(object=>{
     if(object.geometry)resources.add(object.geometry);
     if(object.isInstancedMesh)resources.add(object); // Releases instance GPU buffers.
+    if(object.isSkinnedMesh&&object.skeleton)resources.add(object.skeleton); // Releases the bone texture.
     const materials=Array.isArray(object.material)?object.material:[object.material];
     for(const material of materials)if(material) {
       resources.add(material);

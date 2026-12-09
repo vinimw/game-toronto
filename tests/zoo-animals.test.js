@@ -8,15 +8,15 @@ import {zooSpecies} from '../src/high-park-zoo.js';
 
 const build=(kind,options={})=>{
   const mesher=createMesher();
-  buildAnimal(mesher,kind,new THREE.Matrix4(),{variant:0,graze:false,...options});
+  const rig=buildAnimal(mesher,kind,new THREE.Matrix4(),{variant:0,...options});
   const geometry=mesher.build(),box=new THREE.Box3().setFromBufferAttribute(geometry.attributes.position);
-  return {geometry,box,triangles:geometry.attributes.position.count/3};
+  return {geometry,box,rig,triangles:geometry.attributes.position.count/3};
 };
 
-test('every zoo species has a finite, grounded, budgeted model in both poses',()=>{
+test('every zoo species has a finite, grounded, budgeted model',()=>{
   for(const kind of Object.keys(zooSpecies)){
-    for(const graze of [false,true])for(const variant of [0,1,3]){
-      const {geometry,box,triangles}=build(kind,{graze,variant});
+    for(const variant of [0,1,3]){
+      const {geometry,box,triangles}=build(kind,{variant});
       for(const name of ['position','normal','color'])assert.ok(geometry.attributes[name].array.every(Number.isFinite),kind+' '+name);
       assert.ok(box.min.y>-.06&&box.min.y<.08,kind+' stands on the ground '+box.min.y);
       assert.ok(box.max.y>.4&&box.max.y<3.3,kind+' has a believable height '+box.max.y);

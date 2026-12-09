@@ -42,3 +42,5 @@ O usuário pediu "melhorar os gráficos dos objetos e do zoo": o zoo está "bem 
 
 ## Notas posteriores
 *(append-only)*
+
+- 2026-12-09: os animais passaram a andar e pastar na spec [0011](0011-animais-do-zoo-com-vida.md); a lista "Fora do escopo" acima sobre animação foi cumprida lá.
