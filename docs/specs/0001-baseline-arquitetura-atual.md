@@ -73,3 +73,4 @@ Registro retroativo; nenhum código alterado.
 - **0008:** o esterço do joystick (item 13) passou a ter zona morta, curva de potência e taxa máxima menor (~86°/s); a regra "horizontal governa o esterço, magnitude a velocidade" segue igual; ver 0008.
 - **0009:** o peso do `FootIK` (item 11) cai a zero enquanto a personagem dá passos na virada do aceno (`turn-steps.js`); ver 0009.
 - **0009 (ampliada):** `WALK_SPEED`/`RUN_SPEED` passaram de 5,1/9 para 3,0/5,5 (`src/player-speed-settings.js`); animação inalterada; ver 0009.
+- **0014:** o GLB da personagem continua byte a byte; as texturas dele passam a ter o gutter entre ilhas UV preenchido na carga (worker), sem mudar texels das ilhas.
