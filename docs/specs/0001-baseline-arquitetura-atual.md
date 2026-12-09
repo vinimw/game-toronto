@@ -66,3 +66,4 @@ Registro retroativo; nenhum código alterado.
 
 ## Notas posteriores
 *(append-only)*
+- **0003:** o projeto passou a se chamar Toronto Live. Os itens 15 (chave de `localStorage`, agora `toronto-live-progress-v1`, com migração da `game-love-progress-v1`), 18 (nome do workflow de deploy) e 20 (Review Export: `window.torontoLiveReview`, `toronto-live-review.zip`) foram alterados. O nome `game-love-high-park` citado no contexto acima é o antigo.

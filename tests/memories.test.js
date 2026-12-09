@@ -27,7 +27,7 @@ test('location uses the OSM footway by the Nature Centre and matches its scene m
 });
 
 test('migration, discovery and explicit unlock persist once without duplicating entries',()=>{
-  const key='game-love-progress-v1';
+  const key='toronto-live-progress-v1';
   let writes=0;
   const values=new Map([[key,JSON.stringify({unlockedMemories:['older','older',null],inventory:['item'],progress:{task:1}})]]);
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>{writes++;values.set(key,value);}};
@@ -45,6 +45,23 @@ test('migration, discovery and explicit unlock persist once without duplicating 
   assert.deepEqual(createGameState(storage).state,game.state);
   assert.deepEqual(game.state.inventory,['item']);
   assert.deepEqual(game.state.progress,{task:1});
+});
+
+test('progress saved under the previous project name migrates to the new key and never overrides it',()=>{
+  const legacy='game-love-progress-v1',current='toronto-live-progress-v1';
+  const legacyRaw=JSON.stringify({version:2,discoveredMemories:[MEMORY_ID],unlockedMemories:[MEMORY_ID],inventory:['item'],progress:{task:1}});
+  const values=new Map([[legacy,legacyRaw]]);
+  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+  const game=createGameState(storage);
+  assert.deepEqual(game.state.unlockedMemories,[MEMORY_ID]);
+  assert.deepEqual(game.state.inventory,['item']);
+  assert.deepEqual(game.state.progress,{task:1});
+  assert.equal(values.has(current),false);
+  game.save();
+  assert.equal(JSON.parse(values.get(current)).version,2);
+  assert.equal(values.get(legacy),legacyRaw,'legacy key is read-only');
+  values.set(current,JSON.stringify({version:2,discoveredMemories:[],unlockedMemories:[],inventory:['new'],progress:{}}));
+  assert.deepEqual(createGameState(storage).state.inventory,['new']);
 });
 
 test('album hides locked content and supports configured images and illustration fallback',()=>{

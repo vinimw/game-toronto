@@ -66,7 +66,7 @@ async function reviewUrl(origin){
   const target=new URL(route,url);
   try{
     const response=await fetch(target,{redirect:'error',signal:AbortSignal.timeout(1200)});
-    if(response.ok&&(await response.text()).includes('<title>Game Love · Revisão</title>'))return target.href;
+    if(response.ok&&(await response.text()).includes('<title>Toronto Live · Revisão</title>'))return target.href;
   }catch{}
   return null;
 }
@@ -74,7 +74,7 @@ async function findServer(){
   const requested=process.env.REVIEW_URL;
   if(requested){
     const target=await reviewUrl(requested);
-    if(!target)throw new Error('Servidor informado não disponibiliza a página de revisão do Game Love.');
+    if(!target)throw new Error('Servidor informado não disponibiliza a página de revisão do Toronto Live.');
     return {target};
   }
   if(process.env.REVIEW_ISOLATED!=='1'){
@@ -153,7 +153,7 @@ async function collectProfile(browser,target,dir,profileId,expanded=false,legacy
     let timer;
     try{
       return await Promise.race([
-        window.gameLoveReview[method](id),
+        window.torontoLiveReview[method](id),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Tempo excedido em '+method)),timeout);}),
       ]);
     }finally{clearTimeout(timer);}
@@ -161,7 +161,7 @@ async function collectProfile(browser,target,dir,profileId,expanded=false,legacy
 
   try {
     await page.goto(url.href,{waitUntil:'load',timeout:20000});
-    await page.waitForFunction(version=>window.gameLoveReview?.version===version,reviewPipelineVersion,{timeout:12000});
+    await page.waitForFunction(version=>window.torontoLiveReview?.version===version,reviewPipelineVersion,{timeout:12000});
     // The first HUD pose starts from equivalent fresh scenes in both variants.
     selected.sort((a,b)=>Number(b.id.startsWith('96-v2-hud'))-Number(a.id.startsWith('96-v2-hud')));
     for(const point of selected){
@@ -208,7 +208,7 @@ async function collectProfile(browser,target,dir,profileId,expanded=false,legacy
         console.error('[review] falha em '+point.id+' · '+reason);
       }
     }
-    if(profileId==='desktop'&&expanded&&!legacyEntrance&&!legacyCherry&&!legacyGrounding&&!foundationV1)geography=await page.evaluate(()=>window.gameLoveReview.expandedTerrain());
+    if(profileId==='desktop'&&expanded&&!legacyEntrance&&!legacyCherry&&!legacyGrounding&&!foundationV1)geography=await page.evaluate(()=>window.torontoLiveReview.expandedTerrain());
     if(profileId==='desktop'&&!expanded){
       current='motion-high-park';
       try{
@@ -222,12 +222,12 @@ async function collectProfile(browser,target,dir,profileId,expanded=false,legacy
       if(motion.errors.length&&motion.status==='passed')motion.status='failed';
       console.log('[review] Percurso: '+motion.status);
       current=null;
-      geography=await page.evaluate(()=>window.gameLoveReview.geography());
+      geography=await page.evaluate(()=>window.torontoLiveReview.geography());
     }
     if(geography.status==='source-comparison'){
       const scene=captures.find(capture=>capture.id==='06-high-park-ortografica'&&capture.origin==='OSM REAL');
       const source=await readFile(join(root,'tools/data/high-park-north.osm-source.json'));
-      const parts=await page.evaluate(()=>window.gameLoveReview.renderedGeometry());
+      const parts=await page.evaluate(()=>window.torontoLiveReview.renderedGeometry());
       const comparison=compareGeometry(source,parts,scene);
       geography.cartography=comparison.report;
       console.log('[review] Cartografia: '+comparison.report.status);
@@ -264,7 +264,7 @@ async function publish(stage,bundle,archive){
     try{await rename(latest,backup);previous=true;}
     catch(error){if(error.code!=='ENOENT')throw error;}
     await rename(bundle,latest);published=true;
-    await rename(archive,join(output,'game-love-review.zip'));
+    await rename(archive,join(output,'toronto-live-review.zip'));
   }catch(error){
     if(published)await rm(latest,{recursive:true,force:true});
     if(previous)await rename(backup,latest);
@@ -287,8 +287,8 @@ async function main(){
   let stage,server,browser,closeOnAbort;
   try {
     stage=await mkdtemp(join(output,'.stage-'));
-    const bundle=join(stage,'report'),archive=join(stage,'game-love-review.zip');
-    const prior=baseline?await openReviewZip(resolve(baseline),stage,{outputZip:join(output,'game-love-review.zip'),expectedSha256}):null;
+    const bundle=join(stage,'report'),archive=join(stage,'toronto-live-review.zip');
+    const prior=baseline?await openReviewZip(resolve(baseline),stage,{outputZip:join(output,'toronto-live-review.zip'),expectedSha256}):null;
     await mkdir(join(bundle,'screenshots'),{recursive:true});
     const git={commit:version(['rev-parse','HEAD']),dirty:null};
     const changes=version(['status','--porcelain']);
@@ -473,7 +473,7 @@ async function main(){
       throw new Error('O ZIP não passou na verificação de integridade.');
     await publish(stage,bundle,archive);
     console.log('[review] '+(partial?'Pacote parcial':'Sucesso')+' · '+success+' capturas, '+unavailable+' indisponíveis, '+failed+' falharam.');
-    console.log('[review] ZIP: '+join(output,'game-love-review.zip'));
+    console.log('[review] ZIP: '+join(output,'toronto-live-review.zip'));
     if(partial)process.exitCode=1;
   }finally{
     if(closeOnAbort)abort.signal.removeEventListener('abort',closeOnAbort);

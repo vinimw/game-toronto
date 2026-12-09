@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
-const prefix=process.argv[2]??'/game-love/';
+const prefix=process.argv[2]??'/toronto-live/';
 assert.match(prefix,/^\/(?:[\w.-]+\/)*$/);
 const root=resolve('dist');
 const server=createServer(async(req,res)=>{

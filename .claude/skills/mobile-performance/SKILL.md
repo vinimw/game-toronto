@@ -1,6 +1,6 @@
 ---
 name: mobile-performance
-summary: Preserve mobile usability and budget when developing Game Love
+summary: Preserve mobile usability and budget when developing Toronto Live
 ---
 # Mobile performance workflow
 

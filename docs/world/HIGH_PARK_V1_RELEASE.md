@@ -34,7 +34,7 @@ O vídeo auxiliar mobile passou com os mesmos limites de quadro. O baseline havi
 
 Neste ensaio, a antecedência maior das células de paisagismo não reduziu os contadores dos percursos anteriores. Permaneceram três ativações em campo de visão no percurso norte desktop, quatro no corredor oeste desktop e duas no oeste mobile. Os setores detectados foram `north-corridor`, `arrival-planting`, `north-sports-grove-0`, `west-road-corridor`, `west-bank-planting`, `west-cherry-cafe-grove-0` e `cherry-trail-planting`. A rota norte–sul teve três ativações desktop e nenhuma no mobile emulado. O JSON preserva os eventos para inspeção e a avaliação perceptual em aparelho físico continua pendente.
 
-Arquivos principais em `artifacts/reviews/latest/`: `report.html`, `metadata.json`, `connected-exploration.json`, `world-streaming.json` e `high-park-north-south-connected.webm`. O pacote fica em `artifacts/reviews/game-love-review.zip`.
+Arquivos principais em `artifacts/reviews/latest/`: `report.html`, `metadata.json`, `connected-exploration.json`, `world-streaming.json` e `high-park-north-south-connected.webm`. O pacote fica em `artifacts/reviews/toronto-live-review.zip`.
 
 ## Final fix · navegação e acabamento
 

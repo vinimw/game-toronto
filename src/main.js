@@ -135,7 +135,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('brand-region').textContent=active.id==='toronto'?'TORONTO · DEMONSTRAÇÃO':'TORONTO · HIGH PARK';
     $('map-title').textContent=regionManifest[active.id].name;
     $('game').setAttribute('aria-label',`Cenário tridimensional de ${regionManifest[active.id].name}`);
-    $('app').dataset.region=active.id;document.title=`Game Love · ${regionManifest[active.id].name}`;
+    $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
     if(mapOpen)drawMiniMap();
@@ -151,7 +151,7 @@ function updateMemoryProgress(){
 }
 function completeMission(){
   $('mission-short').textContent='Memória encontrada';
-  $('mission-title').textContent='Memória encontrada ♡';
+  $('mission-title').textContent='Memória encontrada ✦';
   $('mission-desc').textContent='Uma lembrança especial já faz parte do seu álbum. Você pode revisitá-la quando quiser.';
   $('mission-state').textContent='✓ CONCLUÍDA'; $('mission-state').classList.add('completed');
 }

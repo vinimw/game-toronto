@@ -1,6 +1,6 @@
 ---
 name: environment-art-director
-description: Audit and direct reference-grounded environment art for the priority areas of Game Love.
+description: Audit and direct reference-grounded environment art for the priority areas of Toronto Live.
 ---
 1. Read `docs/art/renderer-audit.md` and the current landmark note. From primary photos, separate site identity, inferred dimensions and set dressing.
 2. Preserve OSM axes and HRDEM. Document source and certainty for every inferred landmark.

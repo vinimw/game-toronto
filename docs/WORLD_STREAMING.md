@@ -119,8 +119,8 @@ Para verificar a hospedagem estática em produção, rode:
 ```sh
 npm run build
 node tools/review/production-base.mjs /
-PAGES_BASE_PATH=/game-love/ npm run build
-node tools/review/production-base.mjs /game-love/
+PAGES_BASE_PATH=/toronto-live/ npm run build
+node tools/review/production-base.mjs /toronto-live/
 ```
 
 O teste serve apenas `dist` e percorre o jogo com mouse/teclado e touch

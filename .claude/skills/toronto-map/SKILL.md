@@ -1,6 +1,6 @@
 ---
 name: toronto-map
-summary: Generate geographically sourced, stylized map regions for Game Love
+summary: Generate geographically sourced, stylized map regions for Toronto Live
 ---
 # Toronto map workflow
 

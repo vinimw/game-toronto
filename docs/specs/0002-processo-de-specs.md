@@ -40,3 +40,4 @@ Criados `docs/specs/README.md`, `_template.md`, `INDEX.md`, 0001 e 0002. `CLAUDE
 
 ## Notas posteriores
 *(append-only)*
+- **0003:** o projeto foi renomeado para Toronto Live; a pasta local antiga `jobs/game-love-high-park` citada acima mantém o nome antigo por ser um caminho real em disco.
