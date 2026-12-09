@@ -92,7 +92,7 @@ export function createForestPlacements(world,{target=2400,seed=74219}={}){
       const broadleaf=rand()<.21,kind=broadleaf?(dominant==='maple'?'maple':'oak'):dominant;
       const variant=kind==='maple'?(rand()<.56?0:1):(rand()<.55?2:3);
       const item={id:`forest:${placements.length}`,x:tx,z:tz,variant,
-        scale:.76+rand()*.47,yaw:rand()*Math.PI*2,
+        scale:.92+rand()*.55,yaw:rand()*Math.PI*2,
         spacing:step*(.84+rand()*.28),cluster:groups};
       placements.push(item);
       const key=Math.floor(tx/cell)+':'+Math.floor(tz/cell),list=grid.get(key)??[];
@@ -139,9 +139,9 @@ export async function buildForestSector(world,trees,quality,signal){
         if(!part.isMesh)return;
         const leaf=part.material.name?.startsWith('LeafCards');
         const material=leaf?part.material.clone():part.material;
-        if(leaf){material.alphaTest=.43;material.transparent=false;material.side=THREE.DoubleSide;}
+        if(leaf){material.alphaTest=.33;material.transparent=false;material.side=THREE.DoubleSide;}
         const batch=new THREE.InstancedMesh(part.geometry,material,selection.length);
-        batch.name='forest:'+VARIANTS[variant]+':'+lod;batch.castShadow=false;batch.receiveShadow=false;
+        batch.name='forest:'+VARIANTS[variant]+':'+lod;batch.castShadow=quality==='high';batch.receiveShadow=false; // dappled light under the canopy
         for(let i=0;i<selection.length;i++){
           const tree=selection[i];
           pose.position.set(tree.x,world.terrain.at(tree.x,tree.z),tree.z);

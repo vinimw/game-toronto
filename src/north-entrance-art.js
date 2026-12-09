@@ -4,6 +4,7 @@ import {latLonToLocal} from './geo.js';
 import {densify} from './high-park-terrain.js';
 import {collectResources} from './scene-resources.js';
 import {realPathAppearance} from './visual-settings.js';
+import {warmPathTone} from './park-surface-finish.js';
 
 // Site anchor estimated from the municipal photograph and Colborne Lodge Dr.
 // The six primary trees correspond to mapped OSM points; species are art choices.
@@ -98,6 +99,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
       const mat=materials[key].clone();
       mat.vertexColors=true;mat.transparent=true;mat.depthWrite=false;mat.polygonOffset=key!=='grass';
       mat.polygonOffsetFactor=-1;
+      if(key==='asphalt'||key==='pavement')warmPathTone(mat,key==='asphalt'?1:.7);
       overlays[key]=mat;
     }
     const g=new THREE.BufferGeometry();
