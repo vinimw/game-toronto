@@ -25,8 +25,9 @@ export function greetingPose(time, out = {}) {
   out.raise = smooth(.55, 1.25, time) * (1 - smooth(3.3, 4, time));
   const hand = smooth(1.2, 1.5, time) * (1 - smooth(3, 3.3, time));
   out.wave = Math.sin(Math.PI * 2 * WAVE_FREQUENCY * Math.max(0, time - 1.2)) * hand;
-  out.smile = smooth(.5, 1.1, time) * (1 - smooth(3.5, 4.2, time));
-  out.head = smooth(.7, 1.4, time) * (1 - smooth(3.3, 4, time));
+  // The smile only lives while she squarely faces the camera: it fades in once
+  // the turn has landed and is gone before the body starts turning back.
+  out.smile = smooth(.9, 1.4, time) * (1 - smooth(3, 3.5, time));
   return out;
 }
 
@@ -93,7 +94,7 @@ export class IdleGreeting {
     else {
       const pose = greetingPose(this.time, this.pose);
       const fade = this.fade;
-      pose.turn *= fade; pose.raise *= fade; pose.wave *= fade; pose.smile *= fade; pose.head *= fade;
+      pose.turn *= fade; pose.raise *= fade; pose.wave *= fade; pose.smile *= fade;
     }
     return this.pose;
   }

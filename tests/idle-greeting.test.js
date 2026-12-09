@@ -127,7 +127,7 @@ test('the pose starts and ends at rest and peaks mid-gesture',() => {
   const pose = {};
   for (const time of [0, GREETING_DURATION]) {
     greetingPose(time, pose);
-    for (const channel of ['turn', 'raise', 'wave', 'smile', 'head']) assert.ok(Math.abs(pose[channel]) < 1e-9, channel + ' at ' + time);
+    for (const channel of ['turn', 'raise', 'wave', 'smile']) assert.ok(Math.abs(pose[channel]) < 1e-9, channel + ' at ' + time);
   }
   greetingPose(2, pose);
   assert.equal(pose.turn, 1);
@@ -140,7 +140,7 @@ test('the pose starts and ends at rest and peaks mid-gesture',() => {
   let jump = 0, last = greetingPose(0, {});
   for (let t = STEP; t <= GREETING_DURATION; t += STEP) {
     const next = greetingPose(t, {});
-    for (const channel of ['turn', 'raise', 'smile', 'head']) jump = Math.max(jump, Math.abs(next[channel] - last[channel]));
+    for (const channel of ['turn', 'raise', 'smile']) jump = Math.max(jump, Math.abs(next[channel] - last[channel]));
     last = next;
   }
   assert.ok(jump < .06, 'channels move smoothly frame to frame: ' + jump);
@@ -148,8 +148,12 @@ test('the pose starts and ends at rest and peaks mid-gesture',() => {
 
 test('the smile follows the turn and is gone before the body turns back',() => {
   assert.ok(greetingPose(.4, {}).turn > greetingPose(.4, {}).smile, 'body turns before the smile shows');
-  assert.equal(greetingPose(.3, {}).smile, 0);
-  assert.equal(greetingPose(4.3, {}).smile, 0);
+  assert.equal(greetingPose(.8, {}).smile, 0, 'not while still turning in');
+  assert.equal(greetingPose(3.6, {}).smile, 0, 'gone before turning back');
+  for (let t = 0; t <= GREETING_DURATION; t += .01) {
+    const pose = greetingPose(t, {});
+    assert.ok(pose.smile <= .001 || pose.turn > .97, 'smile only while facing the camera, t=' + t);
+  }
   assert.ok(greetingPose(2, {}).smile > .99);
 });
 
@@ -175,7 +179,7 @@ test('raising the arm lifts the hand sideways whichever way the avatar faces',()
     rig.root.updateMatrixWorld(true);
     const rest = worldTip(rig, rig.hand).y;
     const gesture = new GreetingBones(rig.bones);
-    gesture.apply({raise: 1, wave: 0, head: 0}, yaw);
+    gesture.apply({raise: 1, wave: 0}, yaw);
     rig.root.updateMatrixWorld(true);
     assert.ok(worldTip(rig, rig.hand).y > rest + .2, 'hand rises at yaw ' + yaw);
     // The avatar's right side (cos, 0, -sin) is where the hand ends up.
@@ -186,9 +190,9 @@ test('raising the arm lifts the hand sideways whichever way the avatar faces',()
 
 test('a zero pose leaves every bone untouched',() => {
   const rig = armRig();
-  const before = [rig.upper, rig.fore, rig.hand, rig.head].map(bone => bone.quaternion.toArray());
-  new GreetingBones(rig.bones).apply({raise: 0, wave: 0, head: 0}, 1.2);
-  [rig.upper, rig.fore, rig.hand, rig.head].forEach((bone, i) => assert.deepEqual(bone.quaternion.toArray(), before[i]));
+  const before = [rig.upper, rig.fore, rig.hand].map(bone => bone.quaternion.toArray());
+  new GreetingBones(rig.bones).apply({raise: 0, wave: 0}, 1.2);
+  [rig.upper, rig.fore, rig.hand].forEach((bone, i) => assert.deepEqual(bone.quaternion.toArray(), before[i]));
 });
 
 test('controls report when a finger or button is held, for the idle check',() => {

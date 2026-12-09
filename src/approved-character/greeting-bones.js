@@ -38,17 +38,16 @@ export function setSmile(mesh, amount) {
   mesh.scale.set(.6 + .4 * amount, .5 + .5 * amount, 1);
 }
 
-// Rotations of the right arm and head, written in world axes so they read the
+// Rotations of the right arm, written in world axes so they read the
 // same however the avatar is turned. Each bone gets the world rotation applied
 // on top of whatever the animation mixer produced this frame.
-const LIFT = 1.3, ROLL = 1.35, BEND = 1.9, FORWARD = .18, WAGGLE = .24, HAND_WAGGLE = 0, TILT = .12, NOD = .06;
+const LIFT = 1.3, ROLL = 1.35, BEND = 1.9, FORWARD = .18, WAGGLE = .24, HAND_WAGGLE = 0;
 
 export class GreetingBones {
   constructor(bones) {
     this.upper = bones.get('UpperArm.R');
     this.fore = bones.get('Forearm.R');
-        this.head = bones.get('Head');
-    this.axis = new THREE.Vector3();
+        this.axis = new THREE.Vector3();
     this.right = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
     this.along = new THREE.Vector3();
@@ -89,8 +88,5 @@ export class GreetingBones {
     this.turn(this.upper, pose.raise * ROLL);
     axis.set(sin, 0, cos);
     this.turn(this.fore, pose.raise * BEND + pose.wave * WAGGLE);
-    this.turn(this.head, pose.head * TILT);
-    axis.copy(right);
-    this.turn(this.head, -pose.head * NOD);
   }
 }
