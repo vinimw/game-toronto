@@ -172,6 +172,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     getSeasonalTreePlacements:()=>vegetation?.seasonalTreePlacements??[],
     setSeasonalFallbackVisible:visible=>vegetation?.setSeasonalFallbackVisible?.(visible),
     forestTrees,
+    getPhysicalObstacles:()=>physicalObstacles,
     setForestFallbackVisible:(ids,visible)=>vegetation?.setForestFallbackVisible?.(ids,visible),
     onSakuraArt:(art,active)=>{
       if(active){activeSakuraArts.add(art);art.setOccluders(cameraOccluders);}

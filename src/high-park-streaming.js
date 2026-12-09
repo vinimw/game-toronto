@@ -19,6 +19,8 @@ import {buildPondShore,pondBounds,pondDetailId,pondId} from './grenadier-pond.js
 import {buildMapleGarden,mapleWay,mapleSector,mapleBounds} from './maple-garden.js';
 import {WorldStreaming} from './world-streaming.js';
 import {forestSectors,buildForestSector} from './park-forest.js';
+import {dressingCells,planParkDressing} from './park-dressing-plan.js';
+import {buildEntranceDressing,releaseSharedDressingResources,sharedDressingResources} from './entrance-dressing.js';
 
 const includes=([x,z],[a,b,c,d])=>x>=a&&z>=b&&x<c&&z<d;
 
@@ -47,6 +49,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     setSeasonalFallbackVisible=()=>{},
     onSakuraArt=()=>{},
     forestTrees=[],
+    getPhysicalObstacles=()=>null,
     setForestFallbackVisible=()=>{},
   }=options;
   // Stream all generic building batches across the imported park. The old
@@ -344,6 +347,55 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),dispose:art.dispose};
     },
   });
+  // Furniture and low planting along every walkable path, in 128 m cells. The
+  // areas with their own art, and every sakura, stay clear.
+  const dressingExclusions=[[-80,-170,50,-20],entranceArtBounds,zooBounds,stopBounds,mapleBounds,pondBounds,
+    cherryHill.bounds.map((value,index)=>value+(index<2?-12:12)),...southernLandmarks.map(site=>site.bounds)];
+  let blocker=null;
+  const blossoms=[];
+  const nearBlossom=([x,z])=>blossoms.some(([bx,bz])=>Math.hypot(bx-x,bz-z)<18);
+  const dressingBlocker=()=>{
+    if(blocker)return blocker;
+    const grid=new Map(),size=16,keyOf=(x,z)=>Math.floor(x/size)+':'+Math.floor(z/size);
+    const add=(x,z,radius)=>{
+      const key=keyOf(x,z);
+      if(!grid.has(key))grid.set(key,[]);
+      grid.get(key).push([x,z,radius]);
+    };
+    for(const obstacle of getPhysicalObstacles()?.list()??[]){
+      if(String(obstacle.sector).startsWith('park-dressing'))continue;
+      add(obstacle.x,obstacle.z,obstacle.radius??Math.hypot(obstacle.halfX,obstacle.halfZ));
+    }
+    // Blossoming trees keep a wide berth so their crowns stay clean.
+    for(const tree of getSeasonalTreePlacements()){add(tree.x,tree.z,3.2*(tree.scale??1));blossoms.push([tree.x,tree.z]);}
+    for(const tree of cherryPlacements(world)){add(tree.x,tree.z,2.8);blossoms.push([tree.x,tree.z]);}
+    blocker=([x,z],radius)=>{
+      for(let i=Math.floor((x-radius-4)/size);i<=Math.floor((x+radius+4)/size);i++)
+        for(let j=Math.floor((z-radius-4)/size);j<=Math.floor((z+radius+4)/size);j++)
+          for(const [ox,oz,or] of grid.get(i+':'+j)??[])if(Math.hypot(ox-x,oz-z)<or+radius+.1)return true;
+      return false;
+    };
+    return blocker;
+  };
+  if(world.dataset==='high-park-expanded'&&world.terrain)for(const cell of dressingCells(world,dressingExclusions))manifests.push({
+    id:cell.id,bounds:cell.bounds,loadRadius:105,keepRadius:165,lane:'dressing',lods:['high','balanced'],
+    assets:{source:'Procedural furniture and planting along OSM paths',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const start=performance.now();
+      const plan=planParkDressing(world,cell,{blocked:dressingBlocker(),nearBlossom,exclusions:dressingExclusions,
+        density:quality==='high'?1:quality==='balanced'?.7:.45});
+      await frame();signal.throwIfAborted();
+      const resources=sharedDressingResources(),art=buildEntranceDressing(plan,world.terrain,{high:quality==='high',resources});
+      return {root:art.group,estimatedGeometryBytes:estimatedGeometry(art.group),buildMs:performance.now()-start,
+        mount(){scene.add(art.group);for(const obstacle of plan.obstacles)getPhysicalObstacles()?.add(obstacle);},
+        dispose(){
+          art.group.removeFromParent();
+          for(const obstacle of plan.obstacles)getPhysicalObstacles()?.remove(obstacle.id);
+          disposeScene(art.group,resources.all);
+        }};
+    },
+  });
   if(world.dataset==='high-park-expanded')for(const site of southernLandmarks)manifests.push({
     id:'high-park:south-landmark:'+site.osmId,bounds:site.bounds,loadRadius:95,keepRadius:174,lane:'south-landmark',
     lods:['basic'],assets:{source:'OSM outline and municipal reference; illustrative model',shared:[]},
@@ -401,7 +453,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       quality=next;
       for(const sector of stream.sectors)if(sector.lane==='forest')stream.evict(sector);
       for(const sector of stream.sectors)
-        if(sector.lane==='corridor'||sector.id===mapleSector||((sector.id.startsWith(cherryHill.id+':')||sector.id.startsWith((seasonalGrove?.id??'')+':'))&&!sector.hasDetail()))stream.evict(sector);
+        if(sector.lane==='corridor'||sector.lane==='dressing'||sector.id===mapleSector||((sector.id.startsWith(cherryHill.id+':')||sector.id.startsWith((seasonalGrove?.id??'')+':'))&&!sector.hasDetail()))stream.evict(sector);
       showCherryLod();showSeasonalLod();
     },
     async primeArrival([x,z]){
@@ -412,7 +464,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       const targets=stream.sectors.filter(sector=>{
         if(sector.hasDetail&&!sector.hasDetail())return false;
         if(sector.id==='high-park:north-entrance')return near(sector)<44;
-        return ['forest','corridor','south-landmark','geometry'].includes(sector.lane)&&near(sector)<38;
+        return ['forest','corridor','dressing','south-landmark','geometry'].includes(sector.lane)&&near(sector)<38;
       });
       await stream.prime(sector=>targets.includes(sector));
       return {ready:targets.every(sector=>sector.state==='active'),sectors:targets.map(({id,state})=>({id,state}))};
@@ -442,7 +494,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
           const [x,z]=focus,[a,b,c,d]=sector.bounds;
           return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d))<105;
         }
-        if(sector.lane==='corridor'){
+        if(sector.lane==='corridor'||sector.lane==='dressing'){
           if(!focus)return false;
           const [x,z]=focus,[a,b,c,d]=sector.bounds;
           return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d))<65;
@@ -458,7 +510,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       if(pond&&shore)shore.coverage.value=1;
       if(cherry){blend=Number(quality!=='low');lowCoverage=1;showCherryLod();}
     },
-    dispose(){disposed=true;stream.dispose();fallback?.removeFromParent();gateLease?.release();},
+    dispose(){disposed=true;stream.dispose();releaseSharedDressingResources();fallback?.removeFromParent();gateLease?.release();},
     stats:()=>{
       const sectors=stream.stats();
       return {cherryHill:{futureMemoryPosition:memoryAnchor,lod:cherryLod(),detailCoverage:blend,lowCoverage,trees:trees?.length??0,assets:cherryStats(),

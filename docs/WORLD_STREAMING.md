@@ -130,3 +130,11 @@ e volta no diagnóstico de streaming.
   todos os setores com `distância ≤ loadRadius` na chegada, os programas de cada
   setor são compilados em paralelo antes de entrar na cena e o loading mostra
   bytes e trechos reais. Detalhes em [LOADING](LOADING.md).
+
+## Decoração ao longo dos caminhos (spec 0006)
+
+Cada célula de 128 m com caminho de pedestres é um setor `park-dressing:ix:iz`
+na faixa `dressing` (carga a 105 m, retenção a 165 m). O setor monta uma
+geometria mesclada com materiais compartilhados e registra seus obstáculos
+físicos no `mount`, removendo-os no `dispose`. A faixa é descartada ao trocar de
+qualidade e participa de `primeArrival`, `prime` e `primeSurroundings`.

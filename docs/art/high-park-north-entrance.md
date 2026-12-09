@@ -46,3 +46,12 @@ O plano (`src/entrance-dressing-plan.js`) é determinístico e alimenta tanto a
 cena quanto os obstáculos físicos. A geometria (`src/entrance-dressing.js`) é
 mesclada em 4 chamadas de desenho e cerca de 13 mil triângulos. As texturas de
 folhas, flores, tela e placa são desenhadas em canvas na montagem do setor.
+
+### Ao longo do parque
+
+O mesmo vocabulário se repete nos caminhos de pedestres de todo o recorte
+(`src/park-dressing-plan.js`), em setores de 128 m que entram e saem com o
+jogador. Postes só aparecem em caminhos pavimentados. A chegada, o zoológico, a
+parada do Grenadier, o Maple Leaf Gardens, a margem do lago e Cherry Hill ficam
+de fora porque têm arte própria, e nada se aproxima de uma sakura. Perto das
+sakuras os arbustos florescem e as flores do chão puxam para o rosa.

@@ -4,7 +4,7 @@
 - **Data:** 2026-12-09
 - **Área:** render, assets, performance
 - **Depende de:** 0001 (itens de vegetação, obstáculos e entrada norte), 0004 (luz, sombra única, chão pintado, `leafGlow`), 0005 (preparo e pré-compilação do setor da entrada)
-- **Afeta:** `src/north-entrance-art.js`, `src/world.js` (obstáculos físicos da entrada), `docs/art/high-park-north-entrance.md`; 0004 (custo de triângulos e chamadas de desenho do setor da entrada)
+- **Afeta:** `src/north-entrance-art.js`, `src/high-park-streaming.js` (setores `dressing`), `src/world.js` (obstáculos físicos), `docs/art/high-park-north-entrance.md`, `docs/WORLD_STREAMING.md`; 0004 (custo de triângulos e chamadas de desenho do setor da entrada)
 - **Specs lidas antes de começar:** 0001, 0002, 0004, 0005
 
 ## Contexto
@@ -39,9 +39,21 @@ Camada de decoração da chegada, montada junto com a arte da entrada norte (`in
 - `src/world.js` adiciona os obstáculos junto com os das árvores da entrada. Árvores e sakuras não foram alteradas.
 - `tests/entrance-dressing.test.js` (6 testes): plano determinístico, nada sobre caminhos ou troncos, obstáculos únicos e fora da calçada principal, plano vazio sem os caminhos mapeados, orçamento de triângulos e de chamadas.
 
-Verificação: `npm test` (187 passam), build do Pages e `check-pages-dist` ok; inspeção no navegador (desktop e viewport 1280×720) sem erros novos no console, caminhada de 4 s pela calçada principal sem bloqueio.
+Verificação: `npm test` (187 passavam nesta etapa), build do Pages e `check-pages-dist` ok; inspeção no navegador (desktop e viewport 1280×720) sem erros novos no console, caminhada de 4 s pela calçada principal sem bloqueio.
 
 Ficou de fora: FPS em celular físico não foi medido; o perfil Low desenha a decoração completa (sem versão reduzida); a cerca acompanha só um trecho; o fundo (colina, sinalização do zoológico) e a vegetação mais densa ao longe seguem abaixo da referência.
+
+### Iteração 2: o percurso inteiro, não só a chegada
+O usuário pediu que a decoração fosse além do começo e lembrou que esta é a versão com as cherry blossoms. Mesma spec, mesmo PR.
+
+- `src/park-dressing-plan.js`: o mesmo vocabulário (bancos, postes, lixeiras, arbustos, pedras, tufos, flores) ao longo de **todos** os caminhos de pedestres do recorte, em células de 128 m (169 células). A sequência aleatória de cada caminho é consumida inteira em toda célula, então células vizinhas reproduzem o mesmo resultado. Postes só em caminho pavimentado (`surface` asphalt, concrete, paved ou paving_stones); bancos a cada ~50 m em pavimentado e ~110 m em terra; nada em encostas íngremes.
+- Streaming (`src/high-park-streaming.js`): cada célula é um setor (id `park-dressing:ix:iz`, faixa própria `dressing`, carga a 105 m e retenção a 165 m), que entra na carga inicial (`primeSurroundings`) e em `primeArrival`. Os obstáculos físicos entram no `mount` e saem no `dispose`. Materiais e texturas de canvas são **compartilhados** entre células (uma atlas, 4 materiais), então cada célula custa só geometria; a densidade cai em Balanced (70%) e Low (45%).
+- Áreas com arte própria ficam de fora: chegada (já decorada à mão), zoológico, parada do Grenadier, Maple Leaf Gardens, margem do lago, marcos do sul e Cherry Hill (com 12 m de margem).
+- **Sakuras preservadas:** nada é colocado a menos de 3,2 m de uma sakura (bosque da West Road e Cherry Hill), e nenhuma árvore ou obstáculo existente é tocado (o bloqueio lê a lista de obstáculos físicos do mundo). Perto das sakuras (18 m) os arbustos são sempre floridos e as flores puxam para o rosa, em harmonia com a época das flores. Conferido no navegador no bosque da West Road, na margem do lago e na trilha de Cherry Hill: as sakuras e a arte própria da colina ficaram intactas.
+- Medido sobre os dados reais (sem GPU): média de 6,5 mil triângulos por célula, pior caso 20 mil, planejamento e geometria em até ~66 ms por célula.
+- `tests/entrance-dressing.test.js` agora tem 11 testes (5 novos: células, determinismo, folga de caminhos, exclusões e obstáculos únicos, bloqueio e rosa perto de sakura, orçamento por célula).
+
+Não medido: FPS em celular físico com vários setores montados ao mesmo tempo (até cerca de 9 células de 128 m ao redor do jogador).
 
 ## Notas posteriores
 *(append-only)*

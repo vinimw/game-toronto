@@ -172,8 +172,8 @@ function groundCover(raw,cards,plan,terrain){
     const y=terrain.at(tuft.x,tuft.z),blades=13+Math.floor(rand()*5);
     tint.setHSL(.2+tuft.tone*.07,.42+tuft.tone*.14,.38+tuft.tone*.14);
     for(let i=0;i<blades;i++){
-      const angle=tuft.yaw+i*2.399+rand()*.4,lean=angle+rand()*.9;
-      const height=(.1+rand()*.17)*tuft.scale,width=.03*tuft.scale;
+      const angle=tuft.yaw+i*2.399+rand()*.4,lean=angle+rand()*1.3;
+      const height=(.08+rand()*.14)*tuft.scale,width=.03*tuft.scale;
       const bx=tuft.x+Math.cos(angle)*.1*tuft.scale*rand(),bz=tuft.z+Math.sin(angle)*.1*tuft.scale*rand();
       const tip=[bx+Math.cos(lean)*height*.42,y+height,bz+Math.sin(lean)*height*.42];
       const side=[-Math.sin(angle)*width,0,Math.cos(angle)*width];
@@ -190,7 +190,7 @@ function groundCover(raw,cards,plan,terrain){
   const crossed=[[1,0],[0,1]];
   for(const flower of plan.flowers){
     const y=terrain.at(flower.x,flower.z),size=.66*flower.scale,tile=foliageTiles[flower.kind];
-    const shade=.88+rand()*.12;
+    const shade=.88+rand()*.12,tint=flower.tint??[1,1,1];
     for(const [cx,cz] of crossed){
       const ax=Math.cos(flower.yaw),az=Math.sin(flower.yaw);
       const dx=(ax*cx-az*cz)*size/2,dz=(az*cx+ax*cz)*size/2;
@@ -198,7 +198,7 @@ function groundCover(raw,cards,plan,terrain){
       const corners=[[-1,0,u0+inset,v0+inset],[1,0,u1-inset,v0+inset],[1,1,u1-inset,v1-inset],[-1,1,u0+inset,v1-inset]];
       for(const [s,h,u,v] of corners){
         cards.positions.push(flower.x+dx*s,y-.02+h*size,flower.z+dz*s);
-        cards.normals.push(0,1,0);cards.colors.push(shade,shade,shade);cards.uvs.push(u,v);
+        cards.normals.push(0,1,0);cards.colors.push(shade*tint[0],shade*tint[1],shade*tint[2]);cards.uvs.push(u,v);
       }
       cards.indices.push(base,base+1,base+2,base,base+2,base+3);
     }
@@ -231,7 +231,24 @@ function fixedNormals(material){
 
 // Builds the arrival dressing: 3 opaque draws (solids, foliage cards, sign)
 // plus one translucent wire panel. Returns the group and its triangle count.
-export function buildEntranceDressing(plan,terrain,{high=true}={}){
+// Materials and canvas textures. The arrival owns its own; streamed cells
+// share one set so each cell costs geometry only.
+export function createDressingResources(){
+  const props=fixedNormals(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.04,side:THREE.DoubleSide}));
+  const foliage=fixedNormals(new THREE.MeshStandardMaterial({
+    map:createFoliageAtlas(),vertexColors:true,alphaTest:.42,side:THREE.DoubleSide,roughness:.9}));
+  foliage.transparent=false;leafGlow(foliage);
+  const wire=new THREE.MeshStandardMaterial({map:createWireTexture(),transparent:true,depthWrite:false,side:THREE.DoubleSide,roughness:.7});
+  const sign=new THREE.MeshStandardMaterial({map:createSignTexture(),roughness:.74});
+  const all=new Set();
+  for(const material of [props,foliage,wire,sign]){all.add(material);if(material.map)all.add(material.map);}
+  return {props,foliage,wire,sign,all,dispose(){for(const resource of all)resource.dispose();}};
+}
+let sharedResources=null;
+export const sharedDressingResources=()=>sharedResources??=createDressingResources();
+export function releaseSharedDressingResources(){sharedResources?.dispose();sharedResources=null;}
+
+export function buildEntranceDressing(plan,terrain,{high=true,resources=createDressingResources()}={}){
   const group=new THREE.Group();group.name='north-entrance-dressing';
   const solid=createMesher(),cards=buffers(),raw=buffers();
   const groundAt=(x,z)=>terrain.at(x,z);
@@ -276,36 +293,30 @@ export function buildEntranceDressing(plan,terrain,{high=true}={}){
 
   const solidGeometry=(()=>{
     const main=solid.build(),extra=toGeometry(raw)?.toNonIndexed();
-    if(!extra)return main;
-    extra.deleteAttribute('uv');
-    main.deleteAttribute('uv');
-    return mergeGeometries([main,extra]);
+    main?.deleteAttribute('uv');extra?.deleteAttribute('uv');
+    return main&&extra?mergeGeometries([main,extra]):main??extra;
   })();
-  const props=new THREE.Mesh(solidGeometry,fixedNormals(new THREE.MeshStandardMaterial({
-    vertexColors:true,roughness:.82,metalness:.04,side:THREE.DoubleSide})));
-  props.name='entrance-props';props.castShadow=true;props.receiveShadow=true;group.add(props);
+  if(solidGeometry){
+    const props=new THREE.Mesh(solidGeometry,resources.props);
+    props.name='entrance-props';props.castShadow=true;props.receiveShadow=true;group.add(props);
+  }
 
   const foliageGeometry=toGeometry(cards);
   if(foliageGeometry){
-    const material=fixedNormals(new THREE.MeshStandardMaterial({
-      map:createFoliageAtlas(),vertexColors:true,alphaTest:.42,side:THREE.DoubleSide,roughness:.9}));
-    material.transparent=false;leafGlow(material);
-    const foliage=new THREE.Mesh(foliageGeometry,material);
+    const foliage=new THREE.Mesh(foliageGeometry,resources.foliage);
     foliage.name='entrance-foliage';foliage.receiveShadow=true;group.add(foliage);
   }
   if(signMatrix){
     const plane=new THREE.PlaneGeometry(2.38,1.34).applyMatrix4(compose(signMatrix,[0,1.4,.035]));
-    const board=new THREE.Mesh(plane,new THREE.MeshStandardMaterial({map:createSignTexture(),roughness:.74}));
+    const board=new THREE.Mesh(plane,resources.sign);
     board.name='entrance-sign';board.receiveShadow=true;group.add(board);
   }
   const wireGeometry=toGeometry(wire);
   if(wireGeometry){
-    const texture=createWireTexture();
-    const mesh=new THREE.Mesh(wireGeometry,new THREE.MeshStandardMaterial({
-      map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide,roughness:.7}));
+    const mesh=new THREE.Mesh(wireGeometry,resources.wire);
     mesh.name='entrance-wire-mesh';group.add(mesh);
   }
   let triangles=0;
   group.traverse(mesh=>{if(mesh.isMesh)triangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3;});
-  return {group,triangles,drawCalls:group.children.length};
+  return {group,triangles,drawCalls:group.children.length,resources};
 }

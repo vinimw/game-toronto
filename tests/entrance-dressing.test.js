@@ -76,3 +76,80 @@ test('the geometry stays within a small triangle and draw-call budget',async()=>
     assert.equal(group.children.filter(mesh=>mesh.material.map).length,group.children.length-1,'only the props use vertex colours alone');
   }finally{globalThis.OffscreenCanvas=previous;}
 });
+
+// ---- Streamed dressing along every walkable path ----
+const {dressingCells,planParkDressing,walkableForDressing}=await import('../src/park-dressing-plan.js');
+const {zooBounds}=await import('../src/high-park-zoo.js');
+const {cherryHill}=await import('../src/cherry-hill-manifest.js');
+const {pondBounds}=await import('../src/grenadier-pond.js');
+const exclusions=[[-80,-170,50,-20],zooBounds,pondBounds,cherryHill.bounds];
+const cells=dressingCells(data,exclusions);
+const inBox=([x,z],[w,n,e,s])=>x>w&&x<e&&z>n&&z<s;
+const cellPlan=(cell,options={})=>planParkDressing(data,cell,{exclusions,...options});
+
+test('walkable paths are split into streamable cells that skip areas with their own art',()=>{
+  assert.ok(cells.length>40,'cells '+cells.length);
+  assert.equal(new Set(cells.map(cell=>cell.id)).size,cells.length);
+  for(const cell of cells){
+    const [w,n,e,s]=cell.bounds;
+    assert.equal(e-w,128);assert.equal(s-n,128);
+  }
+});
+
+test('every cell plan is deterministic',()=>{
+  const sample=cells.filter((_,i)=>i%11===0).slice(0,8);
+  for(const cell of sample)assert.deepEqual(cellPlan(cell),cellPlan(cell));
+});
+
+test('cell plans never touch a path, a building or an excluded area',()=>{
+  const sample=cells.filter((_,i)=>i%9===0).slice(0,10);
+  for(const cell of sample){
+    const plan=cellPlan(cell);
+    const paths=data.features.filter(feature=>feature.kind==='path'&&feature.points.some(point=>inBox(point,[cell.bounds[0]-20,cell.bounds[1]-20,cell.bounds[2]+20,cell.bounds[3]+20])));
+    const things=[...plan.furniture,...plan.bushes,...plan.rocks,...plan.tufts,...plan.flowers];
+    for(const item of things){
+      assert.ok(!exclusions.some(box=>inBox([item.x,item.z],box)),'item inside an excluded area');
+      for(const path of paths){
+        const half=realPathAppearance(path).width/2,radius=item.radius??.12;
+        for(let i=1;i<path.points.length;i++)
+          assert.ok(nearSegment([item.x,item.z],path.points[i-1],path.points[i])>half+radius-1e-6,`item touches path ${path.osmId}`);
+      }
+    }
+    assert.equal(new Set(plan.obstacles.map(obstacle=>obstacle.id)).size,plan.obstacles.length);
+    assert.ok(plan.obstacles.every(obstacle=>obstacle.sector===cell.id));
+  }
+});
+
+test('things that are already there, and the area around blossoms, stay clear',()=>{
+  const cell=cells.find(candidate=>cellPlan(candidate).bushes.length>3);
+  const base=cellPlan(cell);
+  const target=base.bushes[0];
+  const blocked=([x,z],radius)=>Math.hypot(x-target.x,z-target.z)<target.radius+radius+2;
+  const plan=cellPlan(cell,{blocked});
+  assert.ok(!plan.bushes.some(bush=>Math.hypot(bush.x-target.x,bush.z-target.z)<2));
+  const blossom=cellPlan(cell,{nearBlossom:()=>true});
+  assert.ok(blossom.bushes.every(bush=>bush.flowering));
+  assert.ok(blossom.flowers.some(flower=>flower.tint),'flowers lean pink near blossoms');
+});
+
+test('furniture sits mostly on paved paths, and a typical cell stays within budget',async()=>{
+  const canvas=class{constructor(width,height){this.width=width;this.height=height;}
+    getContext(){return new Proxy({},{get:(_,name)=>name==='createLinearGradient'?()=>({addColorStop(){}}):()=>{}});}};
+  const previous=globalThis.OffscreenCanvas;
+  globalThis.OffscreenCanvas=canvas;
+  try{
+    const {buildEntranceDressing,createDressingResources}=await import('../src/entrance-dressing.js');
+    const resources=createDressingResources();
+    let worst=0,lamps=0;
+    for(const cell of cells.filter((_,i)=>i%7===0)){
+      const plan=cellPlan(cell);
+      lamps+=plan.furniture.filter(item=>item.type==='lamp').length;
+      const {triangles,drawCalls}=buildEntranceDressing(plan,{at:()=>0},{resources});
+      worst=Math.max(worst,triangles);
+      assert.ok(drawCalls<=3,'draw calls '+drawCalls);
+    }
+    assert.ok(worst<30000,'worst cell '+worst);
+    assert.ok(lamps>0,'paved paths get lamps');
+    assert.ok(data.features.some(walkableForDressing));
+  }finally{globalThis.OffscreenCanvas=previous;}
+});

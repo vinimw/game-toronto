@@ -26,13 +26,13 @@ const furniture=[
 const fences=[{route:SIDE_A,from:20,to:44,side:-1,extra:2.3}];
 const footprint={bench:.55,lamp:.3,bin:.4,sign:1.7};
 
-function polyline(points){
+export function polyline(points){
   const cumulative=[0];
   for(let i=1;i<points.length;i++)
     cumulative.push(cumulative[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
   return {points,cumulative,length:cumulative.at(-1)};
 }
-function along(line,s){
+export function along(line,s){
   const distance=Math.max(0,Math.min(line.length,s));
   let i=1;
   while(i<line.points.length-1&&line.cumulative[i]<distance)i++;
@@ -40,9 +40,9 @@ function along(line,s){
   const t=(distance-line.cumulative[i-1])/span,dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz)||1;
   return {x:a[0]+dx*t,z:a[1]+dz*t,tx:dx/n,tz:dz/n};
 }
-const offset=(at,distance)=>[at.x-at.tz*distance,at.z+at.tx*distance];
+export const offset=(at,distance)=>[at.x-at.tz*distance,at.z+at.tx*distance];
 // Yaw of a prop whose local +z looks from `from` towards `to`.
-const facing=(from,to)=>Math.atan2(to[0]-from[0],to[1]-from[1]);
+export const facing=(from,to)=>Math.atan2(to[0]-from[0],to[1]-from[1]);
 
 // Pure plan for the arrival dressing. Deterministic for a given world.
 export function planEntranceDressing(world,trunks=[]){
@@ -142,16 +142,22 @@ export function planEntranceDressing(world,trunks=[]){
     }
   }
 
-  const solid=(item,shape)=>({id:item.id,sector:'north-entrance',kind:'prop',x:item.x,z:item.z,...shape});
-  plan.obstacles=[
+  plan.obstacles=dressingObstacles(plan,'north-entrance');
+  return plan;
+}
+
+// Physical stand-ins for the solid pieces of a plan: oriented boxes for
+// benches, the sign and fences, circles for everything else.
+export function dressingObstacles(plan,sector){
+  const solid=(item,shape)=>({id:item.id,sector,kind:'prop',x:item.x,z:item.z,...shape});
+  return [
     ...plan.furniture.map(item=>item.type==='bench'?solid(item,{halfX:.98,halfZ:.3,yaw:item.yaw,height:.9})
       :item.type==='sign'?solid(item,{halfX:1.5,halfZ:.22,yaw:item.yaw,height:2.8})
       :solid(item,item.type==='lamp'?{radius:.2,height:3.6}:{radius:.34,height:.85})),
     ...plan.fences.map(fence=>solid(fence,{halfX:fence.length/2,halfZ:.1,yaw:fence.yaw,height:1.1})),
-    ...plan.bushes.map(bush=>solid({...bush,id:'north-prop:bush:'+Math.round(bush.x*10)+':'+Math.round(bush.z*10)},{radius:bush.size*.5,height:bush.size})),
+    ...plan.bushes.map((bush,index)=>solid({...bush,id:sector+':bush:'+index},{radius:bush.size*.5,height:bush.size})),
     ...plan.rocks.filter(rock=>rock.scale>.85).map(rock=>solid(rock,{radius:rock.radius*rock.scale*.85,height:.6*rock.scale})),
   ];
-  return plan;
 }
 
 const cache=new WeakMap();
