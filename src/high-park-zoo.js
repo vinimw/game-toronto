@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {KIND,box,createMesher,lathe,rod} from './dressing-mesher.js';
+import {rock} from './dressing-props.js';
+import {bushCards,buffers,toGeometry} from './dressing-foliage.js';
+import {createDressingResources,groundShade} from './entrance-dressing.js';
+import {buildWaterEdge} from './water-edge.js';
+import {pondWater} from './grenadier-pond.js';
+import {animalReach,buildAnimal} from './zoo-animals.js';
 import {nearSegment,pointInPolygon,seeded} from './geo.js';
 import {corridorClearance} from './park-corridor-understory.js';
-import {drapeSurface} from './terrain-surface-drape.js';
+import {drapeSurfaceUniform} from './terrain-surface-drape.js';
 import {disposeScene} from './scene-resources.js';
 import zooGeometry from './high-park-zoo-osm.json' with {type:'json'};
 
@@ -189,274 +196,161 @@ export function zooSouthGate(world){
 
 // ---------------------------------------------------------------- modelling
 
-class Baker{
-  constructor(){this.parts=[];}
-  add(geometry,color,matrix){
-    const g=geometry.index?geometry.toNonIndexed():geometry.clone();
-    geometry.dispose();
-    g.deleteAttribute('uv');g.deleteAttribute('normal');
-    g.applyMatrix4(matrix);
-    const c=new THREE.Color(color),count=g.attributes.position.count,colors=new Float32Array(count*3);
-    for(let i=0;i<count;i++)colors.set([c.r,c.g,c.b],i*3);
-    g.setAttribute('color',new THREE.BufferAttribute(colors,3));
-    this.parts.push(g);
+const identity=new THREE.Matrix4();
+const yAxis=new THREE.Vector3(0,1,0);
+const placeAt=(x,y,z,yaw=0,scale=1)=>new THREE.Matrix4().compose(
+  new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(yAxis,yaw),new THREE.Vector3(scale,scale,scale));
+const woodTone=[0x6f5036,0x7a5a3e,0x654a32,0x73553a,0x806043,0x5f452f];
+const strawColor=0xcdb066,timber=0x7d5a3c,darkTimber=0x5e4430;
+const wood=ground=>({kind:KIND.wood,ground});
+
+function hayFeeder(m,B,c){
+  const g=c.ground;
+  for(const x of [-.55,.55])for(const z of [-.3,.3])box(m,B,[x,.55,z],[.09,1.1,.09],timber,wood(g));
+  box(m,B,[0,1.1,.3],[1.25,.07,.08],darkTimber,wood(g));box(m,B,[0,1.1,-.3],[1.25,.07,.08],darkTimber,wood(g));
+  box(m,B,[0,.28,.3],[1.2,.07,.07],darkTimber,wood(g));box(m,B,[0,.28,-.3],[1.2,.07,.07],darkTimber,wood(g));
+  for(let i=0;i<5;i++)for(const z of [-.31,.31])box(m,B,[-.48+i*.24,.7,z],[.05,.8,.04],timber,wood(g));
+  box(m,B,[0,.56,0],[1.0,.5,.5],strawColor,{kind:KIND.fur,ground:g},[0,.04,0]);
+  box(m,B,[0,.84,0],[.92,.12,.44],0xdcc27a,{kind:KIND.fur},[.05,-.05,0]);
+  // Round bale lying on its side, wrapped with two bands.
+  lathe(m,B,[1.25,.47,.4],[[0,-.36],[.4,-.36],[.46,-.3],[.47,0],[.46,.3],[.4,.36],[0,.36]],14,0xd4b96c,{kind:KIND.fur,ground:g},[Math.PI/2,0,0]);
+  for(const y of [-.14,.14])lathe(m,B,[1.25,.47,.4+y],[[.466,-.015],[.48,-.015],[.48,.015],[.466,.015]],14,0x3a342c,{kind:KIND.cloth},[Math.PI/2,0,0]);
+}
+function trough(m,B,c){
+  const g=c.ground;
+  box(m,B,[0,.3,0],[1.5,.07,.5],timber,wood(g));
+  for(const z of [-.25,.25])box(m,B,[0,.43,z],[1.5,.3,.05],0x846145,wood(g),[z*.5,0,0]);
+  for(const x of [-.74,.74])box(m,B,[x,.43,0],[.05,.3,.5],0x6d4e35,wood(g));
+  for(const x of [-.6,.6])for(const z of [-.2,.2])box(m,B,[x,.15,z],[.08,.3,.08],darkTimber,wood(g));
+  box(m,B,[0,.5,0],[1.4,.03,.42],0x4f7c8a,{kind:KIND.iron,ground:g});
+}
+function shelter(m,B,c){
+  const g=c.ground,roofY=1.95;
+  for(const x of [-1.2,1.2])for(const z of [-.9,.9]){
+    const h=z<0?2.15:1.65;box(m,B,[x,h/2,z],[.15,h,.15],woodTone[(x*3+z*5+9|0)%6],wood(g));
   }
-  object(root){
-    root.updateMatrixWorld(true);
-    root.traverse(mesh=>{if(mesh.isMesh)this.add(mesh.geometry,mesh.userData.color,mesh.matrixWorld);});
-  }
-  dispose(){for(const part of this.parts)part.dispose();this.parts=[];}
-  build(){
-    if(!this.parts.length)return null;
-    const geometry=mergeGeometries(this.parts);
-    for(const part of this.parts)part.dispose();
-    this.parts=[];
-    geometry.computeVertexNormals();
-    return geometry;
-  }
+  // Back wall of vertical boards and a half wall on each side.
+  for(let i=0;i<12;i++)box(m,B,[-1.1+i*.2,.6,-.95],[.19,1.2,.04],woodTone[i%6],wood(g));
+  for(const x of [-1.2,1.2])for(let i=0;i<4;i++)box(m,B,[x,.3+i*.26,0],[.04,.24,1.7],woodTone[(i+2)%6],wood(g));
+  // Sloped corrugated roof with ribs, an overhang and a fascia board.
+  const slope=Math.atan2(2.15-1.65,1.8);
+  box(m,B,[0,roofY,0],[2.9,.06,2.35],0x5f6b58,{kind:KIND.iron,ground:g},[-slope,0,0]);
+  for(let i=0;i<13;i++)box(m,B,[-1.38+i*.23,roofY+.045,0],[.045,.05,2.35],0x4c5748,{kind:KIND.iron},[-slope,0,0]);
+  box(m,B,[0,1.64,.99],[2.9,.14,.05],darkTimber,wood(g));
+  for(const x of [-1.2,0,1.2])box(m,B,[x,1.9,0],[.1,.09,1.9],darkTimber,wood(g),[-slope,0,0]);
+  box(m,B,[0,.06,-.1],[2.2,.12,1.6],0xb59a56,{kind:KIND.fur,ground:g});
 }
-
-function part(parent,geometry,color,[x,y,z],rotation=[0,0,0],scale=null){
-  const mesh=new THREE.Mesh(geometry);
-  mesh.userData.color=color;mesh.position.set(x,y,z);mesh.rotation.set(...rotation);
-  if(scale)mesh.scale.set(...scale);
-  parent.add(mesh);return mesh;
+function tree(m,B,c){
+  const g=c.ground;
+  lathe(m,B,[0,0,0],[[0,-.1],[.5,-.05],[.36,.35],[.26,1.1],[.2,2.3],[.16,3.1],[.1,3.5],[0,3.5]],8,0x5b4332,
+    {kind:KIND.wood,ground:g,paint:(p,n,[r,gr,b])=>{const k=.82+.3*Math.sin(Math.atan2(p.z,p.x)*7+p.y*1.4);return [r*k,gr*k,b*k];}});
+  for(const [yaw,lift] of [[0,.2],[2.1,.35],[4.2,.1]])
+    rod(m,B,[[0,2.4+lift,0],[Math.cos(yaw)*.7,3.1+lift,Math.sin(yaw)*.7],[Math.cos(yaw)*1.3,3.6+lift,Math.sin(yaw)*1.3]],.07,0x5b4332,wood(g),{sides:5,segments:4});
 }
-const box=(sx,sy,sz)=>new THREE.BoxGeometry(sx,sy,sz);
-const ball=(r)=>new THREE.IcosahedronGeometry(r,0);
-const rod=(r,h,top=r)=>new THREE.CylinderGeometry(top,r,h,5);
-function legs(root,color,{x,z,height,width=.11,hoof=null}){
-  for(const lx of [-x,x])for(const lz of [-z,z]){
-    part(root,box(width,height,width),color,[lx,height/2,lz]);
-    if(hoof)part(root,box(width*1.15,.08,width*1.15),hoof,[lx,.04,lz]);
+function boulders(m,x,y,z,random,radius){
+  for(let i=0;i<4;i++){
+    const a=i*1.3+random()*.6,r=radius*(i?.35+random()*.55:0);
+    const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;
+    rock(m,px,y,pz,{x:px,z:pz,scale:(i?.38+random()*.5:1.05)*(radius/2.4+.4),yaw:random()*6.28});
   }
 }
-// Horn or antler arc: a partial torus around the local Z axis.
-function arc(parent,color,radius,tube,angle,position,rotation){
-  return part(parent,new THREE.TorusGeometry(radius,tube,3,6,angle),color,position,rotation);
-}
 
-const coats={
-  llama:[0xf1e6d0,0x8b5a36,0xd8c3a0,0x3b2e26,0xb98a5c],
-  capybara:[0x8a6040,0x7d5838,0x94694a,0x86603f],
-};
-
-// All animals face +X. "graze" lowers the head to the ground.
-const species={
-  bison(root,{graze}){
-    const body=0x4b3422,cape=0x35251a,dark=0x241a14;
-    legs(root,dark,{x:.7,z:.3,height:.72,width:.2});
-    part(root,box(1.6,1.05,.95),body,[-.2,1.18,0]);
-    part(root,box(1.05,1.4,1.15),cape,[.55,1.3,0]);
-    part(root,box(.75,.5,.9),cape,[.45,2.05,0]);
-    const head=new THREE.Group();head.position.set(1.1,1.25,0);head.rotation.z=graze?-.65:-.2;root.add(head);
-    part(head,box(.6,.62,.62),cape,[.25,-.15,0]);
-    part(head,box(.32,.38,.42),dark,[.62,-.3,0]);
-    part(head,box(.25,.4,.3),cape,[.38,-.6,0]);
-    for(const s of [-1,1])part(head,new THREE.ConeGeometry(.06,.28,4),0xd9cdb5,[.25,.2,s*.36],[s*.9,0,0]);
-    part(root,box(.08,.55,.08),dark,[-1.02,1.2,0],[0,0,.35]);
-  },
-  reindeer(root,{graze}){
-    const body=0x8a7864,pale=0xe2d8c6,dark=0x4e4035,antler=0xbca784;
-    legs(root,dark,{x:.5,z:.18,height:.82,width:.1});
-    part(root,box(1.35,.62,.52),body,[0,1.12,0]);
-    part(root,box(.35,.3,.48),pale,[-.62,1.1,0]);
-    const head=new THREE.Group();head.position.set(.6,1.32,0);head.rotation.z=graze?-1.35:0;root.add(head);
-    part(head,box(.26,.62,.3),pale,[.12,.25,0],[0,0,-.45]);
-    part(head,box(.42,.22,.22),body,[.45,.55,0]);
-    for(const s of [-1,1]){
-      const beam=part(head,rod(.03,.65,.02),antler,[.28,.92,s*.2],[s*.35,0,.35]);
-      part(beam,rod(.022,.3,.015),antler,[.05,.15,0],[0,0,-.9]);
-      part(beam,rod(.022,.26,.015),antler,[-.05,.05,0],[0,0,.8]);
-      part(head,rod(.02,.22,.012),antler,[.5,.72,s*.1],[0,0,-.7]);
-    }
-  },
-  llama(root,{graze,variant}){
-    const coat=coats.llama[variant%coats.llama.length],dark=0x2d2621;
-    legs(root,coat,{x:.38,z:.16,height:.86,width:.12,hoof:dark});
-    part(root,box(1.05,.5,.46),coat,[0,1.1,0]);
-    part(root,box(.22,.32,.2),coat,[-.58,1.18,0],[0,0,.6]);
-    const neck=new THREE.Group();neck.position.set(.42,1.2,0);neck.rotation.z=graze?-1.7:.05;root.add(neck);
-    part(neck,box(.24,.85,.24),coat,[0,.42,0]);
-    part(neck,box(.4,.24,.22),coat,[.12,.88,0]);
-    part(neck,box(.12,.13,.14),dark,[.34,.85,0]);
-    for(const s of [-1,1])part(neck,box(.05,.2,.05),coat,[-.02,1.08,s*.08],[s*.15,0,-.15]);
-  },
-  yak(root,{graze}){
-    const coat=0x2f2722,skirt=0x231d19,pale=0xd8cdb8;
-    legs(root,skirt,{x:.6,z:.28,height:.55,width:.19});
-    part(root,box(1.6,.9,.85),coat,[0,1.0,0]);
-    part(root,box(1.7,.42,1.0),skirt,[0,.58,0]);
-    part(root,box(.6,.4,.7),coat,[.35,1.58,0]);
-    const head=new THREE.Group();head.position.set(.95,1.05,0);head.rotation.z=graze?-.75:-.15;root.add(head);
-    part(head,box(.55,.48,.5),coat,[.2,0,0]);
-    part(head,box(.24,.28,.34),skirt,[.52,-.1,0]);
-    for(const s of [-1,1])arc(head,pale,.2,.035,Math.PI*.8,[.18,.2,s*.3],[s*Math.PI/2,0,0]);
-    part(root,box(.08,.6,.12),skirt,[-.86,.9,0],[0,0,.3]);
-  },
-  mouflon(root,{graze}){
-    const coat=0x7a4a2b,saddle=0xe6dccb,dark=0x3b2a20,horn=0xa08868;
-    legs(root,coat,{x:.3,z:.12,height:.46,width:.07,hoof:saddle});
-    part(root,box(.82,.42,.36),coat,[0,.66,0]);
-    part(root,box(.3,.2,.37),saddle,[-.02,.74,0]);
-    part(root,box(.7,.12,.3),saddle,[0,.44,0]);
-    const head=new THREE.Group();head.position.set(.42,.78,0);head.rotation.z=graze?-1.1:.15;root.add(head);
-    part(head,box(.3,.22,.2),dark,[.14,.06,0]);
-    for(const s of [-1,1])arc(head,horn,.11,.04,Math.PI*1.4,[.02,.12,s*.13],[0,s*.35,0]);
-  },
-  barbary(root,{graze}){
-    const coat=0xb08a5c,fringe=0xd2b98e,horn=0x8e7656;
-    legs(root,coat,{x:.33,z:.13,height:.52,width:.08});
-    part(root,box(.9,.46,.4),coat,[0,.74,0]);
-    part(root,box(.22,.42,.3),fringe,[.33,.45,0]);
-    const head=new THREE.Group();head.position.set(.45,.88,0);head.rotation.z=graze?-1.1:.2;root.add(head);
-    part(head,box(.32,.22,.2),coat,[.14,.05,0]);
-    part(head,box(.12,.24,.12),fringe,[.1,-.14,0]);
-    for(const s of [-1,1])arc(head,horn,.16,.04,Math.PI*.95,[-.06,.1,s*.12],[0,s*.75,0]);
-  },
-  emu(root,{graze}){
-    const body=0x5a4e42,tail=0x4a4037,skin=0x8796a3,leg=0x6d6256;
-    for(const s of [-1,1]){
-      part(root,rod(.05,.55,.04),leg,[-.02,.62,s*.12],[0,0,-.12]);
-      part(root,rod(.035,.42,.03),leg,[.02,.21,s*.12],[0,0,.15]);
-      part(root,box(.2,.04,.1),leg,[.08,.02,s*.12]);
-    }
-    part(root,ball(.42),body,[-.05,1.08,0],[0,0,-.15],[1.15,.78,.78]);
-    part(root,ball(.3),tail,[-.42,.92,0],[0,0,.4],[1,.7,.8]);
-    const neck=new THREE.Group();neck.position.set(.3,1.2,0);neck.rotation.z=graze?-2.1:-.12;root.add(neck);
-    part(neck,rod(.075,.62,.045),skin,[0,.31,0]);
-    part(neck,box(.17,.13,.11),body,[.05,.66,0]);
-    part(neck,box(.11,.045,.06),0x3a332d,[.17,.64,0]);
-  },
-  capybara(root,{variant}){
-    const coat=coats.capybara[variant%coats.capybara.length],dark=0x3e2b1f;
-    legs(root,dark,{x:.28,z:.15,height:.22,width:.09});
-    part(root,ball(.34),coat,[0,.45,0],[0,0,0],[1.45,.95,.95]);
-    part(root,box(.36,.3,.28),coat,[.48,.52,0]);
-    part(root,box(.12,.16,.2),dark,[.67,.48,0]);
-    for(const s of [-1,1])part(root,box(.05,.07,.06),dark,[.38,.7,s*.09]);
-  },
-  peafowl(root,{variant}){
-    const male=variant===0,blue=0x1d4f91,green=0x2f6c45,brown=0x6e5a46,leg=0x8a7a6a;
-    for(const s of [-1,1])part(root,rod(.02,.38,.018),leg,[0,.19,s*.07]);
-    part(root,ball(.18),male?blue:brown,[0,.5,0],[0,0,0],[1.3,1,.85]);
-    part(root,rod(.04,.3,.03),male?blue:brown,[.16,.72,0],[0,0,-.25]);
-    part(root,box(.1,.08,.07),male?blue:brown,[.22,.88,0]);
-    part(root,box(.02,.1,.02),male?blue:brown,[.2,.97,0]);
-    if(male){
-      // Display fan: a ring of thin feathers behind the bird.
-      for(let i=0;i<9;i++){
-        const a=-1.2+i*.3,feather=part(root,box(.04,.95,.12),green,[-.25,.55,0],[a,0,.25]);
-        feather.geometry.translate(0,.47,0);
-        part(feather,box(.05,.1,.1),0x2560b8,[0,.88,0]);
-      }
-    }else part(root,box(.4,.06,.18),brown,[-.25,.48,0],[0,0,.1]);
-  },
-};
-
-function animal(kind,options){
-  const root=new THREE.Group();
-  species[kind](root,options);
-  return root;
-}
-
-function propObject(kind,random){
-  const root=new THREE.Group(),timber=0x7d5a3c,dark=0x5e4430;
-  if(kind==='boulders'){
-    part(root,ball(1.9),0x7c6f55,[0,-.55,0],[0,0,0],[1,.45,.85]);
-    for(let i=0;i<6;i++){
-      const a=i*1.1+random(),r=.4+random()*1.2,s=.45+random()*.5;
-      part(root,new THREE.DodecahedronGeometry(s,0),[0x8f8b82,0x7c786f,0x9d978a][i%3],
-        [Math.cos(a)*r,.12+random()*.35,Math.sin(a)*r],[random()*3,random()*3,0]);
-    }
-  }else if(kind==='hay'){
-    part(root,box(1.2,.9,.7),dark,[0,.55,0]);
-    part(root,box(1.25,.12,.75),timber,[0,1.05,0]);
-    part(root,box(1.05,.55,.55),0xc8ad5d,[0,.62,0]);
-    for(const x of [-.55,.55])for(const z of [-.32,.32])part(root,box(.09,1.1,.09),timber,[x,.55,z]);
-    part(root,new THREE.CylinderGeometry(.42,.42,.75,7),0xd4bb6a,[1.2,.42,.4],[Math.PI/2,0,0]);
-  }else if(kind==='tree'){
-    part(root,rod(.22,3.2,.16),0x5b4332,[0,1.6,0]);
-    const leaf=[0x5d7a3a,0x6b8642,0x52703a];
-    for(let i=0;i<4;i++){
-      const a=i*1.7+random(),r=i?.9:0;
-      part(root,new THREE.IcosahedronGeometry(1.3+random()*.5,0),leaf[i%3],[Math.cos(a)*r,3.6+(i?-.3+random()*.6:.6),Math.sin(a)*r]);
-    }
-  }else if(kind==='trough'){
-    part(root,box(1.5,.38,.55),0x6f7478,[0,.3,0]);
-    part(root,box(1.38,.04,.43),0x587c8a,[0,.47,0]);
-  }else if(kind==='shelter'){
-    for(const x of [-1.2,1.2])for(const z of [-.9,.9])part(root,box(.14,z<0?2.1:1.6,.14),timber,[x,z<0?1.05:.8,z]);
-    part(root,box(2.7,.1,2.2),0x51604a,[0,1.92,0],[-.24,0,0]);
-    part(root,box(2.5,1.0,.08),timber,[0,.6,-.95]);
-  }
-  return root;
-}
-
-function draped(points,offset,terrain,colorAt){
+function draped(points,offset,terrain,colorAt,scale=3){
   const contour=points.slice(0,-1).map(([x,z])=>new THREE.Vector2(x,z));
   const faces=THREE.ShapeUtils.triangulateShape(contour,[]);
   const vertices=[];
   for(const [a,b,c] of faces){
     // Keep every triangle facing up so the front-side material is lit.
     const A=contour[a],B=contour[b],C=contour[c];
-    const up=(B.y-A.y)*(C.x-A.x)-(B.x-A.x)*(C.y-A.y)>0;
-    for(const k of up?[a,b,c]:[a,c,b])vertices.push(contour[k].x,offset,contour[k].y);
+    const upward=(B.y-A.y)*(C.x-A.x)-(B.x-A.x)*(C.y-A.y)>0;
+    for(const k of upward?[a,b,c]:[a,c,b])vertices.push(contour[k].x,offset,contour[k].y);
   }
-  const {positions}=drapeSurface(vertices,terrain,.05);
+  const {positions}=drapeSurfaceUniform(vertices,terrain,.12,3);
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  const colors=new Float32Array(positions.length);
-  for(let i=0;i<positions.length;i+=3)colorAt(positions[i],positions[i+2]).toArray(colors,i);
+  const colors=new Float32Array(positions.length),uvs=new Float32Array(positions.length/3*2);
+  for(let i=0;i<positions.length;i+=3){
+    colorAt(positions[i],positions[i+2]).toArray(colors,i);
+    uvs[i/3*2]=positions[i]/scale;uvs[i/3*2+1]=positions[i+2]/scale;
+  }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
   geometry.computeVertexNormals();
   return geometry;
 }
 
-function wireTexture(){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
-  const ctx=canvas.getContext('2d');
-  ctx.strokeStyle='rgba(104,106,98,1)';ctx.lineWidth=3;
-  for(const v of [2,18,34,50]){ctx.beginPath();ctx.moveTo(0,v);ctx.lineTo(64,v);ctx.stroke();}
-  for(const v of [2,34]){ctx.beginPath();ctx.moveTo(v,0);ctx.lineTo(v,64);ctx.stroke();}
+// Neutral earth-and-grass tile; the vertex colour of each paddock tints it.
+function groundTexture(){
+  const size=256,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d'),random=seeded(77);
+  ctx.fillStyle='#bdbdb4';ctx.fillRect(0,0,size,size);
+  for(let i=0;i<2600;i++){
+    const x=random()*size,y=random()*size,v=random();
+    ctx.fillStyle='rgba('+(v<.5?'255,255,240':'70,64,50')+','+(.05+random()*.12)+')';
+    ctx.fillRect(x,y,1+random()*2.5,1+random()*2.5);
+    // Wrap so the tile has no seams.
+    if(x>size-4)ctx.fillRect(x-size,y,2,2);if(y>size-4)ctx.fillRect(x,y-size,2,2);
+  }
+  ctx.lineWidth=1.1;
+  for(let i=0;i<900;i++){
+    const x=random()*size,y=random()*size,l=3+random()*6,a=(random()-.5)*1.2-Math.PI/2;
+    ctx.strokeStyle=random()<.6?'rgba(255,255,225,.16)':'rgba(40,52,28,.16)';
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);ctx.stroke();
+  }
   const map=new THREE.CanvasTexture(canvas);
-  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;map.name='zoo-ground';
   return map;
 }
 
+// One crisp, framed board per species, drawn at 1024 x 256 and mip-mapped.
+const SIGN_W=1024,SIGN_H=256;
 function signAtlas(names){
-  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128*names.length;
+  const canvas=document.createElement('canvas');canvas.width=SIGN_W;canvas.height=SIGN_H*names.length;
   const ctx=canvas.getContext('2d');
+  const paw=(x,y,r)=>{
+    ctx.beginPath();ctx.ellipse(x,y+r*.25,r*.62,r*.5,0,0,Math.PI*2);ctx.fill();
+    for(const [dx,dy] of [[-.75,-.45],[-.28,-.9],[.28,-.9],[.75,-.45]]){ctx.beginPath();ctx.ellipse(x+dx*r,y+dy*r*.8,r*.2,r*.28,dx*.4,0,Math.PI*2);ctx.fill();}
+  };
   names.forEach((key,i)=>{
-    const y=i*128,{name,latin}=zooSpecies[key]??zooGateSign;
-    ctx.fillStyle='#204b46';ctx.fillRect(0,y,512,128);
-    ctx.fillStyle='#e9a23b';ctx.fillRect(0,y,512,10);
-    ctx.fillStyle='#efe1bf';ctx.textAlign='center';
-    ctx.font='bold 46px sans-serif';ctx.fillText(name,256,y+70);
-    ctx.font='italic 24px sans-serif';ctx.fillText(latin,256,y+106);
+    const y=i*SIGN_H,{name,latin}=zooSpecies[key]??zooGateSign;
+    ctx.fillStyle='#1d4540';ctx.fillRect(0,y,SIGN_W,SIGN_H);
+    const sheen=ctx.createLinearGradient(0,y,0,y+SIGN_H);
+    sheen.addColorStop(0,'rgba(255,255,230,.10)');sheen.addColorStop(1,'rgba(0,0,0,.18)');
+    ctx.fillStyle=sheen;ctx.fillRect(0,y,SIGN_W,SIGN_H);
+    ctx.fillStyle='#e9a23b';ctx.fillRect(0,y,SIGN_W,14);
+    ctx.strokeStyle='#e8dcb9';ctx.lineWidth=5;ctx.strokeRect(18,y+28,SIGN_W-36,SIGN_H-46);
+    ctx.fillStyle='rgba(233,162,59,.9)';paw(96,y+142,34);paw(SIGN_W-96,y+142,34);
+    ctx.fillStyle='#f1e6c6';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.font='bold 92px "Playfair Display","Georgia",serif';ctx.fillText(name,SIGN_W/2,y+138,740);
+    ctx.fillStyle='#d9ceac';ctx.font='italic 40px "Georgia",serif';ctx.fillText(latin,SIGN_W/2,y+204,760);
   });
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;map.name='zoo-signs';
   return map;
 }
 
 // Built across several frames when the streamer provides `frame`, so the
 // paddocks never cost one long main-thread task on phones.
 export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
+  const resources=createDressingResources();
+  // The shared sign material is not used here; the zoo draws its own boards.
+  resources.sign.map.dispose();resources.sign.dispose();resources.all.delete(resources.sign.map);resources.all.delete(resources.sign);
+  const root=new THREE.Group();
+  root.name='high-park:zoo-exhibits';
   const pause=async()=>{
     if(!frame)return;
     await frame();
     // Release partial work if the player leaves before the Zoo finishes loading.
-    if(signal?.aborted){disposeScene(root);solid.dispose();signal.throwIfAborted();}
+    if(signal?.aborted){disposeScene(root);resources.dispose();signal.throwIfAborted();}
   };
-  const root=new THREE.Group();
-  root.name='high-park:zoo-exhibits';
   root.userData={system:'zoo-exhibits',sources:zooSources,
     approximation:'OSM pen and fence geometry; species per 2016 master plan; animals, props and signs illustrative'};
-  const terrain=world.terrain,clear=corridorClearance(world,zooBounds),solid=new Baker();
-  const place=(object,[x,z],yaw=0,lift=0,scale=1)=>{
-    object.position.set(x,terrain.at(x,z)+lift,z);object.rotation.y=yaw;object.scale.setScalar(scale);
-    solid.object(object);
-  };
+  const terrain=world.terrain,clear=corridorClearance(world,zooBounds),cards=buffers(),spots=[];
+  // One merged mesh per paddock and per fence run, so the camera can cull what is out of view.
+  const meshers=new Map();
+  const mesherFor=key=>{if(!meshers.has(key))meshers.set(key,createMesher());return meshers.get(key);};
+  const noCore={add(){}};
+  const groundMaterial=new THREE.MeshStandardMaterial({map:groundTexture(),vertexColors:true,roughness:1,
+    polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
 
   // Paddock ground: worn turf and earth draped on the terrain.
   const grounds=[];
@@ -464,21 +358,20 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
     // Trampled earth blends into worn turf; the pattern is illustrative.
     const dirt=new THREE.Color(pen.ground),turf=new THREE.Color(0x7c8a4e),random=seeded(pen.osmId);
     const phase=[random()*9,random()*9,random()*9];
-    grounds.push(draped(pen.points,.04,terrain,(x,z)=>{
+    grounds.push(draped(pen.points,.1,terrain,(x,z)=>{
       const n=.5+.25*Math.sin(x*.23+phase[0])*Math.sin(z*.19+phase[1])+.25*Math.sin((x+z)*.11+phase[2]);
       return turf.clone().lerp(dirt,THREE.MathUtils.smoothstep(n,.3,.75));
     }));
   }
-  const groundMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,
-    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const ground=new THREE.Mesh(mergeGeometries(grounds),groundMaterial);
   grounds.forEach(g=>g.dispose());
   ground.name='zoo:paddock-ground';ground.receiveShadow=true;root.add(ground);
 
   await pause();
-  // Fences: timber posts and rails with page-wire panels between them.
-  const panels=[],timber=0x6f5036,post=box(.14,1,.14);
+  // Fences: tapered timber posts with caps, two rails and a fine wire panel.
+  const panels=buffers();
   for(const run of zooFenceRuns()){
+    const solid=mesherFor(zooPens.some(pen=>pen.osmId===run.osmId)?'pen:'+run.osmId:'fence');
     for(let i=1;i<run.points.length;i++){
       const a=run.points[i-1],b=run.points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       const steps=Math.max(1,Math.ceil(length/2.8));
@@ -486,66 +379,86 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
       for(let s=0;s<=steps;s++){
         const t=s/steps,p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
         if(!clear(p,.08)){previous=null;continue;}
-        const h=terrain.at(...p);
+        const h=terrain.at(...p),tone=woodTone[Math.abs(Math.round(p[0]*7+p[1]*3))%6];
         if(s>0||i===1){
-          const mesh=new THREE.Mesh(post.clone());mesh.userData.color=timber;
-          mesh.position.set(p[0],h+.95,p[1]);mesh.scale.y=2.05;solid.object(mesh);
+          box(solid,identity,[p[0],h+1.0,p[1]],[.15,2.2,.15],tone,wood(h-.1));
         }
         if(previous){
-          const [px,pz,ph]=previous,dx=p[0]-px,dz=p[1]-pz,d=Math.hypot(dx,dz),yaw=Math.atan2(-dz,dx);
-          for(const [level,size] of [[1.82,.1]]){
-            const rail=new THREE.Mesh(box(d,size,.07));rail.userData.color=timber;
-            rail.position.set((px+p[0])/2,(ph+h)/2+level,(pz+p[1])/2);rail.rotation.y=yaw;
-            rail.rotation.z=Math.atan2(h-ph,d);solid.object(rail);
+          const [px,pz,ph]=previous,dx=p[0]-px,dz=p[1]-pz,d=Math.hypot(dx,dz),yaw=Math.atan2(-dz,dx),slope=Math.atan2(h-ph,d);
+          for(const [level,height,depth] of [[1.82,.11,.08],[.95,.07,.06]])
+            box(solid,identity,[(px+p[0])/2,(ph+h)/2+level,(pz+p[1])/2],[d,height,depth],tone,wood(null),[0,yaw,slope]);
+          const first=panels.positions.length/3;
+          for(const [x,z,y,u,v] of [[px,pz,ph+.12,0,0],[p[0],p[1],h+.12,d/.2,0],[p[0],p[1],h+1.8,d/.2,8.4],[px,pz,ph+1.8,0,8.4]]){
+            panels.positions.push(x,y,z);panels.normals.push(0,1,0);panels.colors.push(1,1,1);panels.uvs.push(u,v);
           }
-          panels.push(px,ph+.15,pz,0,0, p[0],h+.15,p[1],d/1.25,0, p[0],h+1.8,p[1],d/1.25,1,
-            px,ph+.15,pz,0,0, p[0],h+1.8,p[1],d/1.25,1, px,ph+1.8,pz,0,1);
+          panels.indices.push(first,first+1,first+2,first,first+2,first+3);
         }
         previous=[p[0],p[1],h];
       }
     }
   }
-  post.dispose();
-  if(panels.length){
-    const data=new Float32Array(panels),count=data.length/5,positions=new Float32Array(count*3),uvs=new Float32Array(count*2);
-    for(let i=0;i<count;i++){positions.set(data.subarray(i*5,i*5+3),i*3);uvs.set(data.subarray(i*5+3,i*5+5),i*2);}
-    const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
-    geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
-    geometry.computeVertexNormals();
-    const wire=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:wireTexture(),alphaTest:.5,
-      side:THREE.DoubleSide,roughness:.7,metalness:.2}));
+  const wireGeometry=toGeometry(panels);
+  if(wireGeometry){
+    const wire=new THREE.Mesh(wireGeometry,resources.wire);
     wire.name='zoo:page-wire';root.add(wire);
   }
 
   await pause();
   // Exhibits: props first so animals avoid them, then the animals.
-  const ponds=[];
+  const ponds=[],pondWaters=[];
   for(const pen of zooPens){
-    const random=seeded(pen.osmId+7),{props,trees,animals}=zooPlacements(world,pen);
-    for(const tree of trees)place(propObject('tree',random),tree.position,tree.yaw,0,tree.scale);
+    const random=seeded(pen.osmId+7),{props,trees,animals}=zooPlacements(world,pen),solid=mesherFor('pen:'+pen.osmId);
+    trees.forEach(({position:[x,z],scale,yaw},index)=>{
+      const y=terrain.at(x,z),B=placeAt(x,y,z,yaw,scale),c={ground:y};
+      tree(solid,B,c);
+      // Crown: a few leaf-card clumps around and above the trunk.
+      const crown=[[0,0,1],[.95,.4,.84],[-.9,.7,.82],[.1,-1,.78]];
+      crown.forEach(([dx,dz,size],k)=>{
+        const height=3.65+(k?-.25+random()*.55:.5);
+        bushCards(cards,noCore,{x:x+dx*scale,z:z+dz*scale,size:size*1.55*scale,variant:index*5+k,yaw:random()*6.28},
+          y+height*scale-.47*size*1.55*scale,false);
+      });
+      spots.push([x,z,1.5*scale,1]);
+    });
     for(const prop of props){
+      const [x,z]=prop.position,y=terrain.at(x,z),B=placeAt(x,y,z,prop.yaw),c={ground:y};
       if(prop.kind==='pond'){
-        const [x,z]=prop.position,ring=[];
-        for(let k=0;k<=12;k++){const a=k/12*Math.PI*2,r=prop.radius*(k===12?1:.78+random()*.22);ring.push([x+Math.cos(a)*r*1.25,z+Math.sin(a)*r]);}
-        ring[12]=ring[0];
-        ponds.push(draped(ring,.08,terrain,()=>new THREE.Color(0x4f7480)));
-        for(let k=0;k<12;k+=2){
-          const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.22+random()*.12,0));stone.userData.color=0x8a857a;
-          stone.position.set(ring[k][0],terrain.at(...ring[k])+.05,ring[k][1]);solid.object(stone);
+        const ring=[],count=16,noise=seeded(Math.round(x*13+z*7));
+        for(let k=0;k<=count;k++){
+          const a=k/count*Math.PI*2,r=prop.radius*(k===count?1:.8+noise()*.2);
+          ring.push([x+Math.cos(a)*r*1.25,z+Math.sin(a)*r]);
         }
-      }else place(propObject(prop.kind,random),prop.position,prop.yaw);
+        ring[count]=ring[0];
+        const level=y+.14;
+        ponds.push(draped(ring,.14,terrain,()=>new THREE.Color(0x4f7480)));
+        root.add(buildWaterEdge({points:ring,level,terrain,osmId:pen.osmId*100+ponds.length,plants:true}));
+        for(let k=0;k<count;k+=5){
+          const px=ring[k][0],pz=ring[k][1];
+          rock(solid,px,terrain.at(px,pz)-.04,pz,{x:px,z:pz,scale:.22+noise()*.16,yaw:noise()*6});
+        }
+      }else if(prop.kind==='hay'){hayFeeder(solid,B,c);spots.push([x,z,1.5,1]);}
+      else if(prop.kind==='trough'){trough(solid,B,c);spots.push([x,z,1.1,1]);}
+      else if(prop.kind==='shelter'){shelter(solid,B,c);spots.push([x,z,2.1,1]);}
+      else if(prop.kind==='boulders'){boulders(solid,x,y-.05,z,random,prop.radius);spots.push([x,z,2.2,1]);}
     }
-    for(const item of animals)place(animal(item.species,item),item.position,item.yaw,0,item.scale);
+    for(const item of animals){
+      const [x,z]=item.position,y=terrain.at(x,z);
+      buildAnimal(solid,item.species,placeAt(x,y,z,item.yaw,item.scale),item);
+      spots.push([x,z,(animalReach[item.species]??.8)*item.scale,1]);
+    }
     await pause();
   }
   if(ponds.length){
-    const water=new THREE.Mesh(mergeGeometries(ponds),new THREE.MeshStandardMaterial({vertexColors:true,
-      roughness:.15,metalness:.1,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
-    ponds.forEach(g=>g.dispose());water.name='zoo:ponds';root.add(water);
+    const material=pondWater({color:new THREE.Color(0x4f7480),side:THREE.FrontSide});
+    material.setQuality('high');
+    const water=new THREE.Mesh(mergeGeometries(ponds),material.material);
+    ponds.forEach(g=>g.dispose());water.name='zoo:ponds';water.renderOrder=1;
+    water.onBeforeRender=()=>material.update(performance.now()/1000);
+    root.add(water);
   }
 
   // A few free-roaming peafowl along the walkway, as at the real zoo.
+  const solid=mesherFor('walkway');
   const random=seeded(4242),road=world.features.find(f=>f.osmId===DEER_PEN_ROAD);
   for(const [index,t] of [.18,.46,.71].entries()){
     const i=Math.floor(t*(road.points.length-1)),a=road.points[i],b=road.points[i+1];
@@ -553,7 +466,8 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
     for(const side of [-1,1]){
       const p=[a[0]+dx*.5-dz/l*side*4.6,a[1]+dz*.5+dx/l*side*4.6];
       if(!clear(p,.4)||zooPens.some(pen=>pointInPolygon(p,pen.points)))continue;
-      place(animal('peafowl',{variant:index===1?0:1}),p,random()*Math.PI*2);break;
+      buildAnimal(solid,'peafowl',placeAt(p[0],terrain.at(...p),p[1],random()*Math.PI*2),{variant:index===1?0:1});
+      spots.push([p[0],p[1],.6,1]);break;
     }
   }
 
@@ -564,20 +478,28 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
   const gate=zooSouthGate(world);
   if(gate)signs.push({key:'gate',position:gate.position,facing:gate.facing,scale:1.7});
   const names=[...new Set(signs.map(s=>s.key))],quads=[];
+  const rowHeight=1/names.length,inset=2/(SIGN_H*names.length);
   for(const sign of signs){
-    const [x,z]=sign.position,y=terrain.at(x,z),yaw=sign.facing,k=sign.scale;
-    const stand=new THREE.Group();
-    for(const s of [-.62,.62])part(stand,box(.1,1.35,.1),0x4b3a2c,[s,.67,0]);
-    part(stand,box(1.4,.42,.05),0x1b3d39,[0,1.18,-.03]);
-    if(sign.key==='gate')for(const s of [-1.05,1.05]){
-      // Banner poles flanking the gateway, in the Friends of High Park Zoo palette.
-      part(stand,rod(.04,2.3,.03),0x3d3a36,[s,1.15,.1]);
-      part(stand,box(.34,.8,.03),s<0?0x2e7d4f:0xe08a3c,[s+(s<0?.19:-.19),1.75,.1]);
+    const [x,z]=sign.position,y=terrain.at(x,z),yaw=sign.facing,k=sign.scale,B=placeAt(x,y,z,yaw,k),c={ground:y};
+    for(const s of [-.8,.8]){
+      box(solid,B,[s,.72,0],[.11,1.44,.11],0x4b3a2c,wood(y));
+      box(solid,B,[s,1.46,0],[.16,.04,.16],0x6a5038,wood(y));
     }
-    place(stand,[x,z],yaw,0,k);
-    const row=names.indexOf(sign.key),v0=1-(row+1)/names.length,v1=1-row/names.length;
-    const c=Math.cos(yaw),s=Math.sin(yaw),corner=(u,h)=>[x+(c*u+s*.005)*k,y+h*k,z+(-s*u+c*.005)*k];
-    const p=[corner(-.66,.98),corner(.66,.98),corner(.66,1.38),corner(-.66,1.38)];
+    // Frame around the board, a small roof and a lower rail.
+    box(solid,B,[0,1.47,0],[1.74,.06,.12],0x3f2f22,wood(y));
+    box(solid,B,[0,.88,0],[1.7,.05,.08],0x3f2f22,wood(y));
+    for(const s of [-.775,.775])box(solid,B,[s,1.18,-.01],[.05,.6,.07],0x3f2f22,wood(y));
+    box(solid,B,[0,1.18,-.035],[1.55,.55,.03],0x142e2b,{kind:KIND.iron});
+    box(solid,B,[0,1.54,.0],[1.9,.05,.28],0x2f4a3f,{kind:KIND.iron},[-.18,0,0]);
+    if(sign.key==='gate')for(const s of [-1.1,1.1]){
+      // Banner poles flanking the gateway, in the Friends of High Park Zoo palette.
+      box(solid,B,[s,1.2,.12],[.06,2.4,.06],0x3d3a36,{kind:KIND.iron});
+      box(solid,B,[s+(s<0?.22:-.22),1.8,.12],[.38,.85,.03],s<0?0x2e7d4f:0xe08a3c,{kind:KIND.cloth});
+    }
+    spots.push([x,z,1.3*k,1]);
+    const row=names.indexOf(sign.key),v0=1-(row+1)*rowHeight+inset,v1=1-row*rowHeight-inset;
+    const cs=Math.cos(yaw),sn=Math.sin(yaw),corner=(u,h)=>[x+(cs*u+sn*.012)*k,y+h*k,z+(-sn*u+cs*.012)*k];
+    const p=[corner(-.76,.9),corner(.76,.9),corner(.76,1.46),corner(-.76,1.46)];
     quads.push([p,[[0,v0],[1,v0],[1,v1],[0,v1]]]);
   }
   if(quads.length){
@@ -587,14 +509,25 @@ export async function buildHighParkZoo(world,{frame=null,signal=null}={}){
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
     geometry.computeVertexNormals();
-    const panel=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:signAtlas(names),roughness:.85}));
+    const panel=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:signAtlas(names),roughness:.8}));
     panel.name='zoo:signs';root.add(panel);
   }
 
-  const geometry=solid.build();
-  if(geometry){
-    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.9}));
-    mesh.name='zoo:animals-and-fences';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+  for(const [key,mesher] of meshers){
+    const geometry=mesher.build();
+    if(!geometry)continue;
+    const mesh=new THREE.Mesh(geometry,resources.props);
+    mesh.name='zoo:'+key;mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+  }
+  const foliageGeometry=toGeometry(cards);
+  if(foliageGeometry){
+    const foliage=new THREE.Mesh(foliageGeometry,resources.foliage);
+    foliage.name='zoo:foliage';foliage.receiveShadow=true;root.add(foliage);
+  }
+  const shadeGeometry=groundShade(spots,terrain);
+  if(shadeGeometry){
+    const shade=new THREE.Mesh(shadeGeometry,resources.shade);
+    shade.name='zoo:contact-shade';shade.renderOrder=1;root.add(shade);
   }
   root.userData.signs=signs.map(({species,osmId})=>({species,osmId}));
   return root;
