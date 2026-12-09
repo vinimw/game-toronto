@@ -4,7 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {FootIK} from './foot-ik.js';
 import {Springs} from './springs.js';
-import {requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
+import {playbackRate, requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
 import physics from './physics.json' with {type:'json'};
 
 let asset;
@@ -73,10 +73,16 @@ export function prepareApprovedAvatar({scene, animations}, root) {
   let active, elapsed=0, time=0, heading=root.rotation.y, initialized=false, shadows=false, resets=0, rate=1;
   function play(name, fade=.18) {
     if (name===active) return;
+    const previousAction = actions.get(active);
     const next = actions.get(name);
-    next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
-    if (active && fade) {
-      actions.get(active).fadeOut(fade);
+    const phase = strideSpeeds[active] && strideSpeeds[name]
+      ? previousAction.time/previousAction.getClip().duration
+      : 0;
+    next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1);
+    next.time = phase*next.getClip().duration;
+    next.play();
+    if (previousAction && fade) {
+      previousAction.fadeOut(fade);
       next.fadeIn(fade);
     }
     active=name;
@@ -106,10 +112,10 @@ export function prepareApprovedAvatar({scene, animations}, root) {
       previous.copy(root.position);
       initialized=true;
       const next = selectClip(active,elapsed,speed,sprinting,multiplier,Math.atan2(Math.sin(delta),Math.cos(delta)));
-      play(next);
+      play(next, strideSpeeds[next] ? .10 : .18);
       const action = actions.get(active);
       const strideSpeed = strideSpeeds[active]*scale;
-      rate = strideSpeed ? THREE.MathUtils.clamp(speed/strideSpeed,.30,1.75) : 1;
+      rate = playbackRate(active,actualSpeed);
       action.setEffectiveTimeScale(rate);
       elapsed+=dt;
       time+=dt;
