@@ -146,6 +146,26 @@ def collect_points(raw, nodes, origin, bounds):
     return points
 
 
+def collect_waterways(raw, nodes, origin, bounds):
+    """Streams (open channels only: tunnels and culverts are skipped), clipped to the bbox, ordered by OSM id."""
+    result = []
+    for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
+        tags = element.get('tags', {})
+        if tags.get('waterway') != 'stream' or tags.get('tunnel') or tags.get('culvert'):
+            continue
+        ids = element.get('nodes', [])
+        if len(ids) < 2 or any(node_id not in nodes for node_id in ids):
+            continue
+        points = [project(nodes[n]['lat'], nodes[n]['lon'], origin, rounded=False) for n in ids]
+        for part, vertices in enumerate(clip_line(points, bounds), 1):
+            rounded = [[round(x, 2), round(z, 2)] for x, z in vertices]
+            if len({tuple(point) for point in rounded}) < 2:
+                continue
+            result.append({'osmId': element['id'], 'part': part, 'name': tags.get('name', ''),
+                           'intermittent': tags.get('intermittent') == 'yes', 'width': tags.get('width'), 'points': rounded})
+    return result
+
+
 def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=None):
     """Normalize the archived OSM Map API response, using its original node IDs."""
     expected = tuple(raw['bounds'][key] for key in ('minlat','minlon','maxlat','maxlon'))
@@ -209,6 +229,7 @@ def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=No
                     'unrenderedMultipolygonIds':skipped_relations},
     }
     if points is not None:
+        result['waterways'] = collect_waterways(raw, nodes, origin, bounds)
         result['points'] = points
         result['coverage']['pointsByType'] = {kind: sum(p['type'] == kind for p in points) for kind in POINT_TYPES.values()}
     return result

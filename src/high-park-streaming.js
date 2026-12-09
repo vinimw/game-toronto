@@ -1,6 +1,8 @@
 import {southernLandmarks,buildSouthernLandmark} from './high-park-south.js';
 import {buildHighParkZoo,zooBounds} from './high-park-zoo.js';
 import {boardwalkSectors,buildBoardwalks} from './park-boardwalks.js';
+import {buildSteps,stepSectors} from './park-steps.js';
+import {buildStreams,streamSectors} from './park-streams.js';
 import {corridors,corridorModelKeys,loadCorridor} from './park-corridor-trees.js';
 import {buildGrenadierStop,cafeApronMaps,stopBounds} from './grenadier-stop.js';
 import {buildNorthernSports} from './park-sports.js';
@@ -435,6 +437,28 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       const art=await buildBoardwalks(world,sector,{frame,signal});
       return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),
         dispose(){art.root.removeFromParent();disposeScene(art.root);art.resources.dispose();}};
+    },
+  });
+  // OSM stairs (`highway=steps`): treads that follow the terrain, one sector per 160 m cell.
+  if(world.dataset==='high-park-expanded'&&world.terrain)for(const sector of stepSectors(world))manifests.push({
+    id:sector.id,bounds:sector.bounds,loadRadius:105,keepRadius:174,lane:'south-landmark',
+    lods:['basic'],assets:{source:'OSM highway=steps; illustrative treads',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const art=await buildSteps(world,sector,{frame,signal});
+      return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),
+        dispose(){art.root.removeFromParent();disposeScene(art.root);art.resources.dispose();}};
+    },
+  });
+  // OSM streams (Spring and Wendigo Creek and the small open channels): bank and water ribbons.
+  if(world.dataset==='high-park-expanded'&&world.terrain)for(const sector of streamSectors(world))manifests.push({
+    id:sector.id,bounds:sector.bounds,loadRadius:105,keepRadius:174,lane:'south-landmark',
+    lods:['basic'],assets:{source:'OSM waterway=stream; illustrative water ribbon',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const art=buildStreams(world,sector);
+      return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),
+        dispose(){art.root.removeFromParent();disposeScene(art.root);}};
     },
   });
   const stream=new WorldStreaming(manifests,{precompile});

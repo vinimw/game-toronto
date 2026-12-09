@@ -15,7 +15,8 @@ Pedido do usuário: deixar o High Park mais próximo do real (mapeamento e visua
 2. **Árvores reais:** as árvores mapeadas entram nos mesmos setores de floresta (mesmos GLBs e instancing), na posição real, com escala pela copa (`diameter_crown`) quando houver; as procedurais continuam só para preencher o bosque e **o alvo cai de 2.400 para ~1.700**, desviando das reais. Áreas com arte própria (entrada, Cherry Hill, corredores) seguem como estão.
 3. **Mobiliário real:** nas células de dressing, bancos, lixeiras e mesas vêm das posições OSM (virados para a trilha mais próxima) em vez de sorteados; postes, placas, rochas e arbustos continuam procedurais.
 4. **Trilhas:** os ~35 trechos de madeira do OSM (`surface=wood`: boardwalks do Grenadier Pond e pontes de madeira) ganham tábuas, vigas laterais e, nas pontes mapeadas, guarda-corpo, em setores de 160 m (`src/park-boardwalks.js`). Antes apareciam como terra batida.
-5. **Água e degraus:** auditados e **não alterados** neste passo (ver Resultado).
+5. **Degraus (parte 2):** os 42 trechos `highway=steps` viram lances de degraus que seguem o terreno (`src/park-steps.js`), por setores de 160 m.
+6. **Córregos (parte 2):** o importador passa a emitir `waterways` (córregos abertos; túneis e bueiros fora). Spring Creek, Wendigo Creek e canais menores ganham margem de lama e fita de água animada com o mesmo material do Grenadier Pond (`src/park-streams.js`). Antes eram omitidos (23 ways `waterway=stream`).
 
 ## Alternativas consideradas
 - Nova consulta Overpass: desnecessária, a fonte arquivada já tem os pontos.
@@ -32,7 +33,8 @@ Pedido do usuário: deixar o High Park mais próximo do real (mapeamento e visua
 - **Mobiliário:** nas células de dressing, bancos, lixeiras e mesas vêm do OSM, virados para a trilha mais próxima; os sorteados de banco/mesa foram desligados. A entrada norte e as áreas com arte própria seguem com o plano procedural.
 - **Boardwalks:** ~35 trechos de madeira, planks + vigas (+ guarda-corpo em pontes). Caminhar continua na cota do terreno (deck 7,5 cm acima).
 - **Verificado:** 231+ testes (novos: pontos no snapshot, mobiliário único por célula, árvores nas posições reais, boardwalks), build e Pages ok, capturas no navegador do boardwalk e de um banco real, sem erros no console.
-- **Pendente (não feito):** água e margens (Grenadier Pond) e degraus (`highway=steps`, 42 trechos) sem tratamento visual; conífera própria; medir FPS/memória em celular real; auditoria trilha a trilha de largura/superfície (a tabela de larguras e superfícies já cobre os tipos mapeados, não achei divergência medida).
+- **Parte 2:** 16 trechos de córrego (~2,6 km) e ~40 lances de degraus no jogo; verificado no navegador (Spring Creek com margem e água, degraus de concreto). O Grenadier Pond e as outras lagoas já tinham água animada, margem, espuma e plantas; não foram alterados. Degraus seguem o terreno (HRDEM de 8 m), então em encostas suaves parecem lajes escalonadas; a personagem caminha na cota do terreno. Aviso: o servidor de dev precisa reiniciar quando o JSON do mapa muda (versão do cache calculada na subida).
+- **Pendente (não feito):** corrimãos nas escadas; canteiros (`flowerbed`, 17), parquinhos (6), pistas de patinação e áreas de cães do OSM ainda não desenhados; margem dos córregos sem escavar o terreno; conífera própria; medir FPS/memória em celular real; auditoria trilha a trilha de largura/superfície (a tabela de larguras e superfícies já cobre os tipos mapeados, não achei divergência medida).
 
 ## Notas posteriores
 *(append-only)*

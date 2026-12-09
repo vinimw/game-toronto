@@ -15,19 +15,20 @@ export const boardwalkWays=world=>world.features.filter(f=>f.kind==='path'&&f.ta
   ['path','footway','cycleway','pedestrian'].includes(f.tags.highway));
 const boardwalkWidth=feature=>Math.max(1.5,Math.min(3,Number.parseFloat(feature.tags.width)||pathWidth(feature)*.85));
 
-// Sectors: the walkways grouped into square cells so only the nearby ones are drawn.
-export function boardwalkSectors(world){
+// Sectors: ways grouped into square cells so only the nearby ones are drawn.
+export function cellSectors(prefix,features){
   const cells=new Map();
-  for(const feature of boardwalkWays(world))
+  for(const feature of features)
     for(const [x,z] of feature.points){
       const key=Math.floor(x/CELL)+':'+Math.floor(z/CELL),list=cells.get(key)??new Set();
       list.add(feature);cells.set(key,list);
     }
-  return [...cells].map(([key,features])=>{
+  return [...cells].map(([key,members])=>{
     const [ix,iz]=key.split(':').map(Number);
-    return {id:'high-park:boardwalk:'+key,bounds:[ix*CELL,iz*CELL,(ix+1)*CELL,(iz+1)*CELL],features:[...features]};
+    return {id:prefix+key,bounds:[ix*CELL,iz*CELL,(ix+1)*CELL,(iz+1)*CELL],features:[...members]};
   });
 }
+export const boardwalkSectors=world=>cellSectors('high-park:boardwalk:',boardwalkWays(world));
 
 export async function buildBoardwalks(world,sector,{frame=null,signal=null}={}){
   const resources=createDressingResources(),terrain=world.terrain,mesher=createMesher(),base=new THREE.Matrix4();
