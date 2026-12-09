@@ -126,7 +126,7 @@ def clip_polygon(points, bounds):
 
 # Mapped single-node objects the game places at their real position.
 POINT_TYPES = {('natural','tree'):'tree', ('amenity','bench'):'bench', ('amenity','waste_basket'):'bin',
-               ('leisure','picnic_table'):'table', ('amenity','drinking_water'):'water', ('amenity','toilets'):'toilets'}
+               ('leisure','picnic_table'):'table', ('barrier','gate'):'gate', ('amenity','drinking_water'):'water', ('amenity','toilets'):'toilets'}
 POINT_TAGS = ('species','genus','leaf_type','leaf_cycle','diameter_crown','circumference','backrest','name')
 
 
@@ -190,6 +190,54 @@ def collect_areas(raw, nodes, origin, bounds):
     return result
 
 
+BARRIER_TYPES = ('fence', 'wall', 'retaining_wall', 'hedge', 'guard_rail')
+
+
+def collect_barriers(raw, nodes, origin, bounds):
+    """Fences, walls and hedges, clipped to the bbox, ordered by OSM id (gates are in `points`)."""
+    result = []
+    for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
+        tags = element.get('tags', {})
+        kind = tags.get('barrier')
+        ids = element.get('nodes', [])
+        if kind not in BARRIER_TYPES or len(ids) < 2 or any(node_id not in nodes for node_id in ids):
+            continue
+        points = [project(nodes[n]['lat'], nodes[n]['lon'], origin, rounded=False) for n in ids]
+        for part, vertices in enumerate(clip_line(points, bounds), 1):
+            rounded = [[round(x, 2), round(z, 2)] for x, z in vertices]
+            if len({tuple(point) for point in rounded}) < 2:
+                continue
+            result.append({'osmId': element['id'], 'part': part, 'type': kind, 'height': tags.get('height'),
+                           'closed': ids[0] == ids[-1], 'points': rounded})
+    return result
+
+
+def relation_waters(raw, nodes, ways, origin, bounds, taken):
+    """Ponds mapped as multipolygon relations: each closed outer way becomes a water feature."""
+    features, used = [], []
+    for element in raw['elements']:
+        tags = element.get('tags', {})
+        if element['type'] != 'relation' or tags.get('type') != 'multipolygon' or tags.get('natural') != 'water':
+            continue
+        for member in element.get('members', []):
+            way = ways.get(member['ref'])
+            if member['type'] != 'way' or member['role'] != 'outer' or way is None or member['ref'] in taken:
+                continue
+            ids = way.get('nodes', [])
+            if len(ids) < 4 or ids[0] != ids[-1] or any(node_id not in nodes for node_id in ids):
+                continue
+            points = [project(nodes[n]['lat'], nodes[n]['lon'], origin, rounded=False) for n in ids]
+            for part, ring in enumerate(clip_polygon(points, bounds), 1):
+                rounded = [[round(x, 2), round(z, 2)] for x, z in ring]
+                if len({tuple(point) for point in rounded}) < 3:
+                    continue
+                features.append({'kind': 'water', 'osmType': 'way', 'osmId': member['ref'], 'part': part,
+                                 'name': tags.get('name', ''), 'tags': {key: tags[key] for key in ('natural', 'water', 'name') if key in tags},
+                                 'points': rounded})
+                used.append(element['id'])
+    return features, used
+
+
 def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=None):
     """Normalize the archived OSM Map API response, using its original node IDs."""
     expected = tuple(raw['bounds'][key] for key in ('minlat','minlon','maxlat','maxlon'))
@@ -239,6 +287,11 @@ def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=No
                 continue
             features.append({'kind':kind,'osmType':'way','osmId':osm_id,'part':part,
                              'name':tags.get('name',''),'tags':tags,'points':rounded})
+    if dataset == 'high-park-expanded':
+        ways = {e['id']: e for e in raw['elements'] if e['type'] == 'way'}
+        extra, handled = relation_waters(raw, nodes, ways, origin, bounds, {f['osmId'] for f in features})
+        features.extend(extra)
+        skipped_relations = [r for r in skipped_relations if r not in set(handled)]
     points = collect_points(raw, nodes, origin, bounds) if dataset == 'high-park-expanded' else None
     classes = ('path','building','green','water','rail') + (('sport',) if dataset == 'high-park-expanded' else ())
     counts = {kind:len({f['osmId'] for f in features if f['kind']==kind})
@@ -255,6 +308,7 @@ def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=No
     if points is not None:
         result['waterways'] = collect_waterways(raw, nodes, origin, bounds)
         result['areas'] = collect_areas(raw, nodes, origin, bounds)
+        result['barriers'] = collect_barriers(raw, nodes, origin, bounds)
         result['points'] = points
         result['coverage']['pointsByType'] = {kind: sum(p['type'] == kind for p in points) for kind in POINT_TYPES.values()}
     return result

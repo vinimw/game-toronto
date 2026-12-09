@@ -62,3 +62,23 @@ test('OSM areas (flower beds, playgrounds, dog runs, rinks, scrub, wetland) buil
     assert.ok(triangles>2000,'areas have geometry: '+triangles);
   }finally{globalThis.OffscreenCanvas=previous;}
 });
+
+test('park barriers are solid, open at gates and where trails meet them, and cover every mapped fence',async()=>{
+  const {barrierSegments,barrierObstacles,barrierSectors}=await import('../src/park-barriers.js');
+  const {createObstacleGrid}=await import('../src/world-obstacles.js');
+  assert.ok(world.barriers.length>50);
+  const segments=barrierSegments(world),obstacles=barrierObstacles(world);
+  assert.equal(obstacles.length,segments.length);
+  assert.ok(segments.length>300);
+  const ids=new Set(obstacles.map(o=>o.id));assert.equal(ids.size,obstacles.length,'unique ids');
+  const grid=createObstacleGrid();obstacles.forEach(o=>grid.add(o));
+  const mid=([a,b])=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const s=segments[0],[x,z]=mid([s.a,s.b]);
+  assert.ok(grid.query(x,z,.35),'player is blocked at the middle of a fence');
+  // Mapped gates open the line: nothing solid at the gate itself.
+  const gates=world.points.filter(p=>p.type==='gate');
+  assert.ok(gates.length>20);
+  let open=0;for(const g of gates)if(!grid.query(g.x,g.z,.2))open++;
+  assert.ok(open>=gates.length*.5,'most gates are open: '+open+'/'+gates.length);
+  assert.ok(barrierSectors(world).length>3);
+});

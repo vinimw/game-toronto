@@ -4,6 +4,7 @@ import {boardwalkSectors,buildBoardwalks} from './park-boardwalks.js';
 import {buildSteps,stepSectors} from './park-steps.js';
 import {buildStreams,streamSectors} from './park-streams.js';
 import {areaSectors,buildAreas} from './park-areas.js';
+import {barrierSectors,buildBarriers} from './park-barriers.js';
 import {corridors,corridorModelKeys,loadCorridor} from './park-corridor-trees.js';
 import {buildGrenadierStop,cafeApronMaps,stopBounds} from './grenadier-stop.js';
 import {buildNorthernSports} from './park-sports.js';
@@ -469,6 +470,17 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const art=buildAreas(world,sector);
+      return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),
+        dispose(){art.root.removeFromParent();disposeScene(art.root);art.resources.dispose();for(const material of art.materials)material.dispose();}};
+    },
+  });
+  // OSM fences, walls and hedges, with openings at gates and where paths meet them.
+  if(world.dataset==='high-park-expanded'&&world.terrain)for(const sector of barrierSectors(world))manifests.push({
+    id:sector.id,bounds:sector.bounds,loadRadius:105,keepRadius:174,lane:'south-landmark',
+    lods:['basic'],assets:{source:'OSM barrier=fence|wall|hedge; illustrative timber and stone',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const art=buildBarriers(world,sector);
       return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),
         dispose(){art.root.removeFromParent();disposeScene(art.root);art.resources.dispose();for(const material of art.materials)material.dispose();}};
     },

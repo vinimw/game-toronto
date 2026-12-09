@@ -4,6 +4,7 @@ import {cherryPlacements} from './cherry-hill-art.js';
 import {createObstacleGrid} from './world-obstacles.js';
 import {southernBlocks} from './high-park-south.js';
 import {zooFenceObstacles} from './high-park-zoo.js';
+import {barrierObstacles} from './park-barriers.js';
 import {buildingPlacement,addBuildingFoundation} from './building-grounding.js';
 import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
@@ -256,6 +257,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   if(world.entranceEnabled)for(const obstacle of [...entranceTreeObstacles,...entranceDressingObstacles(world)])physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of zooFenceObstacles())physicalObstacles.add(obstacle);
+  if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of barrierObstacles(world))physicalObstacles.add(obstacle);
   if(hill)for(const [index,tree] of cherryPlacements(world).entries())physicalObstacles.add({
     id:'cherry-hill:tree:'+index,sector:'cherry-hill',kind:'tree',x:tree.x,z:tree.z,radius:.31*tree.scale,height:5*tree.scale,
   });
