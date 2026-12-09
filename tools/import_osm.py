@@ -208,7 +208,7 @@ def collect_barriers(raw, nodes, origin, bounds):
             if len({tuple(point) for point in rounded}) < 2:
                 continue
             result.append({'osmId': element['id'], 'part': part, 'type': kind, 'height': tags.get('height'),
-                           'closed': ids[0] == ids[-1], 'points': rounded})
+                           'closed': ids[0] == ids[-1], 'use': tags.get('leisure') or tags.get('fence_type') or '', 'sport': tags.get('sport', ''), 'points': rounded})
     return result
 
 

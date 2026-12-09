@@ -13,7 +13,7 @@ import {disposeScene} from './scene-resources.js';
 // - where a walkable path meets or crosses a fence, the fence opens to the width of the path;
 // - an enclosure no path reaches gets one opening at the point nearest to the closest path.
 // The zoo keeps its own fences and gates (`high-park-zoo.js`).
-const GATE_HALF=1.3,ENTRANCE_HALF=1.3;
+const GATE_HALF=1.3,ENTRANCE_HALF=1.3,OPENING=2.6;
 const heights={fence:1.2,hedge:1.0,wall:1.0,retaining_wall:.8,guard_rail:.75};
 const thickness={fence:.12,hedge:.9,wall:.32,retaining_wall:.4,guard_rail:.12};
 
@@ -63,19 +63,34 @@ export function barrierSegments(world){
       });
       if(best)gaps[best.i].push([best.at,ENTRANCE_HALF]);
     }
+    // Walk the line: cut the mapped/trail openings, and add an opening whenever a stretch would stay
+    // closed for longer than MAX, so a fenced field never becomes a cage with one distant door.
+    const MAX=barrier.closed?34:56;
+    let run=0;
     points.slice(1).forEach((b,i)=>{
       const a=points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       if(length<.05)return;
       const dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
       const cuts=gaps[i].map(([at,half])=>{const s=(at[0]-a[0])*dx+(at[1]-a[1])*dz;return [s-half,s+half];}).sort((p,q)=>p[0]-q[0]);
-      let start=0;
-      const emit=(s0,s1)=>{
-        if(s1-s0<.25)return;
-        segments.push({id:'park-fence:'+barrier.osmId+':'+barrier.part+':'+i+':'+Math.round(s0*10),osmId:barrier.osmId,type:barrier.type,
-          a:[a[0]+dx*s0,a[1]+dz*s0],b:[a[0]+dx*s1,a[1]+dz*s1]});
+      const pieces=[];let pos=0;
+      const emit=(s0,s1)=>{if(s1-s0>=.25)pieces.push([s0,s1]);};
+      const advance=limit=>{
+        while(run+(limit-pos)>MAX){
+          const at=Math.max(pos,pos+MAX-run);
+          if(at>=length-.3)break; // let the next segment open it
+          emit(pos,at);pos=at+OPENING;run=0;
+          if(pos>=limit){pos=limit;return;}
+        }
+        emit(pos,limit);run+=limit-pos;pos=limit;
       };
-      for(const [from,to] of cuts){if(from>start)emit(start,Math.min(from,length));start=Math.max(start,to);}
-      if(start<length)emit(start,length);
+      for(const [from,to] of cuts){
+        if(to<=pos)continue;
+        if(from>pos)advance(Math.min(from,length));
+        pos=Math.max(pos,to);run=0;
+      }
+      if(pos<length)advance(length);
+      for(const [s0,s1] of pieces)segments.push({id:'park-fence:'+barrier.osmId+':'+barrier.part+':'+i+':'+Math.round(s0*10),osmId:barrier.osmId,type:barrier.type,use:barrier.use,sport:barrier.sport,
+        a:[a[0]+dx*s0,a[1]+dz*s0],b:[a[0]+dx*s1,a[1]+dz*s1]});
     });
   }
   return segments;
@@ -105,7 +120,7 @@ export function buildBarriers(world,sector){
   for(const segment of sector.features){
     const {a,b,type}=segment,length=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length,yaw=Math.atan2(-dz,dx);
     if(!mine([(a[0]+b[0])/2,(a[1]+b[1])/2]))continue;
-    const ya=terrain.at(...a),yb=terrain.at(...b),pitch=Math.atan2(yb-ya,length),mid=[(a[0]+b[0])/2,(ya+yb)/2,(a[1]+b[1])/2];
+    const ya=terrain.at(...a),yb=terrain.at(...b),pitchAngle=Math.atan2(yb-ya,length),mid=[(a[0]+b[0])/2,(ya+yb)/2,(a[1]+b[1])/2];
     if(type==='hedge'){
       for(let s=.4;s<length;s+=.8){
         const x=a[0]+dx*s,z=a[1]+dz*s,jitter=Math.sin(x*3.1+z*2.3);
@@ -115,21 +130,24 @@ export function buildBarriers(world,sector){
     }
     const height=heights[type]??1.1;
     if(type==='wall'||type==='retaining_wall'){
-      mesher.add(unit,compose(base,[mid[0],mid[1]+height/2-.05,mid[2]],[0,yaw,-pitch],[length,height,thickness[type]]),stone,{kind:KIND.stone});
-      mesher.add(unit,compose(base,[mid[0],mid[1]+height,mid[2]],[0,yaw,-pitch],[length+.04,.08,thickness[type]+.08]),0xb9b3a6,{kind:KIND.stone});
+      mesher.add(unit,compose(base,[mid[0],mid[1]+height/2-.05,mid[2]],[0,yaw,-pitchAngle],[length,height,thickness[type]]),stone,{kind:KIND.stone});
+      mesher.add(unit,compose(base,[mid[0],mid[1]+height,mid[2]],[0,yaw,-pitchAngle],[length+.04,.08,thickness[type]+.08]),0xb9b3a6,{kind:KIND.stone});
       continue;
     }
-    const color=type==='guard_rail'?metal:timber[Math.abs(segment.osmId)%timber.length];
-    const kind=type==='guard_rail'?KIND.iron:KIND.wood,posts=Math.max(1,Math.ceil(length/2.8));
+    const pitch=segment.use==='pitch'||segment.sport;
+    const color=type==='guard_rail'?metal:pitch?0x9aa3a8:timber[Math.abs(segment.osmId)%timber.length];
+    const kind=type==='guard_rail'||pitch?KIND.iron:KIND.wood,fenceHeight=pitch?(segment.sport==='baseball'?2.4:1.8):height,posts=Math.max(1,Math.ceil(length/(pitch?3.2:2.6)));
     // Taller end posts frame every opening; the rails run between them.
     for(let k=0;k<=posts;k++){
-      const x=a[0]+dx*length*k/posts,z=a[1]+dz*length*k/posts,end=k===0||k===posts;
-      mesher.add(unit,compose(base,[x,terrain.at(x,z)+(height+(end?.12:0))/2,z],[0,0,0],[end?.13:.09,height+(end?.12:0),end?.13:.09]),color,{kind,ground:terrain.at(x,z)});
+      const x=a[0]+dx*length*k/posts,z=a[1]+dz*length*k/posts,end=k===0||k===posts,h=fenceHeight+(end?.12:0),ground=terrain.at(x,z);
+      mesher.add(unit,compose(base,[x,ground+h/2,z],[0,0,0],[end?.13:.08,h,end?.13:.08]),color,{kind,ground});
+      if(end&&!pitch)mesher.add(unit,compose(base,[x,ground+h+.02,z],[0,0,0],[.18,.05,.18]),0xc9b48a,{kind:KIND.wood,ground});
     }
-    for(const h of type==='guard_rail'?[.6]:[.42,height-.12])
-      mesher.add(unit,compose(base,[mid[0],mid[1]+h,mid[2]],[0,yaw,-pitch],[length,.07,.05]),color,{kind});
-    if(type==='fence'&&length>.8)
-      mesher.add(unit,compose(base,[mid[0],mid[1]+height*.45,mid[2]],[0,yaw,-pitch],[length,height*.62,.012]),0x5f6468,{kind:KIND.iron});
+    for(const h of type==='guard_rail'?[.6]:pitch?[fenceHeight]:[.42,fenceHeight*.62,fenceHeight-.1])
+      mesher.add(unit,compose(base,[mid[0],mid[1]+h,mid[2]],[0,yaw,-pitchAngle],[length,.07,.05]),color,{kind});
+    if(pitch)for(let w=1;w<=6;w++)
+      // chain-link read as fine see-through wires, so the field stays visible through it
+      mesher.add(unit,compose(base,[mid[0],mid[1]+fenceHeight*w/7,mid[2]],[0,yaw,-pitchAngle],[length,.018,.018]),0xd0d6d9,{kind:KIND.iron});
   }
   const geometry=mesher.build();
   if(geometry){
