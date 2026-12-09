@@ -2,7 +2,18 @@ import {advanceCameraYaw,angleDelta} from './camera-follow.js';
 import {normalizeMoveInput} from './movement.js';
 import {cameraSettings} from './visual-settings.js';
 
-export const coupledRigSettings={turnRate:Math.PI*2/3,keyboardTurnRate:.82,cameraHalfLife:.12};
+// `turnRate` is the joystick's full-lock turn rate (rad/s). Below full lock the
+// horizontal axis goes through `steerResponse`, so a small sideways nudge turns
+// gently and the first `steerDeadZone` of travel (finger jitter) does not turn.
+export const coupledRigSettings={turnRate:1.5,steerDeadZone:.1,steerCurve:1.4,keyboardTurnRate:.82,cameraHalfLife:.12};
+
+// Maps the joystick's horizontal axis (-1..1) to a turn command (-1..1):
+// zero inside the dead zone, then a power curve that reaches exactly 1 at full lock.
+export function steerResponse(steer,{steerDeadZone=coupledRigSettings.steerDeadZone,steerCurve=coupledRigSettings.steerCurve}=coupledRigSettings){
+  const magnitude=Math.abs(steer);
+  if(!(magnitude>steerDeadZone))return 0;
+  return Math.sign(steer)*Math.min(1,(magnitude-steerDeadZone)/(1-steerDeadZone))**steerCurve;
+}
 const keyboardDirectionResponse={rate:13,maxSpeed:4.5};
 const keyboardSteeringResponse=18;
 const keyboardCameraRate=Math.LN2/.10;
@@ -12,8 +23,10 @@ const keyboardCameraRate=Math.LN2/.10;
 const chordScale=turn=>turn===0?1:Math.sin(turn/2)/(turn/2);
 
 export class ThirdPersonRig {
-  constructor(heading=0,{turnRate,keyboardTurnRate=coupledRigSettings.keyboardTurnRate,cameraHalfLife}=coupledRigSettings){
+  constructor(heading=0,{turnRate,keyboardTurnRate=coupledRigSettings.keyboardTurnRate,cameraHalfLife,
+    steerDeadZone=coupledRigSettings.steerDeadZone,steerCurve=coupledRigSettings.steerCurve}=coupledRigSettings){
     this.turnRate=turnRate;
+    this.steerResponse={steerDeadZone,steerCurve};
     this.keyboardTurnRate=keyboardTurnRate;
     this.cameraRate=Math.LN2/cameraHalfLife;
     this.reset(heading);
@@ -114,7 +127,7 @@ export class ThirdPersonRig {
       return {move:{right:steer*scale,forward:drive*scale,yaw:moveYaw},cameraYaw,targetYaw,
         locomotionHeading:this.heading,manual,planar:true,diagonal,steeringYaw:curveHeading,following};
     }
-    const turn=-steer*this.turnRate*dt;
+    const turn=-steerResponse(steer,this.steerResponse)*this.turnRate*dt;
     const midHeading=this.heading+turn/2;
     this.heading=angleDelta(0,this.heading+turn);
     const move={right:0,forward:(drive<0?-1:1)*Math.min(1,throttle)*chordScale(turn),yaw:midHeading};
