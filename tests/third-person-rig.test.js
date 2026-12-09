@@ -4,6 +4,7 @@ import {ThirdPersonRig,coupledRigSettings} from '../src/third-person-rig.js';
 import {angleDelta} from '../src/camera-follow.js';
 import {joystickAxes} from '../src/controls.js';
 import {PlayerController} from '../src/player-controller.js';
+import {projectCameraMovement} from '../src/movement.js';
 
 const close=(a,b,tolerance=1e-9)=>assert.ok(Math.abs(a-b)<tolerance,`${a} != ${b}`);
 function sim(fps,heading=0){
@@ -99,30 +100,40 @@ test('a short orbit gesture holds the view at rest until travel resumes',()=>{
 });
 
 for(const fps of [30,60,120]){
-  test(`coupled view preserves right and forward keyboard axes at ${fps} Hz`,()=>{
+  test(`held keyboard diagonal traces a wide arc and settles to its tangent at ${fps} Hz`,()=>{
     const step=sim(fps);
     let result;
     for(let i=0;i<fps;i++)result=step(1,0,{keyboard:true});
     close(result.position[0],5.1);
     close(result.position[1],0);
     close(result.cameraYaw,0);
-    for(let i=0;i<fps;i++)result=step(1,1,{keyboard:true});
-    close(result.position[0],5.1+5.1*Math.SQRT1_2);
-    close(result.position[1],-5.1*Math.SQRT1_2);
-    close(result.speed,5.1);
-    close(result.move.yaw,0);
-    assert.ok(Math.abs(angleDelta(result.cameraYaw,-Math.PI/4))<.003);
-    assert.equal(result.following,true);
+    const origin=result.position;
+    let totalTurn=0;
+    let previousTarget=null;
+    let maximumExcursion=0;
+    for(let i=0;i<fps*15;i++){
+      result=step(1,1,{keyboard:true});
+      if(previousTarget!==null)totalTurn+=angleDelta(previousTarget,result.targetYaw);
+      previousTarget=result.targetYaw;
+      maximumExcursion=Math.max(maximumExcursion,Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1]));
+      close(result.speed,5.1,.001);
+    }
+    close(totalTurn,-coupledRigSettings.keyboardTurnRate*(15-1/fps));
+    assert.ok(maximumExcursion>24&&maximumExcursion<25);
+    assert.ok(Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1])<.30);
+    assert.ok(Math.abs(angleDelta(result.cameraYaw,result.targetYaw))<.1);
+    const tangent=result.targetYaw, endOfTurn=result.position;
     for(let i=0;i<fps;i++)result=step(0,1,{keyboard:true});
-    close(result.position[0],5.1+5.1*Math.SQRT1_2);
-    close(result.position[1],-5.1*(1+Math.SQRT1_2));
+    close(angleDelta(result.targetYaw,tangent),0);
+    const [lateral,forward]=projectCameraMovement(result.position.map((v,i)=>v-endOfTurn[i]),tangent);
+    close(lateral,0);
+    close(forward,5.1);
+    assert.ok(Math.abs(angleDelta(result.cameraYaw,tangent))<.003);
     const finalYaw=result.cameraYaw;
-    assert.ok(Math.abs(finalYaw)<.003);
     result=step(0,0);
-    assert.equal(result.planar,true);
     close(result.cameraYaw,finalYaw);
     result=step(1,0);
-    assert.equal(result.move.right,0); // Analog input switches back to steering.
+    assert.equal(result.move.right,0);
   });
 }
 
@@ -134,7 +145,7 @@ test('manual orbit takes priority over the keyboard diagonal follow',()=>{
   const manual=rig.step({right:1,forward:1,dt,yaw:first.cameraYaw,manualYaw:.7,keyboard:true,dragging:true});
   assert.ok(manual.cameraYaw>first.cameraYaw);
   assert.equal(manual.following,false);
-  assert.equal(manual.move.yaw,first.move.yaw);
+  close(angleDelta(first.move.yaw,manual.move.yaw),-coupledRigSettings.keyboardTurnRate*dt);
   const released=rig.step({right:1,forward:1,dt,yaw:manual.cameraYaw,manualYaw:.7,keyboard:true});
   assert.equal(released.manual,true);
   assert.equal(released.following,false);

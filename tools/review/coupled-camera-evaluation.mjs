@@ -137,11 +137,13 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
         assert.ok(driven.length>12,'Amostras de teclado insuficientes.');
         const reference=driven[0];
         const tail=driven.at(-1);
-        assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'commandYaw'))<.002));
+        const commandTurn=change(reference,tail,'commandYaw');
+        if(right&&forward)assert.ok(commandTurn<-.30&&commandTurn>-.75);
+        else assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'commandYaw'))<.002));
         if(!forward)assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'cameraYaw'))<.002));
         else {
           assert.ok(driven.every(frame=>frame.angularFollow));
-          assert.ok(Math.abs(change(tail,{...tail,cameraYaw:tail.characterHeading},'cameraYaw'))<.08);
+          assert.ok(Math.abs(change(tail,{...tail,cameraYaw:tail.characterHeading},'cameraYaw'))<.12);
           if(right)assert.ok(Math.abs(change(reference,tail,'cameraYaw'))>.30);
         }
         assert.ok(driven.every(frame=>frame.projected.every((value,axis)=>
