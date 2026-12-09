@@ -1,0 +1,47 @@
+# 0006 · Começo do High Park mais fiel à referência
+
+- **Status:** implementada
+- **Data:** 2026-12-09
+- **Área:** render, assets, performance
+- **Depende de:** 0001 (itens de vegetação, obstáculos e entrada norte), 0004 (luz, sombra única, chão pintado, `leafGlow`), 0005 (preparo e pré-compilação do setor da entrada)
+- **Afeta:** `src/north-entrance-art.js`, `src/world.js` (obstáculos físicos da entrada), `docs/art/high-park-north-entrance.md`; 0004 (custo de triângulos e chamadas de desenho do setor da entrada)
+- **Specs lidas antes de começar:** 0001, 0002, 0004, 0005
+
+## Contexto
+Com a spec 0004 mesclada, o usuário pediu mais fidelidade ao **começo do High Park** (a chegada pelo portão norte), usando `docs/references/target-look.webp` como alvo. As árvores (inclusive as sakuras) ficam como estão. O que separa a chegada da referência é a falta de **mobiliário e vegetação baixa**: dois caminhos vazios cercados de grama lisa e troncos, sem bancos, postes, lixeira, placa, arbustos floridos, pedras nem cerca. A referência mostra exatamente isso, com luz quente e sombras manchadas por cima.
+
+## Decisão
+Criar uma camada de **decoração da chegada** (`src/entrance-dressing.js`), montada junto com a arte da entrada norte e feita só de geometria e texturas procedurais (sem arquivos novos em `public/`):
+
+1. **Mobiliário:** bancos de ripas de madeira com estrutura verde-escura, postes de luz com lanterna e bandeiras, lixeiras, uma placa de entrada "High Park" com telhadinho e uma cerca baixa de madeira com tela, no estilo da referência.
+2. **Vegetação baixa:** arbustos de cartões de folha (atlas procedural em canvas, `alphaTest`, `leafGlow`) com núcleo escuro opaco, parte deles com flores brancas em cachos; tufos de grama e canteiros de margaridas e flores do campo ao longo das bordas dos caminhos; pedras com musgo.
+3. **Posicionamento determinístico** a partir dos caminhos OSM reais (estações ao longo do caminho, lado e afastamento), checando folga de caminhos, prédios, água e troncos, para que nada fique sobre o caminho nem dentro de uma árvore. Cada peça sólida (banco, poste, lixeira, placa, cerca, pedra grande) vira obstáculo físico circular.
+4. **Orçamento:** geometria mesclada em poucas chamadas de desenho (sólidos, folhagem, placa e tela), na faixa de milhares de triângulos, sem instâncias por quadro e sem mudar o mapa de sombra.
+
+## Alternativas consideradas
+- **Modelos GLB de bancos e arbustos:** descartado. Exigiria arquivos novos em `public/` (barrados pelo `check-pages-dist`) e licenças; a escolha do usuário foi "procedural".
+- **Só ajustar cor e luz do chão:** descartado. A 0004 já fez isso; o que falta na cena são objetos.
+- **Instanciar cada peça separadamente:** descartado. Muitas chamadas de desenho para um ganho nulo; mesclar é mais barato no celular.
+- **Decorar o parque inteiro:** descartado. O pedido é o começo; estender depende de medir FPS em celular.
+
+## Impactos e riscos
+- **Desempenho:** poucos milhares de triângulos e 4 chamadas de desenho a mais no setor da entrada; sem sombra projetada pelos arbustos. FPS em celular físico **não foi medido**.
+- **Colisão:** novos obstáculos circulares perto do caminho; mantidos fora do eixo caminhável para não bloquear a rota principal.
+- **Precisão:** a decoração é cenográfica e ilustrativa, não registra mobiliário real do parque. A placa não reproduz uma placa existente.
+- **Carregamento (0005):** as texturas de canvas nascem no momento da montagem do setor; o preparo do setor deve cobri-las para não haver pop-in.
+
+## Resultado
+Camada de decoração da chegada, montada junto com a arte da entrada norte (`installEntranceArt`):
+
+- `src/entrance-dressing-plan.js`: plano puro e determinístico a partir dos caminhos OSM 174188399 (calçada principal) e 719504921/1366720320 (estrada de terra à esquerda). Gera 11 peças de mobiliário (4 bancos, 4 postes, 2 lixeiras, 1 placa), 10 vãos de cerca de madeira com tela ao longo da estrada, 40 arbustos (metade florida), 7 pedras, ~70 tufos de grama e ~160 canteiros de flores. Respeita a folga de caminhos, prédios, água e troncos mapeados, e devolve 65 obstáculos físicos (bancos, placa e cerca em retângulo orientado; postes, lixeiras, arbustos e pedras grandes em círculo).
+- `src/entrance-dressing.js`: geometria mesclada. Sólidos com cores por vértice e contato escurecido junto ao solo (8,7 mil triângulos, 1 chamada), cartões de folhagem e flores com normais suaves, `alphaTest` e `leafGlow` (4,5 mil triângulos, 1 chamada), a placa com textura de canvas (1 chamada) e a tela da cerca translúcida (1 chamada). Total: 13,2 mil triângulos e 4 chamadas de desenho, contra 1,7 milhão de triângulos e 163 chamadas da cena toda.
+- `src/entrance-dressing-textures.js`: atlas de folhas, hortênsia, margaridas e flores do campo, tela e placa, todos desenhados em canvas. Nenhum arquivo novo em `public/`.
+- `src/world.js` adiciona os obstáculos junto com os das árvores da entrada. Árvores e sakuras não foram alteradas.
+- `tests/entrance-dressing.test.js` (6 testes): plano determinístico, nada sobre caminhos ou troncos, obstáculos únicos e fora da calçada principal, plano vazio sem os caminhos mapeados, orçamento de triângulos e de chamadas.
+
+Verificação: `npm test` (187 passam), build do Pages e `check-pages-dist` ok; inspeção no navegador (desktop e viewport 1280×720) sem erros novos no console, caminhada de 4 s pela calçada principal sem bloqueio.
+
+Ficou de fora: FPS em celular físico não foi medido; o perfil Low desenha a decoração completa (sem versão reduzida); a cerca acompanha só um trecho; o fundo (colina, sinalização do zoológico) e a vegetação mais densa ao longe seguem abaixo da referência.
+
+## Notas posteriores
+*(append-only)*

@@ -21,7 +21,7 @@ import {buildDemoCafe} from './demo-cafe.js';
 import {plantPark} from './park-vegetation.js';
 import {addPathBatches,terrainTexture,worldUVs} from './park-surfaces.js';
 import {pathWidth} from './visual-settings.js';
-import {entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
+import {entranceDressingObstacles,entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
@@ -235,7 +235,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   vegetation=world.vegetation===false?{trees:0,cameraVolumes:[],setQuality(){}}:
     plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment,forestTrees);
   for(const obstacle of vegetation.physicalObstacles??[])physicalObstacles.add(obstacle);
-  if(world.entranceEnabled)for(const obstacle of entranceTreeObstacles)physicalObstacles.add(obstacle);
+  if(world.entranceEnabled)for(const obstacle of [...entranceTreeObstacles,...entranceDressingObstacles(world)])physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of zooFenceObstacles())physicalObstacles.add(obstacle);
   if(hill)for(const [index,tree] of cherryPlacements(world).entries())physicalObstacles.add({
