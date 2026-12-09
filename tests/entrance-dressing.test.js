@@ -77,7 +77,7 @@ test('the geometry stays within a small triangle and draw-call budget',async()=>
   }finally{globalThis.OffscreenCanvas=previous;}
 });
 
-test('Devongreen shrubs replace every other shrub with one shared instanced draw, and fall back without the model',async()=>{
+test('Devongreen shrubs replace every shrub with one shared instanced draw, and fall back without the model',async()=>{
   const canvas=class{constructor(width,height){this.width=width;this.height=height;}
     getContext(){return new Proxy({},{get:(_,name)=>name==='createLinearGradient'||name==='createRadialGradient'?()=>({addColorStop(){}}):()=>{}});}};
   const previous=globalThis.OffscreenCanvas;
@@ -88,7 +88,7 @@ test('Devongreen shrubs replace every other shrub with one shared instanced draw
     const terrain={at:(x,z)=>.002*x+.001*z};
     const shrubs={geometry:new THREE.BoxGeometry(1,1,1),material:new THREE.MeshBasicMaterial()};
     const expected=plan.bushes.filter(devongreenShrub).length;
-    assert.ok(expected>=5&&expected<plan.bushes.length,'some, not all, shrubs are replaced: '+expected);
+    assert.equal(expected,plan.bushes.length,'every shrub of the plan is replaced');
     const plain=buildEntranceDressing(plan,terrain),swapped=buildEntranceDressing(plan,terrain,{shrubs});
     const batch=swapped.group.children.filter(mesh=>mesh.name==='entrance-devongreen');
     assert.equal(batch.length,1);

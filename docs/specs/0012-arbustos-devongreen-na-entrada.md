@@ -38,3 +38,4 @@ Pedido do usuário: integrar os arbustos do pacote `game-love-vegetation-handoff
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-09: a pedido do usuário (capturou um arbusto antigo remanescente), a troca passou de "índice par" para **todos** os arbustos da entrada norte (40 instâncias, ~115 mil triângulos). Células de dressing do resto do parque seguem procedurais.

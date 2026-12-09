@@ -110,9 +110,9 @@ export function groundShade(spots,terrain){
 
 // Builds a dressing group: solids (one draw), foliage cards (one), contact
 // shade (one), plus the sign and wire panel when the plan has them.
-// `shrubs` ({geometry,material}, optional) swaps every other shrub for an instance of the
-// shared Devongreen model; without it, or for small shrubs, the procedural cards stay.
-export const devongreenShrub=(bush,index)=>index%2===0&&bush.size>=.75;
+// `shrubs` ({geometry,material}, optional) swaps every shrub of the plan for an instance of the
+// shared Devongreen model; without it (failed load, park cells) the procedural cards stay.
+export const devongreenShrub=()=>true;
 export function buildEntranceDressing(plan,terrain,{high=true,resources=createDressingResources(),shrubs=null}={}){
   const group=new THREE.Group();group.name='north-entrance-dressing';
   const solid=createMesher(),cards=buffers(),raw=buffers(),wire=buffers(),spots=[];
