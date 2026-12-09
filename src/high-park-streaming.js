@@ -1,4 +1,5 @@
 import {southernLandmarks,buildSouthernLandmark} from './high-park-south.js';
+import {buildHighParkZoo,zooBounds} from './high-park-zoo.js';
 import {corridors,corridorModelKeys,loadCorridor} from './park-corridor-trees.js';
 import {buildGrenadierStop,cafeApronMaps,stopBounds} from './grenadier-stop.js';
 import {buildNorthernSports} from './park-sports.js';
@@ -342,6 +343,16 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const group=buildSouthernLandmark(world,site);
+      return {mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
+        dispose(){group.removeFromParent();disposeScene(group);}};
+    },
+  });
+  if(world.dataset==='high-park-expanded')manifests.push({
+    id:'high-park:zoo-exhibits',bounds:zooBounds,loadRadius:105,keepRadius:180,lane:'south-landmark',
+    lods:['basic'],assets:{source:'OSM pens and fences; 2016 master plan species layout; illustrative animals',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const group=await buildHighParkZoo(world,{frame,signal});
       return {mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
         dispose(){group.removeFromParent();disposeScene(group);}};
     },

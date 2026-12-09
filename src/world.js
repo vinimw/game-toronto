@@ -3,6 +3,7 @@ import {corridorTreeObstacles} from './park-corridor-trees.js';
 import {cherryPlacements} from './cherry-hill-art.js';
 import {createObstacleGrid} from './world-obstacles.js';
 import {southernBlocks} from './high-park-south.js';
+import {zooFenceObstacles} from './high-park-zoo.js';
 import {buildingPlacement,addBuildingFoundation} from './building-grounding.js';
 import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
@@ -31,18 +32,23 @@ function flat(points,height,color){
   const s=new THREE.Shape(); points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
   const m=new THREE.Mesh(new THREE.ShapeGeometry(s),material(color)); m.rotation.x=-Math.PI/2; m.position.y=height; m.receiveShadow=true; return m;
 }
+// The six OSM footprints inside the Zoo are single-storey animal barns and
+// shelters (the 2016 master plan shows low timber shelters; the rebuilt llama
+// building is a log cabin). Their identities per footprint stay unverified.
+const zooShelters=new Set([225522402,225522403,225522404,225522405,225522406,225522407]);
+const contextHeight=f=>zooShelters.has(f.osmId)?3.3:buildingHeight(f.tags);
 function makeBuilding(f,index){
   const rand=seeded(91+index*23);
   const points=f.points;
   if(points.length<3)return null;
   const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
-  const h=buildingHeight(f.tags);
-  const zooContext=[225522402,225522403,225522404,225522405,225522406,225522407].includes(f.osmId);
+  const h=contextHeight(f);
+  const zooContext=zooShelters.has(f.osmId);
   const color=zooContext?new THREE.Color(0x704f3c):f.osmId===cafeWay?new THREE.Color(0x90634f):new THREE.Color().setHSL(.065+rand()*.045,.18+rand()*.13,.30+rand()*.14);
   const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:1,steps:1}),new THREE.MeshLambertMaterial({color}));
   mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;mesh.castShadow=false;
   mesh.userData={osmId:f.osmId,system:'osm-context-building',representation:'generic footprint extrusion; facade colors are approximate'};
-  const roof=flat(points,h+.04,0x62635c); const group=new THREE.Group();group.userData={...mesh.userData};group.add(mesh,roof);
+  const roof=flat(points,h+.04,zooContext?0x4f5c47:0x62635c); const group=new THREE.Group();group.userData={...mesh.userData};group.add(mesh,roof);
   // Only conspicuous context buildings on the principal walks. Openings are
   // an illustrative facade treatment, not a measured architectural survey.
   const priority=zooContext||[43806358,174188410,125699285,225522407,287897795,318032889,808436226,225522399].includes(f.osmId);
@@ -55,6 +61,15 @@ function makeBuilding(f,index){
       if(length<1)continue;
       const coping=new THREE.Mesh(new THREE.BoxGeometry(length,.18,.14),material(0x55594e));
       coping.position.set((ax+bx)/2,h-.12,(az+bz)/2);coping.rotation.y=-Math.atan2(dz,dx);group.add(coping);
+      if(zooContext){
+        // Log courses and an eave instead of storey windows.
+        coping.scale.set(1.06,1.6,3.2);coping.position.y=h+.05;coping.material.color.set(0x4f5c47);
+        for(let course=.45;course<h-.2;course+=.45){
+          const log=new THREE.Mesh(new THREE.BoxGeometry(length,.07,.06),material(0x5a3e2b));
+          log.position.set((ax+bx)/2,course,(az+bz)/2);log.rotation.y=-Math.atan2(dz,dx);group.add(log);
+        }
+        continue;
+      }
       const count=Math.floor(length/3.5),levels=Math.max(1,Math.floor(h/3.2));
       for(let level=0;level<levels;level++)for(let window=0;window<count;window++){
         const t=(window+1)/(count+1),panel=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.1,.07),material(0x5d716e));
@@ -160,7 +175,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   buildings.forEach((feature,index)=>{
     const definition=findLandmark(world,feature);
     const placement=buildingPlacement(world,feature),{floor}=placement;
-    const record={feature,placement,height:buildingHeight(feature.tags)};
+    const record={feature,placement,height:contextHeight(feature)};
     buildingPlacements.push(record);
     const blocker={kind:'building',id:feature.osmId??null,points:feature.points,minHeight:terrain?placement.bottom:floor};
     if(world.mode==='demo'&&feature.visual==='park-cafe'){
@@ -187,7 +202,7 @@ export function buildWorld(scene,world,portals=[],evidence){
         if(buildingBatches)buildingBatches.add(mesh,feature.points[0]);
         else {scene.add(mesh);evidence?.polygon(feature,mesh.children[1]);}
       }
-      cameraObstacles.push({...blocker,height:buildingHeight(feature.tags)+floor});
+      cameraObstacles.push({...blocker,height:contextHeight(feature)+floor});
     }
   });
   buildingBatches?.attach();
@@ -206,6 +221,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   for(const obstacle of vegetation.physicalObstacles??[])physicalObstacles.add(obstacle);
   if(world.entranceEnabled)for(const obstacle of entranceTreeObstacles)physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
+  if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of zooFenceObstacles())physicalObstacles.add(obstacle);
   if(hill)for(const [index,tree] of cherryPlacements(world).entries())physicalObstacles.add({
     id:'cherry-hill:tree:'+index,sector:'cherry-hill',kind:'tree',x:tree.x,z:tree.z,radius:.31*tree.scale,height:5*tree.scale,
   });
