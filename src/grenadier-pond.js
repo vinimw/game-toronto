@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {nearSegment,pointInPolygon,seeded} from './geo.js';
 import {realPathAppearance} from './visual-settings.js';
+import {waterClock} from './water-edge.js';
 
 export const pondId=174225267;
 export const pondDetailId='high-park:grenadier-pond';
@@ -8,7 +9,7 @@ export const pondBounds=[-376,752,-222,994];
 
 export function pondWater(base){
   const time={value:0},detail={value:1};
-  const material=new THREE.MeshStandardMaterial({color:base.color,side:base.side,roughness:.36});
+  const material=new THREE.MeshStandardMaterial({color:base.color,side:base.side,roughness:.28});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{pondTime:time,pondDetail:detail});
     shader.vertexShader='varying vec3 vPond;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -22,24 +23,41 @@ export function pondWater(base){
       }\n`+shader.fragmentShader
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
         vec2 p=vPond.xz;
-        vec2 drift=vec2(pondTime*.09,pondTime*.054);
+        vec2 drift=vec2(pondTime*.2,pondTime*.12);
         float attenuation=1.-smoothstep(.12,1.2,length(fwidth(p)));
         float a=pondNoise(p*.84+drift);
         float b=pondNoise(p.yx*.67-drift+vec2(23.,8.));
         float small=pondDetail>.5?pondNoise(p*1.94-drift*.7):0.;
-        vec3 ripple=mat3(viewMatrix)*vec3(a*.036+small*.012,0.,b*.035)*attenuation;
+        float chop=pondDetail>.5?pondNoise(p*4.6+vec2(drift.y,-drift.x)*2.):0.;
+        // Swell: two travelling waves on top of the noise, so the surface visibly moves.
+        float w1=sin(dot(p,vec2(.8,.6))*1.25+pondTime*1.15),w2=sin(dot(p,vec2(-.5,.86))*2.1-pondTime*1.6+1.3);
+        vec3 ripple=mat3(viewMatrix)*vec3(a*.05+small*.022+chop*.012+(w1*.016+w2*.011)*.8,0.,b*.048+chop*.01+(w1*.012-w2*.014)*.8)*attenuation;
         normal=normalize(normal+ripple);
       `)
       .replace('#include <opaque_fragment>',`
         vec3 viewDir=normalize(vViewPosition);
         float fresnel=pow(1.-abs(dot(normal,viewDir)),3.);
         float bank=pondNoise(vPond.xz*.037)+.5;
-        vec3 reflected=mix(vec3(.15,.24,.17),vec3(.51,.67,.79),smoothstep(.05,.85,fresnel+bank*.26));
-        outgoingLight=mix(vec3(.082,.17,.135)*(1.+(a+b)*.025*attenuation),reflected,.19+.58*fresnel);
+        // Sky in the water: pale at the horizon, bluer overhead, with cloud mottling.
+        vec3 mirrored=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
+        float height=clamp(mirrored.y,0.,1.);
+        float cloud=pondNoise(mirrored.xz/(.35+height)*1.6+drift*.3)+.5;
+        vec3 sky=mix(vec3(.62,.76,.84),vec3(.28,.5,.8),pow(height,.5));
+        sky=mix(sky,vec3(.9,.94,.96),smoothstep(.55,.9,cloud)*.3);
+        // Body colour: murky green shallows turning to blue-green in the middle.
+        vec3 deep=mix(vec3(.07,.21,.17),vec3(.04,.17,.24),smoothstep(.25,.75,bank));
+        deep*=1.+(a+b)*.6*attenuation;
+        outgoingLight=mix(deep,sky,.06+.46*fresnel);
+        #if NUM_DIR_LIGHTS>0
+          vec3 sun=normalize(directionalLights[0].direction);
+          float glint=pow(max(dot(reflect(-viewDir,normal),sun),0.),38.);
+          float sparkle=pondDetail>.5?smoothstep(.1,.4,pondNoise(p*7.5+drift*5.)):1.;
+          outgoingLight+=directionalLights[0].color*glint*(.35+sparkle)*.8*attenuation;
+        #endif
         #include <opaque_fragment>
       `);
   };
-  return {material,update(clock){time.value=clock;},setQuality(profile){detail.value=profile==='high'?1:.32;}};
+  return {material,update(clock){time.value=clock;waterClock.value=clock;},setQuality(profile){detail.value=profile==='high'?1:.32;}};
 }
 
 export function buildPondShore(world,pond,quality){

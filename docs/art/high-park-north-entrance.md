@@ -31,3 +31,27 @@ O passe cobre a entrada e seu entorno imediato. O acervo inclui dois modelos
 de sakura em dois níveis de detalhe para uso futuro em áreas documentadas.
 As texturas e ferragens constituem uma aproximação estilizada. A validação em
 telefone físico é necessária antes de estender esse nível de detalhe ao parque.
+
+## Decoração da chegada (spec 0006)
+
+Para aproximar o começo do parque de `docs/references/target-look.webp`, a
+entrada ganhou mobiliário e vegetação baixa procedurais ao longo dos caminhos
+OSM: bancos de ripas, postes de luz com bandeiras, lixeiras, uma placa
+"High Park", cerca de madeira com tela, arbustos de folhas (parte com flores
+brancas), pedras com musgo, tufos de grama e canteiros de flores. A posição
+de cada peça é cenográfica e ilustrativa, não registra mobiliário real do
+parque. As árvores e as sakuras permanecem como estavam.
+
+O plano (`src/entrance-dressing-plan.js`) é determinístico e alimenta tanto a
+cena quanto os obstáculos físicos. A geometria (`src/entrance-dressing.js`) é
+mesclada em 4 chamadas de desenho e cerca de 13 mil triângulos. As texturas de
+folhas, flores, tela e placa são desenhadas em canvas na montagem do setor.
+
+### Ao longo do parque
+
+O mesmo vocabulário se repete nos caminhos de pedestres de todo o recorte
+(`src/park-dressing-plan.js`), em setores de 128 m que entram e saem com o
+jogador. Postes só aparecem em caminhos pavimentados. A chegada, o zoológico, a
+parada do Grenadier, o Maple Leaf Gardens, a margem do lago e Cherry Hill ficam
+de fora porque têm arte própria, e nada se aproxima de uma sakura. Perto das
+sakuras os arbustos florescem e as flores do chão puxam para o rosa.

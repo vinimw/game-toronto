@@ -8,7 +8,8 @@ import {buildingPlacement,addBuildingFoundation} from './building-grounding.js';
 import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
 import {tennisBlocks} from './park-sports.js';
-import {pondId,pondWater} from './grenadier-pond.js';
+import {pondWater} from './grenadier-pond.js';
+import {buildWaterEdge,smoothOutline} from './water-edge.js';
 import {hillSurface,cherrySky} from './cherry-hill-surfaces.js';
 import {cherryHill} from './cherry-hill-manifest.js';
 import {resolveMemoryPoints} from './memories.js';
@@ -21,7 +22,7 @@ import {buildDemoCafe} from './demo-cafe.js';
 import {plantPark} from './park-vegetation.js';
 import {addPathBatches,terrainTexture,worldUVs} from './park-surfaces.js';
 import {pathWidth} from './visual-settings.js';
-import {entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
+import {entranceDressingObstacles,entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
@@ -105,7 +106,9 @@ export function buildWorld(scene,world,portals=[],evidence){
     ground.rotation.x=-Math.PI/2;ground.position.y=-.1;ground.receiveShadow=true;scene.add(ground);
   }
   const greens=world.features.filter(f=>f.kind==='green'),paths=world.features.filter(f=>f.kind==='path'||f.kind==='rail');
-  const buildings=world.features.filter(f=>f.kind==='building'),waters=world.features.filter(f=>f.kind==='water');
+  const buildings=world.features.filter(f=>f.kind==='building'),sourceWaters=world.features.filter(f=>f.kind==='water');
+  // Small ponds get rounded outlines; the mapped polygons still drive collision.
+  const waters=terrain?sourceWaters.map(water=>({...water,points:smoothOutline(water.points)})):sourceWaters;
   if(terrain)addTerrainChunks(scene,terrain,[...world.features.filter(f=>f.kind==='sport'),...greens],style,texture,waters);
   if(terrain){
     const garden=greens.find(feature=>feature.osmId===mapleWay);
@@ -115,7 +118,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     const height=real&&feature.tags?.landuse==='grass'?-.021:real&&wooded?-.023:-.025;
     const mesh=flat(feature.points,height,wooded?style.woodland:style.meadow);
     worldUVs(mesh.geometry,true,real);mesh.material.map=texture;scene.add(mesh);
-    evidence?.polygon(feature,mesh);
+    evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   }
   let entrance=null,quality='high',detailFocus=[];
   const forestTrees=terrain&&world.dataset==='high-park-expanded'?createForestPlacements(world):[];
@@ -130,15 +133,16 @@ export function buildWorld(scene,world,portals=[],evidence){
     }
   }
   const pathLayers=[];
-  let pond;
+  const ponds=[];
   waters.forEach(feature=>{
     const mesh=flat(feature.points,terrain?.waterLevel(feature.points)??.02,style.water);
-    if(terrain&&feature.osmId===pondId){
-      const base=mesh.material;pond=pondWater(base);mesh.material=pond.material;base.dispose();
+    if(terrain){
+      const base=mesh.material,pond=pondWater(base);ponds.push(pond);mesh.material=pond.material;base.dispose();
     }
+    if(terrain)scene.add(buildWaterEdge({points:feature.points,level:terrain.waterLevel(feature.points),terrain,osmId:feature.osmId}));
     mesh.name='osm-water:'+feature.osmId;mesh.userData={osmId:feature.osmId,system:'osm-water-surface'};
     scene.add(mesh);
-    evidence?.polygon(feature,mesh);
+    evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   });
   const routeMeshes=terrain?paths.map(feature=>({...feature,points:densify(feature.points)})):paths;
   addPathBatches(scene,routeMeshes,style,pathWidth,texture,evidence?.strip,real,terrain,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
@@ -172,6 +176,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     getSeasonalTreePlacements:()=>vegetation?.seasonalTreePlacements??[],
     setSeasonalFallbackVisible:visible=>vegetation?.setSeasonalFallbackVisible?.(visible),
     forestTrees,
+    getPhysicalObstacles:()=>physicalObstacles,
     setForestFallbackVisible:(ids,visible)=>vegetation?.setForestFallbackVisible?.(ids,visible),
     onSakuraArt:(art,active)=>{
       if(active){activeSakuraArts.add(art);art.setOccluders(cameraOccluders);}
@@ -235,7 +240,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   vegetation=world.vegetation===false?{trees:0,cameraVolumes:[],setQuality(){}}:
     plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment,forestTrees);
   for(const obstacle of vegetation.physicalObstacles??[])physicalObstacles.add(obstacle);
-  if(world.entranceEnabled)for(const obstacle of entranceTreeObstacles)physicalObstacles.add(obstacle);
+  if(world.entranceEnabled)for(const obstacle of [...entranceTreeObstacles,...entranceDressingObstacles(world)])physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of zooFenceObstacles())physicalObstacles.add(obstacle);
   if(hill)for(const [index,tree] of cherryPlacements(world).entries())physicalObstacles.add({
@@ -256,7 +261,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   function setQuality(profile){
     quality=profile;
     setFacadeDetail(profile);
-    pond?.setQuality(profile);
+    for(const pond of ponds)pond.setQuality(profile);
     streaming?.setQuality(profile);
     vegetation.setQuality(profile);
     entrance?.setQuality(profile);
@@ -266,7 +271,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   const regionId=scene.name.startsWith('region:')?scene.name.slice('region:'.length):null;
   const memoryPoints=resolveMemoryPoints(regionId,world,canWalk);
   const animateMarkers=addMemoryMarkers(scene,memoryPoints,terrain);
-  const animateMemoryMarkers=clock=>{animateMarkers(clock);pond?.update(clock);};
+  const animateMemoryMarkers=clock=>{animateMarkers(clock);for(const pond of ponds)pond.update(clock);};
   for(const portal of world.mode==='osm'?[]:portals){
     const gate=new THREE.Group();gate.name=portal.id;gate.position.set(portal.position[0],0,portal.position[1]);
     const gateMaterial=material(0x85664c);

@@ -5,6 +5,8 @@ import {densify} from './high-park-terrain.js';
 import {collectResources} from './scene-resources.js';
 import {realPathAppearance} from './visual-settings.js';
 import {warmPathTone,leafGlow} from './park-surface-finish.js';
+import {entranceDressingPlan} from './entrance-dressing-plan.js';
+import {buildEntranceDressing} from './entrance-dressing.js';
 
 // Site anchor estimated from the municipal photograph and Colborne Lodge Dr.
 // The six primary trees correspond to mapped OSM points; species are art choices.
@@ -26,6 +28,8 @@ export const entranceTreeObstacles=trees.map(([osmId,x,z,variant,scale],index)=>
   id:'north-tree:'+index,osmId,x,z,kind:'tree',sector:'north-entrance',
   radius:(variant.startsWith('maple')?.64:.55)*scale,height:(variant.startsWith('maple')?13.8:11.7)*scale,
 }));
+// Furniture and low planting at the arrival; shares one plan with the obstacles.
+export const entranceDressingObstacles=world=>entranceDressingPlan(world,entranceTreeObstacles).obstacles;
 const area=[-65,-168,33,-68];
 const surfaceArea=[-65,-168,33,-24];
 function weight(x,z){
@@ -127,6 +131,8 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
   gate.updateMatrixWorld(true);
 
   const gateBlocks=entranceGateBlocks(world);
+  const dressing=buildEntranceDressing(entranceDressingPlan(world,entranceTreeObstacles),terrain);
+  root.add(dressing.group);
 
   const instances=new Map(),batches=[],cameraVolumes=[];
   const leafMaps=new Map();
@@ -277,6 +283,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     setDetailFocus,setOccluders,anchorShadow,
     evidence:{gate:{geographic:gateAnchor,position:gatePosition,pillars:gateBlocks.length},
       matureTreePlacements:items.map(({osmId,x,z,variant})=>({osmId,local:[x,z],variant})),
-      materials:Object.keys(materials),instancedBatches:batches.length},
+      materials:Object.keys(materials),instancedBatches:batches.length,
+      dressing:{triangles:dressing.triangles,drawCalls:dressing.drawCalls}},
   };
 }
