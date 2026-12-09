@@ -46,10 +46,10 @@ function makeBuilding(f,index){
   const s=new THREE.Shape();points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
   const h=contextHeight(f);
   const zooContext=zooShelters.has(f.osmId);
-  // Conspicuous context buildings on the principal walks keep their bespoke treatment.
+  // Only Zoo shelters and the café keep their bespoke treatment (docs/specs/0004).
   const priority=zooContext||[43806358,174188410,125699285,225522407,287897795,318032889,808436226,225522399].includes(f.osmId);
   // Everything else gets inferred roofs and a procedural facade (docs/specs/0004).
-  if(!priority&&f.osmId!==cafeWay){const generic=makeFacadeBuilding(f,h,index);if(generic)return generic;}
+  if(!zooContext&&f.osmId!==cafeWay){const generic=makeFacadeBuilding(f,h,index);if(generic)return generic;}
   const color=zooContext?new THREE.Color(0x704f3c):f.osmId===cafeWay?new THREE.Color(0x90634f):new THREE.Color().setHSL(.065+rand()*.045,.18+rand()*.13,.30+rand()*.14);
   const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:1,steps:1}),new THREE.MeshLambertMaterial({color}));
   mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;mesh.castShadow=false;

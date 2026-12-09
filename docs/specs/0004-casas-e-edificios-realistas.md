@@ -1,10 +1,10 @@
-# 0004 · Casas e edifícios mais realistas (telhados, fachadas, janelas, portas)
+# 0004 · Gráfico mais realista e pintado (casas, luz, vegetação, chão)
 
-- **Status:** implementada
+- **Status:** proposta
 - **Data:** 2026-12-09
 - **Área:** render, mapa-dados, performance, assets
 - **Depende de:** 0001 (itens 1, 2, 5, 8, 17, 19, 21), 0003
-- **Afeta:** `src/world.js`, `src/terrain-buildings.js`, `src/high-park-streaming.js` (mesmo caminho de lote), `src/movement.js` (`buildingHeight`), auditoria do Review Export (`tools/review/review-page.js`), `docs/art/` e `docs/REVIEW_EXPORT.md`; futuras specs de luz/cor, vegetação e chão (0005–0007)
+- **Afeta:** `src/world.js`, `src/terrain-buildings.js`, `src/high-park-streaming.js` (mesmo caminho de lote), `src/movement.js` (`buildingHeight`), auditoria do Review Export (`tools/review/review-page.js`), `docs/art/` e `docs/REVIEW_EXPORT.md`; luz/cor, vegetação e chão passam a fazer parte desta mesma spec (ver "Escopo ampliado")
 - **Specs lidas antes de começar:** 0001, 0002, 0003
 
 ## Contexto
@@ -45,7 +45,7 @@ O usuário quer o visual do mapa mais próximo do realismo ilustrado da personag
 - **Review Export:** ver item 8; `tools/review/review-page.js` e a documentação mudam juntos.
 - **Alturas:** garagens passam de 6,4 m para 3,2 m e prédios sem tag para 12,8 m, o que altera o volume da câmera e a oclusão nesses pontos.
 - **Cena Toronto demonstrativa:** usa o mesmo `makeBuilding` sem lotes; ganha telhados e, com o mesmo material, as fachadas.
-- **Specs futuras:** 0005 (luz e cor) reajusta exposição, luz ambiente e cor, e deve **reavaliar a cor das fachadas definida aqui**.
+- **Luz e cor** (etapa seguinte deste PR) reajustam exposição, luz ambiente e cor e devem reavaliar a cor das fachadas definida aqui.
 
 ## Resultado
 Implementada em `feat/graphics-realism`. Documentação: [docs/art/building-facades.md](../art/building-facades.md).
@@ -57,3 +57,9 @@ Implementada em `feat/graphics-realism`. Documentação: [docs/art/building-faca
 
 ## Notas posteriores
 *(append-only)*
+
+## Escopo ampliado e iteração 2 (mesma spec, mesmo PR)
+Regra do projeto confirmada pelo usuário: **uma spec por PR**; ajustes pedidos antes do PR ser mesclado entram nesta spec, não em novas. Após testar a primeira versão, o usuário avaliou que as casas "ainda parecem Minecraft" e enviou uma imagem de referência (`docs/references/target-look.webp`): luz quente com sombras salpicadas, copas densas e detalhadas, grama e flores, caminho de terra pintado, fundo suave. Por isso este PR cobre o gráfico como um todo, em etapas, e o título passou de "casas" para "gráfico".
+
+Etapa 1 (casas, feita): janelas, porta, peitoril, venezianas e cornija viram geometria; vidro com céu e cortinas; pinceladas, lavagens de cor, escorrimento e musgo no shader; paleta quente; prédios do eixo principal passam pelo mesmo gerador; `fwidth` fora do ramo condicional; critério de telhado mais estrito. Orçamento: média de 220 triângulos por edifício (era 55), no máximo 16 janelas emolduradas; sem chamadas de desenho novas.
+Etapas seguintes neste PR: luz e cor (sol quente, sombras, névoa, tom), vegetação e chão/caminhos, conforme a referência. Cada etapa registra aqui o resultado e as medidas.

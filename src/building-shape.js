@@ -80,8 +80,8 @@ const houseLike=new Set(['house','detached','semidetached_house','terrace','bung
 const flatTypes=new Set(['apartments','retail','commercial','industrial','office','hospital','school','university','garage','garages','carport','shed','service','greenhouse','warehouse','public','civic']);
 const roofShapes={gabled:'gable',hipped:'hip',pyramidal:'pyramid',flat:'flat',skillion:'flat',half_hipped:'hip',gambrel:'gable',mansard:'hip'};
 // A roof laid over the oriented rectangle must not hang far over a missing corner.
-export const roofFillThreshold=.9;
-export const roofMaxMissingArea=10;
+export const roofFillThreshold=.92;
+export const roofMaxMissingArea=6;
 
 // Deterministic roof choice. `rand` is a seeded generator in [0,1).
 export function chooseRoof(tags={},ring,rect,rand){

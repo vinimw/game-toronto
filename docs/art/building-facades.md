@@ -46,3 +46,7 @@ pedra (superfície 3).
 Telhados: plano 319, duas águas 230, piramidal 187, quatro águas 53.
 Triângulos por edifício: média 55, mediana 33, máx 736. **FPS em aparelho
 físico não foi medido** (0001, item 8).
+
+## Relevo e acabamento (spec 0004)
+
+Janelas, portas, peitoris, venezianas e cornijas são geometria (`decorateWall`); o shader desenha vidro, pinceladas e desgaste. Orçamento atual: média de 220 triângulos por edifício, no máximo 16 janelas emolduradas por edifício. Os números de triângulos da seção anterior são da spec 0004.

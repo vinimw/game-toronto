@@ -67,7 +67,7 @@ test('gabled house: outward wall normals, roof above the eave and bounded overha
   const pos=walls.attributes.position,nor=walls.attributes.normal;
   const centre=[3,4];
   for(let i=0;i<pos.count;i+=3){
-    if(Math.abs(nor.getY(i))>.5)continue;
+    if(Math.abs(nor.getY(i))>.5||walls.attributes.aSurface.getZ(i)!==1)continue; // main wall faces only
     const mid=[(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3,(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3];
     if(Math.hypot(mid[0]-centre[0],mid[1]-centre[1])<1e-6)continue;
     assert.ok(nor.getX(i)*(mid[0]-centre[0])+nor.getZ(i)*(mid[1]-centre[1])>0,'wall normal points away from the centre');
@@ -117,9 +117,9 @@ test('every building in the expanded OSM snapshot gets finite, budgeted geometry
     for(const g of [built.walls,built.roof])for(const v of g.attributes.position.array)assert.ok(Number.isFinite(v));
     shapes.set(built.info.roofShape,(shapes.get(built.info.roofShape)??0)+1);
     triangles+=built.info.triangles;
-    assert.ok(built.info.triangles<900,'triangle budget for '+f.osmId);
+    assert.ok(built.info.triangles<2500,'triangle budget for '+f.osmId);
   }
-  assert.ok(triangles/features.length<90,'average triangles per building '+triangles/features.length);
+  assert.ok(triangles/features.length<240,'average triangles per building '+triangles/features.length);
   for(const kind of ['gable','hip','pyramid','flat'])assert.ok(shapes.get(kind)>0,kind);
 });
 
@@ -134,18 +134,19 @@ test('facade buildings merge with foundations and boxes into a single batch mesh
   assert.ok(merged.getAttribute('aFacade')&&merged.getAttribute('aSurface'));
   assert.equal(merged.getAttribute('aFacade').count,merged.getAttribute('position').count);
   assert.ok(merged.getAttribute('aSurface').array.some(v=>v===SURFACE.stucco),'foundation carries the plinth surface');
-  assert.ok(scene.children[0].material.customProgramCacheKey().startsWith('facade-v1|'));
+  assert.ok(scene.children[0].material.customProgramCacheKey().startsWith('facade-v2|'));
 });
 
 test('facade shader exposes attributes and the quality switch',()=>{
   const material=applyFacadeShader(new THREE.MeshStandardMaterial({vertexColors:true}));
   const shader={uniforms:{},
     vertexShader:'#include <begin_vertex>',
-    fragmentShader:'#include <color_fragment>\n#include <metalnessmap_fragment>'};
+    fragmentShader:'#include <color_fragment>\n#include <emissivemap_fragment>\n#include <metalnessmap_fragment>'};
   material.onBeforeCompile(shader,null);
   assert.match(shader.vertexShader,/attribute vec4 aFacade/);
   assert.match(shader.fragmentShader,/vFacade/);
   assert.match(shader.fragmentShader,/roughnessFactor=mix/);
+  assert.match(shader.fragmentShader,/totalEmissiveRadiance\+=facadeGlow/);
   assert.equal(shader.uniforms.facadeDetail,facadeDetail);
   setFacadeDetail('low');assert.equal(facadeDetail.value,0);
   setFacadeDetail('balanced');assert.equal(facadeDetail.value,1);
@@ -159,4 +160,16 @@ test('roof overhang stays inside the review tolerance and heights depend on type
   assert.equal(buildingHeight({building:'apartments','building:levels':'6'}),6*3.2);
   assert.equal(buildingHeight({building:'house'}),6.4);
   assert.equal(buildingHeight({building:'garage',height:'5'}),5);
+});
+
+test('windows, door and cornice are real geometry on house walls',()=>{
+  const built=buildBuildingGeometry(house(rectangle(12,8),{building:'house','building:levels':'2'},9),6.4,seeded(11));
+  const kinds=new Map();
+  const surface=built.walls.getAttribute('aSurface');
+  for(let i=0;i<surface.count;i++)kinds.set(surface.getX(i),(kinds.get(surface.getX(i))??0)+1);
+  assert.ok(kinds.get(SURFACE.glass)>=6*4,'glass quads for windows');
+  assert.ok(kinds.get(SURFACE.paint)>kinds.get(SURFACE.glass),'frames, sills, door and cornice');
+  const garage=buildBuildingGeometry(house(rectangle(6,6),{building:'garage'},10),3.2,seeded(3));
+  const gs=garage.walls.getAttribute('aSurface');
+  for(let i=0;i<gs.count;i++)assert.notEqual(gs.getX(i),SURFACE.glass);
 });

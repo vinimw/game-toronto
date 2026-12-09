@@ -10,16 +10,19 @@ import {applyFacadeShader} from './facade-shader.js';
 // the OSM tags (roof:shape, building:colour, roof:colour, building:material)
 // provide them.
 
-export const SURFACE={smooth:0,brick:1,siding:2,stucco:3,shingle:4,membrane:5,panel:6};
+export const SURFACE={smooth:0,brick:1,siding:2,stucco:3,shingle:4,membrane:5,panel:6,glass:7,paint:8};
 export const roofOverhang=.22;
 const parapetHeight=.55,chimneyHeight=1.1;
 
-const brickColors=[0x8c4a3a,0x9a5340,0x7b4034,0xa55e48,0x6e3d33,0xb06a52];
-const sidingColors=[0xd9d2bf,0xbfc9c7,0xa9b8a0,0xd8c9a6,0x8e9aa6,0xe6e0d2];
-const stuccoColors=[0xdcd0b6,0xcbbfa5,0xe2d9c6,0xb9a98a];
-const panelColors=[0xcfc9bd,0xc4bfb4,0xd6d0c2];
-const roofColors=[0x4a4744,0x5b4a40,0x3f4a47,0x6a5c52,0x56514d];
-const membraneColors=[0x5e5f5a,0x6a6a64,0x575a58];
+const brickColors=[0xb0674f,0xa35a47,0xc07a5c,0x9a6a58,0xb98064,0x93564a];
+const sidingColors=[0xe8dcc0,0xc9d6d0,0xb7c7a8,0xe3c9a0,0x9db0c2,0xefe6d6];
+const stuccoColors=[0xe6d6b8,0xd9c3a0,0xeadfce,0xc8b08a];
+const panelColors=[0xd8d0c0,0xcfc8b8,0xdcd4c4];
+const roofColors=[0x6b4f45,0x4f5654,0x7a5b4a,0x8a4f3c,0x4a4e58];
+const membraneColors=[0x6a6a62,0x75756c,0x62655f];
+const trimColors=[0xf1ead8,0xe6dfcc,0xd9d2bf];
+const shutterColors=[0x3f5a4a,0x2f3f5a,0x6a2f33,0x4a4a3f];
+const doorColors=[0x7a2a2a,0x2d4a3a,0x2a3a5a,0x2a2a2a,0x8a5a2e];
 const capColor=0x8a877d,chimneyColor=0x7a4a3d;
 
 const materialKinds={brick:SURFACE.brick,wood:SURFACE.siding,timber_framing:SURFACE.siding,plaster:SURFACE.stucco,stone:SURFACE.stucco,concrete:SURFACE.panel,glass:SURFACE.panel,metal:SURFACE.panel};
@@ -95,6 +98,60 @@ class GeometryBuilder {
 const UP=[0,1,0];
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s];
 
+
+// Relief that changes the silhouette: windows, door, sill, shutters and cornice.
+// Positions follow a ~3.3 m grid per storey. Everything is an illustrative
+// inference, not a survey of the real facade.
+function decorateWall(g,o){
+  const {budget,a,d,n,L,height,storey,levels,windows,door,trim,shutter,doorColor,canopy,wide,seed,rand,flat,roofColor}=o;
+  const pt=(u,v,off)=>[a[0]+d[0]*u+n[0]*off,v,a[1]+d[1]*u+n[2]*off];
+  const paint=SURFACE.paint;
+  const front=(u0,u1,v0,v1,off,color,kind=paint,f=null)=>{
+    const c=f??[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
+    g.quad([pt(u0,v0,off),pt(u1,v0,off),pt(u1,v1,off),pt(u0,v1,off)],n,color,kind,seed,0,c.map(([x,y])=>[x,y,f?f.rnd??0:0,1]));
+  };
+  const horizontal=(u0,u1,v,o0,o1,hint,color)=>
+    g.quad([pt(u0,v,o0),pt(u1,v,o0),pt(u1,v,o1),pt(u0,v,o1)],hint,color,paint,seed,0,[[u0,0,0,1],[u1,0,0,1],[u1,1,0,1],[u0,1,0,1]]);
+  const trimColor=rgb(trim);
+  if(!flat&&L>=1){
+    front(-.08,L+.08,height-.3,height,.11,trimColor);
+  }
+  if(!windows||L<2.6)return;
+  const n_=Math.max(1,Math.floor(L/3.3+.5)),cell=L/n_;
+  const doorCell=door?Math.min(n_-1,Math.floor(rand()*n_)):-1;
+  const wh=Math.min(1.4,storey*.44),ww=wide?Math.min(cell*.8,2.6):Math.min(1.1,cell*.42),t=.09;
+  for(let c=0;c<n_;c++){
+    const uc=(c+.5)*cell;
+    for(let s=0;s<levels;s++){
+      if(s===0&&c===doorCell){
+        const dw=.5,top=Math.min(2.2,storey*.88);
+        front(uc-.85,uc+.85,0,.14,.4,rgb(0x8a857a));
+        horizontal(uc-.85,uc+.85,.14,0,.4,UP,rgb(0x9a958a));
+        front(uc-dw,uc+dw,.14,top,.05,rgb(doorColor));
+        front(uc-dw-t,uc+dw+t,.14,top+t,.02,trimColor);
+        if(canopy){
+          front(uc-.95,uc+.95,top+.15,top+.35,.55,rgb(roofColor));
+          horizontal(uc-.95,uc+.95,top+.35,0,.55,UP,rgb(roofColor));
+        }
+        continue;
+      }
+      const vc=s*storey+storey*.56,hw=ww/2,hh=wh/2,rnd=rand();
+      const pane=Object.assign([[0,0],[1,0],[1,1],[0,1]],{rnd});
+      if(budget.left-->0){
+        // Frame plate with the glass just in front of it, plus a projecting sill.
+        front(uc-hw-t,uc+hw+t,vc-hh-t,vc+hh+t,.07,trimColor);
+        front(uc-hw,uc+hw,vc-hh,vc+hh,.085,rgb(0x24323a),SURFACE.glass,pane);
+        front(uc-hw-.15,uc+hw+.15,vc-hh-t-.07,vc-hh-t,.17,trimColor);
+        if(shutter!==null){
+          const sw=ww*.45,sc=rgb(shutter);
+          front(uc-hw-t-sw,uc-hw-t,vc-hh-t,vc+hh+t,.06,sc);
+          front(uc+hw+t,uc+hw+t+sw,vc-hh-t,vc+hh+t,.06,sc);
+        }
+      }else front(uc-hw,uc+hw,vc-hh,vc+hh,.04,rgb(0x24323a),SURFACE.glass,pane);
+    }
+  }
+}
+
 // Returns {walls, roof, info} geometry in local coordinates: x/z as the OSM
 // footprint, y relative to the building floor. Eaves are at `height`.
 export function buildBuildingGeometry(feature,height,rand=seeded(1)){
@@ -111,6 +168,11 @@ export function buildBuildingGeometry(feature,height,rand=seeded(1)){
   const windows=type==='garage'||type==='garages'||type==='shed'||type==='carport'?0:1;
   const roofColor=mappedColor(tags['roof:colour'])??rgb(pick(roofChoice.kind==='flat'?membraneColors:roofColors,rand));
   const walls=new GeometryBuilder(),roof=new GeometryBuilder();
+  const budget={left:16}; // fully framed windows per building; the rest are bare panes
+  const trim=pick(trimColors,rand),doorColor=pick(doorColors,rand);
+  const houseType=type==='house'||type==='detached'||type==='terrace'||type==='residential'||type==='semidetached_house';
+  const shutter=houseType&&style.kind!==SURFACE.panel&&rand()<.35?pick(shutterColors,rand):null;
+  const canopy=houseType&&rand()<.6;
 
   // Door on one of the longer edges (not on garages).
   const lengths=ring.map((p,i)=>Math.hypot(ring[(i+1)%ring.length][0]-p[0],ring[(i+1)%ring.length][1]-p[1]));
@@ -122,10 +184,12 @@ export function buildBuildingGeometry(feature,height,rand=seeded(1)){
     if(length<.05)continue;
     const dx=b[0]-a[0],dz=b[1]-a[1];
     const normal=[dz/length,0,-dx/length];
-    const flags=windows*1+(i===doorEdge?2:0);
+    const flags=1;
     const f=(u,v)=>[u,v,length,storey];
     walls.quad([[a[0],0,a[1]],[b[0],0,b[1]],[b[0],height,b[1]],[a[0],height,a[1]]],normal,style.color,style.kind,seed,flags,
       [f(0,0),f(length,0),f(length,height),f(0,height)]);
+    decorateWall(walls,{budget,a,d:[dx/length,dz/length],n:normal,L:length,height,storey,levels,windows,door:i===doorEdge,trim,shutter,doorColor,canopy,
+      wide:style.kind===SURFACE.panel,seed,rand,flat:roofChoice.kind==='flat',roofColor});
     if(roofChoice.kind==='flat'){
       const top=height+parapetHeight,inset=.2,inner=[-normal[0],0,-normal[2]];
       walls.quad([[a[0],height,a[1]],[b[0],height,b[1]],[b[0],top,b[1]],[a[0],top,a[1]]],normal,style.color,style.kind,seed,0,
