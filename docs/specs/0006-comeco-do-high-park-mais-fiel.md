@@ -93,3 +93,5 @@ Não medido: FPS em celular físico; Low não conferido visualmente.
 
 ## Notas posteriores
 *(append-only)*
+
+- 2026-12-09: a spec [0010](0010-zoo-e-objetos-mais-bonitos.md) reutiliza o mesher, o `propsFinish` (com o novo tipo `fur`), `bushCards`, `rock` e `buildWaterEdge` desta spec para o zoo.

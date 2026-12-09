@@ -50,6 +50,9 @@ const propsFinish=material=>patch(material,'dress-props',shader=>{
         diffuseColor.rgb*=.76+.42*speck;
       }else if(kindId>3.5&&kindId<4.5){
         diffuseColor.rgb=mix(vec3(1.,.9,.62),vec3(1.,.97,.8),dNoise(vDressPos.xz*20.));
+      }else if(kindId>5.5){
+        float coat=dNoise(vDressPos.xz*14.+vDressPos.y*9.)*.55+dNoise(vDressPos.xz*43.+vDressPos.y*31.)*.45;
+        diffuseColor.rgb*=.78+.42*coat;
       }`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=kindId<.5?.4:kindId<1.5?.78:kindId<2.5?.93:kindId<4.5?.3:.95;`)
@@ -87,7 +90,7 @@ export function releaseSharedDressingResources(){sharedResources?.dispose();shar
 
 // Soft dark ellipses on the soil under each piece: a stand-in for contact
 // shadow that grounds shrubs, stones and furniture without a shadow pass.
-function groundShade(spots,terrain){
+export function groundShade(spots,terrain){
   if(!spots.length)return null;
   const positions=[],uvs=[],indices=[];
   for(const [x,z,radius] of spots){

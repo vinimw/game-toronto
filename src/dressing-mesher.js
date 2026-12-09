@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Surface kinds read by the props shader (grain, scratches, glow, ...).
-export const KIND={iron:0,wood:1,stone:2,grass:3,glass:4,cloth:5};
+export const KIND={iron:0,wood:1,stone:2,grass:3,glass:4,cloth:5,fur:6};
 const keep=new Set(['position','normal','uv','color','aKind']);
 
 // Accumulates vertex-coloured primitives into one non-indexed geometry.

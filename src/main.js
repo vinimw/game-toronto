@@ -50,7 +50,7 @@ touchHud.addEventListener('change',event=>{
 });
 let world,stats,note;
 const camera=new THREE.PerspectiveCamera(53,innerWidth/innerHeight,.1,1600);
-const renderer=new THREE.WebGLRenderer({antialias:!mobile,alpha:false,powerPreference:'high-performance'});
+const renderer=new THREE.WebGLRenderer({antialias:flags.get('aa')!=='0',alpha:false,powerPreference:'high-performance'});
 let quality=mobile?'balanced':'high';
 function applyQuality(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,qualityProfiles[quality].pixelRatio,mobile?1.25:1.65));
@@ -655,7 +655,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     })),
     camera:{projection:camera.type,position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),
       fovDegrees:camera.fov},
-    graphics:{profile:quality,...qualityProfiles[quality],pixelRatio:renderer.getPixelRatio(),antialias:!mobile},
+    graphics:{profile:quality,...qualityProfiles[quality],pixelRatio:renderer.getPixelRatio(),antialias:renderer.getContextAttributes().antialias},
     resolution:{width:renderer.domElement.width,height:renderer.domElement.height},
   });
 }

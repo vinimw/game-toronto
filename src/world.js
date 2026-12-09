@@ -35,6 +35,20 @@ function flat(points,height,color){
   const s=new THREE.Shape(); points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
   const m=new THREE.Mesh(new THREE.ShapeGeometry(s),material(color)); m.rotation.x=-Math.PI/2; m.position.y=height; m.receiveShadow=true; return m;
 }
+// Low hipped roof with a wide eave over a footprint: the Zoo shelters read as
+// timber buildings instead of flat boxes. The pitch and overhang are illustrative.
+function hipRoof(points,height,color){
+  const ring=points.length>1&&points[0][0]===points.at(-1)[0]&&points[0][1]===points.at(-1)[1]?points.slice(0,-1):points;
+  const cx=ring.reduce((sum,p)=>sum+p[0],0)/ring.length,cz=ring.reduce((sum,p)=>sum+p[1],0)/ring.length;
+  const eave=ring.map(([x,z])=>{const dx=x-cx,dz=z-cz,l=Math.hypot(dx,dz)||1;return [x+dx/l*.55,z+dz/l*.55];});
+  const rise=Math.min(1.5,Math.max(.6,Math.min(...ring.map(([x,z])=>Math.hypot(x-cx,z-cz)))*.42));
+  const positions=[];
+  eave.forEach((a,i)=>{const b=eave[(i+1)%eave.length];positions.push(a[0],height-.08,a[1],b[0],height-.08,b[1],cx,height+rise,cz);});
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.computeVertexNormals();
+  const roof=new THREE.Mesh(geometry,material(color));roof.castShadow=true;roof.receiveShadow=true;return roof;
+}
 // The six OSM footprints inside the Zoo are single-storey animal barns and
 // shelters (the 2016 master plan shows low timber shelters; the rebuilt llama
 // building is a log cabin). Their identities per footprint stay unverified.
@@ -55,7 +69,7 @@ function makeBuilding(f,index){
   const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:1,steps:1}),new THREE.MeshLambertMaterial({color}));
   mesh.rotation.x=-Math.PI/2;mesh.receiveShadow=true;mesh.castShadow=false;
   mesh.userData={osmId:f.osmId,system:'osm-context-building',representation:'generic footprint extrusion; facade colors are approximate'};
-  const roof=flat(points,h+.04,zooContext?0x4f5c47:0x62635c); const group=new THREE.Group();group.userData={...mesh.userData};group.add(mesh,roof);
+  const roof=zooContext?hipRoof(points,h,0x586650):flat(points,h+.04,0x62635c); const group=new THREE.Group();group.userData={...mesh.userData};group.add(mesh,roof);
   // Only conspicuous context buildings on the principal walks. Openings are
   // an illustrative facade treatment, not a measured architectural survey.
   if(priority){
@@ -65,17 +79,16 @@ function makeBuilding(f,index){
     for(let i=1;i<points.length;i++){
       const [ax,az]=points[i-1],[bx,bz]=points[i],dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
       if(length<1)continue;
-      const coping=new THREE.Mesh(new THREE.BoxGeometry(length,.18,.14),material(0x55594e));
-      coping.position.set((ax+bx)/2,h-.12,(az+bz)/2);coping.rotation.y=-Math.atan2(dz,dx);group.add(coping);
       if(zooContext){
-        // Log courses and an eave instead of storey windows.
-        coping.scale.set(1.06,1.6,3.2);coping.position.y=h+.05;coping.material.color.set(0x4f5c47);
+        // Log courses under the hipped roof instead of storey windows.
         for(let course=.45;course<h-.2;course+=.45){
           const log=new THREE.Mesh(new THREE.BoxGeometry(length,.07,.06),material(0x5a3e2b));
           log.position.set((ax+bx)/2,course,(az+bz)/2);log.rotation.y=-Math.atan2(dz,dx);group.add(log);
         }
         continue;
       }
+      const coping=new THREE.Mesh(new THREE.BoxGeometry(length,.18,.14),material(0x55594e));
+      coping.position.set((ax+bx)/2,h-.12,(az+bz)/2);coping.rotation.y=-Math.atan2(dz,dx);group.add(coping);
       const count=Math.floor(length/3.5),levels=Math.max(1,Math.floor(h/3.2));
       for(let level=0;level<levels;level++)for(let window=0;window<count;window++){
         const t=(window+1)/(count+1),panel=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.1,.07),material(0x5d716e));
