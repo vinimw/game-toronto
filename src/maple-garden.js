@@ -175,16 +175,23 @@ export function buildMapleGarden(world,feature,quality){
     narcissus.setColorAt(index,tint.setHex([0xf6efd8,0xf2d45c,0xfff7e6,0xe9c34a][index%4]));
   });
   root.add(narcissus);
-  // Four stone urns brimming with flowers on the paved apron.
-  const urnProfile=[[0,0],[.3,0],[.32,.1],[.2,.2],[.17,.4],[.26,.58],[.4,.74],[.36,.8],[.32,.76],[0,.72]].map(([x,y])=>new THREE.Vector2(x,y));
-  const urnGeometry=new THREE.LatheGeometry(urnProfile,quality==='low'?8:14);
-  const domeGeometry=new THREE.IcosahedronGeometry(.4,1).scale(1,.75,1).translate(0,.85,0);
+  // Four stone urns on square plinths, with a full, rounded crown of mixed flowers.
+  const urnProfile=[[0,.2],[.3,.2],[.31,.26],[.2,.34],[.15,.46],[.2,.58],[.34,.72],[.4,.8],[.38,.86],[.32,.84],[.28,.78],[0,.76]].map(([x,y])=>new THREE.Vector2(x,y));
+  const urnGeometry=mergeGeometries([new THREE.LatheGeometry(urnProfile,quality==='low'?8:16),new THREE.BoxGeometry(.78,.2,.78).translate(0,.1,0).toNonIndexed(),new THREE.BoxGeometry(.64,.08,.64).translate(0,.24,0).toNonIndexed()].map(g=>g.index?g.toNonIndexed():g));
+  urnGeometry.computeVertexNormals();
+  const bloomPieces=[];
+  const clump=new THREE.IcosahedronGeometry(.22,1);
+  for(let i=0;i<9;i++){
+    const angle=i*2.399,radius=i?.2+.04*(i%3):0,piece=clump.clone().scale(1,.8,1).translate(Math.cos(angle)*radius,.95+(i?0:.12)+.03*(i%2),Math.sin(angle)*radius);
+    bloomPieces.push(piece.toNonIndexed());
+  }
+  const domeGeometry=mergeGeometries(bloomPieces);clump.dispose();
   const urns=new THREE.InstancedMesh(urnGeometry,material(0xc9c2b2),4),domes=new THREE.InstancedMesh(domeGeometry,material(0xffffff),4);
   for(let k=0;k<4;k++){
     const angle=Math.PI/4+k*Math.PI/2,x=center[0]+Math.cos(angle)*8.2,z=center[1]+Math.sin(angle)*8.2;
-    pose.position.set(x,height(x,z)+.04,z);pose.rotation.y=angle;pose.scale.setScalar(1.5);pose.updateMatrix();
+    pose.position.set(x,height(x,z)+.04,z);pose.rotation.y=angle;pose.scale.setScalar(1.6);pose.updateMatrix();
     urns.setMatrixAt(k,pose.matrix);domes.setMatrixAt(k,pose.matrix);
-    domes.setColorAt(k,tint.setHex([0xc7384a,0xf3ecdc,0xd9566a,0xe7b94a][k]));
+    domes.setColorAt(k,tint.setHex([0xd8384f,0xf6eedd,0xe56b7d,0xedbb45][k]));
   }
   urns.castShadow=domes.castShadow=true;
   root.add(urns,domes);

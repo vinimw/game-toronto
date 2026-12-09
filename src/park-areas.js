@@ -14,6 +14,28 @@ export const areaSectors=world=>cellSectors('high-park:areas:',(world.areas??[])
 
 const ground={playground:0xb39d72,flowerbed:0x6a5238,ice_rink:0xdce8ee,beach:0xdccb9d,wetland:0x7a8a50,scrub:0x82924f,dog_park:0x93a567};
 const turf=new THREE.Color(0x93a567);
+// A plant is a rosette of curved, tapering leaves around a stem; the bloom is a closed lathe cup with
+// a pinched tip. Both are sculpted volumes (not flat decals) and share one geometry across the whole park.
+function plantFoliage(){
+  const parts=[];
+  for(let k=0;k<6;k++){
+    const angle=k*1.047+.3,dx=Math.cos(angle),dz=Math.sin(angle),rows=[];
+    for(let j=0;j<=4;j++){
+      const t=j/4,reach=.05+.3*t,y=.04+.36*Math.sin(t*1.45)*(1-.35*t*t),w=.075*Math.sin(Math.PI*Math.min(1,t*1.12))**.7;
+      rows.push([[dx*reach-dz*w,y,dz*reach+dx*w],[dx*reach,y+.03*Math.sin(t*3),dz*reach],[dx*reach+dz*w,y,dz*reach-dx*w]]);
+    }
+    const v=[];
+    for(let j=1;j<=4;j++)for(let i=0;i<2;i++){const a=rows[j-1],b=rows[j];v.push(...a[i],...b[i],...a[i+1],...a[i+1],...b[i],...b[i+1]);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));parts.push(g);
+  }
+  parts.push(new THREE.CylinderGeometry(.012,.018,.5,5).translate(0,.25,0));
+  const merged=mergeGeometries(parts.map(g=>{const flat=g.index?g.toNonIndexed():g;flat.deleteAttribute('normal');flat.deleteAttribute('uv');return flat;}));parts.forEach(g=>g.dispose());
+  merged.computeVertexNormals();return merged;
+}
+function tulipCup(){
+  const profile=[[0,0],[.045,.012],[.085,.07],[.09,.13],[.065,.19],[.03,.225],[0,.24]].map(([x,y])=>new THREE.Vector2(x,y));
+  return new THREE.LatheGeometry(profile,7).translate(0,.5,0);
+}
 const wood=[0x9a7448,0x8d6a41,0xa37d50],paint=[0xd9694f,0x4f8fb5,0xe0b84a,0x5f9a5c];
 const unit=new THREE.BoxGeometry(1,1,1);
 const centroidOf=points=>{const ring=points.slice(0,-1);return [ring.reduce((n,p)=>n+p[0],0)/ring.length,ring.reduce((n,p)=>n+p[1],0)/ring.length];};
@@ -123,9 +145,9 @@ export function buildAreas(world,sector){
         mesher.add(unit,compose(new THREE.Matrix4(),[(ax+bx)/2,(ya+yb)/2+.07,(az+bz)/2],[0,Math.atan2(-(bz-az),bx-ax),-Math.atan2(yb-ya,length)],[length+.05,.16,.16]),0xb7b1a2,{kind:KIND.stone});
       }
       const tints=[0xe5667a,0xf2c14e,0xf5f0e6,0xb985d9,0xf08a4b];
-      around(THREE.MathUtils.clamp(Math.round(size*6),20,100),.12,(x,z)=>{
+      around(THREE.MathUtils.clamp(Math.round(size*3.5),14,60),.12,(x,z)=>{
         const y=terrain.at(x,z);
-        mounds.push([x,y+.06,z,.11+random()*.08]);blooms.push([x,y+.2+random()*.1,z,.06+random()*.035,tints[Math.floor(random()*tints.length)]]);
+        mounds.push([x,y+.02,z,.6+random()*.5,random()*6.28]);blooms.push([x,y+.02,z,mounds[mounds.length-1][3],mounds[mounds.length-1][4],tints[Math.floor(random()*tints.length)]]);
       });
     }else if(area.type==='playground'){
       let n=0;
@@ -159,8 +181,9 @@ export function buildAreas(world,sector){
     list.forEach((item,i)=>{place(item);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,tint.setHex(colour(item,i)));});
     mesh.name=name;mesh.receiveShadow=true;root.add(mesh);
   };
-  instanced('flower-mounds',new THREE.IcosahedronGeometry(1,1),mounds,([x,y,z,r])=>{dummy.position.set(x,y,z);dummy.scale.set(r*1.4,r*.8,r*1.4);dummy.rotation.set(0,x,0);},(_,i)=>[0x4f7a3b,0x5e8a45,0x456f35][i%3]);
-  instanced('flower-heads',new THREE.OctahedronGeometry(1,0),blooms,([x,y,z,r])=>{dummy.position.set(x,y,z);dummy.scale.setScalar(r);dummy.rotation.set(0,0,0);},item=>item[4]);
+  const place=([x,y,z,r,yaw])=>{dummy.position.set(x,y,z);dummy.scale.setScalar(r);dummy.rotation.set(0,yaw??0,0);};
+  instanced('flower-leaves',plantFoliage(),mounds,place,(_,i)=>[0x4f8a3b,0x5e9a45,0x468032][i%3]);
+  instanced('flower-heads',tulipCup(),blooms,place,item=>item[5]);
   instanced('wetland-reeds',createReedGeometry(),tufts,([x,y,z,s,yaw])=>{dummy.position.set(x,y,z);dummy.scale.set(s,s*1.5,s);dummy.rotation.set(0,yaw,0);},(_,i)=>[0x6b7d45,0x7f8f4e,0x5d7340][i%3]);
   instanced('scrub',new THREE.IcosahedronGeometry(1,1),shrubs,([x,y,z,s,yaw])=>{dummy.position.set(x,y,z);dummy.scale.set(s,s*.7,s);dummy.rotation.set(0,yaw,0);},(_,i)=>[0x5d7a3e,0x6e8a46,0x516e38,0x7a8f4c][i%4]);
   const triangles=root.children.reduce((n,mesh)=>n+((mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3)*(mesh.count??1),0);
