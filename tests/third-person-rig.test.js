@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {ThirdPersonRig,coupledRigSettings} from '../src/third-person-rig.js';
+import {ThirdPersonRig,coupledRigSettings,steerResponse} from '../src/third-person-rig.js';
 import {angleDelta} from '../src/camera-follow.js';
 import {joystickAxes} from '../src/controls.js';
 import {PlayerController} from '../src/player-controller.js';
@@ -47,7 +47,7 @@ for(const fps of [30,60,120]){
       assert.ok(sign*turned>Math.PI/2);
       const resumed=step(0,1);
       close(resumed.locomotionHeading,last.locomotionHeading);
-      assert.equal(resumed.targetYaw,last.targetYaw);
+      close(resumed.targetYaw,last.targetYaw);
       assert.ok(Math.abs(angleDelta(resumed.cameraYaw,resumed.targetYaw))<Math.abs(angleDelta(last.cameraYaw,last.targetYaw)));
     }
   });
@@ -81,7 +81,47 @@ test('driven arc and analog speed are independent of render yaw and frame rate',
     close(angleDelta(result.locomotionHeading,paths[0].locomotionHeading),0);
     close(angleDelta(result.cameraYaw,paths[0].cameraYaw),0,.017);
   }
-  close(coupledRigSettings.turnRate,Math.PI*2/3);
+  close(coupledRigSettings.turnRate,1.5);
+});
+
+test('joystick steering is gentle near the center and unchanged at full lock',()=>{
+  assert.equal(steerResponse(0),0);
+  for(const small of [.02,.08,.1,-.1,-.05])assert.equal(steerResponse(small),0,'dead zone');
+  close(steerResponse(1),1);close(steerResponse(-1),-1);
+  close(steerResponse(2),1,1e-12);
+  let last=0;
+  for(let x=.11;x<=1;x+=.01){
+    const y=steerResponse(x);
+    assert.ok(y>last&&y<=1,'strictly increasing');
+    close(steerResponse(-x),-y);
+    last=y;
+  }
+  // The old response was linear; half deflection must now turn well under half as fast.
+  assert.ok(steerResponse(.5)<.4&&steerResponse(.5)>.1);
+  assert.ok(steerResponse(.5)*coupledRigSettings.turnRate<.5*Math.PI*2/3/2);
+});
+
+for(const fps of [30,60,120]){
+  test(`a half-deflected joystick turns the heading at the shaped rate at ${fps} Hz`,()=>{
+    for(const side of [1,-1]){
+      const step=sim(fps);
+      step(0,1);
+      let result;
+      for(let i=0;i<fps;i++)result=step(side*.5,.5);
+      close(result.locomotionHeading,-side*steerResponse(.5)*coupledRigSettings.turnRate,1e-9);
+      const full=sim(fps);
+      for(let i=0;i<fps;i++)result=full(side,0);
+      close(result.locomotionHeading,-side*coupledRigSettings.turnRate,1e-9);
+    }
+  });
+}
+
+test('a joystick resting inside the dead zone drives straight',()=>{
+  const step=sim(60);
+  let result;
+  for(let i=0;i<60;i++)result=step(.09,1);
+  close(result.locomotionHeading,0);
+  assert.ok(result.speed>0);
 });
 
 
