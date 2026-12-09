@@ -56,3 +56,38 @@ test('clip cadence scales with actual displacement and stays bounded at 15×',()
   assert.equal(playbackRate('Sprint',9*15),1.75);
   assert.equal(playbackRate('Idle',0),1);
 });
+
+test('walking seam keeps its pose and reduces the change in angular velocity',async()=>{
+  const {QuaternionKeyframeTrack,Quaternion}=await import('three');
+  const {smoothWalkLoop}=await import('../src/approved-character/walk-loop.js');
+  const times=[0,.05,.10,.90,.95,1];
+  const angles=[0,-.035,-.06,-.14,-.08,0];
+  const values=angles.flatMap(angle=>[Math.sin(angle/2),0,0,Math.cos(angle/2)]);
+  const track=new QuaternionKeyframeTrack('FootL.quaternion',times,values);
+  function mismatch(interpolant){
+    const at=t=>new Quaternion().fromArray(interpolant.evaluate(t));
+    const dt=.0002;
+    const before=at(1-dt), end=at(1), start=at(0), after=at(dt);
+    const angle=q=>2*Math.atan2(q.x,q.w);
+    return Math.abs((angle(end)-angle(before))-(angle(after)-angle(start)))/dt;
+  }
+  const original=mismatch(track.createInterpolant());
+  smoothWalkLoop(track,1);
+  const interpolant=track.createInterpolant();
+  assert.ok(mismatch(interpolant)<original*.35);
+  assert.deepEqual(Array.from(interpolant.evaluate(0)),Array.from(interpolant.evaluate(1)));
+  assert.ok(Math.abs(interpolant.evaluate(.10)[0]-values[8])<1e-6);
+});
+
+test('approved Walk starts at zero after dropping its exported one-frame hold',async()=>{
+  const {AnimationClip,VectorKeyframeTrack}=await import('three');
+  const {prepareWalkLoop}=await import('../src/approved-character/walk-loop.js');
+  const frame=1/24;
+  const track=new VectorKeyframeTrack('Pelvis.position',[frame,2*frame,3*frame,4*frame],
+    [0,0,0, .1,0,0, -.1,0,0, 0,0,0]);
+  const clip=new AnimationClip('Walk',4*frame,[track]);
+  prepareWalkLoop(clip);
+  assert.equal(track.times[0],0);
+  assert.ok(Math.abs(clip.duration-3*frame)<1e-7);
+  assert.ok(Math.abs(track.times.at(-1)-clip.duration)<1e-7);
+});

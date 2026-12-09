@@ -4,6 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {FootIK} from './foot-ik.js';
 import {Springs} from './springs.js';
+import {prepareWalkLoop} from './walk-loop.js';
 import {playbackRate, requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
 import physics from './physics.json' with {type:'json'};
 
@@ -58,6 +59,7 @@ export function prepareApprovedAvatar({scene, animations}, root) {
       if (nodeName!=='Root') return true;
       return propertyName!=='position' && !(clip.name==='Turn' && propertyName==='quaternion');
     });
+    if (clip.name==='Walk') prepareWalkLoop(clip);
     const action = mixer.clipAction(clip);
     if (transitionClips.has(clip.name)) {
       action.setLoop(THREE.LoopOnce,1);
