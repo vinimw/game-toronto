@@ -3,7 +3,7 @@ import test from 'node:test';
 import {ThirdPersonRig,coupledRigSettings} from '../src/third-person-rig.js';
 import {angleDelta} from '../src/camera-follow.js';
 import {joystickAxes} from '../src/controls.js';
-import {PlayerController} from '../src/player-controller.js';
+import {PlayerController,WALK_SPEED} from '../src/player-controller.js';
 import {projectCameraMovement} from '../src/movement.js';
 
 const close=(a,b,tolerance=1e-9)=>assert.ok(Math.abs(a-b)<tolerance,`${a} != ${b}`);
@@ -72,7 +72,7 @@ test('driven arc and analog speed are independent of render yaw and frame rate',
     const step=sim(fps),input=joystickAxes(18,-24);
     let result;
     for(let i=0;i<fps*2;i++)result=step(...input);
-    assert.ok(result.speed>0&&result.speed<5.1);
+    assert.ok(result.speed>0&&result.speed<WALK_SPEED);
     return result;
   });
   for(const result of paths.slice(1)){
@@ -105,7 +105,7 @@ for(const fps of [30,60,120]){
     const step=sim(fps);
     let result;
     for(let i=0;i<fps;i++)result=step(1,0,{keyboard:true});
-    close(result.position[0],5.1);
+    close(result.position[0],WALK_SPEED);
     close(result.position[1],0);
     close(result.cameraYaw,0);
     step(0,0);
@@ -120,10 +120,10 @@ for(const fps of [30,60,120]){
       if(previousTarget!==null)totalTurn+=angleDelta(previousTarget,result.steeringYaw);
       previousTarget=result.steeringYaw;
       maximumExcursion=Math.max(maximumExcursion,Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1]));
-      close(result.speed,5.1,.001);
+      close(result.speed,WALK_SPEED,.001);
     }
     assert.ok(Math.abs(totalTurn+2*Math.PI)<.04);
-    assert.ok(maximumExcursion>12.2&&maximumExcursion<12.7);
+    assert.ok(maximumExcursion>WALK_SPEED*2.39&&maximumExcursion<WALK_SPEED*2.49);
     assert.ok(Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1])<.55);
     assert.ok(Math.abs(angleDelta(result.cameraYaw,result.targetYaw))<.13);
     const tangent=result.steeringYaw, endOfTurn=result.position;
@@ -131,7 +131,7 @@ for(const fps of [30,60,120]){
     close(angleDelta(result.targetYaw,tangent),0);
     const [lateral,forward]=projectCameraMovement(result.position.map((v,i)=>v-endOfTurn[i]),tangent);
     close(lateral,0);
-    close(forward,5.1);
+    close(forward,WALK_SPEED);
     assert.ok(Math.abs(angleDelta(result.cameraYaw,tangent))<.003);
     const finalYaw=result.cameraYaw;
     result=step(0,0);
@@ -263,7 +263,7 @@ test('reversing diagonal steering changes its rate smoothly without slowing the 
     prior=current;
     current=step(-1,1,{keyboard:true});
     change=angleDelta(prior.steeringYaw,current.steeringYaw);
-    close(current.speed,5.1,.001);
+    close(current.speed,WALK_SPEED,.001);
   }
   assert.ok(change>.012&&change<.015);
 });

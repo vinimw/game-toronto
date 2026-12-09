@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import {angleDelta} from '../../src/camera-follow.js';
+import {WALK_SPEED} from '../../src/player-speed-settings.js';
 import {cameraSettings} from '../../src/visual-settings.js';
 import {enterHighPark,sampleMovement} from './camera-evaluation.mjs';
 import {startViewportVideo} from './full-viewport-video.mjs';
@@ -87,7 +88,7 @@ async function evaluate(browser,server,bundle,mobile,record,fps){
       const result=await collect(name,duration);
       const {samples,first,last}=result;
       assert.ok(samples.every(s=>angleError(s.commandYaw,first.commandYaw)<1e-6),name+' · base de comando mudou');
-      assert.ok(samples.every(s=>Math.abs(s.commandSpeed-5.1*speed)<.001),name+' · multiplicador incorreto');
+      assert.ok(samples.every(s=>Math.abs(s.commandSpeed-WALK_SPEED*speed)<.001),name+' · multiplicador incorreto');
       if(right){
         const sustained=initial.input[0]>.08;
         const maxTurn=Math.max(...samples.map(s=>angleError(initial.cameraYaw,s.cameraYaw)));

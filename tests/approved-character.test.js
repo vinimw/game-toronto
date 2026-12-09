@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Scene} from 'three';
 import {createCharacter} from '../src/character.js';
+import {WALK_SPEED} from '../src/player-speed-settings.js';
 import {playbackRate,requiredClips,selectClip} from '../src/approved-character/locomotion.js';
 import physics from '../src/approved-character/physics.json' with {type:'json'};
 
@@ -22,9 +23,9 @@ test('shipped GLB retains the seven clips, approved mesh and physics joints',()=
 
 test('approved states follow executed movement and tolerate a blocked character holding Shift',()=>{
   assert.equal(selectClip('Idle',2,0,true,15,0),'Idle');
-  assert.equal(selectClip('Idle',2,.9,false,1,0),'Start');
-  assert.equal(selectClip('Start',.08,.9,false,1,0),'Start');
-  assert.equal(selectClip('Start',.12,.9,false,1,0),'Walk');
+  assert.equal(selectClip('Idle',2,.5,false,1,0),'Start');
+  assert.equal(selectClip('Start',.08,.5,false,1,0),'Start');
+  assert.equal(selectClip('Start',.12,.5,false,1,0),'Walk');
   assert.equal(selectClip('Start',.02,5.1,false,1,0),'Walk');
   assert.equal(selectClip('Idle',2,5.1,false,1,0),'Walk');
   assert.equal(selectClip('Idle',2,9,true,1,0),'Run');
@@ -50,8 +51,7 @@ test('load failure retains the stable root and animated procedural fallback',asy
 
 test('clip cadence scales with actual displacement and stays bounded at 15×',()=>{
   assert.ok(playbackRate('Walk',1.2)<playbackRate('Walk',2.5));
-  assert.ok(playbackRate('Walk',2.5)<playbackRate('Walk',5.1));
-  assert.ok(playbackRate('Walk',5.1)<playbackRate('Walk',10.2));
+  assert.ok(playbackRate('Walk',2.5)<playbackRate('Walk',WALK_SPEED));
   assert.equal(playbackRate('Walk',5.1*15),1.75);
   assert.equal(playbackRate('Sprint',9*15),1.75);
   assert.equal(playbackRate('Idle',0),1);

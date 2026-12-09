@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {advanceCameraYaw,allowsRecenter,angleDelta,CameraRecentering} from '../src/camera-follow.js';
 import {joystickAxes} from '../src/controls.js';
+import {WALK_SPEED} from '../src/player-speed-settings.js';
 import {PlayerController} from '../src/player-controller.js';
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
@@ -12,7 +13,7 @@ function verify(axes,frameTimes,{manual=false,speed=1}={}){
   const player=new PlayerController();
   player.setMultiplier(speed);
   const norm=Math.max(1,Math.hypot(...axes));
-  const [lateral,forward]=axes.map(axis=>axis/norm*5.1*speed);
+  const [lateral,forward]=axes.map(axis=>axis/norm*WALK_SPEED*speed);
   let time=0,position=[0,0],yaw=.8,heading=0,frame=0;
   while(time<10-1e-10){
     const dt=Math.min(10-time,frameTimes[frame++%frameTimes.length]);
@@ -99,7 +100,7 @@ for(const fps of [30,60,120]){
   test(`assisted-auto: four sustained inputs preserve lateral motion and bounded yaw for 10 s at ${fps} Hz`,()=>{
     for(const speed of [1,3])for(const [right,forward] of [[1,0],[1,1],joystickAxes(38,0),joystickAxes(27,-27)]){
       const sim=automatic(speed,.8), dt=1/fps;
-      const scale=5.1*speed*dt/Math.max(1,Math.hypot(right,forward));
+      const scale=WALK_SPEED*speed*dt/Math.max(1,Math.hypot(right,forward));
       for(let i=0;i<fps*10;i++){
         const {delta,commandYaw}=sim.step(right,forward,dt);
         close(commandYaw,.8);
@@ -132,8 +133,8 @@ test('releasing lateral input at idle delays and then completes the shortest aut
   assert.equal(sim.follow.rotation.outcome,'completed');
   const next=sim.step(0,1);
   close(next.commandYaw,sim.yaw);
-  close(next.delta[0],-Math.sin(sim.yaw)*5.1/60);
-  close(next.delta[1],-Math.cos(sim.yaw)*5.1/60);
+  close(next.delta[0],-Math.sin(sim.yaw)*WALK_SPEED/60);
+  close(next.delta[1],-Math.cos(sim.yaw)*WALK_SPEED/60);
 });
 
 test('W held through release and rapid W → W+D → W never inherits the automatic yaw',()=>{
@@ -142,8 +143,8 @@ test('W held through release and rapid W → W+D → W never inherits the automa
     const lateral=i<65||i%8<2&&i<100?1:0;
     const step=sim.step(lateral,1);
     close(step.commandYaw,0);
-    close(step.delta[0],lateral*15.3/60/(lateral?Math.SQRT2:1));
-    close(step.delta[1],-15.3/60/(lateral?Math.SQRT2:1));
+    close(step.delta[0],lateral*WALK_SPEED*3/60/(lateral?Math.SQRT2:1));
+    close(step.delta[1],-WALK_SPEED*3/60/(lateral?Math.SQRT2:1));
   }
   for(let i=0;i<120;i++)sim.step(0,1);
   close(sim.yaw,0);

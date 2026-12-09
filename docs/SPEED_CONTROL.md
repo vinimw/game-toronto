@@ -1,8 +1,9 @@
 # Development speed control
 
 The floating speed panel adjusts the persistent PlayerController, shared by all
-regions, from 1× through 5× in 0.5× steps. Normal walk/run speeds remain 5.1/9
-units per simulation second; at 5× they are 25.5/45. The panel displays both
+regions, from 1× through 5× in 0.5× steps. Normal walk/run speeds are `WALK_SPEED`/`RUN_SPEED` in
+`src/player-speed-settings.js` (3/5.5 units per simulation second since spec 0009;
+they were 5.1/9 before); at 5× they are 15/27.5. The panel displays both
 configured speeds and the executed movement speed (zero while idle or blocked).
 
 Use the slider, +/− buttons, Normal (1×), or the keyboard +/−. The = key also
