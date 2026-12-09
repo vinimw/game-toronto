@@ -262,7 +262,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>inputs.keys.delete(e.key.toLowerCase()));
 const controls=bindGameControls({canvas:renderer.domElement,joystick:$('joystick'),stick:$('stick'),
   runButton:$('mobile-run'),inputs,camera:current,settings:cameraSettings,enabled:()=>!manager.loading&&!modalOpen&&!mapOpen,
-  onCameraInput:()=>usesCoupledRig()?coupledRig.orbitManually():recentering.manualInput()});
+  onCameraInput:yawDelta=>usesCoupledRig()?coupledRig.orbitManually(yawDelta):recentering.manualInput()});
 $('btn-recenter').addEventListener('click',requestRecenter);
 const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:touchHud.matches});
 function resetTiming(){controls.reset();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}

@@ -150,3 +150,39 @@ test('manual orbit takes priority over the keyboard diagonal follow',()=>{
   assert.equal(released.manual,true);
   assert.equal(released.following,false);
 });
+
+test('W follows a manual yaw change and keeps the new direction after override',()=>{
+  const rig=new ThirdPersonRig();
+  let yaw=0,manualYaw=0;
+  const step=(dragging=false)=>{
+    const result=rig.step({right:0,forward:1,dt:1/60,yaw,manualYaw,dragging,keyboard:true});
+    yaw=result.cameraYaw;
+    if(result.following)manualYaw=yaw;
+    return result;
+  };
+  close(step().move.yaw,0);
+  rig.orbitManually(1);
+  manualYaw=1;
+  for(let i=0;i<20;i++){
+    const result=step(true);
+    assert.equal(result.manual,true);
+    close(angleDelta(result.move.yaw,result.cameraYaw),0);
+  }
+  for(let i=0;i<120;i++){
+    const result=step();
+    close(angleDelta(result.move.yaw,result.cameraYaw),0,.002);
+  }
+  const result=step();
+  assert.equal(result.following,true);
+  assert.ok(Math.abs(angleDelta(result.move.yaw,1))<.001);
+});
+
+test('pitch and zoom input do not steer W while the camera settles from a diagonal',()=>{
+  const rig=new ThirdPersonRig();
+  const options={dt:1/60,keyboard:true};
+  const diagonal=rig.step({...options,right:1,forward:1,yaw:0,manualYaw:0});
+  rig.orbitManually(0);
+  const forward=rig.step({...options,right:0,forward:1,yaw:diagonal.cameraYaw,manualYaw:diagonal.cameraYaw});
+  close(angleDelta(forward.move.yaw,diagonal.targetYaw),0);
+  assert.equal(forward.following,false);
+});

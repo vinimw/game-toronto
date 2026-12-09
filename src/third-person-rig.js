@@ -21,10 +21,12 @@ export class ThirdPersonRig {
     this.keyboardYaw=null;
     this.keyboardTangent=null;
     this.keyboardOverride=0;
+    this.keyboardAim=false;
     this.manual=false;
     this.pendingManual=false;
   }
-  orbitManually(){
+  orbitManually(yawDelta=0){
+    if(yawDelta)this.keyboardAim=true;
     this.manual=true;
     this.pendingManual=true;
   }
@@ -33,6 +35,7 @@ export class ThirdPersonRig {
     this.keyboardYaw=null;
     this.keyboardTangent=null;
     this.keyboardOverride=0;
+    this.keyboardAim=false;
     this.manual=false;
     this.pendingManual=false;
   }
@@ -46,21 +49,25 @@ export class ThirdPersonRig {
       const manual=this.keyboardOverride>0;
       this.keyboardOverride=Math.max(0,this.keyboardOverride-dt);
       this.pendingManual=false;
+      if(!manual)this.keyboardAim=false;
       if(!throttle)this.keyboardYaw=null;
       else this.keyboardYaw??=yaw;
       const diagonal=drive>0&&steer!==0;
       if(!diagonal&&this.keyboardTangent!==null&&throttle>0)
         this.keyboardYaw=drive>0?this.keyboardTangent:yaw;
-      // The keyboard steers its own travel direction. Camera orbit follows
-      // the tangent but never feeds back into the turning rate.
+      // Diagonal steering has its own turning rate. With forward alone,
+      // deliberate horizontal orbit can establish a new travel direction.
       const turn=diagonal?-Math.sign(steer)*this.keyboardTurnRate*dt:0;
-      const moveYaw=this.keyboardYaw===null?yaw:angleDelta(0,this.keyboardYaw+turn/2);
+      let moveYaw=this.keyboardYaw===null?yaw:angleDelta(0,this.keyboardYaw+turn/2);
       if(diagonal)this.keyboardYaw=angleDelta(0,this.keyboardYaw+turn);
       const heading=drive>0?angleDelta(0,this.keyboardYaw-Math.atan2(steer,drive)):null;
       this.keyboardTangent=diagonal?heading:null;
       const following=!manual&&heading!==null;
       const targetYaw=following?heading:manualYaw;
       const cameraYaw=advanceCameraYaw(yaw,targetYaw,dt,{rate:following?this.cameraRate:cameraSettings.orbit});
+      if(manual&&this.keyboardAim&&drive>0&&!diagonal){
+        this.keyboardYaw=moveYaw=cameraYaw;
+      }
       const scale=chordScale(turn);
       return {move:{right:steer*scale,forward:drive*scale,yaw:moveYaw},cameraYaw,targetYaw,
         locomotionHeading:this.heading,manual,planar:true,following};
