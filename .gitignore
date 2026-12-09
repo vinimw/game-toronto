@@ -49,3 +49,6 @@ Desktop.ini
 
 # Character art work-in-progress renders and Blender studies
 /artifacts/character-v3/
+
+# Third-party and local source assets (Fab downloads, videos, character sources): never versioned
+/assets/

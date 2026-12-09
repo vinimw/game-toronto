@@ -131,7 +131,12 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
   gate.updateMatrixWorld(true);
 
   const gateBlocks=entranceGateBlocks(world);
-  const dressing=buildEntranceDressing(entranceDressingPlan(world,entranceTreeObstacles),terrain);
+  // The shared Devongreen model is optional: if it failed to load, the procedural shrubs stay.
+  let shrubs=null;
+  // `?shrubs=0` (dev only) restores the procedural shrubs for before/after captures.
+  const procedural=import.meta.env?.DEV&&globalThis.location?.search.includes('shrubs=0');
+  if(!procedural)models.devongreen?.traverse(part=>{if(part.isMesh&&!shrubs)shrubs={geometry:part.geometry,material:part.material};});
+  const dressing=buildEntranceDressing(entranceDressingPlan(world,entranceTreeObstacles),terrain,{shrubs});
   root.add(dressing.group);
 
   const instances=new Map(),batches=[],cameraVolumes=[];

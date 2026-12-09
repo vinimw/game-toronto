@@ -110,7 +110,10 @@ export function groundShade(spots,terrain){
 
 // Builds a dressing group: solids (one draw), foliage cards (one), contact
 // shade (one), plus the sign and wire panel when the plan has them.
-export function buildEntranceDressing(plan,terrain,{high=true,resources=createDressingResources()}={}){
+// `shrubs` ({geometry,material}, optional) swaps every other shrub for an instance of the
+// shared Devongreen model; without it, or for small shrubs, the procedural cards stay.
+export const devongreenShrub=(bush,index)=>index%2===0&&bush.size>=.75;
+export function buildEntranceDressing(plan,terrain,{high=true,resources=createDressingResources(),shrubs=null}={}){
   const group=new THREE.Group();group.name='north-entrance-dressing';
   const solid=createMesher(),cards=buffers(),raw=buffers(),wire=buffers(),spots=[];
   const groundAt=(x,z)=>terrain.at(x,z);
@@ -157,10 +160,12 @@ export function buildEntranceDressing(plan,terrain,{high=true,resources=createDr
     bed(solid,item.x,groundAt(item.x,item.z),item.z,item);
     spots.push([item.x,item.z,item.radius*1.25,1]);
   }
-  for(const bush of plan.bushes){
-    bushCards(cards,solid,bush,groundAt(bush.x,bush.z),high);
+  const planted=[];
+  plan.bushes.forEach((bush,index)=>{
+    if(shrubs&&devongreenShrub(bush,index))planted.push(bush);
+    else bushCards(cards,solid,bush,groundAt(bush.x,bush.z),high);
     spots.push([bush.x,bush.z,bush.size*1.45,1]);
-  }
+  });
   groundCover(raw,cards,plan,terrain);
 
   const solidGeometry=(()=>{
@@ -181,6 +186,18 @@ export function buildEntranceDressing(plan,terrain,{high=true,resources=createDr
     const foliage=new THREE.Mesh(foliageGeometry,resources.foliage);
     foliage.name='entrance-foliage';foliage.receiveShadow=true;group.add(foliage);
   }
+  if(planted.length){
+    const instances=new THREE.InstancedMesh(shrubs.geometry,shrubs.material,planted.length),matrix=new THREE.Matrix4();
+    planted.forEach((bush,index)=>{
+      // A stylised hosta is about 1.4 m across: scale it up to the footprint of the shrub it replaces.
+      const scale=.55+bush.size*.62;
+      matrix.compose(new THREE.Vector3(bush.x,groundAt(bush.x,bush.z)-.03,bush.z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0,bush.yaw,0)),new THREE.Vector3(scale,scale*(.92+(index%3)*.08),scale));
+      instances.setMatrixAt(index,matrix);
+    });
+    instances.name='entrance-devongreen';instances.receiveShadow=true;instances.castShadow=false;
+    instances.instanceMatrix.needsUpdate=true;instances.computeBoundingSphere();group.add(instances);
+  }
   if(signMatrix){
     const plane=new THREE.PlaneGeometry(2.38,1.34).applyMatrix4(compose(signMatrix,[0,1.4,.035]));
     const board=new THREE.Mesh(plane,resources.sign);
@@ -192,7 +209,7 @@ export function buildEntranceDressing(plan,terrain,{high=true,resources=createDr
     mesh.name='entrance-wire-mesh';group.add(mesh);
   }
   let triangles=0;
-  group.traverse(mesh=>{if(mesh.isMesh)triangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3;});
+  group.traverse(mesh=>{if(mesh.isMesh)triangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3*(mesh.count??1);});
   return {group,triangles,drawCalls:group.children.length,resources};
 }
 
