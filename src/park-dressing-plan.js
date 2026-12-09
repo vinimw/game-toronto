@@ -62,7 +62,7 @@ export function planParkDressing(world,cell,{blocked=()=>false,nearBlossom=()=>f
   }
   const thin=Math.min(1,pathBudget/Math.max(pathHere,1));
   density*=thin;
-  const bushSpacing=10/Math.max(.25,density);
+  const bushSpacing=22/Math.max(.25,density); // about half as many shrubs as before: each is a detailed model
   const petal=[1,.8,.88]; // flowers beside the blossoming trees lean pink
 
   for(const feature of world.features){

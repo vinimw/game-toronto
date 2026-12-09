@@ -39,3 +39,4 @@ Pedido do usuário: integrar os arbustos do pacote `game-love-vegetation-handoff
 ## Notas posteriores
 *(append-only)*
 - 2026-12-09: a pedido do usuário (capturou um arbusto antigo remanescente), a troca passou de "índice par" para **todos** os arbustos da entrada norte (40 instâncias, ~115 mil triângulos). Células de dressing do resto do parque seguem procedurais.
+- 2026-12-09: a troca vale agora para **todo o mapa**: as células de dressing do parque (`high-park-streaming.js`) pegam o `devongreen.glb` pelo mesmo cache/lease, viram instâncias e devolvem o lease ao descarregar; sem o modelo ficam procedurais. Quantidade reduzida: espaçamento dos arbustos do parque 10 → 22 (cerca de metade) e dos espalhados na entrada 34 → 18. Medido no navegador (desktop): ~1,69–1,74 M triângulos por quadro, sem erros no console; celular real não medido.

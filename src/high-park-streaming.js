@@ -386,13 +386,22 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       const plan=planParkDressing(world,cell,{blocked:dressingBlocker(),nearBlossom,exclusions:dressingExclusions,
         density:quality==='high'?1:quality==='balanced'?.7:.45});
       await frame();signal.throwIfAborted();
-      const resources=sharedDressingResources(),art=buildEntranceDressing(plan,world.terrain,{high:quality==='high',resources});
+      // Shrubs are instances of the shared Devongreen model; if it fails to load the cell keeps the procedural ones.
+      let lease=null,shrubs=null;const shared=new Set();
+      if(plan.bushes.length)try{
+        lease=(await import('./environment-assets.js')).acquireEnvironmentAsset('devongreen.glb');
+        const model=await lease.ready;signal.throwIfAborted();
+        model.traverse(part=>{if(part.isMesh&&!shrubs)shrubs={geometry:part.geometry,material:part.material};});
+        for(const resource of collectResources(model))shared.add(resource);
+      }catch(error){lease?.release();lease=null;signal.throwIfAborted();}
+      const resources=sharedDressingResources(),art=buildEntranceDressing(plan,world.terrain,{high:quality==='high',resources,shrubs});
+      for(const resource of resources.all)shared.add(resource);
       return {root:art.group,estimatedGeometryBytes:estimatedGeometry(art.group),buildMs:performance.now()-start,
         mount(){scene.add(art.group);for(const obstacle of plan.obstacles)getPhysicalObstacles()?.add(obstacle);},
         dispose(){
           art.group.removeFromParent();
           for(const obstacle of plan.obstacles)getPhysicalObstacles()?.remove(obstacle.id);
-          disposeScene(art.group,resources.all);
+          disposeScene(art.group,shared);lease?.release();
         }};
     },
   });
