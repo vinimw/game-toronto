@@ -34,7 +34,7 @@ function spatialIndex(segments,cell=24,padding=0){
 }
 
 /** Art-only tree layout sampled inside OSM woodland polygons, in projected metres. */
-export function createForestPlacements(world,{target=2400,seed=74219}={}){
+export function createForestPlacements(world,{target=1700,seed=74219}={}){
   if(world.mode!=='osm'||world.dataset!=='high-park-expanded')return [];
   const rand=seeded(seed),[minX,minZ,maxX,maxZ]=world.bbox;
   const woods=world.features.filter(f=>f.kind==='green'&&
@@ -64,11 +64,29 @@ export function createForestPlacements(world,{target=2400,seed=74219}={}){
       for(const item of grid.get(ix+':'+iz)??[])if(Math.hypot(item.x-x,item.z-z)<item.spacing)return true;
     return false;
   };
+  // Trees mapped in OSM stand where they really are. They keep to the open walking surface, the
+  // buildings and the areas with their own art; the procedural bosque then fills around them.
+  const mapped=[];
+  for(const point of world.points??[]){
+    if(point.type!=='tree')continue;
+    const {x,z}=point,at=[x,z];
+    if(x<minX+3||x>maxX-3||z<minZ+3||z>maxZ-3||protectedBounds.some(bounds=>inBounds(at,bounds)))continue;
+    if(obstructed(at,.6)||nearPath(at).some(({a,b,clearance})=>nearSegment(at,a,b)<clearance-1.5))continue;
+    const pick=seeded(Math.abs(point.osmId)%2147483000+11),tags=point.tags??{};
+    // Broadleaf crowns use the maple and oak models; conifers and willows have none yet and borrow the oaks.
+    const kind=tags.genus==='Acer'?'maple':tags.leaf_type==='needleleaved'||tags.genus==='Salix'||tags.genus==='Quercus'?'oak':pick()<.5?'maple':'oak';
+    const variant=kind==='maple'?(pick()<.56?0:1):(pick()<.55?2:3);
+    const crown=Number(tags.diameter_crown),scale=Number.isFinite(crown)&&crown>0?THREE.MathUtils.clamp(crown/9.5,.8,1.6):.95+pick()*.5;
+    const item={id:`osm-tree:${point.osmId}`,x,z,variant,scale,yaw:pick()*Math.PI*2,spacing:5,cluster:-1,osmId:point.osmId};
+    mapped.push(item);
+    const key=Math.floor(x/cell)+':'+Math.floor(z/cell),list=grid.get(key)??[];list.push(item);grid.set(key,list);
+  }
+  placements.push(...mapped);
   // Cluster centers are chosen by rejection sampling across all mapped woods,
   // so large polygons receive proportionally more groups without filling lawns.
   let centerAttempts=0,groups=0;
   const centers=[];
-  while(groups<142&&centerAttempts<24000&&placements.length<target){
+  while(groups<142&&centerAttempts<24000&&placements.length<target+mapped.length){
     centerAttempts++;
     let x,z;
     if(walkAnchors.length&&rand()<.76){
@@ -82,7 +100,7 @@ export function createForestPlacements(world,{target=2400,seed=74219}={}){
     const clusterSize=14+Math.floor(rand()*14),radius=13+rand()*18;
     const dominant=rand()<.56?'maple':'oak';
     let added=0,attempt=0;
-    while(added<clusterSize&&attempt<clusterSize*22&&placements.length<target){
+    while(added<clusterSize&&attempt<clusterSize*22&&placements.length<target+mapped.length){
       attempt++;
       const angle=rand()*Math.PI*2,reach=Math.sqrt(rand())*radius;
       const tx=x+Math.cos(angle)*reach,tz=z+Math.sin(angle)*reach;

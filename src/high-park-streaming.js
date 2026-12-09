@@ -1,5 +1,6 @@
 import {southernLandmarks,buildSouthernLandmark} from './high-park-south.js';
 import {buildHighParkZoo,zooBounds} from './high-park-zoo.js';
+import {boardwalkSectors,buildBoardwalks} from './park-boardwalks.js';
 import {corridors,corridorModelKeys,loadCorridor} from './park-corridor-trees.js';
 import {buildGrenadierStop,cafeApronMaps,stopBounds} from './grenadier-stop.js';
 import {buildNorthernSports} from './park-sports.js';
@@ -423,6 +424,17 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       const group=await buildHighParkZoo(world,{frame,signal});
       return {root:group,mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
         dispose(){group.removeFromParent();disposeScene(group);}};
+    },
+  });
+  // OSM wooden walkways (Grenadier Pond boardwalks, timber bridges), one sector per 160 m cell.
+  if(world.dataset==='high-park-expanded'&&world.terrain)for(const sector of boardwalkSectors(world))manifests.push({
+    id:sector.id,bounds:sector.bounds,loadRadius:105,keepRadius:174,lane:'south-landmark',
+    lods:['basic'],assets:{source:'OSM paths with surface=wood; illustrative planks and rails',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const art=await buildBoardwalks(world,sector,{frame,signal});
+      return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),
+        dispose(){art.root.removeFromParent();disposeScene(art.root);art.resources.dispose();}};
     },
   });
   const stream=new WorldStreaming(manifests,{precompile});

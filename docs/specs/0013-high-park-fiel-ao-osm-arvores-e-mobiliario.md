@@ -1,0 +1,38 @@
+# 0013 · High Park mais fiel ao OSM: árvores, mobiliário, trilhas e água
+
+- **Status:** implementada
+- **Data:** 2026-12-09
+- **Área:** mapa-dados, render, performance
+- **Depende de:** 0001 (mapa OSM e streaming), 0006 (decoração do começo do parque), 0012 (arbustos)
+- **Afeta:** `tools/import_osm.py`, `public/data/high-park-expanded.osm.json`, `src/park-forest.js`, `src/park-dressing-plan.js`, `src/world.js` (leitura dos pontos), `tests/`
+- **Specs lidas antes de começar:** 0001, 0004, 0006, 0010, 0012
+
+## Contexto
+Pedido do usuário: deixar o High Park mais próximo do real (mapeamento e visual), ajustar caminhos, e reduzir árvores onde ajudar o peso. Prioridades escolhidas: árvores do OSM, trilhas, água e mobiliário; área piloto da entrada norte até Cherry Hill. O arquivo de origem arquivado (`tools/data/high-park-expanded.osm-source.json.gz`) já traz 555 árvores (`natural=tree`), 176 bancos, 107 lixeiras, 54 mesas de piquenique, 13 bebedouros e 9 banheiros, mas o importador só lê vias; as árvores do jogo são totalmente procedurais e o mobiliário é sorteado ao longo das trilhas. Não há nova consulta ao OSM: a fonte arquivada basta.
+
+## Decisão
+1. **Importador:** `convert_api` passa a emitir `points` (nós com etiquetas de interesse: árvores, bancos, lixeiras, mesas, bebedouros, banheiros) em metros locais, no mesmo conjunto de dados `high-park-expanded`. O snapshot é regenerado da mesma fonte; feições existentes não mudam.
+2. **Árvores reais:** as árvores mapeadas entram nos mesmos setores de floresta (mesmos GLBs e instancing), na posição real, com escala pela copa (`diameter_crown`) quando houver; as procedurais continuam só para preencher o bosque e **o alvo cai de 2.400 para ~1.700**, desviando das reais. Áreas com arte própria (entrada, Cherry Hill, corredores) seguem como estão.
+3. **Mobiliário real:** nas células de dressing, bancos, lixeiras e mesas vêm das posições OSM (virados para a trilha mais próxima) em vez de sorteados; postes, placas, rochas e arbustos continuam procedurais.
+4. **Trilhas:** os 100+ trechos de madeira do OSM (`surface=wood`: boardwalks do Grenadier Pond e pontes de madeira) ganham tábuas, vigas laterais e, nas pontes mapeadas, guarda-corpo, em setores de 160 m (`src/park-boardwalks.js`). Antes apareciam como terra batida.
+5. **Água e degraus:** auditados e **não alterados** neste passo (ver Resultado).
+
+## Alternativas consideradas
+- Nova consulta Overpass: desnecessária, a fonte arquivada já tem os pontos.
+- Substituir todas as árvores procedurais: o OSM tem 555 árvores em ~3 km²; sem as procedurais o parque ficaria vazio.
+
+## Impactos e riscos
+- Tamanho do snapshot cresce pelos pontos (~100 KB); o teste de reprodutibilidade do importador continua valendo.
+- Banco/lixeira/mesa reais podem cair sobre trilha ou inclinação: usam o mesmo sistema de obstáculos físicos; sem colisão nova com a personagem além da existente.
+- Menos árvores procedurais baixa triângulos e instâncias; as reais adicionam ~555 no máximo.
+
+## Resultado
+- **Dados:** `import_osm.py` emite `points` (555 árvores, 176 bancos, 107 lixeiras, 54 mesas, 13 bebedouros, 5 banheiros) no snapshot; as feições não mudaram (comparado campo a campo) e o teste de reprodutibilidade passa.
+- **Árvores:** 402 árvores mapeadas entram na posição real (as demais ficaram de fora por cair em trilha, prédio, água ou nas áreas com arte própria); alvo procedural de 2.400 para 1.700, total ~2.100 (-12%). Escala pela copa quando mapeada. Coníferas e salgueiros usam os modelos de carvalho (não há modelo próprio).
+- **Mobiliário:** nas células de dressing, bancos, lixeiras e mesas vêm do OSM, virados para a trilha mais próxima; os sorteados de banco/mesa foram desligados. A entrada norte e as áreas com arte própria seguem com o plano procedural.
+- **Boardwalks:** ~35 trechos de madeira, planks + vigas (+ guarda-corpo em pontes). Caminhar continua na cota do terreno (deck 7,5 cm acima).
+- **Verificado:** 231+ testes (novos: pontos no snapshot, mobiliário único por célula, árvores nas posições reais, boardwalks), build e Pages ok, capturas no navegador do boardwalk e de um banco real, sem erros no console.
+- **Pendente (não feito):** água e margens (Grenadier Pond) e degraus (`highway=steps`, 42 trechos) sem tratamento visual; conífera própria; medir FPS/memória em celular real; auditoria trilha a trilha de largura/superfície (a tabela de larguras e superfícies já cobre os tipos mapeados, não achei divergência medida).
+
+## Notas posteriores
+*(append-only)*

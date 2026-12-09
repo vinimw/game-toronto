@@ -124,6 +124,28 @@ def clip_polygon(points, bounds):
     return [ring+[ring[0]]] if len(ring) >= 3 else []
 
 
+# Mapped single-node objects the game places at their real position.
+POINT_TYPES = {('natural','tree'):'tree', ('amenity','bench'):'bench', ('amenity','waste_basket'):'bin',
+               ('leisure','picnic_table'):'table', ('amenity','drinking_water'):'water', ('amenity','toilets'):'toilets'}
+POINT_TAGS = ('species','genus','leaf_type','leaf_cycle','diameter_crown','circumference','backrest','name')
+
+
+def collect_points(raw, nodes, origin, bounds):
+    """Trees and park furniture mapped as OSM nodes, in local metres, ordered by OSM id."""
+    points = []
+    for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags')), key=lambda e: e['id']):
+        tags = node['tags']
+        kind = next((name for (key, value), name in POINT_TYPES.items() if tags.get(key) == value), None)
+        if kind is None:
+            continue
+        x, z = project(node['lat'], node['lon'], origin, rounded=False)
+        if not (bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3]):
+            continue
+        points.append({'osmId': node['id'], 'type': kind, 'x': round(x, 2), 'z': round(z, 2),
+                       'tags': {key: tags[key] for key in POINT_TAGS if key in tags}})
+    return points
+
+
 def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=None):
     """Normalize the archived OSM Map API response, using its original node IDs."""
     expected = tuple(raw['bounds'][key] for key in ('minlat','minlon','maxlat','maxlon'))
@@ -173,10 +195,11 @@ def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=No
                 continue
             features.append({'kind':kind,'osmType':'way','osmId':osm_id,'part':part,
                              'name':tags.get('name',''),'tags':tags,'points':rounded})
+    points = collect_points(raw, nodes, origin, bounds) if dataset == 'high-park-expanded' else None
     classes = ('path','building','green','water','rail') + (('sport',) if dataset == 'high-park-expanded' else ())
     counts = {kind:len({f['osmId'] for f in features if f['kind']==kind})
               for kind in classes}
-    return {
+    result = {
         'version':2,'mode':'osm','dataset':dataset,'origin':origin,'bbox':[round(value, 2) for value in bounds],
         'bboxWgs84':list(bbox),'extractedAt':raw['extractedAt'],'sourceUrl':raw['sourceUrl'],
         'sourceSha256':hashlib.sha256(source_bytes).hexdigest(),'source':'© OpenStreetMap contributors',
@@ -185,6 +208,10 @@ def convert_api(raw, source_bytes, bbox, *, dataset="high-park-north", origin=No
         'coverage':{'waysByClass':counts,'clippedWayIds':clipped,'omittedWays':missing,
                     'unrenderedMultipolygonIds':skipped_relations},
     }
+    if points is not None:
+        result['points'] = points
+        result['coverage']['pointsByType'] = {kind: sum(p['type'] == kind for p in points) for kind in POINT_TYPES.values()}
+    return result
 
 
 def main() -> int:
