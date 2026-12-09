@@ -404,9 +404,7 @@ function animate(now){
     avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   }
   if(turn?.planar){
-    if(motion.heading!==null)
-      avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
-    coupledRig.heading=turn.locomotionHeading=avatar.root.rotation.y;
+    avatar.root.rotation.y=turn.locomotionHeading=coupledRig.faceKeyboardMotion(motion.heading,dt,turn.diagonal);
   }else if(turn)avatar.root.rotation.y=turn.locomotionHeading;
   if(!coupled){
     const recenteredYaw=blocked?null:recentering.update({
@@ -444,7 +442,7 @@ function animate(now){
       recentering:recentering.target!==null&&recentering.rotation?.kind!=='lateral',
       cameraFollowMode:recentering.mode,followState:recentering.phase,followTimeSeconds:recentering.clock,rotation:recentering.rotation};
     if(turn)Object.assign(diagnostics,{frame:++reviewFrame,dt,speed:motion.speed,
-      locomotionHeading:turn.locomotionHeading,cameraTargetYaw:turn.targetYaw,manual:turn.manual,
+      locomotionHeading:turn.locomotionHeading,cameraTargetYaw:turn.targetYaw,steeringYaw:turn.steeringYaw,manual:turn.manual,
       angularFollow:!turn.manual&&(!turn.planar||turn.following),followState:turn.manual?'manual':turn.planar?'keyboard':'follow'});
     if(reviewCapture)diagnostics.obstruction.body=inspectCameraBody();
     if(debugPanel){

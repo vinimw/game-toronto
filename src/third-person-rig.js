@@ -2,10 +2,10 @@ import {advanceCameraYaw,angleDelta} from './camera-follow.js';
 import {normalizeMoveInput} from './movement.js';
 import {cameraSettings} from './visual-settings.js';
 
-export const coupledRigSettings={turnRate:Math.PI*2/3,keyboardTurnRate:.56,cameraHalfLife:.12};
+export const coupledRigSettings={turnRate:Math.PI*2/3,keyboardTurnRate:.82,cameraHalfLife:.12};
 const keyboardDirectionResponse={rate:13,maxSpeed:4.5};
 const keyboardSteeringResponse=18;
-const keyboardCameraRate=Math.LN2/.09;
+const keyboardCameraRate=Math.LN2/.10;
 
 // Integrate the movement along the chord of the turn. This keeps the
 // trajectory independent of frame rate while preserving normalized input.
@@ -50,6 +50,12 @@ export class ThirdPersonRig {
     this.pendingManual=false;
   }
 
+  faceKeyboardMotion(movementHeading, dt, diagonal) {
+    if (movementHeading!==null)
+      this.heading=advanceCameraYaw(this.heading,movementHeading,dt,{rate:diagonal?21:9});
+    return this.heading;
+  }
+
   step({right,forward,dt,yaw,manualYaw,dragging=false,keyboard=false}){
     const [steer,drive]=normalizeMoveInput(right,forward);
     const throttle=Math.hypot(steer,drive);
@@ -89,7 +95,9 @@ export class ThirdPersonRig {
       }
       if(!diagonal)this.keyboardSteering=0;
       const following=!manual&&drive>0;
-      const targetYaw=following?(curveHeading??heading):manualYaw;
+      // Keyboard steering drives the body on this frame. The camera uses its
+      // last resolved facing, so it follows rather than leading the curve.
+      const targetYaw=following?(diagonal?this.heading:heading):manualYaw;
       const cameraYaw=advanceCameraYaw(yaw,targetYaw,dt,{rate:following?(diagonal?keyboardCameraRate:this.cameraRate):cameraSettings.orbit});
       const aimWithMouse=manual&&this.keyboardAim&&drive>0&&!diagonal;
       if(aimWithMouse){
@@ -104,7 +112,7 @@ export class ThirdPersonRig {
       this.keyboardWasForward=drive>0;
       this.keyboardCurveHeading=curveHeading;
       return {move:{right:steer*scale,forward:drive*scale,yaw:moveYaw},cameraYaw,targetYaw,
-        locomotionHeading:this.heading,manual,planar:true,following};
+        locomotionHeading:this.heading,manual,planar:true,diagonal,steeringYaw:curveHeading,following};
     }
     const turn=-steer*this.turnRate*dt;
     const midHeading=this.heading+turn/2;

@@ -144,16 +144,20 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
         const tail=driven.at(-1);
         const commandTurn=change(reference,tail,'commandYaw');
         if(right&&forward){
-          assert.ok(commandTurn<-.45&&commandTurn>-.90);
+          assert.ok(commandTurn<-.75&&commandTurn>-1.25);
           const approach=stage.frames.findLast(frame=>frame.frame<reference.frame&&frame.input[1]>.99);
           assert.ok(approach,'O teste precisa registrar W antes de adicionar D.');
           assert.ok(Math.abs(change(approach,reference,'movementHeading'))<.05);
+          const bodyTurn=driven.find(frame=>Math.abs(change(approach,frame,'characterHeading'))>.0001);
+          const cameraTurn=driven.find(frame=>Math.abs(change(approach,frame,'cameraYaw'))>.0001);
+          assert.ok(bodyTurn&&cameraTurn&&bodyTurn.frame<cameraTurn.frame);
         }
         else assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'commandYaw'))<.002));
         if(!forward)assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'cameraYaw'))<.002));
         else {
           assert.ok(driven.every(frame=>frame.angularFollow));
-          assert.ok(Math.abs(change(tail,{...tail,cameraYaw:tail.characterHeading},'cameraYaw'))<.12);
+          const lag=Math.abs(change(tail,{...tail,cameraYaw:tail.characterHeading},'cameraYaw'));
+          assert.ok(lag<(right?.16:.03));
           if(right)assert.ok(Math.abs(change(reference,tail,'cameraYaw'))>.30);
         }
         assert.ok(driven.every(frame=>frame.projected.every((value,axis)=>
