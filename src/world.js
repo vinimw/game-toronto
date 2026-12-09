@@ -251,6 +251,8 @@ export function buildWorld(scene,world,portals=[],evidence){
   const canWalk=createWalkTest(collisionFeatures,world.bbox||[-1000,-1000,1000,1000],{environment:physicalObstacles,onReject:debugCollisions?event=>{if(event.current)collisionTrace.push(event);if(collisionTrace.length>500)collisionTrace.shift();}:undefined});
   for(const {model} of landmarks)model.decorate?.({canWalk,paths});
   if(furniture.length&&!real)clearings.push([60,114.5,10]);
+  // The Maple Leaf Garden middle is open lawn and flower beds: no planted trees inside its walls.
+  if(world.dataset==='high-park-expanded')for(const [x,z] of [[-139,1022],[-150,1010],[-128,1010],[-150,1036],[-128,1036]])clearings.push([x,z,14]);
   vegetation=world.vegetation===false?{trees:0,cameraVolumes:[],setQuality(){}}:
     plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment,forestTrees);
   for(const obstacle of vegetation.physicalObstacles??[])physicalObstacles.add(obstacle);

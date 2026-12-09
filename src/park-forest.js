@@ -6,6 +6,7 @@ import {cherryHill} from './cherry-hill-manifest.js';
 import {entranceArtBounds} from './north-entrance-art.js';
 import {collectResources,disposeScene} from './scene-resources.js';
 import {pathWidth,realPathAppearance} from './visual-settings.js';
+import {mapleBounds} from './maple-garden.js';
 import {southernLandmarks} from './high-park-south.js';
 
 const CELL=160;
@@ -55,7 +56,7 @@ export function createForestPlacements(world,{target=1700,seed=74219}={}){
   const nearObstacle=spatialIndex(obstacles,24,3);
   const obstructed=(point,radius)=>nearObstacle(point).some(({feature})=>insideOrNear(point,feature,radius));
   const pathBlocked=point=>nearPath(point).some(({a,b,clearance})=>nearSegment(point,a,b)<clearance);
-  const protectedBounds=[entranceArtBounds,cherryHill.bounds,[-111,739,-55,799],...corridors.map(item=>item.bounds)];
+  const protectedBounds=[entranceArtBounds,mapleBounds,cherryHill.bounds,[-111,739,-55,799],...corridors.map(item=>item.bounds)];
   const grid=new Map(),placements=[];
   const step=7.1,cell=7.2;
   const occupied=(x,z)=>{

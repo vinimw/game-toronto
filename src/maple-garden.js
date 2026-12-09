@@ -130,10 +130,35 @@ export function buildMapleGarden(world,feature,quality){
     const angle=i*Math.PI/36;
     return [center[0]+Math.cos(angle)*9,center[1]+Math.sin(angle)*9];
   });
-  const apron=drapedSurface(world,apronRing,[ring],.036);
-  const concrete=material(0xcac6b7);
-  concrete.polygonOffset=true;concrete.polygonOffsetFactor=-2;
-  root.add(new THREE.Mesh(geometry(apron),concrete));
+  const apron=drapedSurface(world,apronRing,[ring],.036),apronColors=[],paving=new THREE.Color();
+  for(let i=0;i<apron.length;i+=3){
+    const x=apron[i],z=apron[i+2],r=Math.hypot(x-center[0],z-center[1]);
+    // Flagstones: each ~1.3 m cell gets its own warm or cool grey; the rim darkens into a worn edge.
+    const cell=Math.sin(Math.floor(x/1.3)*12.9898+Math.floor(z/1.3)*78.233)*43758.5453,tone=cell-Math.floor(cell);
+    paving.setHex(0xd0ccbd).lerp(new THREE.Color(tone<.5?0xbdb8a8:0xdad5c6),.55*Math.abs(tone-.5)*2+.1);
+    paving.lerp(new THREE.Color(0x9b9684),THREE.MathUtils.smoothstep(r,8.2,9)*.55);
+    apronColors.push(...paving.toArray());
+  }
+  const apronGeometry=geometry(apron);
+  apronGeometry.setAttribute('color',new THREE.Float32BufferAttribute(apronColors,3));
+  const concrete=material(0xffffff);
+  concrete.vertexColors=true;concrete.polygonOffset=true;concrete.polygonOffsetFactor=-2;
+  root.add(new THREE.Mesh(apronGeometry,concrete));
+  // A low stone curb frames the bed so its edge reads as a built border instead of a flat decal.
+  const curb=[],curbTop=.2,curbWidth=.2;
+  for(let i=0;i<ring.length;i++){
+    const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],dx=u-x,dz=v-z,length=Math.hypot(dx,dz)||1;
+    let nx=dz/length,nz=-dx/length;
+    if(((x+u)/2-center[0])*nx+((z+v)/2-center[1])*nz<0){nx=-nx;nz=-nz;}
+    const gx=curbWidth*nx,gz=curbWidth*nz,y=p=>height(p[0],p[1]);
+    const a=[x,y([x,z]),z],b=[u,y([u,v]),v],c=[x+gx,y([x+gx,z+gz]),z+gz],d=[u+gx,y([u+gx,v+gz]),v+gz];
+    const up=value=>[value[0],value[1]+curbTop,value[2]];
+    // top, outer face
+    curb.push(...up(a),...up(c),...up(b),...up(b),...up(c),...up(d));
+    curb.push(...c,...d,...up(c),...up(c),...d,...up(d));
+  }
+  const curbMaterial=material(0xb7b1a2);curbMaterial.polygonOffset=true;curbMaterial.polygonOffsetFactor=-3;
+  root.add(new THREE.Mesh(geometry(curb),curbMaterial));
   const paths=world.features.filter(f=>f.kind==='path'&&f.points.some(([x,z])=>Math.hypot(x-center[0],z-center[1])<38));
   const clear=(point,margin)=>paths.every(path=>path.points.slice(1).every((end,i)=>nearSegment(point,path.points[i],end)>margin));
   const shrubs=[];
