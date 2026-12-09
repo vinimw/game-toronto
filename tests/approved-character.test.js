@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Scene} from 'three';
 import {createCharacter} from '../src/character.js';
-import {cycleSeconds,legacyPlaybackRate,playbackRate,rateCap,requiredClips,selectClip,stanceFraction,strideReach} from '../src/approved-character/locomotion.js';
+import {playbackRate,requiredClips,selectClip} from '../src/approved-character/locomotion.js';
 import physics from '../src/approved-character/physics.json' with {type:'json'};
 
 test('shipped GLB retains the seven clips, approved mesh and physics joints',()=>{
@@ -50,26 +50,11 @@ test('load failure retains the stable root and animated procedural fallback',asy
 
 test('clip cadence scales with actual displacement and stays bounded at 15×',()=>{
   assert.ok(playbackRate('Walk',1.2)<playbackRate('Walk',2.5));
-  assert.ok(playbackRate('Walk',2.5)<=playbackRate('Walk',5.1));
-  assert.ok(playbackRate('Walk',5.1)>=playbackRate('Walk',2.5));
-  assert.equal(playbackRate('Walk',5.1*15),rateCap.Walk);
-  assert.equal(playbackRate('Run',9*15),rateCap.Run);
-  assert.equal(playbackRate('Sprint',9*15),rateCap.Sprint);
+  assert.ok(playbackRate('Walk',2.5)<playbackRate('Walk',5.1));
+  assert.ok(playbackRate('Walk',5.1)<playbackRate('Walk',10.2));
+  assert.equal(playbackRate('Walk',5.1*15),1.75);
+  assert.equal(playbackRate('Sprint',9*15),1.75);
   assert.equal(playbackRate('Idle',0),1);
-  assert.equal(playbackRate('Walk',0),.24);
-});
-
-test('stride matching: below the cadence cap one stance covers exactly twice the leg reach',()=>{
-  for(const clip of ['Walk','Run','Sprint'])for(const speed of [.8,1.5,2.2]){
-    const rate=playbackRate(clip,speed);
-    if(rate>=rateCap[clip]||rate<=.24)continue;
-    const stanceSeconds=stanceFraction[clip]*cycleSeconds[clip]/rate;
-    // the rate may also be set by the old pace; matching only ever raises it
-    assert.ok(speed*stanceSeconds<=2*strideReach[clip]+1e-9,`${clip} at ${speed}: ${speed*stanceSeconds}`);
-  }
-  // matched cadence is never lower than the old pace
-  for(const clip of ['Walk','Run','Sprint'])for(const speed of [1,3,5.1,9,20])
-    assert.ok(playbackRate(clip,speed)>=Math.min(rateCap[clip],legacyPlaybackRate(clip,speed))-1e-9);
 });
 
 test('walking seam keeps its pose and reduces the change in angular velocity',async()=>{

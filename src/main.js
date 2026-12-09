@@ -74,9 +74,7 @@ if(import.meta.env.DEV){
   if(first>=0&&flags.has('idle-first'))greetingTiming.firstDelay=first;
   if(repeat>=0&&flags.has('idle-repeat'))greetingTiming.repeatDelay=repeat;
 }
-// Review-only: ?stride=off compares with the old pace (feet not matched to the ground speed).
-const strideMatching=!(import.meta.env.DEV&&flags.get('stride')==='off');
-const avatar=createCharacter(new THREE.Group(),{greeting:greetingTiming,stride:strideMatching,load:()=>loadApprovedAvatar({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
+const avatar=createCharacter(new THREE.Group(),{greeting:greetingTiming,load:()=>loadApprovedAvatar({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
 const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);

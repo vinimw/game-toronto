@@ -46,6 +46,13 @@ export class TurnSteps {
     this.stepping = [false, false];
     this.home = new Vector3();
     this.target = new Vector3();
+    this.hip = new Vector3();
+    this.knee = new Vector3();
+    this.direction = new Vector3();
+    this.pole = new Vector3();
+    this.middle = new Vector3();
+    this.ankle = new Vector3();
+    this.toe = new Vector3();
     this.reset();
   }
 
@@ -115,7 +122,7 @@ export class TurnSteps {
         }
       } else target.copy(leg.planted);
       target.y = ground + lift;
-      ik.solveLeg(foot, target, this.weight, lag);
+      this.solve(foot, target, lag, this.weight, lift);
     }
   }
 
@@ -141,5 +148,30 @@ export class TurnSteps {
       const push = (STEP_GAP - gap) * clear;
       target.x += dx / gap * push; target.z += dz / gap * push;
     }
+  }
+
+  // Two-bone IK to `target`, then lay the foot flat, twisted `lag` about the vertical.
+  solve(foot, target, lag, weight, lift) {
+    const {ik, hip, knee, direction, pole, middle, ankle, toe} = this;
+    const {thigh, shin, ankle: bone, toe: toeBone, first, second} = foot;
+    thigh.getWorldPosition(hip);
+    shin.getWorldPosition(knee);
+    direction.copy(target).sub(hip);
+    const reach = MathUtils.clamp(direction.length(), Math.abs(first - second) + .02 * ik.scale, first + second - .018 * ik.scale);
+    direction.normalize();
+    target.copy(hip).addScaledVector(direction, reach);
+    const along = (first * first - second * second + reach * reach) / (2 * reach);
+    pole.copy(knee).sub(hip);
+    pole.addScaledVector(direction, -direction.dot(pole));
+    if (pole.lengthSq() < 1e-8) pole.set(0, 0, 1);
+    middle.copy(hip).addScaledVector(direction, along)
+      .addScaledVector(pole.normalize(), Math.sqrt(Math.max(0, first * first - along * along)));
+    ik.pointBone(thigh, shin, middle, weight);
+    ik.pointBone(shin, bone, target, weight);
+    bone.getWorldPosition(ankle);
+    toeBone.getWorldPosition(toe).sub(ankle);
+    const cos = Math.cos(lag), sin = Math.sin(lag);
+    middle.set(ankle.x + toe.x * cos + toe.z * sin, target.y - (.078 - .032) * ik.scale, ankle.z - toe.x * sin + toe.z * cos);
+    ik.pointBone(bone, toeBone, middle, weight * .9);
   }
 }
