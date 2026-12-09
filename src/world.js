@@ -96,7 +96,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   if(terrain){
     scene.background=cherrySky();
     // Keep distant woodland legible on the long north–south sightlines.
-    scene.fog=new THREE.Fog(0xc3d1d0,275,1120);
+    scene.fog=new THREE.Fog(0xd6ddd2,190,980);
   }
   if(!terrain){
     const groundGeometry=new THREE.PlaneGeometry(8000,8000);

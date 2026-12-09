@@ -83,3 +83,24 @@ export function warmPathTone(material,strength=.8){
   };
   return material;
 }
+
+// Sunlit, slightly yellower foliage with a warm glow when the camera looks
+// toward the sun through the leaves (cheap stand-in for translucency).
+export function leafGlow(material){
+  const previous=material.onBeforeCompile,previousKey=material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey=()=>`leaf-glow|${previousKey()}`;
+  material.onBeforeCompile=(shader,renderer)=>{
+    previous?.call(material,shader,renderer);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        diffuseColor.rgb*=vec3(1.1,1.12,.9);`)
+      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS>0
+        {
+          float backlit=pow(clamp(dot(-normalize(vViewPosition),directionalLights[0].direction),0.,1.),2.2);
+          reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.82,.32)*directionalLights[0].color*backlit*.55;
+        }
+        #endif`);
+  };
+  return material;
+}

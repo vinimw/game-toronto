@@ -4,7 +4,7 @@ import {latLonToLocal} from './geo.js';
 import {densify} from './high-park-terrain.js';
 import {collectResources} from './scene-resources.js';
 import {realPathAppearance} from './visual-settings.js';
-import {warmPathTone} from './park-surface-finish.js';
+import {warmPathTone,leafGlow} from './park-surface-finish.js';
 
 // Site anchor estimated from the municipal photograph and Colborne Lodge Dr.
 // The six primary trees correspond to mapped OSM points; species are art choices.
@@ -66,7 +66,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     top:sun.shadow.camera.top,bottom:sun.shadow.camera.bottom,near:sun.shadow.camera.near,far:sun.shadow.camera.far};
   const terrain=world.terrain;
   const originalSky=scene.background,originalFog=scene.fog.clone();
-  const sky=new THREE.Color(0xbccfdf);
+  const haze=new THREE.Color(0xdde0d6); // warm, slightly bluish aerial haze
   const root=new THREE.Group();root.name='north-entrance-art';scene.add(root);
   const materials=Object.fromEntries(Object.entries(surfaces).map(([key,maps])=>[key,
     new THREE.MeshStandardMaterial({...maps,color:key==='grass'?0xd6e3bb:0xcbd0cd,
@@ -147,8 +147,8 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
           const key=variant.split('-')[0],texture=part.material.map;
           if(leafMaps.has(key))material.map=leafMaps.get(key);
           else leafMaps.set(key,texture);
-          material.alphaTest=.44;material.transparent=false;
-          material.side=THREE.DoubleSide;material.depthWrite=true;
+          material.alphaTest=.34;material.transparent=false;
+          material.side=THREE.DoubleSide;material.depthWrite=true;leafGlow(material);
         }
         const geometry=part.matrixWorld.equals(new THREE.Matrix4())?part.geometry:part.geometry.clone().applyMatrix4(part.matrixWorld);
         const batch=new THREE.InstancedMesh(geometry,material,selection.length);
@@ -191,10 +191,9 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     for(const batch of batches)batch.visible=visibleBatches.has(batch);
     const near=Math.hypot(gatePosition[0]-x,gatePosition[1]-z)<80;
     sun.castShadow=profile!=='low'&&near;
-    scene.background=near?sky:originalSky;
-    scene.fog.color.copy(near?sky:originalFog.color);
-    scene.fog.near=near?94:originalFog.near;
-    scene.fog.far=near?310:originalFog.far;
+    scene.fog.color.copy(near?haze:originalFog.color);
+    scene.fog.near=near?60:originalFog.near;
+    scene.fog.far=near?430:originalFog.far;
   }
   function setDetailFocus(x,z){
     if(!Number.isFinite(x)||!Number.isFinite(z)){lastFocus=null;refresh();return;}

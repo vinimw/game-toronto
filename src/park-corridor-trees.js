@@ -1,6 +1,7 @@
 import {corridorPlantings,plantedPatches} from './park-corridor-planting.js';
 import * as THREE from 'three';
 import {seeded} from './geo.js';
+import {leafGlow} from './park-surface-finish.js';
 import {addCorridorUnderstory,addCorridorBeds,corridorClearance} from './park-corridor-understory.js';
 import {collectResources,disposeScene} from './scene-resources.js';
 
@@ -64,7 +65,7 @@ export async function loadCorridor(world,corridor,quality,signal){
         if(!part.isMesh)return;
         const material=part.material.name.startsWith('LeafCards')?part.material.clone():part.material;
         if(material.name.startsWith('LeafCards')){
-          material.alphaTest=.44;material.transparent=false;material.side=THREE.DoubleSide;
+          material.alphaTest=.34;material.transparent=false;material.side=THREE.DoubleSide;leafGlow(material);
         }
         const batch=new THREE.InstancedMesh(part.geometry,material,selection.length);
         selection.forEach(([x,z],i)=>{
