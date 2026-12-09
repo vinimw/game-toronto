@@ -9,7 +9,7 @@ mostra o heading de locomoção, o alvo da câmera e o yaw renderizado.
 | W | Avança no heading de locomoção atual |
 | W+D ou W+A | Avança em arco com esterço contínuo para a direita ou esquerda |
 | A ou D | Avança e esterça mesmo sem W |
-| Joystick | A componente horizontal governa o esterço. A magnitude governa a velocidade |
+| Joystick | A componente horizontal governa o esterço (zona morta de 10% e curva de potência, máximo ~86°/s, spec 0008). A magnitude governa a velocidade |
 | S | Caminha para trás mantendo a orientação da personagem |
 | Mouse ou segundo toque | Controla o ponto de vista durante o gesto. A locomoção continua na direção comandada |
 | C ou botão de câmera | Volta ao acompanhamento da locomoção |

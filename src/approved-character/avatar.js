@@ -4,11 +4,15 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
 import {FootIK} from './foot-ik.js';
+import {TurnSteps} from './turn-steps.js';
 import {Springs} from './springs.js';
+import {IdleGreeting} from './idle-greeting.js';
+import {createSmile, setSmile, GreetingBones} from './greeting-bones.js';
 import {prepareLocomotionLoop} from './locomotion-loop.js';
 import {playbackRate, requiredClips, selectClip, strideSpeeds, transitionClips} from './locomotion.js';
 import physics from './physics.json' with {type:'json'};
 
+const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle));
 let asset;
 // The first caller decides who sees byte progress; later callers share the promise.
 export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
@@ -17,7 +21,7 @@ export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
     .catch(error=>{asset=undefined;throw error;});
 }
 
-export function prepareApprovedAvatar({scene, animations}, root) {
+export function prepareApprovedAvatar({scene, animations}, root, {greeting:greetingTiming}={}) {
   const model = clone(scene);
   const secondary = ['hair','cloth'].flatMap(group=>physics[group].chains.flat());
   const bones = new Map();
@@ -27,7 +31,7 @@ export function prepareApprovedAvatar({scene, animations}, root) {
     if (object.isSkinnedMesh) meshes.push(object);
   });
   if (!meshes.length) throw new Error('Approved avatar has no skinned mesh');
-  const names = [...secondary,...physics.colliders.map(collider=>collider.bone),
+  const names = ['Head','UpperArm.R','Forearm.R','Hand.R',...secondary,...physics.colliders.map(collider=>collider.bone),
     ...['Thigh','Shin','Foot','Toe'].flatMap(part=>['L','R'].map(side=>part+'.'+side))];
   for (const name of names) {
     const bone = bones.get(THREE.PropertyBinding.sanitizeNodeName(name));
@@ -74,7 +78,12 @@ export function prepareApprovedAvatar({scene, animations}, root) {
 
   const springs = new Springs(bones,physics,scale);
   const feet = new FootIK(bones,scale);
+  const turnSteps = new TurnSteps(feet);
   const previous = new THREE.Vector3();
+  const greeting = new IdleGreeting(greetingTiming);
+  const gesture = new GreetingBones(bones);
+  const smile = createSmile(bones.get('Head'));
+  let facing = 0;
   let active, elapsed=0, time=0, heading=root.rotation.y, initialized=false, shadows=false, resets=0, rate=1;
   function play(name, fade=.18) {
     if (name===active) return;
@@ -102,13 +111,14 @@ export function prepareApprovedAvatar({scene, animations}, root) {
     mixer.update(0);
     springs.reset();
     feet.reset();
+    turnSteps.reset();
     initialized=false;
   }
   root.add(visual);
   reset();
   return {
-    reset,
-    update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false}={}) {
+    reset() {reset();greeting.reset();visual.rotation.y=Math.PI;setSmile(smile,0);},
+    update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y}={}) {
       const actualSpeed = speed*multiplier;
       const teleportDistance = Math.max(6,actualSpeed*dt+2);
       if (discontinuity || (initialized && root.position.distanceToSquared(previous)>teleportDistance**2)) reset();
@@ -116,6 +126,14 @@ export function prepareApprovedAvatar({scene, animations}, root) {
       heading=root.rotation.y;
       previous.copy(root.position);
       initialized=true;
+      // Idle greeting: the body turns toward `faceYaw` through the visual group,
+      // so the heading the controllers own is never touched.
+      const pose = greeting.update(dt,still);
+      if (greeting.active) {
+        if (greeting.phase==='greeting' && greeting.time===0) facing = wrap(faceYaw-root.rotation.y);
+        else facing += wrap(faceYaw-root.rotation.y-facing)*(1-Math.exp(-6*dt));
+      }
+      visual.rotation.y = Math.PI+pose.turn*facing;
       const next = selectClip(active,elapsed,speed,sprinting,multiplier,Math.atan2(Math.sin(delta),Math.cos(delta)));
       play(next, strideSpeeds[next] ? .10 : .18);
       const action = actions.get(active);
@@ -124,16 +142,24 @@ export function prepareApprovedAvatar({scene, animations}, root) {
       action.setEffectiveTimeScale(rate);
       elapsed+=dt;
       time+=dt;
+      gesture.restore();
       mixer.update(dt);
       root.updateWorldMatrix(true,true);
+      if (greeting.active) {
+        gesture.apply(pose,root.rotation.y+pose.turn*facing);
+        setSmile(smile,pose.smile);
+      } else if (smile.visible) setSmile(smile,0);
       // At traversal speeds far beyond the calibrated clip stride, horizontal
       // locks release sooner. Vertical IK remains planted to the sampled grade.
       const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
-      const footWeight = quality==='low'?0:quality==='balanced'?.65:.82;
+      // While the body turns on the spot the feet take real steps (turnSteps),
+      // so the ordinary foot lock hands over to them and back.
+      const footWeight = (quality==='low'?0:quality==='balanced'?.65:.82)*(1-turnSteps.weight);
       // The sprint's short contact needs less IK influence so it can release
       // into the authored lift without an abrupt adjustment at the seam.
       feet.update(dt,root,terrain,active,action.time/action.getClip().duration,
         active==='Sprint'?footWeight*.45:footWeight,lockStrength);
+      turnSteps.update(dt,root,terrain,greeting.active&&speed<.1,root.rotation.y+pose.turn*facing);
       springs.update(dt,time,quality);
       const nextShadow = castShadow && quality!=='low';
       if (nextShadow!==shadows) {
@@ -141,6 +167,6 @@ export function prepareApprovedAvatar({scene, animations}, root) {
         for (const mesh of meshes) mesh.castShadow=shadows;
       }
     },
-    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale};},
+    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,greeting:greeting.phase,greetingCount:greeting.count,turnSteps:turnSteps.steps};},
   };
 }

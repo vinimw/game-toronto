@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PlayerController} from '../src/player-controller.js';
+import {PlayerController,WALK_SPEED,RUN_SPEED} from '../src/player-controller.js';
 import {createWalkTest} from '../src/movement.js';
 import {speedShortcut,bindSpeedPanel} from '../src/speed-panel.js';
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
@@ -11,8 +11,8 @@ function move(player,running=false,canWalk=open,position=[-4,-4],right=1,forward
 for(const multiplier of [1,2,3,5,10,15])test(`${multiplier}x scales walk/run but preserves cadence and heading`,()=>{
   const player=new PlayerController();player.setMultiplier(multiplier);
   const walk=move(player),run=move(player,true);
-  close(walk.speed,5.1*multiplier);close(run.speed,9*multiplier);
-  close(walk.animationSpeed,5.1);close(run.animationSpeed,9);
+  close(walk.speed,WALK_SPEED*multiplier);close(run.speed,RUN_SPEED*multiplier);
+  close(walk.animationSpeed,WALK_SPEED);close(run.animationSpeed,RUN_SPEED);
   close(walk.heading,-Math.PI/2);assert.ok(run.position.every(Number.isFinite));
 });
 test('half steps, clamping, immediate reset and fresh-session default',()=>{
@@ -20,7 +20,7 @@ test('half steps, clamping, immediate reset and fresh-session default',()=>{
   for(let i=1;i<=15;i+=.5)assert.equal(player.setMultiplier(i),i);
   assert.equal(player.setMultiplier(Infinity),15);assert.equal(player.setMultiplier(NaN),15);
   assert.equal(player.setMultiplier(-2),1);assert.equal(player.setMultiplier(20),15);
-  player.setMultiplier(1);close(move(player,true).speed,9);
+  player.setMultiplier(1);close(move(player,true).speed,RUN_SPEED);
   player.setMultiplier(5);assert.equal(new PlayerController().multiplier,1);
 });
 test('15x diagonal substeps stop at thin obstacles, water and bounds',()=>{
@@ -61,5 +61,5 @@ test('slider, buttons, minimize and output stay synchronized without persistence
   assert.equal(nodes['[data-multiplier]'].textContent,'15×');
   assert.equal(nodes['[data-plus]'].disabled,true);
   nodes['[data-normal]'].dispatchEvent(new Event('click'));assert.equal(player.multiplier,1);assert.equal(nodes.input.value,'1');
-  assert.equal(nodes['[data-minus]'].disabled,true);assert.match(nodes['[data-configured]'].textContent,/5,1.*9,0/);
+  assert.equal(nodes['[data-minus]'].disabled,true);assert.match(nodes['[data-configured]'].textContent,new RegExp(`${WALK_SPEED}`.replace('.',',')+'.*'+`${RUN_SPEED}`.replace('.',',')));
 });
