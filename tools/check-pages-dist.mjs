@@ -11,6 +11,7 @@ const approved=new Set([
   'assets/north-entrance/sakura-19-low.glb','assets/north-entrance/sakura-61-low.glb',
   ...['maple-43','maple-79','oak-31','oak-67','sakura-19','sakura-61']
     .flatMap(name=>['high','balanced'].map(lod=>'assets/north-entrance/'+name+'-'+lod+'.glb')),
+  'assets/characters/character_deformacao.glb',
 ]);
 async function files(directory){
   const entries=await readdir(directory,{withFileTypes:true});
