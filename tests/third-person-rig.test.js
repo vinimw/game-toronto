@@ -113,16 +113,17 @@ for(const fps of [30,60,120]){
     let totalTurn=0;
     let previousTarget=null;
     let maximumExcursion=0;
-    for(let i=0;i<fps*15;i++){
+    const steps=Math.ceil(fps*(Math.PI*2/coupledRigSettings.keyboardTurnRate+.056));
+    for(let i=0;i<steps;i++){
       result=step(1,1,{keyboard:true});
       if(previousTarget!==null)totalTurn+=angleDelta(previousTarget,result.targetYaw);
       previousTarget=result.targetYaw;
       maximumExcursion=Math.max(maximumExcursion,Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1]));
       close(result.speed,5.1,.001);
     }
-    close(totalTurn,-coupledRigSettings.keyboardTurnRate*(15-1/fps));
-    assert.ok(maximumExcursion>24&&maximumExcursion<25);
-    assert.ok(Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1])<.30);
+    assert.ok(Math.abs(totalTurn+2*Math.PI)<.04);
+    assert.ok(maximumExcursion>17.8&&maximumExcursion<18.5);
+    assert.ok(Math.hypot(result.position[0]-origin[0],result.position[1]-origin[1])<.55);
     assert.ok(Math.abs(angleDelta(result.cameraYaw,result.targetYaw))<.1);
     const tangent=result.targetYaw, endOfTurn=result.position;
     for(let i=0;i<fps;i++)result=step(0,1,{keyboard:true});
@@ -147,7 +148,8 @@ test('manual orbit takes priority over the keyboard diagonal follow',()=>{
   const manual=rig.step({right:1,forward:1,dt,yaw:first.cameraYaw,manualYaw:.7,keyboard:true,dragging:true});
   assert.ok(manual.cameraYaw>first.cameraYaw);
   assert.equal(manual.following,false);
-  close(angleDelta(first.move.yaw,manual.move.yaw),-coupledRigSettings.keyboardTurnRate*dt);
+  const change=angleDelta(first.move.yaw,manual.move.yaw);
+  assert.ok(change<0&&Math.abs(change)<coupledRigSettings.keyboardTurnRate*dt);
   const released=rig.step({right:1,forward:1,dt,yaw:manual.cameraYaw,manualYaw:.7,keyboard:true});
   assert.equal(released.manual,true);
   assert.equal(released.following,false);
@@ -194,7 +196,8 @@ test('adding D during W starts from the current heading without a diagonal snap'
     const step=sim(60,Math.PI-.002);
     const forward=step(0,1,{keyboard:true});
     const turn=step(side,1,{keyboard:true});
-    close(angleDelta(forward.targetYaw,turn.targetYaw),-side*.42/60);
+    const turnStep=angleDelta(forward.targetYaw,turn.targetYaw);
+    assert.ok(-side*turnStep>0&&Math.abs(turnStep)<coupledRigSettings.keyboardTurnRate/60);
     const shift=turn.position.map((v,i)=>v-forward.position[i]);
     assert.ok(Math.abs(projectCameraMovement(shift,forward.targetYaw)[0])<.001);
     const release=step(0,1,{keyboard:true});
@@ -246,4 +249,21 @@ test('explicit alignment during forward movement keeps the current tangent',()=>
   const aligned=rig.step({right:0,forward:1,dt,yaw:straight.cameraYaw,manualYaw:straight.cameraYaw,keyboard:true});
   close(angleDelta(straight.move.yaw,aligned.move.yaw),0);
   assert.equal(aligned.following,true);
+});
+
+test('reversing diagonal steering changes its rate smoothly without slowing the walk',()=>{
+  const step=sim(60);
+  step(0,1,{keyboard:true});
+  let prior;
+  for(let i=0;i<60;i++)prior=step(1,1,{keyboard:true});
+  const reversal=step(-1,1,{keyboard:true});
+  assert.ok(angleDelta(prior.targetYaw,reversal.targetYaw)<0);
+  let current=reversal,change=0;
+  for(let i=0;i<20;i++){
+    prior=current;
+    current=step(-1,1,{keyboard:true});
+    change=angleDelta(prior.targetYaw,current.targetYaw);
+    close(current.speed,5.1,.001);
+  }
+  assert.ok(change>.008&&change<.010);
 });

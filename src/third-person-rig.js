@@ -2,8 +2,10 @@ import {advanceCameraYaw,angleDelta} from './camera-follow.js';
 import {normalizeMoveInput} from './movement.js';
 import {cameraSettings} from './visual-settings.js';
 
-export const coupledRigSettings={turnRate:Math.PI*2/3,keyboardTurnRate:.42,cameraHalfLife:.12};
+export const coupledRigSettings={turnRate:Math.PI*2/3,keyboardTurnRate:.56,cameraHalfLife:.12};
 const keyboardDirectionResponse={rate:13,maxSpeed:4.5};
+const keyboardSteeringResponse=18;
+const keyboardCameraRate=Math.LN2/.09;
 
 // Integrate the movement along the chord of the turn. This keeps the
 // trajectory independent of frame rate while preserving normalized input.
@@ -30,6 +32,7 @@ export class ThirdPersonRig {
     this.keyboardTarget=null;
     this.keyboardWasForward=false;
     this.keyboardCurveHeading=null;
+    this.keyboardSteering=0;
   }
   orbitManually(yawDelta=0){
     if(yawDelta)this.keyboardAim=true;
@@ -67,7 +70,10 @@ export class ThirdPersonRig {
         // Use the same forward steering reference for D→W, W→D and a
         // simultaneous press. Existing strafe motion eases into the curve.
         const guide=this.keyboardCurveHeading??(this.keyboardWasForward?start:yaw);
-        const steerStep=-Math.sign(steer)*this.keyboardTurnRate*dt;
+        const requestedRate=-Math.sign(steer)*this.keyboardTurnRate;
+        const blend=-Math.expm1(-keyboardSteeringResponse*dt);
+        const steerStep=requestedRate*dt+(this.keyboardSteering-requestedRate)*blend/keyboardSteeringResponse;
+        this.keyboardSteering+=(requestedRate-this.keyboardSteering)*blend;
         curveHeading=angleDelta(0,guide+steerStep);
         const joined=advanceCameraYaw(start,guide,dt,keyboardDirectionResponse);
         heading=angleDelta(0,joined+steerStep);
@@ -81,9 +87,10 @@ export class ThirdPersonRig {
         this.keyboardTarget=null;
         heading=drive<0?viewHeading:advanceCameraYaw(start,viewHeading,dt,keyboardDirectionResponse);
       }
+      if(!diagonal)this.keyboardSteering=0;
       const following=!manual&&drive>0;
       const targetYaw=following?(curveHeading??heading):manualYaw;
-      const cameraYaw=advanceCameraYaw(yaw,targetYaw,dt,{rate:following?this.cameraRate:cameraSettings.orbit});
+      const cameraYaw=advanceCameraYaw(yaw,targetYaw,dt,{rate:following?(diagonal?keyboardCameraRate:this.cameraRate):cameraSettings.orbit});
       const aimWithMouse=manual&&this.keyboardAim&&drive>0&&!diagonal;
       if(aimWithMouse){
         this.keyboardTarget=null;

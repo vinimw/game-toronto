@@ -144,7 +144,7 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
         const tail=driven.at(-1);
         const commandTurn=change(reference,tail,'commandYaw');
         if(right&&forward){
-          assert.ok(commandTurn<-.30&&commandTurn>-.75);
+          assert.ok(commandTurn<-.45&&commandTurn>-.90);
           const approach=stage.frames.findLast(frame=>frame.frame<reference.frame&&frame.input[1]>.99);
           assert.ok(approach,'O teste precisa registrar W antes de adicionar D.');
           assert.ok(Math.abs(change(approach,reference,'movementHeading'))<.05);
