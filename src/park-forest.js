@@ -144,7 +144,7 @@ export async function buildForestSector(world,trees,quality,signal){
         // High quality doubles the leaf cards (second copy, turned and slightly smaller) for fuller crowns.
         const copies=leaf&&quality==='high'?2:1;
         const batch=new THREE.InstancedMesh(part.geometry,material,selection.length*copies);
-        batch.name='forest:'+VARIANTS[variant]+':'+lod;batch.castShadow=quality==='high';batch.receiveShadow=false; // dappled light under the canopy
+        batch.name='forest:'+VARIANTS[variant]+':'+lod;batch.castShadow=true;batch.receiveShadow=false; // dappled light under the canopy
         for(let i=0;i<selection.length*copies;i++){
           const tree=selection[i%selection.length],second=i>=selection.length;
           pose.position.set(tree.x,world.terrain.at(tree.x,tree.z),tree.z);

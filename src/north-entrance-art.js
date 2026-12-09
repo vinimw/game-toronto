@@ -189,11 +189,11 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
       }
     }
     for(const batch of batches)batch.visible=visibleBatches.has(batch);
-    const near=Math.hypot(gatePosition[0]-x,gatePosition[1]-z)<80;
-    sun.castShadow=profile!=='low'&&near;
-    scene.fog.color.copy(near?haze:originalFog.color);
-    scene.fog.near=near?60:originalFog.near;
-    scene.fog.far=near?430:originalFog.far;
+    // Blend the entrance haze in and out with distance so the fog never jumps.
+    const mix=1-THREE.MathUtils.smoothstep(Math.hypot(gatePosition[0]-x,gatePosition[1]-z),80,170);
+    scene.fog.color.copy(originalFog.color).lerp(haze,mix);
+    scene.fog.near=THREE.MathUtils.lerp(originalFog.near,60,mix);
+    scene.fog.far=THREE.MathUtils.lerp(originalFog.far,430,mix);
   }
   function setDetailFocus(x,z){
     if(!Number.isFinite(x)||!Number.isFinite(z)){lastFocus=null;refresh();return;}
@@ -256,7 +256,6 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     configureShadowMap(sun.shadow,{extent:33,near:15,far:140,size:profile==='high'?1536:1024,
       normalBias:.08,bias:-.0002,radius:2.2});
   }
-  anchorShadow(profile);
   for(const [geometry,color] of paths)overlay(geometry,color===world.pathStyle.paved?'pavement':'asphalt');
   return {
     gateBlocks,cameraVolumes,
@@ -273,11 +272,6 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     },
     setQuality(next){
       profile=next;
-      const size=next==='high'?1536:1024;
-      if(size!==sun.shadow.mapSize.x){
-        sun.shadow.map?.dispose();sun.shadow.map=null;
-        sun.shadow.mapSize.set(size,size);
-      }
       refresh();
     },
     setDetailFocus,setOccluders,anchorShadow,

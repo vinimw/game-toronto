@@ -89,7 +89,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   scene.background=new THREE.Color(style.sky);scene.fog=new THREE.Fog(style.sky,...style.fog);
   const hemi=new THREE.HemisphereLight(style.hemisphere.sky,style.hemisphere.ground,style.hemisphere.strength);scene.add(hemi);
   const sun=new THREE.DirectionalLight(style.sun.color,style.sun.strength);sun.position.set(...style.sun.position);scene.add(sun);
-  const characterShadow=createCharacterShadow(scene,sun);
+  const characterShadow=createCharacterShadow(scene,sun,world.terrain?new THREE.Vector3(-44,63,-32):null);
   const {terrain}=world;
   const texture=terrainTexture(real);
   const hill=terrain&&world.cherryEnabled!==false;

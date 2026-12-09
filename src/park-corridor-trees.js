@@ -68,6 +68,7 @@ export async function loadCorridor(world,corridor,quality,signal){
           material.alphaTest=.34;material.transparent=false;material.side=THREE.DoubleSide;leafGlow(material);
         }
         const batch=new THREE.InstancedMesh(part.geometry,material,selection.length);
+        batch.castShadow=true; // same follow shadow as the forest and entrance trees
         selection.forEach(([x,z],i)=>{
           const random=seeded(Math.abs(Math.round(x*167+z*29)));
           pose.position.set(x,world.terrain.at(x,z),z);pose.rotation.y=enhanced?random()*Math.PI*2:i*2.39+variant;
