@@ -52,6 +52,11 @@ export class GreetingBones {
     this.up = new THREE.Vector3(0, 1, 0);
     this.along = new THREE.Vector3();
     this.elbow = new THREE.Vector3();
+    // Three.js's mixer only rewrites a bone when its animated value changed since
+    // the previous update (e.g. never on a zero-length frame), so what this
+    // class adds must be taken back before every update or it would stack up.
+    this.saved = [new THREE.Quaternion(), new THREE.Quaternion()];
+    this.dirty = false;
     this.parent = new THREE.Quaternion();
     this.spin = new THREE.Quaternion();
     this.local = new THREE.Quaternion();
@@ -67,11 +72,24 @@ export class GreetingBones {
     bone.updateWorldMatrix(false, false);
   }
 
+  // Puts the arm back exactly as the animation left it. Call before `mixer.update`.
+  restore() {
+    if (!this.dirty) return;
+    this.upper.quaternion.copy(this.saved[0]);
+    this.fore.quaternion.copy(this.saved[1]);
+    this.dirty = false;
+  }
+
   // `yaw`: world heading the avatar is currently facing (0 faces -Z).
   // World matrices must be current when this is called.
   apply(pose, yaw) {
     const {axis, right, up} = this;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    if (!this.dirty) {
+      this.saved[0].copy(this.upper.quaternion);
+      this.saved[1].copy(this.fore.quaternion);
+      this.dirty = true;
+    }
     // Forward line of the avatar: turning an arm about it lifts it sideways.
     right.set(cos, 0, -sin);
     axis.set(sin, 0, cos);

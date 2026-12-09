@@ -139,6 +139,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       action.setEffectiveTimeScale(rate);
       elapsed+=dt;
       time+=dt;
+      gesture.restore();
       mixer.update(dt);
       root.updateWorldMatrix(true,true);
       if (greeting.active) {

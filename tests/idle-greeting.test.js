@@ -216,3 +216,22 @@ test('controls report when a finger or button is held, for the idle check',() =>
   runButton.send('pointerdown', {pointerId: 6});
   assert.equal(controls.isPressing(), true);
 });
+
+test('restore puts the arm back exactly, so a frame the mixer skips cannot stack the gesture',() => {
+  const rig = armRig();
+  const gesture = new GreetingBones(rig.bones);
+  const before = [rig.upper, rig.fore].map(bone => bone.quaternion.toArray());
+  // Three.js's mixer skips bones whose animated value did not change (zero dt):
+  // simulate that by never re-writing them between frames.
+  for (let frame = 0; frame < 5; frame++) {
+    gesture.restore();
+    rig.root.updateMatrixWorld(true);
+    gesture.apply({raise: 1, wave: .5}, .7);
+  }
+  const posed = [rig.upper, rig.fore].map(bone => bone.quaternion.toArray());
+  gesture.restore();
+  [rig.upper, rig.fore].forEach((bone, i) => assert.deepEqual(bone.quaternion.toArray(), before[i]));
+  rig.root.updateMatrixWorld(true);
+  gesture.apply({raise: 1, wave: .5}, .7);
+  [rig.upper, rig.fore].forEach((bone, i) => assert.deepEqual(bone.quaternion.toArray(), posed[i]), 'same pose every frame, not stacked');
+});

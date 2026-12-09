@@ -29,6 +29,8 @@ Se o jogador deixar a personagem parada por 5 segundos sem fazer nada, ela deve 
 - **Contagem dos 15 s a partir do início do gesto**: deixaria só 10,6 s de pausa entre gestos; a leitura "15 s depois" ficou como 15 s de parada depois do gesto terminar. Fácil de trocar (`this.wait` no fim do gesto).
 - **Relógio real em vez de `dt` do quadro**: o jogo já limita o `dt`; em quadros lentos (< 20 FPS) o gesto e a espera ficam mais longos que o relógio, o que foi aceito para manter a lógica pura.
 
+8. **Idempotência do gesto sobre o mixer** (bug achado na revisão: a mão/braço "piscava"): o `AnimationMixer` do Three.js só reescreve um osso quando o valor animado mudou desde o quadro anterior (nunca num quadro de `dt` 0, por exemplo). A rotação somada ao braço então se acumulava naquele quadro e a pose dava um pulo de 1 quadro (braço na frente do rosto, braço reto para o lado). Agora `GreetingBones` guarda a pose do clipe antes de somar e a devolve (`restore()`) antes de cada `mixer.update`.
+
 ## Impactos e riscos
 - **Desempenho (celular):** sem alocação por quadro (quaternions e vetores pré-alocados; sem fechamentos no laço), 4 ossos extras só durante o gesto, 1 malha invisível de 20 triângulos o resto do tempo. Não medido em aparelho real.
 - **IK dos pés:** com o peso em 0 durante a virada, em terreno inclinado os pés podem flutuar ou afundar poucos centímetros por ~4 s. Aceito para este protótipo.
@@ -44,6 +46,8 @@ Se o jogador deixar a personagem parada por 5 segundos sem fazer nada, ela deve 
 - Navegador embutido, dev server, cena de Toronto (demonstração) com `?review=1`: a personagem vira para a câmera, levanta o braço direito e acena, o sorriso aparece e some com ela de frente; ao terminar volta ao `Idle`; segunda rodada repete com o `idle-repeat` reduzido; `keydown` no meio do gesto passa por `cancelling` (~0,35 s) e volta a `waiting`; sem erros novos no console.
 
 **Rosto: o que o modelo permite** (conferido no GLB): a malha é uma só (`Mesh_0.001`) com atributos `POSITION/NORMAL/TEXCOORD_0/JOINTS_0/WEIGHTS_0` e **nenhum morph target**; dos 36 ossos, os únicos da cabeça são `Neck`, `Head` e as correntes de cabelo/borla; **não há ossos de olho, pálpebra, mandíbula ou boca**. O rosto (olhos, boca, sobrancelhas) está pintado no atlas de textura 2048×2048. Ou seja, não dá para mexer a parte facial só com o que existe. **Próximos passos possíveis** (a decidir): (a) pedir ao autor do modelo um export com morph targets (sorriso, piscar) ou ossos faciais; (b) sem mexer na malha: gerar uma segunda textura (ou um retalho) com a boca sorrindo repintada no pedaço do atlas do rosto e trocar entre as duas durante o gesto, o que exige localizar as ilhas UV do rosto e arte nova da boca (e cuidar da licença, pois autor e termos do pacote não foram informados); (c) manter a boca procedural atual.
+
+**Correção do "pisca" na mão:** capturei o canvas quadro a quadro (120 FPS, diferença média entre quadros consecutivos). Antes: quadros isolados com diferença ~5× a média (≈2,4 contra ≈0,5) e, nesses quadros, o braço aparecia na frente do rosto ou esticado para o lado. Depois da correção: nenhum pico isolado em duas gravações (só variação contínua de câmera/virada). Há um teste unitário (`restore puts the arm back exactly…`).
 
 **Não verificado / limitações**
 - Esperas reais de 5 s e 15 s medidas só por teste unitário (no navegador embutido o jogo rodou a 2–50 FPS e o tempo de simulação anda mais devagar que o relógio quando o FPS cai).
