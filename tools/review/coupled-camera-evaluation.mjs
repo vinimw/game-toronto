@@ -127,9 +127,14 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
       const expectedSpeed=5.1;
       for(const [name,right,forward] of [
         ['D · deslocamento lateral',1,0],
-        ['W+D · deslocamento diagonal',1,1],
         ['W · seguir em frente',0,1],
+        ['W+D · entrada suave na curva',1,1],
+        ['W · seguir pela tangente',0,1],
       ]){
+        if(name==='W · seguir em frente'){
+          await steer();
+          await page.waitForTimeout(200);
+        }
         const stage=await observe(name,1350,()=>steer(right,forward));
         const magnitude=Math.hypot(right,forward);
         const driven=stage.frames.filter(frame=>frame.followState==='keyboard'
@@ -138,7 +143,12 @@ async function scenario(browser,server,bundle,mobile,{prototype=false,video=fals
         const reference=driven[0];
         const tail=driven.at(-1);
         const commandTurn=change(reference,tail,'commandYaw');
-        if(right&&forward)assert.ok(commandTurn<-.30&&commandTurn>-.75);
+        if(right&&forward){
+          assert.ok(commandTurn<-.30&&commandTurn>-.75);
+          const approach=stage.frames.findLast(frame=>frame.frame<reference.frame&&frame.input[1]>.99);
+          assert.ok(approach,'O teste precisa registrar W antes de adicionar D.');
+          assert.ok(Math.abs(change(approach,reference,'movementHeading'))<.05);
+        }
         else assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'commandYaw'))<.002));
         if(!forward)assert.ok(driven.every(frame=>Math.abs(change(reference,frame,'cameraYaw'))<.002));
         else {

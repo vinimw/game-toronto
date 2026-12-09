@@ -107,6 +107,8 @@ for(const fps of [30,60,120]){
     close(result.position[0],5.1);
     close(result.position[1],0);
     close(result.cameraYaw,0);
+    step(0,0);
+    result=step(0,1,{keyboard:true});
     const origin=result.position;
     let totalTurn=0;
     let previousTarget=null;
@@ -185,4 +187,48 @@ test('pitch and zoom input do not steer W while the camera settles from a diagon
   const forward=rig.step({...options,right:0,forward:1,yaw:diagonal.cameraYaw,manualYaw:diagonal.cameraYaw});
   close(angleDelta(forward.move.yaw,diagonal.targetYaw),0);
   assert.equal(forward.following,false);
+});
+
+test('adding D during W starts from the current heading without a diagonal snap',()=>{
+  for(const side of [1,-1]){
+    const step=sim(60,Math.PI-.002);
+    const forward=step(0,1,{keyboard:true});
+    const turn=step(side,1,{keyboard:true});
+    close(angleDelta(forward.targetYaw,turn.targetYaw),-side*.42/60);
+    const shift=turn.position.map((v,i)=>v-forward.position[i]);
+    assert.ok(Math.abs(projectCameraMovement(shift,forward.targetYaw)[0])<.001);
+    const release=step(0,1,{keyboard:true});
+    close(angleDelta(turn.targetYaw,release.targetYaw),0);
+  }
+});
+
+test('switching directly from W to D eases into lateral movement and keeps the camera fixed',()=>{
+  const step=sim(60);
+  const forward=step(0,1,{keyboard:true});
+  const initial=step(1,0,{keyboard:true});
+  assert.ok(Math.abs(angleDelta(forward.targetYaw,initial.move.yaw-Math.PI/2))<.08);
+  assert.equal(initial.following,false);
+  let final;
+  for(let i=0;i<60;i++)final=step(1,0,{keyboard:true});
+  close(final.cameraYaw,0);
+  assert.ok(Math.abs(final.move.yaw)<.001);
+});
+
+test('adding W during D eases from the strafe toward the forward diagonal',()=>{
+  const step=sim(60);
+  const strafe=step(1,0,{keyboard:true});
+  const first=step(1,1,{keyboard:true});
+  assert.ok(angleDelta(strafe.move.yaw-Math.PI/2,first.targetYaw)>0);
+  assert.ok(angleDelta(strafe.move.yaw-Math.PI/2,first.targetYaw)<.08);
+});
+
+test('explicit alignment during forward movement keeps the current tangent',()=>{
+  const rig=new ThirdPersonRig();
+  const dt=1/60;
+  const initial=rig.step({right:1,forward:1,dt,yaw:0,manualYaw:0,keyboard:true});
+  const straight=rig.step({right:0,forward:1,dt,yaw:initial.cameraYaw,manualYaw:initial.cameraYaw,keyboard:true});
+  rig.align({keepKeyboard:true});
+  const aligned=rig.step({right:0,forward:1,dt,yaw:straight.cameraYaw,manualYaw:straight.cameraYaw,keyboard:true});
+  close(angleDelta(straight.move.yaw,aligned.move.yaw),0);
+  assert.equal(aligned.following,true);
 });

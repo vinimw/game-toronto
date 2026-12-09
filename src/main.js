@@ -249,7 +249,7 @@ window.addEventListener('keydown',e=>{
   const key=e.key.toLowerCase();
   if(key==='escape'){closeModal();toggleMap(false);return;}
   const editing=e.target.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]');
-  if(editing)return;
+  if(editing||e.ctrlKey||e.metaKey||e.altKey)return;
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();
   if(manager.loading||modalOpen)return;
   if(mapOpen){if(key==='m'&&!e.repeat)toggleMap(false);return;}
@@ -265,7 +265,7 @@ const controls=bindGameControls({canvas:renderer.domElement,joystick:$('joystick
   onCameraInput:yawDelta=>usesCoupledRig()?coupledRig.orbitManually(yawDelta):recentering.manualInput()});
 $('btn-recenter').addEventListener('click',requestRecenter);
 const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:touchHud.matches});
-function resetTiming(){controls.reset();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}
+function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 function drawMiniMap(){
@@ -275,8 +275,10 @@ function drawMiniMap(){
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;
-  if(usesCoupledRig())coupledRig.align();
-  else recentering.request(movementInput(inputs)[0],avatar.root.rotation.y);
+  if(usesCoupledRig()){
+    const [right,forward]=keyboardMovement(inputs.keys);
+    if(!right)coupledRig.align({keepKeyboard:forward!==0});
+  }else recentering.request(movementInput(inputs)[0],avatar.root.rotation.y);
 }
 let cameraClearance=null;
 const target=new THREE.Vector3();
@@ -376,6 +378,7 @@ function animate(now){
   const keyboard=Boolean(keyRight||keyForward);
   const [right,forward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
   const coupled=usesCoupledRig();
+  if(blocked)coupledRig.endKeyboardGesture();
   const turn=coupled&&!blocked?coupledRig.step({right,forward,dt,yaw:view.yaw,
     manualYaw:current.yaw,dragging:controls.isCameraDragging(),keyboard}):null;
   const blend=-Math.expm1(-dt*cameraSettings.orbit);
