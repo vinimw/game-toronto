@@ -1,0 +1,86 @@
+{
+  "hair": {
+    "chains": [
+      [
+        "Hair01.L",
+        "Hair02.L",
+        "Hair03.L"
+      ],
+      [
+        "Hair01.C",
+        "Hair02.C",
+        "Hair03.C"
+      ],
+      [
+        "Hair01.R",
+        "Hair02.R",
+        "Hair03.R"
+      ]
+    ],
+    "stiffness": 66,
+    "damping": 12,
+    "gravity": 0.34,
+    "limit": 0.16,
+    "radius": 0.012
+  },
+  "cloth": {
+    "chains": [
+      [
+        "Bag",
+        "BagPendant"
+      ],
+      [
+        "FloralTassel"
+      ],
+      [
+        "PantHem.L"
+      ],
+      [
+        "PantHem.R"
+      ]
+    ],
+    "stiffness": 56,
+    "damping": 10,
+    "gravity": 1.15,
+    "limit": 0.27,
+    "radius": 0.005
+  },
+  "colliders": [
+    {
+      "bone": "Head",
+      "offset": [
+        0,
+        0.08,
+        0
+      ],
+      "radius": 0.08
+    },
+    {
+      "bone": "Chest",
+      "offset": [
+        0,
+        0.025,
+        -0.012
+      ],
+      "radius": 0.092
+    },
+    {
+      "bone": "Clavicle.L",
+      "offset": [
+        0,
+        0.055,
+        0
+      ],
+      "radius": 0.047
+    },
+    {
+      "bone": "Clavicle.R",
+      "offset": [
+        0,
+        0.055,
+        0
+      ],
+      "radius": 0.047
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindGameControls} from '../src/controls.js';
+import {bindGameControls,wantsToRun,keyboardMovement,movementInput} from '../src/controls.js';
 class Surface extends EventTarget {
   style={}; captured=new Set();
   setPointerCapture(id){this.captured.add(id);}
@@ -41,4 +41,20 @@ test('camera clamps pitch and zoom and ignores inactive or unrelated drags',()=>
   s.canvas.send('pointermove',{clientY:5000});assert.equal(s.camera.pitch,.75);
   for(let i=0;i<30;i++)s.canvas.send('wheel',{deltaY:1});assert.equal(s.camera.distance,20);
   s.disable();s.canvas.send('pointermove',{clientX:100});assert.equal(s.camera.yaw,0);
+});
+
+
+test('run mode changes pace without manufacturing a movement command',()=>{
+  const input={keys:new Set(),joystickX:0,joystickY:0,runMode:true};
+  assert.equal(wantsToRun(input),true);
+  assert.deepEqual(movementInput(input),[0,0]);
+  input.keys.add('w');
+  assert.deepEqual(keyboardMovement(input.keys),[0,1]);
+  input.keys.clear();
+  input.joystickY=.7;
+  assert.deepEqual(movementInput(input),[0,.7]);
+  input.runMode=false;
+  assert.equal(wantsToRun(input),false);
+  input.keys.add('shift');
+  assert.equal(wantsToRun(input),true);
 });

@@ -1,3 +1,4 @@
+import {createCharacterShadow} from './world-shadows.js';
 import {corridorTreeObstacles} from './park-corridor-trees.js';
 import {cherryPlacements} from './cherry-hill-art.js';
 import {createObstacleGrid} from './world-obstacles.js';
@@ -68,6 +69,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   scene.background=new THREE.Color(style.sky);scene.fog=new THREE.Fog(style.sky,...style.fog);
   const hemi=new THREE.HemisphereLight(style.hemisphere.sky,style.hemisphere.ground,style.hemisphere.strength);scene.add(hemi);
   const sun=new THREE.DirectionalLight(style.sun.color,style.sun.strength);sun.position.set(...style.sun.position);scene.add(sun);
+  const characterShadow=createCharacterShadow(scene,sun);
   const {terrain}=world;
   const texture=terrainTexture(real);
   const hill=terrain&&world.cherryEnabled!==false;
@@ -80,7 +82,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     const groundGeometry=new THREE.PlaneGeometry(8000,8000);
     worldUVs(groundGeometry,true,real);
     const ground=new THREE.Mesh(groundGeometry,new THREE.MeshLambertMaterial({color:style.ground,map:texture}));
-    ground.rotation.x=-Math.PI/2;ground.position.y=-.1;scene.add(ground);
+    ground.rotation.x=-Math.PI/2;ground.position.y=-.1;ground.receiveShadow=true;scene.add(ground);
   }
   const greens=world.features.filter(f=>f.kind==='green'),paths=world.features.filter(f=>f.kind==='path'||f.kind==='rail');
   const buildings=world.features.filter(f=>f.kind==='building'),waters=world.features.filter(f=>f.kind==='water');
@@ -249,7 +251,8 @@ export function buildWorld(scene,world,portals=[],evidence){
       [px-1.8,pz-.125],[px+1.8,pz-.125],[px+1.8,pz+.125],[px-1.8,pz+.125],
     ]});
   }
-  return {terrain,buildingPlacements,streaming,collisionTrace,physicalObstacles,get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
+  return {terrain,buildingPlacements,streaming,collisionTrace,physicalObstacles,
+    updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};
 }

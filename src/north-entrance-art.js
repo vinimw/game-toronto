@@ -1,3 +1,4 @@
+import {configureShadowMap} from './world-shadows.js';
 import * as THREE from 'three';
 import {latLonToLocal} from './geo.js';
 import {densify} from './high-park-terrain.js';
@@ -59,7 +60,7 @@ export function entranceGate(world,model){
 }
 
 export function installEntranceArt(scene,world,sun,{models,surfaces,shared},paths){
-  const originalSun=sun.position.clone();
+  const originalSun=sun.position.clone(),originalTarget=sun.target.position.clone();
   const originalShadowCamera={left:sun.shadow.camera.left,right:sun.shadow.camera.right,
     top:sun.shadow.camera.top,bottom:sun.shadow.camera.bottom,near:sun.shadow.camera.near,far:sun.shadow.camera.far};
   const terrain=world.terrain;
@@ -247,12 +248,14 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
     collection.receiveShadow=true;root.add(collection);
   }
 
-  sun.target.position.set(gatePosition[0],gate.position.y,gatePosition[1]);scene.add(sun.target);
-  sun.position.set(gatePosition[0]-44,gate.position.y+63,gatePosition[1]-32);
-  sun.shadow.camera.left=sun.shadow.camera.bottom=-33;
-  sun.shadow.camera.right=sun.shadow.camera.top=33;
-  sun.shadow.camera.near=15;sun.shadow.camera.far=140;
-  sun.shadow.normalBias=.12;sun.shadow.bias=-.0002;
+  function anchorShadow(profile){
+    sun.target.position.set(gatePosition[0],gate.position.y,gatePosition[1]);
+    if(sun.target.parent!==scene)scene.add(sun.target);
+    sun.position.set(gatePosition[0]-44,gate.position.y+63,gatePosition[1]-32);
+    configureShadowMap(sun.shadow,{extent:33,near:15,far:140,size:profile==='high'?1536:1024,
+      normalBias:.08,bias:-.0002,radius:2.2});
+  }
+  anchorShadow(profile);
   for(const [geometry,color] of paths)overlay(geometry,color===world.pathStyle.paved?'pavement':'asphalt');
   return {
     gateBlocks,cameraVolumes,
@@ -262,8 +265,9 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
       root.removeFromParent();
       sun.castShadow=false;
       sun.shadow.dispose();sun.shadow.map=null;sun.shadow.mapPass=null;
-      sun.target.removeFromParent();sun.position.copy(originalSun);
+      sun.position.copy(originalSun);sun.target.position.copy(originalTarget);
       Object.assign(sun.shadow.camera,originalShadowCamera);
+      sun.shadow.camera.updateProjectionMatrix();
       scene.background=originalSky;scene.fog=originalFog;
     },
     setQuality(next){
@@ -275,7 +279,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
       }
       refresh();
     },
-    setDetailFocus,setOccluders,
+    setDetailFocus,setOccluders,anchorShadow,
     evidence:{gate:{geographic:gateAnchor,position:gatePosition,pillars:gateBlocks.length},
       matureTreePlacements:items.map(({osmId,x,z,variant})=>({osmId,local:[x,z],variant})),
       materials:Object.keys(materials),instancedBatches:batches.length},

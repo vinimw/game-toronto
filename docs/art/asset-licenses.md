@@ -15,3 +15,9 @@ Os arquivos de Poly Haven usam a [licença CC0](https://polyhaven.com/license). 
 folhas, a placa do jogo e a arquitetura são originais. AmbientCG e Sapling
 foram avaliados como fontes alternativas. Esta entrega usa geometria autoral
 e os mapas de Poly Haven.
+
+## Personagens
+
+O [avatar aprovado](approved-character.md) é o modelo ativo no jogo. A documentação registra sua origem, o SHA-256 e as condições conhecidas do pacote recebido.
+
+O estudo do quimono foi derivado do STL `asian-girl-in-kimono.stl` fornecido pelo usuário. A derivação reduz a malha e adiciona cores por vértice. O autor e os termos de redistribuição do STL não foram informados. O GLB derivado fica nos artefatos locais. Os scripts de estudo estão no [arquivo de arte](../../tools/art/archive/character-v3/README.md).

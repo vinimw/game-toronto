@@ -15,7 +15,7 @@ import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
 import {createCharacter} from './character.js';
 import {finitePoint, resolveCamera, frameTiming, frameMetrics, normalizeMoveInput, projectCameraMovement} from './movement.js';
-import {bindGameControls,movementInput} from './controls.js';
+import {bindGameControls,keyboardMovement,movementInput,wantsToRun} from './controls.js';
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
@@ -62,7 +62,8 @@ const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
-const inputs={keys:new Set(),joystickX:0,joystickY:0,runTouch:false};
+const inputs={keys:new Set(),joystickX:0,joystickY:0,runMode:false};
+const runModeButtons=[$('btn-run-mode'),$('mobile-run')];
 const current={yaw:Math.PI*.55,pitch:cameraSettings.pitch,distance:cameraSettings.distance};
 const view={...current};
 const requestedReviewMode=reviewCapture?flags.get('camera-follow'):null;
@@ -118,9 +119,10 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
     firstRender=performance.now();
-    renderer.shadowMap.enabled=Boolean(stats.entranceArt);
+    renderer.shadowMap.enabled=quality!=='low';
     renderer.shadowMap.type=THREE.PCFShadowMap;
     avatar.root.position.y=stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
+    avatar.resetMotion();
     current.yaw=active.yaw;Object.assign(view,current);recentering.reset();coupledRig.reset(active.yaw);cameraClearance=null;
     note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)':(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
     const source=$('data-status');
@@ -187,7 +189,7 @@ function showAlbum(){
 }
 function showHelp(){
   if(manager.loading)return;
-  showModal(`<p class="eyebrow">COMO JOGAR</p><h2 id="modal-title" class="memory-title">Um passeio por Toronto</h2><p class="memory-copy">Este protótipo valida a câmera, a movimentação, a importação de ruas e o sistema de memórias.</p><div class="help-rows"><p><strong>W A S D</strong><span>Caminhar</span></p><p><strong>Mouse / gesto</strong><span>Girar câmera</span></p><p><strong>Shift / ↟</strong><span>Correr</span></p><p><strong>E / tocar</strong><span>Interagir perto da memória</span></p><p><strong>M / I</strong><span>Mapa / Álbum</span></p><p><strong>Scroll</strong><span>Zoom da câmera</span></p></div><fieldset class="visual-settings"><legend>Câmera e gráficos</legend>
+  showModal(`<p class="eyebrow">COMO JOGAR</p><h2 id="modal-title" class="memory-title">Um passeio por Toronto</h2><p class="memory-copy">Este protótipo valida a câmera, a movimentação, a importação de ruas e o sistema de memórias.</p><div class="help-rows"><p><strong>W A S D</strong><span>Caminhar</span></p><p><strong>Mouse / gesto</strong><span>Girar câmera</span></p><p><strong>↟ Correr</strong><span>Alternar entre andar e correr</span></p><p><strong>Shift</strong><span>Correr enquanto pressionado</span></p><p><strong>E / tocar</strong><span>Interagir perto da memória</span></p><p><strong>M / I</strong><span>Mapa / Álbum</span></p><p><strong>Scroll</strong><span>Zoom da câmera</span></p></div><fieldset class="visual-settings"><legend>Câmera e gráficos</legend>
     <label>Acompanhamento<select id="camera-follow-mode"><option value="stable">Estável</option><option value="third-person-coupled">Terceira pessoa com curvas</option></select></label>
     <button id="camera-recenter" type="button">Recentralizar câmera</button>
     <label>Distância da câmera<input id="camera-distance" type="range" min="${cameraSettings.minDistance}" max="${cameraSettings.maxDistance}" step="0.1" value="${current.distance}"></label>
@@ -248,7 +250,7 @@ window.addEventListener('keydown',e=>{
   const key=e.key.toLowerCase();
   if(key==='escape'){closeModal();toggleMap(false);return;}
   const editing=e.target.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]');
-  if(editing)return;
+  if(editing||e.ctrlKey||e.metaKey||e.altKey||key===' '&&runModeButtons.includes(e.target))return;
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();
   if(manager.loading||modalOpen)return;
   if(mapOpen){if(key==='m'&&!e.repeat)toggleMap(false);return;}
@@ -260,11 +262,16 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>inputs.keys.delete(e.key.toLowerCase()));
 const controls=bindGameControls({canvas:renderer.domElement,joystick:$('joystick'),stick:$('stick'),
-  runButton:$('mobile-run'),inputs,camera:current,settings:cameraSettings,enabled:()=>!manager.loading&&!modalOpen&&!mapOpen,
-  onCameraInput:()=>usesCoupledRig()?coupledRig.orbitManually():recentering.manualInput()});
+  inputs,camera:current,settings:cameraSettings,enabled:()=>!manager.loading&&!modalOpen&&!mapOpen,
+  onCameraInput:yawDelta=>usesCoupledRig()?coupledRig.orbitManually(yawDelta):recentering.manualInput()});
 $('btn-recenter').addEventListener('click',requestRecenter);
+for(const button of runModeButtons)button.addEventListener('click',()=>{
+  if(!manager.active||manager.loading||modalOpen||mapOpen)return;
+  inputs.runMode=!inputs.runMode;
+  for(const control of runModeButtons)control.setAttribute('aria-pressed',String(inputs.runMode));
+});
 const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:touchHud.matches});
-function resetTiming(){controls.reset();previous=performance.now();accum=frameCounter=0;}
+function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 function drawMiniMap(){
@@ -274,8 +281,10 @@ function drawMiniMap(){
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;
-  if(usesCoupledRig())coupledRig.align();
-  else recentering.request(movementInput(inputs)[0],avatar.root.rotation.y);
+  if(usesCoupledRig()){
+    const [right,forward]=keyboardMovement(inputs.keys);
+    if(!right)coupledRig.align({keepKeyboard:forward!==0});
+  }else recentering.request(movementInput(inputs)[0],avatar.root.rotation.y);
 }
 let cameraClearance=null;
 const target=new THREE.Vector3();
@@ -286,6 +295,7 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
     !stats.canWalk(x,z)||!Number.isFinite(yaw))throw new Error('Invalid High Park review pose.');
   avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   avatar.root.rotation.y=current.yaw=yaw;
+  avatar.resetMotion();
   current.pitch=cameraSettings.pitch;current.distance=cameraSettings.distance;
   Object.assign(view,current);
   recentering.reset();coupledRig.reset(yaw);
@@ -370,27 +380,32 @@ function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
   if(!manager.active)return;
   const blocked=manager.loading||modalOpen||mapOpen;
-  const [right,forward]=blocked?[0,0]:movementInput(inputs);
+  const [keyRight,keyForward]=keyboardMovement(inputs.keys);
+  const keyboard=Boolean(keyRight||keyForward);
+  const [right,forward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
   const coupled=usesCoupledRig();
+  if(blocked)coupledRig.endKeyboardGesture();
   const turn=coupled&&!blocked?coupledRig.step({right,forward,dt,yaw:view.yaw,
-    manualYaw:current.yaw,dragging:controls.isCameraDragging()}):null;
+    manualYaw:current.yaw,dragging:controls.isCameraDragging(),keyboard}):null;
   const blend=-Math.expm1(-dt*cameraSettings.orbit);
   if(turn){
     view.yaw=turn.cameraYaw;
-    if(!turn.manual)current.yaw=view.yaw;
+    if(!turn.manual&&(!turn.planar||turn.following))current.yaw=view.yaw;
   }else if(!coupled)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit});
   view.pitch+=(current.pitch-view.pitch)*blend;
   view.distance+=(current.distance-view.distance)*blend;
   const command=turn?.move??{right,forward,yaw:recentering.movementYaw({right,forward,yaw:view.yaw})};
   const commandYaw=command.yaw;
-  const running=inputs.keys.has('shift')||inputs.runTouch;
+  const running=wantsToRun(inputs);
   const previousPosition=[avatar.root.position.x,avatar.root.position.z];
   const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk});
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   }
-  if(turn)avatar.root.rotation.y=turn.locomotionHeading;
+  if(turn?.planar){
+    avatar.root.rotation.y=turn.locomotionHeading=coupledRig.faceKeyboardMotion(motion.heading,dt,turn.diagonal);
+  }else if(turn)avatar.root.rotation.y=turn.locomotionHeading;
   if(!coupled){
     const recenteredYaw=blocked?null:recentering.update({
       right,forward,heading:avatar.root.rotation.y,movementHeading:motion.heading,yaw:view.yaw,dt,elapsed:timing.real,
@@ -400,7 +415,9 @@ function animate(now){
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
   const cameraYaw=view.yaw;
-  avatar.update(dt,motion.animationSpeed,{terrain:stats.terrain,castShadow:Boolean(stats.entranceArt)&&quality!=='low'});
+  avatar.update(dt,motion.animationSpeed,{sprinting:running,multiplier:player.multiplier,quality,
+    discontinuity:timing.real>.16,terrain:stats.terrain,
+    castShadow:quality!=='low'});
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock);
 
@@ -425,8 +442,8 @@ function animate(now){
       recentering:recentering.target!==null&&recentering.rotation?.kind!=='lateral',
       cameraFollowMode:recentering.mode,followState:recentering.phase,followTimeSeconds:recentering.clock,rotation:recentering.rotation};
     if(turn)Object.assign(diagnostics,{frame:++reviewFrame,dt,speed:motion.speed,
-      locomotionHeading:turn.locomotionHeading,cameraTargetYaw:turn.targetYaw,manual:turn.manual,
-      angularFollow:!turn.manual,followState:turn.manual?'manual':'follow'});
+      locomotionHeading:turn.locomotionHeading,cameraTargetYaw:turn.targetYaw,steeringYaw:turn.steeringYaw,manual:turn.manual,
+      angularFollow:!turn.manual&&(!turn.planar||turn.following),followState:turn.manual?'manual':turn.planar?'keyboard':'follow'});
     if(reviewCapture)diagnostics.obstruction.body=inspectCameraBody();
     if(debugPanel){
       const format=vector=>vector.map(value=>value.toFixed(2)).join(' / ');
@@ -461,7 +478,8 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     dt>0?[(avatar.root.position.x-previousPosition[0])/dt,(avatar.root.position.z-previousPosition[1])/dt]:[0,0],
     [viewDirection.x,viewDirection.z],{renderer,position:[camera.position.x,camera.position.z],
       cosHalfFov:1/Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*camera.aspect)});
-  renderer.shadowMap.enabled=Boolean(stats.entranceArt);
+  const shadowMode=stats.updateCharacterShadow(avatar.root.position);
+  renderer.shadowMap.enabled=shadowMode!=='contact';
   const renderStart=performance.now();
   renderer.render(manager.active.scene,camera);
   lastRenderMs=performance.now()-renderStart;
@@ -483,6 +501,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     position:{local:avatar.root.position.toArray(),headingRadians:avatar.root.rotation.y},
     orbit:{yaw:cameraYaw,pitch:view.pitch,renderedYaw:diagnostics.cameraYaw},
     movement:diagnostics,
+    avatar:{...avatar.diagnostics(),shadowMode},
     portals:manager.active.portals.map(({id,position})=>({id,position})),
     memoryPoints:stats.memoryPoints.map(({memory,position})=>({
       id:memory.id,position,radius:memory.radius,anchor:memory.anchor,

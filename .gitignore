@@ -46,3 +46,6 @@ Desktop.ini
 
 # Local review exports
 /artifacts/reviews/
+
+# Character art work-in-progress renders and Blender studies
+/artifacts/character-v3/

@@ -13,6 +13,17 @@
 }
 
 #mission-toggle, #btn-recenter { display: none; }
+.run-mode-button { min-height: 44px; white-space: nowrap; }
+#btn-run-mode, #mobile-run { touch-action: manipulation; }
+#btn-run-mode[aria-pressed=true], #mobile-run[aria-pressed=true] {
+  background: #355349;
+  color: #fffaf0;
+  border-color: #fff9;
+}
+#btn-run-mode[aria-pressed=true]:hover { background: #2b493f; }
+@media (max-width: 900px), (pointer: coarse) and (max-width: 1024px) {
+  #btn-run-mode { display: none; }
+}
 #mission-details[hidden], #speed-panel-body[hidden] { display: none; }
 #mission-details > p { font-size: 12px; line-height: 1.55; color: #5b655b; margin: 0; }
 .speed-panel .speed-header {
