@@ -14,7 +14,7 @@ Pedido do usuário: deixar o High Park mais próximo do real (mapeamento e visua
 1. **Importador:** `convert_api` passa a emitir `points` (nós com etiquetas de interesse: árvores, bancos, lixeiras, mesas, bebedouros, banheiros) em metros locais, no mesmo conjunto de dados `high-park-expanded`. O snapshot é regenerado da mesma fonte; feições existentes não mudam.
 2. **Árvores reais:** as árvores mapeadas entram nos mesmos setores de floresta (mesmos GLBs e instancing), na posição real, com escala pela copa (`diameter_crown`) quando houver; as procedurais continuam só para preencher o bosque e **o alvo cai de 2.400 para ~1.700**, desviando das reais. Áreas com arte própria (entrada, Cherry Hill, corredores) seguem como estão.
 3. **Mobiliário real:** nas células de dressing, bancos, lixeiras e mesas vêm das posições OSM (virados para a trilha mais próxima) em vez de sorteados; postes, placas, rochas e arbustos continuam procedurais.
-4. **Trilhas:** os 100+ trechos de madeira do OSM (`surface=wood`: boardwalks do Grenadier Pond e pontes de madeira) ganham tábuas, vigas laterais e, nas pontes mapeadas, guarda-corpo, em setores de 160 m (`src/park-boardwalks.js`). Antes apareciam como terra batida.
+4. **Trilhas:** os ~35 trechos de madeira do OSM (`surface=wood`: boardwalks do Grenadier Pond e pontes de madeira) ganham tábuas, vigas laterais e, nas pontes mapeadas, guarda-corpo, em setores de 160 m (`src/park-boardwalks.js`). Antes apareciam como terra batida.
 5. **Água e degraus:** auditados e **não alterados** neste passo (ver Resultado).
 
 ## Alternativas consideradas
