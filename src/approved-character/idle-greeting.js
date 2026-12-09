@@ -10,7 +10,7 @@ export const IDLE_REPEAT_DELAY = 15;
 export const GREETING_DURATION = 4.4;
 export const GREETING_CANCEL_SECONDS = .35;
 // Wave oscillation, in cycles per second, while the hand is up.
-export const WAVE_FREQUENCY = 2.2;
+export const WAVE_FREQUENCY = 1.6;
 
 const smooth = (from, to, t) => {
   const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
