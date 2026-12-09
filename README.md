@@ -37,6 +37,7 @@ npm run dev -- --port 5175 --strictPort
 | `?park=expanded` | Carrega a prévia ampliada com terreno e streaming |
 | `?entrance=legacy` | Na prévia ampliada, usa a entrada anterior em vez da arte atual |
 | `?review=1`, `?streaming=eager`, `?grounding=v1`, `?grounding=legacy`, `?collision-debug` | Diagnóstico, **somente no servidor de desenvolvimento** |
+| `?throttle=400`, `?fail=texto`, `?flaky=texto`, `?precompile=off` | Simulam rede lenta, falha de download e comparam a pré-compilação, **somente no servidor de desenvolvimento** ([LOADING](docs/LOADING.md)) |
 
 ## Reproduzir os dados do recorte norte
 
@@ -97,6 +98,7 @@ src/
   map-loader.js           escolhe snapshot OSM, prévia ampliada ou demo
   world.js                malhas de vias, água, prédios, árvores e marcadores
   world-streaming.js      setores carregados por distância
+  asset-fetch.js, loading-progress.js, preload*.js   download com cache e retry, progresso real do loading
   high-park-*.js          dados, terreno, streaming e zoo do High Park
   controls.js, movement.js, player-controller.js
   third-person-rig.js, camera-follow.js
@@ -137,7 +139,7 @@ O deploy usa **GitHub Actions** e GitHub Pages: o workflow instala, roda os test
 | Assunto | Documento |
 | --- | --- |
 | Dados OSM, proveniência e limites | [HIGH_PARK_OSM](docs/HIGH_PARK_OSM.md) · [Reconstrução V2](docs/HIGH_PARK_RECONSTRUCTION_V2.md) · [Landmarks](docs/HIGH_PARK_LANDMARKS.md) |
-| Regiões, streaming e Toronto | [REGION_SCENES](docs/REGION_SCENES.md) · [WORLD_STREAMING](docs/WORLD_STREAMING.md) · [Briefing de Toronto](docs/world/TORONTO_CITY_EXPANSION_BRIEF.md) |
+| Regiões, streaming e Toronto | [REGION_SCENES](docs/REGION_SCENES.md) · [WORLD_STREAMING](docs/WORLD_STREAMING.md) · [LOADING](docs/LOADING.md) · [Briefing de Toronto](docs/world/TORONTO_CITY_EXPANSION_BRIEF.md) |
 | Controles, câmera e velocidade | [THIRD_PERSON_RIG](docs/THIRD_PERSON_RIG.md) · [SPEED_CONTROL](docs/SPEED_CONTROL.md) |
 | Memórias e progresso | [MEMORIES](docs/MEMORIES.md) |
 | Arte, personagem e licenças | [docs/art](docs/art/) · [Licenças de assets](docs/art/asset-licenses.md) |

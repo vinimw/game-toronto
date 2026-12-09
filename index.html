@@ -62,9 +62,17 @@
         <p data-configured></p>
       </div>
     </aside>
-    <div id="scene-transition" class="scene-transition hidden"><div class="transition-content">
-      <div role="status" aria-live="polite"><strong id="transition-label">Carregando Toronto…</strong><span id="transition-stage"></span><small id="transition-bytes"></small></div>
-      <button id="transition-retry" class="close-button" type="button" hidden>Tentar novamente</button>
+    <div id="scene-transition" class="scene-transition" style="opacity:1"><div class="transition-content">
+      <strong id="transition-label">Carregando Toronto…</strong>
+      <span id="transition-stage" role="status" aria-live="polite">Preparando</span>
+      <div id="transition-bar" class="load-bar" role="progressbar" aria-label="Progresso do carregamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="transition-fill" class="load-fill"></span></div>
+      <span id="transition-percent" class="load-percent">0%</span>
+      <small id="transition-bytes"></small>
+      <small id="transition-hint"></small>
+      <div class="transition-actions">
+        <button id="transition-retry" class="close-button" type="button" hidden>Tentar novamente</button>
+        <button id="transition-alt" class="close-button secondary" type="button" hidden></button>
+      </div>
     </div></div>
     <div id="toast" class="toast hidden" role="status"></div>
   </main>

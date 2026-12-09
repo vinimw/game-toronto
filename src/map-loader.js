@@ -1,11 +1,11 @@
-import {assetUrl} from './asset-url.js';
+import {assets} from './asset-fetch.js';
 import {makeDemoWorld} from './demo-world.js';
 import {latLonToLocal,nearestOnPath} from './geo.js';
 import {createWalkTest} from './movement.js';
 import {createTerrain} from './high-park-terrain.js';
 import {HIGH_PARK_GATE} from './regions.js';
 
-const snapshotUrl=assetUrl('data/high-park.osm.json');
+const snapshotPath='data/high-park.osm.json';
 
 export function pedestrianPath(feature){
   const tags=feature.tags??{};
@@ -36,8 +36,10 @@ export function prepareHighParkMap(data){
   return {...data,spawn,memory,label:'High Park norte · © OpenStreetMap contributors'};
 }
 
-async function readGeography(response,report){
-  const bytes=await response.arrayBuffer();
+// Downloads go through the versioned, retrying fetcher; `report` receives the
+// size of each finished file, never a guess.
+async function readGeography(path,report){
+  const bytes=await assets.load(path);
   report(bytes.byteLength);
   return JSON.parse(new TextDecoder().decode(bytes));
 }
@@ -47,25 +49,21 @@ export async function loadWorld(onProgress=()=>{}){
     return {...makeDemoWorld(),fallbackReason:'DEMO solicitado por URL.'};
   const expanded=globalThis.location&&new URLSearchParams(location.search).get('park')==='expanded';
   if(expanded){
-    const [mapResponse,terrainResponse]=await Promise.all([
-      fetch(assetUrl('data/high-park-expanded.osm.json')),fetch(assetUrl('data/high-park-terrain.json')),
-    ]);
-    if(!mapResponse.ok||!terrainResponse.ok)throw new Error('Prévia ampliada de High Park indisponível.');
     let received=0;
     const report=bytes=>onProgress('Dados geográficos',received+=bytes);
-    const [data,terrainData]=await Promise.all([readGeography(mapResponse,report),readGeography(terrainResponse,report)]);
+    const [data,terrainData]=await Promise.all([readGeography('data/high-park-expanded.osm.json',report),readGeography('data/high-park-terrain.json',report)]);
     const world=prepareHighParkMap(data);
     if(world.dataset!=='high-park-expanded')throw new Error('Recorte ampliado inválido.');
     const flags=new URLSearchParams(location.search);
     const entranceEnabled=flags.get('entrance')!=='legacy';
     const streamingEager=import.meta.env?.DEV&&flags.get('streaming')==='eager';
-    return {...world,steppedGrounding:!(import.meta.env?.DEV&&flags.get('grounding')==='v1'),legacyGrounding:import.meta.env?.DEV&&flags.get('grounding')==='legacy',entranceEnabled,cherryEnabled:!(import.meta.env?.DEV&&flags.get('cherry')==='legacy'),streamingEager,terrain:createTerrain(terrainData,world.bbox,world.bboxWgs84),terrainData,
+    // Development A/B switch: ?precompile=off mounts streamed sectors without parallel shader compilation.
+    const sectorPrecompile=!(import.meta.env?.DEV&&flags.get('precompile')==='off');
+    return {...world,steppedGrounding:!(import.meta.env?.DEV&&flags.get('grounding')==='v1'),legacyGrounding:import.meta.env?.DEV&&flags.get('grounding')==='legacy',entranceEnabled,sectorPrecompile,cherryEnabled:!(import.meta.env?.DEV&&flags.get('cherry')==='legacy'),streamingEager,terrain:createTerrain(terrainData,world.bbox,world.bboxWgs84),terrainData,
       label:'High Park ampliado · prévia geográfica'};
   }
   try {
-    const response=await fetch(snapshotUrl,{cache:'no-store',headers:{Accept:'application/json'}});
-    if(!response.ok)throw new Error('Recorte OSM indisponível.');
-    return prepareHighParkMap(await readGeography(response,bytes=>onProgress('Dados geográficos',bytes)));
+    return prepareHighParkMap(await readGeography(snapshotPath,bytes=>onProgress('Dados geográficos',bytes)));
   }catch(error){
     console.info('Toronto Live: High Park DEMO foi carregado como fallback.',error.message);
     return {...makeDemoWorld(),fallbackReason:error.message};

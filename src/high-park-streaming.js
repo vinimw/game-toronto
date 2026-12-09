@@ -77,7 +77,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
         }
         const start=performance.now();
         batch.attach();
-        return {mount:()=>scene.add(group),estimatedGeometryBytes:estimatedGeometry(group),
+        return {root:group,mount:()=>scene.add(group),estimatedGeometryBytes:estimatedGeometry(group),
           buildMs:buildMs+performance.now()-start,dispose(){group.removeFromParent();disposeScene(group);}};
       }catch(error){batch.dispose();disposeScene(group);throw error;}
     },
@@ -91,11 +91,18 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const start=performance.now(),art=await buildForestSector(world,sector.trees,quality,signal);
-      return {mount(){scene.add(art.root);setForestFallbackVisible(art.treeIds,false);},
+      return {root:art.root,mount(){scene.add(art.root);setForestFallbackVisible(art.treeIds,false);},
         buildMs:performance.now()-start,estimatedGeometryBytes:estimatedGeometry(art.root),
         dispose(){setForestFallbackVisible(art.treeIds,true);art.dispose();}};
     },
   });
+  let viewCamera=null;
+  // Compile a sector's programs in parallel (KHR_parallel_shader_compile) before it is mounted,
+  // so a late sector never stalls a frame on first use. Never waits more than 2.5 s.
+  const precompile=async root=>{
+    if(world.sectorPrecompile===false||!renderer||!viewCamera||!renderer.compileAsync)return;
+    await Promise.race([renderer.compileAsync(root,viewCamera,scene),new Promise(resolve=>setTimeout(resolve,2500))]);
+  };
   let assetStats=()=>null,entranceExclusiveAssetStats=()=>null,entranceArt=null,gateLease,fallback,gateBounds,renderer,disposed=false;
   if(world.entranceEnabled){
     manifests.push({
@@ -135,7 +142,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
           signal.throwIfAborted();
           const start=performance.now();
           const art=installEntranceArt(scene,{...world,pathStyle:style},sun,assets,paths);
-          return {mount(){entranceArt=art;if(fallback)fallback.visible=false;activateEntrance(art);},estimatedGeometryBytes:estimatedGeometry(art.root),
+          return {root:art.root,mount(){entranceArt=art;if(fallback)fallback.visible=false;activateEntrance(art);},estimatedGeometryBytes:estimatedGeometry(art.root),
             buildMs:performance.now()-start,textureUploadMs,assetPreparationMs:decodeEnd-requestStart,dispose(){entranceArt=null;if(fallback)fallback.visible=true;activateEntrance(null);art.dispose();assets.release();}};
         }catch(error){assets.release();throw error;}
       },
@@ -222,7 +229,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
           if(!trees.length)throw new Error('Nenhum plantio sazonal válido no grupo oeste.');
           const art=buildCherryArt(world,trees,models,lod,seasonalGrove.id);
           return {
-            mount(){seasonalLayers.set(lod,art);scene.add(art.root);onSakuraArt(art,true);showSeasonalLod();},
+            root:art.root,mount(){seasonalLayers.set(lod,art);scene.add(art.root);onSakuraArt(art,true);showSeasonalLod();},
             buildMs:performance.now()-start,assetPreparationMs,
             estimatedGeometryBytes:estimatedGeometry(art.root),
             dispose(){seasonalLayers.delete(lod);onSakuraArt(art,false);art.dispose();showSeasonalLod();release();},
@@ -257,7 +264,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
           trees??=cherryPlacements(world);
           const art=buildCherryArt(world,trees,models,lod);
           return {
-            mount(){cherryLayers.set(lod,art);scene.add(art.root);showCherryLod();},
+            root:art.root,mount(){cherryLayers.set(lod,art);scene.add(art.root);showCherryLod();},
             buildMs:performance.now()-start,assetPreparationMs,
             estimatedGeometryBytes:estimatedGeometry(art.root),
             dispose(){cherryLayers.delete(lod);art.dispose();showCherryLod();release();},
@@ -278,7 +285,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       signal.throwIfAborted();
       const start=performance.now();
       const art=buildPondShore(world,pond,quality);
-      return {mount(){shore=art;shoreTick=undefined;scene.add(art.root);},
+      return {root:art.root,mount(){shore=art;shoreTick=undefined;scene.add(art.root);},
         buildMs:performance.now()-start,estimatedGeometryBytes:estimatedGeometry(art.root),
         dispose(){shore=null;art.root.removeFromParent();disposeScene(art.root);}};
     },
@@ -293,7 +300,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       await frame();
       signal.throwIfAborted();
       const start=performance.now(),art=buildMapleGarden(world,maple,quality);
-      return {mount(){garden=art;gardenTick=undefined;scene.add(art.root);},
+      return {root:art.root,mount(){garden=art;gardenTick=undefined;scene.add(art.root);},
         buildMs:performance.now()-start,estimatedGeometryBytes:estimatedGeometry(art.root),
         dispose(){garden=null;art.root.removeFromParent();disposeScene(art.root);}};
     },
@@ -304,7 +311,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const group=buildNorthernSports(world);
-      return {mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
+      return {root:group,mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
         dispose(){group.removeFromParent();disposeScene(group);}};
     },
   });
@@ -322,7 +329,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
         const maps=await Promise.all(leases.map(lease=>lease.ready));
         signal.throwIfAborted();
         const group=buildGrenadierStop(world,quality,maps);
-        return {mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
+        return {root:group,mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
           dispose(){group.removeFromParent();disposeScene(group,new Set(maps));release();}};
       }catch(error){release();throw error;}
       finally{signal.removeEventListener('abort',release);}
@@ -334,7 +341,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const art=await loadCorridor(world,corridor,quality,signal);
-      return {mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),dispose:art.dispose};
+      return {root:art.root,mount(){scene.add(art.root);},estimatedGeometryBytes:estimatedGeometry(art.root),dispose:art.dispose};
     },
   });
   if(world.dataset==='high-park-expanded')for(const site of southernLandmarks)manifests.push({
@@ -343,7 +350,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const group=buildSouthernLandmark(world,site);
-      return {mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
+      return {root:group,mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
         dispose(){group.removeFromParent();disposeScene(group);}};
     },
   });
@@ -353,11 +360,11 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     async load(signal,frame){
       await frame();signal.throwIfAborted();
       const group=await buildHighParkZoo(world,{frame,signal});
-      return {mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
+      return {root:group,mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
         dispose(){group.removeFromParent();disposeScene(group);}};
     },
   });
-  const stream=new WorldStreaming(manifests);
+  const stream=new WorldStreaming(manifests,{precompile});
   return {
     add(...data){
       const sector=sectors.find(item=>includes(data[0].points[0],item.bounds));
@@ -368,7 +375,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       return true;
     },
     update:(position,velocity,look,view)=>{
-      renderer=view.renderer;
+      renderer=view.renderer;viewCamera=view.camera??viewCamera;
       stream.update(position,velocity,look,view);
       if(garden){
         const now=performance.now(),dt=Math.min(100,now-(gardenTick??now));gardenTick=now;
@@ -409,6 +416,22 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       });
       await stream.prime(sector=>targets.includes(sector));
       return {ready:targets.every(sector=>sector.state==='active'),sectors:targets.map(({id,state})=>({id,state}))};
+    },
+    // Everything the streaming queue would want at this position, built before
+    // the first frame is shown. Same criterion as `update` (near <= loadRadius),
+    // so no sector appears right after the loading screen goes away.
+    async primeSurroundings([x,z],{report=()=>{},retries=2}={}){
+      const near=sector=>{
+        const [a,b,c,d]=sector.bounds;
+        return Math.hypot(Math.max(a-x,0,x-c),Math.max(b-z,0,z-d));
+      };
+      const targets=stream.sectors.filter(sector=>(!sector.hasDetail||sector.hasDetail())&&near(sector)<=sector.loadRadius);
+      let done=0;
+      report({done,total:targets.length,sector:null});
+      await stream.prime(sector=>targets.includes(sector),{retries,
+        onSettled:sector=>report({done:++done,total:targets.length,sector:sector.id,failed:sector.state==='failed'})});
+      return {ready:targets.every(sector=>sector.state==='active'),total:targets.length,
+        failed:targets.filter(sector=>sector.state==='failed').map(sector=>sector.id)};
     },
     async prime({cherry=false,pond=false,maple=false,focus=null}={}){
       await stream.prime(sector=>{

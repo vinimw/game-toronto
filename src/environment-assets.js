@@ -1,6 +1,7 @@
 import {cafeApronMaps} from './grenadier-stop.js';
 import {corridorModelKeys} from './park-corridor-trees.js';
 import {assetUrl} from './asset-url.js';
+import {assets as downloads} from './asset-fetch.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -12,11 +13,7 @@ import {entranceMaterialFiles,entranceModels,entranceDependencies} from './north
 const directory=assetUrl('assets/north-entrance/');
 const gltf=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const assets=new AssetManager({
-  async fetchBytes(key,signal){
-    const response=await fetch(directory+key,{signal});
-    if(!response.ok)throw new Error('Asset da entrada indisponível: '+key);
-    return response.arrayBuffer();
-  },
+  fetchBytes:(key,signal)=>downloads.load('assets/north-entrance/'+key,{signal}),
   async decode(key,data){
     if(key.endsWith('.glb')){
       const {scene}=await gltf.parseAsync(data,directory);
