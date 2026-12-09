@@ -140,7 +140,8 @@ export function buildMapleGarden(world,feature,quality){
   for(let i=0;i<100;i++){
     const angle=i*Math.PI/50;
     const point=[center[0]+Math.cos(angle)*20.2,center[1]+Math.sin(angle)*21.7];
-    if(clear(point,2.2))shrubs.push(point);
+    // The mapped OSM hedges (park-barriers.js) now draw this ring; no second row of round shrubs.
+    if(false&&clear(point,2.2))shrubs.push(point);
   }
   const crown=new THREE.IcosahedronGeometry(1,quality==='low'?0:1);
   const positions=crown.getAttribute('position');

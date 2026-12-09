@@ -15,7 +15,7 @@ import {disposeScene} from './scene-resources.js';
 // The zoo keeps its own fences and gates (`high-park-zoo.js`).
 const GATE_HALF=1.3,ENTRANCE_HALF=1.3,OPENING=2.6;
 const heights={fence:1.2,hedge:1.0,wall:1.0,retaining_wall:.8,guard_rail:.75};
-const thickness={fence:.12,hedge:.9,wall:.32,retaining_wall:.4,guard_rail:.12};
+const thickness={fence:.12,hedge:.4,wall:.32,retaining_wall:.4,guard_rail:.12};
 
 const crossing=(p,q,a,b)=>{
   const d=(q[0]-p[0])*(b[1]-a[1])-(q[1]-p[1])*(b[0]-a[0]);
@@ -46,6 +46,15 @@ export function barrierSegments(world){
       const a=points[i];
       for(const gate of gates)if(nearSegment(gate,a,b)<1.2)gaps[i].push([gate,GATE_HALF]);
       for(const trail of trails){
+        if(barrier.type==='hedge'){
+          // A hedge never grows on a path: walking along it would otherwise jam against the clipped wall.
+          const span=Math.hypot(trail.b[0]-trail.a[0],trail.b[1]-trail.a[1]);
+          for(let t=0;t<=span;t+=1.5){
+            const f=span?t/span:0,at=[trail.a[0]+(trail.b[0]-trail.a[0])*f,trail.a[1]+(trail.b[1]-trail.a[1])*f];
+            if(nearSegment(at,a,b)<Math.max(.8,trail.half-.4))gaps[i].push([at,1.2]);
+          }
+          continue;
+        }
         const hit=crossing(a,b,trail.a,trail.b);
         if(hit)gaps[i].push([hit,Math.max(1.2,trail.half+.3)]);
         else for(const end of [trail.a,trail.b])if(nearSegment(end,a,b)<.9)gaps[i].push([end,Math.max(1.2,trail.half+.3)]);
@@ -110,6 +119,18 @@ export const barrierSectors=world=>cellSectors('high-park:barriers:',barrierSegm
 
 const timber=[0x8d6a41,0x9a7448,0x84613b],stone=0xa49f93,metal=0x6d7075;
 const unit=new THREE.BoxGeometry(1,1,1);
+// A clipped hedge: a subdivided block with a rounded crown and leafy, uneven faces.
+function hedgeGeometry(){
+  const geometry=new THREE.BoxGeometry(1,1,1,24,4,3),p=geometry.attributes.position;
+  for(let i=0;i<p.count;i++){
+    let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const crown=Math.max(0,y-.2);z*=1-crown*.9;
+    const bump=.035*Math.sin(x*60+y*9)*Math.sin(z*7+x*40)+.02*Math.sin(x*130);
+    p.setXYZ(i,x,y+(y>.3?bump*1.4:0),z*(1+bump));
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 export function buildBarriers(world,sector){
   const terrain=world.terrain,resources=createDressingResources(),mesher=createMesher(),root=new THREE.Group(),base=new THREE.Matrix4();
@@ -122,10 +143,8 @@ export function buildBarriers(world,sector){
     if(!mine([(a[0]+b[0])/2,(a[1]+b[1])/2]))continue;
     const ya=terrain.at(...a),yb=terrain.at(...b),pitchAngle=Math.atan2(yb-ya,length),mid=[(a[0]+b[0])/2,(ya+yb)/2,(a[1]+b[1])/2];
     if(type==='hedge'){
-      for(let s=.4;s<length;s+=.8){
-        const x=a[0]+dx*s,z=a[1]+dz*s,jitter=Math.sin(x*3.1+z*2.3);
-        hedges.push([x,terrain.at(x,z)+.45,z,.5+.07*jitter,.55+.08*jitter]);
-      }
+      // Clipped box hedge: one trimmed block per run, slightly wavy in height, instead of a row of balls.
+      hedges.push([mid[0],mid[1],mid[2],length,yaw,pitchAngle,Math.abs(segment.osmId)%3]);
       continue;
     }
     const height=heights[type]??1.1;
@@ -155,13 +174,15 @@ export function buildBarriers(world,sector){
   }
   const extra=[];
   if(hedges.length){
-    const material=new THREE.MeshStandardMaterial({roughness:.95}),mesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),material,hedges.length);
-    const dummy=new THREE.Object3D(),tint=new THREE.Color();
-    hedges.forEach(([x,y,z,r,h],i)=>{
-      dummy.position.set(x,y+h*.3,z);dummy.scale.set(r*1.1,h,r*1.1);dummy.rotation.set(0,x,0);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
-      mesh.setColorAt(i,tint.setHex([0x4f7a3b,0x5b8744,0x46702f][i%3]));
-    });
-    mesh.name='hedge';mesh.receiveShadow=true;root.add(mesh);extra.push(material);
+    const material=new THREE.MeshStandardMaterial({roughness:.95}),mesh=new THREE.InstancedMesh(hedgeGeometry(),material,hedges.length);
+    const dummy=new THREE.Object3D(),tint=new THREE.Color(),greens=[0x3f6b30,0x4a7a38,0x396330];
+    let n=0;
+    for(const [x,y,z,length,yaw,pitch,variant] of hedges){
+      const h=1.05+.08*Math.sin(x*.7+z*.5);
+      dummy.position.set(x,y+h*.5,z);dummy.rotation.set(0,yaw,-pitch,'YXZ');dummy.scale.set(length+.05,h,.66);dummy.updateMatrix();
+      mesh.setMatrixAt(n,dummy.matrix);mesh.setColorAt(n++,tint.setHex(greens[variant]));
+    }
+    mesh.name='hedge';mesh.receiveShadow=true;mesh.castShadow=true;root.add(mesh);extra.push(material);
   }
   const triangles=root.children.reduce((n,mesh)=>n+((mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3)*(mesh.count??1),0);
   return {root,resources,materials:extra,triangles};
