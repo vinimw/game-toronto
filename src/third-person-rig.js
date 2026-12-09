@@ -29,7 +29,7 @@ export class ThirdPersonRig {
     this.keyboardHeading=null;
     this.keyboardTarget=null;
     this.keyboardWasForward=false;
-    this.keyboardWasDiagonal=false;
+    this.keyboardCurveHeading=null;
   }
   orbitManually(yawDelta=0){
     if(yawDelta)this.keyboardAim=true;
@@ -61,20 +61,19 @@ export class ThirdPersonRig {
       const diagonal=drive>0&&steer!==0;
       const inputAngle=Math.atan2(steer,drive);
       const viewHeading=angleDelta(0,yaw-inputAngle);
-      const start=this.keyboardHeading??viewHeading;
-      let heading=start;
+      const start=this.keyboardHeading??(diagonal?yaw:viewHeading);
+      let heading=start,curveHeading=null;
       if(diagonal){
-        // Enter the turn tangent to the current movement. Applying the
-        // diagonal's 45° offset again here would snap a held W sideways.
-        if(!this.keyboardWasDiagonal)
-          this.keyboardTarget=this.keyboardHeading!==null&&!this.keyboardWasForward?viewHeading:null;
-        if(this.keyboardTarget!==null&&Math.abs(angleDelta(start,this.keyboardTarget))<.008)
-          this.keyboardTarget=null;
-        heading=this.keyboardTarget===null
-          ? angleDelta(0,start-Math.sign(steer)*this.keyboardTurnRate*dt)
-          : advanceCameraYaw(start,this.keyboardTarget,dt,keyboardDirectionResponse);
+        // Use the same forward steering reference for D→W, W→D and a
+        // simultaneous press. Existing strafe motion eases into the curve.
+        const guide=this.keyboardCurveHeading??(this.keyboardWasForward?start:yaw);
+        const steerStep=-Math.sign(steer)*this.keyboardTurnRate*dt;
+        curveHeading=angleDelta(0,guide+steerStep);
+        const joined=advanceCameraYaw(start,guide,dt,keyboardDirectionResponse);
+        heading=angleDelta(0,joined+steerStep);
+        this.keyboardTarget=null;
       }else if(drive>0){
-        if(this.keyboardWasDiagonal)this.keyboardTarget=null;
+        if(this.keyboardCurveHeading!==null)this.keyboardTarget=null;
         if(this.keyboardHeading!==null&&!this.keyboardWasForward)this.keyboardTarget=yaw;
         if(this.keyboardTarget!==null)
           heading=advanceCameraYaw(start,this.keyboardTarget,dt,keyboardDirectionResponse);
@@ -83,7 +82,7 @@ export class ThirdPersonRig {
         heading=drive<0?viewHeading:advanceCameraYaw(start,viewHeading,dt,keyboardDirectionResponse);
       }
       const following=!manual&&drive>0;
-      const targetYaw=following?heading:manualYaw;
+      const targetYaw=following?(curveHeading??heading):manualYaw;
       const cameraYaw=advanceCameraYaw(yaw,targetYaw,dt,{rate:following?this.cameraRate:cameraSettings.orbit});
       const aimWithMouse=manual&&this.keyboardAim&&drive>0&&!diagonal;
       if(aimWithMouse){
@@ -96,10 +95,9 @@ export class ThirdPersonRig {
       const scale=diagonal?chordScale(turn):1;
       this.keyboardHeading=throttle?heading:null;
       this.keyboardWasForward=drive>0;
-      this.keyboardWasDiagonal=diagonal;
+      this.keyboardCurveHeading=curveHeading;
       return {move:{right:steer*scale,forward:drive*scale,yaw:moveYaw},cameraYaw,targetYaw,
         locomotionHeading:this.heading,manual,planar:true,following};
-
     }
     const turn=-steer*this.turnRate*dt;
     const midHeading=this.heading+turn/2;

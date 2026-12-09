@@ -214,12 +214,27 @@ test('switching directly from W to D eases into lateral movement and keeps the c
   assert.ok(Math.abs(final.move.yaw)<.001);
 });
 
-test('adding W during D eases from the strafe toward the forward diagonal',()=>{
-  const step=sim(60);
-  const strafe=step(1,0,{keyboard:true});
-  const first=step(1,1,{keyboard:true});
-  assert.ok(angleDelta(strafe.move.yaw-Math.PI/2,first.targetYaw)>0);
-  assert.ok(angleDelta(strafe.move.yaw-Math.PI/2,first.targetYaw)<.08);
+test('keyboard curve and camera have the same steering rate in all three key orders',()=>{
+  for(const side of [1,-1]){
+    const fromStrafe=sim(60),fromForward=sim(60),together=sim(60);
+    const strafe=fromStrafe(side,0,{keyboard:true});
+    fromForward(0,1,{keyboard:true});
+    let strafeTurn,forwardTurn;
+    for(let i=0;i<60;i++){
+      strafeTurn=fromStrafe(side,1,{keyboard:true});
+      forwardTurn=fromForward(side,1,{keyboard:true});
+      const simultaneous=together(side,1,{keyboard:true});
+      close(angleDelta(strafeTurn.targetYaw,forwardTurn.targetYaw),0);
+      close(angleDelta(simultaneous.targetYaw,forwardTurn.targetYaw),0);
+      close(angleDelta(strafeTurn.cameraYaw,forwardTurn.cameraYaw),0);
+      if(i===0){
+        const originalHeading=strafe.move.yaw-side*Math.PI/2;
+        const motionHeading=strafeTurn.move.yaw-side*Math.PI/4;
+        assert.ok(Math.abs(angleDelta(originalHeading,motionHeading))<.05);
+      }
+    }
+    assert.ok(Math.abs(angleDelta(strafeTurn.move.yaw,forwardTurn.move.yaw))<.002);
+  }
 });
 
 test('explicit alignment during forward movement keeps the current tangent',()=>{
