@@ -44,6 +44,12 @@ async function readGeography(path,report){
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
+// Real Toronto scene: Bloor St W, High Park Ave and the station (docs/specs/0015).
+export async function loadTorontoCity(onProgress=()=>{}){
+  const {prepareTorontoCity,TORONTO_CITY_DATA}=await import('./toronto-city.js');
+  return prepareTorontoCity(await readGeography(TORONTO_CITY_DATA,bytes=>onProgress('Dados geográficos',bytes)));
+}
+
 export async function loadWorld(onProgress=()=>{}){
   if(globalThis.location && new URLSearchParams(location.search).get('map')==='demo')
     return {...makeDemoWorld(),fallbackReason:'DEMO solicitado por URL.'};

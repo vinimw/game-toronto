@@ -53,5 +53,15 @@ export function createGameState(storage) {
     save();
     return true;
   }
-  return {state,save,discoverMemory,unlockMemory};
+  // Places reached on foot (docs/specs/0015). Stored inside `progress`, apart
+  // from memories, so the album and the memory mission never change.
+  function markArrival(id,at=new Date().toISOString()){
+    const arrivals=state.progress.arrivals&&typeof state.progress.arrivals==='object'?state.progress.arrivals:{};
+    if(arrivals[id])return false;
+    state.progress.arrivals={...arrivals,[id]:{firstArrivedAt:at}};
+    save();
+    return true;
+  }
+  const hasArrived=id=>Boolean(state.progress.arrivals?.[id]);
+  return {state,save,discoverMemory,unlockMemory,markArrival,hasArrived};
 }

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 // public/ verbatim, so reject unexpected files instead of silently publishing.
 const approved=new Set([
   'data/high-park.osm.json','data/high-park-expanded.osm.json','data/high-park-terrain.json',
+  'data/toronto-city.osm.json','assets/north-entrance/high-park-station.glb',
   ...['asphalt_track','concrete_pavement','stone_wall','grass_medium_01']
     .flatMap(name=>['Diffuse','nor_gl','arm'].map(kind=>'assets/north-entrance/'+name+'-'+kind+'.jpg')),
   'assets/north-entrance/north-gate.glb','assets/north-entrance/devongreen.glb',

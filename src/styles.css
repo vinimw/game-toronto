@@ -79,3 +79,13 @@ button{touch-action:manipulation}
 .transition-actions button.secondary{background:#f0e8da;color:#475d50}
 .transition-actions button[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.load-fill{transition:none}.load-fill:after{animation:none}}
+
+/* Station corridor objective and arrival label (docs/specs/0015). */
+.objective{position:absolute;z-index:2;left:50%;top:62px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;max-width:min(92vw,520px);padding:8px 14px;border-radius:30px;background:rgba(254,249,237,.9);backdrop-filter:blur(12px);box-shadow:0 8px 26px #1a2d2222;font-size:12px;font-weight:700;color:#34483e;white-space:nowrap}
+.objective #objective-icon{color:#b75d70}.objective #objective-distance{font-weight:600;color:#7c8b77;font-variant-numeric:tabular-nums}
+.objective.done{background:rgba(228,243,232,.94);color:#2f6a4f}.objective.done #objective-icon{color:#3d8a63}
+.station-label{position:absolute;z-index:2;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 12px;border-radius:10px;background:#22292bdd;color:#f4f2ea;pointer-events:none;white-space:nowrap;box-shadow:0 6px 20px #0003}
+.station-label strong{font-size:13px;letter-spacing:.04em}.station-label small{font-size:10px;color:#e8b9b2}
+@media(max-width:900px){.objective{top:66px;font-size:11px;padding:6px 11px}}
+@media(max-height:630px){.objective{top:52px}}
+.key-dot.station{background:#da291c;border-radius:2px}.key-dot.route{background:none;border:2px dashed #b75d70;width:12px;height:0;border-radius:0}.map-key{flex-wrap:wrap;row-gap:6px}

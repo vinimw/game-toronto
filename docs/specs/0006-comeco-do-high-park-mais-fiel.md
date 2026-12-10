@@ -95,3 +95,5 @@ Não medido: FPS em celular físico; Low não conferido visualmente.
 *(append-only)*
 
 - 2026-12-09: a spec [0010](0010-zoo-e-objetos-mais-bonitos.md) reutiliza o mesher, o `propsFinish` (com o novo tipo `fur`), `bushCards`, `rock` e `buildWaterEdge` desta spec para o zoo.
+- 2026-12-09: a spec [0015](0015-do-high-park-a-estacao-a-pe.md) leva a caminhada para além do portal norte. O segundo pilar do portão (posicionado por foto) fica a 0,3 m da calçada OSM 1507795250, então a rota de revisão e o mapa passam pela abertura de pedestres entre os pilares 0 e 1. A arte e a colisão do portão não mudaram. O dressing da entrada não entra na área urbana ao norte da Bloor.
+- 2026-12-09: com a revisão "cena Toronto" da [0015](0015-do-high-park-a-estacao-a-pe.md), o `north-gate.glb` e os pilares sólidos (`entranceGateBlocks`) também aparecem na cena Toronto, sobre chão plano, nas mesmas coordenadas. A arte da entrada dentro do parque não mudou.

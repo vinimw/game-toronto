@@ -1,3 +1,5 @@
+import {corridorPolyline} from './toronto-city.js';
+
 export function drawLocalMap(canvas,world,portals,position,memories=[]){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
@@ -36,8 +38,31 @@ export function drawLocalMap(canvas,world,portals,position,memories=[]){
       }
     }
   }
+  if(world.city){
+    const route=corridorPolyline(world);
+    if(route){
+      ctx.beginPath();route.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
+      ctx.setLineDash([5,4]);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.4;ctx.stroke();ctx.setLineDash([]);
+    }
+  }
   ctx.restore();
   ctx.strokeStyle='#9faa90';ctx.lineWidth=1;ctx.strokeRect(left,top,right-left,bottom-top);
+  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0}={})=>{
+    const [x,y]=xy(point);if(x<left||x>right||y<top||y>bottom)return;
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;
+    ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
+  };
+  if(world.city){
+    const station=world.city.station;
+    label('Bloor St W',[-100,-128],{angle:-.29});
+    label('High Park Ave',[-48,-235],{angle:1.27});
+    label('High Park ↓',[-70,-100],{color:'#3f6b4c',size:11});
+    const [sx,sy]=xy(station.entrance.position);
+    ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
+    label('Estação High Park',[station.entrance.position[0]-4,station.entrance.position[1]-9],{color:'#9b2418',align:'right'});
+    const [dx,dy]=xy(station.destination);
+    ctx.beginPath();ctx.arc(dx,dy,7,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2;ctx.stroke();
+  }
 
   function marker(point,{color,radius,square=false,offset=0}){
     const [x,y]=xy(point),at=Math.max(radius+2,Math.min(width-radius-2,x+offset));
