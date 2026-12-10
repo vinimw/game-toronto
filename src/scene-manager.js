@@ -1,3 +1,4 @@
+import {insideAura} from './regions.js';
 import * as THREE from 'three';
 import {latLonToLocal} from './geo.js';
 import {createWalkTest, finitePoint} from './movement.js';
@@ -40,9 +41,10 @@ export class SceneManager {
     if(!canWalk(...spawn))throw new Error(`Obstructed region entry: ${id}/${entryId}`);
     const portals=definition.portals.map(portal=>{
       if(!this.manifest[portal.target.region]?.entries[portal.target.entry])throw new Error(`Invalid portal target: ${portal.id}`);
-      const position=localPoint(portal.geo,world.origin);
+      const {aura,...plain}=portal,real=aura&&world.mode==='osm';
+      const position=localPoint(real?aura.geo:portal.geo,world.origin);
       if(!canWalk(...position) || !Number.isFinite(portal.radius) || !(portal.radius>0))throw new Error(`Invalid portal: ${portal.id}`);
-      return {...portal,position};
+      return real?{...plain,position,radius:aura.halfAlong,aura}:{...plain,position};
     });
     return {id,entryId,world,portals,spawn,yaw:entry.yaw??0};
   }
@@ -135,7 +137,9 @@ export class SceneManager {
 
   nearbyPortal(position) {
     if(this.loading || !finitePoint(position))return null;
-    return this.active?.portals.find(p=>Math.hypot(position[0]-p.position[0],position[1]-p.position[1])<p.radius)??null;
+    // A portal with an aura is entered by touching the aura; the others by their radius.
+    return this.active?.portals.find(p=>p.aura?insideAura(position,p.aura,p.position):
+      Math.hypot(position[0]-p.position[0],position[1]-p.position[1])<p.radius)??null;
   }
 
   travel(portalId) {

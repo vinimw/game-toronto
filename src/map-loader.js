@@ -46,8 +46,15 @@ async function readGeography(path,report){
 
 // Real Toronto scene: Bloor St W, High Park Ave and the station (docs/specs/0015).
 export async function loadTorontoCity(onProgress=()=>{}){
-  const {prepareTorontoCity,TORONTO_CITY_DATA}=await import('./toronto-city.js');
-  return prepareTorontoCity(await readGeography(TORONTO_CITY_DATA,bytes=>onProgress('Dados geográficos',bytes)));
+  const [{prepareTorontoCity,TORONTO_CITY_DATA},{TORONTO_PARK_EDGE_DATA,validParkEdge}]=
+    await Promise.all([import('./toronto-city.js'),import('./toronto-park-edge.js')]);
+  const report=bytes=>onProgress('Dados geográficos',bytes);
+  const [data,edge]=await Promise.all([readGeography(TORONTO_CITY_DATA,report),
+    // The park edge is scenery (spec 0016): without it the scene still works, just without the park's trees.
+    readGeography(TORONTO_PARK_EDGE_DATA,report).catch(error=>{console.warn('Toronto: borda do High Park indisponível.',error);return null;})]);
+  const world=prepareTorontoCity(data);
+  if(validParkEdge(edge)&&edge.origin.lat===world.origin.lat&&edge.origin.lon===world.origin.lon)world.city.parkEdge=edge;
+  return world;
 }
 
 export async function loadWorld(onProgress=()=>{}){

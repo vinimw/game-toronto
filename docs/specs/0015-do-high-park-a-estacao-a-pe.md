@@ -121,3 +121,5 @@ A cena Toronto custa uma fração do parque: 0,2 a 0,4 M triângulos, contra 1,3
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-09: [0016](0016-borda-do-high-park-vista-de-toronto.md) acrescenta à cena Toronto as árvores do High Park (mesmo posicionamento do parque) e um letreiro de tijolo "HIGH PARK" ao lado do portão. As 6 árvores mapeadas junto ao portão passam a usar os modelos do parque. A rota continua livre; os triângulos sobem de cerca de 0,4 M para 0,87 M.
+- 2026-12-09: a iteração 3 da [0016](0016-borda-do-high-park-vista-de-toronto.md) troca o portal da cena Toronto real, antes um círculo de 5,3 m na passagem de pedestres (R4), por uma aura azulada no arco principal do portão: encostar nela oferece "Entrar no High Park". A entrada de volta do parque (`high-park-gate`) não mudou; a praça demonstrativa mantém o portal por raio.
