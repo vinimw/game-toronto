@@ -203,3 +203,23 @@ test('a car stopped beside the avatar moves on: no standoff where each blocks th
   const after=traffic.cars.find(x=>x.id===car.id);
   assert.ok(!after||after.s>start+5,'the car stayed stuck beside her');
 });
+
+test('street trees: species pick a model, thinning keeps the bigger trunk, every procedural kind builds',async()=>{
+  const {treeKind,thinTrees,treeGeometry,TREE_KINDS,treeHeight}=await import('../src/toronto-tree-models.js');
+  assert.equal(treeKind({species:'Maple, Norway'}),'maple');
+  assert.equal(treeKind({species:'Oak, red'}),'oak');
+  assert.equal(treeKind({species:'Spruce, Colorado blue'}),'spruce');
+  assert.equal(treeKind({species:'Pine, Austrian'}),'pine');
+  assert.equal(treeKind({species:'Honey locust, thornless'}),'locust');
+  assert.equal(treeKind({species:'Ginkgo'}),'columnar');
+  assert.equal(treeKind({species:'Linden, little-leaf'}),'round');
+  const {kept,dropped}=thinTrees([{id:1,x:0,z:0,dbh:20},{id:2,x:1,z:0,dbh:50},{id:3,x:10,z:0,dbh:5}],3.5);
+  assert.deepEqual(kept.map(t=>t.id).sort(),[2,3]);assert.deepEqual(dropped.map(t=>t.id),[1]);
+  for(const kind of TREE_KINDS){
+    const near=treeGeometry(kind),far=treeGeometry(kind,true);
+    assert.ok(near.attributes.leaf&&near.attributes.color,kind);
+    assert.ok(far.attributes.position.count<=near.attributes.position.count,kind);
+    assert.ok(near.boundingSphere.radius>3&&near.boundingSphere.radius<12,kind);
+  }
+  assert.ok(treeHeight({dbh:10})<treeHeight({dbh:60})&&treeHeight({dbh:500})<=20);
+});

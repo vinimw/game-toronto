@@ -5,11 +5,12 @@ import {EDGE_VARIANTS,buildEdgeForest,parkEdgeObstacles,parkEdgeTrees,selectEdge
 import {buildParkSign} from './toronto-park-sign.js';
 import {buildGateAura} from './gate-aura.js';
 import {GATE_AURA,insideAura} from './regions.js';
-import {buildStreetSurfaces,buildStreetFurniture,buildMappedTrees,furniturePlan,furnitureObstacles,woodTrees} from './toronto-street-art.js';
+import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees} from './toronto-street-art.js';
 import {buildTorontoBuildings} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
 import {buildTraffic,trafficPlan,parkedObstacles} from './toronto-traffic.js';
 import {buildTorontoContext,contextPlan,sceneTrees,treeObstacles} from './toronto-context.js';
+import {buildSpeciesTrees} from './toronto-tree-models.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
 // street finish, the High Park main gate and the High Park Station exterior. The
@@ -26,7 +27,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
   // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
   obstacles.push(...parkedObstacles(trafficPlan(world).parked));
-  let traffic=null,context=null;
+  let traffic=null,context=null,edgeModels=null;
   // Iteration 3: City of Toronto street trees inside the scene are solid; the surroundings are a backdrop.
   // Trees already drawn by the park edge (0016), the entrance and the OSM wood keep their place.
   const taken=[...parkEdgeTrees(world.city?.parkEdge,world.features),...entranceTrees.map(t=>({x:t[1],z:t[2]})),...woodTrees(world)]
@@ -43,6 +44,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
     buildings=buildTorontoBuildings(world,cityBuildings,quality);scene.add(buildings.root);
     traffic=buildTraffic(world,quality);scene.add(traffic.root);
     context=buildTorontoContext(world,quality,{sceneTreesKept:streetTrees.kept});if(context)scene.add(context.root);
+    if(edgeModels)context?.attachParkModels(edgeModels);
   };
   buildStreetArt();
   const massing=stationMassing(world);scene.add(massing.root);
@@ -59,12 +61,12 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const entranceIds=new Set(entranceTrees.map(tree=>tree[0]).filter(Boolean));
   const mapped=[...(world.city?.points??[]).filter(point=>point.type==='tree'&&!entranceIds.has(point.osmId)),...woodTrees(world)];
   // Conifers where OSM says leaf_type=needleleaved, broadleaf crowns otherwise (spec 0017).
-  const trees=buildMappedTrees(mapped,quality);
+  // Iteration 4: the same species models as the street trees (OSM species/genus/leaf_type).
+  const trees=buildSpeciesTrees(mapped.map(m=>({id:m.osmId,x:m.x,z:m.z,species:m.tags?.species??m.tags?.genus??'',leaf:m.tags?.leaf_type,dbh:null})),{quality});
   for(const tree of mapped)obstacles.push({id:'toronto-tree:'+tree.osmId,sector:'toronto-trees',kind:'tree',x:tree.x,z:tree.z,radius:.24,height:6});
   if(mapped.length)scene.add(trees.root);
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
-  let edgeModels=null;
   const buildForest=()=>{
     forest?.dispose();forest=null;
     if(!edgeModels)return;
@@ -74,13 +76,15 @@ export function torontoCityArt(scene,world,physicalObstacles){
     const {acquireEnvironmentAsset,acquireEntranceGate}=await import('./environment-assets.js');
     if(disposed)return;
     const stationLease=acquireEnvironmentAsset(stationModelKey),gateLease=acquireEntranceGate();
-    const used=[...new Set(edgeTrees.map(tree=>tree.variant))];
+    // Street maples and oaks (spec 0017, iteration 4) use the same park models.
+    const used=[...new Set([...edgeTrees.map(tree=>tree.variant),...(context?.glbVariants??[])])];
     const treeLeases=used.map(variant=>[variant,acquireEnvironmentAsset(EDGE_VARIANTS[variant]+'-balanced.glb')]);
     leases.push(stationLease,gateLease,...treeLeases.map(([,lease])=>lease));
     const [stationModel,gateModel,...treeModels]=await Promise.all([stationLease.ready,gateLease.ready,...treeLeases.map(([,lease])=>lease.ready)]);
     if(disposed)return;
     edgeModels=new Map(used.map((variant,index)=>[variant,treeModels[index]]));
     buildForest();
+    context?.attachParkModels(edgeModels);
     station=placeStation(world,stationModel);scene.add(station.root);massing.root.visible=false;
     for(const obstacle of station.obstacles)physicalObstacles.add(obstacle);
     gate=entranceGate(flat,gateModel);gate.name='toronto:high-park-gate';scene.add(gate);

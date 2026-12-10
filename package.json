@@ -11,7 +11,9 @@
     "check:importer": "python3 -m unittest discover -s tools -p 'test_*.py'",
     "test": "node --test tests/*.test.js && npm run check:importer",
     "review:export": "node tools/review/export.mjs",
-    "review:compare": "node tools/review/compare-cli.mjs"
+    "review:compare": "node tools/review/compare-cli.mjs",
+    "review:station": "node tools/review/station-export.mjs",
+    "review:station:quick": "node tools/review/station-export.mjs --quick"
   },
   "dependencies": {
     "three": "0.187.0"

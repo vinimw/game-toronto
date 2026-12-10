@@ -4,6 +4,8 @@ import {Batch,place,tintedMaterial} from './toronto-batch.js';
 import {normalizeRing,centroid} from './building-shape.js';
 import {buildTorontoBuildings,brickWindowsTexture} from './toronto-buildings.js';
 import {buildStreetSurfaces} from './toronto-street-art.js';
+import {buildSpeciesTrees,treeKind,treeHeight,thinTrees,purpleLeaved} from './toronto-tree-models.js';
+import {buildEdgeForest,EDGE_VARIANTS} from './toronto-park-edge.js';
 
 // Surroundings of the Toronto scene (docs/specs/0017, iteration 3): the OSM buildings,
 // streets, sidewalks and woods of a larger extract, plus the City of Toronto street trees,
@@ -61,7 +63,9 @@ export function sceneTrees(plan,keepClear=[],obstacles=[],taken=[]){
     const onThing=obstacles.some(o=>Math.hypot(o.x-tree.x,o.z-tree.z)<(o.radius??Math.hypot(o.halfX??0,o.halfZ??0))+.5);
     (onWalk||onThing?dropped:kept).push(tree);
   }
-  return {kept,dropped};
+  // Iteration 4: a little fewer trees, keeping the bigger trunk where two stand within 3.5 m.
+  const thinned=thinTrees(kept,3.5,taken);
+  return {kept:thinned.kept,dropped:[...dropped,...thinned.dropped]};
 }
 export const treeObstacles=trees=>trees.map(t=>({id:'toronto-street-tree:'+t.id,sector:'toronto-trees',kind:'tree',x:t.x,z:t.z,radius:Math.min(.45,.18+(t.dbh??20)/250),height:7}));
 
@@ -122,41 +126,6 @@ function buildHouses(plan,quality){
   return {walls,solid,roofs};
 }
 
-function treeMeshes(trees,quality){
-  const broad=trees.filter(t=>!(t.leaf==='needleleaved'||CONIFER.test(t.species??'')));
-  const needle=trees.filter(t=>t.leaf==='needleleaved'||CONIFER.test(t.species??''));
-  const crownGeometry=new THREE.IcosahedronGeometry(1,quality==='low'?0:1);
-  const coneGeometry=new THREE.ConeGeometry(1,1,quality==='low'?5:7).translate(0,.5,0);
-  const trunkGeometry=new THREE.CylinderGeometry(.75,1,1,5,1,true).translate(0,.5,0);
-  const material=new THREE.MeshStandardMaterial({roughness:.92,flatShading:true});
-  const trunkMaterial=new THREE.MeshStandardMaterial({color:0x7a6450,roughness:.95});
-  const crowns=new THREE.InstancedMesh(crownGeometry,material,Math.max(1,broad.length));
-  const cones=new THREE.InstancedMesh(coneGeometry,material,Math.max(1,needle.length));
-  const trunks=new THREE.InstancedMesh(trunkGeometry,trunkMaterial,Math.max(1,trees.length));
-  const colour=new THREE.Color();
-  const tone=(species,rand)=>{
-    const s=(species??'').toLowerCase();
-    if(/crimson|purple|royal red|schwedler/.test(s))return colour.setRGB(.36,.2,.2);
-    if(/locust|ginkgo|birch|willow/.test(s))return colour.setRGB(.5,.6,.28);
-    if(/oak/.test(s))return colour.setRGB(.3,.42,.2);
-    if(CONIFER.test(s))return colour.setRGB(.17,.3,.2);
-    return colour.setRGB(.34+rand()*.08,.48+rand()*.08,.22);
-  };
-  let b=0,c=0;
-  trees.forEach((t,i)=>{
-    const rand=seeded(Number(t.id)%2147483647+5),dbh=Math.max(8,Math.min(110,t.dbh??30));
-    const h=Math.min(19,4.5+dbh*.2)*(.9+rand()*.2),r=Math.min(6.5,1.3+dbh*.065)*(.9+rand()*.2);
-    const conifer=needle.includes(t);
-    trunks.setMatrixAt(i,place(t.x,0,t.z,0,[.09+dbh/420,conifer?h*.35:h*.55,.09+dbh/420]));
-    if(conifer){cones.setMatrixAt(c,place(t.x,h*.22,t.z,rand()*6,[r*.7,h*.85,r*.7]));cones.setColorAt(c++,tone(t.species,rand).multiplyScalar(.9+rand()*.2));}
-    else{crowns.setMatrixAt(b,place(t.x,h*.62,t.z,rand()*6,[r,r*.8,r]));crowns.setColorAt(b++,tone(t.species,rand).multiplyScalar(.88+rand()*.24));}
-  });
-  crowns.count=b;cones.count=c;
-  for(const mesh of [crowns,cones,trunks]){mesh.castShadow=quality==='high';mesh.receiveShadow=true;mesh.computeBoundingSphere();}
-  crowns.name='toronto:context-tree-crowns';cones.name='toronto:context-conifers';trunks.name='toronto:context-trunks';
-  return {meshes:[crowns,cones,trunks].filter(m=>m.count),dispose(){crownGeometry.dispose();coneGeometry.dispose();trunkGeometry.dispose();material.dispose();trunkMaterial.dispose();}};
-}
-
 export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={}){
   const plan=contextPlan(world,quality);
   if(!plan)return null;
@@ -182,15 +151,43 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={})
     disposers.push(()=>{geometry.dispose();material.dispose();});
   }
   disposers.push(()=>texture.dispose());
-  // Trees: City street trees and OSM trees around, solid ones inside the scene, woods outside.
+  // Trees (iteration 4): City street trees and OSM trees around, thinned (3.5 m in the first ring,
+  // 7 m beyond), the scene's own solid ones, and the woods. Maples and oaks near the walk get
+  // High Park's GLBs once they load; the other species, and everything far, are procedural.
+  const [bw,bn,be,bs]=world.bbox,ring=t=>Math.max(bw-t.x,t.x-be,bn-t.z,t.z-bs,0);
   const woodTrees=contextWoodTrees(plan,world,quality);
-  const backdrop=plan.trees.filter(t=>!t.inScene);
-  const trees=treeMeshes([...backdrop,...sceneTreesKept,...woodTrees],quality);
-  for(const mesh of trees.meshes)root.add(mesh);disposers.push(()=>trees.dispose());
+  const around=plan.trees.filter(t=>!t.inScene);
+  const near=thinTrees(around.filter(t=>ring(t)<=150),3.5,sceneTreesKept);
+  const far=thinTrees(around.filter(t=>ring(t)>150),7,near.kept);
+  const all=[...sceneTreesKept,...near.kept,...far.kept,...woodTrees];
+  // Balanced (and mobile) keep the GLBs and the detailed procedural models to the playable scene;
+  // High draws them out to 150 m around it.
+  const reach=quality==='high'?150:0;
+  const parkModel=t=>quality!=='low'&&['maple','oak'].includes(treeKind(t))&&(t.inScene||ring(t)<=reach);
+  const glbTrees=all.filter(parkModel);
+  const species=buildSpeciesTrees(all.filter(t=>!parkModel(t)),{far:t=>ring(t)>reach||t.source==='wood'&&ring(t)>Math.min(60,reach),quality});
+  root.add(species.root);disposers.push(()=>species.dispose());
+  // Stand-ins for the GLB trees until the park models arrive.
+  let standIns=buildSpeciesTrees(glbTrees,{quality});root.add(standIns.root);
+  let parkForest=null;
+  disposers.push(()=>{standIns?.dispose();parkForest?.dispose();});
+  const attachParkModels=models=>{
+    if(parkForest||!glbTrees.length||!models)return;
+    const heights=new Map([...models].map(([variant,model])=>[variant,new THREE.Box3().setFromObject(model).max.y||10]));
+    const placed=glbTrees.map(t=>{
+      const rand=seeded(Number(t.id)%2147483647+3),maple=treeKind(t)==='maple';
+      const variant=maple?(Number(t.id)%3===0?1:0):(Number(t.id)%2?2:3);
+      if(!models.has(variant))return null;
+      return {x:t.x,z:t.z,variant,yaw:rand()*Math.PI*2,scale:treeHeight(t)*(.92+rand()*.16)/heights.get(variant),tint:purpleLeaved(t)?[.78,.42,.5]:null};
+    }).filter(Boolean);
+    parkForest=buildEdgeForest(placed,models);parkForest.root.name='toronto:street-trees-park-models';
+    root.add(parkForest.root);standIns.dispose();standIns=null;
+  };
   root.userData={system:'toronto-context',representation:'OSM surroundings and City of Toronto street trees; house roofs and colours are illustrative'};
-  return {root,plan,
-    stats:{houses:plan.houses.length,small:plan.small.length,buildings:plan.others.length,roads:plan.roads.length,walks:plan.walks.length,
-      trees:backdrop.length+sceneTreesKept.length,woodTrees:woodTrees.length,
-      triangles:walls.triangles+solid.triangles+roofs.triangles+buildings.stats.triangles,drawCalls:root.children.length+buildings.root.children.length+surfaces.root.children.length-2},
+  return {root,plan,attachParkModels,glbVariants:[...new Set(glbTrees.map(t=>treeKind(t)==='maple'?[0,1]:[2,3]).flat())],
+    get stats(){return {houses:plan.houses.length,small:plan.small.length,buildings:plan.others.length,roads:plan.roads.length,walks:plan.walks.length,
+      trees:all.length,parkModelTrees:glbTrees.length,parkModelsDrawn:parkForest?.trees??0,speciesTrees:species.count,thinnedAway:near.dropped.length+far.dropped.length,woodTrees:woodTrees.length,
+      speciesTriangles:species.triangles+(standIns?.triangles??0),parkTriangles:parkForest?.triangles??0,
+      triangles:walls.triangles+solid.triangles+roofs.triangles+buildings.stats.triangles,drawCalls:root.children.length+buildings.root.children.length+surfaces.root.children.length-2};},
     dispose(){root.removeFromParent();for(const d of disposers)d();}};
 }

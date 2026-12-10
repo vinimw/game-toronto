@@ -224,5 +224,67 @@ O usuário aprovou baixar mais dados para preencher o mapa com casas e árvores 
   - A parada absoluta só age se o movimento **aproximar** a carroceria dela a menos de 0,45 m; o raio da personagem é 0,35 m.
   - Teste novo: um carro com ela ao lado segue em frente sem encostar.
 
+### Iteração 4: árvores com os modelos do High Park e espécies novas (pedido do usuário, 2026-12-10)
+O usuário pediu as mesmas árvores do High Park nas ruas, com permissão para diminuir um pouco a quantidade, e modelos 3D diferentes.
+
+- **Modelos do parque (GLB, 0006 e 0016):**
+  - bordos (`maple-43`, `maple-79`) e carvalhos (`oak-31`, `oak-67`) onde a espécie da prefeitura é bordo ou carvalho, dentro da cena e no primeiro anel do entorno;
+  - a altura sai do DAP;
+  - "Crimson King" e afins recebem tom arroxeado na cor de instância.
+- **Espécies novas, procedurais em código** (`src/toronto-tree-models.js`), com tronco, galhos e copa em blocos com sombreado de vértice:
+  - abeto e pinheiro (coníferas);
+  - colunar, para ginkgo e pereira;
+  - aérea, para honey locust;
+  - em taça, para olmo e freixo;
+  - arredondada, para tília e as demais.
+  - Cada uma tem uma versão leve para o fundo distante.
+- **Menos árvores:**
+  - espaçamento mínimo entre troncos, mantendo as de maior DAP: 3,5 m na cena e no anel próximo, 7 m no fundo distante;
+  - no perfil Low, só modelos procedurais leves.
+- **Até os GLBs carregarem**, as árvores de bordo e carvalho aparecem com o modelo procedural equivalente, como já se faz com a estação (massa até o modelo chegar).
+
+**Resultado da iteração 4:**
+
+- **Modelos do parque nas ruas:** bordos e carvalhos da prefeitura usam os GLBs do High Park via `buildEdgeForest`, o mesmo código das árvores da borda do parque.
+  - Onde: no High, na cena e num anel de 150 m; no Balanced, só na área jogável; no Low, nenhum.
+  - Até os GLBs chegarem, fica no lugar o modelo procedural `round`.
+- **Espécies novas** (`toronto-tree-models.js`):
+  - seis modelos procedurais: `round`, `vase`, `locust`, `columnar`, `spruce` e `pine`, cada um com versão próxima e distante;
+  - a copa recebe a cor de instância e o tronco mantém a cor própria.
+  - As árvores OSM da própria cena também passaram a usar esses modelos.
+- **Menos árvores:**
+  - o inventário da prefeitura traz registros quase duplicados: 476 das 605 árvores da cena têm outra a menos de 0,5 m;
+  - o espaçamento mínimo resolve isso: 3,5 m na cena e no anel próximo, 7 m no fundo;
+  - resultado: cerca de 134 árvores sólidas na cena (antes ~600), 453 de 533 no anel próximo e 1.320 de 2.063 no fundo.
+- **Testes:** `npm test` passa (262 testes de JS mais 11 de Python), incluindo o teste novo de espécie, desbaste e modelos. O build passa.
+- **`station-export`:** passa em todos os perfis, sem travadas, pop-ins ou erros.
+
+| Perfil | FPS mín. | Chamadas máx. | Triângulos máx. (iteração 3) |
+| --- | --- | --- | --- |
+| desktop High | 59,3 | 182 | 3,23 M (2,12 M) |
+| desktop Balanced | 60 | 169 | 2,12 M (1,74 M) |
+| mobile Balanced (emulado) | 60 | 169 | ≈2,1 M* (1,73 M) |
+| mobile Low (emulado) | 60 | 94 | 0,61 M (0,48 M) |
+
+\* O mobile Balanced foi medido com 2,22 M antes do último corte (GLBs só na área jogável). Esse corte foi verificado no desktop Balanced, que usa o mesmo caminho de qualidade.
+
+- **Limitações:**
+  - os modelos procedurais são estilizados em blocos e não imitam o detalhe dos GLBs;
+  - os triângulos subiram em todos os perfis. O FPS se manteve, mas o mobile só foi testado em emulação.
+  - Se pesar em aparelho real, o próximo corte é desbastar mais o fundo no Low.
+
+### Ferramenta de teste: modo rápido da caminhada (pedido do usuário, 2026-12-10)
+
+- **Gargalo medido:** `npm test` leva cerca de 4 s. O `station-export` leva cerca de 10 min:
+  - 4 perfis × (ida + volta de ~56 s cada, em tempo real), mais cena, build e capturas.
+  - A caminhada precisa ser em tempo real para medir FPS e travadas, então acelerar o relógio não é opção.
+- **Decisão:**
+  - `--quick` (`npm run review:station:quick`) caminha só os dois perfis extremos e não tira capturas. São o desktop Balanced, onde apareceu o impasse com o carro, e o mobile Low, o menor orçamento. Leva cerca de 4,4 min (medido: 263 s).
+  - `--profiles a,b` roda qualquer subconjunto.
+  - A rodada completa (`npm run review:station`) continua sendo a verificação antes do PR; o resumo avisa quando a rodada foi parcial.
+- **Alternativas descartadas:**
+  - perfis em paralelo: disputariam GPU e CPU e falseariam FPS e travadas;
+  - relógio acelerado: não mede travadas reais.
+
 ## Notas posteriores
 *(append-only)*
