@@ -63,15 +63,15 @@ export function sceneTrees(plan,keepClear=[],obstacles=[],taken=[]){
     const onThing=obstacles.some(o=>Math.hypot(o.x-tree.x,o.z-tree.z)<(o.radius??Math.hypot(o.halfX??0,o.halfZ??0))+.5);
     (onWalk||onThing?dropped:kept).push(tree);
   }
-  // Iteration 4: a little fewer trees, keeping the bigger trunk where two stand within 3.5 m.
-  const thinned=thinTrees(kept,3.5,taken);
+  // Iterations 4 and 6: fewer trees, keeping the bigger trunk where two stand within 5 m (was 3.5 m).
+  const thinned=thinTrees(kept,5,taken);
   return {kept:thinned.kept,dropped:[...dropped,...thinned.dropped]};
 }
 export const treeObstacles=trees=>trees.map(t=>({id:'toronto-street-tree:'+t.id,sector:'toronto-trees',kind:'tree',x:t.x,z:t.z,radius:Math.min(.45,.18+(t.dbh??20)/250),height:7}));
 
 // Trees inside OSM woods outside the playable box: a sparse jittered grid away from walks.
 export function contextWoodTrees(plan,world,quality='high'){
-  const [w,n,e,s]=world.bbox,spacing=quality==='low'?16:quality==='balanced'?12:10,out=[];
+  const [w,n,e,s]=world.bbox,spacing=quality==='low'?22:quality==='balanced'?18:15,out=[];
   const walks=plan.walks;
   for(const wood of plan.woods){
     const rand=seeded(wood.osmId%100000+7),xs=wood.points.map(p=>p[0]),zs=wood.points.map(p=>p[1]);
@@ -158,7 +158,8 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={})
   const [bw,bn,be,bs]=world.bbox,ring=t=>Math.max(bw-t.x,t.x-be,bn-t.z,t.z-bs,0);
   const [cx,cz]=[(bw+be)/2,(bn+bs)/2];
   const quadrant=t=>t.inScene?'scene':Math.abs(t.x-cx)>Math.abs(t.z-cz)?(t.x>cx?'e':'w'):(t.z>cz?'s':'n');
-  const [nearSpacing,farSpacing]=quality==='high'?[5,10]:[6,12];
+  // Iteration 6: fewer trees for performance (was 5/10 and 6/12).
+  const [nearSpacing,farSpacing]=quality==='high'?[7,14]:[8,16];
   const woodTrees=contextWoodTrees(plan,world,quality);
   const around=plan.trees.filter(t=>!t.inScene);
   const near=thinTrees(around.filter(t=>ring(t)<=150),nearSpacing,sceneTreesKept);

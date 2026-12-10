@@ -342,5 +342,30 @@ O usuário pediu para trocar as árvores procedurais "meio quadradas" pelos mode
   - o mobile só foi testado em emulação.
 
 
+### Iteração 6: menos árvores (pedido do usuário, 2026-12-10)
+
+- **Pedido:** diminuir um pouco o número de árvores para aliviar o desempenho.
+- **Decisão:** espaçamentos maiores; a regra de manter o tronco maior não muda.
+  - Cena: 5 m (antes 3,5 m).
+  - Anel próximo e fundo: 7 m / 14 m no High (antes 5 / 10) e 8 m / 16 m no Balanced e no Low (antes 6 / 12).
+  - Bosques do entorno: grade de 15 / 18 / 22 m em High / Balanced / Low (antes 10 / 12 / 16).
+- **Resultado:**
+  - cerca de 20% menos árvores no entorno e 55% menos nos bosques;
+  - a cena fica com 127 árvores sólidas (antes 134).
+  - `npm test` passa (262 testes de JS mais 11 de Python).
+- **`station-export --profiles desktop-high,desktop-balanced,mobile-low`:** todos passam, sem travadas nem erros.
+
+| Perfil | FPS mín. | Chamadas máx. | Triângulos máx. (iteração 5) |
+| --- | --- | --- | --- |
+| desktop High | 59,7 | 215 | 3,01 M (3,34 M) |
+| desktop Balanced | 60 | 191 | 1,90 M (1,95 M) |
+| mobile Low (emulado) | 60 | 101 | 0,59 M (0,59 M) |
+
+- **Leitura:** o ganho é pequeno no Balanced e no Low, porque as árvores do fundo já eram impostores de 4 triângulos. O peso restante das árvores está nas próximas, que usam o modelo completo:
+  - as árvores de rua da cena (~0,19 M);
+  - a borda do High Park (~0,23 M);
+  - o bosque do parque dentro da cena (~0,16 M).
+- **Rodada parcial:** o mobile Balanced não foi medido nesta rodada.
+
 ## Notas posteriores
 *(append-only)*
