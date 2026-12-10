@@ -46,7 +46,9 @@ export function walkGraph(world,{avoid=()=>false}={}){
 // The route resampled every `step` metres and pushed sideways where a bin, a pole or a trunk stands
 // on the walk's centreline: the line a person walks. A detour starts `ease` metres before the thing
 // and ends as far after it. Returns null when some sample has no free spot within `reach`.
-export function clearRoute(points,canWalk,{step=.25,reach=2,ease=2}={}){
+// `roomy(x,z)` (optional): a stricter test (a wider body) the detour prefers where it fits, so a
+// person steering loosely still clears the thing; `canWalk` is the hard limit.
+export function clearRoute(points,canWalk,{step=.25,reach=2,ease=2,roomy=null}={}){
   const samples=[];
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-6)continue;
@@ -54,8 +56,10 @@ export function clearRoute(points,canWalk,{step=.25,reach=2,ease=2}={}){
     for(let j=samples.length?1:0;j<=count;j++)samples.push({p:[a[0]+u[0]*l*j/count,a[1]+u[1]*l*j/count],n});
   }
   const at=(s,o)=>[s.p[0]+s.n[0]*o,s.p[1]+s.n[1]*o];
-  const need=(s,side)=>{for(let k=0;k<=reach/.2;k++)if(canWalk(...at(s,side*k*.2)))return k*.2;return Infinity;};
-  const blocked=samples.map(s=>!canWalk(...s.p));
+  const ok=roomy??canWalk;
+  const search=(s,side,test)=>{for(let k=0;k<=reach/.2;k++)if(test(...at(s,side*k*.2)))return k*.2;return Infinity;};
+  const need=(s,side)=>{const wide=search(s,side,ok);return Number.isFinite(wide)?wide:search(s,side,canWalk);};
+  const blocked=samples.map(s=>!ok(...s.p));
   const out=samples.map(s=>s.p);
   const window=Math.round(ease/step);
   // Each blocked run (grown by the easing window) takes one side: the one needing the smaller shift.
@@ -71,7 +75,7 @@ export function clearRoute(points,canWalk,{step=.25,reach=2,ease=2}={}){
     if(!best)return null;
     for(let k=lo;k<=hi;k++){
       const q=at(samples[k],best.side*best.shift);
-      if(canWalk(...q))out[k]=q;
+      if(ok(...q)||!blocked[k]&&canWalk(...q))out[k]=q;
       else if(blocked[k]){const own=need(samples[k],best.side);if(!Number.isFinite(own))return null;out[k]=at(samples[k],best.side*own);}
     }
     i=j;

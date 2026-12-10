@@ -5,7 +5,7 @@ import {prepareTorontoCity,corridorPolyline} from '../src/toronto-city.js';
 import {createWalkTest} from '../src/movement.js';
 import {createObstacleGrid} from '../src/world-obstacles.js';
 import {streetPlan,streetObstacles} from '../src/city-streets.js';
-import {furniturePlan,furnitureObstacles} from '../src/toronto-street-art.js';
+import {furniturePlan,furnitureObstacles,markingPlan} from '../src/toronto-street-art.js';
 import {trafficPlan,parkedObstacles} from '../src/toronto-traffic.js';
 import {sceneTrees,treeObstacles} from '../src/toronto-context.js';
 import {entranceGateBlocks} from '../src/north-entrance-art.js';
@@ -52,6 +52,10 @@ test('sectors: stable 200 m ids, the playable box fully covered, one small file 
   for(const sector of world.city.sectors.filter(t=>t.context)){
     const size=(await stat(new URL('public/'+sector.context,root))).size;
     assert.ok(size<200_000,`${sector.id} ${size} B`);
+    // Every sector's streets plan without error (clipping leaves stubs at sector edges).
+    const data=JSON.parse(await readFile(new URL('public/'+sector.context,root)));
+    const features=[...data.roads,...data.walks].map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points}));
+    assert.doesNotThrow(()=>markingPlan({features,bbox:data.bounds}),sector.id);
   }
   // The scene file itself stays around the size of the old one-block snapshot.
   assert.ok((await stat(new URL('public/data/toronto-city.osm.json',root))).size<1_000_000);

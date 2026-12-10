@@ -146,6 +146,8 @@ export function markingPlan(world){
   const painted=road=>{const section=roadSection(road);return MAJOR.has(road.tags.highway)||section.left||section.right||section.shared;};
   for(const chain of roadChains(world,painted)){
     const {points,cum,length}=chain;
+    // Spec 0018: sector clipping leaves stubs (half a metre of Dundas at a sector edge).
+    if(points.length<2||length<1)continue;
     const half=chain.pieces[0].section.half;
     const others=roads.filter(o=>!chain.ways.includes(o)&&(o.tags.name??'')!==(chain.name));
     const ownCrossings=crossings.filter(c=>c.points.some(p=>project(points,cum,p).distance<half+1));

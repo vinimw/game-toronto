@@ -603,7 +603,8 @@ if(reviewCapture)window.planBloorWalk=async(from,to)=>{
   const clear=test=>(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(l/.25));for(let i=0;i<=n;i++)if(!test(p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n))return false;return true;};
   const point=id=>id==='start'?[avatar.root.position.x,avatar.root.position.z]:arrivalList.find(a=>a.id===id)?.destination;
   const route=walkGraph(world,{avoid:(a,b)=>!clear(solid)(a,b)}).route(point(from),point(to),{canJoin:clear(walk)});
-  const line=route&&clearRoute(route.points,walk);
+  // Prefer 1 m of room around solid things where the walk allows it (the steering loop is loose).
+  const line=route&&clearRoute(route.points,walk,{roomy:(x,z)=>stats.canWalk(x,z,1)});
   // Waypoints for the steering loop: the line simplified to 10 cm, so every detour bend stays.
   const simplify=(pts,from,to,out)=>{
     const [a,b]=[pts[from],pts[to]],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let worst=0,at=-1;
