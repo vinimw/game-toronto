@@ -106,9 +106,21 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     const geometry=drapeOnGround(batch.geometry()),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
     const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
   }
-  // The railway land is fenced off: the walk stops at it.
-  for(const [i,item] of (data.railLand??[]).entries()){
-    const ring=normalizeRing(item.points);if(ring&&ring.length>=3)obstacles.push(polygonObstacle(`corridor:${id}:rail:${i}`,ring,{kind:'railway',sector:id}));
+  // The railway is solid along its tracks (pieces of up to 4 m, 3.4 m wide), except where a street
+  // or a walk crosses it (a level crossing, or Bloor over the rail): the OSM railway *land* is not
+  // solid, it also covers the bridges and the street above.
+  const crossings=sector.features.filter(f=>f.kind==='path');
+  const crossed=q=>crossings.some(f=>f.points.some((r,i)=>i&&nearSegment(q,f.points[i-1],r)<(isCarRoad(f)?roadHalf(f)+2.5:3)));
+  for(const [k,rail] of (data.rails??[]).entries()){
+    if(rail.railway==='tram'||rail.bridge&&rail.bridge!=='no'||rail.tunnel&&rail.tunnel!=='no')continue;
+    for(let i=1;i<rail.points.length;i++){
+      const a=rail.points[i-1],b=rail.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.1)continue;
+      const n=Math.ceil(l/4),u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
+      for(let j=0;j<n;j++){
+        const c=[a[0]+u[0]*(j+.5)*l/n,a[1]+u[1]*(j+.5)*l/n];if(crossed(c))continue;
+        obstacles.push({id:`corridor:${id}:rail:${k}:${i}:${j}`,sector:id,kind:'railway',x:c[0],z:c[1],halfX:l/n/2+.05,halfZ:1.7,yaw:Math.atan2(-u[1],u[0]),height:1});
+      }
+    }
   }
   lap('ground');
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.

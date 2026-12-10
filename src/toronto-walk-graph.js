@@ -17,7 +17,8 @@ export function walkGraph(world,{avoid=()=>false}={}){
   }
   const nearest=(p,canJoin)=>{
     const ranked=[...nodes].filter(([k])=>edges.get(k).length).map(([k,q])=>({key:k,distance:Math.hypot(q[0]-p[0],q[1]-p[1]),q})).sort((a,b)=>a.distance-b.distance);
-    return ranked.find(item=>!canJoin||canJoin(p,item.q))??{key:null,distance:Infinity};
+    // With no free join (an end point off the walk), the nearest node: better a short step than no route.
+    return ranked.find(item=>!canJoin||canJoin(p,item.q))??ranked[0]??{key:null,distance:Infinity};
   };
   // Shortest walk between two points (each joined to its nearest graph node).
   // `canJoin(point,node)`: whether the straight step from an end point to a graph node is free

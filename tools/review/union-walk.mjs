@@ -24,7 +24,6 @@ const git=args=>{const r=spawnSync('git',args,{cwd:root,encoding:'utf8'});return
 const escape=value=>String(value).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const percentile=(values,p)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.ceil(sorted.length*p)-1]??null;};
 const MULTIPLIER=3;
-const DUNDAS_WEST=[981.6,-514.6];
 const FULL=[['start','st-george-station'],['st-george-station','union-station'],['union-station','st-george-station'],['st-george-station','dundas-west-station']];
 const SHORT=[['start','union-station']];
 // Still views (review camera only; she is not moved), taken after she first reaches `after`.
@@ -59,10 +58,18 @@ async function walkProfile(browser,target,name){
     if(profile.cpu){const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:profile.cpu});}
     const loadStart=Date.now();
     // Full walk: from Dundas West. Mobile: from St George's exit (deep link), to Union.
-    const start=full?DUNDAS_WEST:[5235.85,-1766.64];
-    await page.goto(new URL(`/?review=1&city=${start[0]},${start[1]},-1.3`,target).href);
+    // Dundas West's arrival point comes from the scene (city.ttcStations), read from the data file.
+    const city=await (await fetch(new URL('/data/toronto-city.osm.json',target))).json();
+    const start=full?null:city.corridorStations.find(s=>s.id==='st-george-station').destination;
+    await page.goto(new URL(`/?review=1${start?`&city=${start[0]},${start[1]},-1.3`:''}`,target).href);
     await page.waitForSelector('#game canvas[data-review-pose]');
     await page.waitForFunction(()=>document.querySelector('#app').dataset.region==='toronto'&&document.querySelector('#app').getAttribute('aria-busy')==='false',null,{timeout:180000});
+    if(full){
+      const dw=await page.evaluate(()=>window.metroReview().stations.find(s=>s.id==='dundas-west-station').destination);
+      await page.goto(new URL(`/?review=1&city=${dw[0]},${dw[1]},-1.3`,target).href);
+      await page.waitForSelector('#game canvas[data-review-pose]');
+      await page.waitForFunction(()=>document.querySelector('#app').dataset.region==='toronto'&&document.querySelector('#app').getAttribute('aria-busy')==='false',null,{timeout:180000});
+    }
     await page.waitForFunction(()=>window.inspectWorldStreaming().streaming.pending.length===0,null,{timeout:120000});
     const sceneReadyMs=Date.now()-loadStart;
     await page.evaluate(q=>window.setReviewQuality(q),profile.quality);
