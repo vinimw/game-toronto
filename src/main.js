@@ -295,7 +295,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     avatar.root.position.y=stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
     avatar.resetMotion();
     current.yaw=active.yaw;Object.assign(view,current);recentering.reset();coupledRig.reset(active.yaw);cameraClearance=null;
-    note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)'+(world.city?.context?' · árvores de rua: Toronto Open Data (Open Government Licence – Toronto)':''):(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
+    note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)'+(world.city?.context?' · árvores de rua: Toronto Open Data (Open Government Licence – Toronto) · modelos de árvore: "Handpainted Tree Pack", rudolfs (CC BY 4.0)':''):(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
     const source=$('data-status');
     source.dataset.origin=world.mode==='osm'?'osm':'demo';
     source.textContent=world.mode==='osm'?'OSM REAL':'DEMO';

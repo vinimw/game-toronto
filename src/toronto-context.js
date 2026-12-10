@@ -151,26 +151,28 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={})
     disposers.push(()=>{geometry.dispose();material.dispose();});
   }
   disposers.push(()=>texture.dispose());
-  // Trees (iteration 4): City street trees and OSM trees around, thinned (3.5 m in the first ring,
-  // 7 m beyond), the scene's own solid ones, and the woods. Maples and oaks near the walk get
-  // High Park's GLBs once they load; the other species, and everything far, are procedural.
+  // Trees: City street trees and OSM trees around, thinned (iterations 4–5: High keeps 5 m in the
+  // first 150 m ring and 10 m beyond, Balanced and Low 6 m and 12 m), the scene's own solid ones,
+  // and the woods. All are drawn with the Handpainted Tree Pack (iteration 5) once it loads, except
+  // maples and oaks near the walk, which get High Park's GLBs (iteration 4).
   const [bw,bn,be,bs]=world.bbox,ring=t=>Math.max(bw-t.x,t.x-be,bn-t.z,t.z-bs,0);
+  const [cx,cz]=[(bw+be)/2,(bn+bs)/2];
+  const quadrant=t=>t.inScene?'scene':Math.abs(t.x-cx)>Math.abs(t.z-cz)?(t.x>cx?'e':'w'):(t.z>cz?'s':'n');
+  const [nearSpacing,farSpacing]=quality==='high'?[5,10]:[6,12];
   const woodTrees=contextWoodTrees(plan,world,quality);
   const around=plan.trees.filter(t=>!t.inScene);
-  const near=thinTrees(around.filter(t=>ring(t)<=150),3.5,sceneTreesKept);
-  const far=thinTrees(around.filter(t=>ring(t)>150),7,near.kept);
+  const near=thinTrees(around.filter(t=>ring(t)<=150),nearSpacing,sceneTreesKept);
+  const far=thinTrees(around.filter(t=>ring(t)>150),farSpacing,near.kept);
   const all=[...sceneTreesKept,...near.kept,...far.kept,...woodTrees];
-  // Balanced (and mobile) keep the GLBs and the detailed procedural models to the playable scene;
+  // Balanced (and mobile) keep the High Park GLBs and the detailed pack trees to the playable scene;
   // High draws them out to 150 m around it.
   const reach=quality==='high'?150:0;
   const parkModel=t=>quality!=='low'&&['maple','oak'].includes(treeKind(t))&&(t.inScene||ring(t)<=reach);
   const glbTrees=all.filter(parkModel);
-  const species=buildSpeciesTrees(all.filter(t=>!parkModel(t)),{far:t=>ring(t)>reach||t.source==='wood'&&ring(t)>Math.min(60,reach),quality});
+  const species=buildSpeciesTrees(all.filter(t=>!parkModel(t)),{far:t=>!t.inScene&&(ring(t)>reach||t.source==='wood'&&ring(t)>Math.min(60,reach)),quality,chunk:quadrant});
   root.add(species.root);disposers.push(()=>species.dispose());
-  // Stand-ins for the GLB trees until the park models arrive.
-  let standIns=buildSpeciesTrees(glbTrees,{quality});root.add(standIns.root);
   let parkForest=null;
-  disposers.push(()=>{standIns?.dispose();parkForest?.dispose();});
+  disposers.push(()=>parkForest?.dispose());
   const attachParkModels=models=>{
     if(parkForest||!glbTrees.length||!models)return;
     const heights=new Map([...models].map(([variant,model])=>[variant,new THREE.Box3().setFromObject(model).max.y||10]));
@@ -181,13 +183,13 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={})
       return {x:t.x,z:t.z,variant,yaw:rand()*Math.PI*2,scale:treeHeight(t)*(.92+rand()*.16)/heights.get(variant),tint:purpleLeaved(t)?[.78,.42,.5]:null};
     }).filter(Boolean);
     parkForest=buildEdgeForest(placed,models);parkForest.root.name='toronto:street-trees-park-models';
-    root.add(parkForest.root);standIns.dispose();standIns=null;
+    root.add(parkForest.root);
   };
   root.userData={system:'toronto-context',representation:'OSM surroundings and City of Toronto street trees; house roofs and colours are illustrative'};
-  return {root,plan,attachParkModels,glbVariants:[...new Set(glbTrees.map(t=>treeKind(t)==='maple'?[0,1]:[2,3]).flat())],
+  return {root,plan,attachParkModels,attachTreePack:pack=>species.attach(pack),glbVariants:[...new Set(glbTrees.map(t=>treeKind(t)==='maple'?[0,1]:[2,3]).flat())],
     get stats(){return {houses:plan.houses.length,small:plan.small.length,buildings:plan.others.length,roads:plan.roads.length,walks:plan.walks.length,
       trees:all.length,parkModelTrees:glbTrees.length,parkModelsDrawn:parkForest?.trees??0,speciesTrees:species.count,thinnedAway:near.dropped.length+far.dropped.length,woodTrees:woodTrees.length,
-      speciesTriangles:species.triangles+(standIns?.triangles??0),parkTriangles:parkForest?.triangles??0,
+      packTrees:species.count,packAttached:species.attached,speciesTriangles:species.triangles,parkTriangles:parkForest?.triangles??0,
       triangles:walls.triangles+solid.triangles+roofs.triangles+buildings.stats.triangles,drawCalls:root.children.length+buildings.root.children.length+surfaces.root.children.length-2};},
     dispose(){root.removeFromParent();for(const d of disposers)d();}};
 }

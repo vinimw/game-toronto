@@ -286,5 +286,61 @@ O usuário pediu as mesmas árvores do High Park nas ruas, com permissão para d
   - perfis em paralelo: disputariam GPU e CPU e falseariam FPS e travadas;
   - relógio acelerado: não mede travadas reais.
 
+### Iteração 5: árvores do "Handpainted Tree Pack" no lugar das procedurais (pedido do usuário, 2026-12-10)
+
+O usuário pediu para trocar as árvores procedurais "meio quadradas" pelos modelos do arquivo `handpainted_tree_pack.glb`, que ele forneceu.
+
+- **Fonte e licença:**
+  - "Handpainted Tree Pack", de rudolfs (Sketchfab), **CC-BY-4.0**; os metadados `asset.extras` do próprio GLB declaram autor, licença e URL.
+  - A CC-BY exige crédito: ele aparece no rodapé do jogo junto com o OSM e o Toronto Open Data, e em `docs/art/asset-licenses.md`.
+- **Decisão:**
+  - o script `tools/art/build_toronto_tree_pack.mjs` extrai só as árvores verdes: carvalho 1–2, bétula 1–3, pinheiro 1–3 e abeto 2–3;
+  - os galhos mortos, tocos, decalques, chão e a versão de outono ficam de fora;
+  - o eixo é convertido de Z para cima para Y para cima;
+  - as texturas são reduzidas;
+  - o resultado é gravado em `public/assets/north-entrance/toronto-tree-pack.glb`, carregado pelo mesmo gerenciador de assets da estação e dos GLBs do parque.
+  - O arquivo de origem não entra no repositório (8,5 MB); o script registra o SHA-256 dele.
+- **Mapeamento por espécie:**
+  - bordo e carvalho: GLBs do High Park perto (iteração 4) e carvalho do pack no resto;
+  - copa arredondada e em taça: carvalho do pack;
+  - colunar e honey locust: bétula;
+  - pinheiro: pinheiro;
+  - abeto: abeto.
+- **Os modelos procedurais da iteração 4 deixam de ser desenhados.** Até o pack carregar, as árvores não aparecem; o carregamento é o mesmo da estação.
+- **Desempenho:**
+  - as árvores do pack têm de 200 a 1.700 triângulos;
+  - por isso, as copas largas do fundo (e todas no Low) viram **impostores**: o próprio modelo do pack, renderizado uma vez ao carregar, numa imagem sobre dois planos cruzados (4 triângulos);
+  - as coníferas continuam como modelo real, porque já são leves (200 a 290 triângulos);
+  - o desbaste é maior (High: 5 m / 10 m; Balanced e Low: 6 m / 12 m);
+  - as árvores de fora da cena são divididas por quadrante, para a câmera não desenhar as de trás.
+
+**Resultado da iteração 5:**
+
+- **Pack:** `toronto-tree-pack.glb` tem 1,3 MB (a origem, 8,5 MB), com 10 árvores e 4 texturas de 512 px. Está aprovado no `check-pages-dist`.
+- **Ajustes de cor:**
+  - as texturas pintadas à mão ficavam escuras sob o nosso sol, então o material é clareado, puxado para o verde;
+  - o efeito `leafGlow` dos GLBs do parque amarelava o pack e foi descartado;
+  - o impostor usa material sem iluminação, porque a luz já vem na imagem e num material iluminado as faces de trás ficavam pretas.
+- **Testes:**
+  - `npm test` passa (262 testes de JS mais 11 de Python);
+  - o teste de árvores verifica o mapeamento de espécie para modelo existente no pack, o crédito CC-BY nos metadados do GLB e o tamanho do arquivo;
+  - o build e o `check-pages-dist` passam.
+- **`station-export` completo:** os quatro perfis passam, sem travadas, pop-ins, erros ou requisições falhas.
+
+| Perfil | FPS mín. | Chamadas máx. | Triângulos máx. (iteração 4) |
+| --- | --- | --- | --- |
+| desktop High | 59,8 | 217 | 3,34 M (3,23 M) |
+| desktop Balanced | 60 | 191 | 1,95 M (2,12 M) |
+| mobile Balanced (emulado) | 60 | 188 | 1,93 M (≈2,1 M) |
+| mobile Low (emulado) | 60 | 101 | 0,59 M (0,61 M) |
+
+- **Limitações:**
+  - o pack tem só quatro famílias (carvalho, bétula, pinheiro e abeto), então tília, olmo e honey locust usam o carvalho ou a bétula mais próximos na forma;
+  - os impostores parecem planos quando vistos bem de cima;
+  - a criação dos impostores usa um contexto WebGL temporário, descartado logo depois;
+  - as chamadas de desenho subiram com os quadrantes (+22 no Balanced);
+  - o mobile só foi testado em emulação.
+
+
 ## Notas posteriores
 *(append-only)*

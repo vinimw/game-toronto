@@ -204,8 +204,9 @@ test('a car stopped beside the avatar moves on: no standoff where each blocks th
   assert.ok(!after||after.s>start+5,'the car stayed stuck beside her');
 });
 
-test('street trees: species pick a model, thinning keeps the bigger trunk, every procedural kind builds',async()=>{
-  const {treeKind,thinTrees,treeGeometry,TREE_KINDS,treeHeight}=await import('../src/toronto-tree-models.js');
+test('street trees: species pick a pack model, thinning keeps the bigger trunk, the pack carries its credit',async()=>{
+  const {treeKind,thinTrees,treeHeight,packModel,PACK_MODELS,TREE_KINDS}=await import('../src/toronto-tree-models.js');
+  const {PACK_TREES}=await import('../tools/art/build_toronto_tree_pack.mjs');
   assert.equal(treeKind({species:'Maple, Norway'}),'maple');
   assert.equal(treeKind({species:'Oak, red'}),'oak');
   assert.equal(treeKind({species:'Spruce, Colorado blue'}),'spruce');
@@ -213,13 +214,18 @@ test('street trees: species pick a model, thinning keeps the bigger trunk, every
   assert.equal(treeKind({species:'Honey locust, thornless'}),'locust');
   assert.equal(treeKind({species:'Ginkgo'}),'columnar');
   assert.equal(treeKind({species:'Linden, little-leaf'}),'round');
+  // Every kind maps to trees that exist in the built pack, near and far.
+  for(const kind of TREE_KINDS)for(const lod of ['near','far'])for(const name of PACK_MODELS[kind][lod])assert.ok(PACK_TREES.includes(name.split('@')[0]),kind+' '+name);
+  assert.match(packModel({id:7,species:'Pine, Scots'}),/^pine_/);
+  assert.equal(packModel({id:7,species:'Linden'},true),'oak_green_1@far');
   const {kept,dropped}=thinTrees([{id:1,x:0,z:0,dbh:20},{id:2,x:1,z:0,dbh:50},{id:3,x:10,z:0,dbh:5}],3.5);
   assert.deepEqual(kept.map(t=>t.id).sort(),[2,3]);assert.deepEqual(dropped.map(t=>t.id),[1]);
-  for(const kind of TREE_KINDS){
-    const near=treeGeometry(kind),far=treeGeometry(kind,true);
-    assert.ok(near.attributes.leaf&&near.attributes.color,kind);
-    assert.ok(far.attributes.position.count<=near.attributes.position.count,kind);
-    assert.ok(near.boundingSphere.radius>3&&near.boundingSphere.radius<12,kind);
-  }
   assert.ok(treeHeight({dbh:10})<treeHeight({dbh:60})&&treeHeight({dbh:500})<=20);
+  // The built pack keeps the CC-BY credit in its own metadata and holds exactly the listed trees.
+  const {readFile}=await import('node:fs/promises');
+  const glb=await readFile(new URL('../public/assets/north-entrance/toronto-tree-pack.glb',import.meta.url));
+  const json=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)).toString());
+  assert.match(json.asset.extras.license,/CC-BY-4.0/);assert.match(json.asset.extras.author,/rudolfs/);
+  assert.deepEqual(json.nodes.map(n=>n.name),PACK_TREES);
+  assert.ok(glb.length<2e6,'pack too large: '+glb.length);
 });
