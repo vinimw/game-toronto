@@ -217,7 +217,11 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
     buildings, roads, walks, woods = [], [], [], []
     for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
         tags, ids = element.get('tags', {}), element.get('nodes', [])
-        if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in scene_ids:
+        if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags):
+            continue
+        # Spec 0018: a scene street crossing the box edge keeps its outside part here (it was dropped
+        # whole, so Bloor St W stopped dead at the south-west edge); scene buildings stay out.
+        if element['id'] in scene_ids and not tags.get('highway'):
             continue
         points = [project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in ids]
         closed = len(ids) >= 4 and ids[0] == ids[-1]
