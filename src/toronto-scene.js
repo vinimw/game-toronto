@@ -22,7 +22,8 @@ import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 // subset of the streaming interface the scene manager and the frame loop call.
 export function torontoCityArt(scene,world,physicalObstacles){
   const flat={...world,terrain:{at:()=>0}};
-  const plan=streetPlan(world);
+  // Spec 0018: kerbs, lamps and docks over the whole playable box (was the 0015 block only).
+  const plan=streetPlan(world,world.city?.area);
   let quality='high',streets=null,surfaces=null,furniture=null,buildings=null,station=null,gate=null,disposed=false;
   // Spec 0017: Toronto street furniture and building art, all from the same OSM snapshot.
   const canopies=world.features.filter(f=>f.kind==='canopy'&&f.visual!=='ttc-station').map(f=>f.points);
@@ -76,7 +77,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
       if(buildings.length){await nextFrame();mark=performance.now();const built=buildTorontoBuildings(world,buildings,quality);root.add(built.root);parts.push(built);lap('buildings');}
       if(houses.length){await nextFrame();mark=performance.now();const built=houseBatch(houses,quality);root.add(built.root);parts.push(built);lap('houses');}
       await nextFrame();mark=performance.now();
-      context=buildTorontoContext(world,quality,{data,sceneTreesKept:own?streetTrees.kept:sectorTrees.get(sector.id)??[]});lap('context');if(context)timing.contextParts=context.timing;
+      context=buildTorontoContext(world,quality,{data,sceneTreesKept:own?[...streetTrees.kept,...[...mappedTrees.values()].flat()]:[...sectorTrees.get(sector.id)??[],...mappedTrees.get(sector.id)??[]]});lap('context');if(context)timing.contextParts=context.timing;
       if(context){root.add(context.root);parts.push(context);if(edgeModels)context.attachParkModels(edgeModels);if(treePack)context.attachTreePack(treePack);lap('attach');}
     }catch(error){handle.dispose();throw error;}
     if(disposed){handle.dispose();return null;}
@@ -86,7 +87,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const streaming=createSectorStreaming(sectors,buildSector);
   const contexts=()=>streaming.handles().map(h=>h.context).filter(Boolean);
   const sectorSummary=()=>{const handles=streaming.handles();const sum=key=>handles.reduce((t,h)=>t+(h.stats[key]??0),0);
-    return {active:handles.length,buildings:sum('buildings'),houses:sum('houses')+sum('small'),contextBuildings:sum('others'),trees:sum('trees'),packTrees:sum('packTrees'),parkModelsDrawn:sum('parkModelsDrawn'),triangles:sum('triangles')};};
+    return {active:handles.length,buildings:sum('buildings'),houses:sum('houses')+sum('small'),contextBuildings:sum('others'),trees:sum('trees'),packTrees:sum('packTrees'),parkModelsDrawn:sum('parkModelsDrawn'),triangles:sum('triangles'),speciesTriangles:sum('speciesTriangles'),parkTriangles:sum('parkTriangles'),parkModelTrees:sum('parkModelTrees')};};
   const buildStreetArt=()=>{
     streets?.dispose();surfaces?.dispose();furniture?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();
     streets=buildStreets(world,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
@@ -110,9 +111,9 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const mapped=[...(world.city?.points??[]).filter(point=>point.type==='tree'&&!entranceIds.has(point.osmId)),...woodTrees(world)];
   // Spec 0017: the same species models as the street trees (OSM species/genus/leaf_type), drawn
   // with the Handpainted Tree Pack once it loads (iteration 5).
-  const trees=buildSpeciesTrees(mapped.map(m=>({id:m.osmId,x:m.x,z:m.z,species:m.tags?.species??m.tags?.genus??'',leaf:m.tags?.leaf_type,dbh:null})),{quality});
+  // Spec 0018: drawn by sector with the street trees (they were one global, fully detailed batch).
+  const mappedTrees=bySector(mapped.map(m=>({id:m.osmId,x:m.x,z:m.z,species:m.tags?.species??m.tags?.genus??'',leaf:m.tags?.leaf_type,dbh:null,inScene:true,source:m.wood?'wood':'osm'})),t=>[t.x,t.z]);
   for(const tree of mapped)obstacles.push({id:'toronto-tree:'+tree.osmId,sector:'toronto-trees',kind:'tree',x:tree.x,z:tree.z,radius:.24,height:6});
-  if(mapped.length)scene.add(trees.root);
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
   const buildForest=()=>{
@@ -125,7 +126,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
     if(disposed)return;
     const stationLease=acquireEnvironmentAsset(stationModelKey),gateLease=acquireEntranceGate(),packLease=acquireEnvironmentAsset(TREE_PACK_KEY);
     leases.push(packLease);
-    packLease.ready.then(pack=>{if(disposed)return;treePack=pack;trees.attach(pack);for(const context of contexts())context.attachTreePack(pack);})
+    packLease.ready.then(pack=>{if(disposed)return;treePack=pack;for(const context of contexts())context.attachTreePack(pack);})
       .catch(error=>console.warn('Toronto: pacote de árvores indisponível.',error));
     // Street maples and oaks (spec 0017, iteration 4) use the same park models.
     // Spec 0018: sectors load later, so all four park variants are requested up front.
@@ -179,7 +180,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();ttc.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      trees.dispose();surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();streaming.dispose();furniture?.dispose();
+      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
   };

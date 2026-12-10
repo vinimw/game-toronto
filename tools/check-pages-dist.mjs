@@ -14,6 +14,11 @@ const approved=new Set([
     .flatMap(name=>['high','balanced'].map(lod=>'assets/north-entrance/'+name+'-'+lod+'.glb')),
   'assets/characters/character_deformacao.glb',
 ]);
+// Spec 0018: the Toronto surroundings, one file per sector, approved through the scene's own manifest.
+const toronto=JSON.parse(await readFile('public/data/toronto-city.osm.json','utf8'));
+for(const sector of toronto.sectors??[])if(sector.context){
+  assert.match(sector.context,/^data\/toronto-context\/toronto_-?\d+_-?\d+\.json$/);approved.add(sector.context);
+}
 async function files(directory){
   const entries=await readdir(directory,{withFileTypes:true});
   return (await Promise.all(entries.map(async entry=>{

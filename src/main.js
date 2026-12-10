@@ -1,3 +1,4 @@
+import {createWalkTest} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
@@ -585,6 +586,34 @@ if(reviewCapture){
 if(import.meta.env.DEV||reviewCapture)window.inspectLoading=()=>({...progress.snapshot(),error:progress.error?.message??null,
   timings:progress.timings(),fetch:{...assets.stats},avatar:avatar.diagnostics().state??'approved',avatarError:avatar.loadError?.message??null,warmUp:warmUpStats,programs:renderer.info.programs?.length??0,programNames:(renderer.info.programs??[]).map(program=>program.name+':'+program.cacheKey.length)});
 if(reviewCapture)window.prepareReviewPresentation=()=>stats.streaming?.primeArrival([avatar.root.position.x,avatar.root.position.z]);
+// Spec 0018 review: a walk between two arrival points along the OSM pedestrian graph, shifted
+// around the scene's real solid things (same canWalk as the PlayerController).
+// Review: the heaviest visible meshes (instanced counts multiplied), to find where triangles go.
+if(reviewCapture)window.inspectSceneCost=(limit=25)=>{
+  const rows=[],scene=manager.active.scene;
+  scene.traverseVisible(o=>{if(!o.isMesh||!o.geometry)return;const g=o.geometry,t=(g.index?g.index.count:g.attributes.position?.count??0)/3*(o.isInstancedMesh?o.count:1);
+    let path=o.name||o.type;for(let p=o.parent;p&&p!==scene;p=p.parent)if(p.name){path=p.name+'/'+path;break;}
+    rows.push({path,triangles:Math.round(t),shadow:o.castShadow});});
+  const byPath=new Map();for(const r of rows){const e=byPath.get(r.path)??{path:r.path,triangles:0,meshes:0,shadow:0};e.triangles+=r.triangles;e.meshes++;if(r.shadow)e.shadow+=r.triangles;byPath.set(r.path,e);}
+  return {total:rows.reduce((t,r)=>t+r.triangles,0),shadowCasters:rows.filter(r=>r.shadow).reduce((t,r)=>t+r.triangles,0),top:[...byPath.values()].sort((a,b)=>b.triangles-a.triangles).slice(0,limit)};
+};
+if(reviewCapture)window.planBloorWalk=async(from,to)=>{
+  const {walkGraph,clearRoute}=await import('./toronto-walk-graph.js');
+  const walk=(x,z)=>stats.canWalk(x,z),solid=createWalkTest(world.features,world.bbox);
+  const clear=test=>(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(l/.25));for(let i=0;i<=n;i++)if(!test(p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n))return false;return true;};
+  const point=id=>id==='start'?[avatar.root.position.x,avatar.root.position.z]:arrivalList.find(a=>a.id===id)?.destination;
+  const route=walkGraph(world,{avoid:(a,b)=>!clear(solid)(a,b)}).route(point(from),point(to),{canJoin:clear(walk)});
+  const line=route&&clearRoute(route.points,walk);
+  // Waypoints for the steering loop: the line simplified to 10 cm, so every detour bend stays.
+  const simplify=(pts,from,to,out)=>{
+    const [a,b]=[pts[from],pts[to]],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let worst=0,at=-1;
+    for(let i=from+1;i<to;i++){const d=Math.abs((b[0]-a[0])*(a[1]-pts[i][1])-(a[0]-pts[i][0])*(b[1]-a[1]))/l;if(d>worst){worst=d;at=i;}}
+    if(worst>.1){simplify(pts,from,at,out);simplify(pts,at,to,out);}else out.push(b);
+  };
+  const waypoints=[];
+  if(line?.length>1){simplify(line,0,line.length-1,waypoints);}
+  return {from,to,length:route?.length??null,ways:route?.ways??[],waypoints};
+};
 if(reviewCapture)window.inspectStationCorridor=()=>{
   const line=world?.city?corridorPolyline(world):null,position=[avatar.root.position.x,avatar.root.position.z];
   return {available:Boolean(world?.city),city:world?.city?{bbox:world.city.bbox,area:world.city.area,station:world.city.station,dataset:world.city.dataset,

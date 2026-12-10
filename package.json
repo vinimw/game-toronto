@@ -13,7 +13,9 @@
     "review:export": "node tools/review/export.mjs",
     "review:compare": "node tools/review/compare-cli.mjs",
     "review:station": "node tools/review/station-export.mjs",
-    "review:station:quick": "node tools/review/station-export.mjs --quick"
+    "review:station:quick": "node tools/review/station-export.mjs --quick",
+    "review:bloor": "node tools/review/bloor-walk.mjs",
+    "review:bloor:quick": "node tools/review/bloor-walk.mjs --quick"
   },
   "dependencies": {
     "three": "0.187.0"

@@ -190,9 +190,11 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[],data
   // Balanced (and mobile) keep the High Park GLBs and the detailed pack trees to the playable scene;
   // High draws them out to 150 m around it.
   const reach=quality==='high'?150:0;
-  const parkModel=t=>quality!=='low'&&['maple','oak'].includes(treeKind(t))&&(t.inScene||ring(t)<=reach);
+  const parkModel=t=>quality!=='low'&&t.source!=='wood'&&['maple','oak'].includes(treeKind(t))&&(t.inScene||ring(t)<=reach);
   const glbTrees=all.filter(parkModel);
-  const species=buildSpeciesTrees(all.filter(t=>!parkModel(t)),{far:t=>!t.inScene&&(ring(t)>reach||t.source==='wood'&&ring(t)>Math.min(60,reach)),quality,chunk:quadrant});
+  // Spec 0018: the OSM woods inside the playable box (643 trees near Keele) are impostors below High.
+  const farTree=t=>t.inScene?t.source==='wood'&&quality!=='high':ring(t)>reach||t.source==='wood'&&ring(t)>Math.min(60,reach);
+  const species=buildSpeciesTrees(all.filter(t=>!parkModel(t)),{far:farTree,quality,chunk:quadrant});
   root.add(species.root);disposers.push(()=>species.dispose());lap('trees');
   let parkForest=null;
   disposers.push(()=>parkForest?.dispose());
