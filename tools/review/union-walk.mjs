@@ -89,7 +89,7 @@ async function walkProfile(browser,target,name){
       // Planned and walked in stretches of up to 160 m inside the sectors built around her (the
       // route steers around bins, poles and trunks that only exist once their sector is built).
       // Between stretches the keys are released for a frame; `waits` counts pauses for sectors.
-      const leg={status:'passed',durationMs:0,distanceMeters:0,waypointsReached:0,intervals:[],samples:[],stalls:[],stretches:0,waits:0,waitMs:0};
+      const leg={status:'passed',durationMs:0,distanceMeters:0,waypointsReached:0,intervals:[],samples:[],stalls:[],stretches:0,waits:0,waitMs:0,replans:[]};
       for(let guard=0;guard<400;guard++){
         let chunk=await page.evaluate(([b])=>window.planCorridorWalk('start',b,{horizon:160}),[to]);
         if(chunk.waypoints.length<2&&!chunk.complete){
@@ -102,6 +102,9 @@ async function walkProfile(browser,target,name){
         const part=await walk(page,chunk.waypoints,`${name} · ${from} → ${to}`,controls,{timeoutMs:300000});
         leg.stretches++;leg.durationMs+=part.durationMs;leg.distanceMeters+=part.distanceMeters;leg.waypointsReached+=part.waypointsReached;
         leg.intervals.push(...part.intervals);leg.samples.push(...part.samples);leg.stalls.push(...part.stalls);leg.position=part.position;
+        // A loose steer can wedge her against a bin or a trunk: replan from where she stopped
+        // (at most 3 times a leg, each one logged), as a player would step around it.
+        if(part.status==='blocked'&&leg.replans.length<3){leg.replans.push({position:part.position,stall:part.stalls.at(-1)?.probe??null});continue;}
         if(part.status!=='passed'){leg.status=part.status;break;}
         if(chunk.complete)break;
       }
@@ -164,7 +167,7 @@ async function walkProfile(browser,target,name){
 function html(results,meta){
   const rows=results.flatMap(r=>(r.legs??[]).map(l=>`<tr><td>${escape(r.profile)}</td><td>${escape(l.from)} → ${escape(l.to)}</td><td>${escape(l.status)}</td>
 <td>${l.distanceMeters?.toFixed(0)} m / ${l.routeLength?.toFixed(0)} m</td><td>${(l.durationMs/1000).toFixed(1)} s</td><td>${l.fps?.toFixed(0)}</td><td>${l.frameTimeP95Ms?.toFixed(1)} / ${l.frameTimeP99Ms?.toFixed(1)}</td>
-<td>${l.longFrames}</td><td>${l.maxCalls}</td><td>${(l.maxTriangles/1e6).toFixed(2)} M</td><td>${l.maxActive}</td><td>${l.sectorLoads}/${l.sectorUnloads}/${l.sectorFailures}</td><td>${l.maxSectorBuildMs}</td><td>${l.maxHeapMB}</td><td>${l.stalls?.length??0}</td></tr>`)).join('');
+<td>${l.longFrames}</td><td>${l.replans?.length??0}</td><td>${l.maxCalls}</td><td>${(l.maxTriangles/1e6).toFixed(2)} M</td><td>${l.maxActive}</td><td>${l.sectorLoads}/${l.sectorUnloads}/${l.sectorFailures}</td><td>${l.maxSectorBuildMs}</td><td>${l.maxHeapMB}</td><td>${l.stalls?.length??0}</td></tr>`)).join('');
   const metro=results.filter(r=>r.metro).map(r=>`<p>Metrô (${escape(r.profile)}): ${escape(r.metro.from)} → ${escape(r.metro.to??'')} · ${escape(r.metro.status)} · ${r.metro.ms??'–'} ms · posição ${escape(JSON.stringify(r.metro.position??null))}</p>`).join('');
   const shots=results.flatMap(r=>r.captures??[]).map(c=>`<figure><img src="${escape(c.file)}" width="420"><figcaption>${escape(c.file)}</figcaption></figure>`).join('');
   return `<!doctype html><meta charset="utf-8"><title>Dundas West → St George → Union Station</title>
@@ -172,7 +175,7 @@ function html(results,meta){
 <h1>Dundas West → St George → Union Station (spec 0019)</h1>
 <p>Commit ${escape(meta.commit)}${meta.dirty?' (com alterações locais)':''} · ${escape(meta.generatedAt)} · multiplicador de teste ${MULTIPLIER}× · telefone emulado (viewport, toque, CPU 4×), sem aparelho físico.</p>
 <p>Geometria: OpenStreetMap (ODbL). Alturas: City of Toronto 3D Massing (OGL–Toronto). Árvores de rua: Toronto Open Data. Altimetria: HRDEM (NRCan). Fachadas, postes entre os mapeados, placas e a fachada da Union são ilustrativos. CN Tower: silhueta provisória (V5).</p>
-<table><tr><th>Perfil</th><th>Trecho</th><th>Status</th><th>Andado / rota</th><th>Tempo</th><th>FPS</th><th>p95/p99 ms</th><th>&gt;50 ms</th><th>Draw calls</th><th>Triângulos</th><th>Setores ativos</th><th>Setores carga/descarga/falha</th><th>Maior montagem ms</th><th>Heap MB</th><th>Travadas</th></tr>${rows}</table>
+<table><tr><th>Perfil</th><th>Trecho</th><th>Status</th><th>Andado / rota</th><th>Tempo</th><th>FPS</th><th>p95/p99 ms</th><th>&gt;50 ms</th><th>Replanejos</th><th>Draw calls</th><th>Triângulos</th><th>Setores ativos</th><th>Setores carga/descarga/falha</th><th>Maior montagem ms</th><th>Heap MB</th><th>Travadas</th></tr>${rows}</table>
 ${metro}${shots}`;
 }
 
@@ -187,7 +190,7 @@ try{
   const results=[];
   for(const name of names){
     const result=await walkProfile(browser,target,name);results.push(result);
-    console.log('[union-walk]',name,result.status,result.error??'',...(result.legs??[]).map(l=>`${l.from}→${l.to}: ${l.status} ${l.distanceMeters?.toFixed(0)} m ${(l.durationMs/1000).toFixed(0)} s fps ${l.fps?.toFixed(0)} p99 ${l.frameTimeP99Ms?.toFixed(0)} tris ${l.maxTriangles} active ${l.maxActive} sectors ${l.sectorLoads}/${l.sectorUnloads}/${l.sectorFailures} build ${l.maxSectorBuildMs} ms stalls ${l.stalls?.length}`),
+    console.log('[union-walk]',name,result.status,result.error??'',...(result.legs??[]).map(l=>`${l.from}→${l.to}: ${l.status} ${l.distanceMeters?.toFixed(0)} m ${(l.durationMs/1000).toFixed(0)} s fps ${l.fps?.toFixed(0)} p99 ${l.frameTimeP99Ms?.toFixed(0)} tris ${l.maxTriangles} active ${l.maxActive} sectors ${l.sectorLoads}/${l.sectorUnloads}/${l.sectorFailures} build ${l.maxSectorBuildMs} ms stalls ${l.stalls?.length} replans ${l.replans?.length}`),
       'metro',JSON.stringify(result.metro??null),'errors',result.errors?.length,result.errors?.slice(0,3));
   }
   const meta={profiles:names,commit:git(['rev-parse','HEAD']),dirty:Boolean(git(['status','--porcelain'])),generatedAt:new Date().toISOString(),target};
