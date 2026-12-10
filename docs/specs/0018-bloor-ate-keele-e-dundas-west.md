@@ -299,3 +299,5 @@ Problemas vistos no teste manual: esquinas com o asfalto encostando direto na gr
   - um prédio do entorno pertence ao setor do seu centro (o teste de proximidade passou do primeiro vértice para o centro: os quarteirões do centro têm centenas de metros);
   - `STOREY` ganha o tipo `civic` (estações, universidade, prédios públicos).
 
+
+- 2026-12-10 · [0041](0041-acabamento-de-cruzamentos.md) — A tinta das faixas de pedestres acompanha o HRDEM, com interrupções onde a travessia sai da pista.

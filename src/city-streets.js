@@ -68,28 +68,38 @@ export function streetPlan(world,area=cityArea){
     flush();
   }
   // Crosswalk paint where the crossing runs over a road ribbon.
-  const paint=[];
+  const paint=[],signalEnds=[];
   for(const crossing of crossings){
     if(crossing.osmId===ENTRANCE_CROSSING)continue;
     const markings=crossing.tags['crossing:markings'];
     if(!['ladder','zebra','yes','lines'].includes(markings))continue;
-    const samples=[];
+    const signals=crossing.tags.crossing==='traffic_signals';
+    const start=paint.length;
+    let samples=[];
+    const flush=()=>{
+      if(samples.length>1)paint.push({osmId:crossing.osmId,markings,signals,samples});
+      samples=[];
+    };
     for(let i=1;i<crossing.points.length;i++){
       const [ax,az]=crossing.points[i-1],[bx,bz]=crossing.points[i],length=Math.hypot(bx-ax,bz-az);
+      if(length<.01)continue;
       const steps=Math.ceil(length/.45);
-      for(let j=0;j<=steps;j++){
+      for(let j=i===1?0:1;j<=steps;j++){
         const t=j/steps,point=[ax+(bx-ax)*t,az+(bz-az)*t];
         if(onRoad(point,null,-.1))samples.push({point,dx:(bx-ax)/length,dz:(bz-az)/length});
+        else flush();
       }
     }
-    if(samples.length>1)paint.push({osmId:crossing.osmId,markings,signals:crossing.tags.crossing==='traffic_signals',samples});
+    flush();
+    if(signals&&paint.length>start)signalEnds.push({osmId:crossing.osmId,
+      ends:[paint[start].samples[0],paint.at(-1).samples.at(-1)]});
   }
   // Signal poles at both kerbs of each signalised crossing, beside the walk line.
   const poles=[];
   const signalNodes=(world.city?.points??[]).filter(p=>p.type==='traffic_signals'&&inside([p.x,p.z],area));
-  for(const crossing of paint.filter(item=>item.signals)){
-    for(const end of [crossing.samples[0],crossing.samples.at(-1)]){
-      const out=end===crossing.samples[0]?-1:1;
+  for(const crossing of signalEnds){
+    for(const [i,end] of crossing.ends.entries()){
+      const out=i===0?-1:1;
       const x=end.point[0]+end.dx*out*1.05-end.dz*1.9,z=end.point[1]+end.dz*out*1.05+end.dx*1.9;
       if(poles.some(p=>Math.hypot(p.x-x,p.z-z)<3)||onRoad([x,z],null,.2))continue;
       const vehicle=signalNodes.some(node=>Math.hypot(node.x-x,node.z-z)<26);
@@ -138,13 +148,11 @@ export function streetObstacles(plan){
   ];
 }
 
-const dummy=new THREE.Object3D();
-// `furniture:false` draws only kerbs and crosswalks (the Toronto scene batches its own furniture, spec 0017).
+// `furniture:false` draws only kerbs. Crosswalks are painted by the asphalt builder.
 export function buildStreets(world,plan,quality='high',{furniture=true,kerbTop=.15}={}){
   const terrain=world.terrain??{at:()=>0},root=new THREE.Group();root.name='city-streets';
   const resources=[];
   const keep=item=>{resources.push(item);return item;};
-  const paintMaterial=keep(new THREE.MeshStandardMaterial({color:0xecebe3,roughness:.85,polygonOffset:true,polygonOffsetFactor:-3}));
   const metal=keep(new THREE.MeshStandardMaterial({color:0x2f3532,roughness:.55,metalness:.5}));
   const head=keep(new THREE.MeshStandardMaterial({color:0x1f2322,roughness:.6}));
   const glowRed=keep(new THREE.MeshStandardMaterial({color:0x5a1410,emissive:0xd8321e,emissiveIntensity:.9}));
@@ -159,7 +167,10 @@ export function buildStreets(world,plan,quality='high',{furniture=true,kerbTop=.
     for(let i=1;i<run.points.length;i++){
       const a=run.points[i-1],b=run.points[i];
       const quad=(p,q,r,s)=>kerbPositions.push(...p,...q,...r,...q,...s,...r);
-      const at=(p,off,lift)=>[p.x+p.nx*off,y(p.x,p.z)+lift,p.z+p.nz*off];
+      const at=(p,off,lift)=>{
+        const x=p.x+p.nx*off,z=p.z+p.nz*off;
+        return [x,y(x,z)+lift,z];
+      };
       quad(at(a,0,.02),at(b,0,.02),at(a,0,kerbTop),at(b,0,kerbTop));
       quad(at(a,0,kerbTop),at(b,0,kerbTop),at(a,.17,kerbTop),at(b,.17,kerbTop));
     }
@@ -170,30 +181,6 @@ export function buildStreets(world,plan,quality='high',{furniture=true,kerbTop=.
     geometry.computeVertexNormals();
     const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xbdb9b0,roughness:.92,side:THREE.DoubleSide}));
     resources.push(mesh.material);mesh.name='city-kerbs';mesh.receiveShadow=true;root.add(mesh);
-  }
-  // Crosswalk paint: two edge bands; ladders add bars parallel to traffic.
-  const bars=[];
-  for(const crossing of plan.paint){
-    const {samples}=crossing,first=samples[0],last=samples.at(-1);
-    const length=Math.hypot(last.point[0]-first.point[0],last.point[1]-first.point[1]);
-    const dx=(last.point[0]-first.point[0])/length,dz=(last.point[1]-first.point[1])/length;
-    const mid=[(first.point[0]+last.point[0])/2,(first.point[1]+last.point[1])/2];
-    const yaw=Math.atan2(-dz,dx);
-    for(const side of [-1.55,1.55])bars.push({x:mid[0]-dz*side,z:mid[1]+dx*side,sx:length,sz:.22,yaw});
-    if(crossing.markings!=='lines'){
-      for(let t=.4;t<length-.3;t+=.9){
-        const px=first.point[0]+dx*t,pz=first.point[1]+dz*t;
-        bars.push({x:px,z:pz,sx:.42,sz:2.8,yaw});
-      }
-    }
-  }
-  if(bars.length){
-    const mesh=new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)),paintMaterial,bars.length);
-    bars.forEach((bar,i)=>{
-      dummy.position.set(bar.x,y(bar.x,bar.z)+.06,bar.z);dummy.rotation.set(0,bar.yaw,0);dummy.scale.set(bar.sx,1,bar.sz);
-      dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
-    });
-    mesh.name='city-crosswalks';mesh.receiveShadow=true;root.add(mesh);
   }
   if(!furniture){
     root.traverse(object=>{if(object.isMesh)object.receiveShadow=true;});

@@ -371,3 +371,5 @@ O usuário pediu para trocar as árvores procedurais "meio quadradas" pelos mode
 ## Notas posteriores
 *(append-only)*
 - 2026-12-10: [0018](0018-bloor-ate-keele-e-dundas-west.md) passa os planos de ruas a uma grade espacial (mesmo resultado, 14 s → 80 ms no recorte novo), estende meio-fio, postes e docas ao recorte inteiro, monta prédios, casas e árvores por setor e compartilha as texturas de canvas entre setores. As árvores de bosque do recorte viram impostores abaixo do High.
+
+- 2026-12-10 · [0041](0041-acabamento-de-cruzamentos.md) — A pintura das ciclovias passa a preencher os conflitos continuamente, os separadores seguem a seção local e os remendos do asfalto ficam mais discretos.

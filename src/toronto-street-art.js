@@ -5,6 +5,7 @@ import {nearSegment,seeded} from './geo.js';
 import {realPathAppearance} from './visual-settings.js';
 import {Batch,place,canvas,canvasTexture,acquireTexture} from './toronto-batch.js';
 import {drapeOnGround,groundY} from './toronto-ground.js';
+import {roadPaintProjector} from './toronto-road-paint.js';
 
 // Street surfaces, paint and furniture of the real Toronto scene (docs/specs/0017).
 // Placement is data-driven: asphalt on the mapped road centrelines at the widths
@@ -24,7 +25,7 @@ export const torontoDrawsPath=f=>isCarRoad(f)||isPavedWalk(f);
 export const roadHalf=f=>realPathAppearance(f).width/2;
 export const walkHalf=f=>Math.max(.9,realPathAppearance(f).width/2);
 
-const Y={asphalt:.04,green:.046,paint:.05,walk:.056};
+const Y={asphalt:.04,green:.008,paint:.012,crosswalk:.016,symbol:.02,walk:.056};
 const BIKE=1.5,BUFFER=.7;
 
 // ---------- Cross-section and paint plan (pure; tested in Node) ----------
@@ -122,18 +123,20 @@ export function roadChains(world,accept=()=>true){
   return chains;
 }
 const TAPER=15;
+const taperedFields=['leftEdge','rightEdge','centre','laneWidth'];
 // Section at distance s along a chain: lane counts and bike lanes from the piece there;
-// edge and centre offsets are a moving average over ±TAPER metres, so they never jump,
-// even where a piece is shorter than the taper (spec 0017, iteration 2).
+// offset changes blend smoothly at each join, including overlapping tapers.
 const pieceAt=(chain,s)=>{let i=chain.pieces.findIndex(p=>s<p.end);return chain.pieces[i<0?chain.pieces.length-1:i];};
 export function sectionAt(chain,s){
   const piece=pieceAt(chain,s),base={...piece.section};
-  const sums={leftEdge:0,rightEdge:0,centre:0,laneWidth:0};let n=0;
-  for(let k=-TAPER;k<=TAPER;k+=1){
-    const q=pieceAt(chain,Math.max(0,Math.min(chain.length,s+k))).section;
-    for(const key in sums)sums[key]+=q[key];n++;
+  for(const key of taperedFields)base[key]=chain.pieces[0].section[key];
+  for(let i=1;i<chain.pieces.length;i++){
+    const {start,section}=chain.pieces[i];
+    const t=Math.min(1,(s-start+TAPER)/(2*TAPER));
+    if(t<=0)break;
+    const weight=t*t*(3-2*t),previous=chain.pieces[i-1].section;
+    for(const key of taperedFields)base[key]+=(section[key]-previous[key])*weight;
   }
-  for(const key in sums)base[key]=sums[key]/n;
   base.osmId=piece.way.osmId;
   return base;
 }
@@ -162,7 +165,7 @@ export function markingPlan(world){
     // Runs shorter than `minimum` metres (fragments at junction edges) are dropped.
     const line=(offsetOf,color,width,dash=null,minimum=1.5)=>{
       let run=[];
-      const flush=()=>{if(run.length>1&&(run.length-1)*.5>=minimum||run.length>1&&run.joined)lines.push({osmId:run.osmId,color,width,dashed:Boolean(dash),points:dash?[run[0],run.at(-1)]:run});run=[];};
+      const flush=()=>{if(run.length>1&&(run.length-1)*.5>=minimum||run.length>1&&run.joined)lines.push({osmId:run.osmId,color,width,dashed:Boolean(dash),points:run});run=[];};
       for(const [d,section] of sections){
         const offset=offsetOf(section);
         if(offset===null){flush();continue;}
@@ -191,29 +194,41 @@ export function markingPlan(world){
       const bikeOf=x=>side<0?x.left:x.right;
       line(x=>bikeOf(x)?side*(x.half-BIKE):null,'white',.15,null,3);
       line(x=>bikeOf(x)?.separated?(side<0?x.leftEdge:x.rightEdge):null,'white',.1,null,3);
-      const laneMid=side*(half-BIKE/2);
+      const laneMid=section=>side*(section.half-BIKE/2);
       let patch=[];
-      const flushPatch=()=>{if(patch.length>1)green.push({osmId:chain.pieces[0].way.osmId,width:BIKE,points:patch});patch=[];};
+      let patchWay;
+      const flushPatch=()=>{
+        if(patch.length>=3)green.push({osmId:patchWay,width:BIKE-.16,points:patch});
+        patch=[];
+      };
       for(const [d,section] of sections){
-        const p=at(points,cum,d,laneMid);
-        if(bikeOf(section)&&inBox(p)&&inJunction(p)&&!onCrosswalk(p)&&d%3<2)patch.push([p.x,p.z]);else flushPatch();
+        const p=at(points,cum,d,laneMid(section));
+        if(!bikeOf(section)||!inBox(p)||!inJunction(p)||onCrosswalk(p)){flushPatch();continue;}
+        if(!patch.length)patchWay=section.osmId;
+        patch.push([p.x,p.z]);
       }
       flushPatch();
       for(let d=8;d<length-4;d+=24){
-        const section=sectionAt(chain,d),p=at(points,cum,d,laneMid);
-        if(bikeOf(section)&&clear(p)&&clear(at(points,cum,d+2,laneMid))&&clear(at(points,cum,d-2,laneMid)))
+        const section=sectionAt(chain,d),offset=laneMid(section),p=at(points,cum,d,offset);
+        if(bikeOf(section)&&clear(p)&&clear(at(points,cum,d+2,offset))&&clear(at(points,cum,d-2,offset)))
           symbols.push({kind:'bike',x:p.x,z:p.z,yaw:Math.atan2(side*p.dx,side*p.dz)});
       }
       const pieces=[];
-      for(let d=1.5;d<length-1.5;d+=3.6){
+      const separatorPoint=d=>{
         const section=sectionAt(chain,d);
-        if(!bikeOf(section)?.separated)continue;
-        const mid=side*(half-BIKE-BUFFER/2);
-        const a=at(points,cum,d-1.25,mid),b=at(points,cum,d+1.25,mid),c=at(points,cum,d,mid);
-        if(clear(a)&&clear(b))pieces.push({d,x:c.x,z:c.z,yaw:Math.atan2(-c.dz,c.dx),length:2.5});
+        if(!bikeOf(section)?.separated)return null;
+        const outer=side*(section.half-BIKE),inner=side<0?section.leftEdge:section.rightEdge;
+        if((outer-inner)*side<.42)return null;
+        return at(points,cum,d,(outer+inner)/2);
+      };
+      for(let d=1.5;d<length-1.5;d+=3.6){
+        const a=separatorPoint(d-1.25),b=separatorPoint(d+1.25),c=separatorPoint(d);
+        if(!a||!b||!c||!clear(a)||!clear(b)||!clear(c))continue;
+        const dx=b.x-a.x,dz=b.z-a.z;
+        pieces.push({d,x:(a.x+b.x)/2,z:(a.z+b.z)/2,yaw:Math.atan2(-dz,dx),length:Math.hypot(dx,dz)});
       }
       // A lone separator piece (no neighbour) is a leftover at a junction edge.
-      for(const piece of pieces)if(pieces.some(o=>o!==piece&&Math.abs(o.d-piece.d)<4)){
+      for(const [i,piece] of pieces.entries())if(piece.d-(pieces[i-1]?.d??-Infinity)<4||(pieces[i+1]?.d??Infinity)-piece.d<4){
         separators.push({x:piece.x,z:piece.z,yaw:piece.yaw,length:piece.length});posts.push({x:piece.x,z:piece.z});
       }
     }
@@ -259,6 +274,27 @@ export function markingPlan(world){
 }
 
 // ---------- Surface geometry ----------
+// Drop redundant samples before clipping to asphalt; the projection adds the
+// actual surface breakpoints back. Keep spans short for the spatial query.
+function simplifyPaint(points){
+  const result=[points[0]];
+  let start=0;
+  while(start<points.length-1){
+    let end=start+1;
+    while(end+1<points.length&&end-start<10){
+      const next=points[end+1];
+      let straight=true;
+      for(let i=start+1;i<=end;i++){
+        if(nearSegment(points[i],points[start],next)>.008){straight=false;break;}
+      }
+      if(!straight)break;
+      end++;
+    }
+    result.push(points[end]);start=end;
+  }
+  return result;
+}
+
 // Ribbon along a polyline with mitred joints; `uv` maps a vertex to texture space.
 function ribbon(batch,points,half,y,color,uv){
   const cum=measure(points),left=[],right=[];
@@ -287,11 +323,27 @@ function disc(batch,[x,z],radius,y,color,uv,segments=14){
     batch.tri(p,q,r,color,[0,1,0],[uv([...p,0,0]),uv([...q,0,radius]),uv([...r,0,radius])]);
   }
 }
-function strip(batch,points,width,y,color){
-  for(let i=1;i<points.length;i++){
-    const [ax,az]=points[i-1],[bx,bz]=points[i],l=Math.hypot(bx-ax,bz-az);if(l<.01)continue;
-    const nx=-(bz-az)/l*width/2,nz=(bx-ax)/l*width/2;
-    batch.quad([ax-nx,y,az-nz],[ax+nx,y,az+nz],[bx+nx,y,bz+nz],[bx-nx,y,bz-nz],color,[0,1,0]);
+export function addCrosswalkPaint(batch,crossings,color=0xecebe3){
+  for(const crossing of crossings){
+    const points=crossing.samples.map(({point})=>point);
+    const cumulative=measure(points),length=cumulative.at(-1);
+    const ink=(p,offset)=>[p.x-p.dz*offset,Y.crosswalk,p.z+p.dx*offset];
+    const segment=(a,b,offset,halfWidth)=>batch.quad(
+      ink(a,offset-halfWidth),ink(a,offset+halfWidth),ink(b,offset+halfWidth),ink(b,offset-halfWidth),color,[0,1,0]);
+    if(crossing.markings!=='zebra'){
+      const rails=simplifyPaint(points);
+      const frames=rails.map(([x,z],i)=>{
+        const a=rails[Math.max(0,i-1)],b=rails[Math.min(i+1,rails.length-1)];
+        const dx=b[0]-a[0],dz=b[1]-a[1],size=Math.hypot(dx,dz)||1;
+        return {x,z,dx:dx/size,dz:dz/size};
+      });
+      for(let i=1;i<frames.length;i++){
+        for(const side of [-1,1])segment(frames[i-1],frames[i],side*1.55,.11);
+      }
+    }
+    if(['ladder','zebra'].includes(crossing.markings)){
+      for(let t=.4;t+.21<length;t+=.9)segment(at(points,cumulative,t-.21),at(points,cumulative,t+.21),0,1.4);
+    }
   }
 }
 
@@ -300,7 +352,7 @@ function asphaltTexture(size){
   ctx.fillStyle='#5b5d60';ctx.fillRect(0,0,size,size);
   // Irregular, low-contrast patches of newer and older asphalt.
   for(let k=0;k<9;k++){
-    ctx.fillStyle=rand()<.5?'rgba(44,45,47,.16)':'rgba(140,140,136,.08)';
+    ctx.fillStyle=rand()<.5?'rgba(44,45,47,.08)':'rgba(140,140,136,.045)';
     ctx.beginPath();const cx=rand()*size,cy=rand()*size,r=size*(.05+rand()*.12);
     for(let a=0;a<6.28;a+=.5)ctx.lineTo(cx+Math.cos(a)*r*(.7+rand()*.5),cy+Math.sin(a)*r*(.5+rand()*.4));
     ctx.fill();
@@ -310,7 +362,7 @@ function asphaltTexture(size){
   for(let i=0;i<data.length;i+=4){const v=(rand()-.5)*26+(rand()<.025?24:0);data[i]+=v;data[i+1]+=v;data[i+2]+=v*1.02;}
   ctx.putImageData(image,0,0);
   // A few thin sealed cracks.
-  ctx.strokeStyle='rgba(30,30,32,.4)';ctx.lineWidth=Math.max(1,size/700);
+  ctx.strokeStyle='rgba(30,30,32,.23)';ctx.lineWidth=Math.max(1,size/700);
   for(let k=0;k<4;k++){
     let x=rand()*size,y=rand()*size;ctx.beginPath();ctx.moveTo(x,y);
     for(let j=0;j<7;j++){x+=(rand()-.5)*size*.07;y+=(rand()-.3)*size*.06;ctx.lineTo(x,y);}
@@ -345,9 +397,9 @@ function symbolTexture(){
   return canvasTexture(element,{repeat:false});
 }
 
-export function buildStreetSurfaces(world,quality='high'){
+export function buildStreetSurfaces(world,quality='high',crosswalks=[]){
   const size=quality==='low'?256:quality==='balanced'?512:1024;
-  const asphalt=new Batch(),walks=new Batch(),paint=new Batch(),symbols=new Batch();
+  const asphalt=new Batch(),walks=new Batch(),paint=new Batch(),symbols=new Batch(),pads=new Batch();
   const white=new THREE.Color(0xeeede6),yellow=new THREE.Color(0xe2b23a),green=new THREE.Color(0x4f8d5f),grey=new THREE.Color(0xffffff);
   const worldUV=v=>[v[0]/14,v[2]/14];
   // Spec 0018: round caps only at real dead ends. At junctions the corner fills close the
@@ -378,20 +430,21 @@ export function buildStreetSurfaces(world,quality='high'){
     for(const end of [walk.points[0],walk.points.at(-1)])disc(walks,end,half,Y.walk-.002,grey,()=>[.4,.5],10);
   }
   const plan=markingPlan(world.features.some(f=>f.edge)?{...world,features:world.features.filter(f=>!f.edge)}:world);
-  for(const patch of plan.green)strip(paint,patch.points,patch.width,Y.green,green);
-  for(const line of plan.lines)strip(paint,line.points,line.width,Y.paint,line.color==='yellow'?yellow:white);
-  for(const bar of plan.bars)strip(paint,bar.points,bar.width,Y.paint,white);
+  for(const patch of plan.green)ribbon(paint,simplifyPaint(patch.points),patch.width/2,Y.green,green,worldUV);
+  for(const line of plan.lines)ribbon(paint,simplifyPaint(line.points),line.width/2,Y.paint,line.color==='yellow'?yellow:white,worldUV);
+  for(const bar of plan.bars)ribbon(paint,bar.points,bar.width/2,Y.paint,white,worldUV);
+  addCrosswalkPaint(paint,crosswalks);
   // Tactile pads: 0.6 m deep across the 2.4 m crossing, raised a little over the walk.
   const tactile=new THREE.Color(0xc9a23c),border=new THREE.Color(0x8d8a82);
   for(const pad of plan.pads){
     const c=Math.cos(pad.yaw),sn=Math.sin(pad.yaw);
     const corner=(u,w,y)=>[pad.x+u*c+w*sn,y,pad.z-u*sn+w*c];
-    paint.quad(corner(-.36,-1.3,Y.walk+.012),corner(.36,-1.3,Y.walk+.012),corner(.36,1.3,Y.walk+.012),corner(-.36,1.3,Y.walk+.012),border,[0,1,0]);
-    paint.quad(corner(-.3,-1.2,Y.walk+.016),corner(.3,-1.2,Y.walk+.016),corner(.3,1.2,Y.walk+.016),corner(-.3,1.2,Y.walk+.016),tactile,[0,1,0]);
+    pads.quad(corner(-.36,-1.3,Y.walk+.012),corner(.36,-1.3,Y.walk+.012),corner(.36,1.3,Y.walk+.012),corner(-.36,1.3,Y.walk+.012),border,[0,1,0]);
+    pads.quad(corner(-.3,-1.2,Y.walk+.016),corner(.3,-1.2,Y.walk+.016),corner(.3,1.2,Y.walk+.016),corner(-.3,1.2,Y.walk+.016),tactile,[0,1,0]);
   }
   for(const symbol of plan.symbols){
     const v0=symbol.kind==='sharrow'?0:.5,v1=v0+.5,c=Math.cos(symbol.yaw),s=Math.sin(symbol.yaw);
-    const corner=(u,w)=>[symbol.x+u*c+w*s,Y.paint+.002,symbol.z-u*s+w*c];
+    const corner=(u,w)=>[symbol.x+u*c+w*s,Y.symbol,symbol.z-u*s+w*c];
     // Local +w is the direction of travel.
     symbols.quad(corner(-.55,-1),corner(.55,-1),corner(.55,1),corner(-.55,1),white,[0,1,0],[[0,v0],[1,v0],[1,v1],[0,v1]]);
   }
@@ -399,18 +452,25 @@ export function buildStreetSurfaces(world,quality='high'){
   const owned=[],leases=[];
   // Spec 0018: the painted textures are shared by every sector's surfaces.
   const shared=(name,size,make)=>{const lease=acquireTexture(name,size,make);leases.push(lease);return lease.texture;};
-  const add=(batch,material,name)=>{
+  const add=(batch,material,name,shape=drapeOnGround)=>{
     owned.push(material);
     if(batch.empty)return;
-    // Spec 0018: asphalt, sidewalks and paint follow the HRDEM ground.
-    const geometry=drapeOnGround(batch.geometry());owned.push(geometry);
+    const flat=batch.geometry(),geometry=shape(flat);
+    if(shape!==drapeOnGround)flat.dispose();
+    owned.push(geometry);
     const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);
+    return geometry;
   };
   const offset={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1};
-  add(asphalt,new THREE.MeshStandardMaterial({map:shared('asphalt',size,asphaltTexture),vertexColors:true,roughness:.93,...offset}),'toronto:asphalt');
+  const road=add(asphalt,new THREE.MeshStandardMaterial({map:shared('asphalt',size,asphaltTexture),vertexColors:true,roughness:.93,...offset}),'toronto:asphalt');
   add(walks,new THREE.MeshStandardMaterial({map:shared('concrete',Math.min(512,size),concreteTexture),vertexColors:true,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'toronto:sidewalks');
-  add(paint,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),'toronto:road-paint');
-  add(symbols,new THREE.MeshStandardMaterial({map:shared('road-symbols',0,()=>symbolTexture()),alphaTest:.5,vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),'toronto:road-symbols');
+  const paintStyle={vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3};
+  if(road&&(!paint.empty||!symbols.empty)){
+    const projectPaint=roadPaintProjector(road);
+    add(paint,new THREE.MeshStandardMaterial(paintStyle),'toronto:road-paint',projectPaint);
+    add(symbols,new THREE.MeshStandardMaterial({...paintStyle,map:shared('road-symbols',0,()=>symbolTexture()),alphaTest:.5}),'toronto:road-symbols',projectPaint);
+  }
+  add(pads,new THREE.MeshStandardMaterial(paintStyle),'toronto:tactile-pads');
   // Kerb-and-flex-post separators of the Bloor bike tracks (cycleway:separation=kerb;flex_post).
   let separators=null,posts=null;
   if(plan.separators.length){
