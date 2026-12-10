@@ -1,6 +1,6 @@
 # 0018 · Bloor St W até Keele e Dundas West a pé, com setores urbanos (Toronto City Expansion V2)
 
-- **Status:** proposta
+- **Status:** implementada
 - **Data:** 2026-12-10
 - **Área:** mapa-dados, render, ui, performance, assets, build-tooling, memorias
 - **Depende de:**
@@ -157,7 +157,92 @@ O gráfico deve seguir o atual (0017).
 - **Persistência:** só são somados ids de chegada; os saves antigos continuam válidos.
 
 ## Resultado
-*(preencher ao final)*
+
+Implementado na branch `feat/toronto-keele-dundas`, a partir de `55bf30f`, em commits incrementais (`5407903` … `cea64b0`). Sem push.
+
+### Dados
+- `tools/fetch_toronto_sources.py` baixa o recorte OSM leste (`toronto-east.osm-source.json.gz`, 35.416 elementos) sem `user`, `uid`, `changeset`, `timestamp` e `version`, e as árvores de rua das alas 04 e 09 (5.064, sem endereço).
+- O importador mescla os três arquivos OSM por `(tipo, id)`; o último vence. O JSON da cena lista os três em `sources`, com o sha256 de cada um.
+- Recorte jogável: `(43.6532, -79.468, 43.6580, -79.4500)`, cerca de 1,45 km × 535 m.
+  - **Diferença em relação à decisão 1:** o sul ficou em 43.6532 (abertura do portão, igual à 0015), e não em 43.6528. Assim o portal para o High Park continua idêntico.
+- Entorno: 70 arquivos em `public/data/toronto-context/`, um por setor de 200 m (1,3 MB no total, até 52 KB cada). O JSON da cena tem 850 KB: as árvores de rua dentro do recorte (1.837) ficam nele, porque são sólidas.
+- O manifesto `sectors` lista 84 setores: 36 `playable` e 48 `context`. O estado `planned` não foi usado, porque nada fora do entorno está previsto ainda.
+- `overview` traz as ruas do entorno simplificadas, para o mapa.
+- Centreline, Sidewalk Inventory e 3D Massing não entraram, como decidido. Não houve divergência de traçado a registrar, porque eles não foram cruzados com o OSM; fica como pendência.
+
+### Escala e streaming
+- Os planos de ruas comparavam cada amostra com todas as ruas e prédios. No recorte novo, o meio-fio levava 14 s e a pintura 2,2 s. Com a grade espacial (`spatial-index.js`), caíram para 80 ms e 0,12 s, com o mesmo resultado. O teste de caminhada (`createWalkTest`) usa a mesma grade.
+- `toronto-sectors.js`:
+  - carrega até 260 m e faz pré-carga pela velocidade: 12 s à frente;
+  - descarta a 340 m;
+  - monta um setor por vez, em etapas separadas por tarefa (prédios, casas, entorno), para não somar tudo num quadro;
+  - um setor com falha espera 5 s antes de tentar de novo.
+- **Por setor:** prédios e casas do recorte (casas em lote, com o gerador do entorno), árvores de rua, árvores OSM e de bosque, e o entorno do arquivo do setor.
+- **Global:** ruas, meio-fio, pintura, mobiliário, trânsito, estações e todos os obstáculos físicos.
+  - **Diferença em relação à decisão 4:** mobiliário, estações e obstáculos ficaram globais. São leves e mantêm a colisão independente do que está desenhado.
+- Texturas pintadas em canvas (tijolo, vitrine, torre, asfalto, concreto, símbolos) são compartilhadas entre setores com contagem de referência.
+- As árvores mapeadas e de bosque do recorte eram um lote global, em detalhe máximo e com sombra (~920 mil triângulos). Agora são montadas por setor, e as 643 de bosque viram impostores abaixo do High.
+
+### Estações (`toronto-stations.js`)
+- **Keele:** o OSM mapeia a estação como um prédio longo de camada 2 sobre a Keele St; as plataformas ficam acima da rua. Se o contorno fosse sólido, fecharia a Keele St. Por isso ela é:
+  - um tabuleiro elevado (5,6–10,2 m) sobre 5 pilares fora de ruas e calçadas;
+  - um pavilhão térreo de tijolo e vidro em cada entrada mapeada: Keele Street, com porta para a calçada pela via OSM que liga a calçada à entrada, e Indian Grove, menor;
+  - placa "KEELE" e círculo TTC (simplificado, ilustrativo).
+  - **Diferença em relação à decisão 6** ("prédio baixo horizontal"): a forma segue o dado OSM.
+- **Dundas West:** prédio térreo de tijolo, faixa de vidro entre pilares, platibanda, porta na face voltada para a Dundas St W, placa "DUNDAS WEST", círculo TTC e totem.
+- A chegada fica 1,8 m em frente à porta mapeada.
+- A distância das entradas OSM até o eixo da Bloor fica entre 50 e 100 m: Keele, cerca de 86 m. O TTC cita "63 m ao norte da Bloor", provavelmente medido a partir da esquina. Mantive o nó OSM como está.
+- Alças e abrigos de ônibus aparecem só como as vias e coberturas genéricas do OSM, sem abrigo próprio. Os trilhos do bonde 505 ficam como estão no OSM; ônibus e bonde não funcionam.
+
+### Chegadas, objetivo e mapa
+- `toronto-objectives.js` define a ordem: High Park Station → Keele → Dundas West.
+  - Chegar a qualquer uma registra `progress.arrivals[id]`, em qualquer ordem, e mostra o nome dela. O objetivo aponta a primeira ainda não alcançada; depois das três, passeio livre.
+  - Álbum e memórias não mudam.
+  - O rótulo flutuante mostra a estação mais próxima.
+- O mapa enquadra o recorte jogável mais 140 m em volta. Estados:
+  - área jogável, em cor normal com borda;
+  - contexto visual, claro, com as ruas do `overview`;
+  - não implementado, hachurado.
+  - **Diferença em relação à decisão 8:** a hachura foi para "não implementado", que é o que mais precisa se destacar.
+  - Também mostra os nomes das ruas OSM (Bloor St W, Keele St, Parkside Dr, Indian Grove, Indian Rd, Dundas St W, High Park Ave), as três estações (✓ quando alcançadas) e o anel no próximo destino.
+
+### Validação
+- Testes: 267 em `npm test`, 5 novos em `tests/toronto-expansion.test.js`:
+  - ids e cobertura dos setores;
+  - pintura de cada setor;
+  - streaming: carga, pré-carga, descarte e falha;
+  - estações: chegada caminhável, Keele St aberta sob o tabuleiro, pilares e pavilhão sólidos, porta de Dundas West do lado da Dundas;
+  - chegadas em ordem, registradas à parte das memórias;
+  - rotas High Park ↔ Keele ↔ Dundas West pelo grafo de pedestres OSM (`toronto-walk-graph.js`), passo a passo transitáveis com todos os sólidos da cena.
+  - Mais os testes Python do importador.
+- `npm run review:bloor` (`tools/review/bloor-walk.mjs`) caminha com o `PlayerController` e a câmera reais: portão → High Park Station → Keele → Dundas West → Keele → High Park Station.
+  - Usa o multiplicador de teste do painel de velocidade em 3× (cerca de 9 m/s). O movimento continua passo a passo com colisão, sem teletransporte; o ritmo maior estressa a pré-carga.
+  - Telefones emulados (viewport, toque, CPU 4×), sem aparelho físico.
+  - Rodada completa final sobre `cea64b0` (a anterior, sobre `1e46fee`, deu os mesmos números), com os 4 perfis aprovados nos 5 trechos, 0 erros e 0 falhas de setor:
+
+| Perfil | FPS (trechos) | p99 ms | Triângulos (pico) | Maior montagem de setor |
+|---|---|---|---|---|
+| desktop High | 59–60 | 17–33 | 2,69–3,74 M | 88 ms |
+| desktop Balanced | 60 | 17 | 1,55–1,84 M | 118 ms |
+| mobile Balanced | 59–60 | 17 | 1,34–1,72 M | 239 ms |
+| mobile Low | 60 | 17 | 0,62–0,71 M | 185 ms |
+
+  - Trechos: 208, 731, 755, 754 e 731 m, cada um em 23–85 s.
+- Regressão `station-export --quick` (portão → High Park Station → parque) aprovada em desktop Balanced e mobile Low.
+- Pages: o `check-pages-dist` aprova os arquivos de setor listados no manifesto. Build com base `/game-toronto/` verificado: 70 arquivos de setor, script em `/game-toronto/assets/…`.
+- Fotos de referência, só como links:
+  - https://commons.wikimedia.org/wiki/Category:Keele_station
+  - https://commons.wikimedia.org/wiki/Category:Dundas_West_station
+- O Review Export urbano reduzido fica em `artifacts/reviews/bloor-walk-review.zip` (fora do git): tabela, JSON, capturas (fachadas, cruzamento Bloor/Keele, Indian Grove, aéreas, mapa, chegadas) e vídeo do desktop High.
+
+### Pendências
+- O chão continua plano. O desnível real da Bloor até Dundas e o da estação Keele não estão no jogo.
+- Os trilhos de superfície da Linha 2 ainda não viram barreira: a personagem pode andar sobre o leito, onde ele não está sob o tabuleiro.
+- Faltam abrigos próprios nas alças de ônibus.
+- Falta cruzar Centreline, Sidewalk Inventory e 3D Massing com o OSM.
+- No desktop High, o pico vai a 3,7 M triângulos (a 0017 tinha 3,0 M), com p99 de 33 ms em alguns trechos.
+- Cerca de 28 cargas e 29 descartes de setor por trecho de 730 m: setores atrás dela saem e alguns voltam nas curvas da rota. A histerese pode ser ajustada.
+- O mobile Balanced chega a 239 ms numa montagem de setor (CPU 4×). Etapas menores dentro do entorno ainda reduziriam esse pico.
 
 ## Notas posteriores
 *(append-only)*
