@@ -86,9 +86,9 @@ export function prepareTorontoCity(data){
   return {
     version:2,mode:'osm',dataset:'toronto-city',origin:data.origin,bbox:data.bbox,bboxWgs84:data.bboxWgs84,
     source:data.source,license:data.license,sourceUrl:data.sourceUrl,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,
-    vegetation:false,memory:null,features,barriers:data.barriers??[],
+    vegetation:false,memory:null,features,barriers:data.barriers??[],environment:'toronto-city',
     label:'Toronto · Bloor St W e estação High Park · OpenStreetMap',
-    city:{dataset:data.dataset,bbox:data.bbox,area:cityArea,points:data.points,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,
+    city:{dataset:data.dataset,bbox:data.bbox,area:cityArea,points:data.points,buildingParts:data.buildingParts??[],sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,
       station:{name:'High Park Station',line:'TTC Linha 2 Bloor–Danforth',entrance:{...stationEntrance,position:[x,z]},
         destination,arrivalRadius,heading:Math.atan2(x-destination[0],z-destination[1])}},
   };

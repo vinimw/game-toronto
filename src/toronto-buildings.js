@@ -1,0 +1,403 @@
+import * as THREE from 'three';
+import {nearSegment,seeded} from './geo.js';
+import {normalizeRing,centroid} from './building-shape.js';
+import {Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
+
+// Buildings of the real Toronto scene (docs/specs/0017). OSM gives the footprint,
+// building:levels, building:part (tower massing) and the shops inside; the
+// facade language comes from street-level reference of Bloor St W and High Park
+// Ave: red-brown brick main-street blocks with a storefront, sign band and stone
+// window heads; brick walk-up apartments with stacked porches; 1960s-70s
+// concrete slab towers with balcony bands. Openings, colours, awnings and
+// porches are illustrative inferences, not a survey of each facade.
+
+const ROADS=new Set(['primary','secondary','tertiary','residential','unclassified']);
+export const STOREY={tower:2.85,walkup:3.1,mainstreet:3.2,house:3.0};
+export const GROUND_SHOP=4.2;
+const DEFAULT_LEVELS={apartments:4,house:2,roof:1};
+
+const pointIn=([x,z],ring)=>{
+  let hit=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [ax,az]=ring[i],[bx,bz]=ring[j];
+    if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;
+  }
+  return hit;
+};
+const levelsOf=tags=>{const value=Number.parseFloat(tags?.['building:levels']);return value>0?value:null;};
+
+// Parts (building:part) whose centre lies inside a building outline.
+export function partsOf(feature,parts=[]){
+  const ring=normalizeRing(feature.points);
+  if(!ring)return [];
+  return parts.filter(part=>{const r=normalizeRing(part.points);return r&&pointIn(centroid(r),ring);});
+}
+
+function nearestRoad(point,roads){
+  let best={distance:Infinity,road:null,a:null,b:null};
+  for(const road of roads)for(let i=1;i<road.points.length;i++){
+    const d=nearSegment(point,road.points[i-1],road.points[i]);
+    if(d<best.distance)best={distance:d,road,a:road.points[i-1],b:road.points[i]};
+  }
+  return best;
+}
+
+// Archetype, storeys and which edges face the street, from tags and position.
+export function planBuilding(feature,world){
+  const ring=normalizeRing(feature.points);
+  if(!ring)return null;
+  const tags=feature.tags??{},roads=world.features.filter(f=>f.kind==='path'&&ROADS.has(f.tags?.highway));
+  const parts=partsOf(feature,world.city?.buildingParts??world.buildingParts);
+  const ownLevels=levelsOf(tags);
+  const partTop=Math.max(0,...parts.map(p=>p.levels??0));
+  const levels=ownLevels??(partTop||DEFAULT_LEVELS[tags.building]||2);
+  const top=Math.max(levels,partTop);
+  const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&pointIn([p.x,p.z],ring));
+  const edges=ring.map((a,i)=>{
+    const b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const normal=[(b[1]-a[1])/(length||1),-(b[0]-a[0])/(length||1)];
+    const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const near=nearestRoad(mid,roads);
+    let facing=0;
+    if(near.road){
+      const vx=near.b[0]-near.a[0],vz=near.b[1]-near.a[1],n=vx*vx+vz*vz||1;
+      const t=Math.max(0,Math.min(1,((mid[0]-near.a[0])*vx+(mid[1]-near.a[1])*vz)/n));
+      const to=[near.a[0]+vx*t-mid[0],near.a[1]+vz*t-mid[1]],l=Math.hypot(...to)||1;
+      facing=(to[0]*normal[0]+to[1]*normal[1])/l;
+    }
+    return {index:i,a,b,length,normal,mid,road:near.road,roadClass:near.road?.tags?.highway,distance:near.distance,facing};
+  });
+  const front=edges.filter(e=>e.length>=3&&e.facing>.55&&e.distance<26).sort((p,q)=>p.distance-q.distance);
+  const onBloor=front.find(e=>e.roadClass==='primary'&&e.distance<15);
+  let type;
+  if(tags.building==='roof')type='canopy';
+  else if(top>=7)type='tower';
+  else if(tags.building==='house')type='house';
+  else if(onBloor&&levels<=3&&['yes','retail','commercial'].includes(tags.building??'yes'))type='mainstreet';
+  else type='walkup';
+  // Storefronts: the Bloor frontage of main-street blocks, plus the edge nearest each mapped shop.
+  const shopEdges=new Map();
+  if(type==='mainstreet')for(const edge of front.filter(e=>e.roadClass==='primary'&&e.distance<15&&e.length>=3.5))shopEdges.set(edge.index,null);
+  if(type!=='tower'&&type!=='canopy')for(const shop of shops){
+    const facingStreet=front.length?front:edges.filter(e=>e.length>=3);
+    const edge=facingStreet.reduce((best,e)=>nearSegment([shop.x,shop.z],e.a,e.b)<nearSegment([shop.x,shop.z],best.a,best.b)?e:best,facingStreet[0]);
+    if(edge&&!shopEdges.get(edge.index))shopEdges.set(edge.index,shop);
+  }
+  const storey=STOREY[type==='canopy'?'mainstreet':type];
+  const ground=shopEdges.size?GROUND_SHOP:storey;
+  const height=type==='canopy'?3.6:ground+(levels-1)*storey;
+  return {feature,osmId:feature.osmId,ring,type,levels,storey,ground,height,
+    totalHeight:Math.max(height,...parts.map(p=>(p.levels??0)*STOREY.tower)),
+    parts,edges,front:front.map(e=>e.index),shopEdges,shops};
+}
+
+// Height used for camera blockers and tests (eaves of the tallest part).
+export function torontoBuildingHeight(feature,world){
+  return planBuilding(feature,world)?.totalHeight??6.4;
+}
+
+// ---------- Textures (canvas, generated at load; no image files) ----------
+const BRICK_BASE=[206,196,188];
+function paintBrick(ctx,mask,x0,y0,w,h,rand,scale){
+  const bw=Math.max(6,Math.round(22*scale)),bh=Math.max(3,Math.round(7.5*scale));
+  ctx.fillStyle='rgb(222,216,204)';ctx.fillRect(x0,y0,w,h); // mortar
+  mask.fillStyle='rgb(150,150,150)';mask.fillRect(x0,y0,w,h);
+  for(let row=0,y=y0;y<y0+h;row++,y+=bh){
+    for(let x=x0-(row%2?bw/2:0);x<x0+w;x+=bw){
+      const s=.86+rand()*.26,burnt=rand()<.08?.78:1;
+      ctx.fillStyle=`rgb(${BRICK_BASE[0]*s*burnt|0},${BRICK_BASE[1]*s*burnt|0},${BRICK_BASE[2]*s*burnt|0})`;
+      ctx.fillRect(x+1,y+1,bw-1,bh-1);
+      mask.fillStyle='#fff';mask.fillRect(x+1,y+1,bw-1,bh-1);
+    }
+  }
+}
+
+function paintWindow(ctx,mask,x,y,w,h,rand,{frame='#ece6d6',stone='#d2c8b4',head=true,sash=true}={}){
+  mask.fillStyle='#000';
+  if(head){
+    ctx.fillStyle=stone;ctx.fillRect(x-6,y-12,w+12,12);mask.fillRect(x-6,y-12,w+12,12); // lintel
+    ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(x-6,y-2,w+12,2);
+  }
+  ctx.fillStyle=stone;ctx.fillRect(x-7,y+h,w+14,8);mask.fillRect(x-7,y+h,w+14,9); // sill
+  ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(x-4,y+h+8,w+8,4);
+  ctx.fillStyle=frame;ctx.fillRect(x,y,w,h);mask.fillRect(x,y,w,h);
+  const g=ctx.createLinearGradient(x,y,x+w*.6,y+h);
+  const lit=rand()<.18;
+  g.addColorStop(0,lit?'#8a7a5a':'#56636c');g.addColorStop(.55,lit?'#5f523c':'#2b343b');g.addColorStop(1,lit?'#7c6a48':'#3a464e');
+  ctx.fillStyle=g;ctx.fillRect(x+4,y+4,w-8,h-8);
+  // Curtains or blinds on some windows.
+  const curtain=rand();
+  if(curtain<.35){ctx.fillStyle=rand()<.5?'rgba(226,214,190,.85)':'rgba(190,200,205,.8)';ctx.fillRect(x+4,y+4,(w-8)*(.25+rand()*.25),h-8);ctx.fillRect(x+w-4-(w-8)*.22,y+4,(w-8)*.22,h-8);}
+  else if(curtain<.55){ctx.fillStyle='rgba(222,216,200,.85)';ctx.fillRect(x+4,y+4,w-8,(h-8)*(.2+rand()*.45));}
+  ctx.fillStyle=frame;
+  if(sash){ctx.fillRect(x,y+h*.48,w,5);ctx.fillRect(x+w/2-2,y,4,h*.5);}
+  ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(x+6,y+6,(w-12)*.35,h*.4);
+}
+
+// Brick wall with double-hung windows: 2 bays x 2 storeys per tile.
+function brickWindowsTexture(size){
+  const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(1717),s=size/512;
+  paintBrick(ctx,mask,0,0,size,size,rand,s);
+  for(let storey=0;storey<2;storey++)for(let bay=0;bay<2;bay++){
+    const w=92*s,h=128*s,x=bay*256*s+128*s-w/2,y=(1-storey)*256*s+256*s-(.85/3.1)*256*s-h;
+    paintWindow(ctx,mask,x,y,w,h,rand);
+  }
+  return maskedTexture(paint,maskCanvas);
+}
+function brickPlainTexture(size){
+  const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size);
+  paintBrick(ctx,mask,0,0,size,size,seeded(2929),size/512);
+  return maskedTexture(paint,maskCanvas);
+}
+// Ground-floor shopfront: 2 bays x 1 storey (7.2 m x 4.2 m). The sign band is tinted per shop.
+function storefrontTexture(size){
+  const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(3131);
+  const sx=size/7.2,sy=size/4.2,Y=m=>size-m*sy;
+  ctx.fillStyle='#3c3c3a';ctx.fillRect(0,0,size,size);mask.fillStyle='#000';mask.fillRect(0,0,size,size);
+  // Sign band 3.3-4.15 m, tinted by the vertex colour.
+  ctx.fillStyle='#d8d8d8';ctx.fillRect(0,Y(4.15),size,(4.15-3.3)*sy);mask.fillStyle='#fff';mask.fillRect(0,Y(4.15),size,(4.15-3.3)*sy);
+  ctx.fillStyle='#2a2a28';ctx.fillRect(0,Y(4.2),size,.06*sy);ctx.fillRect(0,Y(3.3),size,.07*sy);
+  for(let bay=0;bay<2;bay++){
+    const x0=bay*3.6*sx;
+    // Pilasters (dark painted) and kick plate.
+    ctx.fillStyle='#4a4743';ctx.fillRect(x0,Y(3.3),.28*sx,3.3*sy);ctx.fillRect(x0+3.32*sx,Y(3.3),.28*sx,3.3*sy);
+    ctx.fillStyle='#55524d';ctx.fillRect(x0+.28*sx,Y(.5),3.04*sx,.5*sy);
+    // Transom.
+    ctx.fillStyle='#1f2629';ctx.fillRect(x0+.34*sx,Y(3.2),2.92*sx,.5*sy);
+    ctx.fillStyle='#cfcac0';for(let k=0;k<=4;k++)ctx.fillRect(x0+.34*sx+k*.73*sx,Y(3.2),3,.5*sy);
+    // Display glass with a lit interior.
+    const g=ctx.createLinearGradient(0,Y(2.65),0,Y(.55));
+    g.addColorStop(0,'#3d4a50');g.addColorStop(.5,rand()<.6?'#8c7f66':'#5f6b66');g.addColorStop(1,'#2e3335');
+    ctx.fillStyle=g;ctx.fillRect(x0+.34*sx,Y(2.65),2.92*sx,2.1*sy);
+    ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(x0+.5*sx,Y(2.6),.9*sx,1.4*sy);
+    // Goods on shelves behind the glass.
+    for(let k=0;k<14;k++){ctx.fillStyle=`hsl(${rand()*360|0},35%,${45+rand()*20|0}%)`;ctx.fillRect(x0+(.5+rand()*2.6)*sx,Y(.9+rand()*1.2),(.1+rand()*.25)*sx,(.15+rand()*.3)*sy);}
+    ctx.fillStyle='#cfcac0';ctx.fillRect(x0+.34*sx,Y(2.7),2.92*sx,.06*sy);ctx.fillRect(x0+.34*sx,Y(.55),2.92*sx,.06*sy);
+    if(bay===1){
+      // Recessed glass door.
+      ctx.fillStyle='#262b2d';ctx.fillRect(x0+1.3*sx,Y(2.65),1*sx,2.65*sy);
+      ctx.fillStyle='#cfcac0';ctx.fillRect(x0+1.3*sx,Y(2.65),.07*sx,2.65*sy);ctx.fillRect(x0+2.23*sx,Y(2.65),.07*sx,2.65*sy);
+      ctx.fillStyle='#b9b29f';ctx.fillRect(x0+2.05*sx,Y(1.3),.05*sx,.4*sy);
+    }else{ctx.fillStyle='#cfcac0';ctx.fillRect(x0+1.75*sx,Y(2.65),.06*sx,2.1*sy);}
+  }
+  return maskedTexture(paint,maskCanvas);
+}
+// Concrete slab tower (1960s-70s High Park Ave pattern): 2 bays (3.4 m) x 2 storeys (2.85 m).
+// Light concrete slab edges and balcony parapets (tinted), recessed glass behind.
+function towerTexture(size){
+  const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(4141);
+  const sx=size/6.8,sy=size/5.7;
+  const concrete=(x,y,w,h,shade='#e6e2d8')=>{ctx.fillStyle=shade;ctx.fillRect(x,y,w,h);mask.fillStyle='#fff';mask.fillRect(x,y,w,h);};
+  for(let storey=0;storey<2;storey++){
+    const top=size-(storey+1)*2.85*sy,Ym=m=>top+(2.85-m)*sy;
+    // Recessed wall (shadowed concrete) with sliding door and window.
+    ctx.fillStyle='#8f8c86';ctx.fillRect(0,top,size,2.85*sy);mask.fillStyle='#fff';mask.fillRect(0,top,size,2.85*sy);
+    for(let bay=0;bay<2;bay++){
+      const x0=bay*3.4*sx,lit=rand()<.15;
+      const glass=(x,w)=>{
+        const g=ctx.createLinearGradient(x,Ym(2.5),x+w,Ym(.3));
+        g.addColorStop(0,lit?'#a08a62':'#6f8089');g.addColorStop(.6,lit?'#6d5c40':'#2f3a40');g.addColorStop(1,'#4b585f');
+        ctx.fillStyle=g;ctx.fillRect(x,Ym(2.45),w,2.15*sy);mask.fillStyle='#000';mask.fillRect(x,Ym(2.45),w,2.15*sy);
+        if(rand()<.45){ctx.fillStyle='rgba(228,222,206,.8)';ctx.fillRect(x+w*(rand()*.5),Ym(2.4),w*(.25+rand()*.3),2.05*sy);}
+        ctx.fillStyle='#c9c6be';ctx.fillRect(x,Ym(2.45),3,2.15*sy);ctx.fillRect(x+w-3,Ym(2.45),3,2.15*sy);ctx.fillRect(x+w/2-1,Ym(2.45),3,2.15*sy);
+      };
+      glass(x0+.35*sx,1.5*sx);glass(x0+2.05*sx,1.0*sx);
+      // Balcony front: solid concrete parapet on one bay, glass-and-rail on the other.
+      if((bay+storey)%2===0)concrete(x0,Ym(1.05),3.4*sx,.8*sy,'#ebe7dd');
+      else{ctx.fillStyle='rgba(205,220,226,.6)';ctx.fillRect(x0,Ym(1.05),3.4*sx,.8*sy);ctx.fillStyle='#d9d7d0';ctx.fillRect(x0,Ym(1.08),3.4*sx,4);}
+    }
+    // Slab edge at the floor line and the party fins between balconies.
+    concrete(0,Ym(.3),size,.3*sy,'#f0ece3');
+    for(const x of [0,3.4*sx-.1*sx])concrete(x,top,.1*sx,2.85*sy,'#dedad0');
+    for(const x of [3.4*sx,size-.1*sx])concrete(x,top,.1*sx,2.85*sy,'#dedad0');
+  }
+  return maskedTexture(paint,maskCanvas);
+}
+
+const BRICKS=[[.78,.46,.37],[.70,.40,.33],[.62,.40,.34],[.80,.52,.40],[.55,.33,.28],[.86,.72,.55]];
+const CONCRETE=[[1,1,.97],[.95,.93,.88],[.9,.9,.9],[1,.97,.9]];
+const SIGNS=[0x2b3a46,0x23412f,0x5a2125,0x1f1f22,0x3b2c4a,0x1d3f4f];
+const AWNINGS=[0x2f5d46,0x7a2a2c,0x1f3550,0x3a3a3a,0x9a6a2a];
+const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new THREE.Color(0x3b3833),ROOF=new THREE.Color(0x4f504c);
+
+function signAtlas(shops,size){
+  const rows=Math.max(1,shops.length),h=Math.round(size/8);
+  const [element,ctx]=canvas(size,h*rows);
+  shops.forEach((shop,i)=>{
+    const y=i*h,name=shop.tags?.name??'';
+    ctx.fillStyle=shop.color;ctx.fillRect(0,y,size,h);
+    ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(0,y,size,h*.12);
+    ctx.font=`600 ${Math.round(h*.52)}px "Helvetica Neue", Arial, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#f4efe2';ctx.fillText(name.toUpperCase(),size/2,y+h*.54,size*.92);
+  });
+  return {texture:canvasTexture(element,{repeat:false}),rows};
+}
+
+// Builds every Toronto building of the scene into a few merged meshes.
+export function buildTorontoBuildings(world,features,quality='high'){
+  const size=quality==='low'?256:quality==='balanced'?512:1024;
+  const plans=features.map(f=>planBuilding(f,world)).filter(Boolean);
+  const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch();
+  const outlines=plans.map(p=>p.ring);
+  const allShops=[];
+  const box=new THREE.BoxGeometry(1,1,1);
+  // A wall quad from a to b between y0 and y1, UVs in tiles.
+  const wall=(batch,a,b,y0,y1,normal,color,tileW,tileH,v0=0)=>{
+    const length=Math.hypot(b[0]-a[0],b[1]-a[1]),bays=Math.max(1,Math.round(length/(tileW/2)));
+    const u1=bays/2,va=v0,vb=v0+(y1-y0)/tileH;
+    batch.quad([a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]],color,[normal[0],0,normal[1]],[[0,va],[u1,va],[u1,vb],[0,vb]]);
+  };
+  // Edges hidden against a neighbour (party walls) are drawn plain.
+  const shared=(a,b,self)=>outlines.some(r=>r!==self&&r.some((p,i)=>{
+    const q=r[(i+1)%r.length],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];return nearSegment(mid,p,q)<.8;
+  }));
+  const flatRoof=(ring,y,color)=>{
+    const triangles=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
+    for(const [i,j,k] of triangles)trim.tri([ring[i][0],y,ring[i][1]],[ring[j][0],y,ring[j][1]],[ring[k][0],y,ring[k][1]],color,[0,1,0]);
+  };
+  const ledge=(a,b,y,out,thick,color)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);if(length<.3)return;
+    const n=[dz/length,-dx/length];
+    trim.add(box,place((a[0]+b[0])/2+n[0]*out/2,y,(a[1]+b[1])/2+n[1]*out/2,-Math.atan2(dz,dx),[length+out*2,thick,out]),color);
+  };
+  // Extruded prism for a ring between y0 and y1 in the given style.
+  const prism=(plan,ring,y0,y1,style,rand,{parapet=true,cornice=false}={})=>{
+    const tint=style==='tower'?plan.concrete:plan.tint;
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i],b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(length<.05)continue;
+      const normal=[(b[1]-a[1])/length,-(b[0]-a[0])/length];
+      if(style==='tower'){
+        wall(tower,a,b,y0,y1,normal,tint,6.8,5.7,y0/5.7);
+        // Projecting balcony slabs on the long faces (silhouette from the street).
+        if(parapet&&length>=12&&y1-y0>14){
+          const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),w=length*.78,mid=[(a[0]+b[0])/2+normal[0]*.62,(a[1]+b[1])/2+normal[1]*.62];
+          for(let y=y0+2*STOREY.tower;y<y1-1;y+=STOREY.tower)trim.add(box,place(mid[0],y,mid[1],yaw,[w,.2,1.24]),tint.clone().multiplyScalar(.97));
+        }
+        if(parapet){
+          const c=tint.clone().multiplyScalar(.86);
+          trim.quad([a[0],y1,a[1]],[b[0],y1,b[1]],[b[0],y1+.9,b[1]],[a[0],y1+.9,a[1]],c,[normal[0],0,normal[1]]);
+          ledge(a,b,y1+.92,.12,.08,c);
+        }
+        continue;
+      }
+      const party=ring===plan.ring&&shared(a,b,plan.ring);
+      const shop=ring===plan.ring&&plan.shopEdges.has(i);
+      const top=y1+(parapet?.75:0);
+      if(party||length<2.2){wall(plain,a,b,y0,top,normal,tint,6,6.2);continue;}
+      if(shop){
+        wall(shopfront,a,b,y0,y0+plan.ground,normal,plan.signColor,7.2,4.2);
+        wall(brick,a,b,y0+plan.ground,top,normal,tint,6,plan.storey*2);
+        ledge(a,b,y0+plan.ground+.05,.22,.18,STONE);
+        if(plan.awning)awning(a,b,normal,y0,plan.awning);
+        allShops.push({shop:plan.shopEdges.get(i),a,b,normal,y0,plan});
+      }else wall(brick,a,b,y0,top,normal,tint,6,plan.storey*2);
+      if(cornice)ledge(a,b,y1-.15,.38,.42,plan.cornice);
+      if(parapet)ledge(a,b,top+.04,.08,.1,STONE);
+    }
+    flatRoof(ring,y1+.02,ROOF);
+  };
+  const awning=(a,b,normal,y0,color)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),d=[dx/length,dz/length];
+    const inset=Math.min(.6,length*.08),p=t=>[a[0]+d[0]*t,a[1]+d[1]*t];
+    const s=p(inset),e=p(length-inset),out=1.35,hi=y0+3.25,lo=y0+2.65;
+    const at=(q,o,y)=>[q[0]+normal[0]*o,y,q[1]+normal[1]*o];
+    const c=new THREE.Color(color);
+    trim.quad(at(s,.02,hi),at(e,.02,hi),at(e,out,lo),at(s,out,lo),c,[normal[0],1,normal[1]]);
+    trim.quad(at(s,out,lo),at(e,out,lo),at(e,out,lo-.28),at(s,out,lo-.28),c.clone().multiplyScalar(.82),[normal[0],0,normal[1]]);
+    for(const q of [s,e])trim.tri(at(q,.02,hi),at(q,out,lo),at(q,.02,lo),c.clone().multiplyScalar(.7));
+  };
+  // Stacked open porches on walk-up apartments (Bloor/High Park Ave pattern).
+  const porches=(plan,rand)=>{
+    const edge=plan.edges[plan.front[0]];
+    if(!edge||edge.length<9||plan.shopEdges.has(edge.index))return;
+    const d=[(edge.b[0]-edge.a[0])/edge.length,(edge.b[1]-edge.a[1])/edge.length],n=edge.normal,yaw=-Math.atan2(d[1],d[0]);
+    const spots=edge.length>=16?[.25,.75]:[.5];
+    for(const t of spots){
+      const c=[edge.a[0]+d[0]*edge.length*t,edge.a[1]+d[1]*edge.length*t],w=Math.min(3.4,edge.length*.28),deep=1.5;
+      const at=(o)=>[c[0]+n[0]*o,c[1]+n[1]*o];
+      for(let s=0;s<plan.levels;s++){
+        const y=s*plan.storey+(s?0:.0);
+        const [x,z]=at(deep/2);
+        trim.add(box,place(x,y+.12,z,yaw,[w,.24,deep]),TRIM);
+        if(s>0){
+          trim.add(box,place(...[at(deep-.04)[0],y+.62,at(deep-.04)[1]],yaw,[w,.06,.06]),TRIM);
+          for(let k=0;k<=6;k++){const [px,pz]=at(deep-.04);trim.add(box,place(px+d[0]*(k/6-.5)*w,y+.42,pz+d[1]*(k/6-.5)*w,yaw,[.04,.42,.04]),TRIM);}
+        }
+        for(const side of [-.5,.5]){const [px,pz]=at(deep-.1);trim.add(box,place(px+d[0]*side*(w-.2),y+plan.storey/2,pz+d[1]*side*(w-.2),yaw,[.2,plan.storey,.2]),side<0?TRIM:TRIM);}
+      }
+      const [rx,rz]=at(deep/2);trim.add(box,place(rx,plan.levels*plan.storey+.1,rz,yaw,[w+.2,.2,deep+.1]),STONE);
+      // Entrance with a stone surround at the middle porch.
+      if(t===spots[0]){
+        const [ex,ez]=at(.05);
+        trim.add(box,place(ex,1.25,ez,yaw,[1.5,2.5,.12]),STONE);
+        trim.add(box,place(at(.12)[0],1.1,at(.12)[1],yaw,[1.0,2.2,.04]),new THREE.Color(0x3a2a22));
+      }
+    }
+    void rand;
+  };
+  for(const plan of plans){
+    const rand=seeded((Number(plan.osmId)%2147483647)+31);
+    plan.tint=new THREE.Color(...BRICKS[Math.floor(rand()*BRICKS.length)]).multiplyScalar(.95+rand()*.1);
+    plan.signColor=new THREE.Color(SIGNS[Math.floor(rand()*SIGNS.length)]);
+    plan.concrete=new THREE.Color(...CONCRETE[Math.floor(rand()*CONCRETE.length)]);
+    plan.cornice=rand()<.5?DARK:STONE;
+    const shopKinds=[...plan.shopEdges.values()].filter(Boolean).map(s=>s.tags?.amenity??s.tags?.shop);
+    plan.awning=quality!=='low'&&(plan.type==='mainstreet'||shopKinds.length)&&(shopKinds.some(k=>['cafe','ice_cream','restaurant','convenience','bakery'].includes(k))||rand()<.5)
+      ?AWNINGS[Math.floor(rand()*AWNINGS.length)]:null;
+    if(plan.type==='canopy'){
+      flatRoof(plan.ring,3.6,DARK);flatRoof(plan.ring,3.3,DARK);
+      for(const [x,z] of plan.ring)trim.add(box,place(x,1.65,z,0,[.18,3.3,.18]),DARK);
+      continue;
+    }
+    if(plan.type==='house')continue; // houses keep the shared generator (gabled roofs)
+    if(plan.type==='tower'){
+      const own=levelsOf(plan.feature.tags);
+      const storey=STOREY.tower;
+      if(own||!plan.parts.some(p=>p.levels))prism(plan,plan.ring,0,(own??plan.levels)*storey,'tower',rand);
+      for(const part of plan.parts){
+        if(!part.levels)continue;
+        const ring=normalizeRing(part.points);if(!ring)continue;
+        const y0=part.minLevel*storey,y1=part.levels*storey;
+        if(part.part==='elevator'||(own&&part.minLevel>=own)){prism(plan,ring,y0,y1,'tower',rand,{parapet:false});continue;}
+        if(part.levels<=4)prism(plan,ring,y0,part.levels*STOREY.walkup,'brick',rand,{cornice:true});
+        else prism(plan,ring,y0,y1,'tower',rand);
+      }
+      continue;
+    }
+    prism(plan,plan.ring,0,plan.height,'brick',rand,{cornice:true});
+    if(plan.type==='walkup')porches(plan,rand);
+    // Rooftop details: a hatch box on larger roofs.
+    if(plan.ring.length&&plan.height>6){const [cx,cz]=centroid(plan.ring);trim.add(box,place(cx,plan.height+.5,cz,0,[1.6,1,1.6]),new THREE.Color(0x8a8780));}
+  }
+  // Shop signs: one atlas, one quad per named shop on its storefront.
+  const named=allShops.filter(s=>s.shop?.tags?.name).map(s=>({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()}));
+  const atlas=named.length?signAtlas(named,quality==='low'?512:1024):null;
+  named.forEach((s,i)=>{
+    const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz),d=[dx/length,dz/length];
+    const w=Math.min(length*.8,Math.max(3,s.tags.name.length*.42)),mid=[s.a[0]+dx/2,s.a[1]+dz/2];
+    const at=(t,y)=>[mid[0]+d[0]*t+s.normal[0]*.06,y,mid[1]+d[1]*t+s.normal[1]*.06];
+    const v0=1-(i+1)/atlas.rows,v1=1-i/atlas.rows;
+    signs.quad(at(-w/2,s.y0+3.36),at(w/2,s.y0+3.36),at(w/2,s.y0+4.08),at(-w/2,s.y0+4.08),0xffffff,[s.normal[0],0,s.normal[1]],[[0,v0],[1,v0],[1,v1],[0,v1]]);
+  });
+  box.dispose();
+  const root=new THREE.Group();root.name='toronto:buildings';
+  const textures=[],materials=[],geometries=[];
+  const mesh=(batch,material,name)=>{
+    if(batch.empty){material.dispose();return;}
+    const geometry=batch.geometry();geometries.push(geometry);materials.push(material);
+    const m=new THREE.Mesh(geometry,material);m.name=name;m.receiveShadow=true;root.add(m);
+  };
+  const tex=t=>{textures.push(t);return t;};
+  mesh(brick,tintedMaterial(tex(brickWindowsTexture(size))),'toronto:brick-facades');
+  mesh(plain,tintedMaterial(tex(brickPlainTexture(Math.min(512,size)))),'toronto:party-walls');
+  mesh(shopfront,tintedMaterial(tex(storefrontTexture(size)),{roughness:.6}),'toronto:storefronts');
+  mesh(tower,tintedMaterial(tex(towerTexture(size)),{roughness:.7}),'toronto:towers');
+  mesh(trim,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),'toronto:trim');
+  if(atlas)mesh(signs,new THREE.MeshStandardMaterial({map:tex(atlas.texture),roughness:.5,emissive:0xffffff,emissiveMap:atlas.texture,emissiveIntensity:.12}),'toronto:signs');
+  root.userData={system:'toronto-buildings',representation:'OSM footprints, levels and parts; facades, porches, awnings and colours are illustrative inferences from street-level reference'};
+  const counts={};for(const plan of plans)counts[plan.type]=(counts[plan.type]??0)+1;
+  return {root,plans,stats:{buildings:plans.length,types:counts,signs:named.length,
+    triangles:[brick,plain,shopfront,tower,trim,signs].reduce((n,b)=>n+b.triangles,0),drawCalls:root.children.length},
+  dispose(){root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}};
+}

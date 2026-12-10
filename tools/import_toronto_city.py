@@ -16,6 +16,7 @@ import gzip
 import hashlib
 import json
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -36,10 +37,38 @@ STREET_POINTS = {('railway', 'subway_entrance'): 'subway_entrance', ('railway', 
                  ('highway', 'bus_stop'): 'bus_stop', ('amenity', 'bicycle_rental'): 'bicycle_rental',
                  ('highway', 'street_lamp'): 'street_lamp'}
 # Planting and furniture mapped inside the scene.
-STRIP_POINTS = {('natural', 'tree'): 'tree', ('amenity', 'bench'): 'bench', ('amenity', 'waste_basket'): 'bin'}
+STRIP_POINTS = {('natural', 'tree'): 'tree', ('amenity', 'bench'): 'bench', ('amenity', 'waste_basket'): 'bin',
+                ('amenity', 'bicycle_parking'): 'bicycle_parking', ('amenity', 'post_box'): 'post_box'}
+# Ground-floor businesses (spec 0017): they decide which facades get a storefront and its sign.
+STOREFRONT_AMENITIES = {'cafe', 'restaurant', 'ice_cream', 'pharmacy', 'dentist', 'fast_food', 'bank', 'bar', 'pub'}
 POINT_TAGS = ('name', 'crossing', 'crossing:markings', 'button_operated', 'shelter', 'bench', 'entrance', 'wheelchair',
               'operator', 'network', 'route_ref', 'ref', 'capacity', 'brand', 'species', 'genus', 'leaf_type', 'diameter_crown',
-              'public_transport', 'subway', 'station', 'tactile_paving', 'traffic_signals:sound')
+              'public_transport', 'subway', 'station', 'tactile_paving', 'traffic_signals:sound', 'shop', 'amenity',
+              'lamp_type', 'support', 'bicycle_parking')
+
+
+def point_kind(tags):
+    kind = next((name for (k, v), name in {**STREET_POINTS, **STRIP_POINTS}.items() if tags.get(k) == v), None)
+    if kind is None and (tags.get('shop') or tags.get('amenity') in STOREFRONT_AMENITIES):
+        return 'storefront'
+    return kind
+
+
+def building_parts(raw, nodes, inside):
+    """building:part ways with their storey range (spec 0017), so towers keep their real massing."""
+    parts = []
+    for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
+        tags, ids = element.get('tags', {}), element.get('nodes', [])
+        if tags.get('building:part') in (None, 'no') or len(ids) < 4 or ids[0] != ids[-1] or any(n not in nodes for n in ids):
+            continue
+        if underground(tags) or not any(inside(nodes[n]) for n in ids):
+            continue
+        number = lambda key: float(tags[key]) if re.fullmatch(r'\d+(?:\.\d+)?', str(tags.get(key, ''))) else None
+        points = [project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in ids]
+        parts.append({'osmId': element['id'], 'part': tags['building:part'], 'levels': number('building:levels'),
+                      'minLevel': number('building:min_level') or 0, 'height': number('height'),
+                      'points': [[round(x, 2), round(z, 2)] for x, z in points]})
+    return parts
 
 
 def underground(tags):
@@ -83,12 +112,28 @@ def convert(raw, source_bytes):
                 continue
             features.append({'kind': kind, 'osmType': 'way', 'osmId': element['id'], 'part': part,
                              'name': tags.get('name', ''), 'tags': tags, 'points': rounded})
+    outlines = [f['points'] for f in features if f['kind'] == 'building']
+
+    def in_scene_building(node):
+        x, z = project(node['lat'], node['lon'], ORIGIN, rounded=False)
+        hit = False
+        for ring in outlines:
+            hit = False
+            for i in range(len(ring)):
+                (ax, az), (bx, bz) = ring[i], ring[i - 1]
+                if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+                    hit = not hit
+            if hit:
+                return True
+        return False
+
     points = []
     for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags')), key=lambda e: e['id']):
         tags = node['tags']
-        if not inside(node):
+        kind = point_kind(tags)
+        # A shop counts when it sits inside a building that reaches the scene (whole outlines are kept).
+        if not (inside(node) or (kind == 'storefront' and in_scene_building(node))):
             continue
-        kind = next((name for (k, v), name in {**STREET_POINTS, **STRIP_POINTS}.items() if tags.get(k) == v), None)
         if kind is None or underground(tags):
             continue
         x, z = project(node['lat'], node['lon'], ORIGIN, rounded=False)
@@ -100,7 +145,7 @@ def convert(raw, source_bytes):
         'extractedAt': raw['extractedAt'], 'sourceUrl': raw['sourceUrl'],
         'sourceSha256': hashlib.sha256(source_bytes).hexdigest(), 'source': '© OpenStreetMap contributors',
         'license': 'ODbL 1.0 - https://www.openstreetmap.org/copyright',
-        'features': features, 'points': points,
+        'features': features, 'points': points, 'buildingParts': building_parts(raw, nodes, inside),
         'areas': collect_areas(raw, nodes, ORIGIN, bounds),
         'barriers': collect_barriers(raw, nodes, ORIGIN, bounds),
         'coverage': {'waysByClass': {k: len({f['osmId'] for f in features if f['kind'] == k}) for k in ('path', 'building', 'green', 'water', 'rail')},

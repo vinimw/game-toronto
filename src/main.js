@@ -163,6 +163,15 @@ async function startGame(){
     await manager.load('toronto','start',{keepProgress:true});
     showToast(world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
     afterFirstScene();
+    // Dev-only deep link: ?city=x,z,yaw puts the character at that point of the Toronto scene (spec 0017).
+    if(import.meta.env.DEV&&flags.has('city')&&!flags.has('at')){
+      const [x,z,yaw=0]=flags.get('city').split(',').map(Number);
+      if([x,z,yaw].every(Number.isFinite)){
+        avatar.root.position.set(x,0,z);
+        avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
+        Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+      }
+    }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
     if(import.meta.env.DEV&&flags.has('at')){
       const [x,z,yaw=0]=flags.get('at').split(',').map(Number);

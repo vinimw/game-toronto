@@ -117,7 +117,8 @@ export function streetObstacles(plan){
 }
 
 const dummy=new THREE.Object3D();
-export function buildStreets(world,plan,quality='high'){
+// `furniture:false` draws only kerbs and crosswalks (the Toronto scene batches its own furniture, spec 0017).
+export function buildStreets(world,plan,quality='high',{furniture=true,kerbTop=.15}={}){
   const terrain=world.terrain??{at:()=>0},root=new THREE.Group();root.name='city-streets';
   const resources=[];
   const keep=item=>{resources.push(item);return item;};
@@ -137,8 +138,8 @@ export function buildStreets(world,plan,quality='high'){
       const a=run.points[i-1],b=run.points[i];
       const quad=(p,q,r,s)=>kerbPositions.push(...p,...q,...r,...q,...s,...r);
       const at=(p,off,lift)=>[p.x+p.nx*off,y(p.x,p.z)+lift,p.z+p.nz*off];
-      quad(at(a,0,.02),at(b,0,.02),at(a,0,.15),at(b,0,.15));
-      quad(at(a,0,.15),at(b,0,.15),at(a,.17,.15),at(b,.17,.15));
+      quad(at(a,0,.02),at(b,0,.02),at(a,0,kerbTop),at(b,0,kerbTop));
+      quad(at(a,0,kerbTop),at(b,0,kerbTop),at(a,.17,kerbTop),at(b,.17,kerbTop));
     }
   }
   if(kerbPositions.length){
@@ -171,6 +172,11 @@ export function buildStreets(world,plan,quality='high'){
       dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
     });
     mesh.name='city-crosswalks';mesh.receiveShadow=true;root.add(mesh);
+  }
+  if(!furniture){
+    root.traverse(object=>{if(object.isMesh)object.receiveShadow=true;});
+    return {root,dispose(){root.removeFromParent();for(const item of resources)item.dispose();},
+      stats:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:0,lamps:0,docks:0}};
   }
   const segments=quality==='low'?6:10;
   const pole=keep(new THREE.CylinderGeometry(.09,.11,1,segments).translate(0,.5,0));

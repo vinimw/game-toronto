@@ -27,6 +27,19 @@ class TorontoCityImporterTests(unittest.TestCase):
         self.assertTrue(corridor.underground({'indoor': 'yes'}))
         self.assertFalse(corridor.underground({'layer': '1'}))
 
+    def test_shops_and_building_parts_come_from_tags(self):
+        # Spec 0017: storefronts only where a shop or food amenity is mapped; parts keep their storey range.
+        self.assertEqual(corridor.point_kind({'shop': 'convenience'}), 'storefront')
+        self.assertEqual(corridor.point_kind({'amenity': 'cafe'}), 'storefront')
+        self.assertIsNone(corridor.point_kind({'amenity': 'vending_machine'}))
+        self.assertEqual(corridor.point_kind({'amenity': 'bicycle_parking'}), 'bicycle_parking')
+        snapshot = json.loads((FILE.parents[1] / 'public/data/toronto-city.osm.json').read_text())
+        parts = {p['osmId']: p for p in snapshot['buildingParts']}
+        self.assertEqual((parts[1037897871]['levels'], parts[1037897871]['minLevel']), (25, 0))
+        self.assertEqual((parts[663018135]['levels'], parts[663018135]['minLevel']), (31, 30))
+        names = {p['tags'].get('name') for p in snapshot['points'] if p['type'] == 'storefront'}
+        self.assertIn('Lafayette Cafe', names)
+
 
 if __name__ == '__main__':
     unittest.main()
