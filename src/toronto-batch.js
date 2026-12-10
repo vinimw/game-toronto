@@ -104,3 +104,12 @@ export function tintedMaterial(map,options={}){
   material.customProgramCacheKey=()=>'toronto-tinted';
   return material;
 }
+
+// Reference-counted canvas textures shared between batches (spec 0018).
+const sharedTextures=new Map();
+export function acquireTexture(name,size,make){
+  const key=name+':'+size;let entry=sharedTextures.get(key);
+  if(!entry){entry={texture:make(size),count:0};sharedTextures.set(key,entry);}
+  entry.count++;let released=false;
+  return {texture:entry.texture,release(){if(released)return;released=true;if(--entry.count===0){entry.texture.dispose();sharedTextures.delete(key);}}};
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
-import {Batch,place,tintedMaterial} from './toronto-batch.js';
+import {Batch,place,tintedMaterial,acquireTexture} from './toronto-batch.js';
 import {normalizeRing,centroid} from './building-shape.js';
 import {buildTorontoBuildings,brickWindowsTexture} from './toronto-buildings.js';
 import {buildStreetSurfaces} from './toronto-street-art.js';
@@ -48,7 +48,7 @@ export function contextPlan(world,quality='high',data=world.city?.context){
   const buildings=context.buildings.filter(b=>near(centroid(b.points)));
   const trees=context.trees.filter(t=>t.inScene||near([t.x,t.z]));
   // Trees inside the playable box are solid; the ones on the walk to the station stay out.
-  return {context,centre,reach,ring,
+  return {context,centre,reach,ring,bbox:data.bbox??data.bounds??world.bbox,
     houses:buildings.filter(b=>HOUSES.has(b.building)&&(b.levels??2)<=3),
     small:buildings.filter(b=>SMALL.has(b.building)),
     others:buildings.filter(b=>!HOUSES.has(b.building)&&!SMALL.has(b.building)||HOUSES.has(b.building)&&(b.levels??2)>3),
@@ -100,7 +100,7 @@ export function contextWoodTrees(plan,world,quality='high'){
 
 const WALLS=[[.78,.46,.37],[.70,.40,.33],[.62,.40,.34],[.86,.72,.55],[.92,.88,.80],[.80,.80,.76],[.66,.36,.30],[.74,.62,.50]];
 const ROOFS=[0x4a4744,0x5a4a3e,0x3b3d40,0x6b5a4a,0x55565a,0x7a4a3a];
-function buildHouses(plan,quality){
+export function buildHouses(plan,quality){
   const walls=new Batch(),solid=new Batch(),roofs=new Batch();
   for(const house of [...plan.houses,...plan.small]){
     const ring=normalizeRing(house.points);if(!ring||ring.length<3)continue;
@@ -138,23 +138,12 @@ function buildHouses(plan,quality){
   return {walls,solid,roofs};
 }
 
-export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={}){
-  const plan=contextPlan(world,quality);
-  if(!plan)return null;
-  const root=new THREE.Group();root.name='toronto:context';
-  const disposers=[];
-  // Streets and sidewalks with the scene's own surfaces and lane paint.
-  const roadFeatures=[...plan.roads.map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points})),
-    ...plan.walks.map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points}))];
-  const surfaces=buildStreetSurfaces({features:roadFeatures,bbox:plan.context.bbox},quality);
-  surfaces.root.position.y=-.012;root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
-  // Other buildings: the scene's builder with the context streets as frontage.
-  const others=plan.others.map(b=>({kind:'building',osmId:b.osmId,tags:{building:b.building,...(b.levels?{'building:levels':String(b.levels)}:{}),...(b.name?{name:b.name}:{})},points:b.points}));
-  const buildings=buildTorontoBuildings({features:roadFeatures,city:{points:[],buildingParts:[]}},others,quality==='high'?'balanced':quality);
-  root.add(buildings.root);disposers.push(()=>buildings.dispose());
-  // Houses.
-  const {walls,solid,roofs}=buildHouses(plan,quality);
-  const texture=brickWindowsTexture(quality==='low'?256:512);
+// Houses as three merged meshes (walls with the brick-and-windows texture, plain parts, roofs).
+// Spec 0018: also used for the playable box's own houses, one batch per sector.
+export function houseBatch(houses,quality='high'){
+  const {walls,solid,roofs}=buildHouses({houses:houses.filter(h=>!SMALL.has(h.building)),small:houses.filter(h=>SMALL.has(h.building))},quality);
+  const root=new THREE.Group();root.name='toronto:houses';
+  const lease=acquireTexture('brick-windows',quality==='low'?256:512,brickWindowsTexture),texture=lease.texture,disposers=[()=>lease.release()];
   const meshes=[[walls,tintedMaterial(texture)],[solid,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9})],[roofs,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95})]];
   for(const [batch,material] of meshes){
     if(batch.empty){material.dispose();continue;}
@@ -162,7 +151,28 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={})
     mesh.receiveShadow=true;mesh.castShadow=quality==='high';mesh.name='toronto:context-houses';root.add(mesh);
     disposers.push(()=>{geometry.dispose();material.dispose();});
   }
-  disposers.push(()=>texture.dispose());
+  return {root,triangles:walls.triangles+solid.triangles+roofs.triangles,
+    dispose(){root.removeFromParent();for(const d of disposers)d();}};
+}
+
+export function buildTorontoContext(world,quality='high',{sceneTreesKept=[],data}={}){
+  const plan=contextPlan(world,quality,data);
+  if(!plan)return null;
+  const root=new THREE.Group();root.name='toronto:context';
+  const disposers=[],timing={};let mark=performance.now();
+  const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
+  // Streets and sidewalks with the scene's own surfaces and lane paint.
+  const roadFeatures=[...plan.roads.map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points})),
+    ...plan.walks.map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points}))];
+  const surfaces=buildStreetSurfaces({features:roadFeatures,bbox:plan.bbox},quality);
+  surfaces.root.position.y=-.012;root.add(surfaces.root);disposers.push(()=>surfaces.dispose());lap('surfaces');
+  // Other buildings: the scene's builder with the context streets as frontage.
+  const others=plan.others.map(b=>({kind:'building',osmId:b.osmId,tags:{building:b.building,...(b.levels?{'building:levels':String(b.levels)}:{}),...(b.name?{name:b.name}:{})},points:b.points}));
+  const buildings=buildTorontoBuildings({features:roadFeatures,city:{points:[],buildingParts:[]}},others,quality==='high'?'balanced':quality);
+  root.add(buildings.root);disposers.push(()=>buildings.dispose());lap('buildings');
+  // Houses.
+  const houses=houseBatch([...plan.houses,...plan.small],quality);
+  root.add(houses.root);disposers.push(()=>houses.dispose());lap('houses');
   // Trees: City street trees and OSM trees around, thinned (iterations 4–5: High keeps 5 m in the
   // first 150 m ring and 10 m beyond, Balanced and Low 6 m and 12 m), the scene's own solid ones,
   // and the woods. All are drawn with the Handpainted Tree Pack (iteration 5) once it loads, except
@@ -172,7 +182,7 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={})
   const quadrant=t=>t.inScene?'scene':Math.abs(t.x-cx)>Math.abs(t.z-cz)?(t.x>cx?'e':'w'):(t.z>cz?'s':'n');
   // Iteration 6: fewer trees for performance (was 5/10 and 6/12).
   const [nearSpacing,farSpacing]=quality==='high'?[7,14]:[8,16];
-  const woodTrees=contextWoodTrees(plan,world,quality);
+  const woodTrees=contextWoodTrees(plan,world,quality);lap('woods');
   const around=plan.trees.filter(t=>!t.inScene);
   const near=thinTrees(around.filter(t=>ring(t)<=150),nearSpacing,sceneTreesKept);
   const far=thinTrees(around.filter(t=>ring(t)>150),farSpacing,near.kept);
@@ -183,7 +193,7 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={})
   const parkModel=t=>quality!=='low'&&['maple','oak'].includes(treeKind(t))&&(t.inScene||ring(t)<=reach);
   const glbTrees=all.filter(parkModel);
   const species=buildSpeciesTrees(all.filter(t=>!parkModel(t)),{far:t=>!t.inScene&&(ring(t)>reach||t.source==='wood'&&ring(t)>Math.min(60,reach)),quality,chunk:quadrant});
-  root.add(species.root);disposers.push(()=>species.dispose());
+  root.add(species.root);disposers.push(()=>species.dispose());lap('trees');
   let parkForest=null;
   disposers.push(()=>parkForest?.dispose());
   const attachParkModels=models=>{
@@ -199,10 +209,10 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[]}={})
     root.add(parkForest.root);
   };
   root.userData={system:'toronto-context',representation:'OSM surroundings and City of Toronto street trees; house roofs and colours are illustrative'};
-  return {root,plan,attachParkModels,attachTreePack:pack=>species.attach(pack),glbVariants:[...new Set(glbTrees.map(t=>treeKind(t)==='maple'?[0,1]:[2,3]).flat())],
-    get stats(){return {houses:plan.houses.length,small:plan.small.length,buildings:plan.others.length,roads:plan.roads.length,walks:plan.walks.length,
+  return {root,plan,timing,attachParkModels,attachTreePack:pack=>species.attach(pack),glbVariants:[...new Set(glbTrees.map(t=>treeKind(t)==='maple'?[0,1]:[2,3]).flat())],
+    get stats(){return {houses:plan.houses.length,small:plan.small.length,others:plan.others.length,roads:plan.roads.length,walks:plan.walks.length,
       trees:all.length,parkModelTrees:glbTrees.length,parkModelsDrawn:parkForest?.trees??0,speciesTrees:species.count,thinnedAway:near.dropped.length+far.dropped.length,woodTrees:woodTrees.length,
       packTrees:species.count,packAttached:species.attached,speciesTriangles:species.triangles,parkTriangles:parkForest?.triangles??0,
-      triangles:walls.triangles+solid.triangles+roofs.triangles+buildings.stats.triangles,drawCalls:root.children.length+buildings.root.children.length+surfaces.root.children.length-2};},
+      triangles:houses.triangles+buildings.stats.triangles,drawCalls:root.children.length+buildings.root.children.length+surfaces.root.children.length-2};},
     dispose(){root.removeFromParent();for(const d of disposers)d();}};
 }

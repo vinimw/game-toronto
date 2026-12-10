@@ -217,6 +217,8 @@ export function buildWorld(scene,world,portals=[],evidence){
       cameraObstacles.push({...blocker,height:toronto.totalHeight+floor});
       return;
     }
+    // Spec 0018: Toronto houses are batched by sector (toronto-scene.js); only their blocker stays here.
+    if(toronto){record.torontoType='house';cameraObstacles.push({...blocker,height:contextHeight(feature)+floor});return;}
     if(world.mode==='demo'&&feature.visual==='park-cafe'){
       const cafe=buildDemoCafe(feature);
       scene.add(cafe.group);furniture.push(...cafe.obstacles);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
-import {Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
+import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
 
 // Buildings of the real Toronto scene (docs/specs/0017). OSM gives the footprint,
 // building:levels, building:part (tower massing) and the shops inside; the
@@ -415,15 +415,17 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const m=new THREE.Mesh(geometry,material);m.name=name;m.receiveShadow=true;root.add(m);
   };
   const tex=t=>{textures.push(t);return t;};
-  mesh(brick,tintedMaterial(tex(brickWindowsTexture(size))),'toronto:brick-facades');
-  mesh(plain,tintedMaterial(tex(brickPlainTexture(Math.min(512,size)))),'toronto:party-walls');
-  mesh(shopfront,tintedMaterial(tex(storefrontTexture(size)),{roughness:.6}),'toronto:storefronts');
-  mesh(tower,tintedMaterial(tex(towerTexture(size)),{roughness:.7}),'toronto:towers');
+  // Spec 0018: facade textures are shared by every sector's batch (painted once per size).
+  const leases=[],sharedTex=(name,size,make)=>{const lease=acquireTexture(name,size,make);leases.push(lease);return lease.texture;};
+  if(!brick.empty)mesh(brick,tintedMaterial(sharedTex('brick-windows',size,brickWindowsTexture)),'toronto:brick-facades');
+  if(!plain.empty)mesh(plain,tintedMaterial(sharedTex('brick-plain',Math.min(512,size),brickPlainTexture)),'toronto:party-walls');
+  if(!shopfront.empty)mesh(shopfront,tintedMaterial(sharedTex('storefront',size,storefrontTexture),{roughness:.6}),'toronto:storefronts');
+  if(!tower.empty)mesh(tower,tintedMaterial(sharedTex('tower',size,towerTexture),{roughness:.7}),'toronto:towers');
   mesh(trim,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),'toronto:trim');
   if(atlas)mesh(signs,new THREE.MeshStandardMaterial({map:tex(atlas.texture),roughness:.5,emissive:0xffffff,emissiveMap:atlas.texture,emissiveIntensity:.12}),'toronto:signs');
   root.userData={system:'toronto-buildings',representation:'OSM footprints, levels and parts; facades, porches, awnings and colours are illustrative inferences from street-level reference'};
   const counts={};for(const plan of plans)counts[plan.type]=(counts[plan.type]??0)+1;
   return {root,plans,stats:{buildings:plans.length,types:counts,signs:named.length,
     triangles:[brick,plain,shopfront,tower,trim,signs].reduce((n,b)=>n+b.triangles,0),drawCalls:root.children.length},
-  dispose(){root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}};
+  dispose(){root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();for(const l of leases)l.release();}};
 }

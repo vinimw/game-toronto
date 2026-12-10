@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {nearSegment,seeded} from './geo.js';
 import {realPathAppearance} from './visual-settings.js';
-import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
+import {Batch,place,canvas,canvasTexture,acquireTexture} from './toronto-batch.js';
 
 // Street surfaces, paint and furniture of the real Toronto scene (docs/specs/0017).
 // Placement is data-driven: asphalt on the mapped road centrelines at the widths
@@ -375,18 +375,20 @@ export function buildStreetSurfaces(world,quality='high'){
     symbols.quad(corner(-.55,-1),corner(.55,-1),corner(.55,1),corner(-.55,1),white,[0,1,0],[[0,v0],[1,v0],[1,v1],[0,v1]]);
   }
   const root=new THREE.Group();root.name='toronto:street-surfaces';
-  const owned=[];
+  const owned=[],leases=[];
+  // Spec 0018: the painted textures are shared by every sector's surfaces.
+  const shared=(name,size,make)=>{const lease=acquireTexture(name,size,make);leases.push(lease);return lease.texture;};
   const add=(batch,material,name)=>{
-    owned.push(material);if(material.map)owned.push(material.map);
+    owned.push(material);
     if(batch.empty)return;
     const geometry=batch.geometry();owned.push(geometry);
     const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);
   };
   const offset={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1};
-  add(asphalt,new THREE.MeshStandardMaterial({map:asphaltTexture(size),vertexColors:true,roughness:.93,...offset}),'toronto:asphalt');
-  add(walks,new THREE.MeshStandardMaterial({map:concreteTexture(Math.min(512,size)),vertexColors:true,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'toronto:sidewalks');
+  add(asphalt,new THREE.MeshStandardMaterial({map:shared('asphalt',size,asphaltTexture),vertexColors:true,roughness:.93,...offset}),'toronto:asphalt');
+  add(walks,new THREE.MeshStandardMaterial({map:shared('concrete',Math.min(512,size),concreteTexture),vertexColors:true,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'toronto:sidewalks');
   add(paint,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),'toronto:road-paint');
-  add(symbols,new THREE.MeshStandardMaterial({map:symbolTexture(),alphaTest:.5,vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),'toronto:road-symbols');
+  add(symbols,new THREE.MeshStandardMaterial({map:shared('road-symbols',0,()=>symbolTexture()),alphaTest:.5,vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),'toronto:road-symbols');
   // Kerb-and-flex-post separators of the Bloor bike tracks (cycleway:separation=kerb;flex_post).
   let separators=null,posts=null;
   if(plan.separators.length){
@@ -406,7 +408,7 @@ export function buildStreetSurfaces(world,quality='high'){
   }
   return {root,plan,stats:{asphaltTriangles:asphalt.triangles,walkTriangles:walks.triangles,lines:plan.lines.length,symbols:plan.symbols.length,
     separators:plan.separators.length,posts:plan.posts.length,greenPatches:plan.green.length,stopBars:plan.bars.length,tactilePads:plan.pads.length},
-  dispose(){root.removeFromParent();for(const item of owned)item.dispose();}};
+  dispose(){root.removeFromParent();for(const item of owned)item.dispose();for(const lease of leases)lease.release();}};
 }
 
 // ---------- Furniture at mapped nodes ----------
