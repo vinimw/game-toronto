@@ -4,6 +4,8 @@ import {placeStation,stationMassing,stationModelKey} from './high-park-station.j
 import {entranceGate,entranceTrees} from './north-entrance-art.js';
 import {EDGE_VARIANTS,buildEdgeForest,parkEdgeObstacles,parkEdgeTrees,selectEdgeTrees} from './toronto-park-edge.js';
 import {buildParkSign} from './toronto-park-sign.js';
+import {buildGateAura} from './gate-aura.js';
+import {GATE_AURA,insideAura} from './regions.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
 // street finish, the High Park main gate and the High Park Station exterior. The
@@ -26,6 +28,9 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const edgeTrees=parkEdgeTrees(world.city?.parkEdge,world.features);
   obstacles.push(...parkEdgeObstacles(edgeTrees,world.bbox));
   const sign=buildParkSign();scene.add(sign.root);obstacles.push(...sign.obstacles);
+  // The bluish aura in the gate's arch: touching it offers the way into High Park (regions.js).
+  const aura=buildGateAura(GATE_AURA);scene.add(aura.root);
+  let lastTick=performance.now();
   let forest=null;
   // Other mapped trees (natural=tree) keep a plain trunk and crown; the entrance trees are drawn with the park models.
   const entranceIds=new Set(entranceTrees.map(tree=>tree[0]).filter(Boolean));
@@ -68,7 +73,10 @@ export function torontoCityArt(scene,world,physicalObstacles){
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length}});
   return {
-    update(){},
+    update(position){
+      const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
+      if(position)aura.setTouching(insideAura(position));aura.tick(dt);
+    },
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
       report?.({done:0,total:1});
@@ -90,7 +98,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
       disposed=true;
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();
+      gate?.removeFromParent();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
       trees.removeFromParent();for(const mesh of [trunk,crown]){mesh.geometry.dispose();mesh.material.dispose();}
       for(const lease of leases)lease.release();
     },

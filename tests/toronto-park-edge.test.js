@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import * as THREE from 'three';
 import {createWalkTest} from '../src/movement.js';
+import {SceneManager} from '../src/scene-manager.js';
+import {regionManifest,GATE_AURA} from '../src/regions.js';
 import {nearSegment} from '../src/geo.js';
 import {pathWidth} from '../src/visual-settings.js';
 import {createForestPlacements} from '../src/park-forest.js';
@@ -93,4 +96,30 @@ test('the gate → station route stays walkable with the edge trees and the sign
   assert.deepEqual(blocked,[]);
   // The wall itself blocks.
   assert.equal(clear([parkSign.x,parkSign.z]),false);
+});
+
+test('the gate aura: touching the bluish veil in the arch offers the way into High Park',async()=>{
+  const {world}=await load();
+  const manager=new SceneManager({manifest:regionManifest,avatar:{root:new THREE.Object3D()},buildScene:()=>({}),loadRegion:async()=>world});
+  const prepared=manager.prepare('toronto','start',world);
+  const portal=prepared.portals.find(p=>p.id==='toronto:high-park-gate');
+  assert.ok(portal.aura,'the real city enters through the aura');
+  assert.deepEqual(portal.position.map(v=>+v.toFixed(2)),GATE_AURA.center);
+  manager.active={portals:prepared.portals};
+  const near=point=>manager.nearbyPortal(point)?.id??null;
+  // Touching: on the veil and up to halfAcross either side, across the arch's width.
+  assert.equal(near(GATE_AURA.center),'toronto:high-park-gate');
+  const [cx,cz]=GATE_AURA.center,c=Math.cos(GATE_AURA.yaw),s=Math.sin(GATE_AURA.yaw);
+  const local=(along,across)=>[cx+along*c+across*s,cz-along*s+across*c];
+  assert.equal(near(local(4.5,1.2)),'toronto:high-park-gate');
+  assert.equal(near(local(0,2.2)),null,'a step in front of the veil is not touching it');
+  assert.equal(near(local(5.8,0)),null,'the pillar side is outside the arch');
+  // The start and the arrival back from the park are outside the aura, so no prompt on arrival.
+  assert.equal(near(prepared.spawn),null);
+  const back=manager.prepare('toronto','high-park-gate',world);
+  assert.equal(near(back.spawn),null);
+  // The aura fills the arch between the two tall pillars, without touching them.
+  const piers=entranceGateBlocks({...world,terrain:{at:()=>0}}).map(p=>p.points.reduce(([a,b],q)=>[a+q[0]/4,b+q[1]/4],[0,0]));
+  assert.ok(Math.abs(Math.hypot(piers[1][0]-cx,piers[1][1]-cz)-Math.hypot(piers[2][0]-cx,piers[2][1]-cz))<.3,'centred in the arch');
+  for(const pillar of [piers[1],piers[2]])assert.ok(Math.hypot(pillar[0]-cx,pillar[1]-cz)>GATE_AURA.halfAlong+.4);
 });

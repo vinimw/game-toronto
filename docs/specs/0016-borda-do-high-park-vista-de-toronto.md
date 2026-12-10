@@ -4,7 +4,7 @@
 - **Data:** 2026-12-09
 - **Área:** render, mapa-dados, assets, performance
 - **Depende de:** 0015 (cena Toronto real, chão plano, portal no portão), 0013 (árvores OSM do parque), 0006 (árvores e portão da entrada norte), 0001 (origem única, colisões sem colisor invisível)
-- **Afeta:** `src/toronto-scene.js` (arte da cena Toronto), novo `src/toronto-park-edge.js`, novo `tools/build_toronto_park_edge.mjs` → `public/data/toronto-park-edge.json`, `src/map-loader.js` (carga do arquivo), `tools/check-pages-dist.mjs`, `docs/HIGH_PARK_STATION.md`. O High Park (cena do parque) não muda.
+- **Afeta:** `src/regions.js` e `src/scene-manager.js` (portal da cena Toronto por aura, iteração 3), novo `src/gate-aura.js`, `src/toronto-scene.js` (arte da cena Toronto), novo `src/toronto-park-edge.js`, novo `tools/build_toronto_park_edge.mjs` → `public/data/toronto-park-edge.json`, `src/map-loader.js` (carga do arquivo), `tools/check-pages-dist.mjs`, `docs/HIGH_PARK_STATION.md`. O High Park (cena do parque) não muda.
 - **Specs lidas antes de começar:** 0001, 0006, 0013, 0015
 
 ## Contexto
@@ -99,6 +99,20 @@ O usuário apontou a vista da travessia da Bloor diante do portão: as plantas d
   - Draw calls máximas: 194, 157, 123 e 93.
   - Triângulos: 0,90, 0,90, 0,88 e 0,35 M; o canteiro irmão soma cerca de 0,02 M.
 - `npm test`: 252 testes JS e os de Python passam.
+
+### Iteração 3: aura azulada no portão
+O usuário pediu, na mesma PR, uma aura azulada e transparente no portão de entrada do High Park: encostar nela mostra a opção de entrar no parque.
+
+- `src/gate-aura.js`: véu azulado e transparente no arco principal, entre os dois pilares altos, com 9,8 m de largura e 3,6 m de altura. Tem luz que sobe e ondula (shader), um segundo véu logo atrás para dar profundidade e um halo no chão. Fica mais forte enquanto a personagem encosta. Não colide: a personagem entra nela. São 3 chamadas de desenho.
+- `GATE_AURA` (em `regions.js`) define a zona de toque: a largura do arco e até 1,4 m de cada lado do véu, na mesma convenção de caixa dos obstáculos. Na cidade real (OSM), o portal `toronto:high-park-gate` fica no centro do arco e só responde a essa zona (`SceneManager.nearbyPortal`). Ao encostar, aparece "Entrar no High Park"; o botão e a tecla E continuam iguais.
+- **Substitui** o portal antigo da cena Toronto real: um círculo invisível de 5,3 m na passagem de pedestres (0015). A praça demonstrativa (fallback e testes de cena) mantém o portal por raio. A volta do parque continua chegando na passagem de pedestres, fora da aura, sem abrir a opção sozinha. O portal "Voltar a Toronto", dentro do parque, não mudou.
+- Teste novo, `the gate aura…`: centro no arco, toque dentro, sem toque um passo à frente ou ao lado do pilar, e início e chegada de volta fora da aura.
+- A caminhada de revisão volta pela calçada da Bloor e entra na aura antes de tocar no botão. Captura nova: `12c-aura-entrar-no-high-park`.
+- Medido com a aura:
+  - desktop High, desktop Balanced e celular Balanced passaram, a 59–60 FPS, com 194, 157 e 122 draw calls e 0,90, 0,90 e 0,88 M triângulos;
+  - no celular Low, uma execução não confirmou a entrada no parque depois do toque. Ele passou em 3 execuções isoladas (60 FPS, 93 calls, 0,35 M), e o usuário testou a entrada manualmente;
+  - a ferramenta agora espera o botão por até 8 s e registra o motivo quando a entrada falha (`enteredParkError`).
+- `npm test`: 253 testes JS e os de Python passam.
 
 ## Notas posteriores
 *(append-only)*

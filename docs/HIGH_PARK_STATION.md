@@ -107,7 +107,7 @@ A calçada OSM 1507795250 passa a 0,3 m do centro do segundo pilar de alvenaria 
 - A 60 m da porta, surge o rótulo flutuante “Estação High Park”.
 - A chegada vale num raio de 3,2 m do destino, que fica 2,2 m a leste da porta, sobre a plataforma. Ela grava `progress.arrivals['high-park-station'] = {firstArrivedAt}`, mostra um aviso e marca o objetivo como concluído. O álbum e as memórias não mudam.
 - A porta é um limite sólido: não há interior, catracas, elevadores, plataformas subterrâneas nem trens.
-- O portal “Entrar no High Park” fica no portão principal. Na volta do parque, a personagem aparece no portão, virada para a cidade.
+- No arco principal do portão há uma **aura azulada e transparente** (spec 0016). Ao encostar nela, aparece “Entrar no High Park”; ela fica mais forte enquanto a personagem a toca. Na volta do parque, a personagem aparece na passagem de pedestres ao lado, fora da aura, virada para a cidade.
 - Nas bordas da cena aparece um aviso de limite, no máximo a cada 9 s.
 
 ## Mapa

@@ -24,6 +24,7 @@ export const stationShots=[
   ['11-mapa',[-37.9,-152.89],[-46.86,-186.08],null,{map:true}],
   ['12-letreiro-ao-lado-do-portao',[-36,-124],[-33,-112]],
   ['12b-portao-da-travessia',[-27,-134],[-22,-112]],
+  ['12c-aura-entrar-no-high-park',[-17.0,-119.6],[-16.8,-118.87]],
   ['13-parque-visto-da-bloor',[-38,-140],[-30,-60]],
 ];
 

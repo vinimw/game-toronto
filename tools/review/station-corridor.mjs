@@ -1,5 +1,5 @@
 // Toronto scene: main gate of High Park on Bloor St W → High Park Station → back
-// to the gate and through its portal into High Park, walked with the real
+// to the gate and through its aura into High Park, walked with the real
 // PlayerController and third-person camera (docs/specs/0015, "cena Toronto"). Records distance, duration, coordinates,
 // streaming, collisions, frame timing and renderer cost per quality profile.
 //   node tools/review/station-corridor.mjs http://localhost:5179 artifacts/reviews/station-corridor [profiles]
@@ -116,7 +116,9 @@ export async function evaluateStationCorridor(browser,target,bundle,names=Object
       // The scene starts on the Bloor sidewalk at the gate, on the route's Bloor corner.
       const start=route.findIndex(([x,z])=>Math.hypot(x+29.2,z+120.96)<.5);
       const outbound=[...route.slice(start+1,-1),city.station.destination];
-      const inbound=[...route.slice(0,-1).reverse()];
+      // Back to the Bloor corner, then along the sidewalk into the bluish aura in the gate's arch
+      // (docs/specs/0016): touching it offers "Entrar no High Park".
+      const inbound=[...route.slice(start,-1).reverse(),[-17.42,-121.39],[-16.8,-118.87]];
       if(name==='desktop-high')recording=await startViewportVideo(page,profile.viewport,12,{touchControls:false});
       const out=await walk(page,outbound,name+' · ida',controls);
       const arrival=await page.evaluate(()=>window.inspectStationCorridor());
@@ -124,15 +126,21 @@ export async function evaluateStationCorridor(browser,target,bundle,names=Object
       if(name==='desktop-high')await page.screenshot({path:join(bundle,'chegada-'+name+'.png')});
       const back=await walk(page,inbound,name+' · volta',controls);
       const end=await page.evaluate(()=>({corridor:window.inspectStationCorridor(),streaming:window.inspectWorldStreaming()}));
-      // Through the gate's portal into High Park (scene change), as a player would.
+      // Through the gate's aura into High Park (scene change), as a player would.
       const portal=page.locator('#action-btn');
-      let enteredPark=false;
+      let enteredPark=false,enteredParkError=null;
       try{
-        await portal.waitFor({timeout:4000});
+        await portal.waitFor({timeout:8000});
         if(profile.mobile)await portal.tap();else await portal.click();
         await page.waitForFunction(()=>document.querySelector('#app').dataset.region==='high-park'&&document.querySelector('#app').getAttribute('aria-busy')==='false',null,{timeout:180000});
         enteredPark=true;
-      }catch{}
+      }catch(error){
+        // Record why the park was not entered (button never shown, or the park load timed out).
+        enteredParkError=String(error.message).split('\n')[0]+' · '+JSON.stringify(await page.evaluate(()=>({
+          region:document.querySelector('#app').dataset.region,busy:document.querySelector('#app').getAttribute('aria-busy'),
+          button:!document.querySelector('#action-wrap').classList.contains('hidden'),label:document.querySelector('#action-label')?.textContent}))
+          .catch(()=>null));
+      }
       if(recording)await page.waitForTimeout(1500);
       const video=recording?{file:'toronto-station-park-'+name+'.webm',validation:await recording.stop(join(bundle,'toronto-station-park-'+name+'.webm'))}:null;
       recording=null;
@@ -146,7 +154,7 @@ export async function evaluateStationCorridor(browser,target,bundle,names=Object
         maxHeapMB:Math.max(...samples.map(s=>s.heapMB??0)),
         elevationRangeM:[Math.min(...samples.map(s=>s.y)),Math.max(...samples.map(s=>s.y))],timeline:samples}));
       results.push({profile:name,...profile,sceneReadyMs,status:out.status==='passed'&&back.status==='passed'&&arrival.arrived&&enteredPark&&!errors.length?'passed':'failed',
-        arrived:arrival.arrived,arrivalPosition:arrival.position,destination:city.station.destination,backAtGate:end.corridor.position,enteredPark,
+        arrived:arrival.arrived,arrivalPosition:arrival.position,destination:city.station.destination,backAtGate:end.corridor.position,enteredPark,enteredParkError,
         memoriesUnchanged:JSON.stringify(arrival.memories)===JSON.stringify(before.memories),saved:JSON.parse(saved??'null'),
         popIns:end.streaming.visiblePopInCount,lateActivations:end.streaming.lateActivationCount,
         finalCity:end.corridor.streaming,legs,video,errors,failedRequests:failed});
