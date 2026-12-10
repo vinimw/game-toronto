@@ -1,0 +1,140 @@
+# 0019 · De Dundas West até Union Station a pé, com metrô TTC e o distrito da CN Tower reservado (Toronto City Expansion V4)
+
+- **Status:** proposta
+- **Data:** 2026-12-10
+- **Área:** mapa-dados, render, ui, performance, assets, build-tooling, memorias
+- **Depende de:**
+  - 0001: origem e projeção únicas, colisões, regiões;
+  - 0005: carregamento real;
+  - 0015: cena Toronto, chegada persistente;
+  - 0016: portal por aura no portão;
+  - 0017: arte de ruas e prédios, entorno, árvores;
+  - 0018: setores de 200 m, estações Keele e Dundas West, relevo HRDEM, precedência de calçadas, mapa global.
+- **Afeta:**
+  - dados: `tools/fetch_toronto_sources.py` (corredor OSM em blocos, 3D Massing, Centreline), `tools/import_toronto_city.py`, `tools/import_terrain.py`; novos `public/data/toronto-sectors/*.json`, `toronto-skyline.json` e `toronto-terrain.json` maior;
+  - cena: `src/toronto-scene.js`, `src/toronto-sectors.js`, `src/world.js` (só `toronto-city`), `src/world-obstacles.js` (obstáculo poligonal), `src/movement.js` (área caminhável por setores);
+  - estações: `src/toronto-stations.js`, novo `src/ttc-network.js` (registro, linhas, rotas), novo landmark `src/union-station.js`;
+  - interface: `src/local-map.js`, `src/main.js`, novo `src/metro-map.js` (mapa esquemático), `src/toronto-objectives.js`, `src/game-state.js` (descobertas no progresso salvo);
+  - ferramentas: `tools/check-pages-dist.mjs`, `tools/review/`.
+  - O High Park, a estação High Park, Keele e Dundas West ficam como estão.
+- **Specs lidas antes de começar:** INDEX, 0001, 0015, 0016, 0017, 0018
+
+## Contexto
+O pedido "Toronto City Expansion V4" estende Toronto de Dufferin até Union Station:
+- Linha 2: Dufferin → Ossington → Christie → Bathurst → Spadina → St George;
+- Linha 1: St George → Museum → Queen's Park → St Patrick → Osgoode → St Andrew → Union.
+
+O mundo deve continuar contínuo e caminhável. O pedido também prevê viagem rápida pelo metrô TTC e prepara, sem construir, o distrito da CN Tower para a V5.
+
+### Auditoria da `main` (`dbc2243`, PR #28 mesclado)
+- **Implementado:**
+  - High Park;
+  - cena Toronto do portão até Dundas West, com 84 setores (36 jogáveis);
+  - estações High Park, Keele e Dundas West, com chegadas em `progress.arrivals`;
+  - mapa global e relevo HRDEM.
+- **Não existe:**
+  - Lansdowne e Dufferin;
+  - registro de estações, MetroPortal, mapa esquemático TTC e viagem rápida. O único portal é a aura do portão do High Park, que troca de cena.
+- **Escolhas do usuário** (2026-12-10):
+  1. A V4 inclui o trecho Dundas West → Lansdowne → Dufferin. Sem ele, o mundo não seria contínuo.
+  2. A V4 cria o sistema mínimo de metrô.
+  3. Tudo vai num PR único, com commits por fase.
+
+### Limitação da arquitetura atual
+A cena jogável da 0018 é um arquivo global de 850 KB, com 1,45 km × 0,5 km. Ruas, meio-fio, pintura, mobiliário, estações e todos os obstáculos são montados de uma vez na chegada.
+
+O corredor da V4 tem cerca de 4,3 km de Bloor e 2,7 km de centro, com prédios muito mais densos. Montar tudo de uma vez não cabe no orçamento de carga nem no do mobile.
+
+## Decisão
+1. **Fontes e precedência**
+   - **OSM** (ODbL), baixado em blocos de cerca de 400 m pela API 0.6 ao longo do corredor (`osm-corridor`), sem metadados de contribuidor.
+     - O Overpass recusou este cliente, por isso a API 0.6, a mesma do pipeline atual.
+     - O OSM é a fonte da geometria: ruas, calçadas, travessias, contornos de prédio, entradas de estação e pontos de rua.
+   - **Toronto 3D Massing 2025** (Open Government Licence – Toronto): só a **altura** dos prédios. Cada contorno OSM recebe a altura do polígono do Massing que mais se sobrepõe a ele (sobreposição ≥ 50 %).
+     - Precedência da altura: Massing, depois `height` do OSM, depois `building:levels`, depois a tipologia.
+     - O contorno continua sendo o do OSM, para que prédios e ruas venham da mesma fonte, sem misturar coordenadas.
+   - **Toronto Centreline** (OGL – Toronto): só validação de topologia. Cada via de carro do OSM no corredor é comparada com a Centreline. A contagem de vias sem par e de nomes divergentes vai para o relatório do importador. A geometria do OSM é a que se usa.
+   - **Sidewalk Inventory** e **Street Tree Data**: como na 0018. Precedência das calçadas: geometria OSM, depois tags OSM, depois inventário.
+   - **HRDEM**: o mesmo MNT e o mesmo zero do High Park, num recorte maior, de 8 m.
+2. **Área jogável por setores**
+   - A área nova é o conjunto de setores de 200 m que ficam a até 180 m dos eixos OSM de:
+     - Bloor St W (de Dundas West até Avenue Rd);
+     - Queen's Park e Queen's Park Crescent;
+     - University Ave;
+     - Front St W (de University até Bay).
+   - O corredor vem dos dados, não de uma linha inventada.
+   - O recorte jogável da 0018 continua como está. A área nova começa onde ele termina, sem sobrepor.
+   - O entorno (setores de contexto) vai até 500 m do corredor.
+   - Os setores do distrito da CN Tower ficam com estado `reserved` (V5).
+3. **Setores jogáveis completos**
+   - Cada setor novo tem um arquivo próprio (`public/data/toronto-sectors/<id>.json`) com prédios (contorno, partes, altura), ruas e calçadas recortadas, pontos de rua, áreas verdes e árvores.
+   - Ao carregar o setor, a cena monta:
+     - asfalto, calçadas, pintura, esquinas e meio-fio, com os mesmos construtores da 0017/0018;
+     - mobiliário, árvores, prédios e o chão do setor.
+   - Ao carregar, o setor também **registra a colisão**: polígonos de prédio, troncos e mobiliário. Ao descartar, ela é removida.
+   - A área caminhável é o recorte da 0018 mais os setores jogáveis.
+     - Não se anda para dentro do contexto. A borda do mundo é uma calçada real que termina, não uma parede no meio da rua.
+   - Um setor jogável ainda não montado (falha ou atraso) bloqueia a passagem até ficar pronto. A personagem nunca anda por cima de um prédio sem colisão.
+4. **Nível de detalhe**
+   - Prédios de até 300 m da personagem: fachada completa.
+   - Prédios além disso: silhuetas. Um arquivo leve (`toronto-skyline.json`) traz os prédios altos (≥ 30 m) de todo o corredor e do entorno como prismas simples, num lote único sempre visível.
+     - Isso mantém o skyline do centro de longe e não custa colisão.
+   - O plano distante da câmera vai de 1600 m para cerca de 4000 m, só na cena Toronto.
+   - A névoa continua escondendo a borda do chão.
+   - **Floating origin:** não entra. O ponto mais distante (Union, cerca de 6,8 km da origem) dá precisão de cerca de 0,5 mm em float32, sem tremor visível.
+5. **Estações** (13 novas): Lansdowne, Dufferin, Ossington, Christie, Bathurst, Spadina, St George, Museum, Queen's Park, St Patrick, Osgoode, St Andrew e Union.
+   - Posição e entradas vêm dos nós OSM `railway=subway_entrance` e dos prédios de estação. A ordem e os nomes são conferidos no site do TTC.
+   - Cada entrada tem uma estrutura reconhecível (pavilhão, escada com cobertura ou porta em prédio), virada para a calçada pela via OSM que chega nela.
+   - Cada estação tem placa TTC, colisão sólida e um ponto de chegada seguro do lado de fora.
+   - Estações com arquitetura própria ganham peça específica (pelo menos St George e Union). As outras reaproveitam o sistema modular, sempre na posição real.
+6. **Metrô TTC (sistema mínimo, novo)**
+   - **Registro** (`ttc-network.js`): as 17 estações, de High Park a Union, com linha, ordem e entrada principal.
+   - **Grafo:** Linha 2 e Linha 1, com baldeação em St George. Spadina e Bloor–Yonge ficam marcadas como baldeações futuras, sem trecho novo.
+     - Uma rota de Dufferin a Union passa por Linha 2 → St George → Linha 1. Nunca existe ligação direta.
+   - **MetroPortal:** a aura azul da 0016, reaproveitada, perto da entrada principal real. Ao tocá-la, abre o mapa esquemático TTC.
+     - O mapa esquemático é separado do mapa geográfico e não distorce coordenadas.
+     - Destinos possíveis: estações implementadas e já **descobertas**, a pé ou de metrô. As outras aparecem, mas indisponíveis.
+   - **Viagem:** é uma transição curta dentro da mesma cena, sem troca de cena:
+     1. carrega os setores em volta do destino;
+     2. coloca a personagem na chegada segura do lado de fora da entrada, virada para a rua.
+   - **Persistência:** a descoberta fica em `progress.arrivals` (os ids da 0018 continuam valendo). Nada vai para o álbum nem para as memórias.
+7. **Union Station**
+   - Fachada histórica pela geometria do contorno OSM, com colunata, janelas, pedra clara e entradas principais na Front St W. É uma peça procedural em Three.js, mais detalhada que um prédio comum.
+     - O Blender não está instalado nesta máquina, por isso não há GLB.
+   - As entradas do metrô TTC são distinguidas do terminal ferroviário: o portal fica numa entrada TTC verificada no OSM.
+   - Não há interior.
+   - **Objetivo "Chegar à Union Station":** é cumprido ao chegar a pé na aproximação externa.
+     - Registra a descoberta, habilita a Union como destino, mostra uma mensagem discreta e deixa a personagem do lado de fora.
+8. **Distrito da CN Tower (reservado para a V5)**
+   - Contornos e posições OSM de CN Tower, Bremner Blvd, SkyWalk, Rogers Centre, Ripley's Aquarium, Metro Toronto Convention Centre, Roundhouse Park e ferrovia entram só como dados de setor `reserved`.
+   - A CN Tower aparece apenas como **silhueta provisória** leve na posição real, para o skyline, e é documentada como placeholder.
+   - O distrito não é caminhável nem aparece como concluído no mapa.
+9. **Mapa global**
+   - Passa a mostrar o corredor inteiro, as estações novas, os limites de distrito e a Union como destino principal.
+   - A CN Tower aparece como marco futuro.
+   - O mapa enquadra a área perto da personagem, para não virar uma faixa ilegível de 7 km.
+10. **Evidências**
+    - O Review Export da V4 traz capturas, as caminhadas com o `PlayerController` real (leste de Dundas West → St George → Union → volta), uma viagem de metrô e as métricas de FPS e triângulos nos perfis desktop e mobile emulado.
+
+## Alternativas consideradas
+- **Ampliar o arquivo global da 0018.** Descartada: dezenas de MB e uma montagem inicial de segundos, sem caber no mobile.
+- **Usar a geometria do 3D Massing como prédio.** Descartada: misturaria contornos da Prefeitura com ruas do OSM, que não batem ao centímetro. A regra é não misturar sistemas de coordenadas.
+- **Usar a Centreline como fonte das ruas.** Descartada: as calçadas, travessias e tags do OSM dependem do traçado do OSM.
+- **Floating origin.** Descartada nesta escala (ver decisão 4).
+- **Viagem de metrô como troca de cena.** Descartada: o mundo é um só, e a troca de cena quebraria a continuidade pedida.
+- **Liberar todos os destinos sem descoberta.** Descartada: o pedido manda habilitar a Union como destino ao chegar nela. Destinos por descoberta são consistentes com isso.
+
+## Impactos e riscos
+- **Tamanho dos dados:** o OSM bruto do corredor é arquivado comprimido em `tools/data/`. O Pages recebe só os arquivos de setor, que precisam de teto por arquivo no `check-pages-dist`.
+- **Mobile:** sem montagem parcial, um setor do centro pode ter centenas de prédios.
+  - Mitigação: etapas por tarefa como na 0018, fachadas simples além de 300 m e o skyline em lote único.
+- **Colisão por setor:** se um setor falhar, a passagem fica bloqueada (decisão 3). Isso é preferível a atravessar prédios.
+- **Progresso salvo:** os ids novos de chegada só se somam aos que já existem; nenhum muda.
+- **Câmera e personagem:** o controle, a câmera e a animação não mudam.
+- **High Park:** não carrega nada do centro (são cenas separadas).
+
+## Resultado
+*(preencher ao final)*
+
+## Notas posteriores
+*(append-only)*
