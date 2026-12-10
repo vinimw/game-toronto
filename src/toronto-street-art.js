@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {nearSegment,seeded} from './geo.js';
 import {realPathAppearance} from './visual-settings.js';
 import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
@@ -148,7 +149,9 @@ export function markingPlan(world){
     const half=chain.pieces[0].section.half;
     const others=roads.filter(o=>!chain.ways.includes(o)&&(o.tags.name??'')!==(chain.name));
     const ownCrossings=crossings.filter(c=>c.points.some(p=>project(points,cum,p).distance<half+1));
-    const inJunction=p=>others.some(o=>o.points.some((q,i)=>i&&nearSegment([p.x,p.z],o.points[i-1],q)<roadHalf(o)+.4));
+    // Spec 0018: indexed, with each road's half width computed once (1.5 km of Bloor St W).
+    const otherHalf=others.map(o=>roadHalf(o)+.4),otherIndex=createGridIndex(others,(o,)=>pointsBounds(o.points,roadHalf(o)+.4));
+    const inJunction=p=>otherIndex.near([p.x,p.z]).some(k=>{const o=others[k];return o.points.some((q,i)=>i&&nearSegment([p.x,p.z],o.points[i-1],q)<otherHalf[k]);});
     const onCrosswalk=p=>ownCrossings.some(c=>c.points.some((q,i)=>i&&nearSegment([p.x,p.z],c.points[i-1],q)<1.9));
     const clear=p=>inBox(p)&&!inJunction(p)&&!onCrosswalk(p);
     const sections=[];for(let d=0;d<=length;d+=.5)sections.push([d,sectionAt(chain,d)]);
@@ -166,6 +169,9 @@ export function markingPlan(world){
           // while each run still names the OSM way it paints.
           if(run.length&&run.osmId!==section.osmId){const joint=run.at(-1),keep=run.length>1;flush();run=[joint];run.joined=keep;}
           if(run.length<=1)run.osmId=section.osmId;
+          // Spec 0018: where the next way's section changes abruptly (Bloor at Dundas), the joint
+          // would leave a step; start the new run clean instead.
+          if(run.length===1&&run.joined&&Math.hypot(run[0][0]-p.x,run[0][1]-p.z)>=.8){run.length=0;run.joined=false;}
           run.push([p.x,p.z]);
         }else flush();
       }

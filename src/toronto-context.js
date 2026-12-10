@@ -36,18 +36,19 @@ export function orientedRectangle(ring){
   return {...best,length:best.u1-best.u0,width:best.v1-best.v0,at};
 }
 
-// What the backdrop keeps for a quality profile (Low: only the first ring around the scene).
-export function contextPlan(world,quality='high'){
-  const context=world.city?.context;
-  if(!context)return null;
+// What the backdrop keeps for a quality profile (Low: only the first ring around the playable box).
+// Spec 0018: `data` is one sector's surroundings file (buildings, roads, walks, woods, trees).
+export function contextPlan(world,quality='high',data=world.city?.context){
+  if(!data?.buildings)return null;
+  const context=data;
   const [w,n,e,s]=world.bbox,centre=[(w+e)/2,(n+s)/2];
-  const reach=quality==='low'?320:Infinity;
-  const near=([x,z])=>Math.hypot(x-centre[0],z-centre[1])<=reach;
+  const reach=quality==='low'?120:Infinity,ring=([x,z])=>Math.max(w-x,x-e,n-z,z-s,0);
+  const near=point=>ring(point)<=reach;
   const near2=points=>points.some(near);
   const buildings=context.buildings.filter(b=>near(centroid(b.points)));
   const trees=context.trees.filter(t=>t.inScene||near([t.x,t.z]));
   // Trees inside the playable box are solid; the ones on the walk to the station stay out.
-  return {context,centre,reach,
+  return {context,centre,reach,ring,
     houses:buildings.filter(b=>HOUSES.has(b.building)&&(b.levels??2)<=3),
     small:buildings.filter(b=>SMALL.has(b.building)),
     others:buildings.filter(b=>!HOUSES.has(b.building)&&!SMALL.has(b.building)||HOUSES.has(b.building)&&(b.levels??2)>3),
@@ -55,9 +56,20 @@ export function contextPlan(world,quality='high'){
     woods:context.woods,trees};
 }
 
-export function sceneTrees(plan,keepClear=[],obstacles=[],taken=[]){
+// `trees`: the City street trees inside the playable box (spec 0018: `streetTrees` of the scene
+// file), or a plan whose trees carry `inScene`.
+export function sceneTrees(trees,keepClear=[],obstacles=[],taken=[]){
   const kept=[],dropped=[];
-  for(const tree of plan.trees.filter(t=>t.inScene)){
+  // Obstacles indexed by cell: the box holds about two thousand trees since spec 0018.
+  const cells=new Map(),key=(x,z)=>Math.floor(x/8)+':'+Math.floor(z/8);
+  for(const o of obstacles){const k=key(o.x,o.z);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(o);}
+  const nearObstacles=(x,z)=>{const out=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)out.push(...(cells.get(key(x+i*8,z+j*8))??[]));return out;};
+  const takenCells=new Map();
+  for(const o of taken){const k=key(o.x,o.z);if(!takenCells.has(k))takenCells.set(k,[]);takenCells.get(k).push(o);}
+  const nearTaken=(x,z)=>{const out=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)out.push(...(takenCells.get(key(x+i*8,z+j*8))??[]));return out;};
+  for(const tree of (Array.isArray(trees)?trees:trees.trees.filter(t=>t.inScene))){
+    const taken=nearTaken(tree.x,tree.z);
+    const obstacles=nearObstacles(tree.x,tree.z);
     if(taken.some(o=>Math.hypot(o.x-tree.x,o.z-tree.z)<3)){dropped.push(tree);continue;}
     const onWalk=keepClear.some((q,i)=>i&&nearSegment([tree.x,tree.z],keepClear[i-1],q)<1.3);
     const onThing=obstacles.some(o=>Math.hypot(o.x-tree.x,o.z-tree.z)<(o.radius??Math.hypot(o.halfX??0,o.halfZ??0))+.5);
@@ -78,7 +90,7 @@ export function contextWoodTrees(plan,world,quality='high'){
     for(let x=Math.min(...xs);x<Math.max(...xs);x+=spacing)for(let z=Math.min(...zs);z<Math.max(...zs);z+=spacing){
       const p=[x+(rand()-.5)*spacing*.8,z+(rand()-.5)*spacing*.8];
       if(p[0]>=w-2&&p[0]<=e+2&&p[1]>=n-2&&p[1]<=s+2)continue;
-      if(Math.hypot(p[0]-plan.centre[0],p[1]-plan.centre[1])>plan.reach||!insideRing(p,wood.points))continue;
+      if((plan.ring?plan.ring(p):0)>plan.reach||!insideRing(p,wood.points))continue;
       if(walks.some(r=>r.points.some((q,i)=>i&&nearSegment(p,r.points[i-1],q)<2.5)))continue;
       out.push({source:'wood',id:wood.osmId*1000+out.length,x:p[0],z:p[1],dbh:25+rand()*40,species:rand()<.2?'pine':'oak'});
     }

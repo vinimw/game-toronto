@@ -2,8 +2,9 @@
 """Build the real Toronto scene: Bloor St W at the High Park gate to High Park Station
 (docs/specs/0015, revision "cena Toronto").
 
-Reads the archived OSM Map API response in tools/data/toronto-city.osm-source.json.gz
-and writes public/data/toronto-city.osm.json. It uses the same local frame as the
+Reads the archived OSM Map API responses in tools/data/ (toronto-city, toronto-context and,
+from spec 0018, toronto-east, merged by element id) and writes public/data/toronto-city.osm.json
+plus the surroundings split by sector in public/data/toronto-context/<sector>.json. It uses the same local frame as the
 High Park snapshots (same origin, metres east/south), so the shared portal at the
 gate sits at the same coordinates in both scenes.
 
@@ -26,17 +27,24 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'tools' / 'data' / 'toronto-city.osm-source.json.gz'
 # Spec 0017, iteration 3: the surroundings, drawn as a backdrop outside the playable box.
 CONTEXT_SOURCE = ROOT / 'tools' / 'data' / 'toronto-context.osm-source.json.gz'
+# Spec 0018: Bloor St W east to Keele and Dundas West.
+EAST_SOURCE = ROOT / 'tools' / 'data' / 'toronto-east.osm-source.json.gz'
+CONTEXT_DIR = ROOT / 'public' / 'data' / 'toronto-context'
+# Fixed sector grid in the local frame (stable ids whatever the box): toronto:<col>:<row>.
+SECTOR_SIZE = 200
 TREES_SOURCE = ROOT / 'tools' / 'data' / 'toronto-street-trees.json.gz'
-CONTEXT_BBOX = (43.6505, -79.4740, 43.6590, -79.4570)
+CONTEXT_BBOX = (43.6505, -79.4740, 43.6605, -79.4465)
 HOUSES = {'house', 'detached', 'semidetached_house', 'terrace', 'bungalow'}
 CONTEXT_ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street'}
 CONTEXT_WALKS = {'footway', 'path', 'pedestrian', 'cycleway', 'steps'}
 OUTPUT = ROOT / 'public' / 'data' / 'toronto-city.osm.json'
 # Same origin as the High Park snapshots: one coordinate system for both scenes.
 ORIGIN = {'lat': 43.65235, 'lon': -79.465}
-# South: the gate's pedestrian opening, just inside the park. North: the station
-# block. West/east: Quebec Ave to just past High Park Ave (about 363 x 217 m).
-BBOX = (43.6532, -79.468, 43.655156, -79.4635)
+# South: the gate's pedestrian opening, just inside the park (unchanged since 0015). West: Quebec Ave.
+# Spec 0018: north and east grow from the High Park Station block (43.655156, -79.4635) to past
+# Dundas West Station: Keele St, Parkside Dr, Indian Grove/Rd and Bloor/Dundas with their first
+# cross streets (about 1.5 km x 530 m).
+BBOX = (43.6532, -79.468, 43.6580, -79.4500)
 
 # Street objects placed only where mapped. Value is the game type.
 STREET_POINTS = {('railway', 'subway_entrance'): 'subway_entrance', ('railway', 'station'): 'station',
@@ -272,22 +280,121 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
     }
 
 
+def merge_sources(paths):
+    """OSM responses merged by (type, id); a later file wins (it is the more recent download)."""
+    elements, urls, digest = {}, [], hashlib.sha256()
+    for path in paths:
+        data = gzip.decompress(path.read_bytes())
+        digest.update(data)
+        raw = json.loads(data)
+        urls.append({'url': raw['sourceUrl'], 'extractedAt': raw['extractedAt'], 'sha256': hashlib.sha256(data).hexdigest()})
+        for element in raw['elements']:
+            elements[(element['type'], element['id'])] = element
+    first = json.loads(gzip.decompress(paths[0].read_bytes()))
+    merged = {'elements': list(elements.values()), 'sourceUrl': first['sourceUrl'],
+              'extractedAt': max(u['extractedAt'] for u in urls)}
+    return merged, digest.digest(), urls
+
+
+def sector_of(x, z):
+    return f'toronto:{int(x // SECTOR_SIZE)}:{int(z // SECTOR_SIZE)}'
+
+
+def sector_bounds(sector_id):
+    _, col, row = sector_id.split(':')
+    col, row = int(col), int(row)
+    return [col * SECTOR_SIZE, row * SECTOR_SIZE, (col + 1) * SECTOR_SIZE, (row + 1) * SECTOR_SIZE]
+
+
+def cells(bounds):
+    west, north, east, south = bounds
+    return [f'toronto:{c}:{r}' for c in range(int(west // SECTOR_SIZE), int(east // SECTOR_SIZE) + 1)
+            for r in range(int(north // SECTOR_SIZE), int(south // SECTOR_SIZE) + 1)]
+
+
+def overlaps(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def split_context(context, scene_bounds):
+    """Spec 0018: the surroundings by sector; lines and woods are clipped to each sector."""
+    r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
+    out = {}
+    bucket = lambda sid: out.setdefault(sid, {'buildings': [], 'roads': [], 'walks': [], 'woods': [], 'trees': []})
+    for building in context['buildings']:
+        xs, zs = [p[0] for p in building['points']], [p[1] for p in building['points']]
+        bucket(sector_of(sum(xs) / len(xs), sum(zs) / len(zs)))['buildings'].append(building)
+    for key, clip in (('roads', clip_line), ('walks', clip_line), ('woods', clip_polygon)):
+        for item in context[key]:
+            xs, zs = [p[0] for p in item['points']], [p[1] for p in item['points']]
+            for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
+                for part in clip(item['points'], sector_bounds(sid)):
+                    if len(part) >= (2 if clip is clip_line else 3):
+                        bucket(sid)[key].append({**item, 'points': r2(part)})
+    for tree in context['trees']:
+        if not tree.get('inScene'):
+            bucket(sector_of(tree['x'], tree['z']))['trees'].append(tree)
+    return out
+
+
+def sector_manifest(scene_bounds, context_bounds, files):
+    sectors = []
+    for sid in cells(context_bounds):
+        bounds = sector_bounds(sid)
+        sectors.append({'id': sid, 'bounds': bounds, 'status': 'playable' if overlaps(bounds, scene_bounds) else 'context',
+                        'context': f'data/toronto-context/{sid.replace(":", "_")}.json' if sid in files else None})
+    return sectors
+
+
+def overview(context):
+    """Named streets of the surroundings for the global map, simplified to about 3 m."""
+    roads = []
+    for road in context['roads']:
+        if road['highway'] not in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified'):
+            continue
+        points = [road['points'][0]]
+        for point in road['points'][1:]:
+            if (point[0] - points[-1][0]) ** 2 + (point[1] - points[-1][1]) ** 2 > 9:
+                points.append(point)
+        if points[-1] != road['points'][-1]:
+            points.append(road['points'][-1])
+        roads.append({'name': road.get('name', ''), 'highway': road['highway'], 'points': [[round(x), round(z)] for x, z in points]})
+    return {'roads': roads}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=pathlib.Path, default=SOURCE)
     parser.add_argument('--output', type=pathlib.Path, default=OUTPUT)
+    parser.add_argument('--context-dir', type=pathlib.Path, default=CONTEXT_DIR)
     args = parser.parse_args()
-    source_bytes = gzip.decompress(args.input.read_bytes())
-    output = convert(json.loads(source_bytes), source_bytes)
-    if CONTEXT_SOURCE.exists() and TREES_SOURCE.exists():
-        context_bytes = gzip.decompress(CONTEXT_SOURCE.read_bytes())
-        trees_body = json.loads(gzip.decompress(TREES_SOURCE.read_bytes()))
-        scene_ids = {f['osmId'] for f in output['features']}
-        scene_trees = [p for p in output['points'] if p['type'] == 'tree']
-        output['context'] = context_layer(json.loads(context_bytes), context_bytes, trees_body, output['bbox'], scene_ids, scene_trees)
-        print('Context:', output['context']['coverage'])
+    # Spec 0018: the playable box reaches Dundas West, so the scene reads all three archives.
+    raw, source_digest, sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE])
+    output = convert(raw, source_digest)
+    output['sources'] = sources
+    trees_body = json.loads(gzip.decompress(TREES_SOURCE.read_bytes()))
+    scene_ids = {f['osmId'] for f in output['features']}
+    scene_trees = [p for p in output['points'] if p['type'] == 'tree']
+    context = context_layer(raw, source_digest, trees_body, output['bbox'], scene_ids, scene_trees)
+    print('Context:', context['coverage'])
+    # City street trees inside the playable box stay in the scene file (they are solid); the rest of
+    # the surroundings goes to one file per sector, loaded by the scene's sector streaming.
+    output['streetTrees'] = [t for t in context['trees'] if t.get('inScene')]
+    split = split_context(context, output['bbox'])
+    args.context_dir.mkdir(parents=True, exist_ok=True)
+    for old in args.context_dir.glob('*.json'):
+        old.unlink()
+    for sid, body in sorted(split.items()):
+        path = args.context_dir / (sid.replace(':', '_') + '.json')
+        path.write_text(json.dumps({'version': 1, 'dataset': 'toronto-context', 'sector': sid, 'bounds': sector_bounds(sid), **body},
+                                   ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    output['context'] = {key: context[key] for key in ('bbox', 'bboxWgs84', 'sources', 'coverage')}
+    output['sectorSize'] = SECTOR_SIZE
+    output['sectors'] = sector_manifest(output['bbox'], context['bbox'], set(split))
+    output['overview'] = overview(context)
     args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f"Toronto: {args.output} ({args.output.stat().st_size/1024:.0f} KB) {output['coverage']['waysByClass']} {output['coverage']['pointsByType']}")
+    print('Sectors:', sum(s['status'] == 'playable' for s in output['sectors']), 'playable,', len(output['sectors']), 'total;',
+          len(split), 'context files', f"{sum(f.stat().st_size for f in args.context_dir.glob('*.json'))/1024:.0f} KB")
     return 0
 
 
