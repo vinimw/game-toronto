@@ -28,12 +28,15 @@ const MULTIPLIER=3;
 // Gate → High Park Station → Keele → Dundas West, then back the same way to High Park Station.
 const LEGS=[['start','high-park-station'],['high-park-station','keele-station'],['keele-station','dundas-west-station'],['dundas-west-station','keele-station'],['keele-station','high-park-station']];
 // Still views (review camera only; the character is not moved): facades, the crossing, a side street, aerial.
+// Taken right after the character first reaches the station named by `after`, so the sectors
+// around the view are the ones streamed in around her (the review camera does not move her).
 const VIEWS=[
-  {name:'keele-fachada',eye:[372,5.5,-366],look:[404,5,-346]},
-  {name:'keele-cruzamento-bloor',eye:[352,9,-300],look:[392,2,-350]},
-  {name:'dundas-west-fachada',eye:[1010,6,-528],look:[982,3,-513]},
-  {name:'rua-transversal-indian-grove',eye:[520,6,-330],look:[545,2,-420]},
-  {name:'aerea-bloor',eye:[600,220,-180],look:[640,0,-420]},
+  {name:'keele-fachada',after:'keele-station',eye:[372,5.5,-366],look:[404,5,-346]},
+  {name:'keele-cruzamento-bloor',after:'keele-station',eye:[352,9,-300],look:[392,2,-350]},
+  {name:'rua-transversal-indian-grove',after:'keele-station',eye:[520,6,-330],look:[545,2,-420]},
+  {name:'aerea-keele',after:'keele-station',eye:[300,160,-140],look:[420,0,-360]},
+  {name:'dundas-west-fachada',after:'dundas-west-station',eye:[1010,6,-528],look:[982,3,-513]},
+  {name:'aerea-dundas-west',after:'dundas-west-station',eye:[880,160,-300],look:[970,0,-500]},
 ];
 
 const {values:args}=parseArgs({options:{quick:{type:'boolean'},profiles:{type:'string'},target:{type:'string'}}});
@@ -65,7 +68,7 @@ async function walkProfile(browser,target,name){
     const controls=await touchControls(page,context,profile.mobile);
     // One video of the whole walk, on desktop High only (12 fps).
     let recording=name==='desktop-high'?await startViewportVideo(page,profile.viewport,12,{touchControls:false}):null,video=null;
-    const legs=[];
+    const legs=[],captures=[];
     for(const [from,to] of LEGS){
       const plan=await page.evaluate(([a,b])=>window.planBloorWalk(a,b),[from,to]);
       if(!plan.waypoints.length){legs.push({label:`${from} → ${to}`,status:'no-route'});break;}
@@ -88,18 +91,17 @@ async function walkProfile(browser,target,name){
       if(leg.status!=='passed')break;
       if(['keele-station','dundas-west-station'].includes(to)&&!profile.mobile)
         await page.screenshot({path:join(bundle,`chegada-${to}-${name}.png`)});
+      if(name==='desktop-high'||name==='mobile-balanced')for(const view of VIEWS.filter(v=>v.after===to&&!captures.some(c=>c.name===v.name))){
+        await page.evaluate(({eye,look})=>window.setReviewCamera(eye,look),view);
+        await page.waitForTimeout(1800);
+        const file=`${view.name}-${name}.png`;await page.screenshot({path:join(bundle,file)});captures.push({...view,file});
+        await page.evaluate(()=>window.setReviewCamera(null,null));
+      }
     }
     if(recording){video={file:`bloor-walk-${name}.webm`,validation:await recording.stop(join(bundle,`bloor-walk-${name}.webm`))};recording=null;}
     const saved=JSON.parse(await page.evaluate(()=>localStorage.getItem('toronto-live-progress-v1'))??'null');
     // Still views on two profiles: desktop High and mobile Balanced.
-    const captures=[];
     if(name==='desktop-high'||name==='mobile-balanced'){
-      for(const view of VIEWS){
-        await page.evaluate(({eye,look})=>window.setReviewCamera(eye,look),view);
-        await page.waitForTimeout(1800);
-        const file=`${view.name}-${name}.png`;await page.screenshot({path:join(bundle,file)});captures.push({...view,file});
-      }
-      await page.evaluate(()=>window.setReviewCamera(null,null));
       await page.keyboard.press('m');await page.waitForTimeout(600);
       await page.screenshot({path:join(bundle,`mapa-${name}.png`)});captures.push({name:'mapa',file:`mapa-${name}.png`});
     }

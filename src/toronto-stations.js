@@ -137,7 +137,7 @@ function roundelTexture(){
 
 const STYLE={
   keele:{brick:0xa0674a,trim:0xcfc6b4,glass:0x4d6b75,soffit:0x5d6064,concrete:0xb3aea4,roof:0x6a6560},
-  'dundas-west':{brick:0x5e3a2f,trim:0x8f8a80,glass:0x34474f,soffit:0x3a3d40,concrete:0x9c968c,roof:0x47423f},
+  'dundas-west':{brick:0x7a4a3a,trim:0xa8a296,glass:0x557280,soffit:0x4a4d50,concrete:0x9c968c,roof:0x47423f},
 };
 
 export function buildTtcStations(world,quality='high'){
@@ -207,7 +207,7 @@ export function buildTtcStations(world,quality='high'){
         }
       }
       const {at,u,n}=plan.door,frame={centre:at,u,n:[-n[0],-n[1]]};
-      piece(glass,frame,0,-.2,0,3.8,2.8,.25,0x22303a);
+      piece(glass,frame,0,-.2,0,3.8,2.8,.25,0x3a4c58);
       piece(solid,frame,0,-1.3,3.2,6,.25,2.6,style.soffit);
       sign(plan.label,[at[0]+n[0]*.06,at[1]+n[1]*.06],u,n,4.1,8,.8);
       const roundel=[at[0]+u[0]*3.6+n[0]*.06,at[1]+u[1]*3.6+n[1]*.06];
