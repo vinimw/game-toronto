@@ -218,7 +218,8 @@ const BRICKS=[[.78,.46,.37],[.70,.40,.33],[.62,.40,.34],[.80,.52,.40],[.55,.33,.
 const CONCRETE=[[1,1,.97],[.95,.93,.88],[.9,.9,.9],[1,.97,.9]];
 const SIGNS=[0x2b3a46,0x23412f,0x5a2125,0x1f1f22,0x3b2c4a,0x1d3f4f];
 const AWNINGS=[0x2f5d46,0x7a2a2c,0x1f3550,0x3a3a3a,0x9a6a2a];
-const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new THREE.Color(0x3b3833),ROOF=new THREE.Color(0x4f504c);
+const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new THREE.Color(0x3b3833),ROOF=new THREE.Color(0x8b8984);
+const SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
 
 function signAtlas(shops,size){
   const rows=Math.max(1,shops.length),h=Math.round(size/8);
@@ -291,11 +292,25 @@ export function buildTorontoBuildings(world,features,quality='high'){
         ledge(a,b,y0+plan.ground+.05,.22,.18,STONE);
         if(plan.awning)awning(a,b,normal,y0,plan.awning);
         allShops.push({shop:plan.shopEdges.get(i),a,b,normal,y0,plan});
-      }else wall(brick,a,b,y0,top,normal,tint,6,plan.storey*2);
+        windowTrim(a,b,normal,y0+plan.ground,y1,plan.storey);
+      }else{wall(brick,a,b,y0,top,normal,tint,6,plan.storey*2);windowTrim(a,b,normal,y0,y1,plan.storey);}
+      if(!shop&&y0===0)ledge(a,b,.28,.05,.56,BASE);
       if(cornice)ledge(a,b,y1-.15,.38,.42,plan.cornice);
       if(parapet)ledge(a,b,top+.04,.08,.1,STONE);
     }
     flatRoof(ring,y1+.02,ROOF);
+  };
+  // Stone sills and heads in 3D over the painted windows of the brick texture: one window
+  // per 3 m bay, sill at 0.274 and head at 0.774 of the storey (brickWindowsTexture).
+  const windowTrim=(a,b,normal,floor0,top,storey)=>{
+    if(quality==='low')return;
+    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),bays=Math.max(1,Math.round(length/3)),bay=length/bays;
+    const yaw=-Math.atan2(dz,dx),w=bay*.36;
+    for(let floor=floor0;floor+storey*.8<=top+.01;floor+=storey)for(let j=0;j<bays;j++){
+      const t=(j+.5)*bay/length,x=a[0]+dx*t,z=a[1]+dz*t;
+      trim.add(box,place(x+normal[0]*.07,floor+storey*.274-.03,z+normal[1]*.07,yaw,[w+.2,.08,.14]),SILL);
+      trim.add(box,place(x+normal[0]*.03,floor+storey*.774+.07,z+normal[1]*.03,yaw,[w+.14,.16,.06]),SILL);
+    }
   };
   const awning=(a,b,normal,y0,color)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),d=[dx/length,dz/length];
@@ -368,13 +383,24 @@ export function buildTorontoBuildings(world,features,quality='high'){
     prism(plan,plan.ring,0,plan.height,'brick',rand,{cornice:true});
     if(plan.type==='walkup')porches(plan,rand);
     // Rooftop details: a hatch box on larger roofs.
-    if(plan.ring.length&&plan.height>6){const [cx,cz]=centroid(plan.ring);trim.add(box,place(cx,plan.height+.5,cz,0,[1.6,1,1.6]),new THREE.Color(0x8a8780));}
+    if(plan.ring.length&&plan.height>6){
+      const [cx,cz]=centroid(plan.ring);
+      trim.add(box,place(cx,plan.height+.5,cz,0,[1.6,1,1.6]),new THREE.Color(0x8a8780));
+      // Mechanical units and vent stacks, kept inside the outline.
+      if(quality!=='low')for(let k=0;k<3;k++){
+        const x=cx+(rand()-.5)*6,z=cz+(rand()-.5)*6;
+        if(!pointIn([x,z],plan.ring)||!pointIn([x+1,z+1],plan.ring)||!pointIn([x-1,z-1],plan.ring))continue;
+        if(k<2)trim.add(box,place(x,plan.height+.45,z,rand()*Math.PI,[1.2+rand(),.9,.9+rand()*.6]),UNIT);
+        else trim.add(box,place(x,plan.height+.6,z,0,[.25,1.2,.25]),DARK);
+      }
+    }
   }
   // Shop signs: one atlas, one quad per named shop on its storefront.
   const named=allShops.filter(s=>s.shop?.tags?.name).map(s=>({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()}));
   const atlas=named.length?signAtlas(named,quality==='low'?512:1024):null;
   named.forEach((s,i)=>{
-    const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz),d=[dx/length,dz/length];
+    // Text runs to the right of someone facing the storefront (looking along -normal).
+    const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz),d=[s.normal[1],-s.normal[0]];
     const w=Math.min(length*.8,Math.max(3,s.tags.name.length*.42)),mid=[s.a[0]+dx/2,s.a[1]+dz/2];
     const at=(t,y)=>[mid[0]+d[0]*t+s.normal[0]*.06,y,mid[1]+d[1]*t+s.normal[1]*.06];
     const v0=1-(i+1)/atlas.rows,v1=1-i/atlas.rows;

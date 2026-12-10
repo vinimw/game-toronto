@@ -30,6 +30,10 @@ test('lane paint follows the road tags',async()=>{
   for(const s of plan.separators)assert.ok(separated.some(f=>f.points.some((p,i)=>i&&distanceToRoute([s.x,s.z],[f.points[i-1],p])<f.tags.lanes*3)));
   assert.ok(plan.symbols.filter(s=>s.kind==='sharrow').length>0);
   assert.ok(plan.bars.every(b=>world.features.find(f=>f.osmId===b.osmId).tags.crossing==='traffic_signals'));
+  // Lines are continuous along a chain: no jumps between consecutive points (iteration 2).
+  for(const line of plan.lines.filter(l=>!l.dashed))for(let i=1;i<line.points.length;i++)
+    assert.ok(Math.hypot(line.points[i][0]-line.points[i-1][0],line.points[i][1]-line.points[i-1][1])<.8,'jump in line on '+line.osmId);
+  for(const line of plan.lines)assert.ok(line.points.length>1);
   // Painted things stay inside the scene.
   const [w,n,e,s]=world.bbox;
   for(const line of plan.lines)for(const [x,z] of line.points)assert.ok(x>=w&&x<=e&&z>=n&&z<=s);
@@ -76,4 +80,56 @@ test('buildings take storeys and tower massing from OSM levels and parts',async(
   // The scene draws roads and hard walks itself; park trails stay with the shared path renderer.
   assert.ok(torontoDrawsPath(way(world,298330816)));
   assert.equal(torontoDrawsPath({kind:'path',tags:{highway:'path',surface:'dirt'}}),false);
+});
+
+test('cars drive the tagged lanes, never overlap, stop for the avatar and park only where OSM allows',async()=>{
+  const {trafficPlan,createTraffic,parkedObstacles}=await import('../src/toronto-traffic.js');
+  const world=await load();
+  const plan=trafficPlan(world);
+  assert.ok(plan.routes.some(r=>r.id==='bloor-a')&&plan.routes.some(r=>r.id==='bloor-b'));
+  // Lane paths are continuous (no jump where the lane count changes).
+  for(const r of plan.routes)for(let i=1;i<r.points.length;i++)
+    assert.ok(Math.hypot(r.points[i][0]-r.points[i-1][0],r.points[i][1]-r.points[i-1][1])<.8,r.id);
+  // Parked cars stand only on ways tagged parking:lane=parallel and off the walk.
+  assert.ok(plan.parked.length>0);
+  for(const car of plan.parked){
+    const t=world.features.find(f=>f.osmId===car.osmId&&f.kind==='path').tags;
+    assert.ok([t['parking:lane:both'],t['parking:lane:left'],t['parking:lane:right']].includes('parallel'));
+  }
+  const line=corridorPolyline(world);
+  for(const o of parkedObstacles(plan.parked))assert.ok(distanceToRoute([o.x,o.z],line)-Math.hypot(o.halfX,o.halfZ)>.45,o.id);
+  // Two simulated minutes: traffic flows and no two cars overlap.
+  const traffic=createTraffic(plan);let passed=0;const seen=new Set();
+  for(let i=0;i<1200;i++){
+    traffic.step(.1);
+    for(const c of traffic.cars)seen.add(c.id);
+    for(const a of traffic.cars)for(const b of traffic.cars)if(a.id<b.id){
+      const rx=b.x-a.x,rz=b.z-a.z;
+      assert.ok(!(Math.abs(rx*a.dx+rz*a.dz)<4.6&&Math.abs(rx*a.dz-rz*a.dx)<1.85),'cars overlap');
+    }
+  }
+  passed=seen.size-traffic.cars.length;
+  assert.ok(passed>10,'traffic keeps flowing');
+  // The avatar standing in a lane holds the car behind it.
+  const stopped=createTraffic(plan,{seed:3});
+  const bloor=plan.routes.find(r=>r.id==='bloor-a'),spot=bloor.points[Math.floor(bloor.points.length/2)];
+  for(let i=0;i<900;i++)stopped.step(.1,spot);
+  const behind=stopped.cars.filter(c=>c.route.startsWith('bloor-a')&&Math.hypot(c.x-spot[0],c.z-spot[1])<12);
+  assert.ok(behind.length>0);
+  for(const c of stopped.cars)assert.ok(Math.hypot(c.x-spot[0],c.z-spot[1])>2.2,'a car ran into the avatar');
+});
+
+test('wood trees stay inside OSM woods and off the walk; tactile pads sit at mapped crossings',async()=>{
+  const {woodTrees,markingPlan:plan}=await import('../src/toronto-street-art.js');
+  const world=await load();
+  const trees=woodTrees(world);
+  assert.ok(trees.length>20);
+  const line=corridorPolyline(world);
+  for(const t of trees){
+    assert.equal(world.features.find(f=>f.osmId===t.wood).tags.natural,'wood');
+    assert.ok(distanceToRoute([t.x,t.z],line)>1.2,'tree on the walk');
+  }
+  const crossings=new Set(world.features.filter(f=>f.tags?.footway==='crossing').map(f=>f.osmId));
+  const pads=plan(world).pads;
+  assert.ok(pads.length>0&&pads.every(p=>crossings.has(p.osmId)));
 });

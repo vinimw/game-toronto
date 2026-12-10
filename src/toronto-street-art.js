@@ -46,18 +46,18 @@ export function roadSection(feature){
     centreLine:forward>0&&backward>0&&MAJOR.has(t.highway),shared};
 }
 
-function measure(points){
+export function measure(points){
   const s=[0];for(let i=1;i<points.length;i++)s.push(s[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
   return s;
 }
 // Point at distance `s` along the line, pushed `offset` metres to the right of travel.
-function at(points,cum,s,offset=0){
+export function at(points,cum,s,offset=0){
   let i=1;while(i<points.length-1&&cum[i]<s)i++;
   const a=points[i-1],b=points[i],l=cum[i]-cum[i-1]||1,t=Math.max(0,Math.min(1,(s-cum[i-1])/l));
   const dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;
   return {x:a[0]+(b[0]-a[0])*t-dz*offset,z:a[1]+(b[1]-a[1])*t+dx*offset,dx,dz};
 }
-function project(points,cum,p){
+export function project(points,cum,p){
   let best=Infinity,s=0;
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],vx=b[0]-a[0],vz=b[1]-a[1],n=vx*vx+vz*vz||1;
@@ -68,6 +68,73 @@ function project(points,cum,p){
   return {s,distance:best};
 }
 
+// Ways of one street joined end to end into chains, each piece with its section turned
+// to the chain's direction (a reversed way swaps forward/backward and left/right). OSM
+// splits Bloor St W into six ways with different lane tags; painting them one by one
+// made the centre line jump at every join (spec 0017, iteration 2).
+const close=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.6;
+function orient(section,reversed){
+  if(!reversed)return section;
+  return {...section,forward:section.backward,backward:section.forward,left:section.right,right:section.left,
+    leftEdge:-section.rightEdge,rightEdge:-section.leftEdge,centre:-section.centre};
+}
+export function roadChains(world,accept=()=>true){
+  const roads=world.features.filter(f=>isCarRoad(f)&&accept(f));
+  const groups=new Map();
+  for(const road of roads){const key=road.tags.name??'osm:'+road.osmId;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(road);}
+  const chains=[];
+  for(const [name,ways] of groups){
+    const remaining=[...ways];
+    while(remaining.length){
+      const chain=[{way:remaining.shift(),reversed:false}];
+      const ends=()=>{
+        const f=chain[0],l=chain.at(-1);
+        return [f.reversed?f.way.points.at(-1):f.way.points[0],l.reversed?l.way.points[0]:l.way.points.at(-1)];
+      };
+      for(let grown=true;grown;){
+        grown=false;
+        const [head,tail]=ends();
+        for(let i=0;i<remaining.length;i++){
+          const w=remaining[i],a=w.points[0],b=w.points.at(-1);
+          if(close(tail,a))chain.push({way:w,reversed:false});
+          else if(close(tail,b))chain.push({way:w,reversed:true});
+          else if(close(head,b))chain.unshift({way:w,reversed:false});
+          else if(close(head,a))chain.unshift({way:w,reversed:true});
+          else continue;
+          remaining.splice(i,1);grown=true;break;
+        }
+      }
+      const points=[],pieces=[];
+      for(const {way,reversed} of chain){
+        const own=reversed?[...way.points].reverse():way.points;
+        const start=points.length?measure(points).at(-1):0;
+        for(const point of own)if(!points.length||!close(point,points.at(-1)))points.push(point);
+        pieces.push({way,reversed,start,section:orient(roadSection(way),reversed)});
+      }
+      const cum=measure(points);
+      pieces.forEach((piece,i)=>{piece.end=pieces[i+1]?.start??cum.at(-1);});
+      chains.push({name,points,cum,length:cum.at(-1),pieces,ways:chain.map(c=>c.way)});
+    }
+  }
+  return chains;
+}
+const TAPER=15;
+// Section at distance s along a chain: lane counts and bike lanes from the piece there;
+// edge and centre offsets are a moving average over ±TAPER metres, so they never jump,
+// even where a piece is shorter than the taper (spec 0017, iteration 2).
+const pieceAt=(chain,s)=>{let i=chain.pieces.findIndex(p=>s<p.end);return chain.pieces[i<0?chain.pieces.length-1:i];};
+export function sectionAt(chain,s){
+  const piece=pieceAt(chain,s),base={...piece.section};
+  const sums={leftEdge:0,rightEdge:0,centre:0,laneWidth:0};let n=0;
+  for(let k=-TAPER;k<=TAPER;k+=1){
+    const q=pieceAt(chain,Math.max(0,Math.min(chain.length,s+k))).section;
+    for(const key in sums)sums[key]+=q[key];n++;
+  }
+  for(const key in sums)base[key]=sums[key]/n;
+  base.osmId=piece.way.osmId;
+  return base;
+}
+
 export function markingPlan(world){
   const roads=world.features.filter(isCarRoad);
   const crossings=world.features.filter(f=>f.kind==='path'&&f.tags?.footway==='crossing');
@@ -75,75 +142,110 @@ export function markingPlan(world){
   const [w,n,e,s]=world.bbox;
   const inBox=p=>p.x>=w&&p.x<=e&&p.z>=n&&p.z<=s;
   const lines=[],symbols=[],green=[],separators=[],posts=[],bars=[];
-  for(const road of roads){
-    const t=road.tags,section=roadSection(road);
-    if(!MAJOR.has(t.highway)&&!section.left&&!section.right&&!section.shared)continue;
-    const points=road.points,cum=measure(points),length=cum.at(-1);
-    const others=roads.filter(o=>o!==road&&(o.tags.name??'')!==(t.name??'#'));
-    const ownCrossings=crossings.filter(c=>c.points.some((p,i)=>i&&project(points,cum,p).distance<section.half+1));
+  const painted=road=>{const section=roadSection(road);return MAJOR.has(road.tags.highway)||section.left||section.right||section.shared;};
+  for(const chain of roadChains(world,painted)){
+    const {points,cum,length}=chain;
+    const half=chain.pieces[0].section.half;
+    const others=roads.filter(o=>!chain.ways.includes(o)&&(o.tags.name??'')!==(chain.name));
+    const ownCrossings=crossings.filter(c=>c.points.some(p=>project(points,cum,p).distance<half+1));
     const inJunction=p=>others.some(o=>o.points.some((q,i)=>i&&nearSegment([p.x,p.z],o.points[i-1],q)<roadHalf(o)+.4));
     const onCrosswalk=p=>ownCrossings.some(c=>c.points.some((q,i)=>i&&nearSegment([p.x,p.z],c.points[i-1],q)<1.9));
     const clear=p=>inBox(p)&&!inJunction(p)&&!onCrosswalk(p);
-    const line=(offset,color,width,dash=null)=>{
+    const sections=[];for(let d=0;d<=length;d+=.5)sections.push([d,sectionAt(chain,d)]);
+    // Runs shorter than `minimum` metres (fragments at junction edges) are dropped.
+    const line=(offsetOf,color,width,dash=null,minimum=1.5)=>{
       let run=[];
-      const flush=()=>{if(run.length>1)lines.push({osmId:road.osmId,color,width,points:run});run=[];};
-      for(let d=0;d<=length;d+=.5){
+      const flush=()=>{if(run.length>1&&(run.length-1)*.5>=minimum||run.length>1&&run.joined)lines.push({osmId:run.osmId,color,width,dashed:Boolean(dash),points:dash?[run[0],run.at(-1)]:run});run=[];};
+      for(const [d,section] of sections){
+        const offset=offsetOf(section);
+        if(offset===null){flush();continue;}
         const p=at(points,cum,d,offset);
         const on=dash?(d%(dash[0]+dash[1]))<dash[0]:true;
-        if(on&&clear(p))run.push([p.x,p.z]);else flush();
+        if(on&&clear(p)){
+          // Split at a way boundary but keep the joint point, so the line stays continuous
+          // while each run still names the OSM way it paints.
+          if(run.length&&run.osmId!==section.osmId){const joint=run.at(-1),keep=run.length>1;flush();run=[joint];run.joined=keep;}
+          if(run.length<=1)run.osmId=section.osmId;
+          run.push([p.x,p.z]);
+        }else flush();
       }
       flush();
     };
-    if(section.centreLine){line(section.centre-.1,'yellow',.1);line(section.centre+.1,'yellow',.1);}
-    for(let k=1;k<section.forward;k++)line(section.centre+k*section.laneWidth,'white',.1,[3,6]);
-    for(let k=1;k<section.backward;k++)line(section.centre-k*section.laneWidth,'white',.1,[3,6]);
-    for(const [side,bike] of [[-1,section.left],[1,section.right]]){
-      if(!bike)continue;
-      const inner=side<0?section.leftEdge:section.rightEdge;
-      const laneEdge=side*(section.half-BIKE),laneMid=side*(section.half-BIKE/2);
-      line(laneEdge,'white',.15);
-      if(bike.separated)line(inner,'white',.1);
-      // Green conflict paint where the bike lane crosses a side street, and the bike pictograms.
+    line(x=>x.centreLine?x.centre-.1:null,'yellow',.1);
+    line(x=>x.centreLine?x.centre+.1:null,'yellow',.1);
+    for(let k=1;k<3;k++){
+      line(x=>k<x.forward?x.centre+k*x.laneWidth:null,'white',.1,[3,6]);
+      line(x=>k<x.backward?x.centre-k*x.laneWidth:null,'white',.1,[3,6]);
+    }
+    for(const side of [-1,1]){
+      const bikeOf=x=>side<0?x.left:x.right;
+      line(x=>bikeOf(x)?side*(x.half-BIKE):null,'white',.15,null,3);
+      line(x=>bikeOf(x)?.separated?(side<0?x.leftEdge:x.rightEdge):null,'white',.1,null,3);
+      const laneMid=side*(half-BIKE/2);
       let patch=[];
-      const flushPatch=()=>{if(patch.length>1)green.push({osmId:road.osmId,width:BIKE,points:patch});patch=[];};
-      for(let d=0;d<=length;d+=.5){
+      const flushPatch=()=>{if(patch.length>1)green.push({osmId:chain.pieces[0].way.osmId,width:BIKE,points:patch});patch=[];};
+      for(const [d,section] of sections){
         const p=at(points,cum,d,laneMid);
-        // Toronto conflict-zone paint: green blocks, 2 m on, 1 m off.
-        if(inBox(p)&&inJunction(p)&&!onCrosswalk(p)&&d%3<2)patch.push([p.x,p.z]);else flushPatch();
+        if(bikeOf(section)&&inBox(p)&&inJunction(p)&&!onCrosswalk(p)&&d%3<2)patch.push([p.x,p.z]);else flushPatch();
       }
       flushPatch();
       for(let d=8;d<length-4;d+=24){
-        const p=at(points,cum,d,laneMid);
-        if(clear(p)&&clear(at(points,cum,d+2,laneMid))&&clear(at(points,cum,d-2,laneMid)))
+        const section=sectionAt(chain,d),p=at(points,cum,d,laneMid);
+        if(bikeOf(section)&&clear(p)&&clear(at(points,cum,d+2,laneMid))&&clear(at(points,cum,d-2,laneMid)))
           symbols.push({kind:'bike',x:p.x,z:p.z,yaw:Math.atan2(side*p.dx,side*p.dz)});
       }
-      if(bike.separated){
-        const mid=side*(section.half-BIKE-BUFFER/2);
-        for(let d=1.5;d<length-1.5;d+=3.6){
-          const a=at(points,cum,d-1.25,mid),b=at(points,cum,d+1.25,mid),c=at(points,cum,d,mid);
-          if(!clear(a)||!clear(b))continue;
-          separators.push({x:c.x,z:c.z,yaw:Math.atan2(-c.dz,c.dx),length:2.5});
-          posts.push({x:c.x,z:c.z});
-        }
+      const pieces=[];
+      for(let d=1.5;d<length-1.5;d+=3.6){
+        const section=sectionAt(chain,d);
+        if(!bikeOf(section)?.separated)continue;
+        const mid=side*(half-BIKE-BUFFER/2);
+        const a=at(points,cum,d-1.25,mid),b=at(points,cum,d+1.25,mid),c=at(points,cum,d,mid);
+        if(clear(a)&&clear(b))pieces.push({d,x:c.x,z:c.z,yaw:Math.atan2(-c.dz,c.dx),length:2.5});
+      }
+      // A lone separator piece (no neighbour) is a leftover at a junction edge.
+      for(const piece of pieces)if(pieces.some(o=>o!==piece&&Math.abs(o.d-piece.d)<4)){
+        separators.push({x:piece.x,z:piece.z,yaw:piece.yaw,length:piece.length});posts.push({x:piece.x,z:piece.z});
       }
     }
-    if(section.shared)for(let d=10;d<length-4;d+=28)for(const side of [-1,1]){
-      const p=at(points,cum,d,section.centre+side*section.laneWidth*.55);
-      if(clear(p))symbols.push({kind:'sharrow',x:p.x,z:p.z,yaw:Math.atan2(side*p.dx,side*p.dz)});
+    for(let d=10;d<length-4;d+=28){
+      const section=sectionAt(chain,d);
+      if(!section.shared)continue;
+      for(const side of [-1,1]){
+        const p=at(points,cum,d,section.centre+side*section.laneWidth*.55);
+        if(clear(p))symbols.push({kind:'sharrow',x:p.x,z:p.z,yaw:Math.atan2(side*p.dx,side*p.dz)});
+      }
     }
     // Stop bars before signalised crosswalks, across the approaching half only.
     for(const crossing of ownCrossings.filter(c=>signalled.has(c.osmId))){
       const mid=crossing.points.reduce(([x,z],p)=>[x+p[0]/crossing.points.length,z+p[1]/crossing.points.length],[0,0]);
       const {s:sc,distance}=project(points,cum,mid);
-      if(distance>section.half+2)continue;
-      for(const [ds,from,to] of [[-3.2,section.centre+.2,section.rightEdge],[3.2,section.leftEdge,section.centre-.2]]){
+      if(distance>half+2)continue;
+      for(const [ds,fromOf,toOf] of [[-3.2,x=>x.centre+.25,x=>x.rightEdge],[3.2,x=>x.leftEdge,x=>x.centre-.25]]){
         if(sc+ds<0||sc+ds>length)continue;
-        const a=at(points,cum,sc+ds,from),b=at(points,cum,sc+ds,to);
+        const section=sectionAt(chain,sc+ds);
+        const a=at(points,cum,sc+ds,fromOf(section)),b=at(points,cum,sc+ds,toOf(section));
         if(inBox(a)&&inBox(b))bars.push({osmId:crossing.osmId,points:[[a.x,a.z],[b.x,b.z]],width:.45});
       }
     }
   }
-  return {lines,symbols,green,separators,posts,bars};
+  // Tactile warning pads where each mapped crossing meets the sidewalk: walk out from the
+  // crossing's middle along its line until it leaves the carriageway.
+  const pads=[];
+  const onRoad=([x,z])=>roads.some(r=>r.points.some((q,i)=>i&&nearSegment([x,z],r.points[i-1],q)<roadHalf(r)));
+  for(const crossing of crossings){
+    const pts=crossing.points,cum=measure(pts),length=cum.at(-1);
+    if(length<3)continue;
+    for(const dir of [-1,1]){
+      for(let d=length/2;d>=0&&d<=length;d+=dir*.25){
+        const p=at(pts,cum,d);
+        if(onRoad([p.x,p.z]))continue;
+        const c=at(pts,cum,Math.max(0,Math.min(length,d+dir*.35)));
+        if(inBox(c)&&!onRoad([c.x,c.z]))pads.push({osmId:crossing.osmId,x:c.x,z:c.z,yaw:Math.atan2(-p.dz,p.dx)});
+        break;
+      }
+    }
+  }
+  return {lines,symbols,green,separators,posts,bars,pads};
 }
 
 // ---------- Surface geometry ----------
@@ -252,6 +354,14 @@ export function buildStreetSurfaces(world,quality='high'){
   for(const patch of plan.green)strip(paint,patch.points,patch.width,Y.green,green);
   for(const line of plan.lines)strip(paint,line.points,line.width,Y.paint,line.color==='yellow'?yellow:white);
   for(const bar of plan.bars)strip(paint,bar.points,bar.width,Y.paint,white);
+  // Tactile pads: 0.6 m deep across the 2.4 m crossing, raised a little over the walk.
+  const tactile=new THREE.Color(0xc9a23c),border=new THREE.Color(0x8d8a82);
+  for(const pad of plan.pads){
+    const c=Math.cos(pad.yaw),sn=Math.sin(pad.yaw);
+    const corner=(u,w,y)=>[pad.x+u*c+w*sn,y,pad.z-u*sn+w*c];
+    paint.quad(corner(-.36,-1.3,Y.walk+.012),corner(.36,-1.3,Y.walk+.012),corner(.36,1.3,Y.walk+.012),corner(-.36,1.3,Y.walk+.012),border,[0,1,0]);
+    paint.quad(corner(-.3,-1.2,Y.walk+.016),corner(.3,-1.2,Y.walk+.016),corner(.3,1.2,Y.walk+.016),corner(-.3,1.2,Y.walk+.016),tactile,[0,1,0]);
+  }
   for(const symbol of plan.symbols){
     const v0=symbol.kind==='sharrow'?0:.5,v1=v0+.5,c=Math.cos(symbol.yaw),s=Math.sin(symbol.yaw);
     const corner=(u,w)=>[symbol.x+u*c+w*s,Y.paint+.002,symbol.z-u*s+w*c];
@@ -289,7 +399,7 @@ export function buildStreetSurfaces(world,quality='high'){
     }
   }
   return {root,plan,stats:{asphaltTriangles:asphalt.triangles,walkTriangles:walks.triangles,lines:plan.lines.length,symbols:plan.symbols.length,
-    separators:plan.separators.length,posts:plan.posts.length,greenPatches:plan.green.length,stopBars:plan.bars.length},
+    separators:plan.separators.length,posts:plan.posts.length,greenPatches:plan.green.length,stopBars:plan.bars.length,tactilePads:plan.pads.length},
   dispose(){root.removeFromParent();for(const item of owned)item.dispose();}};
 }
 
@@ -496,6 +606,25 @@ export function buildStreetFurniture(world,plan,quality='high'){
 }
 
 // Mapped trees outside the park models: conifers where OSM says needleleaved.
+// Trees inside areas OSM maps as natural=wood (iteration 2): a jittered grid inside the
+// outline, clear of paths and roads. Placement inside the wood is illustrative; the wood is not.
+export function woodTrees(world,quality='high'){
+  const spacing=quality==='low'?10:7,trees=[];
+  const ways=world.features.filter(f=>f.kind==='path');
+  const inside=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,zi]=ring[i],[xj,zj]=ring[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)hit=!hit;}return hit;};
+  for(const wood of world.features.filter(f=>f.kind==='green'&&f.tags?.natural==='wood')){
+    const rand=seeded(Number(wood.osmId)%100000+11),xs=wood.points.map(p=>p[0]),zs=wood.points.map(p=>p[1]);
+    for(let x=Math.min(...xs)+spacing/2;x<Math.max(...xs);x+=spacing)for(let z=Math.min(...zs)+spacing/2;z<Math.max(...zs);z+=spacing){
+      const p=[x+(rand()-.5)*spacing*.7,z+(rand()-.5)*spacing*.7];
+      if(!inside(p,wood.points))continue;
+      if(ways.some(w=>w.points.some((q,i)=>i&&nearSegment(p,w.points[i-1],q)<(isCarRoad(w)?roadHalf(w):walkHalf(w))+1.8)))continue;
+      const [w,n,e,s]=world.bbox;if(p[0]<w+1||p[0]>e-1||p[1]<n+1||p[1]>s-1)continue;
+      trees.push({osmId:Number(wood.osmId)*1000+trees.length,wood:wood.osmId,x:p[0],z:p[1],tags:{leaf_type:rand()<.15?'needleleaved':'broadleaved'}});
+    }
+  }
+  return trees;
+}
+
 export function buildMappedTrees(trees,quality='high'){
   const batch=new Batch(),seg=quality==='low'?6:9;
   const cone=new THREE.ConeGeometry(1,1,seg).translate(0,.5,0),trunk=new THREE.CylinderGeometry(.7,1,1,6).translate(0,.5,0);

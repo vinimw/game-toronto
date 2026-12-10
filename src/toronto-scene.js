@@ -5,9 +5,10 @@ import {EDGE_VARIANTS,buildEdgeForest,parkEdgeObstacles,parkEdgeTrees,selectEdge
 import {buildParkSign} from './toronto-park-sign.js';
 import {buildGateAura} from './gate-aura.js';
 import {GATE_AURA,insideAura} from './regions.js';
-import {buildStreetSurfaces,buildStreetFurniture,buildMappedTrees,furniturePlan,furnitureObstacles} from './toronto-street-art.js';
+import {buildStreetSurfaces,buildStreetFurniture,buildMappedTrees,furniturePlan,furnitureObstacles,woodTrees} from './toronto-street-art.js';
 import {buildTorontoBuildings} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
+import {buildTraffic,trafficPlan,parkedObstacles} from './toronto-traffic.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
 // street finish, the High Park main gate and the High Park Station exterior. The
@@ -22,13 +23,17 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const canopies=world.features.filter(f=>f.kind==='canopy').map(f=>f.points);
   const furnishing={...furniturePlan(world,plan,canopies,corridorPolyline(world)),lamps:plan.lamps,docks:plan.docks};
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
+  // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
+  obstacles.push(...parkedObstacles(trafficPlan(world).parked));
+  let traffic=null;
   const cityBuildings=world.features.filter(f=>f.kind==='building'&&f.visual!=='station');
   const buildStreetArt=()=>{
-    streets?.dispose();surfaces?.dispose();furniture?.dispose();buildings?.dispose();
+    streets?.dispose();surfaces?.dispose();furniture?.dispose();buildings?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();
     streets=buildStreets(world,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
     surfaces=buildStreetSurfaces(world,quality);scene.add(surfaces.root);
     furniture=buildStreetFurniture(world,furnishing,quality);scene.add(furniture.root);
     buildings=buildTorontoBuildings(world,cityBuildings,quality);scene.add(buildings.root);
+    traffic=buildTraffic(world,quality);scene.add(traffic.root);
   };
   buildStreetArt();
   const massing=stationMassing(world);scene.add(massing.root);
@@ -43,7 +48,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
   let forest=null;
   // Other mapped trees (natural=tree) keep a plain trunk and crown; the entrance trees are drawn with the park models.
   const entranceIds=new Set(entranceTrees.map(tree=>tree[0]).filter(Boolean));
-  const mapped=(world.city?.points??[]).filter(point=>point.type==='tree'&&!entranceIds.has(point.osmId));
+  const mapped=[...(world.city?.points??[]).filter(point=>point.type==='tree'&&!entranceIds.has(point.osmId)),...woodTrees(world)];
   // Conifers where OSM says leaf_type=needleleaved, broadleaf crowns otherwise (spec 0017).
   const trees=buildMappedTrees(mapped,quality);
   for(const tree of mapped)obstacles.push({id:'toronto-tree:'+tree.osmId,sector:'toronto-trees',kind:'tree',x:tree.x,z:tree.z,radius:.24,height:6});
@@ -75,11 +80,12 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
-    surfaces:surfaces?.stats??null,furniture:furniture?.stats??null,buildings:buildings?.stats??null});
+    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,furniture:furniture?.stats??null,buildings:buildings?.stats??null});
   return {
     update(position){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
       if(position)aura.setTouching(insideAura(position));aura.tick(dt);
+      traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles);
     },
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
@@ -103,7 +109,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      trees.dispose();surfaces?.dispose();furniture?.dispose();buildings?.dispose();
+      trees.dispose();surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();furniture?.dispose();buildings?.dispose();
       for(const lease of leases)lease.release();
     },
   };

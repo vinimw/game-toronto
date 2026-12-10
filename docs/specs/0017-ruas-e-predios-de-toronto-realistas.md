@@ -115,5 +115,54 @@ Branch `feat/toronto-city-realism`, a partir de `origin/main` 371255f (com 0015 
 - O estacionamento paralelo da Bloor não tem tag e não foi desenhado.
 - A cena continua plana. Nenhum aparelho físico foi testado.
 
+### Iteração 2: faixas contínuas e carros (pedido do usuário, 2026-12-10)
+O usuário gostou do resultado, mas apontou faixas "quebradas" e pediu carros nas ruas. Mesma spec, mesma branch.
+
+- **Causa das faixas quebradas:** a Bloor é formada por 6 vias OSM com tags diferentes (2 faixas; 3 com faixa de conversão à esquerda), e uma delas está desenhada no sentido contrário. Cada via era pintada sozinha, então a linha central pulava de lado em cada emenda e sobravam pedaços curtos nas bordas dos cruzamentos.
+- **Correção:**
+  - as vias de cada rua (mesmo nome) viram uma cadeia contínua, com a orientação acertada (vias invertidas trocam `forward`/`backward` e esquerda/direita);
+  - a linha central e as bordas de faixa fazem uma transição suave de 15 m de cada lado da mudança de tags;
+  - pedaços de linha com menos de 1,5 m e separadores isolados são descartados.
+- **Carros** (`src/toronto-traffic.js`): comportamento, não geografia, por isso ilustrativos. Os trajetos são a faixa mais externa de cada sentido e as duas conversões à direita entre a High Park Ave e a Bloor, que não cruzam outro fluxo. Quem converge para a Bloor espera uma brecha. A 0015 deixou NPCs fora do escopo dela; agora é o usuário quem pede.
+  - **Em movimento:** carros procedurais de baixo polígono (sedã, hatch, SUV e táxi), em InstancedMesh (uma chamada por modelo). Andam nos centros das faixas que as tags definem, nos dois sentidos da Bloor e da High Park Ave, com a conversão High Park Ave ↔ Bloor no cruzamento. Mantêm distância do carro da frente e **param para a personagem** quando ela está na frente deles, na pista ou na faixa de pedestres. Aparecem e somem nas bordas dos dados.
+  - **Estacionados** só onde o OSM marca `parking:lane=parallel`, que é a Gothic Ave, longe de cruzamentos, travessias e entradas de garagem.
+  - (Revisto na segunda rodada, abaixo: os carros em movimento agora também são sólidos.) Os carros param antes da personagem.
+  - No perfil Low, metade dos carros.
+
+Segunda rodada de pedidos do usuário no mesmo dia: linhas que ainda pareciam erradas, carro atravessável, carros, prédios e calçadas simples demais, e partes do mapa vazias.
+
+- **Linhas:**
+  - as bordas, o centro e a largura das faixas agora são uma média móvel de ±15 m ao longo da cadeia. Antes eram duas transições que se sobrepunham num trecho da Bloor com menos de 30 m e faziam a linha amarela dar um degrau;
+  - cada tracejado é um segmento reto, para não entortar dentro da transição.
+- **Carro sólido:** cada carro em movimento é um obstáculo orientado na grade de obstáculos, atualizado a cada quadro. A personagem não atravessa mais os carros, e os carros continuam parando antes dela.
+- **Modelos dos carros:**
+  - perfil lateral extrudado com bordas arredondadas e caixas de roda;
+  - teto de vidro com teto e colunas pintados;
+  - pneus com calota, faróis, lanternas, grade, retrovisores e placas;
+  - cerca de 1.100 triângulos por carro, quatro modelos, uma chamada de desenho por modelo.
+- **Prédios:**
+  - peitoris e vergas de pedra em 3D, alinhados às janelas da textura de tijolo (fora do perfil Low);
+  - faixa de base em pedra;
+  - cobertura em manta clara com máquinas e tubos de ventilação no telhado.
+  - Corrigido um erro da primeira iteração: o letreiro da loja aparecia espelhado em algumas fachadas.
+- **Calçadas:** piso tátil amarelo onde cada travessia mapeada encontra a calçada (20 placas).
+- **Árvores do bosque:** a área que o OSM mapeia como `natural=wood` (cerca de 6.200 m² ao sul da Bloor, a leste) ganhou cerca de 107 árvores em grade irregular, longe de caminhos e ruas. O bosque é dado do OSM; a posição de cada árvore é ilustrativa.
+- **Mapa "vazio":** o recorte atual tem só 36 prédios no OSM e todos já são desenhados. Os gramados entre as torres da High Park Ave são reais. Preencher mais exigiria:
+  - baixar um recorte maior do OSM, com prédios e árvores além das bordas da cena, como pano de fundo;
+  - ou usar outra fonte aberta, como o inventário de árvores de rua da prefeitura de Toronto.
+  - Os dois são downloads novos e ficam **pendentes de aprovação do usuário**. Árvores ou casas sem dado continuam fora, pela 0015.
+
+**Resultado da iteração 2:**
+
+- `npm test`: 258 testes de JS mais os de Python passam; build e `check-pages-dist` passam.
+- `station-export`: os quatro perfis passam, sem travadas, pop-ins ou erros.
+
+| Perfil | FPS mín. | Chamadas de desenho máx. (iteração 1) | Triângulos máx. |
+| --- | --- | --- | --- |
+| desktop High | 59,4 | 132 (124) | 1,12 M |
+| desktop Balanced | 60 | 130 (121) | — |
+| mobile Balanced (emulado) | 60 | 129 (120) | — |
+| mobile Low (emulado) | 60 | 77 (73) | 0,44 M |
+
 ## Notas posteriores
 *(append-only)*
