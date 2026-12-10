@@ -35,7 +35,9 @@ export function overlapsPolygon(point, polygon, radius) {
   return polygon.some((a, i) => nearSegment(point, a, polygon[(i + 1) % polygon.length]) <= radius);
 }
 
-export function createWalkTest(features, bbox, {onReject,environment}={}) {
+// Spec 0019: `area(x,z,radius)`, when given, also bounds the walk (the Toronto corridor's playable
+// sectors); outside it counts as the region boundary.
+export function createWalkTest(features, bbox, {onReject,environment,area}={}) {
   const obstacles=features.filter(f=>['water','building'].includes(f.kind)||f.tags?.leisure==='swimming_pool')
     .map(feature=>({feature,bounds:cameraBoundsOf(feature)}));
   // Spec 0018: grid of candidates (the Toronto box holds about 900 buildings); same order as before.
@@ -44,7 +46,7 @@ export function createWalkTest(features, bbox, {onReject,environment}={}) {
   function inspect(x,z,radius=PLAYER_RADIUS,current=null){
     let reason=null,feature=null,distance=null;
     if(![x,z,radius].every(Number.isFinite)||radius<0)reason='invalid-coordinate';
-    else if(x<=bbox[0]+radius||x>=bbox[2]-radius||z<=bbox[1]+radius||z>=bbox[3]-radius)reason='region-boundary';
+    else if(x<=bbox[0]+radius||x>=bbox[2]-radius||z<=bbox[1]+radius||z>=bbox[3]-radius||area&&!area(x,z,radius))reason='region-boundary';
     else for(const {feature:f,bounds:[a,b,c,d]} of candidates(x,z,radius)){
       if(x<a-radius||x>c+radius||z<b-radius||z>d+radius)continue;
       if(!overlapsPolygon([x,z],f.points,radius))continue;
@@ -57,7 +59,7 @@ export function createWalkTest(features, bbox, {onReject,environment}={}) {
   const walk=(x,z,radius=PLAYER_RADIUS,current=null)=>{
     // Preserve the inexpensive boolean path unless diagnostics are requested.
     if(!onReject)return Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(radius)&&radius>=0&&
-      x>bbox[0]+radius&&x<bbox[2]-radius&&z>bbox[1]+radius&&z<bbox[3]-radius&&
+      x>bbox[0]+radius&&x<bbox[2]-radius&&z>bbox[1]+radius&&z<bbox[3]-radius&&(!area||area(x,z,radius))&&
       !environment?.query(x,z,radius)&&!candidates(x,z,radius).some(({feature:f,bounds:[a,b,c,d]})=>x>=a-radius&&x<=c+radius&&z>=b-radius&&z<=d+radius&&overlapsPolygon([x,z],f.points,radius));
     const result=inspect(x,z,radius,current);if(!result.allowed)onReject(result);return result.allowed;
   };

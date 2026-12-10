@@ -353,7 +353,8 @@ export function buildStreetSurfaces(world,quality='high'){
   // Spec 0018: round caps only at real dead ends. At junctions the corner fills close the
   // asphalt, and at a clip edge (box or sector) the street goes on in the next piece; a cap
   // there made a blob as wide as the road where it bends.
-  const cars=world.features.filter(isCarRoad),clips=[world.bbox,...(world.clips??[])].filter(Boolean);
+  // Spec 0019: `edge` features (a streamed sector's neighbourhood) shape corners and kerbs only.
+  const cars=world.features.filter(f=>isCarRoad(f)&&!f.edge),clips=[world.bbox,...(world.clips??[])].filter(Boolean);
   const vertexKey=([x,z])=>`${Math.round(x*20)},${Math.round(z*20)}`,uses=new Map();
   for(const road of cars)road.points.forEach(p=>{const k=vertexKey(p);uses.set(k,(uses.get(k)??0)+1);});
   const onClip=([x,z])=>clips.some(([w,n,e,s])=>Math.min(Math.abs(x-w),Math.abs(x-e),Math.abs(z-n),Math.abs(z-s))<.05);
@@ -371,12 +372,12 @@ export function buildStreetSurfaces(world,quality='high'){
       asphalt.tri(c,[a[0],Y.asphalt,a[1]],[b[0],Y.asphalt,b[1]],grey,[0,1,0],[worldUV(c),worldUV([a[0],0,a[1]]),worldUV([b[0],0,b[1]])]);
     }
   }
-  for(const walk of world.features.filter(isPavedWalk)){
+  for(const walk of world.features.filter(f=>isPavedWalk(f)&&!f.edge)){
     const half=walkHalf(walk);
     ribbon(walks,walk.points,half,Y.walk,grey,v=>[v[3]/1.5,(v[4]+half)/(2*half)]);
     for(const end of [walk.points[0],walk.points.at(-1)])disc(walks,end,half,Y.walk-.002,grey,()=>[.4,.5],10);
   }
-  const plan=markingPlan(world);
+  const plan=markingPlan(world.features.some(f=>f.edge)?{...world,features:world.features.filter(f=>!f.edge)}:world);
   for(const patch of plan.green)strip(paint,patch.points,patch.width,Y.green,green);
   for(const line of plan.lines)strip(paint,line.points,line.width,Y.paint,line.color==='yellow'?yellow:white);
   for(const bar of plan.bars)strip(paint,bar.points,bar.width,Y.paint,white);

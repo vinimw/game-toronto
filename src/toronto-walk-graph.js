@@ -17,7 +17,8 @@ export function walkGraph(world,{avoid=()=>false}={}){
   }
   const nearest=(p,canJoin)=>{
     const ranked=[...nodes].filter(([k])=>edges.get(k).length).map(([k,q])=>({key:k,distance:Math.hypot(q[0]-p[0],q[1]-p[1]),q})).sort((a,b)=>a.distance-b.distance);
-    return ranked.find(item=>!canJoin||canJoin(p,item.q))??{key:null,distance:Infinity};
+    // With no free join (an end point off the walk), the nearest node: better a short step than no route.
+    return ranked.find(item=>!canJoin||canJoin(p,item.q))??ranked[0]??{key:null,distance:Infinity};
   };
   // Shortest walk between two points (each joined to its nearest graph node).
   // `canJoin(point,node)`: whether the straight step from an end point to a graph node is free
@@ -81,4 +82,21 @@ export function clearRoute(points,canWalk,{step=.25,reach=2,ease=2,roomy=null}={
     i=j;
   }
   return out;
+}
+
+// Spec 0019: the corridor's walks come from the overview file (each clipped to its sector, and the
+// 0018 box clipped apart), so a walk's loose end may stop a few centimetres to metres short of the
+// next one. Join each loose end to the nearest point of another walk within `reach` metres.
+export function stitchWalks(features,reach=3){
+  const cell=reach,grid=new Map(),k=(x,z)=>Math.floor(x/cell)+':'+Math.floor(z/cell);
+  for(const f of features)for(const p of f.points){const key=k(...p);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(p);}
+  const links=[];
+  for(const f of features)for(const e of [f.points[0],f.points.at(-1)]){
+    let best=null;const cx=Math.floor(e[0]/cell),cz=Math.floor(e[1]/cell);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of grid.get((cx+i)+':'+(cz+j))??[]){
+      const d=Math.hypot(q[0]-e[0],q[1]-e[1]);if(d>.01&&d<reach&&(!best||d<best.d))best={d,q};
+    }
+    if(best)links.push({kind:'path',tags:{highway:'footway'},points:[e,best.q],osmId:'stitch'});
+  }
+  return links;
 }

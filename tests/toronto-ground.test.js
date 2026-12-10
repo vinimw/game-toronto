@@ -15,7 +15,7 @@ async function load(){
   if(cached)return cached;
   const world=prepareTorontoCity(await read('public/data/toronto-city.osm.json'));
   const terrain=await read('public/data/toronto-terrain.json');
-  cached={world,terrain,ground:torontoGround(terrain,world.city.context)};
+  cached={world,terrain,ground:torontoGround(terrain,world.city.terrainBox??world.city.context)};
   return cached;
 }
 const bloorAt=(world,x)=>world.features.filter(f=>f.kind==='path'&&f.tags?.name==='Bloor Street West')
@@ -25,7 +25,12 @@ test('the HRDEM crop covers the surroundings with the park terrain zero', async(
   const {world,terrain,ground}=await load();
   const park=await read('public/data/high-park-terrain.json');
   assert.equal(terrain.zeroMeters,park.zeroMeters);
-  assert.deepEqual(terrain.bboxWgs84,world.city.context.bboxWgs84);
+  // Spec 0019: the crop is the corridor's terrain box, which holds the 0018 surroundings.
+  assert.deepEqual(terrain.bboxWgs84,world.city.terrainBox.bboxWgs84);
+  const [s0,w0,n0,e0]=world.city.context.bboxWgs84,[s1,w1,n1,e1]=terrain.bboxWgs84;
+  assert.ok(s1<=s0&&w1<=w0&&n1>=n0&&e1>=e0,'terrain covers the 0018 surroundings');
+  // Union Station (Front St W) has ground under it.
+  assert.ok(Number.isFinite(ground.at(6880,740)));
   assert.match(terrain.sourceSha256,/^[a-f0-9]{64}$/);
   // Bloor dips about 11 m into the Keele valley and climbs back towards Dundas West.
   const west=ground.at(...bloorAt(world,-143)),keele=ground.at(...bloorAt(world,389)),dundas=ground.at(...bloorAt(world,968));

@@ -120,14 +120,14 @@ function deckPiers(world,ring,pavilions){
 }
 
 // Name and TTC roundel textures (browser only: they paint on a canvas).
-function signTexture(text,{background='#1d1f22',color='#f4f1ea'}={}){
+export function signTexture(text,{background='#1d1f22',color='#f4f1ea'}={}){
   const [element,ctx]=canvas(1024,128);
   ctx.fillStyle=background;ctx.fillRect(0,0,1024,128);
   ctx.fillStyle=color;ctx.font='bold 76px "Helvetica Neue", Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(text,512,68,980);
   return canvasTexture(element,{repeat:false});
 }
-function roundelTexture(){
+export function roundelTexture(){
   const [element,ctx]=canvas(256,256);
   ctx.clearRect(0,0,256,256);
   ctx.fillStyle='#da251d';ctx.beginPath();ctx.arc(128,128,120,0,Math.PI*2);ctx.fill();

@@ -291,3 +291,11 @@ Problemas vistos no teste manual: esquinas com o asfalto encostando direto na gr
 
 ## Notas posteriores
 *(append-only)*
+
+- **2026-12-10 · spec 0019 (V4):** o corredor jogável continua a leste de Dundas West até a Union Station. O que muda aqui:
+  - o recorte HRDEM passa a ser a caixa do corredor (`terrainBox`), que contém o entorno desta spec; o chão vira uma malha por setor mais um chão distante grosso;
+  - a borda leste do recorte jogável deixa de ser borda: a caminhada segue pelos setores jogáveis do corredor quando montados;
+  - a mensagem de chegada em Dundas West não diz mais que o passeio termina ali;
+  - um prédio do entorno pertence ao setor do seu centro (o teste de proximidade passou do primeiro vértice para o centro: os quarteirões do centro têm centenas de metros);
+  - `STOREY` ganha o tipo `civic` (estações, universidade, prédios públicos).
+

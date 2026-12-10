@@ -5,10 +5,12 @@ import * as THREE from 'three';
 import {pointInPolygon} from './geo.js';
 import {worldUVs} from './park-surfaces.js';
 
-export function createTerrain(data,bbox,bboxWgs84){
+// Spec 0019: `maxCells` lets the Toronto corridor's crop (about 560 000 cells) through; the
+// park keeps its 100 000 limit.
+export function createTerrain(data,bbox,bboxWgs84,{maxCells=100000}={}){
   const {width,height,heightsCm,zeroMeters}=data??{};
   if(data?.version!==1||!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||
-    width*height>100000||!Array.isArray(heightsCm)||heightsCm.length!==width*height||
+    width*height>maxCells||!Array.isArray(heightsCm)||heightsCm.length!==width*height||
     !heightsCm.every(v=>Number.isInteger(v)&&v>=0&&v<=40000)||!Number.isFinite(zeroMeters)||
     !/^[a-f0-9]{64}$/.test(data.sourceSha256??'')||JSON.stringify(data.bboxWgs84)!==JSON.stringify(bboxWgs84))
     throw new Error('Modelo de terreno incompleto ou incompatível com o recorte OSM.');

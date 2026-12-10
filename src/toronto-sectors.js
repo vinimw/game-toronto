@@ -78,6 +78,8 @@ export function createSectorStreaming(sectors,build,{loadRadius=260,retainRadius
       await Promise.all(ids.map(id=>load(sectors.find(s=>s.id===id),'rebuild')));
     },
     load:(sector,reason='near')=>load(sector,reason),
+    isActive:id=>active.has(id),
+    handleAt:(x,z)=>active.get(sectorId(x,z))??null,
     has:id=>active.has(id),
     handles:()=>[...active.values()],
     stats:()=>({active:[...active.keys()].sort(),pending:[...pending.keys()],...counts,log:log.slice(-60),

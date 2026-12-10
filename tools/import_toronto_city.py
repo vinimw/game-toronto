@@ -30,6 +30,15 @@ SOURCE = ROOT / 'tools' / 'data' / 'toronto-city.osm-source.json.gz'
 CONTEXT_SOURCE = ROOT / 'tools' / 'data' / 'toronto-context.osm-source.json.gz'
 # Spec 0018: Bloor St W east to Keele and Dundas West.
 EAST_SOURCE = ROOT / 'tools' / 'data' / 'toronto-east.osm-source.json.gz'
+# Spec 0019: the V4 corridor, Dundas West to Union Station (OSM tiles along the corridor), with the
+# City's 3D Massing heights and Centreline (topology report only).
+V4_SOURCE = ROOT / 'tools' / 'data' / 'toronto-v4.osm-source.json.gz'
+MASSING_SOURCE = ROOT / 'tools' / 'data' / 'toronto-massing-v4.json.gz'
+CENTRELINE_SOURCE = ROOT / 'tools' / 'data' / 'toronto-centreline-v4.json.gz'
+SKYLINE_OUTPUT = ROOT / 'public' / 'data' / 'toronto-skyline.json'
+OVERVIEW_OUTPUT = ROOT / 'public' / 'data' / 'toronto-overview.json'
+# Spec 0019: the HRDEM crop under the whole corridor (public/data/toronto-terrain.json).
+TERRAIN_BBOX = (43.6370, -79.4740, 43.6760, -79.3720)
 CONTEXT_DIR = ROOT / 'public' / 'data' / 'toronto-context'
 # Fixed sector grid in the local frame (stable ids whatever the box): toronto:<col>:<row>.
 SECTOR_SIZE = 200
@@ -211,11 +220,17 @@ def number(value):
     return float(value) if re.fullmatch(r'\d+(?:\.\d+)?', str(value or '')) else None
 
 
-def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_trees):
-    """Buildings, roads, walks, woods and trees around the scene (spec 0017, iteration 3)."""
+def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_trees, region=None, heights=None):
+    """Buildings, roads, walks, woods and trees around the scene (spec 0017, iteration 3).
+    Spec 0019: `region` (a set of sector ids) widens it to the V4 corridor's context sectors, and
+    `heights(ring)` adds the 3D Massing height of each building."""
     south, west, north, east = CONTEXT_BBOX
     lo, hi = project(south, west, ORIGIN, rounded=False), project(north, east, ORIGIN, rounded=False)
     bounds = [lo[0], hi[1], hi[0], lo[1]]
+    if region:
+        boxes = [sector_bounds(sid) for sid in region]
+        bounds = [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
+    in_region = (lambda x, z: sector_of(x, z) in region) if region else (lambda x, z: bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3])
     sw, sn, se, ss = scene_bounds
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
     nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
@@ -232,11 +247,19 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
         points = [project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in ids]
         closed = len(ids) >= 4 and ids[0] == ids[-1]
         if tags.get('building') and tags['building'] != 'no' and closed:
-            if any(in_scene(x, z) for x, z in points) or not any(bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3] for x, z in points):
+            if region:
+                cx, cz = sum(p[0] for p in points[:-1]) / (len(points) - 1), sum(p[1] for p in points[:-1]) / (len(points) - 1)
+                if any(in_scene(x, z) for x, z in points) or not in_region(cx, cz):
+                    continue
+            elif any(in_scene(x, z) for x, z in points) or not any(bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3] for x, z in points):
                 continue
-            buildings.append({'osmId': element['id'], 'building': tags['building'], 'levels': number(tags.get('building:levels')),
-                              'height': number(tags.get('height')), 'roofShape': tags.get('roof:shape'), 'name': tags.get('name', ''),
-                              'shop': tags.get('shop'), 'amenity': tags.get('amenity'), 'points': r2(points)})
+            item = {'osmId': element['id'], 'building': tags['building'], 'levels': number(tags.get('building:levels')),
+                    'height': number(tags.get('height')), 'roofShape': tags.get('roof:shape'), 'name': tags.get('name', ''),
+                    'shop': tags.get('shop'), 'amenity': tags.get('amenity'), 'points': r2(points)}
+            massing = heights(points[:-1]) if heights else None
+            if massing:
+                item['massingHeight'] = massing['height']
+            buildings.append(item)
             continue
         highway = tags.get('highway')
         if highway in CONTEXT_ROADS or highway in CONTEXT_WALKS:
@@ -258,7 +281,7 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
     trees = []
     for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags', {}).get('natural') == 'tree'), key=lambda e: e['id']):
         x, z = project(node['lat'], node['lon'], ORIGIN, rounded=False)
-        if in_scene(x, z) or not (bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3]):
+        if in_scene(x, z) or not in_region(x, z):
             continue
         tags = node['tags']
         trees.append({'source': 'osm', 'id': node['id'], 'x': round(x, 2), 'z': round(z, 2), 'leaf': tags.get('leaf_type'),
@@ -270,6 +293,8 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
     duplicates = 0
     for tree in trees_body['trees']:
         x, z = project(tree['lat'], tree['lon'], ORIGIN, rounded=False)
+        if region and not (in_scene(x, z) or in_region(x, z)):
+            continue
         near = [q for i in (-1, 0, 1) for j in (-1, 0, 1) for q in grid.get((int(x // 3) + i, int(z // 3) + j), [])]
         if any((qx - x) ** 2 + (qz - z) ** 2 < 9 for qx, qz in near):
             duplicates += 1
@@ -326,11 +351,15 @@ def overlaps(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
-def split_context(context, scene_bounds):
-    """Spec 0018: the surroundings by sector; lines and woods are clipped to each sector."""
+def split_context(context, scene_bounds, region=None):
+    """Spec 0018: the surroundings by sector; lines and woods are clipped to each sector.
+    Spec 0019: with `region`, only those sectors get a file (the corridor's playable sectors have
+    their own, richer files)."""
     r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
     out = {}
-    bucket = lambda sid: out.setdefault(sid, {'buildings': [], 'roads': [], 'walks': [], 'woods': [], 'trees': []})
+    sink = {'buildings': [], 'roads': [], 'walks': [], 'woods': [], 'trees': []}
+    bucket = lambda sid: out.setdefault(sid, {'buildings': [], 'roads': [], 'walks': [], 'woods': [], 'trees': []}) if region is None or sid in region \
+        else {k: [] for k in sink}
     for building in context['buildings']:
         xs, zs = [p[0] for p in building['points']], [p[1] for p in building['points']]
         bucket(sector_of(sum(xs) / len(xs), sum(zs) / len(zs)))['buildings'].append(building)
@@ -347,20 +376,40 @@ def split_context(context, scene_bounds):
     return out
 
 
-def sector_manifest(scene_bounds, context_bounds, files):
+def sector_manifest(scene_bounds, context_bounds, files, playable=None, region=None, reserved=None):
+    """Spec 0019: the 0018 grid plus the V4 corridor: `playable` sectors (walkable, a rich file),
+    context sectors and `reserved` ones (the CN Tower district, V5)."""
+    ids = set(cells(context_bounds)) if region is None else set(cells(scene_bounds)) | (playable or set()) | region
     sectors = []
-    for sid in cells(context_bounds):
+    for sid in sorted(ids, key=lambda i: tuple(int(v) for v in i.split(':')[1:])):
         bounds = sector_bounds(sid)
-        sectors.append({'id': sid, 'bounds': bounds, 'status': 'playable' if overlaps(bounds, scene_bounds) else 'context',
-                        'context': f'data/toronto-context/{sid.replace(":", "_")}.json' if sid in files else None})
+        status = 'playable' if overlaps(bounds, scene_bounds) or sid in (playable or ()) else 'reserved' if sid in (reserved or ()) else 'context'
+        entry = {'id': sid, 'bounds': bounds, 'status': status,
+                 'context': f'data/toronto-context/{sid.replace(":", "_")}.json' if sid in files else None}
+        if playable and sid in playable:
+            entry['corridor'] = True
+        sectors.append(entry)
     return sectors
 
 
-def overview(context):
-    """Named streets of the surroundings for the global map, simplified to about 3 m."""
+def project_bbox(box):
+    south, west, north, east = box
+    lo, hi = project(south, west, ORIGIN, rounded=False), project(north, east, ORIGIN, rounded=False)
+    return [lo[0], hi[1], hi[0], lo[1]]
+
+
+def overview(context, corridor=None):
+    """Named streets of the surroundings for the global map, simplified to about 3 m.
+    Spec 0019: also the V4 corridor's streets and walks (`walk: true`), for the map."""
     roads = []
-    for road in context['roads']:
-        if road['highway'] not in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified'):
+    items = [(road, False) for road in context['roads']]
+    if corridor:
+        for _, body in sorted(corridor.items()):
+            items += [(road, False) for road in body['roads']] + [(walk, True) for walk in body['walks']]
+    for road, walk in items:
+        if not walk and road['highway'] not in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified'):
+            continue
+        if walk and road['highway'] not in ('footway', 'pedestrian', 'path', 'steps'):
             continue
         points = [road['points'][0]]
         for point in road['points'][1:]:
@@ -368,19 +417,35 @@ def overview(context):
                 points.append(point)
         if points[-1] != road['points'][-1]:
             points.append(road['points'][-1])
-        roads.append({'name': road.get('name', ''), 'highway': road['highway'], 'points': [[round(x), round(z)] for x, z in points]})
+        item = {'name': road.get('name', ''), 'highway': road['highway'], 'points': [[round(x), round(z)] for x, z in points]}
+        if walk:
+            item['walk'] = True
+        roads.append(item)
     return {'roads': roads}
 
 
 def sidewalk_index(body):
-    """Inventory segments in the local frame, with the sides that have a sidewalk."""
+    """Inventory segments in the local frame, with the sides that have a sidewalk.
+    Spec 0019: a grid of them (the corridor's inventory has thousands of segments)."""
     index = []
     for segment in body['segments']:
         for part in segment['parts']:
             points = [project(lat, lon, ORIGIN, rounded=False) for lon, lat in part]
             if len(points) >= 2:
                 index.append({'geoId': segment['geoId'], 'code': segment['code'], 'points': points})
-    return index
+    from toronto_corridor import Grid, ring_bounds
+    return SegmentIndex(index, Grid(index, lambda s: ring_bounds(s['points'])))
+
+
+class SegmentIndex(list):
+    """The segment list, plus `near(x, z, pad)` through a grid."""
+
+    def __init__(self, items, grid):
+        super().__init__(items)
+        self.grid = grid
+
+    def near(self, x, z, pad):
+        return self.grid.near(x, z, pad)
 
 
 def inventory_sidewalk(points, index):
@@ -398,7 +463,7 @@ def inventory_sidewalk(points, index):
             t = (k + .5) / max(1, int(length // 10))
             px, pz = ax + (bx - ax) * t, az + (bz - az) * t
             best = None
-            for segment in index:
+            for segment in (index.near(px, pz, 12) if hasattr(index, 'near') else index):
                 q = segment['points']
                 for j in range(1, len(q)):
                     (cx, cz), (dx, dz) = q[j - 1], q[j]
@@ -430,6 +495,17 @@ def inventory_sidewalk(points, index):
     return side, geo_id
 
 
+def apply_corridor_inventory(layer):
+    """Spec 0019: the inventory side on the corridor's roads (`inventorySidewalk`), as in the context."""
+    index = sidewalk_index(json.loads(gzip.decompress(SIDEWALK_SOURCE.read_bytes())))
+    for body in layer.values():
+        for road in body['roads'] + body['edge']:
+            if road['highway'] in INVENTORY_ROADS:
+                found = inventory_sidewalk(road['points'], index)
+                if found:
+                    road['inventorySidewalk'], road['inventoryGeoId'] = found[0], str(found[1])
+
+
 def apply_sidewalk_inventory(output, context):
     """Tag scene roads (inventory:sidewalk) and context roads (inventorySidewalk) in place."""
     inventory = json.loads(gzip.decompress(SIDEWALK_SOURCE.read_bytes()))
@@ -450,19 +526,236 @@ def apply_sidewalk_inventory(output, context):
     return {**inventory['source'], 'segments': len(inventory['segments']), 'matchedRoads': matched}
 
 
-def main():
+def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_ids):
+    """Spec 0019: the V4 playable sectors, one rich file each. Buildings (whole outline, by
+    centroid) with their parts and Massing height; streets and walks clipped to the sector, plus
+    the 30 m around it (`edge`) so corners and kerbs at the border see their neighbours; mapped
+    points, greens, rail and the railway land the walk must not cross; City and OSM trees.
+    Nothing inside the 0018 box (that stays the scene file's)."""
+    from toronto_corridor import BUILDING_TAGS, CAR, MARGIN, ROAD_TAGS, WALKS
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    proj = lambda n: project(n['lat'], n['lon'], ORIGIN, rounded=False)
+    r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
+    sw, sn, se, ss = scene_bounds
+    in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
+    out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
+                 'points': [], 'trees': []} for sid in sorted(playable)}
+    centre = lambda pts: (sum(p[0] for p in pts[:-1]) / (len(pts) - 1), sum(p[1] for p in pts[:-1]) / (len(pts) - 1))
+    stats = {'buildings': 0, 'massingHeights': 0, 'osmHeights': 0, 'levelsOnly': 0, 'parts': 0}
+    pending_parts = []
+    for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
+        tags, ids = element.get('tags', {}), element.get('nodes', [])
+        if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in landmark_ids:
+            continue
+        points = [proj(nodes[n]) for n in ids]
+        closed = len(ids) >= 4 and ids[0] == ids[-1]
+        if closed and tags.get('building') not in (None, 'no'):
+            cx, cz = centre(points)
+            sid = sector_of(cx, cz)
+            if sid not in out or any(in_scene(x, z) for x, z in points):
+                continue
+            massing = heights(points[:-1])
+            item = {'osmId': element['id'], 'tags': {k: tags[k] for k in BUILDING_TAGS if k in tags}, 'points': r2(points)}
+            if massing:
+                item['massingHeight'] = massing['height']
+                stats['massingHeights'] += 1
+            elif number(tags.get('height')):
+                stats['osmHeights'] += 1
+            else:
+                stats['levelsOnly'] += 1
+            out[sid]['buildings'].append(item)
+            stats['buildings'] += 1
+            continue
+        if closed and tags.get('building:part') not in (None, 'no'):
+            cx, cz = centre(points)
+            if not in_scene(cx, cz):
+                num = lambda key: number(tags.get(key))
+                pending_parts.append(((cx, cz), {'osmId': element['id'], 'part': tags['building:part'], 'levels': num('building:levels'),
+                                                 'minLevel': num('building:min_level') or 0, 'height': num('height'), 'minHeight': num('min_height'),
+                                                 'points': r2(points)}))
+            continue
+        highway, railway = tags.get('highway'), tags.get('railway')
+        kind = classify(tags, closed)
+        if highway in CAR or highway in WALKS:
+            if tags.get('area') == 'yes' or highway == 'proposed':
+                continue
+            item = {'osmId': element['id'], 'highway': highway, **{k: tags[k] for k in ROAD_TAGS if k in tags}}
+            xs, zs = [p[0] for p in points], [p[1] for p in points]
+            for sid in cells([min(xs) - MARGIN, min(zs) - MARGIN, max(xs) + MARGIN, max(zs) + MARGIN]):
+                if sid not in out:
+                    continue
+                b = sector_bounds(sid)
+                for part in clip_line(points, b):
+                    for piece in outside_box(part, scene_bounds):
+                        if len(piece) >= 2:
+                            out[sid]['roads' if highway in CAR else 'walks'].append({**item, 'points': r2(piece)})
+                wide = [b[0] - MARGIN, b[1] - MARGIN, b[2] + MARGIN, b[3] + MARGIN]
+                for part in clip_line(points, wide):
+                    for ring_piece in outside_box(part, b):
+                        for piece in outside_box(ring_piece, scene_bounds):
+                            if len(piece) >= 2:
+                                out[sid]['edge'].append({**item, 'points': r2(piece)})
+            continue
+        if kind in ('green', 'water') or (closed and (tags.get('landuse') == 'railway')):
+            xs, zs = [p[0] for p in points], [p[1] for p in points]
+            for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
+                if sid not in out:
+                    continue
+                for ring in clip_polygon(points, sector_bounds(sid)):
+                    if len(ring) >= 3 and not all(in_scene(x, z) for x, z in ring):
+                        key = 'railLand' if tags.get('landuse') == 'railway' else 'greens'
+                        out[sid][key].append({'osmId': element['id'], 'tags': {k: tags[k] for k in ('leisure', 'landuse', 'natural', 'name', 'water') if k in tags},
+                                              'points': r2(ring)})
+            continue
+        if railway in ('rail', 'tram', 'subway', 'light_rail') and not closed:
+            xs, zs = [p[0] for p in points], [p[1] for p in points]
+            for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
+                if sid in out:
+                    for part in clip_line(points, sector_bounds(sid)):
+                        for piece in outside_box(part, scene_bounds):
+                            if len(piece) >= 2:
+                                out[sid]['rails'].append({'osmId': element['id'], 'railway': railway, 'bridge': tags.get('bridge'),
+                                                          'layer': tags.get('layer'), 'points': r2(piece)})
+    # A part goes with the building it stands in (its own sector may differ: Union Station's
+    # colonnade and halls span three sectors), else with the sector of its centre.
+    from toronto_corridor import Grid, ring_bounds, point_in
+    owners = [(sid, b) for sid, body in out.items() for b in body['buildings']]
+    owner_grid = Grid(owners, lambda item: ring_bounds(item[1]['points']))
+    for (cx, cz), part in pending_parts:
+        home = next((sid for sid, b in owner_grid.near(cx, cz) if point_in((cx, cz), b['points'])), None) or sector_of(cx, cz)
+        if home in out:
+            out[home]['parts'].append(part)
+            stats['parts'] += 1
+    for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags')), key=lambda e: e['id']):
+        tags = node['tags']
+        kind = point_kind(tags)
+        if kind is None or underground(tags) and kind != 'subway_entrance':
+            continue
+        x, z = proj(node)
+        sid = sector_of(x, z)
+        if sid not in out or in_scene(x, z):
+            continue
+        out[sid]['points'].append({'osmId': node['id'], 'type': kind, 'x': round(x, 2), 'z': round(z, 2), 'lat': node['lat'], 'lon': node['lon'],
+                                   'tags': {k: tags[k] for k in POINT_TAGS if k in tags}})
+    # City street trees, minus those within 3 m of a mapped OSM tree (as in the context layer).
+    for sid, body in out.items():
+        mapped = [(p['x'], p['z']) for p in body['points'] if p['type'] == 'tree']
+        body['mappedTrees'] = len(mapped)
+    for tree in trees_body['trees']:
+        x, z = project(tree['lat'], tree['lon'], ORIGIN, rounded=False)
+        sid = sector_of(x, z)
+        if sid not in out or in_scene(x, z):
+            continue
+        if any((p['x'] - x) ** 2 + (p['z'] - z) ** 2 < 9 for p in out[sid]['points'] if p['type'] == 'tree'):
+            continue
+        out[sid]['trees'].append({'source': 'toronto', 'id': tree['id'], 'x': round(x, 2), 'z': round(z, 2), 'leaf': None,
+                                  'species': tree['species'], 'dbh': number(tree['dbh'])})
+    return out, stats
+
+
+def skyline_layer(raw, extent_sectors, scene_bounds, heights, landmark_ids):
+    """Spec 0019, decision 4: tall buildings (>= 30 m) of the whole corridor and its context as
+    plain prisms for the distant skyline: outline (at most 16 vertices) and height."""
+    from toronto_corridor import SKYLINE_MIN
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    out = []
+    for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
+        tags, ids = element.get('tags', {}), element.get('nodes', [])
+        if element['id'] in landmark_ids or len(ids) < 4 or ids[0] != ids[-1] or any(n not in nodes for n in ids):
+            continue
+        if tags.get('building') in (None, 'no') and tags.get('building:part') in (None, 'no') or underground(tags):
+            continue
+        points = [project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in ids][:-1]
+        cx, cz = sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)
+        if sector_of(cx, cz) not in extent_sectors:
+            continue
+        massing = heights(points)
+        height = (massing or {}).get('max') or number(tags.get('height'))
+        if not height and number(tags.get('building:levels')):
+            height = number(tags.get('building:levels')) * 3.3
+        if not height or height < SKYLINE_MIN:
+            continue
+        step = max(1, math.ceil(len(points) / 16))
+        out.append({'osmId': element['id'], 'height': round(height, 1), 'base': round(number(tags.get('min_height')) or 0, 1),
+                    'points': [[round(x, 1), round(z, 1)] for x, z in points[::step]]})
+    return out
+
+
+def landmarks_v5(raw):
+    """Spec 0019, decision 8: named OSM features of the CN Tower district, for V5."""
+    from toronto_corridor import V5_LANDMARKS
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    found = []
+    for element in sorted(raw['elements'], key=lambda e: (e['type'], e['id'])):
+        name = element.get('tags', {}).get('name', '')
+        if not any(re.match(p, name) for p in V5_LANDMARKS):
+            continue
+        tags = element['tags']
+        if element['type'] == 'node':
+            pts = [project(element['lat'], element['lon'], ORIGIN, rounded=False)]
+        elif element['type'] == 'way' and all(n in nodes for n in element.get('nodes', [])):
+            pts = [project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in element['nodes']]
+        else:
+            continue
+        kind = tags.get('building') and 'building' or tags.get('highway') and 'street' or tags.get('man_made') or tags.get('leisure') \
+            or tags.get('tourism') or tags.get('highway') or 'feature'
+        found.append({'osmType': element['type'], 'osmId': element['id'], 'name': name, 'kind': kind,
+                      'tags': {k: tags[k] for k in ('man_made', 'tower:type', 'height', 'building', 'leisure', 'tourism', 'highway') if k in tags},
+                      'points': [[round(x, 1), round(z, 1)] for x, z in pts]})
+    return found
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=pathlib.Path, default=OUTPUT)
     parser.add_argument('--context-dir', type=pathlib.Path, default=CONTEXT_DIR)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     # Spec 0018: the playable box reaches Dundas West, so the scene reads all three archives.
+    # Spec 0019: the 0018 scene keeps exactly those three; everything outside its box (context and
+    # the V4 corridor) also reads the V4 tiles, which win where they overlap (newer download).
     raw, source_digest, sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE])
     output = convert(raw, source_digest)
     output['sources'] = sources
+    v4 = V4_SOURCE.exists()
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE]) if v4 else (raw, source_digest, sources)
     trees_body = json.loads(gzip.decompress(TREES_SOURCE.read_bytes()))
     scene_ids = {f['osmId'] for f in output['features']}
     scene_trees = [p for p in output['points'] if p['type'] == 'tree']
-    context = context_layer(raw, source_digest, trees_body, output['bbox'], scene_ids, scene_trees)
+    region = playable = reserved = None
+    heights = lambda ring: None
+    corridor_report = {}
+    if v4:
+        import toronto_corridor as tc
+        nodes = {e['id']: e for e in wide['elements'] if e['type'] == 'node'}
+        local = lambda lat, lon: project(lat, lon, ORIGIN, rounded=False)
+        massing = json.loads(gzip.decompress(MASSING_SOURCE.read_bytes())) if MASSING_SOURCE.exists() else None
+        grid = tc.massing_index(massing, local) if massing else None
+        heights = lambda ring: tc.massing_height(ring, grid)
+        axes = tc.corridor_axes(wide, nodes, local)
+        south, west, north, east = TERRAIN_BBOX
+        lo, hi = local(south, west), local(north, east)
+        playable, corridor_context = tc.classify_sectors(axes, output['bbox'], [lo[0], hi[1], hi[0], lo[1]])
+        old_context = set(cells(project_bbox(CONTEXT_BBOX)))
+        region = (old_context | corridor_context) - playable
+        landmarks = landmarks_v5(wide)
+        landmark_ids = {l['osmId'] for l in landmarks if l['osmType'] == 'way' and l['kind'] != 'street'}
+        reserved = set()
+        # A sector under a V5 landmark (CN Tower, Rogers Centre, aquarium, convention centre,
+        # Roundhouse Park) is reserved, even near Front St, unless a corridor street runs through it.
+        axis_sectors = {sector_of(x, z) for a in axes for x, z in a['points']}
+        for l in landmarks:
+            xs, zs = [p[0] for p in l['points']], [p[1] for p in l['points']]
+            core = set(cells([min(xs), min(zs), max(xs), max(zs)])) if l['kind'] != 'street' else set()
+            playable -= core - axis_sectors
+            reserved.update(cells([min(xs) - 100, min(zs) - 100, max(xs) + 100, max(zs) + 100]))
+        reserved -= playable
+        region |= reserved
+        corridor_report = {'axes': [{'osmId': a['osmId'], 'name': a['name']} for a in axes], 'playableSectors': len(playable),
+                           'massing': massing['source'] if massing else None, 'landmarksV5': landmarks}
+    context = context_layer(wide, wide_digest, trees_body, output['bbox'], scene_ids, scene_trees, region=region, heights=heights)
+    if v4:
+        landmark_ids_all = {l['osmId'] for l in corridor_report['landmarksV5'] if l['kind'] != 'street'}
+        context['buildings'] = [b for b in context['buildings'] if b['osmId'] not in landmark_ids_all]
     print('Context:', context['coverage'])
     # City street trees inside the playable box stay in the scene file (they are solid); the rest of
     # the surroundings goes to one file per sector, loaded by the scene's sector streaming.
@@ -470,7 +763,7 @@ def main():
     # Sidewalk Inventory sides on the OSM roads (OSM's own sidewalk tags take precedence at runtime).
     output['sidewalkInventory'] = apply_sidewalk_inventory(output, context)
     print('Sidewalk Inventory:', output['sidewalkInventory']['matchedRoads'])
-    split = split_context(context, output['bbox'])
+    split = split_context(context, output['bbox'], region)
     args.context_dir.mkdir(parents=True, exist_ok=True)
     for old in args.context_dir.glob('*.json'):
         old.unlink()
@@ -478,14 +771,60 @@ def main():
         path = args.context_dir / (sid.replace(':', '_') + '.json')
         path.write_text(json.dumps({'version': 1, 'dataset': 'toronto-context', 'sector': sid, 'bounds': sector_bounds(sid), **body},
                                    ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    corridor_files = set()
+    if v4:
+        layer, stats = corridor_layer(wide, playable, output['bbox'], trees_body, heights, landmark_ids)
+        apply_corridor_inventory(layer)
+        for sid, body in sorted(layer.items()):
+            path = args.context_dir / (sid.replace(':', '_') + '.json')
+            path.write_text(json.dumps({'version': 1, 'dataset': 'toronto-corridor', 'sector': sid, 'bounds': sector_bounds(sid), 'playable': True, **body},
+                                       ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            corridor_files.add(sid)
+        centreline = json.loads(gzip.decompress(CENTRELINE_SOURCE.read_bytes())) if CENTRELINE_SOURCE.exists() else None
+        seen, roads = set(), []
+        for body in layer.values():
+            for road in body['roads']:
+                if road['highway'] in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified'):
+                    roads.append(road)
+        corridor_report['buildings'] = stats
+        corridor_report['centreline'] = tc.centreline_report(roads, centreline, local)
+        if centreline:
+            corridor_report['centrelineSource'] = centreline['source']
+        print('Corridor:', len(layer), 'playable sectors', stats)
+        print('Centreline:', {k: v for k, v in (corridor_report['centreline'] or {}).items() if k != 'nameDifferences'})
+        extent = playable | region
+        skyline = skyline_layer(wide, extent, output['bbox'], heights, landmark_ids_all)
+        tower = next((l for l in corridor_report['landmarksV5'] if l['name'] == 'CN Tower' and l['tags'].get('man_made') == 'tower'), None) \
+            or next((l for l in corridor_report['landmarksV5'] if l['name'] == 'CN Tower'), None)
+        (args.output.parent / SKYLINE_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-skyline', 'origin': ORIGIN, 'buildings': skyline,
+                                              'placeholders': [{'id': 'cn-tower', 'status': 'placeholder-v5', 'osmType': tower['osmType'], 'osmId': tower['osmId'],
+                                                                'position': [round(sum(p[0] for p in tower['points']) / len(tower['points']), 1),
+                                                                             round(sum(p[1] for p in tower['points']) / len(tower['points']), 1)],
+                                                                'height': number(tower['tags'].get('height')) or 553.3}] if tower else [],
+                                              'source': '© OpenStreetMap contributors; heights: City of Toronto 3D Massing 2025 (OGL – Toronto)'},
+                                             separators=(',', ':')), encoding='utf-8')
+        print('Skyline:', len(skyline), 'buildings,', f"{(args.output.parent / SKYLINE_OUTPUT.name).stat().st_size/1024:.0f} KB")
     output['context'] = {key: context[key] for key in ('bbox', 'bboxWgs84', 'sources', 'coverage')}
     output['sectorSize'] = SECTOR_SIZE
-    output['sectors'] = sector_manifest(output['bbox'], context['bbox'], set(split))
-    output['overview'] = overview(context)
+    output['sectors'] = sector_manifest(output['bbox'], context['bbox'], set(split) | corridor_files, playable=playable, region=region, reserved=reserved)
+    if v4:
+        # Spec 0019: the map's streets are their own file (the corridor made them ~850 KB).
+        (args.output.parent / OVERVIEW_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-overview', **overview(context, corridor=layer)},
+                                              ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        output['overview'] = {'file': 'data/toronto-overview.json'}
+        output['terrainBox'] = {'bbox': [round(v, 2) for v in project_bbox(TERRAIN_BBOX)], 'bboxWgs84': list(TERRAIN_BBOX)}
+        output['corridor'] = {**corridor_report, 'sources': wide_sources}
+        car_roads = [[project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in e['nodes'] if n in nodes]
+                     for e in wide['elements'] if e['type'] == 'way' and e.get('tags', {}).get('highway') in tc.CAR - {'service'}
+                     and e.get('tags', {}).get('tunnel') in (None, 'no')]
+        output['corridorStations'] = tc.station_registry(wide, nodes, local, car_roads)
+        output['corridor']['unionBuilding'] = tc.UNION_BUILDING
+    else:
+        output['overview'] = overview(context)
     args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f"Toronto: {args.output} ({args.output.stat().st_size/1024:.0f} KB) {output['coverage']['waysByClass']} {output['coverage']['pointsByType']}")
     print('Sectors:', sum(s['status'] == 'playable' for s in output['sectors']), 'playable,', len(output['sectors']), 'total;',
-          len(split), 'context files', f"{sum(f.stat().st_size for f in args.context_dir.glob('*.json'))/1024:.0f} KB")
+          len(split) + len(corridor_files), 'files', f"{sum(f.stat().st_size for f in args.context_dir.glob('*.json'))/1024:.0f} KB")
     return 0
 
 

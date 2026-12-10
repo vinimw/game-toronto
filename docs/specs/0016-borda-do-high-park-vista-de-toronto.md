@@ -116,3 +116,6 @@ O usuário pediu, na mesma PR, uma aura azulada e transparente no portão de ent
 
 ## Notas posteriores
 *(append-only)*
+
+- **2026-12-10 · spec 0019:** o material da aura do portão (`gate-aura.js`) é reaproveitado, menor, como portal do metrô TTC na entrada principal de cada estação. A aura do portão não muda.
+

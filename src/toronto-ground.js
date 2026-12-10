@@ -15,7 +15,7 @@ export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
 export function torontoGround(data,context){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
-  const terrain=createTerrain(data,context.bbox,context.bboxWgs84);
+  const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:800000});
   return {
     ...terrain,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
@@ -40,6 +40,55 @@ export function groundGeometry(ground){
   geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
   geometry.setIndex(index);geometry.computeVertexNormals();
   geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  return geometry;
+}
+
+// Spec 0019: the ground of one sector, the same vertices and diagonal as `at()` (the crop
+// is too big for one mesh). The tile covers the sector's cells plus one, so neighbours meet.
+export function groundTile(ground,[w,n,e,s]){
+  const dx=ground.xAt(1)-ground.xAt(0),dz=ground.zAt(1)-ground.zAt(0);
+  const c0=Math.max(0,Math.floor((w-ground.xAt(0))/dx)),c1=Math.min(ground.width-1,Math.ceil((e-ground.xAt(0))/dx));
+  const r0=Math.max(0,Math.floor((n-ground.zAt(0))/dz)),r1=Math.min(ground.height-1,Math.ceil((s-ground.zAt(0))/dz));
+  if(c1<=c0||r1<=r0)return null;
+  const cols=c1-c0+1,rows=r1-r0+1,positions=new Float32Array(cols*rows*3),uvs=new Float32Array(cols*rows*2);
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const k=row*cols+col,x=ground.xAt(c0+col),z=ground.zAt(r0+row);
+    positions.set([x,ground.get(c0+col,r0+row),z],k*3);uvs.set([x/6,-z/6],k*2);
+  }
+  const index=[];
+  for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){
+    const a=row*cols+col,b=a+1,c=a+cols,d=c+1;
+    index.push(a,c,b,d,b,c);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+  geometry.setIndex(index);geometry.computeVertexNormals();
+  geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  return geometry;
+}
+
+// Spec 0019: the far ground, every `step` cells at the lowest of each block and 0.4 m lower,
+// so it stays under the sector tiles drawn over it (it is seen only beyond them).
+export function coarseGroundGeometry(ground,step=4){
+  const cols=Math.ceil((ground.width-1)/step)+1,rows=Math.ceil((ground.height-1)/step)+1;
+  const positions=new Float32Array(cols*rows*3),uvs=new Float32Array(cols*rows*2);
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const c=Math.min(ground.width-1,col*step),r=Math.min(ground.height-1,row*step);
+    let low=Infinity;
+    for(let i=Math.max(0,c-step);i<=Math.min(ground.width-1,c+step);i++)for(let j=Math.max(0,r-step);j<=Math.min(ground.height-1,r+step);j++)low=Math.min(low,ground.get(i,j));
+    const k=row*cols+col,x=ground.xAt(c),z=ground.zAt(r);
+    positions.set([x,low-.4,z],k*3);uvs.set([x/6,-z/6],k*2);
+  }
+  const index=[];
+  for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){
+    const a=row*cols+col,b=a+1,c=a+cols,d=c+1;
+    index.push(a,c,b,d,b,c);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+  geometry.setIndex(index);geometry.computeVertexNormals();
   return geometry;
 }
 

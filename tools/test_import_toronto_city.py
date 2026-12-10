@@ -14,29 +14,35 @@ spec.loader.exec_module(corridor)
 
 class TorontoCityImporterTests(unittest.TestCase):
     def test_snapshot_is_reproducible(self):
-        # Spec 0018: the scene is converted from the three archives merged by element id.
-        raw, digest, sources = corridor.merge_sources([corridor.SOURCE, corridor.CONTEXT_SOURCE, corridor.EAST_SOURCE])
+        # Spec 0019: the whole import (scene, context and corridor sectors, skyline, map streets)
+        # is regenerated from the archives and must equal the committed files byte for byte.
+        import tempfile, contextlib, io
+        public = FILE.parents[1] / 'public' / 'data'
+        with tempfile.TemporaryDirectory() as tmp:
+            out, ctx = pathlib.Path(tmp) / 'toronto-city.osm.json', pathlib.Path(tmp) / 'ctx'
+            with contextlib.redirect_stdout(io.StringIO()):
+                corridor.main(['--output', str(out), '--context-dir', str(ctx)])
+            for name in ('toronto-city.osm.json', 'toronto-skyline.json', 'toronto-overview.json'):
+                self.assertEqual((pathlib.Path(tmp) / name).read_bytes(), (public / name).read_bytes(), name)
+            produced = sorted(p.name for p in ctx.glob('*.json'))
+            self.assertEqual(produced, sorted(p.name for p in (public / 'toronto-context').glob('*.json')))
+            for name in produced:
+                self.assertEqual((ctx / name).read_bytes(), (public / 'toronto-context' / name).read_bytes(), name)
+        snapshot = json.loads((public / 'toronto-city.osm.json').read_text())
+        files = {s['context'] for s in snapshot['sectors'] if s['context']}
+        self.assertEqual(files, {'data/toronto-context/' + n for n in produced})
+
+    def test_corridor_reaches_union_and_reserves_cn_tower(self):
+        # Spec 0019: playable sectors from Dundas West to Union Station; the CN Tower district is reserved.
         snapshot = json.loads((FILE.parents[1] / 'public/data/toronto-city.osm.json').read_text())
-        derived = {key: snapshot.pop(key) for key in ('sources', 'streetTrees', 'context', 'sectorSize', 'sectors', 'overview', 'sidewalkInventory')}
-        converted = corridor.convert(raw, digest)
-        trees = json.loads(gzip.decompress(corridor.TREES_SOURCE.read_bytes()))
-        scene_trees = [p for p in converted['points'] if p['type'] == 'tree']
-        context = corridor.context_layer(raw, digest, trees, converted['bbox'], {f['osmId'] for f in converted['features']}, scene_trees)
-        # Spec 0018: the Sidewalk Inventory sides are tagged after the conversion.
-        self.assertEqual(corridor.apply_sidewalk_inventory(converted, context), derived['sidewalkInventory'])
-        self.assertEqual(converted, snapshot)
-        self.assertEqual(derived['sources'], sources)
-        self.assertEqual(derived['context']['coverage'], context['coverage'])
-        self.assertEqual(derived['streetTrees'], [t for t in context['trees'] if t.get('inScene')])
-        # Every sector file is the split of that layer, and the manifest points at it.
-        split = corridor.split_context(context, snapshot['bbox'])
-        for sector in derived['sectors']:
-            if sector['context'] is None:
-                self.assertNotIn(sector['id'], split)
-                continue
-            body = json.loads((FILE.parents[1] / 'public' / sector['context']).read_text())
-            self.assertEqual(body['sector'], sector['id'])
-            self.assertEqual({k: body[k] for k in ('buildings', 'roads', 'walks', 'woods', 'trees')}, split[sector['id']])
+        status = {s['id']: s['status'] for s in snapshot['sectors']}
+        local = lambda lat, lon: corridor.project(lat, lon, corridor.ORIGIN, rounded=False)
+        for lat, lon in ((43.6453, -79.3806), (43.6683, -79.3999), (43.6602, -79.4355)):  # Union, St George, Dufferin
+            self.assertEqual(status[corridor.sector_of(*local(lat, lon))], 'playable')
+        self.assertEqual(status[corridor.sector_of(*local(43.6426, -79.3871))], 'reserved')  # CN Tower
+        skyline = json.loads((FILE.parents[1] / 'public/data/toronto-skyline.json').read_text())
+        self.assertEqual(skyline['placeholders'][0]['status'], 'placeholder-v5')
+        self.assertGreater(snapshot['corridor']['centreline']['matchedShare'], .9)
 
     def test_sectors_have_stable_ids(self):
         self.assertEqual(corridor.sector_of(0, 0), 'toronto:0:0')
@@ -44,7 +50,7 @@ class TorontoCityImporterTests(unittest.TestCase):
         self.assertEqual(corridor.sector_bounds('toronto:-2:3'), [-400, 600, -200, 800])
 
     def test_context_archives_carry_no_personal_data(self):
-        for path in (corridor.CONTEXT_SOURCE, corridor.EAST_SOURCE):
+        for path in (corridor.CONTEXT_SOURCE, corridor.EAST_SOURCE, corridor.V4_SOURCE):
             raw = json.loads(gzip.decompress(path.read_bytes()))
             self.assertTrue(all(not {'user', 'uid', 'changeset', 'timestamp', 'version'} & set(e) for e in raw['elements']))
         trees = json.loads(gzip.decompress(corridor.TREES_SOURCE.read_bytes()))
@@ -52,6 +58,11 @@ class TorontoCityImporterTests(unittest.TestCase):
         # Sidewalk Inventory: no address ranges, only the block's id, name, code and geometry.
         sidewalks = json.loads(gzip.decompress(corridor.SIDEWALK_SOURCE.read_bytes()))
         self.assertTrue(all(set(s) == {'geoId', 'name', 'code', 'description', 'roadType', 'parts'} for s in sidewalks['segments']))
+        # 3D Massing: heights and footprint only; Centreline: id, name, class and line.
+        massing = json.loads(gzip.decompress(corridor.MASSING_SOURCE.read_bytes()))
+        self.assertTrue(all(set(s) <= {'AVG_HEIGHT', 'MAX_HEIGHT', 'MIN_HEIGHT', 'HEIGHT_MSL', 'SURF_ELEV', 'parts'} for s in massing['shapes']))
+        centreline = json.loads(gzip.decompress(corridor.CENTRELINE_SOURCE.read_bytes()))
+        self.assertTrue(all(set(s) == {'id', 'name', 'feature', 'lines'} for s in centreline['segments']))
 
     def test_archive_has_no_contributor_metadata(self):
         raw = json.loads(gzip.decompress((FILE.with_name('data') / 'toronto-city.osm-source.json.gz').read_bytes()))
