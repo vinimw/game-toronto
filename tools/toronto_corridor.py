@@ -46,10 +46,17 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
 LANDMARKS = [
     {'id': 'cn-tower', 'name': 'CN Tower', 'outline': 32742038, 'relation': 14629176, 'extra': [237587647, 237587646, 931239825],
      'entrances': [768961090], 'address': '290 Bremner Blvd'},
-    {'id': 'rogers-centre', 'name': 'Rogers Centre', 'outline': 7969701, 'extra': [], 'entrances': []},
+    {'id': 'rogers-centre', 'name': 'Rogers Centre', 'outline': 7969701, 'extra': [],
+     'entrances': [10103506161, 13414456280, 13414456279, 13414456281, 59577849, 3592134288]},
     # The aquarium's front steps are mapped as parts just outside its outline: they go with it.
     {'id': 'ripleys-aquarium', 'name': "Ripley's Aquarium of Canada", 'outline': 197447638, 'extra': [], 'entrances': [], 'address': '288 Bremner Blvd', 'near': 15},
-    {'id': 'roundhouse', 'name': 'John Street Roundhouse', 'outline': 24008403, 'extra': [179490240, 888530159], 'entrances': [3061260243]},
+    # Roundhouse Park: the roundhouse, its turntable, the preserved rails inside the park (radial
+    # stalls included), the Sand & Coaling Tower, the Steam Whistle water tower, Don Station and
+    # the mapped historic locomotives and cars (positions only; OSM does not say which engine).
+    {'id': 'roundhouse', 'name': 'John Street Roundhouse', 'outline': 24008403,
+     'extra': [179490240, 888530159, 1086987729, 1326085345, 183625683, 183625682, 1364420914, 1364420922],
+     'entrances': [3061260243, 12426225356, 12426225358, 12426225361],
+     'railsNear': (179490240, 110), 'nodes': [9395860894, 9395860898, 9395860897, 9395860899, 12414420657]},
     {'id': 'skywalk', 'name': 'SkyWalk', 'outline': 32023075, 'extra': [], 'entrances': [], 'line': True},
     {'id': 'rod-robbie-bridge', 'name': 'Rod Robbie Bridge', 'outline': 1385897212, 'extra': [], 'entrances': [], 'altName': 'John Street Bridge'},
 ]
@@ -86,15 +93,29 @@ def landmark_layer(raw, nodes, project):
             w = ways.get(wid)
             if w and all(n in nodes for n in w['nodes']):
                 t = w.get('tags', {})
-                extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'railway', 'name', 'height', 'building:levels', 'layer') if k in t}, 'points': pts(w)})
+                extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'building:part', 'railway', 'man_made', 'name', 'height', 'building:levels', 'layer',
+                                                                         'roof:shape', 'building:colour', 'roof:colour', 'building:material') if k in t}, 'points': pts(w)})
                 excluded.add(wid)
-        entrances = [{'osmId': n, 'name': nodes[n].get('tags', {}).get('name'), 'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]}
+        if spec.get('railsNear') and spec['railsNear'][0] in ways:
+            hub = pts(ways[spec['railsNear'][0]])[:-1]
+            hc = (sum(q[0] for q in hub) / len(hub), sum(q[1] for q in hub) / len(hub))
+            for w in sorted(ways.values(), key=lambda w: w['id']):
+                t = w.get('tags', {})
+                if t.get('railway') == 'rail' and t.get('railway:preserved') == 'yes' and all(n in nodes for n in w['nodes']):
+                    line = pts(w)
+                    if all(math.hypot(q[0] - hc[0], q[1] - hc[1]) <= spec['railsNear'][1] for q in line):
+                        extras.append({'osmId': w['id'], 'tags': {'railway': 'rail', 'preserved': 'yes'}, 'points': line})
+                        excluded.add(w['id'])
+        entrances = [{'osmId': n, 'name': nodes[n].get('tags', {}).get('name') or nodes[n].get('tags', {}).get('ref'),
+                      'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]}
                      for n in spec['entrances'] if n in nodes]
+        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref')},
+                     'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]} for n in spec.get('nodes', []) if n in nodes]
         t = outline.get('tags', {})
         out.append({'id': spec['id'], 'name': spec['name'], **({'altName': spec['altName']} if 'altName' in spec else {}),
                     **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
                     'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
-                    'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances})
+                    'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features})
     return out, excluded
 
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.

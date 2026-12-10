@@ -15,6 +15,9 @@ import {disposeScene} from './scene-resources.js';
 
 export const LANDMARK_MODELS={
   'cn-tower':{far:'assets/landmarks/cn-tower-far.glb',near:'assets/landmarks/cn-tower-near.glb',nearRadius:900},
+  'rogers-centre':{far:'assets/landmarks/rogers-centre-far.glb',near:'assets/landmarks/rogers-centre-near.glb',nearRadius:700},
+  'ripleys-aquarium':{near:'assets/landmarks/ripleys-aquarium-near.glb',nearRadius:600},
+  'roundhouse':{near:'assets/landmarks/roundhouse-near.glb',nearRadius:600},
 };
 const MARGIN=150;
 const loader=new GLTFLoader();
@@ -46,7 +49,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
     const group=new THREE.Group();group.name=`landmark:${l.id}`;group.position.set(x,groundY(x,z),z);root.add(group);
     const item={id:l.id,model,group,x,z,far:null,near:null,loadingNear:null,error:null};
     items.push(item);
-    loadModel(model.far).then(scene=>{if(disposed){disposeScene(scene);return;}item.far=prepare(scene,false);group.add(item.far);sync(item);})
+    if(model.far)loadModel(model.far).then(scene=>{if(disposed){disposeScene(scene);return;}item.far=prepare(scene,false);group.add(item.far);sync(item);})
       .catch(error=>{item.error=String(error);console.warn('Toronto: marco indisponível',l.id,error);});
   }
   function prepare(scene,near){
@@ -60,7 +63,8 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   function update(position){
     if(!position||disposed)return;
     for(const item of items){
-      const d=Math.hypot(position.x-item.x,position.z-item.z);
+      const [px,pz]=Array.isArray(position)?position:[position.x,position.z]; // the scene passes [x, z]
+      const d=Math.hypot(px-item.x,pz-item.z);
       if(d<item.model.nearRadius&&!item.near&&!item.loadingNear){
         item.loadingNear=loadModel(item.model.near).then(scene=>{
           item.loadingNear=null;if(disposed){disposeScene(scene);return;}
@@ -71,9 +75,11 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
       }
     }
   }
+  const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
+  if(import.meta.env?.DEV)globalThis.inspectLandmarks=stats; // review hook, dev only
   return {root,update,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(o.name.startsWith('lighting:'))o.visible=on;});},
-    stats:()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),error:i.error})),
+    stats,
     dispose(){disposed=true;root.removeFromParent();for(const i of items)for(const s of [i.far,i.near])if(s)disposeScene(s);}};
 }
 export {toLandmark};

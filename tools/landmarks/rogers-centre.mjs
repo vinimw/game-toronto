@@ -1,0 +1,123 @@
+// Rogers Centre (docs/specs/0043, fase C). Frame: src/landmark-frame.js (outline 7969701).
+// SOURCES: OSM outline 7969701 (height 86, 31 levels) and its building:part ways (podium and
+// hotel 20–53 m, bowl `roof:shape=dome` 86 m, 1104122006); OSM gates (refs 2, 5, 6, 9A, 12, 14).
+// Wikipedia (Rogers Centre): four roof panels, the north one fixed, two middle panels sliding over
+// it, the south semicircular panel rotating into the stack; "31-storey-high" roof. Modelled
+// CLOSED (the documented configuration seen from the street most of the year).
+// ESTIMATED: bowl wall height (32 m, as the podium parts around it), the roof's rise profile, the
+// panel seam positions (quarters along the bowl's long axis), rib spacing, pilaster rhythm, gate
+// portal size. No sculptures (artworks are not replicated), no interior.
+import * as THREE from 'three';
+import {Batch,mat,faces,prism,loft} from './lib.mjs';
+import {toLandmark} from '../../src/landmark-frame.js';
+
+const M={
+  concrete:mat('precast',0xc6c1b6,{roughness:.86}),
+  concreteDark:mat('precast-shade',0xa29d93,{roughness:.9}),
+  pilaster:mat('pilaster',0xd5d1c7,{roughness:.8}),
+  glass:mat('glass-band',0x2c3a44,{roughness:.15,metalness:.35,side:THREE.DoubleSide}),
+  roof:mat('roof-panels',0xd9dcdc,{roughness:.55,metalness:.35}),
+  rib:mat('roof-ribs',0x8e9396,{roughness:.5,metalness:.5}),
+  portal:mat('gate-portal',0x1f2326,{roughness:.7}),
+  cap:mat('roof-membrane',0x7d7f7b,{roughness:.95}),
+};
+const WALL=32;
+
+const ringOf=(l,points)=>{const r=points.slice(0,-1).map(p=>toLandmark(l,p));return r;};
+const centroid=r=>r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0]);
+function principal(ring){
+  const [cx,cz]=centroid(ring);let xx=0,zz=0,xz=0;
+  for(const [x,z] of ring){xx+=(x-cx)**2;zz+=(z-cz)**2;xz+=(x-cx)*(z-cz);}
+  const a=.5*Math.atan2(2*xz,xx-zz);return {c:[cx,cz],u:[Math.cos(a),Math.sin(a)],v:[-Math.sin(a),Math.cos(a)]};
+}
+// Resample a ring to `n` points evenly by arc length.
+function resample(ring,n){
+  const segs=ring.map((p,i)=>{const q=ring[(i+1)%ring.length];return [p,q,Math.hypot(q[0]-p[0],q[1]-p[1])];});
+  const total=segs.reduce((s,x)=>s+x[2],0),out=[];let k=0,acc=0;
+  for(let i=0;i<n;i++){const d=i/n*total;while(acc+segs[k][2]<d){acc+=segs[k][2];k++;}const [p,q,l]=segs[k],t=(d-acc)/(l||1);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}
+  return out;
+}
+
+// Facade of a podium part: walls with glazed ribbons (by levels) and a parapet.
+function podium(B,ring,h,levels){
+  const storeys=Math.max(1,levels||Math.round(h/4));const step=h/storeys;
+  B.add(M.concrete,prism(ring,0,h,{top:false}));
+  const out=[];
+  for(let k=0;k<storeys;k++){
+    const y0=k*step+step*.38,y1=k*step+step*.82;
+    for(let i=0;i<ring.length;i++){
+      const p=ring[i],q=ring[(i+1)%ring.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<4)continue;
+      const nx=(q[1]-p[1])/l,nz=-(q[0]-p[0])/l,ccw=area(ring)>0?1:-1,o=.06*ccw;
+      const a=[p[0]+nx*o+(q[0]-p[0])*.04,p[1]+nz*o+(q[1]-p[1])*.04],b=[q[0]+nx*o-(q[0]-p[0])*.04,q[1]+nz*o-(q[1]-p[1])*.04];
+      out.push([[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]]);
+    }
+  }
+  B.add(M.glass,faces(out.map(f=>area(ring)>0?f:f.slice().reverse())));
+  B.add(M.cap,prism(ring,h-.02,h,{top:true}));
+}
+const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2;
+
+export function buildRogersCentre(l,detail='near'){
+  const B=new Batch();const near=detail==='near';
+  const bowlPart=l.parts.find(p=>p.roof==='dome');
+  for(const part of l.parts){
+    if(part===bowlPart)continue;
+    const ring=ringOf(l,part.points),h=part.height??(part.levels?part.levels*4:20);
+    if(near)podium(B,ring,h,part.levels);else B.add(M.concrete,prism(ring,0,h));
+  }
+  // Bowl wall: the dome part's outline, pilasters and a top band.
+  const bowl=ringOf(l,bowlPart.points);
+  const n=near?192:64,edge=resample(area(bowl)>0?bowl:bowl.slice().reverse(),n);
+  B.add(M.concrete,loft([{y:0,ring:edge},{y:WALL-2.2,ring:edge}]));
+  B.add(M.concreteDark,loft([{y:WALL-2.2,ring:edge},{y:WALL,ring:edge}]));
+  const {c,u,v}=principal(bowl);
+  const toUV=([x,z])=>[(x-c[0])*u[0]+(z-c[1])*u[1],(x-c[0])*v[0]+(z-c[1])*v[1]];
+  const sMax=Math.max(...edge.map(p=>Math.abs(toUV(p)[0])));
+  if(near){
+    // Pilasters every ~6 m around the bowl.
+    const box=new THREE.BoxGeometry(1.1,WALL-2.4,.8);box.translate(0,(WALL-2.4)/2,0);
+    for(let i=0;i<n;i+=1){const p=edge[i],q=edge[(i+1)%n];const a=Math.atan2(q[1]-p[1],q[0]-p[0]);
+      const nrm=[Math.sin(a),-Math.cos(a)];B.add(M.pilaster,box,new THREE.Matrix4().makeTranslation(p[0]+nrm[0]*.35,0,p[1]+nrm[1]*.35).multiply(new THREE.Matrix4().makeRotationY(-a)));}
+    // Gate portals at the OSM gates: dark recess on the nearest stretch of the bowl or podium.
+    const portal=new THREE.BoxGeometry(8,6,1.2);portal.translate(0,3,0);
+    for(const g of l.entrances){
+      const [x,z]=toLandmark(l,g.point);let best=null;
+      for(let i=0;i<n;i++){const p=edge[i],d=Math.hypot(p[0]-x,p[1]-z);if(!best||d<best.d)best={d,i};}
+      const p=edge[best.i],q=edge[(best.i+1)%n],a=Math.atan2(q[1]-p[1],q[0]-p[0]);
+      const at=best.d<12?p:[x,z];
+      B.add(M.portal,portal,new THREE.Matrix4().makeTranslation(at[0],0,at[1]).multiply(new THREE.Matrix4().makeRotationY(-a)));
+    }
+  }
+  // Roof (closed): a shell from the wall top to 86 m; the centre is the bowl's centroid, so the
+  // crown follows the OSM outline.
+  const rings=near?28:10,top=bowlPart.height??86;
+  const rise=k=>WALL+(top-WALL)*Math.sqrt(Math.max(0,1-k*k));
+  const slices=[];for(let j=0;j<=rings;j++){const k=1-j/rings;slices.push({y:0,ring:edge.map(([x,z])=>[c[0]+(x-c[0])*k,c[1]+(z-c[1])*k])});}
+  const pos=[];
+  for(let j=0;j<rings;j++){const k0=1-j/rings,k1=1-(j+1)/rings;
+    for(let i=0;i<n;i++){const a=slices[j].ring[i],b=slices[j].ring[(i+1)%n],cc=slices[j+1].ring[(i+1)%n],d=slices[j+1].ring[i];
+      pos.push([[a[0],rise(k0),a[1]],[d[0],rise(k1),d[1]],[cc[0],rise(k1),cc[1]],[b[0],rise(k0),b[1]]]);}}
+  B.add(M.roof,faces(pos));
+  if(near){
+    // Panel seams (three, across the long axis) and ribs: transverse on the middle panels, radial
+    // on the two end panels.
+    const surf=(s,t)=>{const x=c[0]+u[0]*s+v[0]*t,z=c[1]+u[1]*s+v[1]*t;
+      // k: fraction of the way to the edge along the ray from the centre.
+      const ang=Math.atan2(z-c[1],x-c[0]);let e=edge[0],dot=-2;
+      for(const p of edge){const d=Math.cos(Math.atan2(p[1]-c[1],p[0]-c[0])-ang);if(d>dot){dot=d;e=p;}}
+      const k=Math.hypot(x-c[0],z-c[1])/Math.max(1,Math.hypot(e[0]-c[0],e[1]-c[1]));return k<1?[x,rise(k)+.25,z]:null;};
+    const strip=(pts,w,material)=>{const quads=[];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(!a||!b)continue;
+      const dx=b[0]-a[0],dz=b[2]-a[2],L=Math.hypot(dx,dz)||1,ox=-dz/L*w/2,oz=dx/L*w/2;
+      quads.push([[a[0]-ox,a[1],a[2]-oz],[a[0]+ox,a[1],a[2]+oz],[b[0]+ox,b[1],b[2]+oz],[b[0]-ox,b[1],b[2]-oz]]);}
+      if(quads.length)B.add(material,faces(quads.flatMap(q=>[q,q.slice().reverse()])));};
+    const tSpan=sMax*1.2;
+    for(const s of [-sMax*.5,0,sMax*.5]){const line=[];for(let t=-tSpan;t<=tSpan;t+=3)line.push(surf(s,t));strip(line,1.8,M.rib);}
+    for(let s=-sMax*.5+9;s<sMax*.5-4;s+=9){if(Math.abs(s)<4)continue;const line=[];for(let t=-tSpan;t<=tSpan;t+=4)line.push(surf(s,t));strip(line,.6,M.rib);}
+    for(const sign of [-1,1])for(let k=1;k<12;k++){const a=(k/12-.5)*Math.PI,line=[];
+      for(let r=0;r<=sMax;r+=4)line.push(surf(sign*(sMax*.5+Math.cos(a)*r),Math.sin(a)*r));strip(line,.6,M.rib);}
+  }
+  const root=new THREE.Group();root.name=`landmark:rogers-centre:${detail}`;
+  for(const mesh of B.meshes('rogers-centre'))root.add(mesh);
+  root.userData={landmark:'rogers-centre',osmId:l.osmId,detail,spec:'0043',configuration:'roof closed'};
+  return root;
+}
