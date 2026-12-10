@@ -4,6 +4,7 @@ import {Batch,place,tintedMaterial,acquireTexture} from './toronto-batch.js';
 import {normalizeRing,centroid} from './building-shape.js';
 import {buildTorontoBuildings,brickWindowsTexture} from './toronto-buildings.js';
 import {buildStreetSurfaces} from './toronto-street-art.js';
+import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,treeKind,treeHeight,thinTrees,purpleLeaved} from './toronto-tree-models.js';
 import {buildEdgeForest,EDGE_VARIANTS} from './toronto-park-edge.js';
 
@@ -164,6 +165,8 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[],data
   // Streets and sidewalks with the scene's own surfaces and lane paint.
   const roadFeatures=[...plan.roads.map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points})),
     ...plan.walks.map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points}))];
+  // Spec 0018: missing sidewalks of the surroundings' streets, as in the scene (buildings stop them).
+  roadFeatures.push(...inventorySidewalks({features:[...roadFeatures,...plan.context.buildings.map(b=>({kind:'building',points:b.points}))],bbox:plan.bbox}).features);
   const surfaces=buildStreetSurfaces({features:roadFeatures,bbox:plan.bbox,clips:[world.bbox,world.city?.area]},quality);
   surfaces.root.position.y=-.012;root.add(surfaces.root);disposers.push(()=>surfaces.dispose());lap('surfaces');
   // Other buildings: the scene's builder with the context streets as frontage.

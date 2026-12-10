@@ -1,3 +1,4 @@
+import {inventorySidewalks} from './toronto-sidewalks.js';
 import {TTC_STATIONS,ttcStationPlans} from './toronto-stations.js';
 import {nearSegment} from './geo.js';
 
@@ -102,6 +103,10 @@ export function prepareTorontoCity(data){
   };
   // Spec 0018: Keele and Dundas West, arrival points outside their real doors.
   world.city.ttcStations=ttcStationPlans(world).map(({id,name,address,entrance,destination,heading})=>({id,name,address,entrance,destination,heading,arrivalRadius:4}));
+  // Spec 0018: sidewalks a street should have (OSM tags, then the City inventory) where none is mapped.
+  const sidewalks=inventorySidewalks(world);
+  world.features.push(...sidewalks.features);
+  world.city.sidewalks={...sidewalks.stats,inventory:data.sidewalkInventory??null};
   return world;
 }
 

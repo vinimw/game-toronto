@@ -16,6 +16,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import math
 import pathlib
 import re
 import sys
@@ -33,6 +34,11 @@ CONTEXT_DIR = ROOT / 'public' / 'data' / 'toronto-context'
 # Fixed sector grid in the local frame (stable ids whatever the box): toronto:<col>:<row>.
 SECTOR_SIZE = 200
 TREES_SOURCE = ROOT / 'tools' / 'data' / 'toronto-street-trees.json.gz'
+# Spec 0018: City of Toronto Sidewalk Inventory, which side of each centreline block has a sidewalk.
+SIDEWALK_SOURCE = ROOT / 'tools' / 'data' / 'toronto-sidewalk-inventory.json.gz'
+INVENTORY_ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street'}
+# SDWLK_Code: 1 south, 2 north, 4 west, 5 east, 7 both. 3 (none or partial), 6, 10-13 say nothing usable.
+INVENTORY_SIDES = {1: [(0, 1)], 2: [(0, -1)], 4: [(-1, 0)], 5: [(1, 0)], 7: 'both'}
 CONTEXT_BBOX = (43.6505, -79.4740, 43.6605, -79.4465)
 HOUSES = {'house', 'detached', 'semidetached_house', 'terrace', 'bungalow'}
 CONTEXT_ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street'}
@@ -240,7 +246,7 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
                 for piece in outside_box(part, scene_bounds):
                     if len(piece) >= 2:
                         item = {'osmId': element['id'], 'highway': highway, 'points': r2(piece)}
-                        for key in ('lanes', 'width', 'footway', 'surface', 'name', 'service'):
+                        for key in ('lanes', 'width', 'footway', 'surface', 'name', 'service', 'sidewalk', 'sidewalk:both', 'sidewalk:left', 'sidewalk:right'):
                             if key in tags:
                                 item[key] = tags[key]
                         (roads if highway in CONTEXT_ROADS else walks).append(item)
@@ -366,6 +372,84 @@ def overview(context):
     return {'roads': roads}
 
 
+def sidewalk_index(body):
+    """Inventory segments in the local frame, with the sides that have a sidewalk."""
+    index = []
+    for segment in body['segments']:
+        for part in segment['parts']:
+            points = [project(lat, lon, ORIGIN, rounded=False) for lon, lat in part]
+            if len(points) >= 2:
+                index.append({'geoId': segment['geoId'], 'code': segment['code'], 'points': points})
+    return index
+
+
+def inventory_sidewalk(points, index):
+    """'both' / 'left' / 'right' / 'none' for an OSM road (left and right of its drawing direction,
+    as OSM's own sidewalk=* tags), from the inventory segment along most of it; None if unmatched."""
+    from collections import Counter
+    votes = Counter()
+    for i in range(1, len(points)):
+        (ax, az), (bx, bz) = points[i - 1], points[i]
+        length = math.hypot(bx - ax, bz - az)
+        if length < 1:
+            continue
+        ux, uz = (bx - ax) / length, (bz - az) / length
+        for k in range(max(1, int(length // 10))):
+            t = (k + .5) / max(1, int(length // 10))
+            px, pz = ax + (bx - ax) * t, az + (bz - az) * t
+            best = None
+            for segment in index:
+                q = segment['points']
+                for j in range(1, len(q)):
+                    (cx, cz), (dx, dz) = q[j - 1], q[j]
+                    seg = math.hypot(dx - cx, dz - cz)
+                    if seg < .5:
+                        continue
+                    vx, vz = (dx - cx) / seg, (dz - cz) / seg
+                    if abs(ux * vx + uz * vz) < .87:  # within 30 degrees, either way
+                        continue
+                    s = max(0, min(seg, (px - cx) * vx + (pz - cz) * vz))
+                    gap = math.hypot(px - (cx + vx * s), pz - (cz + vz * s))
+                    if gap < 12 and (best is None or gap < best[0]):
+                        best = (gap, segment)
+            if not best:
+                continue
+            code = best[1]['code']
+            sides = INVENTORY_SIDES.get(code)
+            if sides == 'both':
+                votes[('both', best[1]['geoId'])] += 1
+            elif sides:
+                # The right of travel is (-uz, ux) in x-east / z-south, as city-streets.js draws kerbs.
+                (cx, cz), = sides
+                votes[('right' if -uz * cx + ux * cz > 0 else 'left', best[1]['geoId'])] += 1
+            else:
+                votes[('none', best[1]['geoId'])] += 1
+    if not votes:
+        return None
+    (side, geo_id), _ = votes.most_common(1)[0]
+    return side, geo_id
+
+
+def apply_sidewalk_inventory(output, context):
+    """Tag scene roads (inventory:sidewalk) and context roads (inventorySidewalk) in place."""
+    inventory = json.loads(gzip.decompress(SIDEWALK_SOURCE.read_bytes()))
+    index = sidewalk_index(inventory)
+    matched = {'scene': 0, 'context': 0, 'unmatched': 0}
+    for feature in output['features']:
+        if feature['kind'] == 'path' and feature['tags'].get('highway') in INVENTORY_ROADS:
+            found = inventory_sidewalk(feature['points'], index)
+            matched['scene' if found else 'unmatched'] += 1
+            if found:
+                feature['tags']['inventory:sidewalk'], feature['tags']['inventory:geo_id'] = found[0], str(found[1])
+    for road in context['roads']:
+        if road['highway'] in INVENTORY_ROADS:
+            found = inventory_sidewalk(road['points'], index)
+            matched['context' if found else 'unmatched'] += 1
+            if found:
+                road['inventorySidewalk'], road['inventoryGeoId'] = found[0], str(found[1])
+    return {**inventory['source'], 'segments': len(inventory['segments']), 'matchedRoads': matched}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=pathlib.Path, default=OUTPUT)
@@ -383,6 +467,9 @@ def main():
     # City street trees inside the playable box stay in the scene file (they are solid); the rest of
     # the surroundings goes to one file per sector, loaded by the scene's sector streaming.
     output['streetTrees'] = [t for t in context['trees'] if t.get('inScene')]
+    # Sidewalk Inventory sides on the OSM roads (OSM's own sidewalk tags take precedence at runtime).
+    output['sidewalkInventory'] = apply_sidewalk_inventory(output, context)
+    print('Sidewalk Inventory:', output['sidewalkInventory']['matchedRoads'])
     split = split_context(context, output['bbox'])
     args.context_dir.mkdir(parents=True, exist_ok=True)
     for old in args.context_dir.glob('*.json'):
