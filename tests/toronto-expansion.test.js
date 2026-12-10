@@ -15,6 +15,8 @@ import {walkGraph,clearRoute} from '../src/toronto-walk-graph.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from '../src/toronto-objectives.js';
 import {createGameState} from '../src/game-state.js';
 import {nearSegment} from '../src/geo.js';
+import {cornerPlan} from '../src/street-corners.js';
+import {roadHalf} from '../src/toronto-street-art.js';
 
 // docs/specs/0018: Bloor St W east to Keele and Dundas West, streamed by sector.
 const root=new URL('../',import.meta.url);
@@ -23,7 +25,7 @@ async function load(){
   if(cached)return cached;
   const world=prepareTorontoCity(JSON.parse(await readFile(new URL('public/data/toronto-city.osm.json',root))));
   // The scene's solid things, as toronto-scene.js adds them to the obstacle grid.
-  const plan=streetPlan(world);
+  const plan=streetPlan(world,world.city.area);
   const canopies=world.features.filter(f=>f.kind==='canopy'&&f.visual!=='ttc-station').map(f=>f.points);
   const obstacles=[...streetObstacles(plan),...furnitureObstacles({...furniturePlan(world,plan,canopies,corridorPolyline(world)),lamps:plan.lamps,docks:plan.docks}),
     ...parkedObstacles(trafficPlan(world).parked)];
@@ -33,7 +35,7 @@ async function load(){
   const solids=[...world.features,...entranceGateBlocks({...world,terrain:{at:()=>0}})];
   const walk=createWalkTest(solids,world.bbox,{environment:grid});
   const buildingsOnly=createWalkTest(solids,world.bbox);
-  cached={world,walk,buildingsOnly};
+  cached={world,walk,buildingsOnly,plan};
   return cached;
 }
 const segmentClear=walk=>(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(l/.25));
@@ -150,4 +152,25 @@ test('arrivals: in walking order, recorded apart from memories, any order reache
   assert.deepEqual(state.state.discoveredMemories,[]);
   const reloaded=createGameState(store);
   assert.ok(['high-park-station','keele-station','dundas-west-station'].every(id=>reloaded.hasArrived(id)));
+});
+
+test('street corners: kerb returns tangent to both road edges, never across another street',async()=>{
+  const {world,plan}=await load();
+  const {corners}=cornerPlan(world,{half:roadHalf});
+  assert.ok(corners.length>200,`${corners.length} corners`);
+  const roads=new Map(world.features.filter(f=>f.kind==='path').map(f=>[f.osmId,f]));
+  const edgeGap=(point,road)=>Math.min(...road.points.slice(1).map((q,i)=>nearSegment(point,road.points[i],q)))-roadHalf(road);
+  for(const corner of corners){
+    assert.ok(corner.radius>1&&corner.radius<=6,corner.id);
+    // Each end of the curve sits on the edge of its own road.
+    const [a,b]=corner.roads.map(id=>roads.get(id));
+    assert.ok(Math.abs(edgeGap(corner.ta,a))<.3,`${corner.id} ta ${edgeGap(corner.ta,a)}`);
+    assert.ok(Math.abs(edgeGap(corner.tb,b))<.3,`${corner.id} tb ${edgeGap(corner.tb,b)}`);
+    // Every point of the curve is the radius away from its centre.
+    for(const p of corner.arc)assert.ok(Math.abs(Math.hypot(p[0]-corner.center[0],p[1]-corner.center[1])-corner.radius)<1e-6);
+  }
+  // The scene draws a kerb along the curves (Bloor St W corners included).
+  const returns=plan.kerbs.filter(run=>String(run.osmId).startsWith('corner:'));
+  assert.ok(returns.length>150,`${returns.length} kerb returns`);
+  assert.ok(plan.corners.some(c=>c.roads.some(id=>roads.get(id)?.tags?.name==='Bloor Street West')));
 });

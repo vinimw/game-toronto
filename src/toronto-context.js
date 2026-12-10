@@ -164,7 +164,7 @@ export function buildTorontoContext(world,quality='high',{sceneTreesKept=[],data
   // Streets and sidewalks with the scene's own surfaces and lane paint.
   const roadFeatures=[...plan.roads.map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points})),
     ...plan.walks.map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points}))];
-  const surfaces=buildStreetSurfaces({features:roadFeatures,bbox:plan.bbox},quality);
+  const surfaces=buildStreetSurfaces({features:roadFeatures,bbox:plan.bbox,clips:[world.bbox,world.city?.area]},quality);
   surfaces.root.position.y=-.012;root.add(surfaces.root);disposers.push(()=>surfaces.dispose());lap('surfaces');
   // Other buildings: the scene's builder with the context streets as frontage.
   const others=plan.others.map(b=>({kind:'building',osmId:b.osmId,tags:{building:b.building,...(b.levels?{'building:levels':String(b.levels)}:{}),...(b.name?{name:b.name}:{})},points:b.points}));

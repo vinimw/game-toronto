@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {cornerPlan} from './street-corners.js';
 import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {nearSegment,seeded} from './geo.js';
 import {realPathAppearance} from './visual-settings.js';
@@ -348,10 +349,26 @@ export function buildStreetSurfaces(world,quality='high'){
   const asphalt=new Batch(),walks=new Batch(),paint=new Batch(),symbols=new Batch();
   const white=new THREE.Color(0xeeede6),yellow=new THREE.Color(0xe2b23a),green=new THREE.Color(0x4f8d5f),grey=new THREE.Color(0xffffff);
   const worldUV=v=>[v[0]/14,v[2]/14];
-  for(const road of world.features.filter(isCarRoad)){
+  // Spec 0018: round caps only at real dead ends. At junctions the corner fills close the
+  // asphalt, and at a clip edge (box or sector) the street goes on in the next piece; a cap
+  // there made a blob as wide as the road where it bends.
+  const cars=world.features.filter(isCarRoad),clips=[world.bbox,...(world.clips??[])].filter(Boolean);
+  const vertexKey=([x,z])=>`${Math.round(x*20)},${Math.round(z*20)}`,uses=new Map();
+  for(const road of cars)road.points.forEach(p=>{const k=vertexKey(p);uses.set(k,(uses.get(k)??0)+1);});
+  const onClip=([x,z])=>clips.some(([w,n,e,s])=>Math.min(Math.abs(x-w),Math.abs(x-e),Math.abs(z-n),Math.abs(z-s))<.05);
+  const deadEnd=p=>uses.get(vertexKey(p))===1&&!onClip(p);
+  for(const road of cars){
     const half=roadHalf(road);
     ribbon(asphalt,road.points,half,Y.asphalt,grey,worldUV);
-    for(const end of [road.points[0],road.points.at(-1)])disc(asphalt,end,half,Y.asphalt,grey,worldUV);
+    for(const end of [road.points[0],road.points.at(-1)])if(deadEnd(end))disc(asphalt,end,half,Y.asphalt,grey,worldUV);
+  }
+  // Spec 0018: the asphalt fills each street corner up to its kerb return.
+  for(const corner of cornerPlan(world,{half:roadHalf}).corners){
+    const c=[corner.corner[0],Y.asphalt,corner.corner[1]];
+    for(let i=1;i<corner.arc.length;i++){
+      const a=corner.arc[i-1],b=corner.arc[i];
+      asphalt.tri(c,[a[0],Y.asphalt,a[1]],[b[0],Y.asphalt,b[1]],grey,[0,1,0],[worldUV(c),worldUV([a[0],0,a[1]]),worldUV([b[0],0,b[1]])]);
+    }
   }
   for(const walk of world.features.filter(isPavedWalk)){
     const half=walkHalf(walk);

@@ -235,6 +235,18 @@ Implementado na branch `feat/toronto-keele-dundas`, a partir de `55bf30f`, em co
   - https://commons.wikimedia.org/wiki/Category:Dundas_West_station
 - O Review Export urbano reduzido fica em `artifacts/reviews/bloor-walk-review.zip` (fora do git): tabela, JSON, capturas (fachadas, cruzamento Bloor/Keele, Indian Grove, aéreas, mapa, chegadas) e vídeo do desktop High.
 
+### Iteração: esquinas e ruas cortadas (teste manual do usuário)
+Problemas vistos no teste manual: esquinas com o asfalto encostando direto na grama e o meio-fio interrompido; a Bloor St W terminava numa mancha de asfalto a oeste da Quebec Ave.
+- **Esquinas** (`src/street-corners.js`): em cada cruzamento de vias de carro (3 ou mais braços no mesmo vértice OSM), cada par de braços vizinhos ganha uma curva de guia tangente às duas bordas.
+  - O asfalto preenche a esquina até a curva, e o meio-fio segue a curva; os meios-fios retos param onde ela começa.
+  - Raios ilustrativos (o OSM não os mapeia): 2,5 m com via de serviço, 4 m em ruas locais, 6 m entre vias principais. O raio diminui quando a rua faz curva logo depois do cruzamento.
+  - Ficam sem curva as esquinas com outra via dentro da curva (entradas de garagem), ângulos muito fechados ou quase retos, a rua do portão (arte própria, spec 0006) e os trechos de travessia.
+  - São 332 esquinas no recorte; o meio-fio não é obstáculo, então a caminhada não muda.
+- **Pontas arredondadas:** o disco no fim de cada via agora só aparece em becos sem saída. Nos cruzamentos quem fecha o asfalto são as esquinas; nos cortes (borda do recorte ou de setor) a rua continua no pedaço seguinte, e o disco formava uma mancha da largura da rua.
+- **Bloor cortada:** o importador tirava do entorno as vias que também estão na cena, inteiras. A parte de fora do recorte se perdia, e a Bloor parava a oeste da Quebec Ave. Agora só os prédios da cena saem do entorno; as vias mantêm a parte de fora.
+- **Servidor de desenvolvimento:** o Vite calcula a versão dos arquivos de dados ao iniciar. Depois de reimportar os dados é preciso reiniciar o servidor, ou o cache de assets entrega a cópia antiga. O build do Pages não tem esse problema.
+- Teste novo: curvas tangentes às bordas das duas vias, com raio constante, e meios-fios de esquina desenhados, inclusive na Bloor. O teste de caminhada passou a usar o mesmo plano de ruas da cena (recorte inteiro).
+
 ### Pendências
 - O chão continua plano. O desnível real da Bloor até Dundas e o da estação Keele não estão no jogo.
 - Os trilhos de superfície da Linha 2 ainda não viram barreira: a personagem pode andar sobre o leito, onde ele não está sob o tabuleiro.

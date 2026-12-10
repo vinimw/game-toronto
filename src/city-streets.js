@@ -3,6 +3,7 @@ import {nearSegment} from './geo.js';
 import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {realPathAppearance} from './visual-settings.js';
 import {cityArea} from './toronto-city.js';
+import {cornerPlan} from './street-corners.js';
 
 // Urban street finish for the High Park → station corridor (docs/specs/0015).
 // Everything here is placed from OSM: kerbs follow mapped road centrelines and
@@ -28,6 +29,8 @@ export function streetPlan(world,area=cityArea){
   const onRoad=(point,except=null,pad=0)=>roadIndex.near(point,Math.max(0,pad)).map(i=>roads[i]).find(road=>road!==except&&
     road.feature.points.some((p,i)=>i&&nearSegment(point,road.feature.points[i-1],p)<road.half+pad));
   const nearCrossing=point=>crossingIndex.near(point).some(i=>{const c=crossings[i];return c.points.some((p,k)=>k&&nearSegment(point,c.points[k-1],p)<1.25);});
+  // Spec 0018: kerb returns round each street corner (the straight kerbs stop at the curve).
+  const corners=cornerPlan(world,{half:f=>realPathAppearance(f).width/2,accept:f=>touches(f.points,area,30)});
   // Kerb samples along both road edges, cut where another road, a crossing or a driveway meets it.
   const kerbs=[];
   for(const road of roads){
@@ -41,7 +44,7 @@ export function streetPlan(world,area=cityArea){
         const nx=-dz/length*side,nz=dx/length*side,steps=Math.max(1,Math.ceil(length/.7));
         for(let j=i===1?0:1;j<=steps;j++){
           const t=j/steps,cx=ax+dx*t,cz=az+dz*t,edge=[cx+nx*half,cz+nz*half];
-          const skip=!inside(edge,area)||(feature.osmId===ENTRANCE_ROAD&&cz>-127)||onRoad(edge,road,.15)||nearCrossing(edge)||
+          const skip=!inside(edge,area)||(feature.osmId===ENTRANCE_ROAD&&cz>-127)||onRoad(edge,road,.15)||nearCrossing(edge)||corners.trims(edge)||
             buildingIndex.near(edge).some(i=>pointIn(edge,buildings[i].points));
           if(skip){flush();continue;}
           run.push({x:edge[0],z:edge[1],nx,nz});
@@ -49,6 +52,20 @@ export function streetPlan(world,area=cityArea){
       }
       flush();
     }
+  }
+  const returns=[];
+  for(const corner of corners.corners){
+    if(corner.roads.includes(ENTRANCE_ROAD))continue;
+    returns.push(corner);
+    let run=[];
+    const flush=()=>{if(run.length>1)kerbs.push({osmId:corner.id,side:0,points:run});run=[];};
+    for(const point of corner.arc){
+      const skip=!inside(point,area)||nearCrossing(point)||buildingIndex.near(point).some(i=>pointIn(point,buildings[i].points));
+      if(skip){flush();continue;}
+      const nx=(corner.center[0]-point[0])/corner.radius,nz=(corner.center[1]-point[1])/corner.radius;
+      run.push({x:point[0],z:point[1],nx,nz});
+    }
+    flush();
   }
   // Crosswalk paint where the crossing runs over a road ribbon.
   const paint=[];
@@ -85,7 +102,7 @@ export function streetPlan(world,area=cityArea){
     const yaw=roadYaw([p.x,p.z],roads),count=Math.min(24,Number.parseInt(p.tags.capacity,10)||8);
     return {id:'city-bikeshare:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw,count,name:p.tags.name??''};
   });
-  return {kerbs,paint,poles,lamps,docks};
+  return {kerbs,corners:returns,paint,poles,lamps,docks};
 }
 
 function pointIn([x,z],polygon){
