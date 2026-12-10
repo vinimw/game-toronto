@@ -34,6 +34,8 @@
         <span id="mission-state" class="mission-state" role="status">◌ EM ANDAMENTO</span>
       </div>
     </section>
+    <div id="objective" class="objective hidden" role="status" aria-live="polite"><span id="objective-icon" aria-hidden="true">◎</span><span id="objective-text">Caminhe até a estação High Park</span><span id="objective-distance"></span></div>
+    <div id="station-label" class="station-label hidden" aria-hidden="true"><strong>High Park Station</strong><small>TTC · Linha 2 Bloor–Danforth</small></div>
     <div class="compass" id="compass">N</div>
     <div class="side-rail"><span class="rail-label">EXPLORAR · DESCOBRIR · LEMBRAR</span></div>
     <div id="action-wrap" class="action-wrap hidden"><button id="action-btn" class="action-btn"><span class="action-key">E</span><span id="action-label">Descobrir memória</span></button></div>
@@ -46,7 +48,7 @@
       <div class="map-heading"><h2 id="map-title">Toronto</h2><button id="close-map" class="close-button" type="button" aria-label="Fechar mapa">×</button></div>
       <canvas id="map-canvas" width="540" height="400" role="img" aria-label="Mapa local, norte para cima" aria-describedby="map-note"></canvas>
       <div class="map-info">
-        <div class="map-key"><span><i class="key-dot player"></i> Você</span><span><i class="key-dot memory"></i> Memória conhecida</span><span><i class="key-dot road"></i> Caminhos</span><span><i class="key-dot portal"></i> Entrada/saída</span></div>
+        <div class="map-key"><span><i class="key-dot player"></i> Você</span><span><i class="key-dot memory"></i> Memória conhecida</span><span><i class="key-dot road"></i> Caminhos</span><span><i class="key-dot portal"></i> Entrada/saída</span><span><i class="key-dot station"></i> Estação</span><span><i class="key-dot route"></i> Rota a pé</span></div>
         <p id="map-note" class="map-note">Mapa ilustrativo</p>
       </div>
     </section>

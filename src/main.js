@@ -25,6 +25,7 @@ import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {avatarAsset,regionAssets,shouldPrefetch} from './preload-plan.js';
 import {loadApprovedAvatar} from './approved-character/avatar.js';
+import {corridorPolyline,distanceToRoute} from './station-corridor.js';
 const $=id=>document.getElementById(id);
 const flags=new URLSearchParams(location.search);
 const reviewCapture=import.meta.env.DEV&&flags.get('review')==='1';
@@ -299,6 +300,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
+    showStationObjective(world.city&&active.id==='high-park'?world.city.station:null);
     if(mapOpen)drawMiniMap();
   },
 });
@@ -315,6 +317,49 @@ function completeMission(){
   $('mission-title').textContent='Memória encontrada ✦';
   $('mission-desc').textContent='Uma lembrança especial já faz parte do seu álbum. Você pode revisitá-la quando quiser.';
   $('mission-state').textContent='✓ CONCLUÍDA'; $('mission-state').classList.add('completed');
+}
+// Walk to High Park Station (docs/specs/0015). Separate from the memory mission:
+// the arrival is stored in `progress.arrivals`, never in the album.
+const STATION_ID='high-park-station';
+let stationObjective=null,boundaryToastAt=-Infinity;
+function showStationObjective(station){
+  stationObjective=station;
+  $('objective').classList.toggle('hidden',!station);
+  $('station-label').classList.add('hidden');
+  if(station)setObjectiveDone(gameState.hasArrived(STATION_ID));
+}
+function setObjectiveDone(done){
+  $('objective').classList.toggle('done',done);
+  $('objective-icon').textContent=done?'✓':'◎';
+  $('objective-text').textContent=done?'Você chegou à estação High Park':'Caminhe até a estação High Park';
+  if(done)$('objective-distance').textContent='· volte ao parque quando quiser';
+}
+const stationLabelPoint=new THREE.Vector3();
+function updateStationObjective(position){
+  const station=stationObjective;
+  if(!station)return;
+  const [dx,dz]=[station.destination[0]-position[0],station.destination[1]-position[1]],distance=Math.hypot(dx,dz);
+  const done=gameState.hasArrived(STATION_ID);
+  if(!done)$('objective-distance').textContent='· '+Math.max(0,Math.round(distance))+' m';
+  if(!done&&distance<=station.arrivalRadius&&!manager.loading){
+    gameState.markArrival(STATION_ID);setObjectiveDone(true);
+    showToast('Você chegou à High Park Station (TTC Linha 2). A porta é o limite deste passeio: dá para voltar ao parque a pé.',6500);
+  }
+  // Floating name over the entrance while it is near and in front of the camera.
+  const [ex,ez]=station.entrance.position;
+  const near=Math.hypot(ex-position[0],ez-position[1])<60;
+  stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
+  const visible=near&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;
+  const label=$('station-label');
+  label.classList.toggle('hidden',!visible);
+  if(visible)label.style.left=((stationLabelPoint.x+1)/2*innerWidth)+'px',label.style.top=((1-stationLabelPoint.y)/2*innerHeight)+'px';
+  // Limit of the playable city: same world edge rule as the park, explained once in a while.
+  const city=world.city,[w,n,e]=city.bbox,parkNorth=world.bbox[1],[x,z]=position;
+  const edge=z<parkNorth+1.6&&(x<w+1.6||x>e-1.6)||z<n+1.6;
+  if(edge&&performance.now()-boundaryToastAt>9000){
+    boundaryToastAt=performance.now();
+    showToast('Esta parte de Toronto ainda não está no jogo. O mapa (M) mostra a área disponível.',4200);
+  }
 }
 let modalTrigger=null;
 function updateOverlay(){
@@ -453,7 +498,10 @@ function requestRecenter(){
     if(!right)coupledRig.align({keepKeyboard:forward!==0});
   }else recentering.request(movementInput(inputs)[0],avatar.root.rotation.y);
 }
-let cameraClearance=null;
+let cameraClearance=null,reviewCameraOverride=null;
+// Review-only free camera for aerial evidence (docs/specs/0015); stripped from production.
+if(reviewCapture)window.setReviewQuality=profile=>{if(!qualityProfiles[profile])throw new Error('Perfil inválido.');quality=profile;applyQuality();return quality;};
+if(reviewCapture)window.setReviewCamera=(eye,look)=>{reviewCameraOverride=eye&&look?{eye,look}:null;};
 const target=new THREE.Vector3();
 // Stage reproducible camera routes without changing the saved game or
 // bypassing the scene transition. This hook is stripped from production.
@@ -513,7 +561,7 @@ if(reviewCapture){
   };
   window.aimExplorationReview=yaw=>{
     if(!Number.isFinite(yaw))throw new Error('Yaw de revisão inválido.');
-    current.yaw=yaw;
+    current.yaw=view.yaw=yaw;
     coupledRig.reset(yaw);
     recentering.reset();
   };
@@ -521,6 +569,13 @@ if(reviewCapture){
 if(import.meta.env.DEV||reviewCapture)window.inspectLoading=()=>({...progress.snapshot(),error:progress.error?.message??null,
   timings:progress.timings(),fetch:{...assets.stats},avatar:avatar.diagnostics().state??'approved',avatarError:avatar.loadError?.message??null,warmUp:warmUpStats,programs:renderer.info.programs?.length??0,programNames:(renderer.info.programs??[]).map(program=>program.name+':'+program.cacheKey.length)});
 if(reviewCapture)window.prepareReviewPresentation=()=>stats.streaming?.primeArrival([avatar.root.position.x,avatar.root.position.z]);
+if(reviewCapture)window.inspectStationCorridor=()=>{
+  const line=world?.city?corridorPolyline(world):null,position=[avatar.root.position.x,avatar.root.position.z];
+  return {available:Boolean(world?.city),city:world?.city?{bbox:world.city.bbox,area:world.city.area,station:world.city.station,dataset:world.city.dataset,
+    sourceSha256:world.city.sourceSha256}:null,route:line,distanceToRoute:line?distanceToRoute(position,line):null,
+    arrived:gameState.hasArrived(STATION_ID),progress:gameState.state.progress,memories:{discovered:gameState.state.discoveredMemories,unlocked:gameState.state.unlockedMemories},
+    position,terrain:stats?.terrain?.at(...position),streaming:stats?.streaming?.city?.()??null,canWalk:stats?.canWalk.inspect(...position)};
+};
 if(reviewCapture)window.inspectWorldStreaming=()=>({
   arrival:manager.active?.visualReadiness??null,
   ...stats?.streaming?.stats(),
@@ -600,6 +655,7 @@ function animate(now){
   cameraClearance=resolveGameplayCamera(target.toArray(),view,stats,cameraClearance,dt,cameraSettings);
   camera.position.fromArray(cameraClearance.position);
   camera.lookAt(target);
+  if(reviewCameraOverride){camera.position.fromArray(reviewCameraOverride.eye);camera.lookAt(...reviewCameraOverride.look);}
 
   let diagnostics;
   if(reviewCapture||movementDebug){
@@ -633,6 +689,7 @@ Direita/frente ${format(projected)} m/s
 Modo: ${recentering.mode} · ${diagnostics.followState}`;
     }
   }
+  if(!blocked)updateStationObjective([avatar.root.position.x,avatar.root.position.z]);
   nearMemory=blocked?null:nearbyMemory(stats.memoryPoints,[avatar.root.position.x,avatar.root.position.z]);
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);
