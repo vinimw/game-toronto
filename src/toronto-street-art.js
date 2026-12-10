@@ -213,7 +213,7 @@ function concreteTexture(size){
   const image=ctx.getImageData(0,0,size,size),data=image.data;
   for(let i=0;i<data.length;i+=4){const v=(rand()-.5)*20;data[i]+=v;data[i+1]+=v;data[i+2]+=v;}
   ctx.putImageData(image,0,0);
-  for(let k=0;k<5;k++){ctx.fillStyle=`rgba(${rand()<.5?'90,88,84':'230,228,222'},.08)`;ctx.beginPath();ctx.arc(rand()*size,rand()*size,size*(.05+rand()*.15),0,7);ctx.fill();}
+  for(let k=0;k<3;k++){ctx.fillStyle=`rgba(${rand()<.5?'90,88,84':'230,228,222'},.035)`;ctx.beginPath();ctx.arc(rand()*size,rand()*size,size*(.08+rand()*.15),0,7);ctx.fill();}
   ctx.fillStyle='#8a877f';ctx.fillRect(0,0,Math.max(2,size/110),size);
   ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(Math.max(2,size/110),0,Math.max(1,size/256),size);
   ctx.fillStyle='rgba(120,118,112,.5)';ctx.fillRect(0,0,size,Math.max(2,size/90));ctx.fillRect(0,size-Math.max(2,size/90),size,Math.max(2,size/90));
@@ -462,7 +462,7 @@ export function buildStreetFurniture(world,plan,quality='high'){
   for(const b of plan.bins){
     // Toronto street bin: dark body with litter, recycling and organics openings.
     const g={x:b.x,z:b.z,yaw:b.yaw};
-    piece(g,box,[0,.5,0],[.74,1.0,.46],0x4a5052);
+    piece(g,box,[0,.5,0],[.74,1.0,.46],0x5e6568);
     piece(g,box,[0,1.03,0],[.78,.06,.5],0x6d7476);
     [0xbfc2c0,0x2d6bb0,0x3e8a4a].forEach((c,k)=>piece(g,box,[-.23+k*.23,.82,.235],[.18,.09,.02],c));
   }

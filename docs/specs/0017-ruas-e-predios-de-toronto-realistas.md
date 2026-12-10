@@ -1,6 +1,6 @@
 # 0017 · Ruas e prédios da cena Toronto mais realistas (Bloor St W, High Park Ave e estação)
 
-- **Status:** proposta
+- **Status:** implementada
 - **Data:** 2026-12-10
 - **Área:** render, mapa-dados, assets, performance
 - **Depende de:** 0015 (cena Toronto real, dados `toronto-city`, rota portão → estação, colisões), 0016 (árvores do parque e letreiro na cena Toronto), 0004 (prédios genéricos do parque continuam iguais), 0001 (origem única, separação dados × arte)
@@ -60,7 +60,60 @@ A 0015 (decisão 3 e alternativas) proíbe mobiliário e árvores "sem dado". Po
 - O parque não muda: o código novo só roda com `dataset==='toronto-city'`.
 
 ## Resultado
-*(preencher ao final)*
+Branch `feat/toronto-city-realism`, a partir de `origin/main` 371255f (com 0015 e 0016).
+
+**Dados** (`tools/import_toronto_city.py`, mesmo arquivo OSM arquivado e mesmo SHA de origem):
+- 8 lojas mapeadas (`storefront`): I.D.A., Garden Foods, Lafayette Cafe, La Diperie Ice Cream, High Park Pharmacy, Pacific Dental, Rabba e Holdengrace. Uma loja entra quando está dentro de um prédio que alcança a cena, mesmo que o nó fique fora do recorte.
+- 11 paraciclos, 1 caixa de correio e 15 `building:part` com andares e andar mínimo.
+- O `toronto-city.osm.json` foi de 61 para 68 KB.
+
+**Ruas** (`src/toronto-street-art.js`, só na cena Toronto):
+- Asfalto com textura procedural e calçadas de concreto em placas de 1,5 m. As larguras das vias são as mesmas de antes, então a rota e as colisões não mudam.
+- 71 linhas pintadas: dupla amarela na Bloor e na High Park Ave, tracejado branco entre faixas do mesmo sentido e linhas de ciclovia.
+- 9 trechos verdes tracejados nas bocas de rua, 6 linhas de retenção nas travessias semaforizadas e 30 pictogramas (bicicleta e sharrow na High Park Ave).
+- 104 segmentos de meio-fio separador com balizador branco, só na Bloor, onde a tag é `track` ou `kerb;flex_post`. No Low, sem balizadores.
+- Mobiliário em lote (3 a 4 chamadas):
+  - semáforos de caixa amarela com moldura, braço sobre a pista nos postes veiculares e focos de pedestre (mão e boneco);
+  - postes de concreto com luminária "cobra head" nos `street_lamp`;
+  - postes TTC com placa (texto genérico "TTC" e linhas do `route_ref`, sem logotipo);
+  - paraciclos, bancos, lixeiras de três frações e a caixa vermelha dos correios;
+  - bike share com bicicletas.
+- As árvores OSM `needleleaved` viram coníferas.
+- O meio-fio de `city-streets.js` continua; ele ganhou as opções `furniture:false` e `kerbTop`.
+
+**Prédios** (`src/toronto-buildings.js`):
+- 42 prédios: 29 walk-ups de tijolo com varandas empilhadas e entrada de pedra, 9 torres, 1 comercial de rua, 1 cobertura (`building=roof`) e 2 casas. As casas continuam no gerador comum.
+- Texturas de canvas com máscara: só o tijolo, o concreto e a faixa de letreiro recebem a cor do prédio; vidro e pedra não. São tijolo com janelas de guilhotina, verga e peitoril, vitrine com faixa de letreiro, e torre de concreto com sacadas.
+- Lajes de sacada em 3D nas faces longas das torres, cornija, platibanda com capa de pedra e toldos nas lojas de comida e conveniência.
+- Letreiros com o nome OSM vêm de um atlas (5 letreiros).
+- Altura real: as torres não têm mais o teto de 42 m. O 35 High Park Ave chega a 31 × 2,85 m, e o 283886260, sem `levels`, chega a 25 andares pelas partes.
+- 6 chamadas para todos os prédios, contra cerca de 2 por prédio antes.
+
+**Ambiente:** novo preset `toronto-city`, com o ar mais limpo (névoa de 150 a 620 m, antes 62 a 267) e a grama mais natural. O link de dev `?city=x,z,yaw` foi adicionado.
+
+**Caminhada real** (`tools/review/station-export.mjs`; celular emulado com CPU 4×): os quatro perfis passaram, com 0 erros, 0 requisições falhas, 0 pop-ins e 0 paradas.
+
+| Perfil | FPS ida / volta | p99 (ms) | Draw calls máx. (0016) | Triângulos máx. (0016) | Cena pronta |
+| --- | --- | --- | --- | --- | --- |
+| desktop High | 59,6 / 59,3 | 16,8 / 33,3 | 124 (192) | 0,96 M (0,87 M) | 1,2 s |
+| desktop Balanced | 60 / 60 | 16,8 | 121 (150) | 0,94 M (0,87 M) | 1,1 s |
+| mobile Balanced (emulado) | 60 / 60 | 16,8 | 120 (123) | 0,93 M (0,86 M) | 2,3 s |
+| mobile Low (emulado) | 60 / 60 | 16,8 | 73 (93) | 0,39 M (0,33 M) | 2,4 s |
+
+**Testes:**
+- `tests/toronto-realism.test.js` (3): pintura pelas tags; mobiliário só em nós mapeados e nunca na rota; andares e partes vindos do OSM e lojas mapeadas.
+- 1 teste Python novo no importador.
+- `npm test` passa com 256 testes JS e os testes Python. `npm run build` e `check-pages-dist` também passam.
+
+**Comparação com a referência:** 4 poses casadas com imagens Mapillary (antes = `origin/main`, depois = esta branch), fora do Git, na pasta de notas da sessão (`city-realism/index.html`).
+
+**Ficou de fora / limitações:**
+- O abrigo `shelter=yes` do ponto 14025359239 não aparece, porque cairia sobre a rota mapeada da plataforma. O poste TTC continua. O outro ponto com abrigo fica sob a cobertura da estação.
+- Postes de madeira, fios, iluminação da calçada sul da Bloor e árvores das faixas de grama da High Park Ave: pendentes de aprovação (conflito com a 0015, ver acima).
+- Prédios sem `building:levels` seguem o padrão do projeto: `yes` = 2 andares, `apartments` = 4. Alguns são mais altos na realidade.
+- O nó "High Park Pharmacy" (8,1; −159,6) põe uma vitrine no 5 High Park Ave. As imagens sugerem que a farmácia com esse nome é a I.D.A. perto da Quebec Ave; foi mantido como está no OSM.
+- O estacionamento paralelo da Bloor não tem tag e não foi desenhado.
+- A cena continua plana. Nenhum aparelho físico foi testado.
 
 ## Notas posteriores
 *(append-only)*
