@@ -104,7 +104,20 @@ async function walkProfile(browser,target,name){
         leg.intervals.push(...part.intervals);leg.samples.push(...part.samples);leg.stalls.push(...part.stalls);leg.position=part.position;
         // A loose steer can wedge her against a bin or a trunk: replan from where she stopped
         // (at most 3 times a leg, each one logged), as a player would step around it.
-        if(part.status==='blocked'&&leg.replans.length<3){leg.replans.push({position:part.position,stall:part.stalls.at(-1)?.probe??null});continue;}
+        if(part.status==='blocked'&&leg.replans.length<3){
+          // Step aside first: the free direction (1.5 m, clear every 25 cm) that faces most toward the goal.
+          const aside=await page.evaluate(([b])=>{
+            const [x,,z]=JSON.parse(document.querySelector('#game canvas').dataset.reviewPose).position.local;
+            const goal=window.metroReview().stations.find(s=>s.id===b)?.destination??[x,z];
+            let best=null;
+            for(let k=0;k<16;k++){const a=k/16*Math.PI*2,q=[x+Math.cos(a)*1.5,z+Math.sin(a)*1.5];
+              let free=true;for(let i=1;i<=6&&free;i++)free=window.inspectCollisionReview(x+Math.cos(a)*.25*i,z+Math.sin(a)*.25*i,false).probe.allowed;
+              if(!free)continue;const score=(q[0]-x)*(goal[0]-x)+(q[1]-z)*(goal[1]-z);if(!best||score>best.score)best={q,score};}
+            return best?.q??null;
+          },[to]);
+          if(aside){const step=await walk(page,[aside],`${name} · passo ao lado`,controls,{timeoutMs:20000});leg.distanceMeters+=step.distanceMeters;}
+          leg.replans.push({position:part.position,aside,stall:part.stalls.at(-1)?.probe??null});continue;
+        }
         if(part.status!=='passed'){leg.status=part.status;break;}
         if(chunk.complete)break;
       }
