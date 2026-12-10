@@ -28,6 +28,7 @@ import {dressingCells,planParkDressing} from './park-dressing-plan.js';
 import {buildEntranceDressing,releaseSharedDressingResources,sharedDressingResources} from './entrance-dressing.js';
 import {buildingHeight} from './movement.js';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
+import {placeStation,stationBounds,stationMassing,stationModelKey} from './high-park-station.js';
 import {cityArea} from './station-corridor.js';
 
 const includes=([x,z],[a,b,c,d])=>x>=a&&z>=b&&x<c&&z<d;
@@ -162,6 +163,27 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
         return {root:art.root,estimatedGeometryBytes:estimatedGeometry(art.root),buildMs:performance.now()-start,
           mount(){streets=art;scene.add(art.root);for(const obstacle of obstacles)getPhysicalObstacles()?.add(obstacle);},
           dispose(){streets=null;for(const obstacle of obstacles)getPhysicalObstacles()?.remove(obstacle.id);art.dispose();}};
+      },
+    });
+    manifests.push({
+      id:'city:high-park-station',bounds:stationBounds,loadRadius:170,keepRadius:250,lane:'city-assets',bias:-60,
+      lods:['detail','massing'],continuousPresentation:true,
+      assets:{directory:assetUrl('assets/north-entrance/'),shared:[stationModelKey]},
+      async load(signal,frame){
+        const {acquireEnvironmentAsset}=await import('./environment-assets.js');
+        signal.throwIfAborted();
+        const lease=acquireEnvironmentAsset(stationModelKey);
+        const release=()=>lease.release();
+        signal.addEventListener('abort',release,{once:true});
+        try{
+          const requestStart=performance.now(),model=await lease.ready,assetPreparationMs=performance.now()-requestStart;
+          await frame();signal.throwIfAborted();
+          const start=performance.now(),art=placeStation(world,model);
+          return {root:art.root,buildMs:performance.now()-start,assetPreparationMs,estimatedGeometryBytes:estimatedGeometry(art.root),
+            mount(){station=art;scene.add(art.root);if(stationFar)stationFar.root.visible=false;for(const obstacle of art.obstacles)getPhysicalObstacles()?.add(obstacle);},
+            dispose(){station=null;if(stationFar)stationFar.root.visible=true;for(const obstacle of art.obstacles)getPhysicalObstacles()?.remove(obstacle.id);art.dispose();release();}};
+        }catch(error){release();throw error;}
+        finally{signal.removeEventListener('abort',release);}
       },
     });
   }
@@ -578,6 +600,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     update:(position,velocity,look,view)=>{
       renderer=view.renderer;viewCamera=view.camera??viewCamera;
       ensureCityMassing();
+      if(world.city&&!stationFar){stationFar=stationMassing(world);stationFar.root.visible=!station;scene.add(stationFar.root);}
       stream.update(position,velocity,look,view);
       if(garden){
         const now=performance.now(),dt=Math.min(100,now-(gardenTick??now));gardenTick=now;
