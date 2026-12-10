@@ -6,9 +6,18 @@ import {seeded} from './geo.js';
 // (docs/specs/0016). Interpretation of the user's reference photo, not a surveyed object:
 // low brick wall with a stone cap and a pale engraved plaque, boulders, purple ornamental
 // grasses, a red and chartreuse foliage bed and green shrubs behind. Procedural only (no new
-// files): three draw calls (brick, plaque, planting/stone with vertex colours).
-// Position: on the lawn 6–7 m south of the Bloor sidewalk (OSM 871510607), facing the street.
-export const parkSign={x:-62,z:-104,yaw:Math.atan2(-14,-45),width:5.4,height:1.45,depth:.7};
+// files): four draw calls (brick, plaque, and the two vertex-coloured planting beds).
+// Position: beside the main gate, not on it. The gate frame below is the line through the four
+// gate piers (entranceGateBlocks): its centre, the axis along the piers (west → east) and the
+// normal towards Bloor St W. The sign stands on the lawn just west of the west wing pier, the
+// planting bed just east of the east one, both facing the street, both clear of the Bloor and
+// Colborne Lodge Drive sidewalks and of the gate path.
+const GATE={x:-16.8,z:-118.87,axis:[.9713,-.2377],street:[-.2377,-.9713]};
+const beside=(along,back)=>[GATE.x+GATE.axis[0]*along-GATE.street[0]*back,GATE.z+GATE.axis[1]*along-GATE.street[1]*back];
+const facing=Math.atan2(GATE.street[0],GATE.street[1]); // local +Z (the front) towards Bloor
+const [signX,signZ]=beside(-15.8,1.5),[bedX,bedZ]=beside(15.5,2);
+export const parkSign={x:signX,z:signZ,yaw:facing,width:4.6,height:1.35,depth:.65};
+export const parkBed={x:bedX,z:bedZ,yaw:facing,width:4.4};
 
 const BRICK=[[176,92,58],[163,84,55],[187,104,66],[150,78,52],[171,98,70]];
 
@@ -98,20 +107,46 @@ function grassClump(rand,height,count){
 const at=(geometry,x,y,z,yaw=0)=>geometry.rotateY(yaw).translate(x,y,z);
 
 // Only the wall and the two big boulders are solid, each no larger than its mesh (DOM-free, for tests).
-export const SIGN_BOULDERS=[[-.9,.3,1.55,.85,.42],[2.85,.42,.75,.72,.6],[-2.65,.22,1.05,.42,.5]];
-export function parkSignObstacles({x,z,yaw,width,height,depth}=parkSign){
-  const c=Math.cos(yaw),s=Math.sin(yaw);
-  const local=(lx,lz)=>[x+lx*c+lz*s,z-lx*s+lz*c]; // same mapping as Object3D.rotation.y
-  const [b1x,b1z]=local(SIGN_BOULDERS[0][0],SIGN_BOULDERS[0][2]),[b2x,b2z]=local(SIGN_BOULDERS[1][0],SIGN_BOULDERS[1][2]);
+export const SIGN_BOULDERS=[[-.8,.3,1.45,.8,.42],[2.55,.42,.7,.68,.6],[-2.35,.22,1.0,.4,.5]];
+export const BED_BOULDERS=[[.6,.36,.3,.78,.55],[-1.6,.24,1.1,.5,.5],[2.1,.2,1.3,.38,.55]];
+export const toWorld=({x,z,yaw},lx,lz)=>[x+lx*Math.cos(yaw)+lz*Math.sin(yaw),z-lx*Math.sin(yaw)+lz*Math.cos(yaw)]; // as Object3D.rotation.y
+export function parkSignObstacles(sign=parkSign,bed=parkBed){
+  const {x,z,yaw,width,height,depth}=sign;
+  // Boulder radii are below the visual radius (lump radius × 0.76, the low point of the boulder noise).
+  const rock=(place,[bx,,bz,r,squash],id)=>{const [rx,rz]=toWorld(place,bx,bz);
+    return {id,sector:'toronto-park-sign',kind:'rock',x:rx,z:rz,radius:+(r*.74).toFixed(2),height:+(r*squash*2).toFixed(2)};};
   return [
     {id:'toronto-sign:wall',sector:'toronto-park-sign',kind:'wall',x,z,yaw,halfX:width/2,halfZ:depth/2,height:height+.12},
-    // Boulder radii are below the visual radius (lump radius × 0.76, the low point of the boulder noise).
-    {id:'toronto-sign:boulder-0',sector:'toronto-park-sign',kind:'rock',x:b1x,z:b1z,radius:.6,height:.6},
-    {id:'toronto-sign:boulder-1',sector:'toronto-park-sign',kind:'rock',x:b2x,z:b2z,radius:.55,height:.8},
+    rock(sign,SIGN_BOULDERS[0],'toronto-sign:boulder-0'),rock(sign,SIGN_BOULDERS[1],'toronto-sign:boulder-1'),
+    rock(bed,BED_BOULDERS[0],'toronto-bed:boulder-0'),
   ];
 }
 
-export function buildParkSign({x,z,yaw,width,height,depth}=parkSign){
+// Purple fountain grass, a burgundy/red coleus carpet with chartreuse at one end, a few flowers,
+// boulders and green shrubs behind: the planting vocabulary of the reference photo.
+function plantBed(rand,parts,{width,boulders,grasses,carpetFrom=1.35,carpetDepth=1.35,chartreuse=-1.4,shrubs}){
+  parts.push(colorize(plain(new THREE.CylinderGeometry(1,1,.06,20)).scale(width*.62,1,1.7).translate(0,.03,carpetFrom-.2),0x4a3426));
+  for(const [bx,by,bz,r,squash] of boulders)parts.push(at(lump(rand,r,squash,0xb8a48a,1,.16),bx,by,bz,rand()*3));
+  for(const [gx,gz,h] of grasses)parts.push(at(grassClump(rand,h,52),gx,0,gz));
+  for(let i=0;i<70;i++){
+    const gx=(rand()-.5)*width*1.2,gz=carpetFrom+rand()*carpetDepth,warm=rand();
+    const color=gx<chartreuse&&warm<.75?[0xa7bf3a,0xbccd4a,0x93ad33][i%3]:[0x6d1f2e,0x82243a,0x5a1a2c,0x9a2f45,0x4b1a26][i%5];
+    parts.push(at(lump(rand,.15+rand()*.12,.6,color,1,.35),gx,.1,gz));
+  }
+  for(let i=0;i<22;i++){
+    const gx=(rand()-.5)*width*1.1,gz=carpetFrom+.25+rand()*(carpetDepth-.35);
+    parts.push(at(colorize(plain(new THREE.IcosahedronGeometry(.055,0)),rand()<.6?0xd8323a:0xf0b43c),gx,.26+rand()*.08,gz));
+  }
+  const tone=new THREE.Color();
+  for(const [sx,sz,r,color] of shrubs)for(let k=0;k<4;k++){
+    const angle=rand()*Math.PI*2,reach=r*.45*rand(),size=r*(.55+rand()*.35);
+    tone.setHex(color).offsetHSL((rand()-.5)*.03,0,(rand()-.5)*.08);
+    parts.push(at(lump(rand,size,1.05+rand()*.25,tone.getHex(),2,.3),sx+Math.cos(angle)*reach,size*.95+(k===0?r*.35:0),sz+Math.sin(angle)*reach));
+  }
+}
+
+export function buildParkSign(sign=parkSign,bed=parkBed){
+  const {x,z,yaw,width,height,depth}=sign;
   const rand=seeded(90317),root=new THREE.Group();root.name='toronto:high-park-sign';
   root.position.set(x,0,z);root.rotation.y=yaw;
   const brick=brickTexture(),plaque=plaqueTexture();
@@ -130,41 +165,27 @@ export function buildParkSign({x,z,yaw,width,height,depth}=parkSign){
   const parts=[
     colorize(plain(new THREE.BoxGeometry(width+.16,.12,depth+.14)).translate(0,height+.06,0),0x9b8a70),
     colorize(plain(new THREE.BoxGeometry(width+.1,.08,depth+.1)).translate(0,.04,0),0x7f705c),
-    // Mulch bed in front and around the ends.
-    colorize(plain(new THREE.CylinderGeometry(1,1,.06,20)).scale(width*.62,1,1.7).translate(0,.03,1.15),0x4a3426),
   ];
-  // Boulders: a large flat one in front, one leaning at the right end, a small one left.
-  for(const [bx,by,bz,r,squash] of SIGN_BOULDERS)parts.push(at(lump(rand,r,squash,0xb8a48a,1,.16),bx,by,bz,rand()*3));
-  // Ornamental grasses (purple fountain grass) at the sides and front corners, clear of the plaque.
-  for(const [gx,gz,h] of [[-2.15,1.05,1.2],[1.75,1.1,1.25],[2.55,1.7,.95],[-1.35,2.05,.8],[.95,2.15,.75]])
-    parts.push(at(grassClump(rand,h,52),gx,0,gz));
-  // Low foliage carpet: burgundy and red coleus across the front, chartreuse at the left end.
-  for(let i=0;i<70;i++){
-    const gx=(rand()-.5)*width*1.2,gz=1.35+rand()*1.35,warm=rand();
-    const color=gx<-1.4&&warm<.75?[0xa7bf3a,0xbccd4a,0x93ad33][i%3]:[0x6d1f2e,0x82243a,0x5a1a2c,0x9a2f45,0x4b1a26][i%5];
-    parts.push(at(lump(rand,.15+rand()*.12,.6,color,1,.35),gx,.1,gz));
-  }
-  for(let i=0;i<22;i++){
-    const gx=(rand()-.5)*width*1.1,gz=1.6+rand()*1.0;
-    parts.push(at(colorize(plain(new THREE.IcosahedronGeometry(.055,0)),rand()<.6?0xd8323a:0xf0b43c),gx,.26+rand()*.08,gz));
-  }
-  // Green shrubs behind the wall, each a few overlapping masses, and a taller evergreen at the back.
-  const shrubs=[[-3.3,-.6,1.0,0x3e6b2c],[-1.7,-1.15,1.05,0x46742f],[.2,-1.35,1.1,0x3b6629],[2.0,-1.15,1.0,0x4b7a33],
-    [3.4,-.5,.9,0x527f36],[-.8,-2.5,1.5,0x2f5523],[1.9,-2.6,1.35,0x335a26]];
-  const tone=new THREE.Color();
-  for(const [sx,sz,r,color] of shrubs)for(let k=0;k<4;k++){
-    const angle=rand()*Math.PI*2,reach=r*.45*rand(),size=r*(.55+rand()*.35);
-    tone.setHex(color).offsetHSL((rand()-.5)*.03,0,(rand()-.5)*.08);
-    parts.push(at(lump(rand,size,1.05+rand()*.25,tone.getHex(),2,.3),sx+Math.cos(angle)*reach,size*.95+(k===0?r*.35:0),sz+Math.sin(angle)*reach));
-  }
+  plantBed(rand,parts,{width,boulders:SIGN_BOULDERS,
+    grasses:[[-1.95,1.0,1.15],[1.6,1.05,1.2],[2.35,1.6,.9],[-1.25,1.95,.8],[.85,2.05,.75]],
+    shrubs:[[-3.0,-.6,.95,0x3e6b2c],[-1.5,-1.1,1.0,0x46742f],[.2,-1.3,1.05,0x3b6629],[1.8,-1.1,.95,0x4b7a33],
+      [3.1,-.5,.85,0x527f36],[-.7,-2.4,1.4,0x2f5523],[1.7,-2.5,1.3,0x335a26]]});
   const planting=new THREE.Mesh(mergeGeometries(parts),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  // Sister bed east of the gate: same planting, no wall.
+  const bedParts=[];
+  plantBed(rand,bedParts,{width:bed.width,boulders:BED_BOULDERS,carpetFrom:.9,carpetDepth:1.2,chartreuse:1.2,
+    grasses:[[-.9,.2,1.25],[1.7,.4,1.1],[-2.1,.5,.95],[.2,1.3,.8]],
+    shrubs:[[-2.2,-1.3,1.05,0x3e6b2c],[-.4,-1.7,1.15,0x46742f],[1.5,-1.4,1.0,0x3b6629],[.6,-3.0,1.4,0x2f5523]]});
+  const bedMesh=new THREE.Mesh(mergeGeometries(bedParts),planting.material);
+  bedMesh.position.set(bed.x,0,bed.z);bedMesh.rotation.y=bed.yaw;bedMesh.castShadow=bedMesh.receiveShadow=true;
   planting.castShadow=true;planting.receiveShadow=true;
   root.add(wall,plaqueMesh,planting);
   root.updateMatrixWorld(true);
-  const obstacles=parkSignObstacles();
-  const triangles=[wall,plaqueMesh,planting].reduce((sum,mesh)=>sum+(mesh.geometry.index?mesh.geometry.index.count:mesh.geometry.attributes.position.count)/3,0);
-  return {root,obstacles,triangles,dispose(){
-    root.removeFromParent();
+  const group=new THREE.Group();group.name='toronto:gate-planting';group.add(root,bedMesh);
+  const obstacles=parkSignObstacles(sign,bed);
+  const triangles=[wall,plaqueMesh,planting,bedMesh].reduce((sum,mesh)=>sum+(mesh.geometry.index?mesh.geometry.index.count:mesh.geometry.attributes.position.count)/3,0);
+  return {root:group,obstacles,triangles,dispose(){
+    group.removeFromParent();bedMesh.geometry.dispose();
     for(const mesh of [wall,plaqueMesh,planting]){mesh.geometry.dispose();for(const m of [mesh.material].flat())m.dispose();}
     brick.dispose();plaque.dispose();
   }};

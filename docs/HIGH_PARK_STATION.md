@@ -81,7 +81,7 @@ Mobiliário urbano, também só a partir do OSM:
 
 Ao sul da Bloor, a cena mostra o parque com as **mesmas árvores, nas mesmas posições** do parque: 9 das 11 árvores da entrada norte (0006) e 209 árvores da faixa x −320…200, z −118…140 do posicionamento do parque (116 delas são pontos `natural=tree` do OSM, o resto é o bosque procedural da 0013). Ficam de fora duas árvores artísticas da entrada, que nesta cena cairiam sobre a Bloor (−39, −124) e junto à calçada da Colborne Lodge Dr (−5, −102). No perfil Low, só as fileiras mais próximas são desenhadas.
 
-No gramado, 6–7 m ao sul da calçada da Bloor e a oeste do portão, há um **letreiro de tijolo “HIGH PARK”**: muro baixo com capa de pedra e placa clara gravada, pedras, capins ornamentais roxos, canteiro de folhagem vermelha e amarela e arbustos atrás. É interpretação a partir de uma foto de referência; a posição não foi medida.
+Ao lado do portão, no gramado logo a oeste do pilar da ala oeste, há um **letreiro de tijolo “HIGH PARK”**: muro baixo com capa de pedra e placa clara gravada, pedras, capins ornamentais roxos, canteiro de folhagem vermelha e amarela e arbustos atrás. Do outro lado, logo a leste da ala leste, há um canteiro irmão sem muro. Os dois ficam voltados para a Bloor e visíveis da travessia. É interpretação a partir de uma foto de referência; a posição não foi medida.
 
 Ficam de fora: os 6 bancos e 7 lixeiras mapeados (ficam na borda do parque, ao sul da Bloor) e os 4 pontos de ônibus, que não têm abrigo (`shelter`) mapeado. Não há colisor sem objeto visível.
 
@@ -136,7 +136,7 @@ A cena é pequena (cerca de 363 × 217 m). Prédios, ruas, árvores e o letreiro
 | Pilares do portão do High Park | sólidos, como no parque (spec 0006) |
 | Árvores mapeadas simples (Quebec Ave) | círculo do tronco (0,24 m) |
 | Árvores do parque dentro da cena | círculo do tronco, como no parque (0,55–0,64 m × escala); as de fora do recorte são inalcançáveis e não colidem |
-| Letreiro “HIGH PARK” | muro: caixa do tamanho do muro; duas pedras maiores: círculo menor que a pedra; plantas não colidem |
+| Letreiro “HIGH PARK” e canteiro ao lado do portão | muro: caixa do tamanho do muro; três pedras maiores: círculo menor que a pedra; plantas não colidem |
 | Calçadas, travessias e plataforma | livres |
 | Além do recorte | fora da área caminhável |
 

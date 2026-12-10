@@ -52,7 +52,7 @@ Branch `feat/toronto-park-edge`, a partir de `origin/main` e6b14a9 (com a 0015 m
 - Troncos dentro do recorte da cena são sólidos, com o raio do parque. Os de fora são inalcançáveis e não colidem.
 - `loadTorontoCity` carrega o arquivo junto com os dados da cena; se faltar, a cena segue sem a borda.
 
-**Letreiro:** `src/toronto-park-sign.js`, procedural, 3 chamadas. Fica em (−62, −104), 6,7 m ao sul da calçada da Bloor, a oeste do portão, voltado para a rua.
+**Letreiro** (posição da iteração 1, alterada na iteração 2): `src/toronto-park-sign.js`, procedural, 3 chamadas. Ficava em (−62, −104), 6,7 m ao sul da calçada da Bloor, a oeste do portão, voltado para a rua.
 - Muro de tijolo de 5,4 × 1,45 m, com capa de pedra e placa “HIGH PARK” desenhada em canvas.
 - Três pedras, cinco touceiras de capim roxo, tapete de folhagem bordô com a ponta oeste verde-limão e flores, arbustos atrás.
 - Sólidos: o muro, numa caixa do tamanho do muro, e as duas pedras maiores, com raio abaixo do raio visual.
@@ -83,6 +83,22 @@ As árvores dobram os triângulos da cena, que ainda fica abaixo do parque (1,3 
 - o letreiro dentro da cena do parque;
 - os caminhos do parque além da borda dos dados (a vista mostra gramado e árvores);
 - relevo: a cena continua plana.
+
+### Iteração 2: letreiro e canteiros ao lado do portão
+O usuário apontou a vista da travessia da Bloor diante do portão: as plantas da foto ainda não estavam ali. Depois esclareceu "não no portão e sim ao lado do portão". Mesma spec, mesma PR.
+
+- O letreiro (muro de 4,6 × 1,35 m, placa e canteiro) saiu de (−62, −104), 35 m a oeste, e foi para o gramado logo a oeste do pilar da ala oeste, cerca de 5 m dele, voltado para a Bloor e alinhado ao portão.
+- Um canteiro irmão sem muro fica logo a leste do pilar da ala leste, com pedras, capins roxos, folhagem bordô e verde-limão, flores e arbustos.
+- Nada fica sobre o portão, a passagem, as calçadas ou a pista. Os testes verificam a área plantada inteira contra todos os caminhos da cena. A frente das grades tem só 2–3 m até a calçada da Bloor e ficou livre.
+- Posições calculadas na linha dos quatro pilares do portão (`entranceGateBlocks`).
+- Sólidos: o muro e três pedras, duas no letreiro e uma no canteiro, com raio menor que a pedra. As plantas não colidem.
+- `tests/toronto-park-edge.test.js`: o teste do letreiro agora confirma que os dois ficam ao lado das alas, fora de todo caminho e longe das árvores.
+- Capturas novas: `12-letreiro-ao-lado-do-portao` e `12b-portao-da-travessia`.
+- Remedido nos quatro perfis: todos passaram, com 0 erros, 0 pop-ins e 0 paradas.
+  - FPS: 58–60 no desktop High, 60 nos demais.
+  - Draw calls máximas: 194, 157, 123 e 93.
+  - Triângulos: 0,90, 0,90, 0,88 e 0,35 M; o canteiro irmão soma cerca de 0,02 M.
+- `npm test`: 252 testes JS e os de Python passam.
 
 ## Notas posteriores
 *(append-only)*
