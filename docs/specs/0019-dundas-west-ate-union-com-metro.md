@@ -14,7 +14,7 @@
   - dados: `tools/fetch_toronto_sources.py` (corredor OSM em blocos, 3D Massing, Centreline), `tools/import_toronto_city.py`, `tools/import_terrain.py`; novos `public/data/toronto-sectors/*.json`, `toronto-skyline.json` e `toronto-terrain.json` maior;
   - cena: `src/toronto-scene.js`, `src/toronto-sectors.js`, `src/world.js` (só `toronto-city`), `src/world-obstacles.js` (obstáculo poligonal), `src/movement.js` (área caminhável por setores);
   - estações: `src/toronto-stations.js`, novo `src/ttc-network.js` (registro, linhas, rotas), novo landmark `src/union-station.js`;
-  - interface: `src/local-map.js`, `src/main.js`, novo `src/metro-map.js` (mapa esquemático), `src/toronto-objectives.js`, `src/game-state.js` (descobertas no progresso salvo);
+  - interface: `src/local-map.js`, `src/main.js`, novo `src/metro.js` (portais, mapa esquemático), novo `src/settings.js` (painel Config), `src/toronto-objectives.js`, `src/game-state.js` (descobertas no progresso salvo);
   - ferramentas: `tools/check-pages-dist.mjs`, `tools/review/`.
   - O High Park, a estação High Park, Keele e Dundas West ficam como estão.
 - **Specs lidas antes de começar:** INDEX, 0001, 0015, 0016, 0017, 0018
@@ -134,7 +134,44 @@ O corredor da V4 tem cerca de 4,3 km de Bloor e 2,7 km de centro, com prédios m
 - **High Park:** não carrega nada do centro (são cenas separadas).
 
 ## Resultado
-*(preencher ao final)*
+Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredor jogável com estações e Union; metrô, objetivo e mapa; evidências).
+
+**Dados** (`import_toronto_city.py`, `toronto_corridor.py`, `fetch_toronto_sources.py`)
+- 352 setores: 163 jogáveis (131 do corredor V4, os outros da 0018), 165 de contexto, 21 `reserved` (distrito da CN Tower e marcos da V5).
+- 5.089 prédios no corredor: altura do 3D Massing em 4.444, `height` OSM em 11, só `building:levels` em 634; 1.836 partes (`building:part`). Uma parte vai para o setor do prédio que a contém (a colunata e os salões da Union cruzam três setores).
+- Centreline: 97,5 % dos metros de via de carro do OSM têm par (64.023 de 65.676 m); a lista de nomes divergentes fica no relatório do importador (`corridor.centreline`).
+- Registro de 13 estações (`corridorStations`), com as entradas OSM e o ponto de chegada a 2,4 m da entrada principal, na direção da via de carro mais próxima.
+- `toronto-overview.json` (ruas e calçadas do mapa) e `toronto-skyline.json` (2.290 prédios ≥ 30 m e o placeholder da CN Tower) são arquivos próprios; o `toronto-city.osm.json` fica em cerca de 0,9 MB.
+- Os arquivos dos setores ficam em `public/data/toronto-context/` (o mesmo lugar da 0018, com `playable: true`), não numa pasta `toronto-sectors/` nova como dizia a decisão 3: o manifesto e o `check-pages-dist` já os aprovam.
+
+**Cena**
+- Setor jogável do corredor (`toronto-corridor.js`): chão do setor, ruas, meio-fio e esquinas (uma esquina é desenhada só pelo setor que contém o ápice), pintura, mobiliário, verdes, trilhos, prédios (Massing; cívicos em pedra clara; escritórios altos com fachada de vidro), casas, árvores (OSM e City, espaçadas a 5 m, longe de ruas e coisas) e entradas TTC. Colisão poligonal dos prédios, do terreno ferroviário, de troncos e mobiliário entra ao montar e sai ao descartar; o mesmo com os obstáculos da câmera.
+- Postes de iluminação: os mapeados no OSM; onde o setor não tem nenhum, postes ilustrativos a cada 36 m nas duas calçadas das vias principais.
+- Área caminhável: a caixa da 0018 ou um setor jogável do corredor **montado**. Um setor ainda não montado bloqueia.
+- Chão: um ladrilho por setor (os triângulos de `at()`) e um chão distante grosso (32 m) logo abaixo.
+- Skyline: um mesh por setor, escondido enquanto o setor está montado em detalhe (a decisão 4 dizia "lote único sempre visível": com um lote só, o prisma e o prédio detalhado se sobrepõem). Plano distante 4.200 m e névoa até 3.600 m só com o corredor.
+- Estações: pavilhão no contorno OSM (`train_station`), porta com moldura e placa na fachada quando a entrada está no contorno de outro prédio, e escada com cobertura de vidro na calçada nas outras. Placa TTC e nome; colisão sólida.
+- Union Station (`union-station.js`): contorno OSM 14744491 e suas partes (24 colunas, salões com altura, marquises); calcário claro, janelas, cornija, entablamento e nome no friso voltado para a Front St. As paredes do contorno geral param na colunata e onde um salão mapeado já tem parede. O portal TTC fica na escada da Front St (nó 3694497652), não numa porta do terminal ferroviário.
+- CN Tower: silhueta provisória sem colisão na posição OSM, 553 m, marcada `placeholder-v5`.
+
+**Metrô** (`metro.js`, `ttc-network.js`)
+- O registro tem 16 estações (3 da 0015/0018 e 13 da V4), não 17 como dizia a decisão 6.
+- Aura de portal na calçada em frente à entrada principal de cada estação; tocá-la oferece "Metrô · <estação>".
+- Mapa esquemático (Linha 2 de oeste para leste, Linha 1 de St George até a Union), com a baldeação marcada. A rota aparece como "Linha 2 até St George · Linha 1 até Union".
+- **Iteração (pedido do usuário, 2026-12-10):** o metrô leva a qualquer estação construída, mesmo sem descoberta a pé. Isso é a flag `metroAllStations` (ligada por padrão) no novo painel **Config** (botão ⚙ no topo, `settings.js`), salva em `toronto-live-settings-v1`, separada do progresso. Desligada, volta a regra da decisão 6: só estações já descobertas. O painel é o lugar das próximas flags desse tipo.
+- A viagem fica na mesma cena: escurece, monta os setores num raio de 260 m da saída, coloca a personagem na chegada segura (ou no ponto livre mais próximo, até 6 m) virada para a entrada e clareia.
+
+**Objetivo e mapa**
+- As 12 estações intermediárias da V4 são descobertas no caminho (mensagem curta). O objetivo depois das estações da 0018 é "Chegar à Union Station". Tudo fica em `progress.arrivals`; nada vai para o álbum.
+- O mapa tem dois enquadramentos: 1,6 km em volta da personagem ou o corredor inteiro (botão). Mostra os setores jogáveis, o distrito da CN Tower hachurado, os três grupos de distrito, as estações, a Union com estrela e a CN Tower como marco futuro.
+
+**Divergências registradas**
+- O shapefile "WGS84" do 3D Massing 2025 está em Web Mercator (EPSG:3857, como diz o `.prj`). É convertido para WGS84 antes do uso.
+- As páginas de estação do TTC não listam a ordem da linha. A ordem vem das relações de rota OSM 102386 (Linha 2) e 102388 (Linha 1).
+- Osgoode: o TTC lista uma entrada no canto nordeste que o OSM não tem. Valem as entradas do OSM.
+- Spadina: na rede real também é baldeação (Linha 1). Fica registrada como baldeação inativa; a única ativa aqui é St George.
+
+**Evidências:** *(métricas da revisão abaixo)*
 
 ## Notas posteriores
 *(append-only)*
