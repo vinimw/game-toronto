@@ -903,4 +903,8 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
 }
 renderer.setAnimationLoop(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-await startGame();
+// Spec 0040: no top-level await. Map loading imports modules that the build may bundle into this
+// same entry chunk; an entry still waiting on its own top-level await never finishes evaluating,
+// so that import() would never resolve (Pages stuck at 46%, "Lendo o mapa"). startGame() handles its
+// own errors (retry button).
+startGame();

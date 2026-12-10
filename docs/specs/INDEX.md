@@ -43,3 +43,4 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0037](0037-inclinacao-lateral-mais-gradual.md) | Inclinação lateral menor e mais lenta com as mãos preservadas | implementada | personagem, rig | 0035, 0036, `approved-character/ground-sit.js` |
 | [0038](0038-ciclo-ocioso-acenar-sentar-levantar.md) | Ciclo ocioso de aceno, sentar e levantar | implementada | personagem, controles, UI | 0007, 0020, 0035, 0037, `approved-character/idle-greeting.js` |
 | [0039](0039-intervalos-de-cinco-segundos-no-ciclo-ocioso.md) | Pausas de cinco segundos no ciclo ocioso | implementada | personagem | 0038, `approved-character/idle-greeting.js` |
+| [0040](0040-pages-preso-em-46-por-await-no-topo.md) | Pages preso em 46% por await no topo de main.js | implementada | build-tooling, ui | 0019; `main.js` |
