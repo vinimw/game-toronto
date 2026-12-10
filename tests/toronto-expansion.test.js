@@ -137,7 +137,10 @@ test('the walks High Park → Keele → Dundas West follow mapped walks and are 
 test('arrivals: in walking order, recorded apart from memories, any order reached counts',async()=>{
   const {world}=await load();
   const arrivals=torontoArrivals(world.city);
-  assert.deepEqual(arrivals.map(a=>a.id),['high-park-station','keele-station','dundas-west-station']);
+  // Spec 0019: the corridor's stations follow, then Union Station, the objective.
+  assert.deepEqual(arrivals.slice(0,3).map(a=>a.id),['high-park-station','keele-station','dundas-west-station']);
+  assert.equal(arrivals.at(-1).id,'union-station');
+  assert.equal(arrivals.length,16);
   const storage=new Map(),store={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   const state=createGameState(store);
   const has=id=>state.hasArrived(id);
@@ -148,6 +151,9 @@ test('arrivals: in walking order, recorded apart from memories, any order reache
   state.markArrival('dundas-west-station');
   assert.equal(nextArrival(arrivals,has).id,'high-park-station');
   state.markArrival('high-park-station');state.markArrival('keele-station');
+  // The corridor's stations are discoveries on the way; the objective is Union Station.
+  assert.equal(nextArrival(arrivals,has).id,'union-station');
+  state.markArrival('union-station');
   assert.equal(nextArrival(arrivals,has),null);
   assert.deepEqual(state.state.discoveredMemories,[]);
   const reloaded=createGameState(store);

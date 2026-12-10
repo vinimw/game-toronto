@@ -89,3 +89,24 @@ button{touch-action:manipulation}
 @media(max-width:900px){.objective{top:66px;font-size:11px;padding:6px 11px}}
 @media(max-height:630px){.objective{top:52px}}
 .key-dot.station{background:#da291c;border-radius:2px}.key-dot.route{background:none;border:2px dashed #b75d70;width:12px;height:0;border-radius:0}.map-key{flex-wrap:wrap;row-gap:6px}
+
+/* Spec 0019: TTC metro, schematic (not geographic). Line colours: TTC green (2) and yellow (1). */
+.metro-map{display:grid;gap:16px;margin-top:14px}
+.metro-line{margin:0 0 6px;font-size:11px;letter-spacing:.12em;font-weight:700;color:#3d4c44;display:flex;align-items:center;gap:8px}
+.metro-line:before{content:'';width:22px;height:6px;border-radius:3px;background:#00923f}
+.metro-line.l1:before{background:#ffc41e}
+.metro-map ol{list-style:none;margin:0;padding:0 0 0 10px;border-left:6px solid #00923f}
+.metro-map section:last-child ol{border-left-color:#ffc41e}
+.metro-stop button,.metro-stop.absent{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:4px 10px;width:100%;padding:6px 8px;margin-left:-19px;border:0;border-radius:9px;background:transparent;color:#5f6c63;text-align:left;font-size:13px}
+.metro-stop small{grid-column:2/4;font-size:10px;color:#8b948a}
+.metro-dot{width:14px;height:14px;border-radius:50%;background:#fffaf0;border:3px solid #9aa59c}
+.metro-stop.available button{color:#2f453a;font-weight:700}
+.metro-stop.available button:hover{background:#f1e8da}
+.metro-stop.available .metro-dot{border-color:#2f453a}
+.metro-stop.available small{color:#7a5a41}
+.metro-stop.current .metro-dot{background:#b75d70;border-color:#b75d70}
+.metro-stop.current button{color:#93475b;font-weight:700}
+.metro-stop button:disabled{cursor:default}
+.metro-stop.absent{opacity:.5}
+.metro-transfer{font-style:normal;font-size:10px;font-weight:700;color:#fff;background:#3d4c44;border-radius:6px;padding:2px 6px}
+.map-heading .map-zoom{margin-left:auto;margin-right:10px;height:32px;font-size:11px}

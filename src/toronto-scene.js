@@ -17,6 +17,7 @@ import {buildTtcStations} from './toronto-stations.js';
 import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 import {buildCorridorSector} from './toronto-corridor.js';
 import {buildSkyline} from './toronto-skyline.js';
+import {buildMetroPortals,metroRegistry} from './metro.js';
 import {groundTile} from './toronto-ground.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
@@ -123,6 +124,8 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   };
   buildStreetArt();
   const skyline=world.city?.skyline?buildSkyline(world.city.skyline):null;if(skyline)scene.add(skyline.root);
+  // Spec 0019: the metro portals' auras at the stations' main entrances.
+  const portals=buildMetroPortals(metroRegistry(world.city),groundY);scene.add(portals.root);
   let skylineSync=0;
   const massing=stationMassing(grounded);scene.add(massing.root);
   // High Park seen from the street (spec 0016): the park's trees at the park's positions, solid
@@ -176,11 +179,11 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
     surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,furniture:furniture?.stats??null,
-    sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,streetTreesDropped:streetTrees.dropped.length});
+    sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,metroPortals:portals.count,streetTreesDropped:streetTrees.dropped.length});
   return {
     update(position,velocity){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
-      if(position)aura.setTouching(insideAura(position));aura.tick(dt);
+      if(position)aura.setTouching(insideAura(position));aura.tick(dt);portals.update(dt,position??null);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
       if(position)streaming.update(position,velocity);
       if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);}
@@ -212,7 +215,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       disposed=true;if(activeGround()===ground)setActiveGround(null);
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();ttc.dispose();skyline?.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
+      gate?.removeFromParent();ttc.dispose();skyline?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
       surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },

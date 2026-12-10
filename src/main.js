@@ -1,5 +1,6 @@
 import {createWalkTest} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
+import {metroRegistry,metroPortalAt,metroMarkup} from './metro.js';
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
 import * as THREE from 'three';
@@ -91,7 +92,7 @@ const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)
 const recentering=new CameraRecentering(followModeDefault);
 const coupledRig=new ThirdPersonRig();
 const usesCoupledRig=()=>recentering.mode==='third-person-coupled';
-let modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,frameCounter=0,accum=0;
+let modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,metroStations=[],metroBusy=false,frameCounter=0,accum=0;
 let clock=0;
 const transition=$('scene-transition');
 const retry=$('transition-retry');
@@ -340,6 +341,7 @@ let stationObjective=null,arrivalList=[],boundaryToastAt=-Infinity;
 const hasArrived=id=>gameState.hasArrived(id);
 function showStationObjective(city){
   arrivalList=torontoArrivals(city);
+  metroStations=metroRegistry(city);
   stationObjective=arrivalList.length?city:null;
   $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
@@ -350,7 +352,7 @@ function renderObjective(){
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
   const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
-  $('objective-text').textContent=done?'Você chegou às estações da Bloor':`Caminhe até a estação ${next.name}`;
+  $('objective-text').textContent=done?(arrivalList.some(a=>a.id==='union-station')?'Você chegou à Union Station':'Você chegou às estações da Bloor'):next.objective??`Caminhe até a estação ${next.name}`;
   if(done)$('objective-distance').textContent='· volte ao parque quando quiser';
   $('objective').title=last?`Última chegada: ${last.full}`:'';
 }
@@ -358,7 +360,7 @@ const stationLabelPoint=new THREE.Vector3();
 function updateStationObjective(position){
   if(!stationObjective)return;
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
-    gameState.markArrival(arrival.id);renderObjective();showToast(arrival.reached,6500);
+    gameState.markArrival(arrival.id);renderObjective();showToast(arrival.reached,arrival.discovery?4200:6500);
   }
   const next=nextArrival(arrivalList,hasArrived);
   if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
@@ -374,9 +376,12 @@ function updateStationObjective(position){
   if(visible)label.style.left=((stationLabelPoint.x+1)/2*innerWidth)+'px',label.style.top=((1-stationLabelPoint.y)/2*innerHeight)+'px';
   // Limit of the playable city: same world edge rule as the park, explained once in a while.
   // The south edge is the park itself, reached through the gate's portal.
-  const [w,n,e]=world.bbox,[x,z]=position;
-  const edge=x<w+1.6||x>e-1.6||z<n+1.6;
-  if(edge&&performance.now()-boundaryToastAt>9000){
+  const [w,n,e,south]=world.bbox,[x,z]=position;
+  // Spec 0019: with the corridor the edge is wherever the walk stops at the region boundary
+  // (an unbuilt or non-playable sector), not the 0018 box; south of that box is still the park.
+  const edge=()=>world.city?.corridor?[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]].some(([dx,dz])=>{const px=x+dx,pz=z+dz;
+    if(pz>south&&px>w&&px<e)return false;return stats.canWalk.inspect(px,pz).reason==='region-boundary';}):x<w+1.6||x>e-1.6||z<n+1.6;
+  if(performance.now()-boundaryToastAt>9000&&edge()){
     boundaryToastAt=performance.now();
     showToast('Esta parte de Toronto ainda não está no jogo. O mapa (M) mostra a área disponível.',4200);
   }
@@ -461,6 +466,7 @@ $('map-backdrop').addEventListener('click',()=>toggleMap(false));
 new ResizeObserver(()=>{if(mapOpen)drawMiniMap();}).observe($('map-canvas'));
 async function interact(){
   if(manager.loading||modalOpen||mapOpen)return;
+  if(nearMetro&&!nearPortal){showMetro(nearMetro);return;}
   if(nearPortal){
     try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Verifique a conexão e tente de novo.':'Não foi possível carregar o local. Tente novamente.',6000);}
   }else{
@@ -472,6 +478,39 @@ async function interact(){
   }
 }
 $('action-btn').addEventListener('click',interact);
+// Spec 0019: the metro, from a station's portal to another station already reached on foot.
+function showMetro(from){
+  if(manager.loading||modalOpen||mapOpen||metroBusy)return;
+  showModal(metroMarkup(metroStations,from.id,hasArrived));
+  for(const button of $('modal-content').querySelectorAll('[data-metro-go]'))button.onclick=()=>travelMetro(from.id,button.dataset.metroGo);
+}
+async function travelMetro(fromId,toId){
+  const to=metroStations.find(s=>s.id===toId);
+  if(!to||metroBusy||manager.loading)return;
+  metroBusy=true;closeModal();controls.reset();hideToast();
+  $('action-wrap').classList.add('hidden');nearMetro=null;
+  const streaming=stats.streaming;
+  try{
+    await manager.fade(true,'Metrô · '+to.name);
+    $('transition-stage').textContent='Preparando a saída da estação';
+    // The sectors around the exit are built before she stands there (no pop-in, no void).
+    await streaming?.primeSurroundings?.(to.destination,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparando a saída · ${done} de ${total} trechos`;}});
+    // A safe spot: the arrival point, else the nearest free one around it (never inside a wall).
+    let [x,z]=to.destination;
+    if(!stats.canWalk(x,z)){
+      search:for(let r=.5;r<=6;r+=.5)for(let a=0;a<16;a++){const px=x+Math.cos(a/16*Math.PI*2)*r,pz=z+Math.sin(a/16*Math.PI*2)*r;if(stats.canWalk(px,pz)){x=px;z=pz;break search;}}
+    }
+    avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+    avatar.root.rotation.y=current.yaw=to.heading;avatar.resetMotion();
+    Object.assign(view,current);recentering.reset();coupledRig.reset(to.heading);cameraClearance=null;
+    streaming?.update?.([x,z],null);
+    gameState.save();
+  }catch(error){console.error('Metro travel failed:',error);showToast('Não foi possível viajar de metrô agora. Tente novamente.',5000);}
+  finally{
+    try{await manager.fade(false,'Metrô');}finally{metroBusy=false;}
+    showToast(`${to.name} · você saiu na calçada, em frente à entrada da estação.`,4000);
+  }
+}
 window.addEventListener('keydown',e=>{
   const key=e.key.toLowerCase();
   if(key==='escape'){closeModal();toggleMap(false);return;}
@@ -506,11 +545,16 @@ const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:touchHud.matc
 function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
+// Spec 0019: the map frames 1.6 km around her, or the whole corridor (Keele to Union).
+let mapZoom='local';
+$('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor':'local';$('map-zoom').textContent=mapZoom==='local'?'Corredor inteiro':'Perto de você';
+  $('map-zoom').setAttribute('aria-pressed',String(mapZoom==='corridor'));drawMiniMap();});
 function drawMiniMap(){
+  $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
   const next=nextArrival(arrivalList,hasArrived);
   drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y);
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom});
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;
@@ -656,7 +700,7 @@ let previous=performance.now(),reviewFrame=0;
 function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
   if(!manager.active)return;
-  const blocked=manager.loading||modalOpen||mapOpen;
+  const blocked=manager.loading||modalOpen||mapOpen||metroBusy;
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
   const [right,forward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
@@ -747,8 +791,9 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);
   nearPortal=manager.nearbyPortal([avatar.root.position.x,avatar.root.position.z]);
-  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal)||manager.loading||modalOpen||mapOpen);
-  if(nearPortal||nearMemory)$('action-label').textContent=nearPortal?.label??nearMemory.memory.shortTitle;
+  nearMetro=!blocked&&!nearPortal&&!metroBusy&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
+  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro)||manager.loading||modalOpen||mapOpen||metroBusy);
+  if(nearPortal||nearMetro||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Metrô · '+nearMetro.name:nearMemory.memory.shortTitle);
   $('compass').textContent=(((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))<Math.PI/4||((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))>Math.PI*1.75)?'N':Math.sin(cameraYaw)>0?'O':'L';
   accum+=timing.real;frameCounter++;
   if(accum>.45){const metrics=frameMetrics(frameCounter,accum);frameCounter=0;accum=0;
