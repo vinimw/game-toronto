@@ -1,6 +1,8 @@
 import {createWalkTest} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
-import {metroRegistry,metroPortalAt,metroMarkup} from './metro.js';
+import {metroRegistry,metroPortalAt,metroMarkup,portalAura} from './metro.js';
+import {FLAGS,createSettings} from './settings.js';
+const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
 import * as THREE from 'three';
@@ -447,6 +449,15 @@ function showToast(msg,duration=3000){
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
 $('btn-album').addEventListener('click',showAlbum);$('btn-help').addEventListener('click',showHelp);
+// Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
+function showConfig(){
+  if(manager.loading)return;
+  showModal(`<p class="eyebrow">CONFIGURAÇÕES</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
+    Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
+  }</div><p class="map-note">Salvo neste navegador, separado do progresso e das memórias.</p>`);
+  for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>settings.set(input.dataset.flag,input.checked);
+}
+$('btn-config').addEventListener('click',showConfig);
 function toggleMap(force){
   if((manager.loading||modalOpen)&&force!==false)return;
   const open=typeof force==='boolean'?force:!mapOpen;
@@ -481,7 +492,7 @@ $('action-btn').addEventListener('click',interact);
 // Spec 0019: the metro, from a station's portal to another station already reached on foot.
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
-  showModal(metroMarkup(metroStations,from.id,hasArrived));
+  showModal(metroMarkup(metroStations,from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
   for(const button of $('modal-content').querySelectorAll('[data-metro-go]'))button.onclick=()=>travelMetro(from.id,button.dataset.metroGo);
 }
 async function travelMetro(fromId,toId){
@@ -666,6 +677,43 @@ if(reviewCapture)window.planBloorWalk=async(from,to)=>{
   if(line?.length>1){simplify(line,0,line.length-1,waypoints);}
   return {from,to,length:route?.length??null,ways:route?.ways??[],waypoints};
 };
+// Spec 0019 review: a walk between two stations of the corridor (or 'start'), along the 0018 walks
+// and the corridor's OSM walks from the overview file, stitched where clipping split them. Only
+// the 0018 box is checked for free room at plan time (the corridor's sectors stream in as she walks).
+if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity}={})=>{
+  const {walkGraph,clearRoute,stitchWalks}=await import('./toronto-walk-graph.js');
+  const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway},points:r.points}));
+  const features=[...world.features.filter(f=>f.kind==='path'),...walks];
+  // A walk node inside something solid that is built now (a subway entrance node at the top of
+  // its stair, under the enclosure) is left out, with its edges.
+  const solid=(x,z)=>['building','railway'].includes(stats.physicalObstacles.query(x,z,0)?.obstacle.kind);
+  const graph=walkGraph({features:[...features,...stitchWalks(features)]},{avoid:(a,b)=>solid(...a)||solid(...b)});
+  const point=id=>id==='start'?[avatar.root.position.x,avatar.root.position.z]:id.startsWith?.('xy:')?id.slice(3).split(',').map(Number):arrivalList.find(a=>a.id===id)?.destination;
+  const [w,n,e,s]=world.bbox,inBox=(x,z)=>x>w&&x<e&&z>n&&z<s;
+  // Free room is checked where the ground is known: the 0018 box and the corridor sectors built now.
+  const known=(x,z)=>inBox(x,z)||stats.streaming?.walkable?.(x,z);
+  const free=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.max(1,Math.ceil(l/.25));for(let i=0;i<=k;i++){const x=p[0]+(q[0]-p[0])*i/k,z=p[1]+(q[1]-p[1])*i/k;if(known(x,z)&&!stats.canWalk(x,z))return false;}return true;};
+  const route=graph.route(point(from),point(to),{canJoin:free});
+  // `horizon`: only the first metres of the route (inside the sectors built around her), so a
+  // walk is planned in stretches as the sectors ahead stream in.
+  let points=route?.points,complete=true;
+  if(points&&Number.isFinite(horizon)){
+    let run=0;const cut=[points[0]];
+    for(let i=1;i<points.length;i++){const l=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);
+      if(run+l>horizon||!known(...points[i])){complete=false;if(run+l>horizon&&known(...points[i-1])){const t=(horizon-run)/l;const q=[points[i-1][0]+(points[i][0]-points[i-1][0])*t,points[i-1][1]+(points[i][1]-points[i-1][1])*t];if(known(...q))cut.push(q);}break;}
+      run+=l;cut.push(points[i]);}
+    points=cut;
+  }
+  const line=points&&clearRoute(points,(x,z)=>!known(x,z)||stats.canWalk(x,z),{roomy:(x,z)=>!known(x,z)||stats.canWalk(x,z,1)});
+  const simplify=(pts,i,j,out)=>{const [a,b]=[pts[i],pts[j]],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let worst=0,at=-1;
+    for(let k=i+1;k<j;k++){const d=Math.abs((b[0]-a[0])*(a[1]-pts[k][1])-(a[0]-pts[k][0])*(b[1]-a[1]))/l;if(d>worst){worst=d;at=k;}}
+    if(worst>.1){simplify(pts,i,at,out);simplify(pts,at,j,out);}else out.push(b);};
+  const waypoints=[];const pts=line??points;
+  if(pts?.length>1)simplify(pts,0,pts.length-1,waypoints);
+  return {from,to,length:route?.length??null,ways:[],waypoints,joins:route?.joins??null,complete,cleared:Boolean(line)};
+};
+// Spec 0019 review: where a station's metro portal is (its aura's centre).
+if(reviewCapture)window.metroReview=()=>({stations:metroStations.map(s=>({id:s.id,ready:s.ready,destination:s.destination,portal:portalAura(s).center})),near:nearMetro?.id??null,busy:metroBusy});
 if(reviewCapture)window.inspectStationCorridor=()=>{
   const line=world?.city?corridorPolyline(world):null,position=[avatar.root.position.x,avatar.root.position.z];
   return {available:Boolean(world?.city),city:world?.city?{bbox:world.city.bbox,area:world.city.area,station:world.city.station,dataset:world.city.dataset,

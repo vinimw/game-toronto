@@ -8,8 +8,8 @@ import {insideAura} from './regions.js';
 // V4 corridor stations — with its verified main entrance and the safe arrival outside it.
 // - MetroPortal: a small bluish aura (the gate aura's material) on the sidewalk in front of the
 //   main entrance of a station that is ready; touching it offers "Metrô".
-// - Destinations: only stations already reached on foot (`progress.arrivals`) and ready; the
-//   others are listed as not yet discovered. Never a station this world does not build.
+// - Destinations: every station that is ready, or (with the `metroAllStations` setting off) only
+//   those already reached on foot (`progress.arrivals`). Never a station this world does not build.
 // - Travel stays in the same scene: the sectors around the arrival are built first, then she is
 //   placed outside the destination's main entrance, facing it. No interiors, no other scene.
 
@@ -40,9 +40,9 @@ export function portalAura(station){
 }
 export const metroPortalAt=(stations,position)=>stations.find(s=>s.ready&&insideAura(position,portalAura(s)))??null;
 
-export function metroDestinations(stations,from,hasArrived){
+export function metroDestinations(stations,from,hasArrived,{requireDiscovery=false}={}){
   return stations.map(s=>({...s,current:s.id===from,discovered:hasArrived(s.id),
-    available:s.id!==from&&s.ready&&hasArrived(s.id)&&Boolean(ttcRoute(from,s.id))}));
+    available:s.id!==from&&s.ready&&(!requireDiscovery||hasArrived(s.id))&&Boolean(ttcRoute(from,s.id))}));
 }
 
 export function routeText(from,to){
@@ -51,8 +51,8 @@ export function routeText(from,to){
 }
 
 // Schematic map (not geographic): Line 2 west to east, then Line 1 south from St George to Union.
-export function metroMarkup(stations,from,hasArrived){
-  const list=metroDestinations(stations,from,hasArrived),byId=new Map(list.map(s=>[s.id,s]));
+export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}){
+  const list=metroDestinations(stations,from,hasArrived,{requireDiscovery}),byId=new Map(list.map(s=>[s.id,s]));
   const row=(id,line)=>{
     const s=byId.get(id),name=TTC_NAMES[id]??id;
     if(!s)return `<li class="metro-stop absent" data-line="${line}"><span class="metro-dot"></span><span>${name}</span><small>fora deste passeio</small></li>`;
@@ -63,7 +63,7 @@ export function metroMarkup(stations,from,hasArrived){
   };
   const line2=TTC_LINES[2].stations.map(id=>row(id,2)).join(''),line1=TTC_LINES[1].stations.filter(id=>id!=='st-george-station').map(id=>row(id,1)).join('');
   return `<p class="eyebrow">METRÔ TTC · MAPA ESQUEMÁTICO</p><h2 id="modal-title" class="memory-title">Para onde?</h2>`+
-    `<p class="memory-copy">Só as estações a que você já chegou a pé ficam disponíveis. A viagem é pelo subterrâneo; você sai na calçada, em frente à entrada.</p>`+
+    `<p class="memory-copy">${requireDiscovery?'Só as estações a que você já chegou a pé ficam disponíveis.':'Todas as estações construídas estão disponíveis (Config).'} A viagem é pelo subterrâneo; você sai na calçada, em frente à entrada.</p>`+
     `<div class="metro-map"><section><h3 class="metro-line l2">Linha 2 · Bloor–Danforth</h3><ol>${line2}</ol></section>`+
     `<section><h3 class="metro-line l1">Linha 1 · Yonge–University</h3><ol>${line1}</ol></section></div>`+
     `<p class="map-note">Esquema simplificado (não é o mapa geográfico). Ordem das estações: relações de rota do OpenStreetMap (TTC Linhas 1 e 2).</p>`;

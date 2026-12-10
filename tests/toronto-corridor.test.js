@@ -85,3 +85,32 @@ test('Union Station is built from its OSM outline and colonnade parts',async()=>
   assert.ok(built.cameraObstacles.some(o=>o.id===14744491));
   built.dispose();
 });
+
+test('metro: every built station by default, only those reached on foot with the flag off; the portal is in front of the entrance',async()=>{
+  const {metroRegistry,metroDestinations,metroPortalAt,portalAura,routeText}=await import('../src/metro.js');
+  const {world}=await load();
+  const stations=metroRegistry(world.city);
+  assert.equal(stations.length,16);
+  assert.ok(stations.every(s=>s.ready),'every station of this world is built');
+  const reached=new Set(['st-george-station','union-station']);
+  const gated=metroDestinations(stations,'st-george-station',id=>reached.has(id),{requireDiscovery:true});
+  assert.deepEqual(gated.filter(s=>s.available).map(s=>s.id),['union-station']);
+  const open=metroDestinations(stations,'st-george-station',id=>reached.has(id));
+  assert.equal(open.filter(s=>s.available).length,15,'all but the current one');
+  assert.equal(routeText('dufferin-station','union-station'),'Linha 2 até St George · Linha 1 até Union');
+  const union=stations.find(s=>s.id==='union-station');
+  assert.equal(metroPortalAt(stations,portalAura(union).center)?.id,'union-station');
+  assert.equal(metroPortalAt(stations,union.destination),null,'the arrival point is outside the aura');
+});
+
+test('settings: flags default, survive a reload and ignore bad values',async()=>{
+  const {createSettings,SETTINGS_KEY}=await import('../src/settings.js');
+  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+  const a=createSettings(storage);
+  assert.equal(a.get('metroAllStations'),true);
+  assert.ok(a.set('metroAllStations',false));
+  assert.equal(a.set('metroAllStations','yes'),false);
+  assert.equal(createSettings(storage).get('metroAllStations'),false);
+  store.set(SETTINGS_KEY,'{broken');
+  assert.equal(createSettings(storage).get('metroAllStations'),true);
+});
