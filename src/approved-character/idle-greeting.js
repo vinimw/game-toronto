@@ -1,11 +1,10 @@
-// Idle greeting: when the player leaves the avatar alone, she turns to the
-// camera, waves and smiles. Everything here is pure arithmetic on seconds that
-// the caller supplies, so timing is testable without a clock, a DOM or Three.js.
+// The avatar waves, sits, and stands in a loop while the player is idle.
+// The caller supplies elapsed time and reports when the ground pose is ready.
 
 // Seconds of stillness before the first greeting, and between later ones
 // (counted from the moment the previous greeting finished).
 export const IDLE_FIRST_DELAY = 5;
-export const IDLE_REPEAT_DELAY = 15;
+export const IDLE_REPEAT_DELAY = IDLE_FIRST_DELAY;
 // Length of one greeting, and how long an interrupted one takes to ease out.
 export const GREETING_DURATION = 4.9;
 export const GREETING_CANCEL_SECONDS = .35;
@@ -50,50 +49,65 @@ export class IdleGreeting {
   reset() {
     this.phase = 'waiting';
     this.wait = this.firstDelay; // seconds of stillness still needed
+    this.next = 'greet';
     this.time = 0;               // seconds into the current greeting
     this.fade = 0;               // 1 while playing, easing to 0 when cancelled
     this.count = 0;              // greetings completed since the last reset
     greetingPose(0, this.pose);
   }
 
-  get active() { return this.phase !== 'waiting'; }
+  get active() { return this.phase === 'greeting' || this.phase === 'cancelling'; }
+  get wantsSeated() { return this.phase === 'sitting' || (this.phase === 'waiting' && this.next === 'stand'); }
+
+  finish(next) {
+    this.phase = 'waiting';
+    this.next = next;
+    this.time = 0;
+    this.fade = 0;
+    this.wait = this.repeatDelay;
+  }
 
   // `still` is true while the player is doing nothing at all.
-  update(dt, still) {
+  update(dt, still, sitPhase = 'standing') {
     if (!(dt > 0)) dt = 0;
     if (!still) {
       if (this.phase === 'greeting') this.phase = 'cancelling';
-      // Any activity restarts the sequence: 5 s first, then 15 s between.
+      if (this.phase === 'sitting' || this.phase === 'rising') this.phase = 'waiting';
       this.wait = this.firstDelay;
+      this.next = 'greet';
       this.count = 0;
     }
     if (this.phase === 'waiting') {
-      if (still) {
+      const ready = this.next === 'stand' ? sitPhase === 'seated' : sitPhase === 'standing';
+      if (still && ready) {
         this.wait -= dt;
-        if (this.wait <= 0) {
-          this.phase = 'greeting';
-          this.time = 0;
-          this.fade = 1;
+        if (this.wait <= 1e-9) {
+          this.phase = this.next === 'sit' ? 'sitting' : this.next === 'stand' ? 'rising' : 'greeting';
+          if (this.phase === 'greeting') {
+            this.time = 0;
+            this.fade = 1;
+          }
         }
       }
     } else if (this.phase === 'greeting') {
       this.time += dt;
       if (this.time >= this.duration) {
-        this.phase = 'waiting';
-        this.time = 0;
-        this.fade = 0;
-        this.wait = this.repeatDelay;
+        this.finish('sit');
         this.count++;
       }
-    } else {
+    } else if (this.phase === 'cancelling') {
       this.fade -= dt / this.cancelSeconds;
       if (this.fade <= 0) {
         this.phase = 'waiting';
         this.time = 0;
         this.fade = 0;
       }
+    } else if (this.phase === 'sitting' && sitPhase === 'seated') {
+      this.finish('stand');
+    } else if (this.phase === 'rising' && sitPhase === 'standing') {
+      this.finish('greet');
     }
-    if (this.phase === 'waiting') greetingPose(0, this.pose);
+    if (!this.active) greetingPose(0, this.pose);
     else {
       const pose = greetingPose(this.time, this.pose);
       const fade = this.fade;

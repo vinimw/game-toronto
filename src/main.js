@@ -73,7 +73,7 @@ $('game').appendChild(renderer.domElement);
 const progress=new LoadingProgress();
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
 progress.addTotal('download',assets.expectedBytes(avatarAsset));
-// Review-only shortcut (?idle-first=1&idle-repeat=3) to shorten the idle greeting waits in dev.
+// Review-only shortcut (?idle-first=1&idle-repeat=3) to shorten the idle action waits in dev.
 const greetingTiming={};
 if(import.meta.env.DEV){
   const first=Number(flags.get('idle-first')),repeat=Number(flags.get('idle-repeat'));
@@ -537,7 +537,7 @@ window.addEventListener('keydown',e=>{
   inputs.keys.add(key);
 });
 window.addEventListener('keyup',e=>inputs.keys.delete(e.key.toLowerCase()));
-// Any input at all counts as "doing something" for the idle greeting; the frame
+// Any input at all counts as activity for the idle cycle; the frame
 // loop consumes the flag. Hovering the mouse does not.
 let playerActive=false;
 const markActive=()=>{playerActive=true;};
@@ -760,11 +760,13 @@ function animate(now){
   const blocked=manager.loading||modalOpen||mapOpen||metroBusy;
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
-  const [right,forward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
+  const [inputRight,inputForward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
+  const sitting=avatar.advanceSit(dt,Math.hypot(inputRight,inputForward)>.08);
+  const right=sitting?0:inputRight,forward=sitting?0:inputForward;
   const coupled=usesCoupledRig();
   if(blocked)coupledRig.endKeyboardGesture();
   const turn=coupled&&!blocked?coupledRig.step({right,forward,dt,yaw:view.yaw,
-    manualYaw:current.yaw,dragging:controls.isCameraDragging(),keyboard}):null;
+    manualYaw:current.yaw,dragging:controls.isCameraDragging(),keyboard:keyboard&&!sitting}):null;
   const blend=-Math.expm1(-dt*cameraSettings.orbit);
   if(turn){
     view.yaw=turn.cameraYaw;

@@ -47,3 +47,4 @@ Tentativa feita e **revertida a pedido do usuário** (2026-12-09): ao medir o av
 
 ## Notas posteriores
 *(append-only)*
+- [0020](0020-personagem-sentar-no-chao.md) · O IK da pose sentada tem prioridade sobre os passos do aceno.
