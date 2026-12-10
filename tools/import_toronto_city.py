@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build the High Park → High Park Station corridor snapshot (docs/specs/0015).
+"""Build the real Toronto scene: Bloor St W at the High Park gate to High Park Station
+(docs/specs/0015, revision "cena Toronto").
 
-Reads the archived OSM Map API response in tools/data/high-park-station.osm-source.json.gz
-and writes public/data/high-park-station.osm.json in the SAME local frame as the
-expanded High Park snapshot (same origin, metres east/south). Only the strip
-north of the expanded snapshot is added as ways; street nodes (signals,
-crossings, station entrances, bus stops, bike share) cover the whole walk.
+Reads the archived OSM Map API response in tools/data/toronto-city.osm-source.json.gz
+and writes public/data/toronto-city.osm.json. It uses the same local frame as the
+High Park snapshots (same origin, metres east/south), so the shared portal at the
+gate sits at the same coordinates in both scenes.
 
 Copyright © OpenStreetMap contributors, licensed ODbL 1.0.
 """
@@ -22,25 +22,20 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from import_osm import classify, clip_line, clip_polygon, collect_areas, collect_barriers, project  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'tools' / 'data' / 'high-park-station.osm-source.json.gz'
-OUTPUT = ROOT / 'public' / 'data' / 'high-park-station.osm.json'
-# Same origin as public/data/high-park-expanded.osm.json: one coordinate system.
+SOURCE = ROOT / 'tools' / 'data' / 'toronto-city.osm-source.json.gz'
+OUTPUT = ROOT / 'public' / 'data' / 'toronto-city.osm.json'
+# Same origin as the High Park snapshots: one coordinate system for both scenes.
 ORIGIN = {'lat': 43.65235, 'lon': -79.465}
-# The expanded terrain grid: 161 x 255 samples over this WGS84 box.
-MAIN_BBOX = (43.6359, -79.4725, 43.65415, -79.4565)
-LAT_STEP = (MAIN_BBOX[2] - MAIN_BBOX[0]) / 254
-LON_STEP = (MAIN_BBOX[3] - MAIN_BBOX[1]) / 160
-FIRST_COLUMN, LAST_COLUMN, ROWS = 45, 90, 14
-# Corridor strip: same columns and steps as the main grid, 14 rows north of it.
-BBOX = (MAIN_BBOX[2], round(MAIN_BBOX[1] + FIRST_COLUMN * LON_STEP, 7),
-        round(MAIN_BBOX[2] + ROWS * LAT_STEP, 9), round(MAIN_BBOX[1] + LAST_COLUMN * LON_STEP, 7))
+# South: the gate's pedestrian opening, just inside the park. North: the station
+# block. West/east: Quebec Ave to just past High Park Ave (about 363 x 217 m).
+BBOX = (43.6532, -79.468, 43.655156, -79.4635)
 
 # Street objects placed only where mapped. Value is the game type.
 STREET_POINTS = {('railway', 'subway_entrance'): 'subway_entrance', ('railway', 'station'): 'station',
                  ('highway', 'traffic_signals'): 'traffic_signals', ('highway', 'crossing'): 'crossing',
                  ('highway', 'bus_stop'): 'bus_stop', ('amenity', 'bicycle_rental'): 'bicycle_rental',
                  ('highway', 'street_lamp'): 'street_lamp'}
-# Planting and furniture: only in the new strip (the expanded snapshot already has the rest).
+# Planting and furniture mapped inside the scene.
 STRIP_POINTS = {('natural', 'tree'): 'tree', ('amenity', 'bench'): 'bench', ('amenity', 'waste_basket'): 'bin'}
 POINT_TAGS = ('name', 'crossing', 'crossing:markings', 'button_operated', 'shelter', 'bench', 'entrance', 'wheelchair',
               'operator', 'network', 'route_ref', 'ref', 'capacity', 'brand', 'species', 'genus', 'leaf_type', 'diameter_crown',
@@ -75,14 +70,11 @@ def convert(raw, source_bytes):
             continue
         points = [project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in ids]
         if kind == 'building':
-            # Whole outline for any building that reaches the strip; straddling ones
-            # replace the half the expanded snapshot clipped at its north edge.
+            # Whole outline for any building that reaches the scene.
             if not any(inside(nodes[n]) for n in ids):
                 continue
-            straddles = any(nodes[n]['lat'] <= south for n in ids)
             features.append({'kind': kind, 'osmType': 'way', 'osmId': element['id'], 'part': 1, 'name': tags.get('name', ''),
-                             'tags': tags, 'points': [[round(x, 2), round(z, 2)] for x, z in points],
-                             **({'replacesClipped': True} if straddles else {})})
+                             'tags': tags, 'points': [[round(x, 2), round(z, 2)] for x, z in points]})
             continue
         parts = (clip_line if kind in ('path', 'rail') else clip_polygon)(points, bounds)
         for part, vertices in enumerate(parts, 1):
@@ -94,18 +86,17 @@ def convert(raw, source_bytes):
     points = []
     for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags')), key=lambda e: e['id']):
         tags = node['tags']
-        kind = next((name for (k, v), name in STREET_POINTS.items() if tags.get(k) == v), None)
-        if kind is None and inside(node):
-            kind = next((name for (k, v), name in STRIP_POINTS.items() if tags.get(k) == v), None)
+        if not inside(node):
+            continue
+        kind = next((name for (k, v), name in {**STREET_POINTS, **STRIP_POINTS}.items() if tags.get(k) == v), None)
         if kind is None or underground(tags):
             continue
         x, z = project(node['lat'], node['lon'], ORIGIN, rounded=False)
         points.append({'osmId': node['id'], 'type': kind, 'x': round(x, 2), 'z': round(z, 2),
                        'lat': node['lat'], 'lon': node['lon'], 'tags': {k: tags[k] for k in POINT_TAGS if k in tags}})
     return {
-        'version': 2, 'mode': 'osm', 'dataset': 'high-park-station', 'origin': ORIGIN,
+        'version': 2, 'mode': 'osm', 'dataset': 'toronto-city', 'origin': ORIGIN,
         'bbox': [round(v, 2) for v in bounds], 'bboxWgs84': list(BBOX),
-        'grid': {'firstColumn': FIRST_COLUMN, 'lastColumn': LAST_COLUMN, 'rows': ROWS},
         'extractedAt': raw['extractedAt'], 'sourceUrl': raw['sourceUrl'],
         'sourceSha256': hashlib.sha256(source_bytes).hexdigest(), 'source': '© OpenStreetMap contributors',
         'license': 'ODbL 1.0 - https://www.openstreetmap.org/copyright',
@@ -126,7 +117,7 @@ def main():
     source_bytes = gzip.decompress(args.input.read_bytes())
     output = convert(json.loads(source_bytes), source_bytes)
     args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print(f"Corredor: {args.output} ({args.output.stat().st_size/1024:.0f} KB) {output['coverage']['waysByClass']} {output['coverage']['pointsByType']}")
+    print(f"Toronto: {args.output} ({args.output.stat().st_size/1024:.0f} KB) {output['coverage']['waysByClass']} {output['coverage']['pointsByType']}")
     return 0
 
 

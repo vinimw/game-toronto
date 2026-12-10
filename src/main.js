@@ -25,7 +25,7 @@ import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {avatarAsset,regionAssets,shouldPrefetch} from './preload-plan.js';
 import {loadApprovedAvatar} from './approved-character/avatar.js';
-import {corridorPolyline,distanceToRoute} from './station-corridor.js';
+import {corridorPolyline,distanceToRoute} from './toronto-city.js';
 const $=id=>document.getElementById(id);
 const flags=new URLSearchParams(location.search);
 const reviewCapture=import.meta.env.DEV&&flags.get('review')==='1';
@@ -161,7 +161,7 @@ async function startGame(){
   try{
     await ensureAvatar();
     await manager.load('toronto','start',{keepProgress:true});
-    showToast('Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
+    showToast(world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
     afterFirstScene();
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
     if(import.meta.env.DEV&&flags.has('at')){
@@ -294,13 +294,13 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(stats.terrain){source.textContent='OSM · PRÉVIA';note+=' · Altimetria HRDEM (Recursos Naturais do Canadá)';}
     source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
     $('place-name').textContent=regionManifest[active.id].name;
-    $('brand-region').textContent=active.id==='toronto'?'TORONTO · DEMONSTRAÇÃO':'TORONTO · HIGH PARK';
+    $('brand-region').textContent=active.id==='toronto'?(world.city?'TORONTO · BLOOR ST W':'TORONTO · DEMONSTRAÇÃO'):'TORONTO · HIGH PARK';
     $('map-title').textContent=regionManifest[active.id].name;
     $('game').setAttribute('aria-label',`Cenário tridimensional de ${regionManifest[active.id].name}`);
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
-    showStationObjective(world.city&&active.id==='high-park'?world.city.station:null);
+    showStationObjective(world.city&&active.id==='toronto'?world.city.station:null);
     if(mapOpen)drawMiniMap();
   },
 });
@@ -343,7 +343,7 @@ function updateStationObjective(position){
   if(!done)$('objective-distance').textContent='· '+Math.max(0,Math.round(distance))+' m';
   if(!done&&distance<=station.arrivalRadius&&!manager.loading){
     gameState.markArrival(STATION_ID);setObjectiveDone(true);
-    showToast('Você chegou à High Park Station (TTC Linha 2). A porta é o limite deste passeio: dá para voltar ao parque a pé.',6500);
+    showToast('Você chegou à High Park Station (TTC Linha 2). A porta é o limite deste passeio: o portão do High Park fica do outro lado da Bloor.',6500);
   }
   // Floating name over the entrance while it is near and in front of the camera.
   const [ex,ez]=station.entrance.position;
@@ -354,8 +354,9 @@ function updateStationObjective(position){
   label.classList.toggle('hidden',!visible);
   if(visible)label.style.left=((stationLabelPoint.x+1)/2*innerWidth)+'px',label.style.top=((1-stationLabelPoint.y)/2*innerHeight)+'px';
   // Limit of the playable city: same world edge rule as the park, explained once in a while.
-  const city=world.city,[w,n,e]=city.bbox,parkNorth=world.bbox[1],[x,z]=position;
-  const edge=z<parkNorth+1.6&&(x<w+1.6||x>e-1.6)||z<n+1.6;
+  // The south edge is the park itself, reached through the gate's portal.
+  const [w,n,e]=world.bbox,[x,z]=position;
+  const edge=x<w+1.6||x>e-1.6||z<n+1.6;
   if(edge&&performance.now()-boundaryToastAt>9000){
     boundaryToastAt=performance.now();
     showToast('Esta parte de Toronto ainda não está no jogo. O mapa (M) mostra a área disponível.',4200);
@@ -506,7 +507,7 @@ const target=new THREE.Vector3();
 // Stage reproducible camera routes without changing the saved game or
 // bypassing the scene transition. This hook is stripped from production.
 if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
-  if(manager.loading||manager.active?.id!=='high-park'||world.mode!=='osm'||
+  if(manager.loading||!(manager.active?.id==='high-park'||world.city)||world.mode!=='osm'||
     !stats.canWalk(x,z)||!Number.isFinite(yaw))throw new Error('Invalid High Park review pose.');
   avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   avatar.root.rotation.y=current.yaw=yaw;

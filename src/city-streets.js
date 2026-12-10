@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {nearSegment} from './geo.js';
 import {realPathAppearance} from './visual-settings.js';
-import {cityArea} from './station-corridor.js';
+import {cityArea} from './toronto-city.js';
 
 // Urban street finish for the High Park → station corridor (docs/specs/0015).
 // Everything here is placed from OSM: kerbs follow mapped road centrelines and
@@ -118,7 +118,7 @@ export function streetObstacles(plan){
 
 const dummy=new THREE.Object3D();
 export function buildStreets(world,plan,quality='high'){
-  const terrain=world.terrain,root=new THREE.Group();root.name='city-streets';
+  const terrain=world.terrain??{at:()=>0},root=new THREE.Group();root.name='city-streets';
   const resources=[];
   const keep=item=>{resources.push(item);return item;};
   const paintMaterial=keep(new THREE.MeshStandardMaterial({color:0xecebe3,roughness:.85,polygonOffset:true,polygonOffsetFactor:-3}));

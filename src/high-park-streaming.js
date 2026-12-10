@@ -26,10 +26,6 @@ import {WorldStreaming} from './world-streaming.js';
 import {forestSectors,buildForestSector} from './park-forest.js';
 import {dressingCells,planParkDressing} from './park-dressing-plan.js';
 import {buildEntranceDressing,releaseSharedDressingResources,sharedDressingResources} from './entrance-dressing.js';
-import {buildingHeight} from './movement.js';
-import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
-import {placeStation,stationBounds,stationMassing,stationModelKey} from './high-park-station.js';
-import {cityArea} from './station-corridor.js';
 
 const includes=([x,z],[a,b,c,d])=>x>=a&&z>=b&&x<c&&z<d;
 
@@ -67,39 +63,6 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
   const forest=world.dataset==='high-park-expanded'?forestSectors(forestTrees):[];
   let quality='high';
   const buildings=new Map(sectors.map(sector=>[sector.id,[]]));
-  // Station corridor (docs/specs/0015): 96 m city cells over the corridor strip.
-  const citySectors=[];
-  if(world.city){
-    const [west,north,east,south]=world.city.bbox,size=96;
-    for(let x=west;x<east-1;x+=size)for(let z=north;z<south-1;z+=size)
-      citySectors.push({id:`city:${Math.round(x)}:${Math.round(z)}`,bounds:[x,z,Math.min(east,x+size),Math.min(south,z+size)],features:[],massing:null});
-  }
-  let massingRoot=null;
-  const cityBuilding=([feature,,placement])=>{
-    const ring=feature.points.at(-1)[0]===feature.points[0][0]&&feature.points.at(-1)[1]===feature.points[0][1]?feature.points.slice(0,-1):feature.points;
-    const geometry=new THREE.ExtrudeGeometry(new THREE.Shape(ring.map(([x,z])=>new THREE.Vector2(x,-z))),
-      {depth:buildingHeight(feature.tags)+1.2,bevelEnabled:false});
-    geometry.rotateX(-Math.PI/2);geometry.translate(0,placement.floor-1.2,0);
-    return geometry;
-  };
-  // Distant city: one plain volume per building, hidden cell by cell once the facades stream in.
-  const ensureCityMassing=()=>{
-    if(massingRoot||!citySectors.length)return;
-    massingRoot=new THREE.Group();massingRoot.name='city:massing';
-    const material=new THREE.MeshLambertMaterial({color:0xc2b8a8});
-    for(const sector of citySectors){
-      if(!sector.features.length)continue;
-      const parts=sector.features.map(cityBuilding);
-      const positions=[];
-      for(const part of parts){const g=part.toNonIndexed();positions.push(...g.attributes.position.array);g.dispose();part.dispose();}
-      const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();
-      sector.massing=new THREE.Mesh(geometry,material);sector.massing.name=sector.id+':massing';
-      sector.massing.userData={representation:'simplified OSM building volumes (distant LOD)'};
-      sector.massing.visible=sector.state!=='active';
-      massingRoot.add(sector.massing);
-    }
-    scene.add(massingRoot);
-  };
   const manifests=sectors.map(sector=>({
     id:sector.id,bounds:sector.bounds,loadRadius:140,keepRadius:228,lane:'geometry',lods:['context'],
     assets:{source:'OSM buildings',shared:[],featureCount:0},
@@ -127,66 +90,6 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       }catch(error){batch.dispose();disposeScene(group);throw error;}
     },
   }));
-  for(const sector of citySectors)manifests.push({
-    id:sector.id,bounds:sector.bounds,loadRadius:150,keepRadius:230,lane:'city',lods:['facade','massing'],
-    assets:{source:'OSM buildings of the station corridor',shared:[],get featureCount(){return sector.features.length;}},
-    hasDetail:()=>sector.features.length>0,continuousPresentation:true,
-    async load(signal,frame){
-      const group=new THREE.Group(),batch=terrainBuildingBatches(group);
-      group.name=sector.id;
-      let buildMs=0;
-      try{
-        for(let i=0;i<sector.features.length;){
-          const start=performance.now();
-          do{const data=sector.features[i++];batch.add(buildBuilding(...data),data[0].points[0]);}
-          while(i<sector.features.length&&performance.now()-start<3);
-          buildMs+=performance.now()-start;
-          if(i<sector.features.length)await frame();
-          signal.throwIfAborted();
-        }
-        batch.attach();
-        return {root:group,mount(){scene.add(group);sector.state='active';if(sector.massing)sector.massing.visible=false;},estimatedGeometryBytes:estimatedGeometry(group),buildMs,
-          dispose(){sector.state='idle';if(sector.massing)sector.massing.visible=true;group.removeFromParent();disposeScene(group);}};
-      }catch(error){batch.dispose();disposeScene(group);throw error;}
-    },
-  });
-  let station=null,stationFar=null,cityPlan=null,streets=null;
-  if(world.city){
-    manifests.push({
-      id:'city:streets',bounds:cityArea,loadRadius:150,keepRadius:230,lane:'city-streets',lods:['high','balanced','low'],
-      assets:{source:'OSM kerbs, crossings, signals, lamps and bike share of the corridor',shared:[]},
-      async load(signal,frame){
-        await frame();signal.throwIfAborted();
-        const start=performance.now();
-        cityPlan??=streetPlan(world);
-        const art=buildStreets(world,cityPlan,quality),obstacles=streetObstacles(cityPlan);
-        return {root:art.root,estimatedGeometryBytes:estimatedGeometry(art.root),buildMs:performance.now()-start,
-          mount(){streets=art;scene.add(art.root);for(const obstacle of obstacles)getPhysicalObstacles()?.add(obstacle);},
-          dispose(){streets=null;for(const obstacle of obstacles)getPhysicalObstacles()?.remove(obstacle.id);art.dispose();}};
-      },
-    });
-    manifests.push({
-      id:'city:high-park-station',bounds:stationBounds,loadRadius:170,keepRadius:250,lane:'city-assets',bias:-60,
-      lods:['detail','massing'],continuousPresentation:true,
-      assets:{directory:assetUrl('assets/north-entrance/'),shared:[stationModelKey]},
-      async load(signal,frame){
-        const {acquireEnvironmentAsset}=await import('./environment-assets.js');
-        signal.throwIfAborted();
-        const lease=acquireEnvironmentAsset(stationModelKey);
-        const release=()=>lease.release();
-        signal.addEventListener('abort',release,{once:true});
-        try{
-          const requestStart=performance.now(),model=await lease.ready,assetPreparationMs=performance.now()-requestStart;
-          await frame();signal.throwIfAborted();
-          const start=performance.now(),art=placeStation(world,model);
-          return {root:art.root,buildMs:performance.now()-start,assetPreparationMs,estimatedGeometryBytes:estimatedGeometry(art.root),
-            mount(){station=art;scene.add(art.root);if(stationFar)stationFar.root.visible=false;for(const obstacle of art.obstacles)getPhysicalObstacles()?.add(obstacle);},
-            dispose(){station=null;if(stationFar)stationFar.root.visible=true;for(const obstacle of art.obstacles)getPhysicalObstacles()?.remove(obstacle.id);art.dispose();release();}};
-        }catch(error){release();throw error;}
-        finally{signal.removeEventListener('abort',release);}
-      },
-    });
-  }
   for(const sector of forest)manifests.push({
     id:sector.id,bounds:sector.bounds,loadRadius:154,keepRadius:236,lane:'forest',bias:-18,
     lods:['high','balanced'],hasDetail:()=>quality!=='low',continuousPresentation:true,
@@ -451,7 +354,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
   });
   // Furniture and low planting along every walkable path, in 128 m cells. The
   // areas with their own art, and every sakura, stay clear.
-  const dressingExclusions=[[-80,-170,50,-20],...(world.city?[[cityArea[0],cityArea[1],cityArea[2],-118]]:[]),entranceArtBounds,zooBounds,stopBounds,mapleBounds,pondBounds,
+  const dressingExclusions=[[-80,-170,50,-20],entranceArtBounds,zooBounds,stopBounds,mapleBounds,pondBounds,
     cherryHill.bounds.map((value,index)=>value+(index<2?-12:12)),...southernLandmarks.map(site=>site.bounds)];
   let blocker=null;
   const blossoms=[];
@@ -585,11 +488,6 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
   const stream=new WorldStreaming(manifests,{precompile});
   return {
     add(...data){
-      if(data[0].region==='city'){
-        const cell=citySectors.find(item=>includes(data[0].points[0],item.bounds))??citySectors.find(item=>data[0].points.some(point=>includes(point,item.bounds)));
-        if(!cell)return false;
-        cell.features.push(data);return true;
-      }
       const sector=sectors.find(item=>includes(data[0].points[0],item.bounds));
       // The arrival block is structural context, present before the first frame.
       if(!sector||sector.id==='high-park:4:0')return false;
@@ -599,8 +497,6 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
     },
     update:(position,velocity,look,view)=>{
       renderer=view.renderer;viewCamera=view.camera??viewCamera;
-      ensureCityMassing();
-      if(world.city&&!stationFar){stationFar=stationMassing(world);stationFar.root.visible=!station;scene.add(stationFar.root);}
       stream.update(position,velocity,look,view);
       if(garden){
         const now=performance.now(),dt=Math.min(100,now-(gardenTick??now));gardenTick=now;
@@ -637,7 +533,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       const targets=stream.sectors.filter(sector=>{
         if(sector.hasDetail&&!sector.hasDetail())return false;
         if(sector.id==='high-park:north-entrance')return near(sector)<44;
-        return ['forest','corridor','dressing','south-landmark','geometry','city','city-streets','city-assets'].includes(sector.lane)&&near(sector)<38;
+        return ['forest','corridor','dressing','south-landmark','geometry'].includes(sector.lane)&&near(sector)<38;
       });
       await stream.prime(sector=>targets.includes(sector));
       return {ready:targets.every(sector=>sector.state==='active'),sectors:targets.map(({id,state})=>({id,state}))};
@@ -683,15 +579,10 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       if(pond&&shore)shore.coverage.value=1;
       if(cherry){blend=Number(quality!=='low');lowCoverage=1;showCherryLod();}
     },
-    city:()=>({station:station?'detailed':stationFar?'massing':'pending',streets:streets?'active':'pending',
-      plan:cityPlan?{kerbRuns:cityPlan.kerbs.length,crosswalks:cityPlan.paint.length,signals:cityPlan.poles.length,lamps:cityPlan.lamps.length,docks:cityPlan.docks.length}:null,
-      cells:citySectors.map(({id,features,massing})=>({id,buildings:features.length,massingVisible:massing?.visible??null}))}),
-    dispose(){disposed=true;stream.dispose();releaseSharedDressingResources();if(massingRoot){massingRoot.removeFromParent();disposeScene(massingRoot);}stationFar?.dispose();fallback?.removeFromParent();gateLease?.release();},
+    dispose(){disposed=true;stream.dispose();releaseSharedDressingResources();fallback?.removeFromParent();gateLease?.release();},
     stats:()=>{
       const sectors=stream.stats();
-      return {city:world.city?{station:station?'detailed':stationFar?'massing':'pending',streets:Boolean(streets),
-          cells:citySectors.map(({id,features,massing})=>({id,buildings:features.length,massingVisible:massing?.visible??null}))}:null,
-        cherryHill:{futureMemoryPosition:memoryAnchor,lod:cherryLod(),detailCoverage:blend,lowCoverage,trees:trees?.length??0,assets:cherryStats(),
+      return {cherryHill:{futureMemoryPosition:memoryAnchor,lod:cherryLod(),detailCoverage:blend,lowCoverage,trees:trees?.length??0,assets:cherryStats(),
         estimatedTextureBytes:cherryLod()?estimatedTextures(cherryLayers.get(cherryLod()).root,{shadow:{}}):0},
         forest:{plannedTrees:forestTrees.length,sectors:forest.length,activeSectors:sectors.filter(item=>item.id.startsWith('high-park:forest:')&&item.state==='active').length,
           activeTrees:sectors.filter(item=>item.id.startsWith('high-park:forest:')&&item.state==='active')

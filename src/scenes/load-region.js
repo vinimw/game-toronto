@@ -1,6 +1,13 @@
 // Data and code loaders are lazy; no scene instance is cached here.
 export async function loadRegion(definition,onProgress) {
-  if(definition.loader==='toronto-demo') {
+  if(definition.loader==='toronto-demo'||definition.loader==='toronto-city') {
+    // The real city (docs/specs/0015) unless the demo map is requested or the data fails.
+    if(definition.loader==='toronto-city'&&new URLSearchParams(globalThis.location?.search).get('map')!=='demo'){
+      try{
+        const {loadTorontoCity}=await import('../map-loader.js');
+        return await loadTorontoCity(onProgress);
+      }catch(error){console.info('Toronto Live: cena demonstrativa de Toronto como fallback.',error.message);}
+    }
     const {makeTorontoWorld}=await import('./toronto.js');
     return makeTorontoWorld(definition);
   }

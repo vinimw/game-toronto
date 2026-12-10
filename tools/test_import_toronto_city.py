@@ -5,21 +5,21 @@ import pathlib
 import sys
 import unittest
 
-FILE = pathlib.Path(__file__).with_name('import_station_corridor.py')
+FILE = pathlib.Path(__file__).with_name('import_toronto_city.py')
 sys.path.insert(0, str(FILE.parent))
-spec = importlib.util.spec_from_file_location('import_station_corridor', FILE)
+spec = importlib.util.spec_from_file_location('import_toronto_city', FILE)
 corridor = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(corridor)
 
 
-class StationCorridorImporterTests(unittest.TestCase):
+class TorontoCityImporterTests(unittest.TestCase):
     def test_snapshot_is_reproducible(self):
-        source = gzip.decompress((FILE.with_name('data') / 'high-park-station.osm-source.json.gz').read_bytes())
-        snapshot = json.loads((FILE.parents[1] / 'public/data/high-park-station.osm.json').read_text())
+        source = gzip.decompress((FILE.with_name('data') / 'toronto-city.osm-source.json.gz').read_bytes())
+        snapshot = json.loads((FILE.parents[1] / 'public/data/toronto-city.osm.json').read_text())
         self.assertEqual(corridor.convert(json.loads(source), source), snapshot)
 
     def test_archive_has_no_contributor_metadata(self):
-        raw = json.loads(gzip.decompress((FILE.with_name('data') / 'high-park-station.osm-source.json.gz').read_bytes()))
+        raw = json.loads(gzip.decompress((FILE.with_name('data') / 'toronto-city.osm-source.json.gz').read_bytes()))
         self.assertTrue(all(not {'user', 'uid', 'changeset'} & set(e) for e in raw['elements']))
 
     def test_underground_ways_are_skipped(self):

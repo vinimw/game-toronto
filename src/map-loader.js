@@ -4,7 +4,6 @@ import {latLonToLocal,nearestOnPath} from './geo.js';
 import {createWalkTest} from './movement.js';
 import {createTerrain} from './high-park-terrain.js';
 import {HIGH_PARK_GATE} from './regions.js';
-import {mergeStationCorridor} from './station-corridor.js';
 
 const snapshotPath='data/high-park.osm.json';
 
@@ -45,6 +44,12 @@ async function readGeography(path,report){
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
+// Real Toronto scene: Bloor St W, High Park Ave and the station (docs/specs/0015).
+export async function loadTorontoCity(onProgress=()=>{}){
+  const {prepareTorontoCity,TORONTO_CITY_DATA}=await import('./toronto-city.js');
+  return prepareTorontoCity(await readGeography(TORONTO_CITY_DATA,bytes=>onProgress('Dados geográficos',bytes)));
+}
+
 export async function loadWorld(onProgress=()=>{}){
   if(globalThis.location && new URLSearchParams(location.search).get('map')==='demo')
     return {...makeDemoWorld(),fallbackReason:'DEMO solicitado por URL.'};
@@ -52,8 +57,7 @@ export async function loadWorld(onProgress=()=>{}){
   if(expanded){
     let received=0;
     const report=bytes=>onProgress('Dados geográficos',received+=bytes);
-    const [data,terrainData,corridor,corridorTerrain]=await Promise.all(['data/high-park-expanded.osm.json','data/high-park-terrain.json',
-      'data/high-park-station.osm.json','data/high-park-station-terrain.json'].map(path=>readGeography(path,report)));
+    const [data,terrainData]=await Promise.all([readGeography('data/high-park-expanded.osm.json',report),readGeography('data/high-park-terrain.json',report)]);
     const world=prepareHighParkMap(data);
     if(world.dataset!=='high-park-expanded')throw new Error('Recorte ampliado inválido.');
     const flags=new URLSearchParams(location.search);
@@ -61,11 +65,8 @@ export async function loadWorld(onProgress=()=>{}){
     const streamingEager=import.meta.env?.DEV&&flags.get('streaming')==='eager';
     // Development A/B switch: ?precompile=off mounts streamed sectors without parallel shader compilation.
     const sectorPrecompile=!(import.meta.env?.DEV&&flags.get('precompile')==='off');
-    // High Park → station corridor (docs/specs/0015): same origin, sister terrain grid.
-    const park={...world,terrain:createTerrain(terrainData,world.bbox,world.bboxWgs84)};
-    const connected=mergeStationCorridor(park,corridor,corridorTerrain);
-    return {...connected,steppedGrounding:!(import.meta.env?.DEV&&flags.get('grounding')==='v1'),legacyGrounding:import.meta.env?.DEV&&flags.get('grounding')==='legacy',entranceEnabled,sectorPrecompile,cherryEnabled:!(import.meta.env?.DEV&&flags.get('cherry')==='legacy'),streamingEager,terrainData,
-      label:'High Park ampliado e corredor até a estação · prévia geográfica'};
+    return {...world,steppedGrounding:!(import.meta.env?.DEV&&flags.get('grounding')==='v1'),legacyGrounding:import.meta.env?.DEV&&flags.get('grounding')==='legacy',entranceEnabled,sectorPrecompile,cherryEnabled:!(import.meta.env?.DEV&&flags.get('cherry')==='legacy'),streamingEager,terrain:createTerrain(terrainData,world.bbox,world.bboxWgs84),terrainData,
+      label:'High Park ampliado · prévia geográfica'};
   }
   try {
     return prepareHighParkMap(await readGeography(snapshotPath,bytes=>onProgress('Dados geográficos',bytes)));

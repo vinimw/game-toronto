@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {disposeScene} from './scene-resources.js';
-import {stationWays} from './station-corridor.js';
+import {stationWays} from './toronto-city.js';
 
 // High Park Station exterior (High Park Avenue entrance), docs/specs/0015.
 // The GLB is placed on OSM node 10949282305; colliders come from its own
@@ -30,10 +30,13 @@ function signTexture(kind){
   return texture;
 }
 
+// The Toronto scene is flat; a terrain, when present, sets the floor.
+const groundAt=(world,x,z)=>world.terrain?world.terrain.at(x,z):0;
+
 export function placeStation(world,model){
   const [x,z]=world.city.station.entrance.position;
   const root=model.clone(true);root.name='high-park-station';
-  root.position.set(x,world.terrain.at(x,z),z);
+  root.position.set(x,groundAt(world,x,z),z);
   const owned=[];
   const signs=new Map();
   root.traverse(mesh=>{
@@ -85,7 +88,7 @@ export function stationMassing(world){
     const bottom=feature.stationPart==='canopy'?3.5:-1.2;
     const geometry=new THREE.ExtrudeGeometry(shape,{depth:top-bottom,bevelEnabled:false});
     geometry.rotateX(-Math.PI/2);
-    const floor=world.terrain.at(...world.city.station.entrance.position);
+    const floor=groundAt(world,...world.city.station.entrance.position);
     const mesh=new THREE.Mesh(geometry,feature.stationPart==='canopy'?dark:material);
     mesh.position.y=floor+bottom;mesh.name='station-massing:'+feature.stationPart;
     mesh.userData={osmId:feature.osmId,representation:'simplified station volume (distant / loading)'};

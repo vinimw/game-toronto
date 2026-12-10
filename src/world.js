@@ -25,13 +25,13 @@ import {addPathBatches,terrainTexture,worldUVs} from './park-surfaces.js';
 import {pathWidth} from './visual-settings.js';
 import {entranceDressingObstacles,entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
+import {torontoCityArt} from './toronto-scene.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
 import {setFacadeDetail} from './facade-shader.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
 import {parkEnvironment} from './park-environment.js';
 import {createForestPlacements} from './park-forest.js';
-import {isUrban,walkableAreas} from './station-corridor.js';
 const material=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
 function flat(points,height,color){
   const s=new THREE.Shape(); points.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
@@ -125,8 +125,6 @@ export function buildWorld(scene,world,portals=[],evidence){
   // Small ponds get rounded outlines; the mapped polygons still drive collision.
   const waters=terrain?sourceWaters.map(water=>({...water,points:smoothOutline(water.points)})):sourceWaters;
   if(terrain)addTerrainChunks(scene,terrain,[...world.features.filter(f=>f.kind==='sport'),...greens],style,texture,waters);
-  // Sister HRDEM grid of the station corridor (docs/specs/0015); shares the park's northern row.
-  if(terrain?.extension)addTerrainChunks(scene,terrain.extension,greens.filter(f=>f.region==='city'),style,texture,[]);
   if(terrain){
     const garden=greens.find(feature=>feature.osmId===mapleWay);
     if(garden)scene.add(mapleGardenBase(world,garden));
@@ -175,7 +173,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     if(!bounds.isEmpty())record.renderedWorldBounds={min:bounds.min.toArray(),max:bounds.max.toArray()};
   }
   const landmarks=[],buildingBatches=terrain?terrainBuildingBatches(scene):null;
-  const streaming=terrain?highParkStreaming(scene,world,sun,style,pathLayers,art=>{
+  let streaming=terrain?highParkStreaming(scene,world,sun,style,pathLayers,art=>{
     if(entrance)cameraVolumes.splice(cameraVolumes.length-entrance.cameraVolumes.length);
     entrance=art;
     if(art){
@@ -206,7 +204,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     const record={feature,placement,height:contextHeight(feature)};
     buildingPlacements.push(record);
     const blocker={kind:'building',id:feature.osmId??null,points:feature.points,minHeight:terrain?placement.bottom:floor};
-    // The station's exterior is its own streamed model (src/high-park-station.js).
+    // The station's exterior is its own model (src/high-park-station.js, Toronto scene).
     if(feature.visual==='station'){cameraObstacles.push({...blocker,height:floor+(feature.stationPart==='head-house'?5.6:4.6)});return;}
     if(world.mode==='demo'&&feature.visual==='park-cafe'){
       const cafe=buildDemoCafe(feature);
@@ -246,26 +244,25 @@ export function buildWorld(scene,world,portals=[],evidence){
     }
   });
   buildingBatches?.attach();
-  for(const canopy of world.features.filter(f=>f.kind==='canopy')){
-    const floor=terrain?.at(...canopy.points[0])??0;
-    cameraObstacles.push({kind:'canopy',id:canopy.osmId,points:canopy.points,minHeight:floor+3.45,height:floor+4.1});
-  }
+  for(const canopy of world.features.filter(f=>f.kind==='canopy'))
+    cameraObstacles.push({kind:'canopy',id:canopy.osmId,points:canopy.points,minHeight:3.45,height:4.1});
   if(world.entranceEnabled)furniture.push(...entranceGateBlocks(world));
+  // Toronto scene: the same masonry piers of the park's main gate, on flat ground.
+  if(world.dataset==='toronto-city')furniture.push(...entranceGateBlocks({...world,terrain:{at:()=>0}}));
   if(terrain)furniture.push(...tennisBlocks(world),...trainFootprints(world),...southernBlocks(world));
   cameraObstacles.push(...furniture);
   const collisionFeatures=furniture.length?[...world.features,...furniture]:world.features;
   const collisionTrace=[];
   const debugCollisions=import.meta.env?.DEV&&new URLSearchParams(globalThis.location?.search).has('collision-debug');
   const physicalObstacles=createObstacleGrid();
-  const canWalk=createWalkTest(collisionFeatures,world.bbox||[-1000,-1000,1000,1000],{environment:physicalObstacles,areas:walkableAreas(world),onReject:debugCollisions?event=>{if(event.current)collisionTrace.push(event);if(collisionTrace.length>500)collisionTrace.shift();}:undefined});
+  if(world.dataset==='toronto-city')streaming=torontoCityArt(scene,world,physicalObstacles);
+  const canWalk=createWalkTest(collisionFeatures,world.bbox||[-1000,-1000,1000,1000],{environment:physicalObstacles,onReject:debugCollisions?event=>{if(event.current)collisionTrace.push(event);if(collisionTrace.length>500)collisionTrace.shift();}:undefined});
   for(const {model} of landmarks)model.decorate?.({canWalk,paths});
   if(furniture.length&&!real)clearings.push([60,114.5,10]);
   // The Maple Leaf Garden middle is open lawn and flower beds: no planted trees inside its walls.
   if(world.dataset==='high-park-expanded')for(const [x,z] of [[-139,1022],[-150,1010],[-128,1010],[-150,1036],[-128,1036]])clearings.push([x,z,14]);
-  // No procedural planting on the city streets (docs/specs/0015): only mapped objects there.
-  const plantBlocked=world.city?(point,radius)=>isUrban(point,4)||!canWalk(point[0],point[1],radius):(point,radius)=>!canWalk(point[0],point[1],radius);
   vegetation=world.vegetation===false?{trees:0,cameraVolumes:[],setQuality(){}}:
-    plantPark(scene,world,portals,plantBlocked,clearings,environment,forestTrees);
+    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment,forestTrees);
   for(const obstacle of vegetation.physicalObstacles??[])physicalObstacles.add(obstacle);
   if(world.entranceEnabled)for(const obstacle of [...entranceTreeObstacles,...entranceDressingObstacles(world)])physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
