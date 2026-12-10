@@ -1,0 +1,135 @@
+# 0043 · Distrito da CN Tower em alta fidelidade (Toronto V5)
+
+- **Status:** proposta
+- **Data:** 2026-12-10
+- **Área:** mapa-dados, render, assets, performance, ui, build-tooling
+- **Depende de:**
+  - 0019 (corredor V4, setores `reserved`, metrô, objetivo da Union, skyline com placeholder);
+  - 0018 (HRDEM, grade de 200 m, Massing);
+  - 0017 (ruas e prédios);
+  - 0041/0042 (acabamento e pintura viária).
+- **Afeta:**
+  - 0019, decisão 8: os setores `reserved` viram jogáveis e o placeholder da CN Tower sai;
+  - `toronto-skyline.js`, `toronto-corridor.js`, `toronto-objectives.js`, `local-map.js`, `main.js`;
+  - importador (`import_toronto_city.py`, `toronto_corridor.py`);
+  - o Review Export ganha o pacote V5.
+- **Specs lidas antes de começar:** INDEX, 0017, 0018, 0019, 0040, 0041, 0042
+
+## Contexto
+A V4 (0019) leva a personagem a pé e de metrô até a Union e reserva o distrito da CN Tower. Hoje há 21 setores `reserved` e uma silhueta provisória sem colisão. O pedido V5 é reconstruir o exterior do distrito com fidelidade de marco:
+- CN Tower;
+- Rogers Centre;
+- Ripley's Aquarium;
+- Roundhouse Park e Toronto Railway Museum;
+- SkyWalk;
+- ponte da John St (Rod Robbie);
+- Metro Toronto Convention Centre;
+- Bremner Blvd, Lower Simcoe St e John St.
+
+Tudo no mesmo mundo contínuo, com rota a pé real Union → CN Tower → aquário → Rogers Centre → Roundhouse → Union.
+
+**Decisões do usuário (2026-12-10):**
+- GLBs gerados por script Node + Three.js, porque o Blender não está instalado;
+- fotos de referência do Wikimedia Commons (licença livre) só no Review Export, e o repositório guarda os links;
+- SkyWalk só por fora, sem conexão interna inventada;
+- PR único.
+
+## Base auditada (HEAD `98db2f6`)
+- **Referencial:** origem 43.65235, −79.465; x para leste, z para sul. Os setores de 200 m não mudam.
+- **Posições OSM no referencial local:**
+  - Union Station (via 14744491): ~(6880, 735);
+  - CN Tower (via 32742038, `height=553`): ~(6222, 1074), a sudoeste da Union;
+  - Rogers Centre: via 7969701;
+  - Ripley's Aquarium: via 197447638;
+  - John Street Roundhouse: via 24008403;
+  - turntable: via 179490240;
+  - SkyWalk: via 32023075, `bridge=yes`, `indoor=yes`, `layer=1`;
+  - Rod Robbie Bridge: via 1385897212;
+  - Convention Centre: vias 32023077 e 34320520;
+  - entrada da CN Tower: nó 768961090.
+- **Setores:** os 21 `reserved` cobrem as colunas 28–35 e as linhas 3–7.
+- **Fontes já em cache e versionadas:**
+  - OSM V4 (`tools/data/toronto-v4.osm-source.json.gz`, bbox −79.454, 43.637, −79.372, 43.676);
+  - Massing 2025;
+  - Centreline;
+  - HRDEM;
+  - Street Trees;
+  - Sidewalk Inventory.
+
+  Todas cobrem o distrito.
+- **Modelos:** o personagem e as árvores são GLB carregados pelo `assets` (fetch versionado). Prédios e estações são geometria procedural por setor. O metrô tem portal na Union. O skyline é um arquivo próprio com placeholder `placeholder-v5`.
+
+## Decisão
+1. **Dados (fase A)**
+   - Bremner Blvd, Lower Simcoe St (ao sul da Front), Rees St, Navy Wharf Ct e John St entram como eixos do corredor. Os setores do distrito passam de `reserved` a `playable`.
+   - Os contornos dos marcos (CN Tower, Rogers Centre, aquário, Roundhouse, turntable, Convention Centre, SkyWalk, ponte) saem da geração genérica de prédios. Vão para um arquivo próprio, `data/toronto-landmarks.json`, com contorno OSM, alturas, nós de entrada e fontes.
+   - Os demais prédios continuam no pipeline da 0019.
+2. **Marcos como GLB gerado (fases B–D)**
+   - `tools/landmarks/build-landmarks.mjs` lê os contornos OSM do arquivo de marcos e gera `public/assets/landmarks/*.glb` com Three.js e GLTFExporter. É reprodutível: o script é a fonte.
+   - Cada marco fica no próprio referencial local: origem no centroide do contorno OSM, eixo +x para leste e +z para sul, metros. Só uma translação é aplicada em runtime. Não há escala nem offset vertical arbitrário: a base fica na cota do HRDEM no centroide.
+   - **CN Tower:**
+     - 553,33 m no total;
+     - núcleo hexagonal com três pernas curvas que formam um Y e se fundem ao hexágono abaixo do pod principal;
+     - fuste de 335 m de concreto;
+     - pod de 7 andares entre ~335 e ~367 m, com terraço e piso de vidro a 342 m, observação a 346 m, restaurante 360 a 351 m e EdgeWalk a 356 m;
+     - SkyPod a 446,5 m, com teto do edifício a 457,2 m;
+     - mastro de ~96–102 m até 553,33 m;
+     - base e entrada na Bremner (290 Bremner Blvd).
+     - As medidas que nenhuma fonte dá (diâmetro do pod, largura da base, larguras do fuste) são **estimadas de fotos de referência**, com confiança registrada no manifesto. Nunca são apresentadas como oficiais.
+     - Há LOD perto (malha detalhada: anéis de janela, faixas, nervuras das pernas) e LOD longe (silhueta leve, sempre visível no skyline).
+     - A iluminação fica em malhas separadas (`lighting:*`), desligadas de dia.
+   - **Rogers Centre:**
+     - contorno OSM de 77 nós, altura 86 m no OSM ("31 andares" na Wikipedia);
+     - teto de 4 painéis na configuração fechada documentada: painel norte fixo, dois painéis do meio, painel sul semicircular;
+     - faixas de fachada, portões, rampas e as esculturas "The Audience" só como volume, sem réplica da obra.
+     - Sem interior.
+   - **Ripley's Aquarium:** casca facetada de painéis de alumínio, fachada de vidro e a "crosta que se abre" da entrada principal (descrição da Wikipedia), escadaria e praça. Sem interior.
+   - **Roundhouse:**
+     - contorno OSM semicircular, 32 portas de baia de madeira, tijolo e vidro;
+     - turntable de 37 m (120 ft) na posição OSM;
+     - trilhos radiais alinhados às baias;
+     - caixa d'água e torre de carvão (existência documentada, dimensões estimadas);
+     - Don Station e trilhos da ferrovia em miniatura nas vias OSM.
+     - **Locomotivas:** só a CN 6213 (4-8-4), documentada, como volume simplificado sem inventar detalhes. Nenhum trem aleatório.
+3. **SkyWalk, pontes e ruas (fase E)**
+   - O SkyWalk e a ponte da John St são modelados por fora na posição OSM, com apoios, vidro e guarda-corpo. Têm colisão nos apoios e não são caminháveis por cima: o mundo é um campo de altura único (`terrain.at`), e uma passarela caminhável exigiria vários níveis no movimento, fora do escopo.
+   - A rota jogável é externa e documentada: Front St → Lower Simcoe St (passagem sob a ferrovia, rua pública ao ar livre) → Bremner Blvd → entrada da CN Tower.
+   - Ruas, calçadas, travessias, semáforos, luminárias e árvores vêm do pipeline 0017/0041/0042 com os dados OSM do distrito. A Bremner ganha o acabamento de praça onde o OSM mapeia áreas de pedestre.
+4. **Integração (fase F)**
+   - Um único gerente de marcos (`toronto-landmarks.js`) é dono dos GLBs. A silhueta longe da CN Tower fica sempre carregada. Os detalhes de cada marco entram quando a personagem está a menos de ~700 m e saem com histerese. Não há duplicata entre setores.
+   - A colisão é ativada com o setor do contorno e cobre a base da torre, o contorno do estádio, do aquário e da Roundhouse e os apoios das pontes.
+   - O placeholder da 0019 sai.
+   - O `?evening=1` (só em dev) acende as malhas de iluminação para prévia.
+5. **Jogo**
+   - Nova chegada `cn-tower`, um ponto de descoberta na calçada em frente à entrada (nó OSM 768961090). O marcador é discreto e diferente da aura azul do TTC.
+   - Ao chegar: registra a descoberta, mostra "CN Tower", marca como visitada e mantém a exploração livre.
+   - Sem memórias novas, sem elevador e sem decks.
+6. **Mapa:** os marcos com contorno e nome; a rota sugerida Union → CN Tower; o distrito deixa de ser hachurado.
+7. **Referências:** `docs/references/cn-tower-district.json` registra fonte, data, licença, confiança e o elemento 3D que cada referência apoia. As fotos do Commons ficam só no Review Export.
+8. **Precedência entre fontes:** posição e contorno vêm do OSM; altura vem do Massing, depois do OSM, depois do valor oficial ou da Wikipedia; medidas que faltam são estimadas de fotos e marcadas como tal. Divergências ficam registradas aqui.
+
+## Alternativas consideradas
+- **Modelar no Blender.** Descartada: o Blender não está instalado, e o usuário escolheu o script Node.
+- **GLB de terceiros (Sketchfab etc.).** Descartada: licença e procedência incertas, e não segue o contorno OSM.
+- **SkyWalk caminhável.** Descartada: exigiria níveis múltiplos no movimento e uma conexão interna à Union, fora do escopo.
+- **Manter os marcos no pipeline genérico de prédios com Massing.** Descartada: viram caixas e cúpulas genéricas, exatamente o que o pedido proíbe.
+
+## Impactos e riscos
+- **Custo de render:** a CN Tower é vista de quilômetros. O LOD longe precisa ser leve, e o detalhe entra por distância. Medir desktop e mobile.
+- **Tamanho:** os GLBs precisam ser compactos (sem texturas grandes; materiais por cor e rugosidade, mapas procedurais pequenos).
+- **Dados:** o reimport muda setores do distrito. Os arquivos fora do distrito não podem mudar (comparação por hash).
+- **Saves:** a nova chegada `cn-tower` entra na lista de chegadas, e os saves antigos continuam válidos.
+
+## Divergências de fonte registradas
+- **Altura total:** 553,33 m no pedido, 553,3 m na Wikipedia, 553 m na cntower.ca e no OSM. Vale 553,33.
+- **SkyPod:** 446,5 m no infobox e 447 m na tabela da Wikipedia. Vale 446,5.
+- **Antena:** 44 peças na Wikipedia e 39 na cntower.ca (sem efeito no modelo). Comprimento de ~102 m na Wikipedia e 96,1 m de "spire" no infobox. A antena vai de 457,2 m até 553,33 m (≈96 m).
+- **Ponte da John St:** "Rod Robbie Bridge" no OSM (via 1385897212) e "John Street Bridge" na Wikipedia. Usa-se o nome do OSM, com o da Wikipedia como alternativo.
+- **SkyWalk:** a Wikipedia registra a recomendação de demolição de 2014 (Union Centre). O OSM atual ainda a mapeia, e vale o OSM.
+- **cntower.ca:** a página "facts and figures" responde 404 e foi usada `/history`.
+
+## Resultado
+*(preencher ao final)*
+
+## Notas posteriores
+*(append-only)*

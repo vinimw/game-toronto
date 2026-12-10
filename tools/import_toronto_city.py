@@ -37,6 +37,7 @@ MASSING_SOURCE = ROOT / 'tools' / 'data' / 'toronto-massing-v4.json.gz'
 CENTRELINE_SOURCE = ROOT / 'tools' / 'data' / 'toronto-centreline-v4.json.gz'
 SKYLINE_OUTPUT = ROOT / 'public' / 'data' / 'toronto-skyline.json'
 OVERVIEW_OUTPUT = ROOT / 'public' / 'data' / 'toronto-overview.json'
+LANDMARKS_OUTPUT = ROOT / 'public' / 'data' / 'toronto-landmarks.json'
 # Spec 0019: the HRDEM crop under the whole corridor (public/data/toronto-terrain.json).
 TERRAIN_BBOX = (43.6370, -79.4740, 43.6760, -79.3720)
 CONTEXT_DIR = ROOT / 'public' / 'data' / 'toronto-context'
@@ -738,23 +739,20 @@ def main(argv=None):
         old_context = set(cells(project_bbox(CONTEXT_BBOX)))
         region = (old_context | corridor_context) - playable
         landmarks = landmarks_v5(wide)
-        landmark_ids = {l['osmId'] for l in landmarks if l['osmType'] == 'way' and l['kind'] != 'street'}
+        # Spec 0043 (V5): nothing is reserved any more. The district's streets are corridor axes, and
+        # the landmarks' own geometry (outline, parts, extras) goes to their generator, not to the
+        # generic buildings. Sectors under a landmark with no street through them stay playable too.
+        landmark_records, landmark_ids = tc.landmark_layer(wide, nodes, local)
         reserved = set()
-        # A sector under a V5 landmark (CN Tower, Rogers Centre, aquarium, convention centre,
-        # Roundhouse Park) is reserved, even near Front St, unless a corridor street runs through it.
-        axis_sectors = {sector_of(x, z) for a in axes for x, z in a['points']}
-        for l in landmarks:
+        for l in landmark_records:
             xs, zs = [p[0] for p in l['points']], [p[1] for p in l['points']]
-            core = set(cells([min(xs), min(zs), max(xs), max(zs)])) if l['kind'] != 'street' else set()
-            playable -= core - axis_sectors
-            reserved.update(cells([min(xs) - 100, min(zs) - 100, max(xs) + 100, max(zs) + 100]))
-        reserved -= playable
-        region |= reserved
+            playable |= set(cells([min(xs) - 40, min(zs) - 40, max(xs) + 40, max(zs) + 40]))
+        region -= playable
         corridor_report = {'axes': [{'osmId': a['osmId'], 'name': a['name']} for a in axes], 'playableSectors': len(playable),
                            'massing': massing['source'] if massing else None, 'landmarksV5': landmarks}
     context = context_layer(wide, wide_digest, trees_body, output['bbox'], scene_ids, scene_trees, region=region, heights=heights)
     if v4:
-        landmark_ids_all = {l['osmId'] for l in corridor_report['landmarksV5'] if l['kind'] != 'street'}
+        landmark_ids_all = landmark_ids
         context['buildings'] = [b for b in context['buildings'] if b['osmId'] not in landmark_ids_all]
     print('Context:', context['coverage'])
     # City street trees inside the playable box stay in the scene file (they are solid); the rest of
@@ -794,15 +792,14 @@ def main(argv=None):
         print('Centreline:', {k: v for k, v in (corridor_report['centreline'] or {}).items() if k != 'nameDifferences'})
         extent = playable | region
         skyline = skyline_layer(wide, extent, output['bbox'], heights, landmark_ids_all)
-        tower = next((l for l in corridor_report['landmarksV5'] if l['name'] == 'CN Tower' and l['tags'].get('man_made') == 'tower'), None) \
-            or next((l for l in corridor_report['landmarksV5'] if l['name'] == 'CN Tower'), None)
+        # Spec 0043: the CN Tower placeholder is gone; the landmarks have their own file and models.
         (args.output.parent / SKYLINE_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-skyline', 'origin': ORIGIN, 'buildings': skyline,
-                                              'placeholders': [{'id': 'cn-tower', 'status': 'placeholder-v5', 'osmType': tower['osmType'], 'osmId': tower['osmId'],
-                                                                'position': [round(sum(p[0] for p in tower['points']) / len(tower['points']), 1),
-                                                                             round(sum(p[1] for p in tower['points']) / len(tower['points']), 1)],
-                                                                'height': number(tower['tags'].get('height')) or 553.3}] if tower else [],
+                                              'placeholders': [],
                                               'source': '© OpenStreetMap contributors; heights: City of Toronto 3D Massing 2025 (OGL – Toronto)'},
                                              separators=(',', ':')), encoding='utf-8')
+        (args.output.parent / LANDMARKS_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-landmarks', 'origin': ORIGIN, 'landmarks': landmark_records,
+                                              'source': '© OpenStreetMap contributors (ODbL)', 'spec': '0043'}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        print('Landmarks:', [(l['id'], len(l['parts']), len(l['extras'])) for l in landmark_records])
         print('Skyline:', len(skyline), 'buildings,', f"{(args.output.parent / SKYLINE_OUTPUT.name).stat().st_size/1024:.0f} KB")
     output['context'] = {key: context[key] for key in ('bbox', 'bboxWgs84', 'sources', 'coverage')}
     output['sectorSize'] = SECTOR_SIZE

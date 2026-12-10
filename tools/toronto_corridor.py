@@ -33,7 +33,70 @@ BUILDING_TAGS = ('building', 'building:levels', 'height', 'min_height', 'buildin
 AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r"^Queen's Park( Crescent (East|West))?$", -79.3970, -79.3880),
         (r'^University Avenue$', -79.3920, -79.3830),
-        (r'^Front Street West$', -79.3870, -79.3780)]
+        (r'^Front Street West$', -79.3870, -79.3780),
+        # Spec 0043 (V5): the CN Tower district's streets, south of the rail corridor.
+        (r'^Bremner Boulevard$', -79.3950, -79.3800),
+        (r'^Lower Simcoe Street$', -79.3880, -79.3820),
+        (r'^Rees Street$', -79.3900, -79.3840),
+        (r'^Navy Wharf Court$', -79.3950, -79.3880),
+        (r'^John Street$', -79.3920, -79.3880)]
+# Spec 0043: landmarks built by their own generator (tools/landmarks/), not by the generic
+# building pipeline. Each: outline way, extra ways that belong to it, entrance nodes. Parts
+# (building:part) whose centre falls inside the outline go with it.
+LANDMARKS = [
+    {'id': 'cn-tower', 'name': 'CN Tower', 'outline': 32742038, 'relation': 14629176, 'extra': [237587647, 237587646, 931239825],
+     'entrances': [768961090], 'address': '290 Bremner Blvd'},
+    {'id': 'rogers-centre', 'name': 'Rogers Centre', 'outline': 7969701, 'extra': [], 'entrances': []},
+    # The aquarium's front steps are mapped as parts just outside its outline: they go with it.
+    {'id': 'ripleys-aquarium', 'name': "Ripley's Aquarium of Canada", 'outline': 197447638, 'extra': [], 'entrances': [], 'address': '288 Bremner Blvd', 'near': 15},
+    {'id': 'roundhouse', 'name': 'John Street Roundhouse', 'outline': 24008403, 'extra': [179490240, 888530159], 'entrances': [3061260243]},
+    {'id': 'skywalk', 'name': 'SkyWalk', 'outline': 32023075, 'extra': [], 'entrances': [], 'line': True},
+    {'id': 'rod-robbie-bridge', 'name': 'Rod Robbie Bridge', 'outline': 1385897212, 'extra': [], 'entrances': [], 'altName': 'John Street Bridge'},
+]
+
+
+def landmark_layer(raw, nodes, project):
+    """Spec 0043: the landmarks' OSM geometry for the landmark generator, and the way ids the
+    generic pipeline must leave out (outlines, their parts and extras)."""
+    ways = {e['id']: e for e in raw['elements'] if e['type'] == 'way'}
+    relations = {e['id']: e for e in raw['elements'] if e['type'] == 'relation'}
+    pts = lambda w: [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])] for n in w['nodes'] if n in nodes]
+    num = lambda v: float(re.sub(r'[^0-9.]', '', str(v))) if v not in (None, '') and re.sub(r'[^0-9.]', '', str(v)) else None
+    parts = [w for w in ways.values() if w.get('tags', {}).get('building:part') not in (None, 'no') and len(w.get('nodes', [])) >= 4]
+    out, excluded = [], set()
+    for spec in LANDMARKS:
+        outline = ways.get(spec['outline'])
+        if not outline or any(n not in nodes for n in outline['nodes']):
+            continue
+        ring = pts(outline)
+        excluded.add(outline['id'])
+        member_parts = {m['ref'] for m in relations.get(spec.get('relation'), {}).get('members', []) if m['type'] == 'way' and m['role'] == 'part'}
+        mine = []
+        for w in parts:
+            p = pts(w)
+            c = (sum(q[0] for q in p[:-1]) / max(len(p) - 1, 1), sum(q[1] for q in p[:-1]) / max(len(p) - 1, 1))
+            near = spec.get('near', 0) and min(segment_point(c, a, b) for a, b in zip(ring, ring[1:])) <= spec['near']
+            if w['id'] in member_parts or not spec.get('line') and (point_in(c, ring) or near):
+                t = w['tags']
+                mine.append({'osmId': w['id'], 'part': t['building:part'], 'height': num(t.get('height')), 'minHeight': num(t.get('min_height')),
+                             'levels': num(t.get('building:levels')), 'roof': t.get('roof:shape'), 'points': p})
+                excluded.add(w['id'])
+        extras = []
+        for wid in spec['extra']:
+            w = ways.get(wid)
+            if w and all(n in nodes for n in w['nodes']):
+                t = w.get('tags', {})
+                extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'railway', 'name', 'height', 'building:levels', 'layer') if k in t}, 'points': pts(w)})
+                excluded.add(wid)
+        entrances = [{'osmId': n, 'name': nodes[n].get('tags', {}).get('name'), 'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]}
+                     for n in spec['entrances'] if n in nodes]
+        t = outline.get('tags', {})
+        out.append({'id': spec['id'], 'name': spec['name'], **({'altName': spec['altName']} if 'altName' in spec else {}),
+                    **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
+                    'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
+                    'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances})
+    return out, excluded
+
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.
 V5_LANDMARKS = [r'^CN Tower$', r'^Rogers Centre$', r"^Ripley's Aquarium of Canada$", r'^Metro Toronto Convention Centre',
                 r'^Roundhouse Park$', r'^Bremner Boulevard$', r'^SkyWalk$']
