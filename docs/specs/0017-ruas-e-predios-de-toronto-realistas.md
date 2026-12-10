@@ -359,13 +359,14 @@ O usuário pediu para trocar as árvores procedurais "meio quadradas" pelos mode
 | --- | --- | --- | --- |
 | desktop High | 59,7 | 215 | 3,01 M (3,34 M) |
 | desktop Balanced | 60 | 191 | 1,90 M (1,95 M) |
+| mobile Balanced (emulado, rodada à parte) | 60 | 189 | 1,89 M (1,93 M) |
 | mobile Low (emulado) | 60 | 101 | 0,59 M (0,59 M) |
 
 - **Leitura:** o ganho é pequeno no Balanced e no Low, porque as árvores do fundo já eram impostores de 4 triângulos. O peso restante das árvores está nas próximas, que usam o modelo completo:
   - as árvores de rua da cena (~0,19 M);
   - a borda do High Park (~0,23 M);
   - o bosque do parque dentro da cena (~0,16 M).
-- **Rodada parcial:** o mobile Balanced não foi medido nesta rodada.
+- **Rodada à parte:** o mobile Balanced foi medido sozinho antes do PR (`--profiles mobile-balanced`), e assim os quatro perfis ficaram cobertos.
 
 ## Notas posteriores
 *(append-only)*
