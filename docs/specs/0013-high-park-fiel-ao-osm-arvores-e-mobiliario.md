@@ -44,3 +44,4 @@ Pedido do usuário: deixar o High Park mais próximo do real (mapeamento e visua
 *(append-only)*
 
 - 2026-12-09: a spec [0015](0015-do-high-park-a-estacao-a-pe.md) reusa `classify`, `clip_line`, `clip_polygon`, `collect_areas`, `collect_barriers` e `project` do importador num recorte novo, `tools/import_station_corridor.py`. Na área urbana do corredor não se planta nada procedural: só árvores e mobiliário mapeados.
+- 2026-12-09: na revisão "cena Toronto" da 0015, o importador reutilizado passou a se chamar `tools/import_toronto_city.py` e gera a cena Toronto, não mais uma faixa do parque. As árvores da cena são só as mapeadas.

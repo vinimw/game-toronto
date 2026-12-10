@@ -1,8 +1,20 @@
-# Do High Park à estação High Park, a pé
+# Cena Toronto: do portão do High Park à estação High Park
 
-Expansão V1 da cidade, documentada na spec [0015](specs/0015-do-high-park-a-estacao-a-pe.md). A personagem sai do High Park pelo portal norte (Bloor St W × High Park Ave) e caminha até a entrada externa da estação High Park, na Linha 2 da TTC. Ela fica do lado de fora e pode voltar ao parque. Tudo acontece num mundo contínuo: sem troca de cena nem teleporte.
+Spec [0015](specs/0015-do-high-park-a-estacao-a-pe.md), revisão "cena Toronto".
 
-O trecho urbano é uma **prévia geográfica**. As posições vêm dos dados; formas, cores e alturas não medidas são interpretação, marcada abaixo.
+O jogo começa na cena **Toronto**, que agora é a cidade real em volta da estação High Park, da Linha 2 da TTC:
+
+- a Bloor St W diante do portão principal do High Park;
+- o cruzamento com a High Park Ave;
+- o quarteirão da estação.
+
+A personagem nasce na calçada da Bloor, logo ao norte do portão principal, e pode:
+
+- caminhar até a entrada externa da estação, sem entrar;
+- voltar ao portão;
+- entrar no High Park pelo portal do portão, numa troca de cena. O parque é o mesmo da `main`.
+
+Esta cena é uma **prévia geográfica**. As posições vêm dos dados; formas, cores e alturas não medidas são interpretação, marcada abaixo.
 
 ## Como ver
 
@@ -10,14 +22,14 @@ O trecho urbano é uma **prévia geográfica**. As posições vêm dos dados; fo
 npx vite --host --port 5179 --strictPort
 ```
 
-Depois abra `http://localhost:5179/?park=expanded`, entre no High Park pelo portal e siga o objetivo “Caminhe até a estação High Park”.
+Depois abra `http://localhost:5179/`. A cena Toronto já é a primeira. Com `?map=demo`, volta a praça demonstrativa antiga.
 
 ## Fontes e licenças
 
 | Dado | Fonte | Licença | Arquivo no repositório |
 | --- | --- | --- | --- |
-| Ruas, calçadas, travessias, edifícios, semáforo, postes, bicicletário e entradas do metrô | OpenStreetMap, API 0.6 `map.json`, bbox −79.4685, 43.6528, −79.463, 43.6553. Resposta arquivada sem `user`, `uid` e `changeset`. | ODbL 1.0, © OpenStreetMap contributors | `tools/data/high-park-station.osm-source.json.gz` → `public/data/high-park-station.osm.json` |
-| Elevação | HRDEM mosaic 2 m DTM (NRCan, CGVD2013), recorte COG | Open Government Licence – Canada | `tools/data/high-park-station-hrdem.tif` → `public/data/high-park-station-terrain.json` |
+| Ruas, calçadas, travessias, edifícios, árvores, semáforo, postes, bicicletário e entradas do metrô | OpenStreetMap, API 0.6 `map.json`, bbox −79.4685, 43.6528, −79.463, 43.6553. Resposta arquivada sem `user`, `uid` e `changeset`. A cena usa o recorte 43.6532–43.655156 N × −79.468…−79.4635. | ODbL 1.0, © OpenStreetMap contributors | `tools/data/toronto-city.osm-source.json.gz` → `public/data/toronto-city.osm.json` |
+| Portão do High Park | `public/assets/north-entrance/north-gate.glb` | Arte do projeto (spec 0006) | — |
 | Percurso da entrada (62 m + 87 m) e reforma de março de 2025 | Página da estação High Park no site da TTC e aviso de conclusão do Easier Access (11/03/2025) | Fatos citados, sem cópia de texto ou imagem | Spec 0015 |
 | Volume da estação | `public/assets/north-entrance/high-park-station.glb`, gerado por `tools/art/build_high_park_station.mjs` a partir das plantas OSM | Arte própria do projeto | Script e GLB |
 
@@ -26,18 +38,12 @@ Não houve scraping do Google Maps nem uso de fotos de terceiros. A placa “TTC
 Para reproduzir os dados:
 
 ```bash
-python3 tools/import_station_corridor.py
+python3 tools/import_toronto_city.py
 ```
-
-```bash
-python3 tools/import_station_terrain.py tools/data/high-park-station-hrdem.tif public/data/high-park-station-terrain.json
-```
-
-O segundo comando exige `rasterio`. Com `--download`, ele refaz o recorte do COG.
 
 ## Diagnóstico geográfico (OSM × posição renderizada)
 
-O jogo usa o mesmo referencial local do parque: origem (43.65235, −79.465), X para leste e Z para sul, em metros. O corredor adiciona uma faixa de 14 linhas da grade HRDEM ao norte da grade principal. A faixa usa as mesmas colunas (45..90) e o mesmo passo. Não há segundo sistema de coordenadas nem novo streaming de terreno.
+A cena Toronto usa o mesmo referencial local dos recortes do parque: origem (43.65235, −79.465), X para leste e Z para sul, em metros. Assim, o portal do portão (OSM, calçada 1507795250) fica no mesmo ponto nas duas cenas.
 
 ### Dados confirmados (posição exata do OSM no jogo)
 
@@ -47,12 +53,12 @@ O jogo usa o mesmo referencial local do parque: origem (43.65235, −79.465), X 
 | Entrada Quebec Avenue | nó 10949282307 | (−157.55, −167.61) | Fica no extremo oeste do volume; não é destino. |
 | Estação (nó) | 424028625, `public_transport=station` | (−150.17, −168.85) | Dentro do volume. |
 | Semáforo da Bloor × High Park Ave | nó 50367550 | (−20.55, −131.5) | Os postes veiculares aparecem a menos de 26 m dele. |
-| Calçada do portal | way 1507795250 (`footway=sidewalk`) | 16,7 m | Primeiro trecho da rota. |
+| Calçada do portão principal | way 1507795250 (`footway=sidewalk`) | 16,7 m | Liga o portal do parque à esquina da Bloor. |
 | Travessia da perna oeste da Bloor | way 719506065, com `crossing=traffic_signals`, `crossing:markings=ladder` e `button_operated=yes` | 21,5 m | Recebe pintura em escada e dois postes de pedestre. |
 | Calçada oeste da High Park Ave | way 1447849675 | 61,3 m | A TTC indica 62 m. ✓ |
 | Plataforma externa de ônibus | way 255411155, “High Park Bus Platform” | 83,2 m até a porta | A TTC indica 87 m. A diferença de 3,8 m vem de a TTC medir a partir do meio-fio, não do nó da esquina. |
 | Edifícios da estação | ways 663018121 (`layer=1`: cobertura da plataforma e volume oeste) e 663018120 (corpo leste) | plantas exatas | O volume oeste é recortado da way 663018121 pelos seus próprios vértices. |
-| Rota total | — | 182,7 m | Do portal até a porta. |
+| Rota total | — | 182,7 m do portal até a porta; cerca de 162 m do ponto de início | — |
 
 Travessias pintadas, só onde o OSM registra marcação:
 
@@ -64,21 +70,19 @@ A travessia 719506062, junto ao portal, já é desenhada pela arte da entrada (s
 
 Mobiliário urbano, também só a partir do OSM:
 
-- 5 postes de iluminação (`highway=street_lamp`);
+- 5 postes de iluminação (`highway=street_lamp`) na área de rua;
 - 1 estação Bike Share, “High Park Subway Station”, com `capacity=12`;
-- 1 árvore mapeada na faixa nova.
+- as 14 árvores mapeadas (`natural=tree`) do recorte.
 
-Esta zona não tem bancos, lixeiras ou abrigos de ônibus mapeados, por isso o jogo não inventa nenhum.
+Ficam de fora: os 6 bancos e 7 lixeiras mapeados (ficam na borda do parque, ao sul da Bloor) e os 4 pontos de ônibus, que não têm abrigo (`shelter`) mapeado. Não há colisor sem objeto visível.
 
-### Elevação e continuidade do terreno
+### Elevação
 
-- Ao longo da rota, o terreno local varia de −0,16 m a +0,49 m, com zero em 111,29 m CGVD2013. O maior degrau entre amostras de 1 m é de 3,4 cm.
-- Costura: na borda compartilhada, a grade nova divergia até **16 cm** da grade principal (reamostragem bilinear do HRDEM). A linha sul da grade nova foi substituída pela linha norte da principal. O teste confirma diferença menor que 8 cm a ±5 cm da borda, em toda a largura.
-- Dentro do parque, a elevação é idêntica à de antes: o teste compara pontos do parque nas duas versões.
+A cena é plana, e isso é interpretação. Pelo HRDEM 2 m (NRCan), o terreno ao longo da rota varia de −0,16 a +0,53 m em relação ao portão: diferença imperceptível a pé. O High Park continua com o HRDEM completo.
 
 ### Alinhamento do portal
 
-A calçada OSM 1507795250 passa a 0,3 m do centro do segundo pilar de alvenaria do portão norte. Esse pilar foi posicionado a partir de fotografia na spec 0006, numa interpretação artística. Como o pilar é sólido, a rota de caminhada usa a abertura de pedestres entre os pilares 0 e 1 (3,3 m livres), 1,6 m a oeste da linha mapeada, e cruza o portão em ângulo reto. A geometria OSM não foi alterada: só a linha de rota das ferramentas de revisão e do mapa contorna o pilar.
+A calçada OSM 1507795250 passa a 0,3 m do centro do segundo pilar de alvenaria do portão norte. Esse pilar foi posicionado a partir de fotografia na spec 0006, numa interpretação artística. O mesmo portão aparece na cena Toronto, com os mesmos pilares sólidos. Como o pilar é sólido, a rota de caminhada usa a abertura de pedestres entre os pilares 0 e 1 (3,3 m livres), 1,6 m a oeste da linha mapeada, e cruza o portão em ângulo reto. A geometria OSM não foi alterada: só a linha de rota das ferramentas de revisão e do mapa contorna o pilar.
 
 ### Interpretação artística (não confirmada por dado)
 
@@ -90,29 +94,25 @@ A calçada OSM 1507795250 passa a 0,3 m do centro do segundo pilar de alvenaria 
 
 ## Jogabilidade
 
-- Ao entrar no parque, o objetivo “Caminhe até a estação High Park” aparece com a distância em linha reta.
+- A cena Toronto abre com o objetivo “Caminhe até a estação High Park” e a distância em linha reta.
 - A 60 m da porta, surge o rótulo flutuante “Estação High Park”.
 - A chegada vale num raio de 3,2 m do destino, que fica 2,2 m a leste da porta, sobre a plataforma. Ela grava `progress.arrivals['high-park-station'] = {firstArrivedAt}`, mostra um aviso e marca o objetivo como concluído. O álbum e as memórias não mudam.
 - A porta é um limite sólido: não há interior, catracas, elevadores, plataformas subterrâneas nem trens.
-- Perto das bordas da área urbana aparece um aviso de limite, no máximo a cada 9 s. Fora da faixa do corredor não há chão caminhável.
+- O portal “Entrar no High Park” fica no portão principal. Na volta do parque, a personagem aparece no portão, virada para a cidade.
+- Nas bordas da cena aparece um aviso de limite, no máximo a cada 9 s.
 
 ## Mapa
 
-Com o norte para cima, o mapa mostra o High Park e o corredor continuamente, além de:
+Com o norte para cima, o mapa mostra a cena inteira:
 
 - a posição real da personagem;
 - Bloor St W, High Park Ave e a estação (quadrado vermelho);
-- a rota tracejada e o anel de destino.
+- a rota tracejada do portão até a porta, o anel de destino e o portal do parque;
+- a indicação “High Park ↓” ao sul.
 
-O contexto ao norte da Bloor fora da área jogável aparece esmaecido, com o rótulo “fora da área”. A cidade inteira não é marcada como implementada.
+## Carregamento
 
-## Streaming
-
-- **Células urbanas** de 96 m (`city:x:z`, lane `city`): versão distante em volumes simples, substituída pela versão detalhada ao se aproximar.
-- **Setor `city:streets`** (meio-fio, faixas, postes, iluminação, bicicletário): carrega a 150 m e mantém até 230 m.
-- **Setor `city:high-park-station`** (GLB e colisores): carrega a 170 m e mantém até 250 m, com apresentação contínua. Enquanto o GLB não chega, aparece um volume simplificado.
-- As três lanes também são pré-carregadas na chegada ao portal norte. Nada de Toronto inteira carrega no início: o corredor ocupa 35 KB de OSM, 5 KB de terreno e 82 KB de GLB.
-- O dressing procedural do parque (flores, pedras, lampiões vitorianos, árvores sem dado) é excluído da área urbana.
+A cena é pequena (cerca de 363 × 217 m). Prédios, ruas e árvores são montados na chegada, e os dois GLBs (estação, 82 KB, e portão) carregam junto. Enquanto não chegam, a estação aparece como volume simplificado. Os dados somam 61 KB de OSM. Nada além disso carrega no início: o High Park só baixa na prefetch ociosa ou ao passar pelo portal, como na `main`.
 
 ## Colisões
 
@@ -124,21 +124,25 @@ O contexto ao norte da Bloor fora da área jogável aparece esmaecido, com o ró
 | Corrimãos | caixa orientada do tamanho do corrimão |
 | Postes de semáforo e iluminação | círculo de 0,11 a 0,12 m |
 | Bicicletário | caixa do tamanho da fileira de bicicletas |
-| Muros e cercas OSM (`barriers`) | sólidos, como no parque |
+| Pilares do portão do High Park | sólidos, como no parque (spec 0006) |
+| Árvores mapeadas | círculo do tronco (0,24 m) |
 | Calçadas, travessias e plataforma | livres |
-| Norte da faixa do corredor | fora da área caminhável |
+| Além do recorte | fora da área caminhável |
 
-Nenhum colisor é maior que a malha correspondente. Não há colisor invisível; o limite norte do corredor é o fim do chão de dados, como na borda do parque.
+Nenhum colisor é maior que a malha correspondente. Não há colisor invisível: muros e cercas mapeados não são desenhados nesta cena, por isso também não colidem. O limite da cena é o fim do chão de dados, como na borda do parque.
 
 ## Evidências
 
-`tools/review/station-corridor.mjs` faz a caminhada contínua, e `tools/review/station-captures.mjs` gera as capturas. Ambos salvam em `artifacts/reviews/station-corridor/`, pasta fora do Git. As métricas estão na spec 0015, em Resultado.
+`tools/review/station-corridor.mjs` faz a caminhada portão → estação → portão → portal → High Park, e `tools/review/station-captures.mjs` gera as capturas. Ambos salvam em `artifacts/reviews/station-corridor/`, pasta fora do Git. As métricas estão na spec 0015, em Resultado.
 
 ## Limitações
 
 - Não foi verificada nenhuma fotografia da entrada High Park Avenue: a fachada é uma interpretação, e a comparação foto × render ficou impossível.
 - Celulares foram **emulados** (viewport, toque e CPU 4× mais lenta). Nenhum aparelho físico foi testado.
 - Blender não estava instalado: o GLB é gerado por script com o GLTFExporter do three, com materiais simples e sem texturas assadas.
-- Alturas da estação e de parte do entorno são estimadas (ver acima).
+- Alturas da estação e de parte do entorno são estimadas; a cena é plana.
+- As árvores mapeadas são simples (tronco e copa), sem as espécies do OSM.
+- Os muros e cercas mapeados, os bancos e as lixeiras não aparecem nesta cena.
 - A rota contorna o segundo pilar do portão, posicionado por fotografia, que fica sobre a calçada OSM.
+- Ir do parque à cidade passa pela troca de cena do portal (pedido do usuário; ver a revisão na spec 0015).
 - Fora do escopo: o resto da Bloor, outras entradas jogáveis, interior da estação, metrô funcional e NPCs.

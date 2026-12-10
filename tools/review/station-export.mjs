@@ -1,5 +1,5 @@
-// Reduced Review Export for the High Park → High Park Station expansion (docs/specs/0015).
-// Builds the app, serves it with Vite (no HMR), walks portal → station → park on four
+// Reduced Review Export for the Toronto scene: High Park gate → High Park Station (docs/specs/0015).
+// Builds the app, serves it with Vite (no HMR), walks gate → station → gate → park on four
 // quality profiles, takes the still captures and zips them with the geographic
 // diagnosis and the data provenance.
 //   node tools/review/station-export.mjs            → artifacts/reviews/station-corridor-review.zip
@@ -32,33 +32,33 @@ function html(walks,captures,meta){
   return `<!doctype html><meta charset="utf-8"><title>Toronto Live · High Park → estação</title>
 <style>body{font:14px system-ui;margin:24px;max-width:1200px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px;text-align:right}
 td:nth-child(-n+3){text-align:left}figure{display:inline-block;margin:6px;width:380px}img{width:100%}figcaption{font-size:12px}</style>
-<h1>High Park → estação High Park (spec 0015)</h1>
+<h1>Cena Toronto: portão do High Park → estação High Park (spec 0015)</h1>
 <p>Commit ${escape(meta.commit)} · ${escape(meta.generatedAt)} · ${escape(meta.target)}. Celulares emulados (viewport, toque, CPU 4×); nenhum aparelho físico.</p>
 <h2>Caminhada contínua (PlayerController e câmera reais)</h2><table><tr><th>perfil</th><th>trecho</th><th>status</th><th>m</th><th>s</th><th>FPS</th><th>p95 ms</th><th>p99 ms</th><th>draw calls</th><th>triângulos</th><th>heap MB</th><th>paradas</th></tr>${rows}</table>
 ${videos}<h2>Capturas</h2>${shots}
 <p>Diagnóstico geográfico, fontes e limitações: <a href="HIGH_PARK_STATION.md">HIGH_PARK_STATION.md</a>. Dados brutos: station-corridor.json, station-captures.json.</p>`;
 }
 
-const {values:{target:given}}=parseArgs({options:{target:{type:'string'}}});
+const {values:{target:given,'package-only':packageOnly}}=parseArgs({options:{target:{type:'string'},'package-only':{type:'boolean'}}});
 let server,target=given;
-await rm(bundle,{recursive:true,force:true});
+if(!packageOnly)await rm(bundle,{recursive:true,force:true});
 await mkdir(bundle,{recursive:true});
-if(!target){
+if(!target&&!packageOnly){
   if(await run('npm',['run','build'])!==0)throw new Error('Build falhou.');
   server=await createServer({root,configFile:join(root,'vite.config.js'),server:{host:'127.0.0.1',port:4179,strictPort:true,hmr:false,watch:null}});
   await server.listen();target='http://127.0.0.1:4179';
 }
-const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--enable-precise-memory-info']});
+const browser=packageOnly?null:await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--enable-precise-memory-info']});
 try{
-  const walks=(await evaluateStationCorridor(browser,target,bundle)).results;
-  const captures=await captureStationCorridor(browser,target,bundle);
+  // --package-only reuses the runs already in the bundle (e.g. after a packaging error).
+  const walks=packageOnly?JSON.parse(await readFile(join(bundle,'station-corridor.json'),'utf8')).results:(await evaluateStationCorridor(browser,target,bundle)).results;
+  const captures=packageOnly?JSON.parse(await readFile(join(bundle,'station-captures.json'),'utf8')).results:await captureStationCorridor(browser,target,bundle);
   const meta={commit:git(['rev-parse','HEAD']),dirty:Boolean(git(['status','--porcelain'])),generatedAt:new Date().toISOString(),target};
   await copyFile(join(root,'docs/HIGH_PARK_STATION.md'),join(bundle,'HIGH_PARK_STATION.md'));
-  const data=JSON.parse(await readFile(join(root,'public/data/high-park-station.osm.json'),'utf8'));
-  const terrain=JSON.parse(await readFile(join(root,'public/data/high-park-station-terrain.json'),'utf8'));
+  const data=JSON.parse(await readFile(join(root,'public/data/toronto-city.osm.json'),'utf8'));
   await writeFile(join(bundle,'provenance.json'),JSON.stringify({...meta,
-    osm:{sourceUrl:data.sourceUrl,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,license:data.license,coverage:data.coverage},
-    terrain:{source:terrain.source,sourceSha256:terrain.sourceSha256,license:terrain.license,seamReplacedMaxCm:terrain.seamReplacedMaxCm}},null,2)+'\n');
+    osm:{sourceUrl:data.sourceUrl,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,license:data.license,bboxWgs84:data.bboxWgs84,coverage:data.coverage},
+    ground:'flat (HRDEM range along the walk −0.16…+0.53 m)'},null,2)+'\n');
   await writeFile(join(bundle,'index.html'),html(walks,captures,meta));
   const zip=join(output,'station-corridor-review.zip');
   await rm(zip,{force:true});
@@ -66,4 +66,4 @@ try{
   console.log('[station-review]',walks.map(r=>r.profile+' '+r.status).join(' · '));
   console.log('[station-review] ZIP: '+zip);
   if(walks.some(r=>r.status!=='passed'))process.exitCode=1;
-}finally{await browser.close();await server?.close();}
+}finally{await browser?.close();await server?.close();}

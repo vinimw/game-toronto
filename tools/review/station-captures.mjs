@@ -1,19 +1,18 @@
-// Still captures of the High Park → High Park Station corridor (docs/specs/0015).
-// Poses are staged with the review hooks after entering the park through the
-// real portal; the continuous walk itself is recorded by station-corridor.mjs.
+// Still captures of the Toronto scene: Bloor St W at the High Park gate, High Park
+// Ave and the High Park Station exterior (docs/specs/0015, "cena Toronto"). Poses
+// are staged with the review hooks; the continuous walk is station-corridor.mjs.
 //   node tools/review/station-captures.mjs http://localhost:5179 artifacts/reviews/station-corridor
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright-core';
-import {enterHighPark} from './camera-evaluation.mjs';
 
 const toward=([x,z],[tx,tz])=>Math.atan2(x-tx,z-tz);
 const door=[-132.84,-175.67];
 // [file, player position, look-at point, optional camera override {eye, look}, options]
 export const stationShots=[
   ['01-aerea',[-35.3,-141.5],[-24.57,-116.97],{eye:[-10,95,-60],look:[-85,0,-170]}],
-  ['02-saida-portal',[-20.83,-111.7],[-25.05,-118.9]],
+  ['02-inicio-portao',[-29.2,-121.2],[-32.01,-130.69]],
   ['03-bloor-st-w',[-35.3,-141.54],[30,-157]],
   ['04-cruzamento',[-29.2,-120.96],[-32.01,-130.69],{eye:[-5,22,-112],look:[-36,0,-142]}],
   ['05-high-park-ave',[-37.9,-152.89],[-46.86,-186.08]],
@@ -21,7 +20,7 @@ export const stationShots=[
   ['07-fachada-jogador',null,door],
   ['08-fachada-placa',null,door,{eye:[-121,3.2,-181.5],look:[-133,3.6,-174.5]}],
   ['09-volta',[-46.86,-186.08],[-35.3,-141.54]],
-  ['10-volta-portal',[-32.01,-130.69],[-14.5,-86]],
+  ['10-volta-portao',[-32.01,-130.69],[-19.64,-108.4]],
   ['11-mapa',[-37.9,-152.89],[-46.86,-186.08],null,{map:true}],
 ];
 
@@ -32,10 +31,11 @@ async function capture(browser,target,bundle,{name,viewport,mobile,quality,shots
   page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
   page.on('response',response=>{if(response.status()>=400)failed.push(response.status()+' '+response.url());});
   await page.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));
+      // The project has no favicon (also on main); keep the browser's probe out of the error log.
+      await page.route('**/favicon.ico',route=>route.fulfill({status:204,body:''}));
   try{
     await page.goto(new URL('/?review=1&park=expanded',target).href);
     await page.waitForFunction(()=>document.querySelector('#app')?.dataset.region==='toronto'&&document.querySelector('#app').getAttribute('aria-busy')==='false',null,{timeout:180000});
-    await enterHighPark(page,context,mobile);
     await page.evaluate(q=>window.setReviewQuality(q),quality);
     const {city}=await page.evaluate(()=>window.inspectStationCorridor());
     const files=[];
@@ -64,12 +64,12 @@ export async function captureStationCorridor(browser,target,bundle){
   const runs=[
     {name:'desktop-high',viewport:{width:1280,height:720},mobile:false,quality:'high',shots:stationShots},
     {name:'mobile-balanced',viewport:{width:390,height:844},mobile:true,quality:'balanced',
-      shots:stationShots.filter(([file])=>['02-saida-portal','05-high-park-ave','07-fachada-jogador'].includes(file))},
+      shots:stationShots.filter(([file])=>['02-inicio-portao','05-high-park-ave','07-fachada-jogador'].includes(file))},
   ];
   const results=[];
   for(const run of runs)results.push(await capture(browser,target,bundle,run));
   await writeFile(join(bundle,'station-captures.json'),JSON.stringify({generatedAt:new Date().toISOString(),
-    note:'Poses staged with review hooks after entering through the real portal. Mobile is emulated (viewport and touch); no physical device.',results},null,2)+'\n');
+    note:'Poses staged with review hooks in the Toronto scene. Mobile is emulated (viewport and touch); no physical device.',results},null,2)+'\n');
   return results;
 }
 

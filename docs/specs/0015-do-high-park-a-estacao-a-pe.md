@@ -4,7 +4,7 @@
 - **Data:** 2026-12-09
 - **Área:** mapa-dados, render, ui, performance, assets, build-tooling
 - **Depende de:** 0001 (origem/projeção única, streaming por setores, HRDEM, colisões, regiões), 0005 (carregamento real), 0006 (arte da entrada norte), 0013 (pontos/barreiras do importador), 0014 (personagem intacta)
-- **Afeta:** `tools/` (novo importador do corredor e do terreno), `public/data/` (2 arquivos novos), `public/assets/north-entrance/high-park-station.glb` (GLB novo), `src/map-loader.js` (carga e fusão do corredor), `src/high-park-terrain.js` (terreno composto), `src/world.js` (canWalk com área extra, ruas urbanas), `src/high-park-streaming.js` (setores urbanos), `src/movement.js` (`createWalkTest` aceita áreas), `src/local-map.js` (mapa), `src/game-state.js` (chegada persistente), `src/main.js` (objetivo), `src/preload-plan.js`, `tools/check-pages-dist.mjs`, Review Export
+- **Afeta:** região `toronto` (`src/regions.js`, `src/scenes/load-region.js`, `src/map-loader.js`): deixa de ser a praça demonstrativa e vira a cidade real. Também `tools/import_toronto_city.py`, `public/data/toronto-city.osm.json`, `public/assets/north-entrance/high-park-station.glb`, `src/world.js` (cena Toronto: volumes da estação, colisão do portão, arte urbana), `src/local-map.js`, `src/game-state.js` (chegada persistente), `src/main.js` (objetivo), `tools/check-pages-dist.mjs` e o Review Export. O High Park fica igual ao da `main`.
 - **Specs lidas antes de começar:** 0001, 0004, 0005, 0006, 0012, 0013, 0014
 
 ## Contexto
@@ -35,6 +35,32 @@ Pedido do usuário ("GAME LOVE — TORONTO CITY EXPANSION V1"): sair a pé pelo 
 7. **Mapa:** área disponível (High Park + corredor) destacada; resto fora de área esmaecido com rótulo "fora da área"; nomes Bloor St W e High Park Ave; estação e destino marcados; norte para cima.
 8. **Limite do corredor:** o mundo caminhável passa a ser o bbox principal ∪ bbox do corredor (mesma regra de borda que já existe no parque). Ao bater nessa borda dentro da cidade aparece um aviso "Esta parte de Toronto ainda não está no jogo". Nenhum obstáculo invisível novo.
 
+## Revisão: cena Toronto (2026-12-09, pedido do usuário)
+Depois da primeira implementação, o usuário pediu que a cidade real fosse a **cena Toronto**, onde o jogo começa, e não uma extensão do mundo do High Park. Ele confirmou a troca sabendo que ela abandona o "mundo contínuo sem troca de cena". A personagem começa "bem na entrada principal", junto ao caminho que leva à estação.
+
+Esta revisão **substitui** as decisões 1, 2, 4 e 8 acima e o requisito de mundo contínuo. As decisões 3, 5, 6 e 7 continuam valendo, agora dentro da cena Toronto:
+
+- **R1. Dados:** `tools/import_toronto_city.py` gera `public/data/toronto-city.osm.json` (dataset `toronto-city`) da mesma resposta OSM arquivada.
+  - Recorte: 43.6532–43.655156 N × −79.468…−79.4635, cerca de 363 × 217 m, do portão do parque até o quarteirão da estação.
+  - Mesma origem dos recortes do parque, então o portal do portão fica nas mesmas coordenadas nas duas cenas.
+  - Ficam fora: o terreno irmão, os contornos que substituíam prédios recortados e os setores urbanos no streaming do parque.
+- **R2. Chão plano:** a cena Toronto não usa HRDEM. Ao longo da rota a variação real é de −0,16 a +0,53 m, medida antes desta revisão.
+- **R3. Cena:** a região `toronto` usa o loader `toronto-city`. A cena demonstrativa antiga continua como fallback (`?map=demo` ou falha nos dados).
+  - `buildWorld` monta os prédios OSM direto, já que a área é pequena.
+  - `src/toronto-scene.js` acrescenta:
+    - meio-fio, faixas, semáforos, postes e bicicletário só do OSM;
+    - as 14 árvores mapeadas (`natural=tree`), com colisão no tronco;
+    - o portão real do High Park (`north-gate.glb`, spec 0006) com os mesmos pilares sólidos;
+    - a estação (GLB), com volumes simples até carregar.
+- **R4. Entradas:**
+  - `start` fica na calçada da Bloor St W logo ao norte do portão principal, em (−29,2; −121,2), virada para a travessia semaforizada.
+  - `high-park-gate`, a volta do parque, fica sobre o portal do portão (como na `main`), virada para a cidade.
+  - O portal "Entrar no High Park" continua no portão. O High Park é idêntico ao da `main`.
+- **R5. Objetivo e mapa:**
+  - O objetivo, o rótulo e a chegada (`progress.arrivals`) passam a valer na cena Toronto.
+  - O mapa mostra a cena inteira com a rota portão → estação, o destino e o portal.
+  - A borda da cena é a borda dos dados, com o mesmo aviso de limite.
+
 ## Alternativas consideradas
 - **Reimportar o recorte principal mais ao norte:** renumeraria a grade/setores do parque e traria a Bloor inteira (1,3 km); descartado.
 - **Nova região com portal:** contraria "mundo contínuo, sem troca de cena".
@@ -49,47 +75,49 @@ Pedido do usuário ("GAME LOVE — TORONTO CITY EXPANSION V1"): sair a pé pelo 
 - Performance: setores urbanos e GLB devem caber no orçamento; medir High/Balanced desktop e Balanced/Low mobile emulado. Sem teste em aparelho físico.
 
 ## Resultado
-Implementada em quatro commits na branch `feat/park-to-station`, a partir de `origin/main` 961c8df. Diagnóstico geográfico, fontes, licenças e limitações estão em [`docs/HIGH_PARK_STATION.md`](../HIGH_PARK_STATION.md).
+A versão final é a da revisão **"cena Toronto"**. A primeira implementação, com o mundo contínuo emendado ao parque, ficou nos commits 3b3af8c a 6b8fa3d e foi substituída nos commits seguintes da mesma branch (`feat/park-to-station`, a partir de `origin/main` 961c8df). Diagnóstico geográfico, fontes, licenças e limitações estão em [`docs/HIGH_PARK_STATION.md`](../HIGH_PARK_STATION.md).
 
-**Critérios de aceite:**
-- A personagem sai a pé pelo portal, atravessa a Bloor na travessia semaforizada 719506065, sobe a calçada oeste da High Park Ave (61,3 m; a TTC diz 62 m) e segue a plataforma de ônibus (83,2 m; a TTC diz 87 m) até a porta.
-- A porta fica sobre o nó OSM 10949282305. Ela é sólida, e a personagem volta ao parque pelo mesmo caminho.
-- O mundo é contínuo: mesma origem e mesmo streaming, sem troca de cena nem teleporte.
+**O que vale agora:**
+- O jogo abre na cena Toronto real (OSM `toronto-city`, 61 KB). A personagem nasce na calçada da Bloor St W, logo ao norte do portão principal do High Park.
+- O caminho segue pela travessia semaforizada 719506065, pela calçada oeste da High Park Ave (61,3 m; a TTC diz 62 m) e pela plataforma de ônibus (83,2 m; a TTC diz 87 m) até a porta, que fica sobre o nó OSM 10949282305 e é sólida.
+- A volta ao portão e o portal levam ao High Park, que é idêntico ao da `main`.
 - O objetivo, o rótulo e a chegada persistente funcionam. As memórias e o álbum não mudaram, e o GLB da personagem está intacto.
 
-**Caminhada contínua** (`tools/review/station-corridor.mjs`): PlayerController e câmera reais, W ou joystick emulado, mirando a câmera nos pontos da rota. Ida de cerca de 179 m (desde o ponto de chegada do portal, no sul) e volta de cerca de 201 m (até a entrada norte do parque). Todos os perfis chegaram, voltaram, gravaram a chegada e terminaram sem erros de console nem requisições com falha.
+**Caminhada real** (`tools/review/station-corridor.mjs`, PlayerController e câmera reais, W ou joystick emulado): ida de 162 m em cerca de 54 s; volta de cerca de 178 m em cerca de 60 s até o portal. Depois disso, a ferramenta clica em "Entrar no High Park" e espera o parque carregar. Os quatro perfis passaram, chegaram, entraram no parque e terminaram com 0 erros, 0 requisições com falha, 0 pop-ins e 0 paradas por colisão. O desvio máximo da rota foi de 0,85 m.
 
-| Perfil | Ida: FPS / p95 / p99 (ms) | Volta: FPS / p95 / p99 (ms) | Draw calls máx. | Triângulos máx. | Heap JS máx. | Pop-ins |
+| Perfil | Ida: FPS / p95 / p99 (ms) | Volta: FPS / p95 / p99 (ms) | Draw calls máx. | Triângulos máx. | Heap JS máx. | Cena pronta |
 | --- | --- | --- | --- | --- | --- | --- |
-| desktop High | 58 / 16,8 / 33,3 | 58 / 16,8 / 33,4 | 379 | 2,49 M | 301 MB | 0 |
-| desktop Balanced | 60 / 16,8 / 16,8 | 60 / 16,7 / 16,8 | 362 | 1,92 M | 259 MB | 1* |
-| mobile Balanced (emulado, CPU 4×) | 50 / 33,4 / 50,1 | 48 / 33,4 / 50,0 | 215 | 1,73 M | 248 MB | 0 |
-| mobile Low (emulado, CPU 4×) | 51 / 33,4 / 50,0 | 55 / 33,3 / 49,9 | 172 | 1,31 M | 252 MB | 1* |
+| desktop High | 59 / 16,8 / 16,8 | 58 / 16,8 / 33,3 | 172 | 0,41 M | 161 MB | 1,2 s |
+| desktop Balanced | 60 / 16,7 / 16,8 | 60 / 16,8 / 16,8 | 136 | 0,41 M | 122 MB | 2,3 s |
+| mobile Balanced (emulado, CPU 4×) | 60 / 16,8 / 16,8 | 60 / 16,8 / 16,8 | 109 | 0,40 M | 122 MB | 3,7 s |
+| mobile Low (emulado, CPU 4×) | 60 / 16,8 / 16,8 | 60 / 16,8 / 16,8 | 89 | 0,22 M | 121 MB | 6,8 s |
 
-\* O pop-in ocorreu nos primeiros 270 ms após a chegada pelo portal, em setores do parque (`high-park:forest:-320:-320`, `high-park:north-corridor`/`park-dressing:0:-1`). Nenhum veio de setor urbano, e a contagem de pop-ins do parque é igual à da `main` (abaixo). O desvio máximo da rota na ida foi de 0,85 m. Na volta, o último trecho vai além da rota até a entrada do parque, por isso a métrica sobe para cerca de 22 m. A elevação percorrida varia de −0,16 a +0,53 m. Paradas por colisão: 0 em todos os perfis. A segunda rodada, a do export, também passou nos quatro perfis. Teve FPS igual ou até 9 acima, os mesmos picos de draw calls e triângulos e o mesmo padrão de pop-ins, e o heap JS chegou a 368 MB no mobile Balanced emulado.
+A cena Toronto custa uma fração do parque: 0,2 a 0,4 M triângulos, contra 1,3 a 2,5 M na versão emendada ao parque. O FPS desktop fica limitado pelo vsync de 60 Hz. O High Park não mudou: os arquivos só do parque não têm diff contra a `main`, e as adições em `world.js` só valem com `dataset==='toronto-city'`.
 
-**Não regressão do High Park** (`tools/review/station-park-baseline.mjs`: mesmas poses encenadas, desktop 1280×720, duas rodadas, `origin/main` × branch): FPS de 59,2 a 60,3 nos dois lados, p95 e p99 iguais (16,7–16,8 ms) e pop-ins idênticos aos da `main` nas quatro poses. As draw calls sobem só onde a cidade entra no enquadramento:
-- portal sul, olhando ao norte: 292 → 326;
-- entrada norte: 128 → 217;
-- Grenadier: 93 → 116, por causa dos volumes distantes.
-
-Os triângulos variam até +0,4 M nessas poses. O FPS desktop fica limitado pelo vsync de 60 Hz, então a margem de GPU não aparece nesse número.
-
-**Streaming:** a estação fica `massing` à distância e `detailed` perto. As ruas carregam a 150 m. As células urbanas mostram volumes simples até serem ativadas. As lanes urbanas entram no pré-carregamento do portal norte. Os dados extras somam cerca de 122 KB: 35 KB de OSM, 5 KB de terreno e 82 KB de GLB.
-
-**Testes:** `tests/station-corridor.test.js` (8 testes) e `tools/test_import_station_corridor.py` (3). `npm test` passa com 250 testes JS e 9 Python, e `npm run build` e `tools/check-pages-dist.mjs` passam.
+**Testes:**
+- `tests/toronto-city.test.js` (6 testes):
+  - origem e proveniência;
+  - região real com início e portal;
+  - entrada da TTC;
+  - rota caminhável com porta sólida;
+  - mobiliário só do OSM;
+  - chegada persistente.
+- `tools/test_import_toronto_city.py` (3).
+- Os testes existentes de cena continuam usando a praça demonstrativa como fallback.
+- `npm test` passa com 248 testes JS e os testes Python, e `npm run build` e `tools/check-pages-dist.mjs` passam.
 
 **Evidências:** `node tools/review/station-export.mjs [--target URL]` gera `artifacts/reviews/station-corridor-review.zip`, fora do Git, com:
-- o vídeo contínuo portal → estação → volta (desktop High);
+- o vídeo portão → estação → portão → High Park (desktop High);
 - 11 capturas desktop High e 3 mobile Balanced;
-- JSON de métricas e proveniência, o diagnóstico e o `index.html` do relatório.
+- JSON de métricas e proveniência, o diagnóstico e o `index.html`.
 
 **Achados e limitações:**
-- O gancho de revisão `aimExplorationReview` (de antes desta spec) não girava `view.yaw`, então a mira não mudava a direção de caminhada. Foi corrigido.
-- O segundo pilar do portão norte (0006) fica sobre a calçada OSM, e a rota passa pela abertura de pedestres.
-- Não há foto verificada da entrada da High Park Ave, e as alturas da estação são estimadas.
+- O gancho de revisão `aimExplorationReview` (de antes desta spec) não girava `view.yaw`. Foi corrigido.
+- O segundo pilar do portão (0006) fica sobre a calçada OSM, e a rota passa pela abertura de pedestres.
+- O projeto não tem favicon (`/favicon.ico` dá 404, também na `main`).
+- A cena é plana.
+- Não há foto verificada da entrada da High Park Ave.
 - Os celulares foram só emulados; nenhum aparelho físico foi testado.
-- Blender não estava disponível: o GLB é gerado por script.
 
 ## Notas posteriores
 *(append-only)*

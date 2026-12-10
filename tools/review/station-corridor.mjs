@@ -1,12 +1,12 @@
-// Park → High Park Station → park, walked with the real PlayerController and
-// third-person camera (docs/specs/0015). Records distance, duration, coordinates,
+// Toronto scene: main gate of High Park on Bloor St W → High Park Station → back
+// to the gate and through its portal into High Park, walked with the real
+// PlayerController and third-person camera (docs/specs/0015, "cena Toronto"). Records distance, duration, coordinates,
 // streaming, collisions, frame timing and renderer cost per quality profile.
 //   node tools/review/station-corridor.mjs http://localhost:5179 artifacts/reviews/station-corridor [profiles]
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright-core';
-import {enterHighPark} from './camera-evaluation.mjs';
 import {startViewportVideo} from './full-viewport-video.mjs';
 import {frameStatistics} from './motion-benchmark.js';
 
@@ -19,6 +19,14 @@ export const corridorProfiles={
 };
 
 const percentile=(values,p)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.ceil(sorted.length*p)-1]??null;};
+
+async function touchControls(page,context,mobile){
+  if(!mobile)return {};
+  const touch=await context.newCDPSession(page);
+  const dispatch=(type,touchPoints=[])=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const box=await page.locator('#joystick').boundingBox();
+  return {dispatch,stick:(dx,dy)=>({id:1,x:box.x+box.width/2+dx,y:box.y+box.height/2+dy})};
+}
 
 async function walk(page,waypoints,label,{dispatch,stick}={}){
   // Face the first waypoint through the review staging hook (same position, no teleport).
@@ -87,13 +95,15 @@ export async function evaluateStationCorridor(browser,target,bundle,names=Object
       page.on('requestfailed',request=>failed.push(request.url()));
       page.on('response',response=>{if(response.status()>=400)failed.push(response.status()+' '+response.url());});
       await page.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));
+      // The project has no favicon (also on main); keep the browser's probe out of the error log.
+      await page.route('**/favicon.ico',route=>route.fulfill({status:204,body:''}));
       if(profile.cpu){const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:profile.cpu});}
       const loadStart=Date.now();
       await page.goto(new URL('/?review=1&park=expanded',target).href);
       await page.waitForSelector('#game canvas[data-review-pose]');
       await page.waitForFunction(()=>document.querySelector('#app').dataset.region==='toronto'&&document.querySelector('#app').getAttribute('aria-busy')==='false',null,{timeout:180000});
-      const controls=await enterHighPark(page,context,profile.mobile);
-      const parkReadyMs=Date.now()-loadStart;
+      const controls=await touchControls(page,context,profile.mobile);
+      const sceneReadyMs=Date.now()-loadStart;
       await page.evaluate(q=>window.setReviewQuality(q),profile.quality);
       const before=await page.evaluate(()=>{
         const label=document.createElement('div');label.id='corridor-overlay';
@@ -103,9 +113,10 @@ export async function evaluateStationCorridor(browser,target,bundle,names=Object
         return window.inspectStationCorridor();
       });
       const {route,city}=before;
-      const outbound=[...route.slice(1,-1),city.station.destination];
-      const parkPoint=[-14.5,-86];
-      const inbound=[...route.slice(0,-1).reverse(),parkPoint];
+      // The scene starts on the Bloor sidewalk at the gate, on the route's Bloor corner.
+      const start=route.findIndex(([x,z])=>Math.hypot(x+29.2,z+120.96)<.5);
+      const outbound=[...route.slice(start+1,-1),city.station.destination];
+      const inbound=[...route.slice(0,-1).reverse()];
       if(name==='desktop-high')recording=await startViewportVideo(page,profile.viewport,12,{touchControls:false});
       const out=await walk(page,outbound,name+' · ida',controls);
       const arrival=await page.evaluate(()=>window.inspectStationCorridor());
@@ -113,7 +124,17 @@ export async function evaluateStationCorridor(browser,target,bundle,names=Object
       if(name==='desktop-high')await page.screenshot({path:join(bundle,'chegada-'+name+'.png')});
       const back=await walk(page,inbound,name+' · volta',controls);
       const end=await page.evaluate(()=>({corridor:window.inspectStationCorridor(),streaming:window.inspectWorldStreaming()}));
-      const video=recording?{file:'park-station-return-'+name+'.webm',validation:await recording.stop(join(bundle,'park-station-return-'+name+'.webm'))}:null;
+      // Through the gate's portal into High Park (scene change), as a player would.
+      const portal=page.locator('#action-btn');
+      let enteredPark=false;
+      try{
+        await portal.waitFor({timeout:4000});
+        if(profile.mobile)await portal.tap();else await portal.click();
+        await page.waitForFunction(()=>document.querySelector('#app').dataset.region==='high-park'&&document.querySelector('#app').getAttribute('aria-busy')==='false',null,{timeout:180000});
+        enteredPark=true;
+      }catch{}
+      if(recording)await page.waitForTimeout(1500);
+      const video=recording?{file:'toronto-station-park-'+name+'.webm',validation:await recording.stop(join(bundle,'toronto-station-park-'+name+'.webm'))}:null;
       recording=null;
       // Persistence: reload and check the arrival survived, memories untouched.
       const saved=await page.evaluate(()=>localStorage.getItem('toronto-live-progress-v1'));
@@ -124,8 +145,8 @@ export async function evaluateStationCorridor(browser,target,bundle,names=Object
         maxGeometries:Math.max(...samples.map(s=>s.geometries)),maxTextures:Math.max(...samples.map(s=>s.textures)),
         maxHeapMB:Math.max(...samples.map(s=>s.heapMB??0)),
         elevationRangeM:[Math.min(...samples.map(s=>s.y)),Math.max(...samples.map(s=>s.y))],timeline:samples}));
-      results.push({profile:name,...profile,parkReadyMs,status:out.status==='passed'&&back.status==='passed'&&arrival.arrived&&!errors.length?'passed':'failed',
-        arrived:arrival.arrived,arrivalPosition:arrival.position,destination:city.station.destination,returnedToPark:end.corridor.position[1]>-100,
+      results.push({profile:name,...profile,sceneReadyMs,status:out.status==='passed'&&back.status==='passed'&&arrival.arrived&&enteredPark&&!errors.length?'passed':'failed',
+        arrived:arrival.arrived,arrivalPosition:arrival.position,destination:city.station.destination,backAtGate:end.corridor.position,enteredPark,
         memoriesUnchanged:JSON.stringify(arrival.memories)===JSON.stringify(before.memories),saved:JSON.parse(saved??'null'),
         popIns:end.streaming.visiblePopInCount,lateActivations:end.streaming.lateActivationCount,
         finalCity:end.corridor.streaming,legs,video,errors,failedRequests:failed});
@@ -144,6 +165,6 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
     const report=await evaluateStationCorridor(browser,target,bundle,list?list.split(','):undefined);
     for(const r of report.results)console.log(r.profile,r.status,r.error??'',
       ...(r.legs??[]).map(l=>`${l.label}: ${l.status} ${l.distanceMeters.toFixed(0)} m ${(l.durationMs/1000).toFixed(1)} s fps ${l.fps?.toFixed(0)} p95 ${l.frameTimeP95Ms?.toFixed(1)} p99 ${l.frameTimeP99Ms?.toFixed(1)} calls ${l.maxCalls} tris ${l.maxTriangles} stalls ${l.stalls.length}`),
-      'arrived',r.arrived,'popIns',r.popIns,'errors',r.errors?.length,r.failedRequests?.slice(0,3));
+      'arrived',r.arrived,'park',r.enteredPark,'popIns',r.popIns,'errors',r.errors?.length,r.failedRequests?.slice(0,3));
   }finally{await browser.close();}
 }
