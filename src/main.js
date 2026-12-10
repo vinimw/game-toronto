@@ -708,7 +708,16 @@ if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity,clearan
   const simplify=(pts,i,j,out)=>{const [a,b]=[pts[i],pts[j]],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let worst=0,at=-1;
     for(let k=i+1;k<j;k++){const d=Math.abs((b[0]-a[0])*(a[1]-pts[k][1])-(a[0]-pts[k][0])*(b[1]-a[1]))/l;if(d>worst){worst=d;at=k;}}
     if(worst>.1){simplify(pts,i,at,out);simplify(pts,at,j,out);}else out.push(b);};
-  const waypoints=[];const pts=line??points;
+  // String-pull: from each kept point, go straight to the farthest one within 40 m whose straight
+  // line stays free (with her clearance where the ground is known), so a short dead-end spur or a
+  // zigzag around a bin does not become a turn back.
+  const roomy=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.max(1,Math.ceil(l/.25));for(let i=0;i<=k;i++){const x=p[0]+(q[0]-p[0])*i/k,z=p[1]+(q[1]-p[1])*i/k;if(known(x,z)&&!stats.canWalk(x,z,clearance))return false;}return true;};
+  const pull=pts=>{if(!pts||pts.length<3)return pts;const out=[pts[0]];let i=0,run;
+    while(i<pts.length-1){let j=i+1;run=0;
+      for(let k=i+1;k<pts.length;k++){run+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);if(run>40)break;if(roomy(pts[i],pts[k]))j=k;}
+      out.push(pts[j]);i=j;}
+    return out;};
+  const waypoints=[];const pts=pull(line??points);
   if(pts?.length>1)simplify(pts,0,pts.length-1,waypoints);
   return {from,to,length:route?.length??null,ways:[],waypoints,joins:route?.joins??null,complete,cleared:Boolean(line)};
 };
