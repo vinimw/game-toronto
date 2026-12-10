@@ -74,3 +74,4 @@ Registro retroativo; nenhum código alterado.
 - **0009:** o peso do `FootIK` (item 11) cai a zero enquanto a personagem dá passos na virada do aceno (`turn-steps.js`); ver 0009.
 - **0009 (ampliada):** `WALK_SPEED`/`RUN_SPEED` passaram de 5,1/9 para 3,0/5,5 (`src/player-speed-settings.js`); animação inalterada; ver 0009.
 - **0014:** o GLB da personagem continua byte a byte; as texturas dele passam a ter o gutter entre ilhas UV preenchido na carga (worker), sem mudar texels das ilhas.
+- **0015:** o mundo do High Park ampliado (`?park=expanded`) continua para o norte até a estação High Park, sem troca de cena. Usa a mesma origem e a mesma projeção, e o terreno HRDEM ganha uma grade irmã de 14 linhas (`composeTerrain`). O streaming tem novas lanes `city`, `city-streets` e `city-assets`. `createWalkTest` aceita `areas`, uma união de caixas caminháveis. O save ganha `progress.arrivals`, com a versão inalterada. O GLB da personagem segue igual byte a byte.
