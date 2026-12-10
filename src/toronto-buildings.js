@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
-import {Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
+import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
+import {addPlinth,groundGrade} from './toronto-ground.js';
 
 // Buildings of the real Toronto scene (docs/specs/0017). OSM gives the footprint,
 // building:levels, building:part (tower massing) and the shops inside; the
@@ -351,7 +352,11 @@ export function buildTorontoBuildings(world,features,quality='high'){
     }
     void rand;
   };
+  // Spec 0018: each building is level, its floor on the highest ground under it, with a plinth
+  // down past the lowest (the park's grounding rule, spec 0011). Batch.lift raises every piece.
+  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=high;plan.plinth=high-low;}
   for(const plan of plans){
+    Batch.lift=plan.base;
     const rand=seeded((Number(plan.osmId)%2147483647)+31);
     plan.tint=new THREE.Color(...BRICKS[Math.floor(rand()*BRICKS.length)]).multiplyScalar(.95+rand()*.1);
     plan.signColor=new THREE.Color(SIGNS[Math.floor(rand()*SIGNS.length)]);
@@ -360,6 +365,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const shopKinds=[...plan.shopEdges.values()].filter(Boolean).map(s=>s.tags?.amenity??s.tags?.shop);
     plan.awning=quality!=='low'&&(plan.type==='mainstreet'||shopKinds.length)&&(shopKinds.some(k=>['cafe','ice_cream','restaurant','convenience','bakery'].includes(k))||rand()<.5)
       ?AWNINGS[Math.floor(rand()*AWNINGS.length)]:null;
+    if(plan.plinth>.05&&plan.type!=='canopy')addPlinth((...q)=>trim.quad(...q),plan.ring,plan.plinth+.3,plan.type==='tower'?plan.concrete.clone().multiplyScalar(.8):new THREE.Color(0x8b8378));
     if(plan.type==='canopy'){
       flatRoof(plan.ring,3.6,DARK);flatRoof(plan.ring,3.3,DARK);
       for(const [x,z] of plan.ring)trim.add(box,place(x,1.65,z,0,[.18,3.3,.18]),DARK);
@@ -395,6 +401,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
       }
     }
   }
+  Batch.lift=0;
   // Shop signs: one atlas, one quad per named shop on its storefront.
   const named=allShops.filter(s=>s.shop?.tags?.name).map(s=>({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()}));
   const atlas=named.length?signAtlas(named,quality==='low'?512:1024):null;
@@ -404,8 +411,10 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const w=Math.min(length*.8,Math.max(3,s.tags.name.length*.42)),mid=[s.a[0]+dx/2,s.a[1]+dz/2];
     const at=(t,y)=>[mid[0]+d[0]*t+s.normal[0]*.06,y,mid[1]+d[1]*t+s.normal[1]*.06];
     const v0=1-(i+1)/atlas.rows,v1=1-i/atlas.rows;
+    Batch.lift=s.plan.base??0;
     signs.quad(at(-w/2,s.y0+3.36),at(w/2,s.y0+3.36),at(w/2,s.y0+4.08),at(-w/2,s.y0+4.08),0xffffff,[s.normal[0],0,s.normal[1]],[[0,v0],[1,v0],[1,v1],[0,v1]]);
   });
+  Batch.lift=0;
   box.dispose();
   const root=new THREE.Group();root.name='toronto:buildings';
   const textures=[],materials=[],geometries=[];
@@ -415,15 +424,17 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const m=new THREE.Mesh(geometry,material);m.name=name;m.receiveShadow=true;root.add(m);
   };
   const tex=t=>{textures.push(t);return t;};
-  mesh(brick,tintedMaterial(tex(brickWindowsTexture(size))),'toronto:brick-facades');
-  mesh(plain,tintedMaterial(tex(brickPlainTexture(Math.min(512,size)))),'toronto:party-walls');
-  mesh(shopfront,tintedMaterial(tex(storefrontTexture(size)),{roughness:.6}),'toronto:storefronts');
-  mesh(tower,tintedMaterial(tex(towerTexture(size)),{roughness:.7}),'toronto:towers');
+  // Spec 0018: facade textures are shared by every sector's batch (painted once per size).
+  const leases=[],sharedTex=(name,size,make)=>{const lease=acquireTexture(name,size,make);leases.push(lease);return lease.texture;};
+  if(!brick.empty)mesh(brick,tintedMaterial(sharedTex('brick-windows',size,brickWindowsTexture)),'toronto:brick-facades');
+  if(!plain.empty)mesh(plain,tintedMaterial(sharedTex('brick-plain',Math.min(512,size),brickPlainTexture)),'toronto:party-walls');
+  if(!shopfront.empty)mesh(shopfront,tintedMaterial(sharedTex('storefront',size,storefrontTexture),{roughness:.6}),'toronto:storefronts');
+  if(!tower.empty)mesh(tower,tintedMaterial(sharedTex('tower',size,towerTexture),{roughness:.7}),'toronto:towers');
   mesh(trim,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),'toronto:trim');
   if(atlas)mesh(signs,new THREE.MeshStandardMaterial({map:tex(atlas.texture),roughness:.5,emissive:0xffffff,emissiveMap:atlas.texture,emissiveIntensity:.12}),'toronto:signs');
   root.userData={system:'toronto-buildings',representation:'OSM footprints, levels and parts; facades, porches, awnings and colours are illustrative inferences from street-level reference'};
   const counts={};for(const plan of plans)counts[plan.type]=(counts[plan.type]??0)+1;
   return {root,plans,stats:{buildings:plans.length,types:counts,signs:named.length,
     triangles:[brick,plain,shopfront,tower,trim,signs].reduce((n,b)=>n+b.triangles,0),drawCalls:root.children.length},
-  dispose(){root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}};
+  dispose(){root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();for(const l of leases)l.release();}};
 }

@@ -2,14 +2,18 @@ import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {placeStation,stationMassing,stationModelKey} from './high-park-station.js';
 import {entranceGate,entranceTrees} from './north-entrance-art.js';
 import {EDGE_VARIANTS,buildEdgeForest,parkEdgeObstacles,parkEdgeTrees,selectEdgeTrees} from './toronto-park-edge.js';
-import {buildParkSign} from './toronto-park-sign.js';
+import {buildParkSign,parkSign} from './toronto-park-sign.js';
+import {activeGround,groundY,setActiveGround} from './toronto-ground.js';
 import {buildGateAura} from './gate-aura.js';
 import {GATE_AURA,insideAura} from './regions.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees} from './toronto-street-art.js';
-import {buildTorontoBuildings} from './toronto-buildings.js';
+import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
 import {buildTraffic,trafficPlan,parkedObstacles} from './toronto-traffic.js';
-import {buildTorontoContext,contextPlan,sceneTrees,treeObstacles} from './toronto-context.js';
+import * as THREE from 'three';
+import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto-context.js';
+import {createSectorStreaming,sectorId,sectorDistance} from './toronto-sectors.js';
+import {buildTtcStations} from './toronto-stations.js';
 import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
@@ -18,44 +22,91 @@ import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 // GLBs load once, with plain volumes shown until they are ready. It exposes the
 // subset of the streaming interface the scene manager and the frame loop call.
 export function torontoCityArt(scene,world,physicalObstacles){
-  const flat={...world,terrain:{at:()=>0}};
-  const plan=streetPlan(world);
+  // Spec 0018: the HRDEM ground (map-loader.js) for every builder; flat when it is missing.
+  const ground=world.city?.ground??null;setActiveGround(ground);
+  const grounded={...world,terrain:ground??{at:()=>0}};
+  // Spec 0018: kerbs, lamps and docks over the whole playable box (was the 0015 block only).
+  const plan=streetPlan(world,world.city?.area);
   let quality='high',streets=null,surfaces=null,furniture=null,buildings=null,station=null,gate=null,disposed=false;
   // Spec 0017: Toronto street furniture and building art, all from the same OSM snapshot.
-  const canopies=world.features.filter(f=>f.kind==='canopy').map(f=>f.points);
+  const canopies=world.features.filter(f=>f.kind==='canopy'&&f.visual!=='ttc-station').map(f=>f.points);
   const furnishing={...furniturePlan(world,plan,canopies,corridorPolyline(world)),lamps:plan.lamps,docks:plan.docks};
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
   // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
   obstacles.push(...parkedObstacles(trafficPlan(world).parked));
-  let traffic=null,context=null,edgeModels=null,treePack=null;
+  let traffic=null,edgeModels=null,treePack=null;
   // Iteration 3: City of Toronto street trees inside the scene are solid; the surroundings are a backdrop.
   // Trees already drawn by the park edge (0016), the entrance and the OSM wood keep their place.
   const taken=[...parkEdgeTrees(world.city?.parkEdge,world.features),...entranceTrees.map(t=>({x:t[1],z:t[2]})),...woodTrees(world)]
     .filter(t=>Number.isFinite(t.x)&&Number.isFinite(t.z));
-  const fullContext=contextPlan(world,'high');
-  const streetTrees=fullContext?sceneTrees(fullContext,corridorPolyline(world),obstacles,taken):{kept:[],dropped:[]};
+  const streetTrees=sceneTrees(world.city?.streetTrees??[],corridorPolyline(world),obstacles,taken);
   obstacles.push(...treeObstacles(streetTrees.kept));
-  const cityBuildings=world.features.filter(f=>f.kind==='building'&&f.visual!=='station');
+  // Spec 0018: what is global (streets, paint, furniture, traffic, collision) is built once; the
+  // rest is built by sector as the character walks (toronto-sectors.js).
+  // Spec 0018: Keele and Dundas West exteriors, with their pavilions and piers solid.
+  const ttc=buildTtcStations(world,'high');scene.add(ttc.root);obstacles.push(...ttc.obstacles);
+  const cityBuildings=world.features.filter(f=>f.kind==='building'&&f.visual!=='station'&&f.visual!=='ttc-station');
+  const centre=points=>[points.reduce((t,p)=>t+p[0],0)/points.length,points.reduce((t,p)=>t+p[1],0)/points.length];
+  const bySector=(items,at)=>{const out=new Map();for(const item of items){const id=sectorId(...at(item));if(!out.has(id))out.set(id,[]);out.get(id).push(item);}return out;};
+  const housePlans=new Set(cityBuildings.filter(f=>planBuilding(f,world)?.type==='house'));
+  const sectorBuildings=bySector(cityBuildings.filter(f=>!housePlans.has(f)),f=>centre(f.points));
+  const sectorHouses=bySector([...housePlans].map(f=>({osmId:f.osmId,building:f.tags?.building??'house',
+    levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),h=>centre(h.points));
+  const sectorTrees=bySector(streetTrees.kept,t=>[t.x,t.z]);
+  const sectors=world.city?.sectors?.length?world.city.sectors:[{id:'toronto:scene',bounds:world.bbox,status:'playable',context:null}];
+  const emptyContext={buildings:[],roads:[],walks:[],woods:[],trees:[]};
+  const loadContext=async sector=>{
+    if(!sector.context)return emptyContext;
+    const {assets}=await import('./asset-fetch.js');
+    return JSON.parse(new TextDecoder().decode(await assets.load(sector.context)));
+  };
+  // One step per frame (spec 0018): a sector never costs one long frame while she walks.
+  // A task boundary, not requestAnimationFrame: hidden tabs pause rAF and would stall the loading screen.
+  const nextFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
+  const buildSector=async sector=>{
+    const timing={};let mark=performance.now();
+    const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
+    const data=await loadContext(sector);lap('fetch');
+    if(disposed)return null;
+    const root=new THREE.Group();root.name='toronto:sector:'+sector.id;
+    const parts=[];let context=null;
+    const handle={sector,root,timing,get context(){return context;},
+      get stats(){return {buildings:buildings.length,houses:houses.length,...(context?.stats??{})};},
+      dispose(){root.removeFromParent();for(const part of parts)part.dispose();}};
+    const own=sector.id==='toronto:scene';
+    const buildings=own?cityBuildings.filter(f=>!housePlans.has(f)):sectorBuildings.get(sector.id)??[];
+    const houses=own?[...sectorHouses.values()].flat():sectorHouses.get(sector.id)??[];
+    try{
+      if(buildings.length){await nextFrame();mark=performance.now();const built=buildTorontoBuildings(world,buildings,quality);root.add(built.root);parts.push(built);lap('buildings');}
+      if(houses.length){await nextFrame();mark=performance.now();const built=houseBatch(houses,quality);root.add(built.root);parts.push(built);lap('houses');}
+      await nextFrame();mark=performance.now();
+      context=buildTorontoContext(world,quality,{data,sceneTreesKept:own?[...streetTrees.kept,...[...mappedTrees.values()].flat()]:[...sectorTrees.get(sector.id)??[],...mappedTrees.get(sector.id)??[]]});lap('context');if(context)timing.contextParts=context.timing;
+      if(context){root.add(context.root);parts.push(context);if(edgeModels)context.attachParkModels(edgeModels);if(treePack)context.attachTreePack(treePack);lap('attach');}
+    }catch(error){handle.dispose();throw error;}
+    if(disposed){handle.dispose();return null;}
+    scene.add(root);
+    return handle;
+  };
+  const streaming=createSectorStreaming(sectors,buildSector);
+  const contexts=()=>streaming.handles().map(h=>h.context).filter(Boolean);
+  const sectorSummary=()=>{const handles=streaming.handles();const sum=key=>handles.reduce((t,h)=>t+(h.stats[key]??0),0);
+    return {active:handles.length,buildings:sum('buildings'),houses:sum('houses')+sum('small'),contextBuildings:sum('others'),trees:sum('trees'),packTrees:sum('packTrees'),parkModelsDrawn:sum('parkModelsDrawn'),triangles:sum('triangles'),speciesTriangles:sum('speciesTriangles'),parkTriangles:sum('parkTriangles'),parkModelTrees:sum('parkModelTrees')};};
   const buildStreetArt=()=>{
-    streets?.dispose();surfaces?.dispose();furniture?.dispose();buildings?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();context?.dispose();
-    streets=buildStreets(world,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
+    streets?.dispose();surfaces?.dispose();furniture?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();
+    streets=buildStreets(grounded,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
     surfaces=buildStreetSurfaces(world,quality);scene.add(surfaces.root);
     furniture=buildStreetFurniture(world,furnishing,quality);scene.add(furniture.root);
-    buildings=buildTorontoBuildings(world,cityBuildings,quality);scene.add(buildings.root);
     traffic=buildTraffic(world,quality);scene.add(traffic.root);
-    context=buildTorontoContext(world,quality,{sceneTreesKept:streetTrees.kept});if(context)scene.add(context.root);
-    if(edgeModels)context?.attachParkModels(edgeModels);
-    if(treePack)context?.attachTreePack(treePack);
   };
   buildStreetArt();
-  const massing=stationMassing(world);scene.add(massing.root);
+  const massing=stationMassing(grounded);scene.add(massing.root);
   // High Park seen from the street (spec 0016): the park's trees at the park's positions, solid
   // at the trunk inside the scene, and the brick HIGH PARK sign beside the gate.
   const edgeTrees=parkEdgeTrees(world.city?.parkEdge,world.features);
   obstacles.push(...parkEdgeObstacles(edgeTrees,world.bbox));
-  const sign=buildParkSign();scene.add(sign.root);obstacles.push(...sign.obstacles);
+  const sign=buildParkSign();sign.root.position.y+=groundY(parkSign.x,parkSign.z);scene.add(sign.root);obstacles.push(...sign.obstacles);
   // The bluish aura in the gate's arch: touching it offers the way into High Park (regions.js).
-  const aura=buildGateAura(GATE_AURA);scene.add(aura.root);
+  const aura=buildGateAura(GATE_AURA);aura.root.position.y+=groundY(...GATE_AURA.center);scene.add(aura.root);
   let lastTick=performance.now();
   let forest=null;
   // Other mapped trees (natural=tree) keep a plain trunk and crown; the entrance trees are drawn with the park models.
@@ -63,9 +114,9 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const mapped=[...(world.city?.points??[]).filter(point=>point.type==='tree'&&!entranceIds.has(point.osmId)),...woodTrees(world)];
   // Spec 0017: the same species models as the street trees (OSM species/genus/leaf_type), drawn
   // with the Handpainted Tree Pack once it loads (iteration 5).
-  const trees=buildSpeciesTrees(mapped.map(m=>({id:m.osmId,x:m.x,z:m.z,species:m.tags?.species??m.tags?.genus??'',leaf:m.tags?.leaf_type,dbh:null})),{quality});
+  // Spec 0018: drawn by sector with the street trees (they were one global, fully detailed batch).
+  const mappedTrees=bySector(mapped.map(m=>({id:m.osmId,x:m.x,z:m.z,species:m.tags?.species??m.tags?.genus??'',leaf:m.tags?.leaf_type,dbh:null,inScene:true,source:m.wood?'wood':'osm'})),t=>[t.x,t.z]);
   for(const tree of mapped)obstacles.push({id:'toronto-tree:'+tree.osmId,sector:'toronto-trees',kind:'tree',x:tree.x,z:tree.z,radius:.24,height:6});
-  if(mapped.length)scene.add(trees.root);
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
   const buildForest=()=>{
@@ -78,55 +129,61 @@ export function torontoCityArt(scene,world,physicalObstacles){
     if(disposed)return;
     const stationLease=acquireEnvironmentAsset(stationModelKey),gateLease=acquireEntranceGate(),packLease=acquireEnvironmentAsset(TREE_PACK_KEY);
     leases.push(packLease);
-    packLease.ready.then(pack=>{if(disposed)return;treePack=pack;trees.attach(pack);context?.attachTreePack(pack);})
+    packLease.ready.then(pack=>{if(disposed)return;treePack=pack;for(const context of contexts())context.attachTreePack(pack);})
       .catch(error=>console.warn('Toronto: pacote de árvores indisponível.',error));
     // Street maples and oaks (spec 0017, iteration 4) use the same park models.
-    const used=[...new Set([...edgeTrees.map(tree=>tree.variant),...(context?.glbVariants??[])])];
+    // Spec 0018: sectors load later, so all four park variants are requested up front.
+    const used=[...new Set([...edgeTrees.map(tree=>tree.variant),...(quality==='low'?[]:[0,1,2,3])])];
     const treeLeases=used.map(variant=>[variant,acquireEnvironmentAsset(EDGE_VARIANTS[variant]+'-balanced.glb')]);
     leases.push(stationLease,gateLease,...treeLeases.map(([,lease])=>lease));
     const [stationModel,gateModel,...treeModels]=await Promise.all([stationLease.ready,gateLease.ready,...treeLeases.map(([,lease])=>lease.ready)]);
     if(disposed)return;
     edgeModels=new Map(used.map((variant,index)=>[variant,treeModels[index]]));
     buildForest();
-    context?.attachParkModels(edgeModels);
-    station=placeStation(world,stationModel);scene.add(station.root);massing.root.visible=false;
+    for(const context of contexts())context.attachParkModels(edgeModels);
+    station=placeStation(grounded,stationModel);scene.add(station.root);massing.root.visible=false;
     for(const obstacle of station.obstacles)physicalObstacles.add(obstacle);
-    gate=entranceGate(flat,gateModel);gate.name='toronto:high-park-gate';scene.add(gate);
+    gate=entranceGate(grounded,gateModel);gate.name='toronto:high-park-gate';scene.add(gate);
   })();
   ready.catch(error=>console.warn('Toronto: modelos da estação ou do portão indisponíveis.',error));
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
-    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,context:context?{...context.stats,streetTreesDropped:streetTrees.dropped.length}:null,furniture:furniture?.stats??null,buildings:buildings?.stats??null});
+    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,furniture:furniture?.stats??null,
+    sectors:sectorSummary(),streetTreesDropped:streetTrees.dropped.length});
   return {
-    update(position){
+    update(position,velocity){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
       if(position)aura.setTouching(insideAura(position));aura.tick(dt);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
+      if(position)streaming.update(position,velocity);
     },
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
-      report?.({done:0,total:1});
-      await ready.catch(()=>{});
-      report?.({done:1,total:1,sector:'toronto:station'});
+      // Spec 0018: every sector within the load radius of the spawn is built before the screen opens.
+      const wanted=sectors.filter(s=>sectorDistance(spawn,s.bounds)<=260),total=wanted.length+1;
+      let done=0;report?.({done,total});
+      await Promise.all([ready.catch(()=>{}),...wanted.map(s=>streaming.load(s,'prime').then(()=>report?.({done:++done,total,sector:s.id})))]);
+      report?.({done:total,total,sector:'toronto:station'});
     },
     async primeArrival(){await ready.catch(()=>{});return {ready:Boolean(station&&gate&&forest),...state()};},
     landmarkState:()=>null,
     landmarkBounds:()=>null,
-    setQuality(profile){if(profile===quality)return;quality=profile;buildStreetArt();buildForest();},
+    setQuality(profile){if(profile===quality)return;quality=profile;buildStreetArt();buildForest();streaming.rebuild();},
     city:state,
     stats:()=>({sectors:[
+      ...streaming.stats().sectors,
       {id:'toronto:streets',state:streets?'active':'idle'},
       {id:'toronto:high-park-station',state:station?'active':'loading'},
       {id:'toronto:high-park-gate',state:gate?'active':'loading'},
       {id:'toronto:high-park-edge',state:forest?'active':'loading'},
-    ],visiblePopInCount:0,lateActivationCount:0,city:state()}),
+    ],streaming:(({sectors,...rest})=>rest)(streaming.stats()),visiblePopInCount:0,lateActivationCount:0,city:state()}),
     dispose(){
-      disposed=true;
+      disposed=true;if(activeGround()===ground)setActiveGround(null);
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      trees.dispose();surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();context?.dispose();furniture?.dispose();buildings?.dispose();
+      gate?.removeFromParent();ttc.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
+      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
   };

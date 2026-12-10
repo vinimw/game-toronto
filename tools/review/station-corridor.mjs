@@ -20,7 +20,7 @@ export const corridorProfiles={
 
 const percentile=(values,p)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.ceil(sorted.length*p)-1]??null;};
 
-async function touchControls(page,context,mobile){
+export async function touchControls(page,context,mobile){
   if(!mobile)return {};
   const touch=await context.newCDPSession(page);
   const dispatch=(type,touchPoints=[])=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
@@ -28,7 +28,7 @@ async function touchControls(page,context,mobile){
   return {dispatch,stick:(dx,dy)=>({id:1,x:box.x+box.width/2+dx,y:box.y+box.height/2+dy})};
 }
 
-async function walk(page,waypoints,label,{dispatch,stick}={}){
+export async function walk(page,waypoints,label,{dispatch,stick}={},{timeoutMs=240000}={}){
   // Face the first waypoint through the review staging hook (same position, no teleport).
   await page.evaluate(([tx,tz])=>{
     const [x,,z]=JSON.parse(document.querySelector('#game canvas').dataset.reviewPose).position.local;
@@ -36,7 +36,7 @@ async function walk(page,waypoints,label,{dispatch,stick}={}){
   },waypoints[0]);
   if(dispatch)await dispatch('touchStart',[stick(0,-40)]);else await page.keyboard.down('w');
   try{
-    return await page.evaluate(({waypoints,label})=>new Promise(resolve=>{
+    return await page.evaluate(({waypoints,label,timeoutMs})=>new Promise(resolve=>{
       const canvas=document.querySelector('#game canvas');
       const overlay=document.querySelector('#corridor-overlay');
       const start=performance.now(),intervals=[],samples=[],stalls=[];
@@ -71,11 +71,11 @@ async function walk(page,waypoints,label,{dispatch,stick}={}){
           overlay.textContent=label+' · '+meters.toFixed(0)+' m · '+(c.arrived?'chegou à estação':'a caminho')+' · '+s.sectors.filter(t=>t.state==='active').length+' setores';
           lastSample=now;
         }
-        if(now-start>240000||now-lastProgress>6000){done('blocked',now,p);return;}
+        if(now-start>timeoutMs||now-lastProgress>6000){done(now-start>timeoutMs?'timeout':'blocked',now,p);return;}
         requestAnimationFrame(step);
       }
       requestAnimationFrame(step);
-    }),{waypoints,label});
+    }),{waypoints,label,timeoutMs});
   }finally{
     if(dispatch)await dispatch('touchEnd');else await page.keyboard.up('w');
   }

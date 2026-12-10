@@ -5,6 +5,7 @@ import {prepareTorontoCity,corridorPolyline,distanceToRoute} from '../src/toront
 import {streetPlan} from '../src/city-streets.js';
 import {markingPlan,roadSection,furniturePlan,furnitureObstacles,isCarRoad,torontoDrawsPath} from '../src/toronto-street-art.js';
 import {planBuilding,torontoBuildingHeight,STOREY} from '../src/toronto-buildings.js';
+import {sectorDistance} from '../src/toronto-sectors.js';
 
 // Spec 0017: realistic streets and buildings of the Toronto scene, still placed from OSM only.
 const load=async()=>prepareTorontoCity(JSON.parse(await readFile(new URL('../public/data/toronto-city.osm.json',import.meta.url))));
@@ -98,9 +99,9 @@ test('cars drive the tagged lanes, never overlap, stop for the avatar and park o
   }
   const line=corridorPolyline(world);
   for(const o of parkedObstacles(plan.parked))assert.ok(distanceToRoute([o.x,o.z],line)-Math.hypot(o.halfX,o.halfZ)>.45,o.id);
-  // Two simulated minutes: traffic flows and no two cars overlap.
+  // Five simulated minutes (Bloor runs 1.4 km since spec 0018): traffic flows and no two cars overlap.
   const traffic=createTraffic(plan);let passed=0;const seen=new Set();
-  for(let i=0;i<1200;i++){
+  for(let i=0;i<3000;i++){
     traffic.step(.1);
     for(const c of traffic.cars)seen.add(c.id);
     for(const a of traffic.cars)for(const b of traffic.cars)if(a.id<b.id){
@@ -137,8 +138,11 @@ test('wood trees stay inside OSM woods and off the walk; tactile pads sit at map
 test('surroundings come from the archived OSM extract and City street trees, outside the walk',async()=>{
   const {contextPlan,sceneTrees,orientedRectangle}=await import('../src/toronto-context.js');
   const world=await load();
-  const context=world.city.context;
-  assert.ok(context,'context layer imported');
+  // Spec 0018: the surroundings come split by sector; read them all back.
+  const files=await Promise.all(world.city.sectors.filter(s=>s.context).map(s=>readFile(new URL('../public/'+s.context,import.meta.url)).then(JSON.parse)));
+  const context={...world.city.context,...Object.fromEntries(['buildings','roads','walks','woods','trees'].map(k=>[k,files.flatMap(f=>f[k])]))};
+  assert.ok(files.length>20,'context layer imported');
+  for(const f of files)for(const b of f.buildings){const [x,z]=b.points[0];assert.ok(sectorDistance([x,z],f.bounds)<120,'building near its sector '+b.osmId);}
   assert.ok(context.sources.some(s=>/OpenStreetMap/.test(s.name))&&context.sources.some(s=>/Toronto/.test(s.name)&&/Open Government Licence/.test(s.license)));
   // Nothing of the backdrop overlaps the playable box: buildings outside, roads clipped at its edge.
   const [w,n,e,s]=world.bbox,inside=([x,z])=>x>w+.01&&x<e-.01&&z>n+.01&&z<s-.01;
@@ -149,12 +153,13 @@ test('surroundings come from the archived OSM extract and City street trees, out
   assert.ok(context.buildings.filter(b=>['house','detached','semidetached_house'].includes(b.building)).length>500);
   // City trees carry no address, and none inside the scene stands on the walk to the station.
   for(const t of context.trees)assert.ok(!('address' in t)&&Number.isFinite(t.x));
-  const plan=contextPlan(world,'high'),line=corridorPolyline(world);
-  const {kept}=sceneTrees(plan,line,[]);
+  const plan=contextPlan(world,'high',context),line=corridorPolyline(world);
+  for(const t of world.city.streetTrees)assert.ok(!('address' in t)&&t.inScene);
+  const {kept}=sceneTrees(world.city.streetTrees,line,[]);
   assert.ok(kept.length>100);
   for(const t of kept)assert.ok(distanceToRoute([t.x,t.z],line)>=1.3);
   // Low keeps a smaller ring.
-  assert.ok(contextPlan(world,'low').houses.length<plan.houses.length);
+  assert.ok(contextPlan(world,'low',context).houses.length<plan.houses.length);
   const rect=orientedRectangle([[0,0],[10,0],[10,6],[0,6]]);
   assert.ok(Math.abs(rect.length-10)<1e-6&&Math.abs(rect.width-6)<1e-6);
 });

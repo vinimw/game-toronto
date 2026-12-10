@@ -1,3 +1,5 @@
+import {inventorySidewalks} from './toronto-sidewalks.js';
+import {TTC_STATIONS,ttcStationPlans} from './toronto-stations.js';
 import {nearSegment} from './geo.js';
 
 // Real Toronto scene (docs/specs/0015, revision "cena Toronto"): Bloor St W at the
@@ -25,6 +27,7 @@ export const corridorRoute=[
 ];
 // Street finish (kerbs, crosswalks, signals, lamps) covers the gate, the Bloor
 // crossing and the station block.
+// Spec 0018: the street finish covers the whole playable box (was [-200,-312,62,-95]).
 export const cityArea=[-200,-312,62,-95];
 export const arrivalRadius=3.2;
 // The OSM sidewalk 1507795250 runs 0.3 m from the centre of the gate's second
@@ -69,6 +72,7 @@ function pointAlong(points,from,distance){
 
 // The scene's world: real OSM geometry on flat ground (the HRDEM varies less than
 // 0.7 m along the walk), the station split into head-house, canopy and east body.
+const TTC_BY_BUILDING=new Map(TTC_STATIONS.map(station=>[station.building,station]));
 export function prepareTorontoCity(data){
   if(!validTorontoData(data))throw new Error('Recorte de Toronto inválido.');
   const features=[];
@@ -77,21 +81,33 @@ export function prepareTorontoCity(data){
       features.push(headHouseFeature(feature),{...feature,kind:'canopy',visual:'station',stationPart:'canopy'});
     }else if(feature.kind==='building'&&feature.osmId===stationWays.east){
       features.push({...feature,visual:'station',stationPart:'east-body'});
+    }else if(feature.kind==='building'&&TTC_BY_BUILDING.has(feature.osmId)){
+      // Spec 0018: Keele is a deck over Keele St (not solid at street level); Dundas West a building.
+      const station=TTC_BY_BUILDING.get(feature.osmId);
+      features.push(station.kind==='deck'?{...feature,kind:'canopy',visual:'ttc-station',stationId:station.id,stationPart:'deck',minHeight:5.6,height:10.2}
+        :{...feature,visual:'ttc-station',stationId:station.id,stationPart:'body'});
     }else features.push(feature);
   }
   const [x,z]=entrancePosition(data);
   const platform=features.find(f=>f.osmId===stationWays.platform&&f.kind==='path');
   // Destination: on the mapped platform, 2.2 m east of the door, facing west.
   const destination=platform?pointAlong(platform.points,[x,z],2.2):[x+2.1,z-.6];
-  return {
+  const world={
     version:2,mode:'osm',dataset:'toronto-city',origin:data.origin,bbox:data.bbox,bboxWgs84:data.bboxWgs84,
     source:data.source,license:data.license,sourceUrl:data.sourceUrl,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,
     vegetation:false,memory:null,features,barriers:data.barriers??[],environment:'toronto-city',
     label:'Toronto · Bloor St W e estação High Park · OpenStreetMap',
-    city:{dataset:data.dataset,bbox:data.bbox,area:cityArea,points:data.points,buildingParts:data.buildingParts??[],context:data.context??null,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,
+    city:{dataset:data.dataset,bbox:data.bbox,area:data.sectors?data.bbox:cityArea,sectors:data.sectors??[],sectorSize:data.sectorSize??200,overview:data.overview??null,streetTrees:data.streetTrees??[],points:data.points,buildingParts:data.buildingParts??[],context:data.context??null,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,
       station:{name:'High Park Station',line:'TTC Linha 2 Bloor–Danforth',entrance:{...stationEntrance,position:[x,z]},
         destination,arrivalRadius,heading:Math.atan2(x-destination[0],z-destination[1])}},
   };
+  // Spec 0018: Keele and Dundas West, arrival points outside their real doors.
+  world.city.ttcStations=ttcStationPlans(world).map(({id,name,address,entrance,destination,heading})=>({id,name,address,entrance,destination,heading,arrivalRadius:4}));
+  // Spec 0018: sidewalks a street should have (OSM tags, then the City inventory) where none is mapped.
+  const sidewalks=inventorySidewalks(world);
+  world.features.push(...sidewalks.features);
+  world.city.sidewalks={...sidewalks.stats,inventory:data.sidewalkInventory??null};
+  return world;
 }
 
 // Ordered polyline of the walk, for tests, the map and review tools.

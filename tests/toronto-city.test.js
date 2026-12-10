@@ -29,8 +29,10 @@ function walkTest(world){
 
 test('Toronto data shares the park origin and comes from the archived OSM response',async()=>{
   const {data,park}=await load();
-  const archive=await read('tools/data/toronto-city.osm-source.json.gz');
-  assert.equal(data.sourceSha256,hash(gunzipSync(archive)));
+  // Spec 0018: the scene merges three archived OSM responses; each is listed with its hash.
+  const archives=['toronto-city','toronto-context','toronto-east'];
+  assert.equal(data.sources.length,archives.length);
+  for(const [i,name] of archives.entries())assert.equal(data.sources[i].sha256,hash(gunzipSync(await read(`tools/data/${name}.osm-source.json.gz`))));
   assert.deepEqual(data.origin,park.origin);
   assert.ok(validTorontoData(data));
   assert.equal(validTorontoData({...data,dataset:'downtown'}),false);

@@ -4,6 +4,9 @@ import * as THREE from 'three';
 // normals, vertex colours and optional UVs (docs/specs/0017): the Toronto street
 // and building art draws in a handful of calls instead of one per object.
 export class Batch {
+  // Spec 0018: height added to every piece while a builder places one thing on the ground
+  // (see withLift); 0 outside, so flat surfaces are draped afterwards instead.
+  static lift=0;
   constructor(){this.position=[];this.normal=[];this.color=[];this.uv=[];}
   get empty(){return this.position.length===0;}
   get triangles(){return this.position.length/9;}
@@ -14,7 +17,7 @@ export class Batch {
     const c=color instanceof THREE.Color?color:new THREE.Color(color);
     const normalMatrix=new THREE.Matrix3().getNormalMatrix(matrix),v=new THREE.Vector3();
     for(let i=0;i<p.count;i++){
-      v.fromBufferAttribute(p,i).applyMatrix4(matrix);this.position.push(v.x,v.y,v.z);
+      v.fromBufferAttribute(p,i).applyMatrix4(matrix);this.position.push(v.x,v.y+Batch.lift,v.z);
       v.fromBufferAttribute(n,i).applyMatrix3(normalMatrix).normalize();this.normal.push(v.x,v.y,v.z);
       this.color.push(c.r,c.g,c.b);
       if(uv)this.uv.push(uv.getX(i),uv.getY(i));else this.uv.push(0,0);
@@ -30,7 +33,7 @@ export class Batch {
     let points=[a,b,c],uv=uvs??[[0,0],[0,0],[0,0]];
     if(hint&&n[0]*hint[0]+n[1]*hint[1]+n[2]*hint[2]<0){n=n.map(x=>-x);points=[a,c,b];uv=[uv[0],uv[2],uv[1]];}
     const k=color instanceof THREE.Color?color:new THREE.Color(color);
-    points.forEach((p,i)=>{this.position.push(...p);this.normal.push(...n);this.color.push(k.r,k.g,k.b);this.uv.push(...uv[i]);});
+    points.forEach((p,i)=>{this.position.push(p[0],p[1]+Batch.lift,p[2]);this.normal.push(...n);this.color.push(k.r,k.g,k.b);this.uv.push(...uv[i]);});
   }
   // Quad a,b,c,d (in order around the face).
   quad(a,b,c,d,color,hint=null,uvs=null){
@@ -46,6 +49,12 @@ export class Batch {
     g.computeBoundingSphere();g.computeBoundingBox();
     return g;
   }
+}
+
+// Runs `build` with every Batch piece raised by `lift` metres.
+export function withLift(lift,build){
+  const previous=Batch.lift;Batch.lift=Number.isFinite(lift)?lift:0;
+  try{return build();}finally{Batch.lift=previous;}
 }
 
 const matrix=new THREE.Matrix4(),quaternion=new THREE.Quaternion(),euler=new THREE.Euler();
@@ -103,4 +112,13 @@ export function tintedMaterial(map,options={}){
   };
   material.customProgramCacheKey=()=>'toronto-tinted';
   return material;
+}
+
+// Reference-counted canvas textures shared between batches (spec 0018).
+const sharedTextures=new Map();
+export function acquireTexture(name,size,make){
+  const key=name+':'+size;let entry=sharedTextures.get(key);
+  if(!entry){entry={texture:make(size),count:0};sharedTextures.set(key,entry);}
+  entry.count++;let released=false;
+  return {texture:entry.texture,release(){if(released)return;released=true;if(--entry.count===0){entry.texture.dispose();sharedTextures.delete(key);}}};
 }

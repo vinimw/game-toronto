@@ -1,3 +1,5 @@
+import {createWalkTest} from './movement.js';
+import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
 import * as THREE from 'three';
@@ -167,7 +169,7 @@ async function startGame(){
     if(import.meta.env.DEV&&flags.has('city')&&!flags.has('at')){
       const [x,z,yaw=0]=flags.get('city').split(',').map(Number);
       if([x,z,yaw].every(Number.isFinite)){
-        avatar.root.position.set(x,0,z);
+        avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
         avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
         Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       }
@@ -300,7 +302,8 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     source.dataset.origin=world.mode==='osm'?'osm':'demo';
     source.textContent=world.mode==='osm'?'OSM REAL':'DEMO';
     $('osm-attribution').classList.toggle('hidden',world.mode!=='osm');
-    if(stats.terrain){source.textContent='OSM · PRÉVIA';note+=' · Altimetria HRDEM (Recursos Naturais do Canadá)';}
+    if(stats.terrain){if(!world.city)source.textContent='OSM · PRÉVIA';note+=' · Altimetria HRDEM (Recursos Naturais do Canadá)';}
+    if(world.city?.sidewalks?.inventory)note+=' · calçadas: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
     $('place-name').textContent=regionManifest[active.id].name;
     $('brand-region').textContent=active.id==='toronto'?(world.city?'TORONTO · BLOOR ST W':'TORONTO · DEMONSTRAÇÃO'):'TORONTO · HIGH PARK';
@@ -309,7 +312,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
-    showStationObjective(world.city&&active.id==='toronto'?world.city.station:null);
+    showStationObjective(world.city&&active.id==='toronto'?world.city:null);
     if(mapOpen)drawMiniMap();
   },
 });
@@ -327,39 +330,43 @@ function completeMission(){
   $('mission-desc').textContent='Uma lembrança especial já faz parte do seu álbum. Você pode revisitá-la quando quiser.';
   $('mission-state').textContent='✓ CONCLUÍDA'; $('mission-state').classList.add('completed');
 }
-// Walk to High Park Station (docs/specs/0015). Separate from the memory mission:
-// the arrival is stored in `progress.arrivals`, never in the album.
+// Walk to High Park Station (docs/specs/0015), then Keele and Dundas West (spec 0018). Separate
+// from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
 const STATION_ID='high-park-station';
-let stationObjective=null,boundaryToastAt=-Infinity;
-function showStationObjective(station){
-  stationObjective=station;
-  $('objective').classList.toggle('hidden',!station);
+let stationObjective=null,arrivalList=[],boundaryToastAt=-Infinity;
+const hasArrived=id=>gameState.hasArrived(id);
+function showStationObjective(city){
+  arrivalList=torontoArrivals(city);
+  stationObjective=arrivalList.length?city:null;
+  $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
-  if(station)setObjectiveDone(gameState.hasArrived(STATION_ID));
+  if(stationObjective)renderObjective();
 }
-function setObjectiveDone(done){
+function renderObjective(){
+  const next=nextArrival(arrivalList,hasArrived),done=!next;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
-  $('objective-text').textContent=done?'Você chegou à estação High Park':'Caminhe até a estação High Park';
+  const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
+  $('objective-text').textContent=done?'Você chegou às estações da Bloor':`Caminhe até a estação ${next.name}`;
   if(done)$('objective-distance').textContent='· volte ao parque quando quiser';
+  $('objective').title=last?`Última chegada: ${last.full}`:'';
 }
 const stationLabelPoint=new THREE.Vector3();
 function updateStationObjective(position){
-  const station=stationObjective;
-  if(!station)return;
-  const [dx,dz]=[station.destination[0]-position[0],station.destination[1]-position[1]],distance=Math.hypot(dx,dz);
-  const done=gameState.hasArrived(STATION_ID);
-  if(!done)$('objective-distance').textContent='· '+Math.max(0,Math.round(distance))+' m';
-  if(!done&&distance<=station.arrivalRadius&&!manager.loading){
-    gameState.markArrival(STATION_ID);setObjectiveDone(true);
-    showToast('Você chegou à High Park Station (TTC Linha 2). A porta é o limite deste passeio: o portão do High Park fica do outro lado da Bloor.',6500);
+  if(!stationObjective)return;
+  for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
+    gameState.markArrival(arrival.id);renderObjective();showToast(arrival.reached,6500);
   }
-  // Floating name over the entrance while it is near and in front of the camera.
-  const [ex,ez]=station.entrance.position;
-  const near=Math.hypot(ex-position[0],ez-position[1])<60;
-  stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
-  const visible=near&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;
+  const next=nextArrival(arrivalList,hasArrived);
+  if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
+  // Floating name over the nearest entrance while it is near and in front of the camera.
+  let nearest=null,best=60;
+  for(const arrival of arrivalList){const [ex,ez]=arrival.entrance,d=Math.hypot(ex-position[0],ez-position[1]);if(d<best){best=d;nearest=arrival;}}
   const label=$('station-label');
+  if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;}
+  const [ex,ez]=nearest?.entrance??[0,0];
+  stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
+  const visible=Boolean(nearest)&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;
   label.classList.toggle('hidden',!visible);
   if(visible)label.style.left=((stationLabelPoint.x+1)/2*innerWidth)+'px',label.style.top=((1-stationLabelPoint.y)/2*innerHeight)+'px';
   // Limit of the playable city: same world edge rule as the park, explained once in a while.
@@ -498,8 +505,9 @@ window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 function drawMiniMap(){
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
+  const next=nextArrival(arrivalList,hasArrived);
   drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
-    known.map(point=>point.position));
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y);
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;
@@ -579,11 +587,40 @@ if(reviewCapture){
 if(import.meta.env.DEV||reviewCapture)window.inspectLoading=()=>({...progress.snapshot(),error:progress.error?.message??null,
   timings:progress.timings(),fetch:{...assets.stats},avatar:avatar.diagnostics().state??'approved',avatarError:avatar.loadError?.message??null,warmUp:warmUpStats,programs:renderer.info.programs?.length??0,programNames:(renderer.info.programs??[]).map(program=>program.name+':'+program.cacheKey.length)});
 if(reviewCapture)window.prepareReviewPresentation=()=>stats.streaming?.primeArrival([avatar.root.position.x,avatar.root.position.z]);
+// Spec 0018 review: a walk between two arrival points along the OSM pedestrian graph, shifted
+// around the scene's real solid things (same canWalk as the PlayerController).
+// Review: the heaviest visible meshes (instanced counts multiplied), to find where triangles go.
+if(reviewCapture)window.inspectSceneCost=(limit=25)=>{
+  const rows=[],scene=manager.active.scene;
+  scene.traverseVisible(o=>{if(!o.isMesh||!o.geometry)return;const g=o.geometry,t=(g.index?g.index.count:g.attributes.position?.count??0)/3*(o.isInstancedMesh?o.count:1);
+    let path=o.name||o.type;for(let p=o.parent;p&&p!==scene;p=p.parent)if(p.name){path=p.name+'/'+path;break;}
+    rows.push({path,triangles:Math.round(t),shadow:o.castShadow});});
+  const byPath=new Map();for(const r of rows){const e=byPath.get(r.path)??{path:r.path,triangles:0,meshes:0,shadow:0};e.triangles+=r.triangles;e.meshes++;if(r.shadow)e.shadow+=r.triangles;byPath.set(r.path,e);}
+  return {total:rows.reduce((t,r)=>t+r.triangles,0),shadowCasters:rows.filter(r=>r.shadow).reduce((t,r)=>t+r.triangles,0),top:[...byPath.values()].sort((a,b)=>b.triangles-a.triangles).slice(0,limit)};
+};
+if(reviewCapture)window.planBloorWalk=async(from,to)=>{
+  const {walkGraph,clearRoute}=await import('./toronto-walk-graph.js');
+  const walk=(x,z)=>stats.canWalk(x,z),solid=createWalkTest(world.features,world.bbox);
+  const clear=test=>(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(l/.25));for(let i=0;i<=n;i++)if(!test(p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n))return false;return true;};
+  const point=id=>id==='start'?[avatar.root.position.x,avatar.root.position.z]:arrivalList.find(a=>a.id===id)?.destination;
+  const route=walkGraph(world,{avoid:(a,b)=>!clear(solid)(a,b)}).route(point(from),point(to),{canJoin:clear(walk)});
+  // Prefer 1 m of room around solid things where the walk allows it (the steering loop is loose).
+  const line=route&&clearRoute(route.points,walk,{roomy:(x,z)=>stats.canWalk(x,z,1)});
+  // Waypoints for the steering loop: the line simplified to 10 cm, so every detour bend stays.
+  const simplify=(pts,from,to,out)=>{
+    const [a,b]=[pts[from],pts[to]],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let worst=0,at=-1;
+    for(let i=from+1;i<to;i++){const d=Math.abs((b[0]-a[0])*(a[1]-pts[i][1])-(a[0]-pts[i][0])*(b[1]-a[1]))/l;if(d>worst){worst=d;at=i;}}
+    if(worst>.1){simplify(pts,from,at,out);simplify(pts,at,to,out);}else out.push(b);
+  };
+  const waypoints=[];
+  if(line?.length>1){simplify(line,0,line.length-1,waypoints);}
+  return {from,to,length:route?.length??null,ways:route?.ways??[],waypoints};
+};
 if(reviewCapture)window.inspectStationCorridor=()=>{
   const line=world?.city?corridorPolyline(world):null,position=[avatar.root.position.x,avatar.root.position.z];
   return {available:Boolean(world?.city),city:world?.city?{bbox:world.city.bbox,area:world.city.area,station:world.city.station,dataset:world.city.dataset,
     sourceSha256:world.city.sourceSha256}:null,route:line,distanceToRoute:line?distanceToRoute(position,line):null,
-    arrived:gameState.hasArrived(STATION_ID),progress:gameState.state.progress,memories:{discovered:gameState.state.discoveredMemories,unlocked:gameState.state.unlockedMemories},
+    arrived:gameState.hasArrived(STATION_ID),arrivals:Object.fromEntries(arrivalList.map(a=>[a.id,gameState.hasArrived(a.id)])),progress:gameState.state.progress,memories:{discovered:gameState.state.discoveredMemories,unlocked:gameState.state.unlockedMemories},
     position,terrain:stats?.terrain?.at(...position),streaming:stats?.streaming?.city?.()??null,canWalk:stats?.canWalk.inspect(...position)};
 };
 if(reviewCapture)window.inspectWorldStreaming=()=>({

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 // public/ verbatim, so reject unexpected files instead of silently publishing.
 const approved=new Set([
   'data/high-park.osm.json','data/high-park-expanded.osm.json','data/high-park-terrain.json',
-  'data/toronto-city.osm.json','data/toronto-park-edge.json','assets/north-entrance/high-park-station.glb',
+  'data/toronto-city.osm.json','data/toronto-park-edge.json','data/toronto-terrain.json','assets/north-entrance/high-park-station.glb',
   ...['asphalt_track','concrete_pavement','stone_wall','grass_medium_01']
     .flatMap(name=>['Diffuse','nor_gl','arm'].map(kind=>'assets/north-entrance/'+name+'-'+kind+'.jpg')),
   'assets/north-entrance/north-gate.glb','assets/north-entrance/devongreen.glb','assets/north-entrance/toronto-tree-pack.glb',
@@ -14,6 +14,11 @@ const approved=new Set([
     .flatMap(name=>['high','balanced'].map(lod=>'assets/north-entrance/'+name+'-'+lod+'.glb')),
   'assets/characters/character_deformacao.glb',
 ]);
+// Spec 0018: the Toronto surroundings, one file per sector, approved through the scene's own manifest.
+const toronto=JSON.parse(await readFile('public/data/toronto-city.osm.json','utf8'));
+for(const sector of toronto.sectors??[])if(sector.context){
+  assert.match(sector.context,/^data\/toronto-context\/toronto_-?\d+_-?\d+\.json$/);approved.add(sector.context);
+}
 async function files(directory){
   const entries=await readdir(directory,{withFileTypes:true});
   return (await Promise.all(entries.map(async entry=>{

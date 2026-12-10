@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import {cornerPlan} from './street-corners.js';
+import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {nearSegment,seeded} from './geo.js';
 import {realPathAppearance} from './visual-settings.js';
-import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
+import {Batch,place,canvas,canvasTexture,acquireTexture} from './toronto-batch.js';
+import {drapeOnGround,groundY} from './toronto-ground.js';
 
 // Street surfaces, paint and furniture of the real Toronto scene (docs/specs/0017).
 // Placement is data-driven: asphalt on the mapped road centrelines at the widths
@@ -145,10 +148,14 @@ export function markingPlan(world){
   const painted=road=>{const section=roadSection(road);return MAJOR.has(road.tags.highway)||section.left||section.right||section.shared;};
   for(const chain of roadChains(world,painted)){
     const {points,cum,length}=chain;
+    // Spec 0018: sector clipping leaves stubs (half a metre of Dundas at a sector edge).
+    if(points.length<2||length<1)continue;
     const half=chain.pieces[0].section.half;
     const others=roads.filter(o=>!chain.ways.includes(o)&&(o.tags.name??'')!==(chain.name));
     const ownCrossings=crossings.filter(c=>c.points.some(p=>project(points,cum,p).distance<half+1));
-    const inJunction=p=>others.some(o=>o.points.some((q,i)=>i&&nearSegment([p.x,p.z],o.points[i-1],q)<roadHalf(o)+.4));
+    // Spec 0018: indexed, with each road's half width computed once (1.5 km of Bloor St W).
+    const otherHalf=others.map(o=>roadHalf(o)+.4),otherIndex=createGridIndex(others,(o,)=>pointsBounds(o.points,roadHalf(o)+.4));
+    const inJunction=p=>otherIndex.near([p.x,p.z]).some(k=>{const o=others[k];return o.points.some((q,i)=>i&&nearSegment([p.x,p.z],o.points[i-1],q)<otherHalf[k]);});
     const onCrosswalk=p=>ownCrossings.some(c=>c.points.some((q,i)=>i&&nearSegment([p.x,p.z],c.points[i-1],q)<1.9));
     const clear=p=>inBox(p)&&!inJunction(p)&&!onCrosswalk(p);
     const sections=[];for(let d=0;d<=length;d+=.5)sections.push([d,sectionAt(chain,d)]);
@@ -166,6 +173,9 @@ export function markingPlan(world){
           // while each run still names the OSM way it paints.
           if(run.length&&run.osmId!==section.osmId){const joint=run.at(-1),keep=run.length>1;flush();run=[joint];run.joined=keep;}
           if(run.length<=1)run.osmId=section.osmId;
+          // Spec 0018: where the next way's section changes abruptly (Bloor at Dundas), the joint
+          // would leave a step; start the new run clean instead.
+          if(run.length===1&&run.joined&&Math.hypot(run[0][0]-p.x,run[0][1]-p.z)>=.8){run.length=0;run.joined=false;}
           run.push([p.x,p.z]);
         }else flush();
       }
@@ -340,10 +350,26 @@ export function buildStreetSurfaces(world,quality='high'){
   const asphalt=new Batch(),walks=new Batch(),paint=new Batch(),symbols=new Batch();
   const white=new THREE.Color(0xeeede6),yellow=new THREE.Color(0xe2b23a),green=new THREE.Color(0x4f8d5f),grey=new THREE.Color(0xffffff);
   const worldUV=v=>[v[0]/14,v[2]/14];
-  for(const road of world.features.filter(isCarRoad)){
+  // Spec 0018: round caps only at real dead ends. At junctions the corner fills close the
+  // asphalt, and at a clip edge (box or sector) the street goes on in the next piece; a cap
+  // there made a blob as wide as the road where it bends.
+  const cars=world.features.filter(isCarRoad),clips=[world.bbox,...(world.clips??[])].filter(Boolean);
+  const vertexKey=([x,z])=>`${Math.round(x*20)},${Math.round(z*20)}`,uses=new Map();
+  for(const road of cars)road.points.forEach(p=>{const k=vertexKey(p);uses.set(k,(uses.get(k)??0)+1);});
+  const onClip=([x,z])=>clips.some(([w,n,e,s])=>Math.min(Math.abs(x-w),Math.abs(x-e),Math.abs(z-n),Math.abs(z-s))<.05);
+  const deadEnd=p=>uses.get(vertexKey(p))===1&&!onClip(p);
+  for(const road of cars){
     const half=roadHalf(road);
     ribbon(asphalt,road.points,half,Y.asphalt,grey,worldUV);
-    for(const end of [road.points[0],road.points.at(-1)])disc(asphalt,end,half,Y.asphalt,grey,worldUV);
+    for(const end of [road.points[0],road.points.at(-1)])if(deadEnd(end))disc(asphalt,end,half,Y.asphalt,grey,worldUV);
+  }
+  // Spec 0018: the asphalt fills each street corner up to its kerb return.
+  for(const corner of cornerPlan(world,{half:roadHalf}).corners){
+    const c=[corner.corner[0],Y.asphalt,corner.corner[1]];
+    for(let i=1;i<corner.arc.length;i++){
+      const a=corner.arc[i-1],b=corner.arc[i];
+      asphalt.tri(c,[a[0],Y.asphalt,a[1]],[b[0],Y.asphalt,b[1]],grey,[0,1,0],[worldUV(c),worldUV([a[0],0,a[1]]),worldUV([b[0],0,b[1]])]);
+    }
   }
   for(const walk of world.features.filter(isPavedWalk)){
     const half=walkHalf(walk);
@@ -369,24 +395,27 @@ export function buildStreetSurfaces(world,quality='high'){
     symbols.quad(corner(-.55,-1),corner(.55,-1),corner(.55,1),corner(-.55,1),white,[0,1,0],[[0,v0],[1,v0],[1,v1],[0,v1]]);
   }
   const root=new THREE.Group();root.name='toronto:street-surfaces';
-  const owned=[];
+  const owned=[],leases=[];
+  // Spec 0018: the painted textures are shared by every sector's surfaces.
+  const shared=(name,size,make)=>{const lease=acquireTexture(name,size,make);leases.push(lease);return lease.texture;};
   const add=(batch,material,name)=>{
-    owned.push(material);if(material.map)owned.push(material.map);
+    owned.push(material);
     if(batch.empty)return;
-    const geometry=batch.geometry();owned.push(geometry);
+    // Spec 0018: asphalt, sidewalks and paint follow the HRDEM ground.
+    const geometry=drapeOnGround(batch.geometry());owned.push(geometry);
     const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);
   };
   const offset={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1};
-  add(asphalt,new THREE.MeshStandardMaterial({map:asphaltTexture(size),vertexColors:true,roughness:.93,...offset}),'toronto:asphalt');
-  add(walks,new THREE.MeshStandardMaterial({map:concreteTexture(Math.min(512,size)),vertexColors:true,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'toronto:sidewalks');
+  add(asphalt,new THREE.MeshStandardMaterial({map:shared('asphalt',size,asphaltTexture),vertexColors:true,roughness:.93,...offset}),'toronto:asphalt');
+  add(walks,new THREE.MeshStandardMaterial({map:shared('concrete',Math.min(512,size),concreteTexture),vertexColors:true,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'toronto:sidewalks');
   add(paint,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),'toronto:road-paint');
-  add(symbols,new THREE.MeshStandardMaterial({map:symbolTexture(),alphaTest:.5,vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),'toronto:road-symbols');
+  add(symbols,new THREE.MeshStandardMaterial({map:shared('road-symbols',0,()=>symbolTexture()),alphaTest:.5,vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),'toronto:road-symbols');
   // Kerb-and-flex-post separators of the Bloor bike tracks (cycleway:separation=kerb;flex_post).
   let separators=null,posts=null;
   if(plan.separators.length){
     const kerb=new THREE.BoxGeometry(1,.16,.32).translate(0,.08,0);
     separators=new THREE.InstancedMesh(kerb,new THREE.MeshStandardMaterial({color:0xb9b6ae,roughness:.9}),plan.separators.length);
-    plan.separators.forEach((item,i)=>separators.setMatrixAt(i,place(item.x,Y.asphalt,item.z,item.yaw,[item.length,1,1])));
+    plan.separators.forEach((item,i)=>separators.setMatrixAt(i,place(item.x,Y.asphalt+groundY(item.x,item.z),item.z,item.yaw,[item.length,1,1])));
     separators.name='toronto:bike-separators';separators.receiveShadow=true;root.add(separators);owned.push(kerb,separators.material);
     if(quality!=='low'){
       const post=new Batch();
@@ -394,13 +423,13 @@ export function buildStreetSurfaces(world,quality='high'){
       post.add(new THREE.CylinderGeometry(.048,.048,.1,8).translate(0,.92,0),new THREE.Matrix4(),0x9aa0a6);
       const geometry=post.geometry();
       posts=new THREE.InstancedMesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5}),plan.posts.length);
-      plan.posts.forEach((item,i)=>posts.setMatrixAt(i,place(item.x,Y.asphalt,item.z)));
+      plan.posts.forEach((item,i)=>posts.setMatrixAt(i,place(item.x,Y.asphalt+groundY(item.x,item.z),item.z)));
       posts.name='toronto:flex-posts';posts.castShadow=quality==='high';root.add(posts);owned.push(geometry,posts.material);
     }
   }
   return {root,plan,stats:{asphaltTriangles:asphalt.triangles,walkTriangles:walks.triangles,lines:plan.lines.length,symbols:plan.symbols.length,
     separators:plan.separators.length,posts:plan.posts.length,greenPatches:plan.green.length,stopBars:plan.bars.length,tactilePads:plan.pads.length},
-  dispose(){root.removeFromParent();for(const item of owned)item.dispose();}};
+  dispose(){root.removeFromParent();for(const item of owned)item.dispose();for(const lease of leases)lease.release();}};
 }
 
 // ---------- Furniture at mapped nodes ----------
@@ -480,7 +509,7 @@ export function buildStreetFurniture(world,plan,quality='high'){
     return [group.x+lx*c+lz*s,ly,group.z-lx*s+lz*c];
   };
   const piece=(group,geometry,[lx,ly,lz],scale,color,batch=body,yaw=0,pitch=0,roll=0)=>{
-    const [x,y,z]=at(group,lx,ly,lz);batch.add(geometry,place(x,y,z,group.yaw+yaw,scale,pitch,roll),color);
+    const [x,y,z]=at(group,lx,ly,lz);batch.add(geometry,place(x,y+groundY(group.x,group.z),z,group.yaw+yaw,scale,pitch,roll),color);
   };
   // Toronto signals: yellow housings, black backplates with a yellow border, on grey steel poles.
   const head=(group,[lx,ly,lz],yaw=0,lit='green')=>{
@@ -544,7 +573,7 @@ export function buildStreetFurniture(world,plan,quality='high'){
     const v0=1-(i+1)/plan.stops.length,v1=1-i/plan.stops.length;
     for(const side of [1,-1]){
       const c=Math.cos(stop.along),s=Math.sin(stop.along),[px,,pz]=at(g,0,0,0),o=.03*side;
-      const corner=(u,v)=>[px+u*c+o*s,v,pz-u*s+o*c];
+      const corner=(u,v)=>[px+u*c+o*s,v+groundY(stop.x,stop.z),pz-u*s+o*c];
       const a=corner(.05,2.35),b=corner(.55,2.35),cc=corner(.55,2.95),d=corner(.05,2.95);
       signs.quad(side>0?a:b,side>0?b:a,side>0?cc:d,side>0?d:cc,0xffffff,[s*side,0,c*side],[[0,v0],[1,v0],[1,v1],[0,v1]]);
     }
