@@ -70,7 +70,9 @@ export function buildEdgeForest(trees,models){
         pose.position.set(tree.x,0,tree.z);pose.rotation.y=tree.yaw;pose.scale.setScalar(tree.scale);pose.updateMatrix();
         batch.setMatrixAt(index,matrix.multiplyMatrices(pose.matrix,part.matrixWorld));
         const variation=.91+(index%7)*.018;
-        batch.setColorAt(index,tint.setRGB(variation,variation*1.015,variation*.94));
+        // Street trees may carry their own leaf tint (purple-leaved maples, spec 0017); bark stays plain.
+        if(tree.tint&&leaf)batch.setColorAt(index,tint.setRGB(...tree.tint));
+        else batch.setColorAt(index,tint.setRGB(variation,variation*1.015,variation*.94));
       });
       batch.instanceMatrix.needsUpdate=true;batch.instanceColor.needsUpdate=true;
       batch.computeBoundingSphere();root.add(batch);

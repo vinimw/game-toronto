@@ -1,0 +1,645 @@
+import * as THREE from 'three';
+import {nearSegment,seeded} from './geo.js';
+import {realPathAppearance} from './visual-settings.js';
+import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
+
+// Street surfaces, paint and furniture of the real Toronto scene (docs/specs/0017).
+// Placement is data-driven: asphalt on the mapped road centrelines at the widths
+// the scene already uses, concrete on mapped sidewalks, lane paint from lanes /
+// lanes:forward / lanes:backward / cycleway* tags, separators only where OSM says
+// cycleway:separation=kerb;flex_post, and furniture only at mapped nodes. Shapes
+// and colours follow street-level reference of Bloor St W (Toronto yellow signal
+// heads, concrete davit lamps, TTC stop poles); exact dimensions are illustrative.
+
+const CAR=new Set(['primary','secondary','tertiary','residential','unclassified','service']);
+const HARD=new Set(['asphalt','concrete','paved','paving_stones','concrete:plates']);
+const MAJOR=new Set(['primary','secondary','tertiary']);
+export const isCarRoad=f=>f.kind==='path'&&CAR.has(f.tags?.highway);
+export const isPavedWalk=f=>f.kind==='path'&&f.tags?.footway!=='crossing'&&
+  ['footway','pedestrian','path'].includes(f.tags?.highway)&&(f.tags?.footway==='sidewalk'||HARD.has(f.tags?.surface));
+export const torontoDrawsPath=f=>isCarRoad(f)||isPavedWalk(f);
+export const roadHalf=f=>realPathAppearance(f).width/2;
+export const walkHalf=f=>Math.max(.9,realPathAppearance(f).width/2);
+
+const Y={asphalt:.04,green:.046,paint:.05,walk:.056};
+const BIKE=1.5,BUFFER=.7;
+
+// ---------- Cross-section and paint plan (pure; tested in Node) ----------
+export function roadSection(feature){
+  const t=feature.tags??{},half=roadHalf(feature),oneway=t.oneway==='yes';
+  const lanes=Number.parseInt(t.lanes,10)||(oneway?1:2);
+  let forward=Number.parseInt(t['lanes:forward'],10),backward=Number.parseInt(t['lanes:backward'],10);
+  if(!(forward>=0&&backward>=0)){backward=oneway?0:Math.floor(lanes/2);forward=lanes-backward;}
+  const bike=side=>{
+    const value=t['cycleway:'+side]??t['cycleway:both']??t.cycleway;
+    if(!['track','lane'].includes(value)||half<4)return null;
+    if(oneway&&side==='left'&&!t['cycleway:left']&&!t['cycleway:both'])return null;
+    const separation=t['cycleway:separation:'+side]??t['cycleway:separation:both']??'';
+    return {kind:value,separated:value==='track'||/kerb|flex_post/.test(separation)};
+  };
+  const left=bike('left'),right=bike('right');
+  const width=b=>b?BIKE+(b.separated?BUFFER:.15):0;
+  const leftEdge=-half+width(left),rightEdge=half-width(right);
+  const laneWidth=(rightEdge-leftEdge)/Math.max(1,forward+backward);
+  const shared=[t.cycleway,t['cycleway:both'],t['cycleway:left'],t['cycleway:right']].includes('shared_lane');
+  return {half,forward,backward,left,right,leftEdge,rightEdge,laneWidth,centre:leftEdge+backward*laneWidth,
+    centreLine:forward>0&&backward>0&&MAJOR.has(t.highway),shared};
+}
+
+export function measure(points){
+  const s=[0];for(let i=1;i<points.length;i++)s.push(s[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
+  return s;
+}
+// Point at distance `s` along the line, pushed `offset` metres to the right of travel.
+export function at(points,cum,s,offset=0){
+  let i=1;while(i<points.length-1&&cum[i]<s)i++;
+  const a=points[i-1],b=points[i],l=cum[i]-cum[i-1]||1,t=Math.max(0,Math.min(1,(s-cum[i-1])/l));
+  const dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l;
+  return {x:a[0]+(b[0]-a[0])*t-dz*offset,z:a[1]+(b[1]-a[1])*t+dx*offset,dx,dz};
+}
+export function project(points,cum,p){
+  let best=Infinity,s=0;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],vx=b[0]-a[0],vz=b[1]-a[1],n=vx*vx+vz*vz||1;
+    const t=Math.max(0,Math.min(1,((p[0]-a[0])*vx+(p[1]-a[1])*vz)/n));
+    const d=Math.hypot(a[0]+vx*t-p[0],a[1]+vz*t-p[1]);
+    if(d<best){best=d;s=cum[i-1]+Math.sqrt(n)*t;}
+  }
+  return {s,distance:best};
+}
+
+// Ways of one street joined end to end into chains, each piece with its section turned
+// to the chain's direction (a reversed way swaps forward/backward and left/right). OSM
+// splits Bloor St W into six ways with different lane tags; painting them one by one
+// made the centre line jump at every join (spec 0017, iteration 2).
+const close=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.6;
+function orient(section,reversed){
+  if(!reversed)return section;
+  return {...section,forward:section.backward,backward:section.forward,left:section.right,right:section.left,
+    leftEdge:-section.rightEdge,rightEdge:-section.leftEdge,centre:-section.centre};
+}
+export function roadChains(world,accept=()=>true){
+  const roads=world.features.filter(f=>isCarRoad(f)&&accept(f));
+  const groups=new Map();
+  for(const road of roads){const key=road.tags.name??'osm:'+road.osmId;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(road);}
+  const chains=[];
+  for(const [name,ways] of groups){
+    const remaining=[...ways];
+    while(remaining.length){
+      const chain=[{way:remaining.shift(),reversed:false}];
+      const ends=()=>{
+        const f=chain[0],l=chain.at(-1);
+        return [f.reversed?f.way.points.at(-1):f.way.points[0],l.reversed?l.way.points[0]:l.way.points.at(-1)];
+      };
+      for(let grown=true;grown;){
+        grown=false;
+        const [head,tail]=ends();
+        for(let i=0;i<remaining.length;i++){
+          const w=remaining[i],a=w.points[0],b=w.points.at(-1);
+          if(close(tail,a))chain.push({way:w,reversed:false});
+          else if(close(tail,b))chain.push({way:w,reversed:true});
+          else if(close(head,b))chain.unshift({way:w,reversed:false});
+          else if(close(head,a))chain.unshift({way:w,reversed:true});
+          else continue;
+          remaining.splice(i,1);grown=true;break;
+        }
+      }
+      const points=[],pieces=[];
+      for(const {way,reversed} of chain){
+        const own=reversed?[...way.points].reverse():way.points;
+        const start=points.length?measure(points).at(-1):0;
+        for(const point of own)if(!points.length||!close(point,points.at(-1)))points.push(point);
+        pieces.push({way,reversed,start,section:orient(roadSection(way),reversed)});
+      }
+      const cum=measure(points);
+      pieces.forEach((piece,i)=>{piece.end=pieces[i+1]?.start??cum.at(-1);});
+      chains.push({name,points,cum,length:cum.at(-1),pieces,ways:chain.map(c=>c.way)});
+    }
+  }
+  return chains;
+}
+const TAPER=15;
+// Section at distance s along a chain: lane counts and bike lanes from the piece there;
+// edge and centre offsets are a moving average over ±TAPER metres, so they never jump,
+// even where a piece is shorter than the taper (spec 0017, iteration 2).
+const pieceAt=(chain,s)=>{let i=chain.pieces.findIndex(p=>s<p.end);return chain.pieces[i<0?chain.pieces.length-1:i];};
+export function sectionAt(chain,s){
+  const piece=pieceAt(chain,s),base={...piece.section};
+  const sums={leftEdge:0,rightEdge:0,centre:0,laneWidth:0};let n=0;
+  for(let k=-TAPER;k<=TAPER;k+=1){
+    const q=pieceAt(chain,Math.max(0,Math.min(chain.length,s+k))).section;
+    for(const key in sums)sums[key]+=q[key];n++;
+  }
+  for(const key in sums)base[key]=sums[key]/n;
+  base.osmId=piece.way.osmId;
+  return base;
+}
+
+export function markingPlan(world){
+  const roads=world.features.filter(isCarRoad);
+  const crossings=world.features.filter(f=>f.kind==='path'&&f.tags?.footway==='crossing');
+  const signalled=new Set(crossings.filter(c=>c.tags.crossing==='traffic_signals').map(c=>c.osmId));
+  const [w,n,e,s]=world.bbox;
+  const inBox=p=>p.x>=w&&p.x<=e&&p.z>=n&&p.z<=s;
+  const lines=[],symbols=[],green=[],separators=[],posts=[],bars=[];
+  const painted=road=>{const section=roadSection(road);return MAJOR.has(road.tags.highway)||section.left||section.right||section.shared;};
+  for(const chain of roadChains(world,painted)){
+    const {points,cum,length}=chain;
+    const half=chain.pieces[0].section.half;
+    const others=roads.filter(o=>!chain.ways.includes(o)&&(o.tags.name??'')!==(chain.name));
+    const ownCrossings=crossings.filter(c=>c.points.some(p=>project(points,cum,p).distance<half+1));
+    const inJunction=p=>others.some(o=>o.points.some((q,i)=>i&&nearSegment([p.x,p.z],o.points[i-1],q)<roadHalf(o)+.4));
+    const onCrosswalk=p=>ownCrossings.some(c=>c.points.some((q,i)=>i&&nearSegment([p.x,p.z],c.points[i-1],q)<1.9));
+    const clear=p=>inBox(p)&&!inJunction(p)&&!onCrosswalk(p);
+    const sections=[];for(let d=0;d<=length;d+=.5)sections.push([d,sectionAt(chain,d)]);
+    // Runs shorter than `minimum` metres (fragments at junction edges) are dropped.
+    const line=(offsetOf,color,width,dash=null,minimum=1.5)=>{
+      let run=[];
+      const flush=()=>{if(run.length>1&&(run.length-1)*.5>=minimum||run.length>1&&run.joined)lines.push({osmId:run.osmId,color,width,dashed:Boolean(dash),points:dash?[run[0],run.at(-1)]:run});run=[];};
+      for(const [d,section] of sections){
+        const offset=offsetOf(section);
+        if(offset===null){flush();continue;}
+        const p=at(points,cum,d,offset);
+        const on=dash?(d%(dash[0]+dash[1]))<dash[0]:true;
+        if(on&&clear(p)){
+          // Split at a way boundary but keep the joint point, so the line stays continuous
+          // while each run still names the OSM way it paints.
+          if(run.length&&run.osmId!==section.osmId){const joint=run.at(-1),keep=run.length>1;flush();run=[joint];run.joined=keep;}
+          if(run.length<=1)run.osmId=section.osmId;
+          run.push([p.x,p.z]);
+        }else flush();
+      }
+      flush();
+    };
+    line(x=>x.centreLine?x.centre-.1:null,'yellow',.1);
+    line(x=>x.centreLine?x.centre+.1:null,'yellow',.1);
+    for(let k=1;k<3;k++){
+      line(x=>k<x.forward?x.centre+k*x.laneWidth:null,'white',.1,[3,6]);
+      line(x=>k<x.backward?x.centre-k*x.laneWidth:null,'white',.1,[3,6]);
+    }
+    for(const side of [-1,1]){
+      const bikeOf=x=>side<0?x.left:x.right;
+      line(x=>bikeOf(x)?side*(x.half-BIKE):null,'white',.15,null,3);
+      line(x=>bikeOf(x)?.separated?(side<0?x.leftEdge:x.rightEdge):null,'white',.1,null,3);
+      const laneMid=side*(half-BIKE/2);
+      let patch=[];
+      const flushPatch=()=>{if(patch.length>1)green.push({osmId:chain.pieces[0].way.osmId,width:BIKE,points:patch});patch=[];};
+      for(const [d,section] of sections){
+        const p=at(points,cum,d,laneMid);
+        if(bikeOf(section)&&inBox(p)&&inJunction(p)&&!onCrosswalk(p)&&d%3<2)patch.push([p.x,p.z]);else flushPatch();
+      }
+      flushPatch();
+      for(let d=8;d<length-4;d+=24){
+        const section=sectionAt(chain,d),p=at(points,cum,d,laneMid);
+        if(bikeOf(section)&&clear(p)&&clear(at(points,cum,d+2,laneMid))&&clear(at(points,cum,d-2,laneMid)))
+          symbols.push({kind:'bike',x:p.x,z:p.z,yaw:Math.atan2(side*p.dx,side*p.dz)});
+      }
+      const pieces=[];
+      for(let d=1.5;d<length-1.5;d+=3.6){
+        const section=sectionAt(chain,d);
+        if(!bikeOf(section)?.separated)continue;
+        const mid=side*(half-BIKE-BUFFER/2);
+        const a=at(points,cum,d-1.25,mid),b=at(points,cum,d+1.25,mid),c=at(points,cum,d,mid);
+        if(clear(a)&&clear(b))pieces.push({d,x:c.x,z:c.z,yaw:Math.atan2(-c.dz,c.dx),length:2.5});
+      }
+      // A lone separator piece (no neighbour) is a leftover at a junction edge.
+      for(const piece of pieces)if(pieces.some(o=>o!==piece&&Math.abs(o.d-piece.d)<4)){
+        separators.push({x:piece.x,z:piece.z,yaw:piece.yaw,length:piece.length});posts.push({x:piece.x,z:piece.z});
+      }
+    }
+    for(let d=10;d<length-4;d+=28){
+      const section=sectionAt(chain,d);
+      if(!section.shared)continue;
+      for(const side of [-1,1]){
+        const p=at(points,cum,d,section.centre+side*section.laneWidth*.55);
+        if(clear(p))symbols.push({kind:'sharrow',x:p.x,z:p.z,yaw:Math.atan2(side*p.dx,side*p.dz)});
+      }
+    }
+    // Stop bars before signalised crosswalks, across the approaching half only.
+    for(const crossing of ownCrossings.filter(c=>signalled.has(c.osmId))){
+      const mid=crossing.points.reduce(([x,z],p)=>[x+p[0]/crossing.points.length,z+p[1]/crossing.points.length],[0,0]);
+      const {s:sc,distance}=project(points,cum,mid);
+      if(distance>half+2)continue;
+      for(const [ds,fromOf,toOf] of [[-3.2,x=>x.centre+.25,x=>x.rightEdge],[3.2,x=>x.leftEdge,x=>x.centre-.25]]){
+        if(sc+ds<0||sc+ds>length)continue;
+        const section=sectionAt(chain,sc+ds);
+        const a=at(points,cum,sc+ds,fromOf(section)),b=at(points,cum,sc+ds,toOf(section));
+        if(inBox(a)&&inBox(b))bars.push({osmId:crossing.osmId,points:[[a.x,a.z],[b.x,b.z]],width:.45});
+      }
+    }
+  }
+  // Tactile warning pads where each mapped crossing meets the sidewalk: walk out from the
+  // crossing's middle along its line until it leaves the carriageway.
+  const pads=[];
+  const onRoad=([x,z])=>roads.some(r=>r.points.some((q,i)=>i&&nearSegment([x,z],r.points[i-1],q)<roadHalf(r)));
+  for(const crossing of crossings){
+    const pts=crossing.points,cum=measure(pts),length=cum.at(-1);
+    if(length<3)continue;
+    for(const dir of [-1,1]){
+      for(let d=length/2;d>=0&&d<=length;d+=dir*.25){
+        const p=at(pts,cum,d);
+        if(onRoad([p.x,p.z]))continue;
+        const c=at(pts,cum,Math.max(0,Math.min(length,d+dir*.35)));
+        if(inBox(c)&&!onRoad([c.x,c.z]))pads.push({osmId:crossing.osmId,x:c.x,z:c.z,yaw:Math.atan2(-p.dz,p.dx)});
+        break;
+      }
+    }
+  }
+  return {lines,symbols,green,separators,posts,bars,pads};
+}
+
+// ---------- Surface geometry ----------
+// Ribbon along a polyline with mitred joints; `uv` maps a vertex to texture space.
+function ribbon(batch,points,half,y,color,uv){
+  const cum=measure(points),left=[],right=[];
+  for(let i=0;i<points.length;i++){
+    const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+    let dx=b[0]-a[0],dz=b[1]-a[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+    let scale=1;
+    if(i>0&&i<points.length-1){
+      const p=points[i-1],q=points[i],r=points[i+1];
+      const d1=[q[0]-p[0],q[1]-p[1]],d2=[r[0]-q[0],r[1]-q[1]],l1=Math.hypot(...d1)||1,l2=Math.hypot(...d2)||1;
+      const cos=(d1[0]*d2[0]+d1[1]*d2[1])/(l1*l2);
+      scale=Math.min(2.2,1/Math.max(.45,Math.sqrt((1+cos)/2)));
+    }
+    const nx=-dz*half*scale,nz=dx*half*scale,p=points[i];
+    left.push([p[0]-nx,y,p[1]-nz,cum[i],-half]);right.push([p[0]+nx,y,p[1]+nz,cum[i],half]);
+  }
+  for(let i=1;i<points.length;i++){
+    const quad=[left[i-1],right[i-1],right[i],left[i]];
+    batch.quad(...quad.map(v=>v.slice(0,3)),color,[0,1,0],quad.map(v=>uv(v)));
+  }
+}
+function disc(batch,[x,z],radius,y,color,uv,segments=14){
+  for(let i=0;i<segments;i++){
+    const a=i/segments*Math.PI*2,b=(i+1)/segments*Math.PI*2;
+    const p=[x,y,z],q=[x+Math.cos(a)*radius,y,z+Math.sin(a)*radius],r=[x+Math.cos(b)*radius,y,z+Math.sin(b)*radius];
+    batch.tri(p,q,r,color,[0,1,0],[uv([...p,0,0]),uv([...q,0,radius]),uv([...r,0,radius])]);
+  }
+}
+function strip(batch,points,width,y,color){
+  for(let i=1;i<points.length;i++){
+    const [ax,az]=points[i-1],[bx,bz]=points[i],l=Math.hypot(bx-ax,bz-az);if(l<.01)continue;
+    const nx=-(bz-az)/l*width/2,nz=(bx-ax)/l*width/2;
+    batch.quad([ax-nx,y,az-nz],[ax+nx,y,az+nz],[bx+nx,y,bz+nz],[bx-nx,y,bz-nz],color,[0,1,0]);
+  }
+}
+
+function asphaltTexture(size){
+  const [element,ctx]=canvas(size,size),rand=seeded(5151);
+  ctx.fillStyle='#5b5d60';ctx.fillRect(0,0,size,size);
+  // Irregular, low-contrast patches of newer and older asphalt.
+  for(let k=0;k<9;k++){
+    ctx.fillStyle=rand()<.5?'rgba(44,45,47,.16)':'rgba(140,140,136,.08)';
+    ctx.beginPath();const cx=rand()*size,cy=rand()*size,r=size*(.05+rand()*.12);
+    for(let a=0;a<6.28;a+=.5)ctx.lineTo(cx+Math.cos(a)*r*(.7+rand()*.5),cy+Math.sin(a)*r*(.5+rand()*.4));
+    ctx.fill();
+  }
+  // Aggregate grain on top.
+  const image=ctx.getImageData(0,0,size,size),data=image.data;
+  for(let i=0;i<data.length;i+=4){const v=(rand()-.5)*26+(rand()<.025?24:0);data[i]+=v;data[i+1]+=v;data[i+2]+=v*1.02;}
+  ctx.putImageData(image,0,0);
+  // A few thin sealed cracks.
+  ctx.strokeStyle='rgba(30,30,32,.4)';ctx.lineWidth=Math.max(1,size/700);
+  for(let k=0;k<4;k++){
+    let x=rand()*size,y=rand()*size;ctx.beginPath();ctx.moveTo(x,y);
+    for(let j=0;j<7;j++){x+=(rand()-.5)*size*.07;y+=(rand()-.3)*size*.06;ctx.lineTo(x,y);}
+    ctx.stroke();
+  }
+  return canvasTexture(element);
+}
+function concreteTexture(size){
+  // One slab 1.5 m long x the walk's width: speckled concrete, dark saw-cut joint at the slab end.
+  const [element,ctx]=canvas(size,size),rand=seeded(6161);
+  ctx.fillStyle='#bdbab3';ctx.fillRect(0,0,size,size);
+  const image=ctx.getImageData(0,0,size,size),data=image.data;
+  for(let i=0;i<data.length;i+=4){const v=(rand()-.5)*20;data[i]+=v;data[i+1]+=v;data[i+2]+=v;}
+  ctx.putImageData(image,0,0);
+  for(let k=0;k<3;k++){ctx.fillStyle=`rgba(${rand()<.5?'90,88,84':'230,228,222'},.035)`;ctx.beginPath();ctx.arc(rand()*size,rand()*size,size*(.08+rand()*.15),0,7);ctx.fill();}
+  ctx.fillStyle='#8a877f';ctx.fillRect(0,0,Math.max(2,size/110),size);
+  ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(Math.max(2,size/110),0,Math.max(1,size/256),size);
+  ctx.fillStyle='rgba(120,118,112,.5)';ctx.fillRect(0,0,size,Math.max(2,size/90));ctx.fillRect(0,size-Math.max(2,size/90),size,Math.max(2,size/90));
+  return canvasTexture(element);
+}
+function symbolTexture(){
+  // Two cells: bike lane pictogram with arrow, and the shared-lane "sharrow".
+  const [element,ctx]=canvas(256,512);
+  ctx.clearRect(0,0,256,512);ctx.strokeStyle=ctx.fillStyle='#f2f1ea';ctx.lineWidth=12;ctx.lineCap='round';ctx.lineJoin='round';
+  for(const [cy,sharrow] of [[0,false],[256,true]]){
+    // Rider and bicycle seen from above the lane, nose toward the top of the cell.
+    ctx.beginPath();ctx.arc(128,cy+190,34,0,7);ctx.stroke();ctx.beginPath();ctx.arc(128,cy+92,34,0,7);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(128,cy+190);ctx.lineTo(110,cy+140);ctx.lineTo(150,cy+140);ctx.lineTo(128,cy+92);ctx.moveTo(110,cy+140);ctx.lineTo(128,cy+92);ctx.stroke();
+    if(sharrow){for(const dy of [30,58]){ctx.beginPath();ctx.moveTo(84,cy+dy+26);ctx.lineTo(128,cy+dy-4);ctx.lineTo(172,cy+dy+26);ctx.stroke();}}
+    else{ctx.beginPath();ctx.moveTo(128,cy+40);ctx.lineTo(128,cy+8);ctx.moveTo(108,cy+26);ctx.lineTo(128,cy+6);ctx.lineTo(148,cy+26);ctx.stroke();}
+  }
+  return canvasTexture(element,{repeat:false});
+}
+
+export function buildStreetSurfaces(world,quality='high'){
+  const size=quality==='low'?256:quality==='balanced'?512:1024;
+  const asphalt=new Batch(),walks=new Batch(),paint=new Batch(),symbols=new Batch();
+  const white=new THREE.Color(0xeeede6),yellow=new THREE.Color(0xe2b23a),green=new THREE.Color(0x4f8d5f),grey=new THREE.Color(0xffffff);
+  const worldUV=v=>[v[0]/14,v[2]/14];
+  for(const road of world.features.filter(isCarRoad)){
+    const half=roadHalf(road);
+    ribbon(asphalt,road.points,half,Y.asphalt,grey,worldUV);
+    for(const end of [road.points[0],road.points.at(-1)])disc(asphalt,end,half,Y.asphalt,grey,worldUV);
+  }
+  for(const walk of world.features.filter(isPavedWalk)){
+    const half=walkHalf(walk);
+    ribbon(walks,walk.points,half,Y.walk,grey,v=>[v[3]/1.5,(v[4]+half)/(2*half)]);
+    for(const end of [walk.points[0],walk.points.at(-1)])disc(walks,end,half,Y.walk-.002,grey,()=>[.4,.5],10);
+  }
+  const plan=markingPlan(world);
+  for(const patch of plan.green)strip(paint,patch.points,patch.width,Y.green,green);
+  for(const line of plan.lines)strip(paint,line.points,line.width,Y.paint,line.color==='yellow'?yellow:white);
+  for(const bar of plan.bars)strip(paint,bar.points,bar.width,Y.paint,white);
+  // Tactile pads: 0.6 m deep across the 2.4 m crossing, raised a little over the walk.
+  const tactile=new THREE.Color(0xc9a23c),border=new THREE.Color(0x8d8a82);
+  for(const pad of plan.pads){
+    const c=Math.cos(pad.yaw),sn=Math.sin(pad.yaw);
+    const corner=(u,w,y)=>[pad.x+u*c+w*sn,y,pad.z-u*sn+w*c];
+    paint.quad(corner(-.36,-1.3,Y.walk+.012),corner(.36,-1.3,Y.walk+.012),corner(.36,1.3,Y.walk+.012),corner(-.36,1.3,Y.walk+.012),border,[0,1,0]);
+    paint.quad(corner(-.3,-1.2,Y.walk+.016),corner(.3,-1.2,Y.walk+.016),corner(.3,1.2,Y.walk+.016),corner(-.3,1.2,Y.walk+.016),tactile,[0,1,0]);
+  }
+  for(const symbol of plan.symbols){
+    const v0=symbol.kind==='sharrow'?0:.5,v1=v0+.5,c=Math.cos(symbol.yaw),s=Math.sin(symbol.yaw);
+    const corner=(u,w)=>[symbol.x+u*c+w*s,Y.paint+.002,symbol.z-u*s+w*c];
+    // Local +w is the direction of travel.
+    symbols.quad(corner(-.55,-1),corner(.55,-1),corner(.55,1),corner(-.55,1),white,[0,1,0],[[0,v0],[1,v0],[1,v1],[0,v1]]);
+  }
+  const root=new THREE.Group();root.name='toronto:street-surfaces';
+  const owned=[];
+  const add=(batch,material,name)=>{
+    owned.push(material);if(material.map)owned.push(material.map);
+    if(batch.empty)return;
+    const geometry=batch.geometry();owned.push(geometry);
+    const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);
+  };
+  const offset={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1};
+  add(asphalt,new THREE.MeshStandardMaterial({map:asphaltTexture(size),vertexColors:true,roughness:.93,...offset}),'toronto:asphalt');
+  add(walks,new THREE.MeshStandardMaterial({map:concreteTexture(Math.min(512,size)),vertexColors:true,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'toronto:sidewalks');
+  add(paint,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),'toronto:road-paint');
+  add(symbols,new THREE.MeshStandardMaterial({map:symbolTexture(),alphaTest:.5,vertexColors:true,roughness:.7,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),'toronto:road-symbols');
+  // Kerb-and-flex-post separators of the Bloor bike tracks (cycleway:separation=kerb;flex_post).
+  let separators=null,posts=null;
+  if(plan.separators.length){
+    const kerb=new THREE.BoxGeometry(1,.16,.32).translate(0,.08,0);
+    separators=new THREE.InstancedMesh(kerb,new THREE.MeshStandardMaterial({color:0xb9b6ae,roughness:.9}),plan.separators.length);
+    plan.separators.forEach((item,i)=>separators.setMatrixAt(i,place(item.x,Y.asphalt,item.z,item.yaw,[item.length,1,1])));
+    separators.name='toronto:bike-separators';separators.receiveShadow=true;root.add(separators);owned.push(kerb,separators.material);
+    if(quality!=='low'){
+      const post=new Batch();
+      post.add(new THREE.CylinderGeometry(.045,.05,.9,8).translate(0,.61,0),new THREE.Matrix4(),0xf2f2ee);
+      post.add(new THREE.CylinderGeometry(.048,.048,.1,8).translate(0,.92,0),new THREE.Matrix4(),0x9aa0a6);
+      const geometry=post.geometry();
+      posts=new THREE.InstancedMesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5}),plan.posts.length);
+      plan.posts.forEach((item,i)=>posts.setMatrixAt(i,place(item.x,Y.asphalt,item.z)));
+      posts.name='toronto:flex-posts';posts.castShadow=quality==='high';root.add(posts);owned.push(geometry,posts.material);
+    }
+  }
+  return {root,plan,stats:{asphaltTriangles:asphalt.triangles,walkTriangles:walks.triangles,lines:plan.lines.length,symbols:plan.symbols.length,
+    separators:plan.separators.length,posts:plan.posts.length,greenPatches:plan.green.length,stopBars:plan.bars.length,tactilePads:plan.pads.length},
+  dispose(){root.removeFromParent();for(const item of owned)item.dispose();}};
+}
+
+// ---------- Furniture at mapped nodes ----------
+const near=(world,type)=>(world.city?.points??[]).filter(p=>p.type===type&&p.x>=world.bbox[0]&&p.x<=world.bbox[2]&&p.z>=world.bbox[1]&&p.z<=world.bbox[3]);
+
+// Nearest car road direction and the side of it the point is on.
+function roadFrame(point,world){
+  let best=Infinity,frame={dx:1,dz:0,toward:[0,0]};
+  for(const road of world.features.filter(isCarRoad))for(let i=1;i<road.points.length;i++){
+    const a=road.points[i-1],b=road.points[i],vx=b[0]-a[0],vz=b[1]-a[1],n=vx*vx+vz*vz||1;
+    const t=Math.max(0,Math.min(1,((point[0]-a[0])*vx+(point[1]-a[1])*vz)/n));
+    const q=[a[0]+vx*t,a[1]+vz*t],d=Math.hypot(q[0]-point[0],q[1]-point[1]);
+    if(d<best){best=d;const l=Math.sqrt(n);frame={dx:vx/l,dz:vz/l,toward:[(q[0]-point[0])/(d||1),(q[1]-point[1])/(d||1)],distance:d,road};}
+  }
+  return frame;
+}
+
+// `keepClear`: the gate → station walk; a mapped shelter that would stand on it is left out.
+export function furniturePlan(world,streetPlan,canopies=[],keepClear=null){
+  const yawToward=([tx,tz])=>Math.atan2(tx,tz); // local +Z toward the vector
+  const underCanopy=p=>canopies.some(ring=>{
+    let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>p[1])!==(bz>p[1])&&p[0]<(bx-ax)*(p[1]-az)/(bz-az)+ax)hit=!hit;}return hit;});
+  const stops=near(world,'bus_stop').map(stop=>{
+    const frame=roadFrame([stop.x,stop.z],world);
+    const yaw=yawToward(frame.toward),back=[stop.x-Math.sin(yaw)*1.2,stop.z-Math.cos(yaw)*1.2];
+    const blocks=keepClear&&keepClear.some((p,i)=>i&&nearSegment(back,keepClear[i-1],p)<2.5);
+    const shelter=stop.tags.shelter==='yes'&&!underCanopy([stop.x,stop.z])&&!blocks;
+    return {shelterMapped:stop.tags.shelter==='yes',id:'city-ttc-stop:'+stop.osmId,osmId:stop.osmId,x:stop.x,z:stop.z,yaw:yawToward(frame.toward),along:Math.atan2(-frame.dz,frame.dx),
+      routes:(stop.tags.route_ref??'').split(';').filter(r=>/^\d+$/.test(r)),shelter};
+  });
+  const racks=near(world,'bicycle_parking').map(p=>({id:'city-rack:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:Math.atan2(-roadFrame([p.x,p.z],world).dz,roadFrame([p.x,p.z],world).dx)}));
+  const benches=near(world,'bench').map(p=>({id:'city-bench:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:yawToward(roadFrame([p.x,p.z],world).toward)}));
+  const bins=near(world,'bin').map(p=>({id:'city-bin:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:yawToward(roadFrame([p.x,p.z],world).toward)}));
+  const postBoxes=near(world,'post_box').map(p=>({id:'city-post-box:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:yawToward(roadFrame([p.x,p.z],world).toward)}));
+  // Vehicle signal poles carry a mast arm over the road toward its centreline.
+  const signals=streetPlan.poles.map(pole=>{
+    const frame=roadFrame([pole.x,pole.z],world);
+    return {...pole,armYaw:yawToward(frame.toward),arm:pole.vehicle?Math.min(6,Math.max(3,frame.distance)):0,roadYaw:Math.atan2(frame.dx,frame.dz)};
+  });
+  return {stops,racks,benches,bins,postBoxes,signals};
+}
+
+// Solid parts, never wider than the drawn object.
+export function furnitureObstacles(plan){
+  return [
+    ...plan.stops.map(s=>({id:s.id,sector:'city-streets',kind:'pole',x:s.x,z:s.z,radius:.07,height:3})),
+    ...plan.stops.filter(s=>s.shelter).map(s=>({id:s.id+':shelter',sector:'city-streets',kind:'shelter',x:s.x+Math.sin(s.yaw)*-1.2,z:s.z+Math.cos(s.yaw)*-1.2,yaw:s.along,halfX:1.9,halfZ:.75,height:2.5})),
+    ...plan.racks.map(r=>({id:r.id,sector:'city-streets',kind:'pole',x:r.x,z:r.z,radius:.06,height:1})),
+    ...plan.postBoxes.map(p=>({id:p.id,sector:'city-streets',kind:'post-box',x:p.x,z:p.z,radius:.3,height:1.3})),
+    ...plan.bins.map(b=>({id:b.id,sector:'city-streets',kind:'bin',x:b.x,z:b.z,radius:.3,height:1.1})),
+  ];
+}
+
+function signAtlas(stops){
+  const rows=Math.max(1,stops.length),[element,ctx]=canvas(256,256*rows);
+  stops.forEach((stop,i)=>{
+    const y=i*256;
+    ctx.fillStyle='#f4f2ec';ctx.fillRect(0,y,256,256);
+    ctx.fillStyle='#d5242b';ctx.fillRect(10,y+10,236,120);
+    ctx.fillStyle='#fff';ctx.font='bold 74px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('TTC',128,y+72);
+    ctx.fillStyle='#1d1d1f';ctx.font='bold 40px Arial, sans-serif';ctx.fillText(stop.routes.slice(0,3).join('  ')||'STOP',128,y+170);
+    ctx.font='22px Arial, sans-serif';ctx.fillText('BUS STOP',128,y+222);
+  });
+  return canvasTexture(element,{repeat:false});
+}
+
+export function buildStreetFurniture(world,plan,quality='high'){
+  const body=new Batch(),glow=new Batch(),signs=new Batch(),glass=new Batch();
+  const box=new THREE.BoxGeometry(1,1,1),seg=quality==='low'?6:10;
+  const cyl=new THREE.CylinderGeometry(1,1,1,seg).translate(0,.5,0);
+  const taper=new THREE.CylinderGeometry(.6,1,1,seg).translate(0,.5,0);
+  const ring=new THREE.TorusGeometry(.26,.025,6,18);
+  const YELLOW=0xe7b928,BLACK=0x1d1e1f,GREY=0x8f8f8a,STEEL=0x9ea3a5,CONCRETE=0xa9a69e;
+  const at=(group,lx,ly,lz)=>{
+    const c=Math.cos(group.yaw),s=Math.sin(group.yaw);
+    return [group.x+lx*c+lz*s,ly,group.z-lx*s+lz*c];
+  };
+  const piece=(group,geometry,[lx,ly,lz],scale,color,batch=body,yaw=0,pitch=0,roll=0)=>{
+    const [x,y,z]=at(group,lx,ly,lz);batch.add(geometry,place(x,y,z,group.yaw+yaw,scale,pitch,roll),color);
+  };
+  // Toronto signals: yellow housings, black backplates with a yellow border, on grey steel poles.
+  const head=(group,[lx,ly,lz],yaw=0,lit='green')=>{
+    piece(group,box,[lx,ly,lz],[.62,1.32,.06],YELLOW,body,yaw);
+    piece(group,box,[lx,ly,lz+.01],[.52,1.22,.07],BLACK,body,yaw);
+    piece(group,box,[lx,ly,lz+.14],[.34,1.02,.26],YELLOW,body,yaw);
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    [['red',.34],['amber',0],['green',-.34]].forEach(([name,dy])=>{
+      const color=name===lit?{red:0xff3b2a,amber:0xffb01f,green:0x39e07c}[name]:0x2a2a28;
+      piece(group,cyl,[lx+.29*s,ly+dy,lz+.29*c],[.12,.05,.12],color,name===lit?glow:body,yaw,Math.PI/2);
+    });
+  };
+  for(const signal of plan.signals){
+    const height=signal.vehicle?6.4:3.4,g={x:signal.x,z:signal.z,yaw:signal.yaw};
+    piece(g,taper,[0,0,0],[.12,height,.12],GREY);
+    piece(g,cyl,[0,0,0],[.2,.25,.2],GREY);
+    // Pedestrian head across the crosswalk: lit orange hand above, white walker below.
+    piece(g,box,[0,2.6,.2],[.42,.78,.3],YELLOW);
+    piece(g,box,[0,2.78,.36],[.3,.3,.02],0xff7a1a,glow);
+    piece(g,box,[0,2.42,.36],[.3,.3,.02],0x2b2b2b);
+    piece(g,box,[0,3.0,.08],[.06,.06,.25],GREY);
+    if(signal.vehicle){
+      // Mast arm over the road, two heads facing oncoming traffic.
+      const arm={x:signal.x,z:signal.z,yaw:signal.armYaw};
+      piece(arm,box,[0,6.1,signal.arm/2],[.14,.14,signal.arm],GREY);
+      piece(arm,box,[0,5.6,signal.arm*.25],[.05,1,.05],GREY,body,0,0,0);
+      const face=signal.roadYaw-signal.armYaw;
+      for(const t of [.55,.92])head(arm,[0,5.35,signal.arm*t],face);
+      head(g,[0,4.3,-.25],face);
+    }
+  }
+  for(const p of plan.lamps??[]){
+    // Concrete davit pole with a cobra-head luminaire over the street.
+    const g={x:p.x,z:p.z,yaw:p.yaw};
+    piece(g,taper,[0,0,0],[.15,8.2,.15],CONCRETE);
+    piece(g,box,[0,8.05,-.55],[.09,.09,1.3],CONCRETE,body,0,-.25);
+    piece(g,box,[0,8.25,-1.6],[.09,.09,1.1],CONCRETE,body,0,.05);
+    piece(g,box,[0,8.2,-2.35],[.36,.16,.78],0x8b8e8f);
+    piece(g,box,[0,8.1,-2.35],[.26,.03,.56],0xfff1cf,glow);
+  }
+  for(const dock of plan.docks??[]){
+    const g={x:dock.x,z:dock.z,yaw:dock.yaw},span=dock.count*.72;
+    piece(g,box,[0,.04,0],[span+.6,.08,.7],0x6f726f);
+    piece(g,box,[span/2+.35,.95,0],[.42,1.9,.36],0x2f3533);
+    piece(g,box,[span/2+.35,1.45,.19],[.32,.5,.02],0x9ad2ff,glow);
+    for(let i=0;i<dock.count;i++){
+      const x=-span/2+.36+i*.72;
+      piece(g,box,[x,.45,-.25],[.1,.8,.12],0x2f3533);
+      if(quality==='low'||i%5===3)continue;
+      // Bike: two wheels and a frame, Bike Share Toronto green-and-black.
+      for(const dz of [-.45,.5])piece(g,ring,[x,.34,dz+.2],[1.3,1.3,1.3],0x1b1c1c,body,Math.PI/2);
+      piece(g,box,[x,.62,.22],[.05,.05,.9],0x3d8b4a,body,0,.25);
+      piece(g,box,[x,.92,-.18],[.42,.04,.05],0x202020);
+    }
+  }
+  const stopAtlas=plan.stops.length?signAtlas(plan.stops):null;
+  plan.stops.forEach((stop,i)=>{
+    const g={x:stop.x,z:stop.z,yaw:stop.yaw};
+    piece(g,cyl,[0,0,0],[.045,3,.045],GREY);
+    // Double-sided flag sign facing along the road.
+    const v0=1-(i+1)/plan.stops.length,v1=1-i/plan.stops.length;
+    for(const side of [1,-1]){
+      const c=Math.cos(stop.along),s=Math.sin(stop.along),[px,,pz]=at(g,0,0,0),o=.03*side;
+      const corner=(u,v)=>[px+u*c+o*s,v,pz-u*s+o*c];
+      const a=corner(.05,2.35),b=corner(.55,2.35),cc=corner(.55,2.95),d=corner(.05,2.95);
+      signs.quad(side>0?a:b,side>0?b:a,side>0?cc:d,side>0?d:cc,0xffffff,[s*side,0,c*side],[[0,v0],[1,v0],[1,v1],[0,v1]]);
+    }
+    if(stop.shelter){
+      // Glass shelter set back from the kerb, with an advertising light box at one end.
+      const back={x:stop.x+Math.sin(stop.yaw)*-1.2,z:stop.z+Math.cos(stop.yaw)*-1.2,yaw:stop.along};
+      for(const [lx,lz] of [[-1.8,-.7],[1.8,-.7],[-1.8,.7],[1.8,.7]])piece(back,box,[lx,1.2,lz],[.07,2.4,.07],0x3a3d3f);
+      piece(back,box,[0,2.45,0],[3.9,.1,1.7],0x3a3d3f);
+      piece(back,box,[0,1.3,-.7],[3.5,1.9,.03],0xb9d3dc,glass);
+      piece(back,box,[-1.8,1.3,0],[.03,1.9,1.3],0xb9d3dc,glass);
+      piece(back,box,[1.8,1.3,0],[.12,1.9,1.3],0xf1ead8,glow);
+      piece(back,box,[0,.45,-.45],[2.2,.06,.4],0x5a4a3a);
+    }
+  });
+  for(const r of plan.racks){
+    const g={x:r.x,z:r.z,yaw:r.yaw};
+    piece(g,cyl,[0,0,0],[.04,.95,.04],STEEL);piece(g,ring,[0,.72,0],[1,1,1],STEEL);
+  }
+  for(const b of plan.benches){
+    const g={x:b.x,z:b.z,yaw:b.yaw};
+    for(const lx of [-.75,.75])piece(g,box,[lx,.22,0],[.06,.44,.5],0x2c2f30);
+    for(let k=0;k<3;k++)piece(g,box,[0,.46,-.16+k*.16],[1.8,.04,.12],0x8a6a46);
+    for(let k=0;k<2;k++)piece(g,box,[0,.65+k*.16,-.27],[1.8,.11,.04],0x8a6a46);
+  }
+  for(const b of plan.bins){
+    // Toronto street bin: dark body with litter, recycling and organics openings.
+    const g={x:b.x,z:b.z,yaw:b.yaw};
+    piece(g,box,[0,.5,0],[.74,1.0,.46],0x5e6568);
+    piece(g,box,[0,1.03,0],[.78,.06,.5],0x6d7476);
+    [0xbfc2c0,0x2d6bb0,0x3e8a4a].forEach((c,k)=>piece(g,box,[-.23+k*.23,.82,.235],[.18,.09,.02],c));
+  }
+  for(const p of plan.postBoxes){
+    const g={x:p.x,z:p.z,yaw:p.yaw};
+    piece(g,box,[0,.6,0],[.5,1.2,.45],0xc8202a);piece(g,cyl,[0,1.2,0],[.25,.04,.25],0xc8202a);
+    piece(g,box,[0,1.0,.23],[.3,.04,.02],0x1d1d1d);
+  }
+  for(const g of [box,cyl,taper,ring])g.dispose();
+  const root=new THREE.Group();root.name='toronto:street-furniture';
+  const owned=[];
+  const add=(batch,material,name,shadow)=>{
+    owned.push(material);if(material.map)owned.push(material.map);
+    if(batch.empty)return;
+    const geometry=batch.geometry();owned.push(geometry);
+    const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.castShadow=shadow&&quality==='high';mesh.receiveShadow=true;root.add(mesh);
+  };
+  add(body,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.15}),'toronto:furniture',true);
+  // Lenses and light boxes glow in their own vertex colour.
+  const glowMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.4});
+  glowMaterial.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n\ttotalEmissiveRadiance+=vColor.rgb*.85;');
+  };
+  glowMaterial.customProgramCacheKey=()=>'toronto-glow';
+  add(glow,glowMaterial,'toronto:lights',false);
+  if(stopAtlas)add(signs,new THREE.MeshStandardMaterial({map:stopAtlas,roughness:.5,vertexColors:true}),'toronto:ttc-signs',false);
+  add(glass,new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.32,roughness:.1,metalness:.1,depthWrite:false}),'toronto:shelter-glass',false);
+  return {root,dispose(){root.removeFromParent();for(const item of owned)item.dispose();},
+    stats:{signals:plan.signals.length,lamps:(plan.lamps??[]).length,stops:plan.stops.length,shelters:plan.stops.filter(s=>s.shelter).length,
+      racks:plan.racks.length,benches:plan.benches.length,bins:plan.bins.length,postBoxes:plan.postBoxes.length,drawCalls:root.children.length}};
+}
+
+// Mapped trees outside the park models: conifers where OSM says needleleaved.
+// Trees inside areas OSM maps as natural=wood (iteration 2): a jittered grid inside the
+// outline, clear of paths and roads. Placement inside the wood is illustrative; the wood is not.
+export function woodTrees(world,quality='high'){
+  const spacing=quality==='low'?10:7,trees=[];
+  const ways=world.features.filter(f=>f.kind==='path');
+  const inside=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,zi]=ring[i],[xj,zj]=ring[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)hit=!hit;}return hit;};
+  for(const wood of world.features.filter(f=>f.kind==='green'&&f.tags?.natural==='wood')){
+    const rand=seeded(Number(wood.osmId)%100000+11),xs=wood.points.map(p=>p[0]),zs=wood.points.map(p=>p[1]);
+    for(let x=Math.min(...xs)+spacing/2;x<Math.max(...xs);x+=spacing)for(let z=Math.min(...zs)+spacing/2;z<Math.max(...zs);z+=spacing){
+      const p=[x+(rand()-.5)*spacing*.7,z+(rand()-.5)*spacing*.7];
+      if(!inside(p,wood.points))continue;
+      if(ways.some(w=>w.points.some((q,i)=>i&&nearSegment(p,w.points[i-1],q)<(isCarRoad(w)?roadHalf(w):walkHalf(w))+1.8)))continue;
+      const [w,n,e,s]=world.bbox;if(p[0]<w+1||p[0]>e-1||p[1]<n+1||p[1]>s-1)continue;
+      trees.push({osmId:Number(wood.osmId)*1000+trees.length,wood:wood.osmId,x:p[0],z:p[1],tags:{leaf_type:rand()<.15?'needleleaved':'broadleaved'}});
+    }
+  }
+  return trees;
+}
+
+export function buildMappedTrees(trees,quality='high'){
+  const batch=new Batch(),seg=quality==='low'?6:9;
+  const cone=new THREE.ConeGeometry(1,1,seg).translate(0,.5,0),trunk=new THREE.CylinderGeometry(.7,1,1,6).translate(0,.5,0);
+  const crown=new THREE.IcosahedronGeometry(1,1);
+  for(const tree of trees){
+    const rand=seeded(Number(tree.osmId)%100000+3),h=7+rand()*3;
+    batch.add(trunk,place(tree.x,0,tree.z,0,[.2,h*.3,.2]),0x5b4634);
+    if(tree.tags?.leaf_type==='needleleaved'){
+      for(let k=0;k<4;k++){const r=(1.9-k*.4)*(.9+rand()*.2);batch.add(cone,place(tree.x,h*.18+k*h*.18,tree.z,rand()*6,[r,h*.34,r]),new THREE.Color(0x2e4a32).multiplyScalar(.9+k*.06));}
+    }else{
+      for(let k=0;k<3;k++)batch.add(crown,place(tree.x+(rand()-.5)*1.6,h*.62+rand()*1.2,tree.z+(rand()-.5)*1.6,rand()*6,[2.2+rand(),1.8+rand()*.6,2.2+rand()]),new THREE.Color(0x5d7a3c).multiplyScalar(.85+rand()*.25));
+    }
+  }
+  for(const g of [cone,trunk,crown])g.dispose();
+  const geometry=batch.geometry(),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,flatShading:true});
+  const mesh=new THREE.Mesh(geometry,material);mesh.name='toronto:mapped-trees';mesh.castShadow=quality==='high';mesh.receiveShadow=true;
+  return {root:mesh,dispose(){mesh.removeFromParent();geometry.dispose();material.dispose();}};
+}

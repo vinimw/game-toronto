@@ -26,6 +26,8 @@ import {pathWidth} from './visual-settings.js';
 import {entranceDressingObstacles,entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
 import {torontoCityArt} from './toronto-scene.js';
+import {planBuilding} from './toronto-buildings.js';
+import {torontoDrawsPath} from './toronto-street-art.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
 import {setFacadeDetail} from './facade-shader.js';
@@ -159,7 +161,9 @@ export function buildWorld(scene,world,portals=[],evidence){
     scene.add(mesh);
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   });
-  const routeMeshes=terrain?paths.map(feature=>({...feature,points:densify(feature.points)})):paths;
+  // Toronto scene: asphalt, sidewalks and paint are drawn by toronto-street-art.js (spec 0017).
+  const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):paths;
+  const routeMeshes=terrain?drawnPaths.map(feature=>({...feature,points:densify(feature.points)})):drawnPaths;
   addPathBatches(scene,routeMeshes,style,pathWidth,texture,evidence?.strip,real,terrain,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
     hill?((feature,base)=>feature.osmId===cherryHill.trailId&&(base?hillSurface(base,'path'):true)):null);
   let vegetation,cameraOccluders=new Set();
@@ -206,6 +210,13 @@ export function buildWorld(scene,world,portals=[],evidence){
     const blocker={kind:'building',id:feature.osmId??null,points:feature.points,minHeight:terrain?placement.bottom:floor};
     // The station's exterior is its own model (src/high-park-station.js, Toronto scene).
     if(feature.visual==='station'){cameraObstacles.push({...blocker,height:floor+(feature.stationPart==='head-house'?5.6:4.6)});return;}
+    // Toronto scene (spec 0017): buildings are merged by toronto-buildings.js; houses keep the shared generator.
+    const toronto=world.dataset==='toronto-city'?planBuilding(feature,world):null;
+    if(toronto&&toronto.type!=='house'){
+      record.height=toronto.totalHeight;record.torontoType=toronto.type;
+      cameraObstacles.push({...blocker,height:toronto.totalHeight+floor});
+      return;
+    }
     if(world.mode==='demo'&&feature.visual==='park-cafe'){
       const cafe=buildDemoCafe(feature);
       scene.add(cafe.group);furniture.push(...cafe.obstacles);

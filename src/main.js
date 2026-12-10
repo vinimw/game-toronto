@@ -163,6 +163,15 @@ async function startGame(){
     await manager.load('toronto','start',{keepProgress:true});
     showToast(world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
     afterFirstScene();
+    // Dev-only deep link: ?city=x,z,yaw puts the character at that point of the Toronto scene (spec 0017).
+    if(import.meta.env.DEV&&flags.has('city')&&!flags.has('at')){
+      const [x,z,yaw=0]=flags.get('city').split(',').map(Number);
+      if([x,z,yaw].every(Number.isFinite)){
+        avatar.root.position.set(x,0,z);
+        avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
+        Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+      }
+    }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
     if(import.meta.env.DEV&&flags.has('at')){
       const [x,z,yaw=0]=flags.get('at').split(',').map(Number);
@@ -286,7 +295,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     avatar.root.position.y=stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
     avatar.resetMotion();
     current.yaw=active.yaw;Object.assign(view,current);recentering.reset();coupledRig.reset(active.yaw);cameraClearance=null;
-    note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)':(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
+    note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)'+(world.city?.context?' · árvores de rua: Toronto Open Data (Open Government Licence – Toronto) · modelos de árvore: "Handpainted Tree Pack", rudolfs (CC BY 4.0)':''):(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
     const source=$('data-status');
     source.dataset.origin=world.mode==='osm'?'osm':'demo';
     source.textContent=world.mode==='osm'?'OSM REAL':'DEMO';

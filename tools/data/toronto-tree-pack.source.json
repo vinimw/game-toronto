@@ -1,0 +1,22 @@
+{
+  "title": "Handpainted Tree Pack",
+  "author": "rudolfs (https://sketchfab.com/rudolfs)",
+  "license": "CC-BY-4.0",
+  "source": "https://sketchfab.com/3d-models/handpainted-tree-pack-d246b8b4439d44c6adc854ebc5ffc5ba",
+  "sourceSha256": "28d17eef786d00de18a022339a47382d64eb5727fe302df87b336852afe11691",
+  "outputSha256": "bddab9deaca151ac8c83416ade617af07bc9c442e9a79a79f59dde0424eb88da",
+  "trees": [
+    "oak_green_1",
+    "oak_green_2",
+    "birch_green_1",
+    "birch_green_2",
+    "birch_green_3",
+    "pine_1",
+    "pine_2",
+    "pine_3",
+    "spruce_2",
+    "spruce_3"
+  ],
+  "textureSize": 512,
+  "builtBy": "tools/art/build_toronto_tree_pack.mjs"
+}

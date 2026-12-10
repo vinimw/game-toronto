@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | north-gate.glb | Modelagem original em Blender, escopo Toronto Live | Asset autoral do projeto. O desenho aproxima a arquitetura documentada nas referências da entrada. |
 | maple-*, oak-*, sakura-*.glb | Gerador e atlas autorais em tools/art | Assets autorais do projeto. Folhas e flores recortadas por máscara, sem fotografias. |
+| toronto-tree-pack.glb | [“Handpainted Tree Pack”, rudolfs, Sketchfab](https://sketchfab.com/3d-models/handpainted-tree-pack-d246b8b4439d44c6adc854ebc5ffc5ba) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modificado: só as árvores verdes (carvalho, bétula, pinheiro, abeto), eixo Y para cima, texturas reduzidas a 512 px (`tools/art/build_toronto_tree_pack.mjs`; SHA-256 da origem em `tools/data/toronto-tree-pack.source.json`). Crédito no rodapé do jogo, cena Toronto. |
 | asphalt_track-*.jpg | [Poly Haven · Asphalt Track](https://polyhaven.com/a/asphalt_track) | CC0. Diffuse, normal GL e ARM de 1K reamostrados para 512 px. |
 | concrete_pavement-*.jpg | [Poly Haven · Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | CC0. Diffuse, normal GL e ARM de 1K reamostrados para 512 px. |
 | stone_wall-*.jpg | [Poly Haven · Stone Wall](https://polyhaven.com/a/stone_wall) | CC0. Diffuse, normal GL e ARM de 1K reamostrados para 512 px. |
