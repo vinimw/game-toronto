@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {Batch,place} from './toronto-batch.js';
+import {groundY} from './toronto-ground.js';
 import {roadChains,sectionAt,isCarRoad,roadHalf,measure,at,project} from './toronto-street-art.js';
 
 // Cars of the Toronto scene (docs/specs/0017, iteration 2). Behaviour, not geography,
@@ -310,7 +311,7 @@ export function buildTraffic(world,quality='high'){
     const counts=meshes.map(()=>0);
     const put=(car,heading)=>{
       const mesh=meshes[car.model],i=counts[car.model]++;
-      mesh.setMatrixAt(i,matrix.copy(place(car.x,.04,car.z,heading)));
+      mesh.setMatrixAt(i,matrix.copy(place(car.x,.04+groundY(car.x,car.z),car.z,heading)));
       colour.setHex(car.model===3?TAXI:PAINTS[car.tone%PAINTS.length]);mesh.setColorAt(i,colour);
     };
     for(const car of parked)put(car,car.heading);

@@ -28,10 +28,12 @@ import {highParkStreaming} from './high-park-streaming.js';
 import {torontoCityArt} from './toronto-scene.js';
 import {planBuilding} from './toronto-buildings.js';
 import {torontoDrawsPath} from './toronto-street-art.js';
+import {stationBase,ttcStationPlans} from './toronto-stations.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
 import {setFacadeDetail} from './facade-shader.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
+import {groundGeometry as groundGeometry_,borderLevel,drapeMesh} from './toronto-ground.js';
 import {parkEnvironment} from './park-environment.js';
 import {createForestPlacements} from './park-forest.js';
 const material=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
@@ -109,6 +111,8 @@ export function buildWorld(scene,world,portals=[],evidence){
   const sun=new THREE.DirectionalLight(style.sun.color,style.sun.strength);sun.position.set(...style.sun.position);scene.add(sun);
   const characterShadow=createCharacterShadow(scene,sun,world.terrain?new THREE.Vector3(-44,63,-32):null);
   const {terrain}=world;
+  // Spec 0018: the Toronto scene's HRDEM ground (not world.terrain, which drives the park's own art).
+  const ground=world.dataset==='toronto-city'?world.city?.ground??null:null;
   const texture=terrainTexture(real);
   const hill=terrain&&world.cherryEnabled!==false;
   if(terrain){
@@ -119,8 +123,14 @@ export function buildWorld(scene,world,portals=[],evidence){
   if(!terrain){
     const groundGeometry=new THREE.PlaneGeometry(8000,8000);
     worldUVs(groundGeometry,true,real);
-    const ground=new THREE.Mesh(groundGeometry,new THREE.MeshLambertMaterial({color:style.ground,map:texture}));
-    ground.rotation.x=-Math.PI/2;ground.position.y=-.1;ground.receiveShadow=true;scene.add(ground);
+    const plane=new THREE.Mesh(groundGeometry,new THREE.MeshLambertMaterial({color:style.ground,map:texture}));
+    plane.rotation.x=-Math.PI/2;plane.position.y=ground?borderLevel(ground)-.6:-.1;plane.receiveShadow=true;scene.add(plane);
+    if(ground){
+      const geometry=groundGeometry_(ground);worldUVs(geometry,false,real);
+      const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground';mesh.receiveShadow=true;
+      mesh.userData={system:'toronto-ground',source:'HRDEM 2 m DTM averaged to 8 m (Natural Resources Canada, OGL – Canada)'};
+      scene.add(mesh);
+    }
   }
   const greens=world.features.filter(f=>f.kind==='green'),paths=world.features.filter(f=>f.kind==='path'||f.kind==='rail');
   const buildings=world.features.filter(f=>f.kind==='building'),sourceWaters=world.features.filter(f=>f.kind==='water');
@@ -134,7 +144,9 @@ export function buildWorld(scene,world,portals=[],evidence){
     const wooded=feature.tags?.landuse==='forest'||(real&&feature.tags?.natural==='wood');
     const height=real&&feature.tags?.landuse==='grass'?-.021:real&&wooded?-.023:-.025;
     const mesh=flat(feature.points,height,wooded?style.woodland:style.meadow);
-    worldUVs(mesh.geometry,true,real);mesh.material.map=texture;scene.add(mesh);
+    worldUVs(mesh.geometry,true,real);mesh.material.map=texture;
+    if(ground)drapeMesh(mesh,ground,6);
+    scene.add(mesh);
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   }
   let entrance=null,quality='high',detailFocus=[];
@@ -163,8 +175,8 @@ export function buildWorld(scene,world,portals=[],evidence){
   });
   // Toronto scene: asphalt, sidewalks and paint are drawn by toronto-street-art.js (spec 0017).
   const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):paths;
-  const routeMeshes=terrain?drawnPaths.map(feature=>({...feature,points:densify(feature.points)})):drawnPaths;
-  addPathBatches(scene,routeMeshes,style,pathWidth,texture,evidence?.strip,real,terrain,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
+  const routeMeshes=terrain||ground?drawnPaths.map(feature=>({...feature,points:densify(feature.points)})):drawnPaths;
+  addPathBatches(scene,routeMeshes,style,pathWidth,texture,evidence?.strip,real,terrain??ground??undefined,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
     hill?((feature,base)=>feature.osmId===cherryHill.trailId&&(base?hillSurface(base,'path'):true)):null);
   let vegetation,cameraOccluders=new Set();
   const activeSakuraArts=new Set();
@@ -204,10 +216,10 @@ export function buildWorld(scene,world,portals=[],evidence){
   }):null;
   buildings.forEach((feature,index)=>{
     const definition=findLandmark(world,feature);
-    const placement=buildingPlacement(world,feature),{floor}=placement;
+    const placement=buildingPlacement(ground?{...world,terrain:ground}:world,feature),{floor}=placement;
     const record={feature,placement,height:contextHeight(feature)};
     buildingPlacements.push(record);
-    const blocker={kind:'building',id:feature.osmId??null,points:feature.points,minHeight:terrain?placement.bottom:floor};
+    const blocker={kind:'building',id:feature.osmId??null,points:feature.points,minHeight:terrain||ground?placement.bottom:floor};
     // The station's exterior is its own model (src/high-park-station.js, Toronto scene).
     if(feature.visual==='station'){cameraObstacles.push({...blocker,height:floor+(feature.stationPart==='head-house'?5.6:4.6)});return;}
     // Toronto scene (spec 0017): buildings are merged by toronto-buildings.js; houses keep the shared generator.
@@ -257,11 +269,12 @@ export function buildWorld(scene,world,portals=[],evidence){
     }
   });
   buildingBatches?.attach();
+  const ttcPlans=ground?ttcStationPlans(world):null;
   for(const canopy of world.features.filter(f=>f.kind==='canopy'))
-    cameraObstacles.push({kind:'canopy',id:canopy.osmId,points:canopy.points,minHeight:canopy.minHeight??3.45,height:canopy.height??4.1});
+    {const ttc=canopy.stationId&&ttcPlans?.find(p=>p.id===canopy.stationId);const base=ttc?stationBase(ttc,ground):ground?ground.grade(canopy.points).high:0;cameraObstacles.push({kind:'canopy',id:canopy.osmId,points:canopy.points,minHeight:base+(canopy.minHeight??3.45),height:base+(canopy.height??4.1)});}
   if(world.entranceEnabled)furniture.push(...entranceGateBlocks(world));
   // Toronto scene: the same masonry piers of the park's main gate, on flat ground.
-  if(world.dataset==='toronto-city')furniture.push(...entranceGateBlocks({...world,terrain:{at:()=>0}}));
+  if(world.dataset==='toronto-city')furniture.push(...entranceGateBlocks({...world,terrain:ground??{at:()=>0}}));
   if(terrain)furniture.push(...tennisBlocks(world),...trainFootprints(world),...southernBlocks(world));
   cameraObstacles.push(...furniture);
   const collisionFeatures=furniture.length?[...world.features,...furniture]:world.features;
@@ -327,7 +340,7 @@ export function buildWorld(scene,world,portals=[],evidence){
       [px-1.8,pz-.125],[px+1.8,pz-.125],[px+1.8,pz+.125],[px-1.8,pz+.125],
     ]});
   }
-  return {terrain,buildingPlacements,streaming,collisionTrace,physicalObstacles,
+  return {terrain:terrain??ground??undefined,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};

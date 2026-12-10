@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {nearSegment} from './geo.js';
 import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
+import {activeGround,addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {normalizeRing} from './building-shape.js';
 
 // Exteriors of Keele and Dundas West stations (docs/specs/0018). Footprints, entrances and the
@@ -140,6 +141,12 @@ const STYLE={
   'dundas-west':{brick:0x7a4a3a,trim:0xa8a296,glass:0x557280,soffit:0x4a4d50,concrete:0x9c968c,roof:0x47423f},
 };
 
+export function stationBase(plan,ground){
+  if(!ground)return 0;
+  const main=plan.pavilions?.find(p=>p.main);
+  return plan.kind==='deck'&&main?ground.at(...main.centre):ground.grade(plan.ring).high;
+}
+
 export function buildTtcStations(world,quality='high'){
   const plans=ttcStationPlans(world);
   const root=new THREE.Group();root.name='toronto:ttc-stations';
@@ -162,18 +169,23 @@ export function buildTtcStations(world,quality='high'){
     const x=frame.centre[0]+frame.u[0]*s+frame.n[0]*t,z=frame.centre[1]+frame.u[1]*s+frame.n[1]*t;
     batch.add(unit,place(x,y+h/2,z,Math.atan2(-frame.u[1],frame.u[0]),[w,h,d]),color);
   };
-  const sign=(text,at,u,n,y,width,height,both=false)=>signs.push({text,at,u,n,y,width,height,both});
+  const sign=(text,at,u,n,y,width,height,both=false)=>signs.push({text,at,u,n,y:y+Batch.lift,width,height,both});
+  // Spec 0018: Dundas West stands level on the highest ground under it (park rule, with a plinth).
+  // Keele's deck keeps its clearance over Keele St: it is levelled at the main pavilion's door and
+  // runs into the slope to the west (the ground rises 8 m under it); piers reach their own ground.
   for(const plan of plans){
     const style=STYLE[plan.style];
+    const base=stationBase(plan,activeGround());Batch.lift=base;
     if(plan.kind==='deck'){
       const {bottom,top}=DECK;
       wallBand(solid,plan.ring,bottom,bottom+1.1,style.concrete,.02);
       wallBand(glass,plan.ring,bottom+1.1,top-1.3,style.glass);
       wallBand(solid,plan.ring,top-1.3,top,style.brick,.02);
       slab(plan.ring,top,style.roof);slab(plan.ring,bottom,style.soffit,false);
-      for(const [x,z] of plan.piers)solid.add(unit,place(x,bottom/2,z,0,[1.1,bottom,1.1]),style.concrete);
+      for(const [x,z] of plan.piers){const foot=groundY(x,z),h=Math.max(.3,base+bottom-foot+.3);Batch.lift=foot-.3;solid.add(unit,place(x,h/2,z,0,[1.1,h,1.1]),style.concrete);}
       for(const p of plan.pavilions){
-        const h=p.main?bottom:3.6;
+        const foot=groundY(...p.centre);Batch.lift=foot;
+        const h=p.main?base+bottom-foot:3.6;
         // Brick body with a glass storefront on the door side, a canopy over the door.
         piece(solid,p,0,.6,0,p.width,h,p.depth-1.2,style.brick);
         piece(glass,p,0,-p.depth/2+.45,0,p.width-1.2,2.9,.3,style.glass);
@@ -193,6 +205,7 @@ export function buildTtcStations(world,quality='high'){
         }
       }
     }else{
+      const {high,low}=groundGrade(plan.ring);if(high-low>.05)addPlinth((...q)=>solid.quad(...q),plan.ring,high-low+.3,style.brick);
       // Dundas West: plinth, a glass band between brick piers, a deep fascia and a flat roof.
       wallBand(solid,plan.ring,0,.9,style.brick,.01);
       wallBand(glass,plan.ring,.9,3.4,style.glass);
@@ -218,6 +231,7 @@ export function buildTtcStations(world,quality='high'){
       plan.obstacles.push({id:`ttc:${plan.id}:post`,sector:'toronto-stations',station:plan.id,kind:'pole',x:post[0],z:post[1],radius:.15,height:3.5});
     }
   }
+  Batch.lift=0;
   const mesh=(batch,material,name)=>{
     if(batch.empty){material.dispose();return;}
     const geometry=batch.geometry(),m=new THREE.Mesh(geometry,material);m.name=name;m.receiveShadow=true;m.castShadow=quality==='high';root.add(m);owned.push(geometry,material);

@@ -169,7 +169,7 @@ async function startGame(){
     if(import.meta.env.DEV&&flags.has('city')&&!flags.has('at')){
       const [x,z,yaw=0]=flags.get('city').split(',').map(Number);
       if([x,z,yaw].every(Number.isFinite)){
-        avatar.root.position.set(x,0,z);
+        avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
         avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
         Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       }
@@ -302,7 +302,8 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     source.dataset.origin=world.mode==='osm'?'osm':'demo';
     source.textContent=world.mode==='osm'?'OSM REAL':'DEMO';
     $('osm-attribution').classList.toggle('hidden',world.mode!=='osm');
-    if(stats.terrain){source.textContent='OSM · PRÉVIA';note+=' · Altimetria HRDEM (Recursos Naturais do Canadá)';}
+    if(stats.terrain){if(!world.city)source.textContent='OSM · PRÉVIA';note+=' · Altimetria HRDEM (Recursos Naturais do Canadá)';}
+    if(world.city?.sidewalks?.inventory)note+=' · calçadas: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
     $('place-name').textContent=regionManifest[active.id].name;
     $('brand-region').textContent=active.id==='toronto'?(world.city?'TORONTO · BLOOR ST W':'TORONTO · DEMONSTRAÇÃO'):'TORONTO · HIGH PARK';

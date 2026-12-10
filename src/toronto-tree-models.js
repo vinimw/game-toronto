@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {seeded} from './geo.js';
+import {groundY} from './toronto-ground.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Street-tree species of the Toronto scene (docs/specs/0017). Maples and oaks near the walk use
@@ -92,7 +93,7 @@ export function buildSpeciesTrees(trees,{far=()=>false,quality='high',chunk=()=>
   const pose=new THREE.Matrix4(),matrix=new THREE.Matrix4(),colour=new THREE.Color(),unit=new THREE.Matrix4();
   const place=(mesh,list,height,partMatrix)=>list.forEach((tree,i)=>{
     const rand=seeded(Math.abs(Number(tree.id)||1)%2147483647+3),s=treeHeight(tree)*(.92+rand()*.16)/height;
-    pose.makeRotationY(rand()*Math.PI*2).scale(new THREE.Vector3(s,s,s)).setPosition(tree.x,0,tree.z);
+    pose.makeRotationY(rand()*Math.PI*2).scale(new THREE.Vector3(s,s,s)).setPosition(tree.x,groundY(tree.x,tree.z),tree.z);
     mesh.setMatrixAt(i,matrix.multiplyMatrices(pose,partMatrix));
     const v=.9+rand()*.15;mesh.setColorAt(i,colour.setRGB(v,v,v*.97));
   });

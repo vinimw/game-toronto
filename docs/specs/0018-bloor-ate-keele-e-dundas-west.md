@@ -247,11 +247,40 @@ Problemas vistos no teste manual: esquinas com o asfalto encostando direto na gr
 - **Servidor de desenvolvimento:** o Vite calcula a versão dos arquivos de dados ao iniciar. Depois de reimportar os dados é preciso reiniciar o servidor, ou o cache de assets entrega a cópia antiga. O build do Pages não tem esse problema.
 - Teste novo: curvas tangentes às bordas das duas vias, com raio constante, e meios-fios de esquina desenhados, inclusive na Bloor. O teste de caminhada passou a usar o mesmo plano de ruas da cena (recorte inteiro).
 
+### Iteração: elevação e calçadas (pedido do usuário)
+**Fontes e precedência**
+- **Relevo:** recorte do HRDEM, o mesmo MNT de 2 m (Recursos Naturais do Canadá, Open Government Licence – Canada) do parque.
+  - Cobre o entorno inteiro (43,6505–43,6605 N, −79,4740 a −79,4465 O) em células de 8 m, pela média das células de 2 m (`tools/import_terrain.py --bbox --size 278,140 --resampling average --zero-from`).
+  - O zero é o mesmo do High Park (111,29 m), por isso o portão fica na mesma altura dos dois lados.
+  - Arquivo `public/data/toronto-terrain.json` (230 KB, sha `fae56aa5…` do recorte); o GeoTIFF fonte fica em `tools/data/toronto-hrdem.tif`.
+- **Calçadas** (precedência fixa):
+  1. geometria mapeada no OSM;
+  2. tags `sidewalk*` da própria via no OSM (`separate` conta como "existe");
+  3. lado indicado pelo Sidewalk Inventory da Prefeitura (Open Government Licence – Toronto, zip sha `f772e27a…`).
+  - A calçada gerada corre paralela ao eixo OSM, a 1,2 m (via principal) ou 2,6 m (local) da guia. Não usa a geometria da Prefeitura, então não se misturam coordenadas de fontes diferentes.
+  - Não é gerada onde já há calçada mapeada a até 7 m da guia, dentro de prédios, sobre outra rua ou fora do recorte.
+  - O importador guarda só id, nome, código, tipo e geometria dos 471 trechos da Prefeitura, sem faixas de endereço.
+- **Divergências registradas** (vias da cena): OSM `separate` com inventário `both`: 42; OSM `separate` com inventário `none`: 2; `separate` sem trecho correspondente: 44.
+  - No total, 48 vias da cena e 80 do entorno casam com o inventário, e 101 não casam.
+  - Como o OSM já tem tag de calçada em todas as vias onde falta geometria, o inventário entrou com 0 m. Ele só vale para ruas sem tag.
+  - Resultado: 12 trechos (311 m) gerados na cena e 43 (cerca de 1,3 km) no entorno.
+
+**Relevo no jogo** (`src/toronto-ground.js`)
+- **Chão:** uma malha com os mesmos vértices e a mesma diagonal de `at()`, sem diferença entre o que se vê e onde a personagem pisa. Fora do recorte, um plano 0,6 m abaixo da borda mais baixa.
+- **Superfícies** (asfalto, calçadas, pintura, esquinas, gramados e trilhas): subdivididas em arestas de até 3 m e assentadas no chão, mantendo a ordem das camadas.
+- **Prédios, casas e a estação Dundas West:** ficam nivelados sobre o ponto mais alto do chão sob a planta, como no parque (spec 0011), com um embasamento até abaixo do ponto mais baixo. Nada avança sobre a calçada.
+- **Estação Keele:** o tabuleiro fica nivelado na porta do pavilhão principal, mantendo o vão sobre a Keele St. A oeste ele entra na encosta, onde o chão sobe 8 m sob ele. Os pilares descem até o chão de cada um.
+- **Objetos sobre o chão:** mobiliário, sinais, postes, árvores, carros, portão, estação High Park, letreiro e aura ficam no chão do próprio ponto. A personagem, a câmera, os rótulos e os bloqueios de câmera usam o mesmo `at()`.
+- **Perfil medido na Bloor:** −2,2 m a oeste, 0 m no portão, −11,9 m em Keele e +0,1 m em Dundas West. A rampa mais forte, cerca de 5 %, fica abaixo dos 8 % que o teste aceita.
+- **Sem dados de relevo:** se o arquivo faltar ou for inválido, a cena volta ao chão plano (aviso no console).
+
+**Validação:** novos testes em `tests/toronto-ground.test.js`: zero e recorte do relevo, perfil da Bloor, malha igual a `at()`, superfície assentada com o mesmo contorno, faixa de altura dos prédios e precedência e posição das calçadas. Resultado: `npm test` com 273 testes mais 12 do importador, e o build do Pages verificado.
+
 ### Pendências
-- O chão continua plano. O desnível real da Bloor até Dundas e o da estação Keele não estão no jogo.
+- Carros e o mobiliário largo seguem o chão pelo ponto de apoio, sem inclinar (até cerca de 10 cm nas pontas na rampa de 5 %).
 - Os trilhos de superfície da Linha 2 ainda não viram barreira: a personagem pode andar sobre o leito, onde ele não está sob o tabuleiro.
 - Faltam abrigos próprios nas alças de ônibus.
-- Falta cruzar Centreline, Sidewalk Inventory e 3D Massing com o OSM.
+- Falta cruzar Centreline e 3D Massing com o OSM (o Sidewalk Inventory já é usado).
 - No desktop High, o pico vai a 3,7 M triângulos (a 0017 tinha 3,0 M), com p99 de 33 ms em alguns trechos.
 - Cerca de 28 cargas e 29 descartes de setor por trecho de 730 m: setores atrás dela saem e alguns voltam nas curvas da rota. A histerese pode ser ajustada.
 - O mobile Balanced chega a 239 ms numa montagem de setor (CPU 4×). Etapas menores dentro do entorno ainda reduziriam esse pico.

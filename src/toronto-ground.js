@@ -1,0 +1,147 @@
+// Real ground for the Toronto scene (docs/specs/0018, iteration "elevação e calçadas").
+// The HRDEM bare-earth crop of the surroundings (8 m cells averaged from the 2 m DTM, same
+// zero as the High Park terrain) drives everything that stands on the ground:
+// - the ground itself: one mesh with the very triangles `at()` interpolates;
+// - flat surfaces (asphalt, sidewalks, paint, lawns, trails): subdivided where long and
+//   draped, so they follow the slope instead of cutting through it;
+// - placed things (furniture, trees, cars, stations): lifted to the ground at their anchor;
+// - buildings: level, standing on the highest ground under the footprint, with a plinth
+//   down to the lowest (the park's Building Grounding rule, spec 0011).
+import * as THREE from 'three';
+import {createTerrain} from './high-park-terrain.js';
+import {buildingGrade} from './building-grounding.js';
+
+export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
+
+export function torontoGround(data,context){
+  if(!data||!context?.bbox||!context?.bboxWgs84)return null;
+  const terrain=createTerrain(data,context.bbox,context.bboxWgs84);
+  return {
+    ...terrain,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    // Highest and lowest ground under a footprint (exact for the triangulated surface).
+    grade(points){const {high,low}=buildingGrade(terrain,points);return {high,low};},
+  };
+}
+
+// The ground mesh: same vertices and the same diagonal as createTerrain().at.
+export function groundGeometry(ground){
+  const {width,height}=ground,positions=new Float32Array(width*height*3),uvs=new Float32Array(width*height*2);
+  for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+    const k=row*width+col,x=ground.xAt(col),z=ground.zAt(row);
+    positions.set([x,ground.get(col,row),z],k*3);uvs.set([x/6,-z/6],k*2);
+  }
+  const index=[];
+  for(let row=0;row<height-1;row++)for(let col=0;col<width-1;col++){
+    const a=row*width+col,b=a+1,c=a+width,d=c+1;
+    index.push(a,c,b,d,b,c);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+  geometry.setIndex(index);geometry.computeVertexNormals();
+  geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  return geometry;
+}
+
+// Lowest ground on the crop's border: the flat far plane sits just under it.
+export function borderLevel(ground){
+  let low=Infinity;
+  for(let col=0;col<ground.width;col++)low=Math.min(low,ground.get(col,0),ground.get(col,ground.height-1));
+  for(let row=0;row<ground.height;row++)low=Math.min(low,ground.get(0,row),ground.get(ground.width-1,row));
+  return low;
+}
+
+// Drapes a flat surface: every vertex y becomes ground + its own y (the small layer offset).
+// Edges longer than `maxEdge` are halved, decided per edge, so two triangles sharing an edge
+// always split it the same way (no T-junction cracks). Every attribute is interpolated.
+export function drapeGeometry(geometry,ground,maxEdge=3){
+  if(!ground)return geometry;
+  const source=geometry.index?geometry.toNonIndexed():geometry;
+  const names=Object.keys(source.attributes),attributes=names.map(n=>source.attributes[n]);
+  const out=names.map(()=>[]);
+  const vertex=i=>attributes.map(a=>{const v=[];for(let k=0;k<a.itemSize;k++)v.push(a.array[i*a.itemSize+k]);return v;});
+  const position=names.indexOf('position');
+  const mid=(p,q)=>p.map((values,k)=>values.map((v,j)=>(v+q[k][j])/2));
+  const long=(p,q)=>Math.hypot(p[position][0]-q[position][0],p[position][2]-q[position][2])>maxEdge;
+  const emit=(a,b,c,depth=0)=>{
+    const ab=long(a,b),bc=long(b,c),ca=long(c,a);
+    if(depth<8&&(ab||bc||ca)){
+      // Split the flagged edges; 1, 2 or 3 of them give 2, 3 or 4 children.
+      const mab=ab&&mid(a,b),mbc=bc&&mid(b,c),mca=ca&&mid(c,a);
+      if(ab&&bc&&ca){emit(a,mab,mca,depth+1);emit(mab,b,mbc,depth+1);emit(mca,mbc,c,depth+1);emit(mab,mbc,mca,depth+1);return;}
+      if(ab&&bc){emit(a,mab,c,depth+1);emit(mab,mbc,c,depth+1);emit(mab,b,mbc,depth+1);return;}
+      if(bc&&ca){emit(a,b,mca,depth+1);emit(b,mbc,mca,depth+1);emit(mbc,c,mca,depth+1);return;}
+      if(ca&&ab){emit(a,mab,mca,depth+1);emit(mab,b,c,depth+1);emit(mab,c,mca,depth+1);return;}
+      if(ab){emit(a,mab,c,depth+1);emit(mab,b,c,depth+1);return;}
+      if(bc){emit(a,b,mbc,depth+1);emit(a,mbc,c,depth+1);return;}
+      emit(a,b,mca,depth+1);emit(mca,b,c,depth+1);return;
+    }
+    for(const p of [a,b,c])p.forEach((values,k)=>{
+      if(k===position)out[k].push(values[0],values[1]+ground.at(values[0],values[2]),values[2]);
+      else out[k].push(...values);
+    });
+  };
+  for(let i=0;i<source.attributes.position.count;i+=3)emit(vertex(i),vertex(i+1),vertex(i+2));
+  const result=new THREE.BufferGeometry();
+  names.forEach((name,k)=>result.setAttribute(name,new THREE.Float32BufferAttribute(out[k],attributes[k].itemSize)));
+  result.computeBoundingBox();result.computeBoundingSphere();
+  if(source!==geometry)source.dispose();
+  return result;
+}
+
+// Bakes a mesh's own transform, then drapes it (lawns are built as rotated shapes).
+export function drapeMesh(mesh,ground,maxEdge=4){
+  if(!ground)return mesh;
+  mesh.updateMatrix();
+  const baked=mesh.geometry.clone().applyMatrix4(mesh.matrix);
+  const draped=drapeGeometry(baked,ground,maxEdge);baked.dispose();
+  mesh.geometry.dispose();mesh.geometry=draped;
+  mesh.position.set(0,0,0);mesh.rotation.set(0,0,0);mesh.scale.set(1,1,1);mesh.updateMatrix();
+  return mesh;
+}
+
+// Lifts every instance of the instanced meshes under `root` to the ground at its position.
+const matrix=new THREE.Matrix4();
+export function groundInstances(root,ground){
+  if(!ground)return;
+  root.traverse(object=>{
+    if(!object.isInstancedMesh||object.userData.grounded)return;
+    for(let i=0;i<object.count;i++){
+      object.getMatrixAt(i,matrix);
+      matrix.elements[13]+=ground.at(matrix.elements[12],matrix.elements[14]);
+      object.setMatrixAt(i,matrix);
+    }
+    object.instanceMatrix.needsUpdate=true;object.computeBoundingSphere?.();object.computeBoundingBox?.();
+    object.userData.grounded=true;
+  });
+}
+
+// A plinth under a level building: wall faces from its floor (local 0) down past the lowest
+// ground under it. `quad(a,b,c,d,color,hint)` is the batch's own quad.
+export function addPlinth(quad,ring,depth,color){
+  if(depth<=.05)return;
+  const cx=ring.reduce((t,p)=>t+p[0],0)/ring.length,cz=ring.reduce((t,p)=>t+p[1],0)/ring.length;
+  for(let i=0;i<ring.length;i++){
+    const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
+    if(x===u&&z===v)continue;
+    let nx=v-z,nz=-(u-x);
+    if(nx*((x+u)/2-cx)+nz*((z+v)/2-cz)<0){nx=-nx;nz=-nz;}
+    quad([x,.02,z],[u,.02,v],[u,-depth,v],[x,-depth,z],color,[nx,0,nz]);
+  }
+}
+
+// The ground the Toronto builders stand on. The scene sets it once (toronto-scene.js) so the
+// shared builders (also used for the surroundings, which pass no world) need no new argument;
+// without it every helper is the old flat ground.
+let active=null;
+export function setActiveGround(ground){active=ground??null;}
+export function activeGround(){return active;}
+export const groundY=(x,z)=>active?active.at(x,z):0;
+export const groundGrade=points=>active?active.grade(points):{high:0,low:0};
+// A flat surface built by a batch: draped on the active ground (the input is disposed).
+export function drapeOnGround(geometry,maxEdge=3){
+  if(!active)return geometry;
+  const draped=drapeGeometry(geometry,active,maxEdge);
+  if(draped!==geometry)geometry.dispose();
+  return draped;
+}

@@ -6,6 +6,7 @@ import {buildTorontoBuildings,brickWindowsTexture} from './toronto-buildings.js'
 import {buildStreetSurfaces} from './toronto-street-art.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,treeKind,treeHeight,thinTrees,purpleLeaved} from './toronto-tree-models.js';
+import {addPlinth,groundGrade} from './toronto-ground.js';
 import {buildEdgeForest,EDGE_VARIANTS} from './toronto-park-edge.js';
 
 // Surroundings of the Toronto scene (docs/specs/0017, iteration 3): the OSM buildings,
@@ -107,6 +108,9 @@ export function buildHouses(plan,quality){
     const ring=normalizeRing(house.points);if(!ring||ring.length<3)continue;
     const rect=orientedRectangle(ring);if(!rect)continue;
     const rand=seeded(house.osmId%2147483647),small=SMALL.has(house.building);
+    // Spec 0018: level on the highest ground under the house, with a plinth down the slope.
+    const grade=groundGrade(ring);Batch.lift=grade.high;
+    if(grade.high-grade.low>.05)addPlinth((...q)=>solid.quad(...q),ring,grade.high-grade.low+.3,new THREE.Color(0x7d7468));
     const levels=small?1:house.levels??2,eave=small?2.6:levels*3+.45;
     const tint=new THREE.Color(...WALLS[Math.floor(rand()*WALLS.length)]).multiplyScalar(.94+rand()*.12);
     for(let i=0;i<ring.length;i++){
@@ -136,6 +140,7 @@ export function buildHouses(plan,quality){
     // Front porch roof or chimney on some houses.
     if(rand()<.35){const c=at(u1-1,v0+rect.width*.25);solid.add(new THREE.BoxGeometry(.7,1.6,.7),place(c[0],ridge-.3,c[1]),new THREE.Color(.55,.33,.28));}
   }
+  Batch.lift=0;
   return {walls,solid,roofs};
 }
 

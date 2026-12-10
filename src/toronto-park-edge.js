@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {entranceTrees} from './north-entrance-art.js';
 import {leafGlow} from './park-surface-finish.js';
 import {nearSegment} from './geo.js';
+import {groundY} from './toronto-ground.js';
 import {pathWidth} from './visual-settings.js';
 
 // High Park as seen from the Toronto scene (docs/specs/0016): the park's own trees, at the
@@ -67,7 +68,7 @@ export function buildEdgeForest(trees,models){
       batch.name='edge:'+EDGE_VARIANTS[variant]+(leaf?':foliage':':bark');
       batch.castShadow=true;batch.receiveShadow=false;
       selection.forEach((tree,index)=>{
-        pose.position.set(tree.x,0,tree.z);pose.rotation.y=tree.yaw;pose.scale.setScalar(tree.scale);pose.updateMatrix();
+        pose.position.set(tree.x,groundY(tree.x,tree.z),tree.z);pose.rotation.y=tree.yaw;pose.scale.setScalar(tree.scale);pose.updateMatrix();
         batch.setMatrixAt(index,matrix.multiplyMatrices(pose.matrix,part.matrixWorld));
         const variation=.91+(index%7)*.018;
         // Street trees may carry their own leaf tint (purple-leaved maples, spec 0017); bark stays plain.

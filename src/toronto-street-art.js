@@ -4,6 +4,7 @@ import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {nearSegment,seeded} from './geo.js';
 import {realPathAppearance} from './visual-settings.js';
 import {Batch,place,canvas,canvasTexture,acquireTexture} from './toronto-batch.js';
+import {drapeOnGround,groundY} from './toronto-ground.js';
 
 // Street surfaces, paint and furniture of the real Toronto scene (docs/specs/0017).
 // Placement is data-driven: asphalt on the mapped road centrelines at the widths
@@ -400,7 +401,8 @@ export function buildStreetSurfaces(world,quality='high'){
   const add=(batch,material,name)=>{
     owned.push(material);
     if(batch.empty)return;
-    const geometry=batch.geometry();owned.push(geometry);
+    // Spec 0018: asphalt, sidewalks and paint follow the HRDEM ground.
+    const geometry=drapeOnGround(batch.geometry());owned.push(geometry);
     const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);
   };
   const offset={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1};
@@ -413,7 +415,7 @@ export function buildStreetSurfaces(world,quality='high'){
   if(plan.separators.length){
     const kerb=new THREE.BoxGeometry(1,.16,.32).translate(0,.08,0);
     separators=new THREE.InstancedMesh(kerb,new THREE.MeshStandardMaterial({color:0xb9b6ae,roughness:.9}),plan.separators.length);
-    plan.separators.forEach((item,i)=>separators.setMatrixAt(i,place(item.x,Y.asphalt,item.z,item.yaw,[item.length,1,1])));
+    plan.separators.forEach((item,i)=>separators.setMatrixAt(i,place(item.x,Y.asphalt+groundY(item.x,item.z),item.z,item.yaw,[item.length,1,1])));
     separators.name='toronto:bike-separators';separators.receiveShadow=true;root.add(separators);owned.push(kerb,separators.material);
     if(quality!=='low'){
       const post=new Batch();
@@ -421,7 +423,7 @@ export function buildStreetSurfaces(world,quality='high'){
       post.add(new THREE.CylinderGeometry(.048,.048,.1,8).translate(0,.92,0),new THREE.Matrix4(),0x9aa0a6);
       const geometry=post.geometry();
       posts=new THREE.InstancedMesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5}),plan.posts.length);
-      plan.posts.forEach((item,i)=>posts.setMatrixAt(i,place(item.x,Y.asphalt,item.z)));
+      plan.posts.forEach((item,i)=>posts.setMatrixAt(i,place(item.x,Y.asphalt+groundY(item.x,item.z),item.z)));
       posts.name='toronto:flex-posts';posts.castShadow=quality==='high';root.add(posts);owned.push(geometry,posts.material);
     }
   }
@@ -507,7 +509,7 @@ export function buildStreetFurniture(world,plan,quality='high'){
     return [group.x+lx*c+lz*s,ly,group.z-lx*s+lz*c];
   };
   const piece=(group,geometry,[lx,ly,lz],scale,color,batch=body,yaw=0,pitch=0,roll=0)=>{
-    const [x,y,z]=at(group,lx,ly,lz);batch.add(geometry,place(x,y,z,group.yaw+yaw,scale,pitch,roll),color);
+    const [x,y,z]=at(group,lx,ly,lz);batch.add(geometry,place(x,y+groundY(group.x,group.z),z,group.yaw+yaw,scale,pitch,roll),color);
   };
   // Toronto signals: yellow housings, black backplates with a yellow border, on grey steel poles.
   const head=(group,[lx,ly,lz],yaw=0,lit='green')=>{
@@ -571,7 +573,7 @@ export function buildStreetFurniture(world,plan,quality='high'){
     const v0=1-(i+1)/plan.stops.length,v1=1-i/plan.stops.length;
     for(const side of [1,-1]){
       const c=Math.cos(stop.along),s=Math.sin(stop.along),[px,,pz]=at(g,0,0,0),o=.03*side;
-      const corner=(u,v)=>[px+u*c+o*s,v,pz-u*s+o*c];
+      const corner=(u,v)=>[px+u*c+o*s,v+groundY(stop.x,stop.z),pz-u*s+o*c];
       const a=corner(.05,2.35),b=corner(.55,2.35),cc=corner(.55,2.95),d=corner(.05,2.95);
       signs.quad(side>0?a:b,side>0?b:a,side>0?cc:d,side>0?d:cc,0xffffff,[s*side,0,c*side],[[0,v0],[1,v0],[1,v1],[0,v1]]);
     }

@@ -2,7 +2,8 @@ import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {placeStation,stationMassing,stationModelKey} from './high-park-station.js';
 import {entranceGate,entranceTrees} from './north-entrance-art.js';
 import {EDGE_VARIANTS,buildEdgeForest,parkEdgeObstacles,parkEdgeTrees,selectEdgeTrees} from './toronto-park-edge.js';
-import {buildParkSign} from './toronto-park-sign.js';
+import {buildParkSign,parkSign} from './toronto-park-sign.js';
+import {activeGround,groundY,setActiveGround} from './toronto-ground.js';
 import {buildGateAura} from './gate-aura.js';
 import {GATE_AURA,insideAura} from './regions.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees} from './toronto-street-art.js';
@@ -21,7 +22,9 @@ import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 // GLBs load once, with plain volumes shown until they are ready. It exposes the
 // subset of the streaming interface the scene manager and the frame loop call.
 export function torontoCityArt(scene,world,physicalObstacles){
-  const flat={...world,terrain:{at:()=>0}};
+  // Spec 0018: the HRDEM ground (map-loader.js) for every builder; flat when it is missing.
+  const ground=world.city?.ground??null;setActiveGround(ground);
+  const grounded={...world,terrain:ground??{at:()=>0}};
   // Spec 0018: kerbs, lamps and docks over the whole playable box (was the 0015 block only).
   const plan=streetPlan(world,world.city?.area);
   let quality='high',streets=null,surfaces=null,furniture=null,buildings=null,station=null,gate=null,disposed=false;
@@ -90,20 +93,20 @@ export function torontoCityArt(scene,world,physicalObstacles){
     return {active:handles.length,buildings:sum('buildings'),houses:sum('houses')+sum('small'),contextBuildings:sum('others'),trees:sum('trees'),packTrees:sum('packTrees'),parkModelsDrawn:sum('parkModelsDrawn'),triangles:sum('triangles'),speciesTriangles:sum('speciesTriangles'),parkTriangles:sum('parkTriangles'),parkModelTrees:sum('parkModelTrees')};};
   const buildStreetArt=()=>{
     streets?.dispose();surfaces?.dispose();furniture?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();
-    streets=buildStreets(world,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
+    streets=buildStreets(grounded,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
     surfaces=buildStreetSurfaces(world,quality);scene.add(surfaces.root);
     furniture=buildStreetFurniture(world,furnishing,quality);scene.add(furniture.root);
     traffic=buildTraffic(world,quality);scene.add(traffic.root);
   };
   buildStreetArt();
-  const massing=stationMassing(world);scene.add(massing.root);
+  const massing=stationMassing(grounded);scene.add(massing.root);
   // High Park seen from the street (spec 0016): the park's trees at the park's positions, solid
   // at the trunk inside the scene, and the brick HIGH PARK sign beside the gate.
   const edgeTrees=parkEdgeTrees(world.city?.parkEdge,world.features);
   obstacles.push(...parkEdgeObstacles(edgeTrees,world.bbox));
-  const sign=buildParkSign();scene.add(sign.root);obstacles.push(...sign.obstacles);
+  const sign=buildParkSign();sign.root.position.y+=groundY(parkSign.x,parkSign.z);scene.add(sign.root);obstacles.push(...sign.obstacles);
   // The bluish aura in the gate's arch: touching it offers the way into High Park (regions.js).
-  const aura=buildGateAura(GATE_AURA);scene.add(aura.root);
+  const aura=buildGateAura(GATE_AURA);aura.root.position.y+=groundY(...GATE_AURA.center);scene.add(aura.root);
   let lastTick=performance.now();
   let forest=null;
   // Other mapped trees (natural=tree) keep a plain trunk and crown; the entrance trees are drawn with the park models.
@@ -138,9 +141,9 @@ export function torontoCityArt(scene,world,physicalObstacles){
     edgeModels=new Map(used.map((variant,index)=>[variant,treeModels[index]]));
     buildForest();
     for(const context of contexts())context.attachParkModels(edgeModels);
-    station=placeStation(world,stationModel);scene.add(station.root);massing.root.visible=false;
+    station=placeStation(grounded,stationModel);scene.add(station.root);massing.root.visible=false;
     for(const obstacle of station.obstacles)physicalObstacles.add(obstacle);
-    gate=entranceGate(flat,gateModel);gate.name='toronto:high-park-gate';scene.add(gate);
+    gate=entranceGate(grounded,gateModel);gate.name='toronto:high-park-gate';scene.add(gate);
   })();
   ready.catch(error=>console.warn('Toronto: modelos da estação ou do portão indisponíveis.',error));
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
@@ -176,7 +179,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
       {id:'toronto:high-park-edge',state:forest?'active':'loading'},
     ],streaming:(({sectors,...rest})=>rest)(streaming.stats()),visiblePopInCount:0,lateActivationCount:0,city:state()}),
     dispose(){
-      disposed=true;
+      disposed=true;if(activeGround()===ground)setActiveGround(null);
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();ttc.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
