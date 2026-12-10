@@ -91,12 +91,13 @@ async function walkProfile(browser,target,name){
       // Between stretches the keys are released for a frame; `waits` counts pauses for sectors.
       const leg={status:'passed',durationMs:0,distanceMeters:0,waypointsReached:0,intervals:[],samples:[],stalls:[],stretches:0,waits:0,waitMs:0,replans:[]};
       for(let guard=0;guard<400;guard++){
-        let chunk=await page.evaluate(([b])=>window.planCorridorWalk('start',b,{horizon:160}),[to]);
+        const clearance=leg.replans.length?.8:.35;
+        let chunk=await page.evaluate(([b,c])=>window.planCorridorWalk('start',b,{horizon:160,clearance:c}),[to,clearance]);
         if(chunk.waypoints.length<2&&!chunk.complete){
           const t0=Date.now();leg.waits++;
           await page.waitForFunction(()=>window.inspectWorldStreaming().streaming.pending.length===0,null,{timeout:60000});
           await page.waitForTimeout(150);leg.waitMs+=Date.now()-t0;
-          chunk=await page.evaluate(([b])=>window.planCorridorWalk('start',b,{horizon:160}),[to]);
+          chunk=await page.evaluate(([b,c])=>window.planCorridorWalk('start',b,{horizon:160,clearance:c}),[to,clearance]);
         }
         if(!chunk.waypoints.length){leg.status='no-route';break;}
         const part=await walk(page,chunk.waypoints,`${name} · ${from} → ${to}`,controls,{timeoutMs:300000});

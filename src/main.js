@@ -680,7 +680,7 @@ if(reviewCapture)window.planBloorWalk=async(from,to)=>{
 // Spec 0019 review: a walk between two stations of the corridor (or 'start'), along the 0018 walks
 // and the corridor's OSM walks from the overview file, stitched where clipping split them. Only
 // the 0018 box is checked for free room at plan time (the corridor's sectors stream in as she walks).
-if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity}={})=>{
+if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity,clearance=.35}={})=>{
   const {walkGraph,clearRoute,stitchWalks}=await import('./toronto-walk-graph.js');
   const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway},points:r.points}));
   const features=[...world.features.filter(f=>f.kind==='path'),...walks];
@@ -704,7 +704,7 @@ if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity}={})=>{
       run+=l;cut.push(points[i]);}
     points=cut;
   }
-  const line=points&&clearRoute(points,(x,z)=>!known(x,z)||stats.canWalk(x,z),{roomy:(x,z)=>!known(x,z)||stats.canWalk(x,z,1)});
+  const line=points&&clearRoute(points,(x,z)=>!known(x,z)||stats.canWalk(x,z,clearance),{reach:clearance>.35?3:2,roomy:(x,z)=>!known(x,z)||stats.canWalk(x,z,clearance+.65)});
   const simplify=(pts,i,j,out)=>{const [a,b]=[pts[i],pts[j]],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let worst=0,at=-1;
     for(let k=i+1;k<j;k++){const d=Math.abs((b[0]-a[0])*(a[1]-pts[k][1])-(a[0]-pts[k][0])*(b[1]-a[1]))/l;if(d>worst){worst=d;at=k;}}
     if(worst>.1){simplify(pts,i,at,out);simplify(pts,at,j,out);}else out.push(b);};
