@@ -112,7 +112,12 @@ export const carObstacle=car=>({id:'toronto-car:'+car.id,sector:'toronto-traffic
 export const parkedObstacles=parked=>parked.map(car=>({id:car.id,sector:'toronto-traffic',kind:'car',x:car.x,z:car.z,yaw:car.yaw,halfX:2.3,halfZ:.95,height:1.5}));
 
 // ---------- Simulation (pure; tested in Node) ----------
-const LENGTH=4.6;
+const LENGTH=4.6,HALF_W=.95,AVATAR=.35;
+// Distance from a point to a car's body (oriented box), negative inside.
+export function carDistance(car,[x,z]){
+  const rx=x-car.x,rz=z-car.z,along=Math.abs(rx*car.dx+rz*car.dz)-LENGTH/2,side=Math.abs(rx*car.dz-rz*car.dx)-HALF_W;
+  return Math.hypot(Math.max(0,along),Math.max(0,side))+Math.min(0,Math.max(along,side));
+}
 export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
   const random=seeded(seed),routes=new Map(plan.routes.map(r=>[r.id,r]));
   const cars=[];let nextId=0;
@@ -121,12 +126,13 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
     const r=routes.get(car.route),p=at(r.points,r.cum,car.s);
     car.x=p.x;car.z=p.z;car.dx=p.dx;car.dz=p.dz;
   };
-  const spawn=(source)=>{
+  const spawn=(source,avatar)=>{
     let pick=random()*source.weights.reduce((a,b)=>a+b,0),index=0;
     while(pick>source.weights[index]&&index<source.weights.length-1){pick-=source.weights[index];index++;}
     const r=routes.get(source.routes[index]);
     const start=r.points[0];
     if(cars.some(c=>Math.hypot(c.x-start[0],c.z-start[1])<LENGTH*3))return false;
+    if(avatar&&Math.hypot(avatar[0]-start[0],avatar[1]-start[1])<12)return false;
     const car={id:nextId++,route:r.id,s:0,v:r.speed*.8,model:Math.floor(random()*4),tone:Math.floor(random()*PAINTS.length)};
     pose(car);cars.push(car);return true;
   };
@@ -139,8 +145,14 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
       if(along>0&&along<40&&side<1.8&&other.dx*car.dx+other.dz*car.dz>-.2)gap=Math.min(gap,along-LENGTH);
     }
     if(avatar){
-      const rx=avatar[0]-car.x,rz=avatar[1]-car.z,along=rx*car.dx+rz*car.dz,side=Math.abs(rx*car.dz-rz*car.dx);
-      if(along>-1&&along<25&&side<2.2)gap=Math.min(gap,along-LENGTH/2-1.2);
+      // She is in the way when she stands near the car's own route over the next 25 m (curves
+      // included) and in front of its bumper. Beside the body she is not in the way: waiting
+      // there would deadlock (the car blocks her, she blocks the car).
+      const r=routes.get(car.route);
+      for(let d=LENGTH/2-.2;d<25&&car.s+d<r.length;d+=.5){
+        const p=at(r.points,r.cum,car.s+d);
+        if(Math.hypot(p.x-avatar[0],p.z-avatar[1])<2.2){gap=Math.min(gap,d-LENGTH/2-1.2);break;}
+      }
     }
     // A car turning onto Bloor waits at the merge while traffic there is close.
     const r=routes.get(car.route);
@@ -156,7 +168,7 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
     step(dt,avatar=null){
       plan.sources.forEach((source,i)=>{
         timers[i]-=dt;
-        if(timers[i]<=0&&cars.length<maxCars){if(spawn(source))timers[i]=4+random()*9;else timers[i]=1;}
+        if(timers[i]<=0&&cars.length<maxCars){if(spawn(source,avatar))timers[i]=4+random()*9;else timers[i]=1;}
       });
       for(const car of cars){
         const r=routes.get(car.route),gap=gapAhead(car,avatar);
@@ -165,8 +177,15 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
         target=Math.min(target,Math.sqrt(Math.max(0,2*4*(gap-1.5))));
         const accel=target>car.v?2.2:-7;
         car.v=target>car.v?Math.min(target,car.v+accel*dt):Math.max(target,car.v+accel*dt);
-        car.v=Math.max(0,car.v);car.s+=car.v*dt;
-        if(car.s<r.length)pose(car);
+        car.v=Math.max(0,car.v);
+        // Hard stop: never advance into the avatar, even when braking cannot make it in time
+        // (she can run in front of a car at several times walking speed).
+        if(avatar&&car.v>0){
+          const before={x:car.x,z:car.z,dx:car.dx,dz:car.dz,s:car.s};
+          car.s+=car.v*dt;
+          if(car.s<r.length)pose(car);
+          if(carDistance(car,avatar)<AVATAR+.1&&carDistance(car,avatar)<carDistance(before,avatar)-1e-4){Object.assign(car,before);car.v=0;}
+        }else{car.s+=car.v*dt;if(car.s<r.length)pose(car);}
       }
       for(let i=cars.length-1;i>=0;i--)if(cars[i].s>=routes.get(cars[i].route).length)cars.splice(i,1);
     },
@@ -307,9 +326,13 @@ export function buildTraffic(world,quality='high'){
     obstacles:parkedObstacles(plan.parked),
     update(dt,avatar){traffic.step(Math.min(dt,.1),avatar);draw();},
     // Keeps one obstacle per moving car in the scene's obstacle grid.
-    syncObstacles(grid){
+    syncObstacles(grid,avatar=null){
       const live=new Set();
-      for(const car of traffic.cars){const o=carObstacle(car);live.add(o.id);grid.add(o);}
+      for(const car of traffic.cars){
+        // A car already touching the avatar is not solid until she steps away, so she can never be trapped.
+        if(avatar&&carDistance(car,avatar)<AVATAR-.05)continue;
+        const o=carObstacle(car);live.add(o.id);grid.add(o);
+      }
       for(const id of solid)if(!live.has(id))grid.remove(id);
       solid=live;
     },

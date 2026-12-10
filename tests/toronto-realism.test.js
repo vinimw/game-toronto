@@ -133,3 +133,73 @@ test('wood trees stay inside OSM woods and off the walk; tactile pads sit at map
   const pads=plan(world).pads;
   assert.ok(pads.length>0&&pads.every(p=>crossings.has(p.osmId)));
 });
+
+test('surroundings come from the archived OSM extract and City street trees, outside the walk',async()=>{
+  const {contextPlan,sceneTrees,orientedRectangle}=await import('../src/toronto-context.js');
+  const world=await load();
+  const context=world.city.context;
+  assert.ok(context,'context layer imported');
+  assert.ok(context.sources.some(s=>/OpenStreetMap/.test(s.name))&&context.sources.some(s=>/Toronto/.test(s.name)&&/Open Government Licence/.test(s.license)));
+  // Nothing of the backdrop overlaps the playable box: buildings outside, roads clipped at its edge.
+  const [w,n,e,s]=world.bbox,inside=([x,z])=>x>w+.01&&x<e-.01&&z>n+.01&&z<s-.01;
+  for(const b of context.buildings)assert.ok(!b.points.some(inside),'building '+b.osmId);
+  for(const r of [...context.roads,...context.walks])for(let i=1;i<r.points.length;i++){
+    const m=[(r.points[i][0]+r.points[i-1][0])/2,(r.points[i][1]+r.points[i-1][1])/2];assert.ok(!inside(m),'road '+r.osmId);
+  }
+  assert.ok(context.buildings.filter(b=>['house','detached','semidetached_house'].includes(b.building)).length>500);
+  // City trees carry no address, and none inside the scene stands on the walk to the station.
+  for(const t of context.trees)assert.ok(!('address' in t)&&Number.isFinite(t.x));
+  const plan=contextPlan(world,'high'),line=corridorPolyline(world);
+  const {kept}=sceneTrees(plan,line,[]);
+  assert.ok(kept.length>100);
+  for(const t of kept)assert.ok(distanceToRoute([t.x,t.z],line)>=1.3);
+  // Low keeps a smaller ring.
+  assert.ok(contextPlan(world,'low').houses.length<plan.houses.length);
+  const rect=orientedRectangle([[0,0],[10,0],[10,6],[0,6]]);
+  assert.ok(Math.abs(rect.length-10)<1e-6&&Math.abs(rect.width-6)<1e-6);
+});
+
+test('a car never drives into the avatar, even when she runs right in front of it, and she is never trapped',async()=>{
+  const {trafficPlan,createTraffic,carDistance}=await import('../src/toronto-traffic.js');
+  const world=await load();
+  const plan=trafficPlan(world);
+  for(const seed of [1,2,3,4,5]){
+    const traffic=createTraffic(plan,{seed});
+    for(let i=0;i<200;i++)traffic.step(.1);
+    // Jump in front of every moving car in turn, 0.3–1.5 m ahead of its bumper, at full speed.
+    for(const target of traffic.cars.filter(c=>c.v>5).slice(0,4)){
+      const gap=.3+Math.random()*1.2,ahead=4.6/2+.35+gap;
+      const avatar=[target.x+target.dx*ahead,target.z+target.dz*ahead];
+      const start=carDistance(target,avatar);
+      for(let i=0;i<60;i++){
+        traffic.step(1/60,avatar);
+        for(const car of traffic.cars)if(car.id===target.id)assert.ok(carDistance(car,avatar)>=Math.min(start,.45)-1e-6,'car drove into the avatar');
+      }
+    }
+  }
+  // A car that already overlaps her is not solid, so she can walk out; a car beside her stays solid.
+  const {buildTraffic}=await import('../src/toronto-traffic.js');
+  const built=buildTraffic(world,'high');
+  const car=built.traffic.cars[0],inside=[car.x,car.z],beside=[car.x+car.dz*(.95+.36),car.z-car.dx*(.95+.36)];
+  for(const [avatar,solid] of [[inside,false],[beside,true]]){
+    const ids=new Set();
+    built.syncObstacles({add:o=>ids.add(o.id),remove:id=>ids.delete(id)},avatar);
+    assert.equal(ids.has('toronto-car:'+car.id),solid);
+  }
+  built.dispose();
+});
+
+test('a car stopped beside the avatar moves on: no standoff where each blocks the other',async()=>{
+  const {trafficPlan,createTraffic,carDistance}=await import('../src/toronto-traffic.js');
+  const world=await load();
+  const plan=trafficPlan(world);
+  const traffic=createTraffic(plan,{seed:4});
+  for(let i=0;i<200;i++)traffic.step(.1);
+  const car=traffic.cars.find(c=>c.v>3&&(c.route==='bloor-a'||c.route==='bloor-b')&&c.s>20&&c.s<100);
+  // She stands right beside the car's front corner, outside its body.
+  const beside=[car.x+car.dx*1.5+car.dz*(.95+.5),car.z+car.dz*1.5-car.dx*(.95+.5)];
+  const start=car.s;
+  for(let i=0;i<120;i++){traffic.step(1/30,beside);const c=traffic.cars.find(x=>x.id===car.id);if(c)assert.ok(carDistance(c,beside)>.35-1e-6);}
+  const after=traffic.cars.find(x=>x.id===car.id);
+  assert.ok(!after||after.s>start+5,'the car stayed stuck beside her');
+});

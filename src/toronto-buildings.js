@@ -135,7 +135,7 @@ function paintWindow(ctx,mask,x,y,w,h,rand,{frame='#ece6d6',stone='#d2c8b4',head
 }
 
 // Brick wall with double-hung windows: 2 bays x 2 storeys per tile.
-function brickWindowsTexture(size){
+export function brickWindowsTexture(size){
   const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(1717),s=size/512;
   paintBrick(ctx,mask,0,0,size,size,rand,s);
   for(let storey=0;storey<2;storey++)for(let bay=0;bay<2;bay++){

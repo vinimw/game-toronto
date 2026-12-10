@@ -164,5 +164,65 @@ Segunda rodada de pedidos do usuário no mesmo dia: linhas que ainda pareciam er
 | mobile Balanced (emulado) | 60 | 129 (120) | — |
 | mobile Low (emulado) | 60 | 77 (73) | 0,44 M |
 
+### Iteração 3: entorno real com dados abertos (aprovado pelo usuário, 2026-12-10)
+O usuário aprovou baixar mais dados para preencher o mapa com casas e árvores reais.
+
+- **Fontes novas** (arquivadas em `tools/data/`, com URL, data e sha256):
+  - **OSM, recorte maior** (`toronto-context.osm-source.json.gz`), via Map API: bbox -79.4740,43.6505,-79.4570,43.6590, cerca de 1,4 × 0,95 km, licença ODbL 1.0.
+  - **Árvores de rua da prefeitura de Toronto** (`toronto-street-trees.json.gz`): conjunto "Street Tree Data" do Toronto Open Data, recurso atual, filtrado pela ward 04 e recortado pela mesma bbox. Licença Open Government Licence – Toronto, com atribuição; é a fonte "Toronto Open Data compatível" que o `AGENTS.md` permite. Ficam só o id, a posição, a espécie e o DAP. O endereço do imóvel é descartado.
+- **Decisão:**
+  - **Fora do recorte jogável:** o importador gera uma camada `context` com prédios, ruas, calçadas e bosques do recorte maior. A cena desenha essa camada como pano de fundo, sem colisão, porque a personagem não sai do recorte da 0015.
+  - **Casas** (`house`, `detached`, `semidetached_house`, `terrace`): paredes da planta do OSM e telhado de duas águas sobre o retângulo orientado da planta.
+  - **Demais prédios** do entorno: o mesmo construtor da cena (tipos da 0017).
+  - **Árvores:**
+    - as da prefeitura entram onde estão: dentro da cena como árvores sólidas, fora como pano de fundo;
+    - o tamanho da copa sai do DAP e a forma (folhosa ou conífera) da espécie;
+    - uma árvore a menos de 3 m de uma árvore do OSM é a mesma e não se repete;
+    - árvores que cairiam no caminho até a estação ficam de fora e são contadas.
+  - O entorno não muda nenhuma decisão da 0015 sobre a área jogável. Só acrescenta dados reais em volta.
+- **Performance:**
+  - árvores do entorno em InstancedMesh (copa e tronco: duas chamadas de desenho);
+  - casas e ruas do entorno em lotes mesclados;
+  - no perfil Low, só o entorno a até 220 m do centro da cena.
+
+**Resultado da iteração 3:**
+
+- **Entorno importado:**
+  - 1.330 prédios, dos quais 1.071 são casas;
+  - 189 trechos de rua e 462 de calçada ou caminho, cortados na borda da cena;
+  - 8 bosques;
+  - 268 árvores do OSM e 2.933 árvores de rua da prefeitura. Dessas, 605 estão dentro da cena e 115 foram descartadas por já estarem mapeadas no OSM (até 3 m).
+- **Dentro da cena:** cerca de 600 árvores da prefeitura ficam sólidas. As que caem a menos de 1,3 m do caminho até a estação ou a menos de 3 m de uma árvore da borda do parque, do portão ou do bosque ficam de fora.
+- **Atribuição:** o rodapé mostra "árvores de rua: Toronto Open Data (Open Government Licence – Toronto)" junto com a do OSM.
+- **Dados pessoais:** o arquivo do OSM foi gravado sem `user`, `uid`, `changeset`, `timestamp` e `version`; as árvores, sem endereço. Os dois pontos têm teste.
+- **Testes e checagens:** `npm test` (260 testes de JS mais os de Python, incluindo a reprodutibilidade do entorno) passa, assim como o build e o `check-pages-dist`.
+- **`station-export`:** os quatro perfis passam, sem travadas, pop-ins ou erros.
+
+| Perfil | FPS mín. | Chamadas de desenho máx. | Triângulos máx. (iteração 2) |
+| --- | --- | --- | --- |
+| desktop High | 59,4 | 152 | 2,12 M (1,12 M) |
+| desktop Balanced | 60 | 144 | 1,74 M |
+| mobile Balanced (emulado) | 60 | 143 | 1,73 M |
+| mobile Low (emulado) | 60 | 90 | 0,48 M (0,44 M) |
+
+- **Limitações:**
+  - os telhados das casas são de duas águas sobre o retângulo da planta, e as cores das paredes são ilustrativas;
+  - o pano de fundo não tem colisão;
+  - os triângulos quase dobraram no desktop. O mobile Balanced só foi testado em emulação e precisa de um teste em aparelho real.
+  - Se pesar, o primeiro corte é reduzir o raio do entorno no Balanced, como já se faz no Low (320 m).
+
+**Correção crítica (relato do usuário, 2026-12-10):**
+
+- **Sintoma:** correndo na frente de um carro, ele freava mas não parava a tempo, passava por cima da personagem e ela ficava presa dentro do obstáculo do carro, sem conseguir andar até recarregar o jogo.
+- **Correção:**
+  - **Parada absoluta:** a cada passo, o carro só avança se a nova posição não o aproximar da personagem a menos de 0,5 m. Se aproximar, ele para na hora, mesmo sem frenagem suficiente.
+  - **Nunca presa:** um carro que já esteja sobreposto à personagem não entra na grade de obstáculos enquanto ela estiver dentro dele. Assim ela sempre consegue sair. Um carro ao lado dela continua sólido.
+  - **Sem surgir em cima:** nenhum carro aparece a menos de 12 m da personagem.
+- **Testes:** cenário "pular na frente de cada carro em movimento", com cinco sementes, e o caso de sair de dentro de um carro, via `syncObstacles`.
+- **Impasse encontrado na caminhada automática** (desktop Balanced, volta pela travessia do portão): o carro parava com a personagem ao lado da frente, e cada um bloqueava o outro.
+  - O carro agora só espera quando ela está **à frente do para-choque, perto da rota dele nos próximos 25 m**, com curvas incluídas, e não ao lado da carroceria.
+  - A parada absoluta só age se o movimento **aproximar** a carroceria dela a menos de 0,45 m; o raio da personagem é 0,35 m.
+  - Teste novo: um carro com ela ao lado segue em frente sem encostar.
+
 ## Notas posteriores
 *(append-only)*

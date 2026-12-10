@@ -24,6 +24,13 @@ from import_osm import classify, clip_line, clip_polygon, collect_areas, collect
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'tools' / 'data' / 'toronto-city.osm-source.json.gz'
+# Spec 0017, iteration 3: the surroundings, drawn as a backdrop outside the playable box.
+CONTEXT_SOURCE = ROOT / 'tools' / 'data' / 'toronto-context.osm-source.json.gz'
+TREES_SOURCE = ROOT / 'tools' / 'data' / 'toronto-street-trees.json.gz'
+CONTEXT_BBOX = (43.6505, -79.4740, 43.6590, -79.4570)
+HOUSES = {'house', 'detached', 'semidetached_house', 'terrace', 'bungalow'}
+CONTEXT_ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street'}
+CONTEXT_WALKS = {'footway', 'path', 'pedestrian', 'cycleway', 'steps'}
 OUTPUT = ROOT / 'public' / 'data' / 'toronto-city.osm.json'
 # Same origin as the High Park snapshots: one coordinate system for both scenes.
 ORIGIN = {'lat': 43.65235, 'lon': -79.465}
@@ -154,6 +161,117 @@ def convert(raw, source_bytes):
     }
 
 
+def outside_box(points, bounds):
+    """Parts of a polyline outside a rectangle (complement of Liang–Barsky per segment)."""
+    west, north, east, south = bounds
+    parts = []
+
+    def emit(a, b):
+        if a == b:
+            return
+        if parts and parts[-1][-1] == a:
+            parts[-1].append(b)
+        else:
+            parts.append([a, b])
+    for a, b in zip(points, points[1:]):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        start, end = 0., 1.
+        for p, q in [(-dx, a[0]-west), (dx, east-a[0]), (-dz, a[1]-north), (dz, south-a[1])]:
+            if p < 0:
+                start = max(start, q/p)
+            elif p > 0:
+                end = min(end, q/p)
+            elif q < 0:
+                end = -1
+        if start >= end:
+            emit(a, b)
+            continue
+        if start > 0:
+            emit(a, [a[0]+dx*start, a[1]+dz*start])
+        if end < 1:
+            emit([a[0]+dx*end, a[1]+dz*end], b)
+    return parts
+
+
+def number(value):
+    return float(value) if re.fullmatch(r'\d+(?:\.\d+)?', str(value or '')) else None
+
+
+def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_trees):
+    """Buildings, roads, walks, woods and trees around the scene (spec 0017, iteration 3)."""
+    south, west, north, east = CONTEXT_BBOX
+    lo, hi = project(south, west, ORIGIN, rounded=False), project(north, east, ORIGIN, rounded=False)
+    bounds = [lo[0], hi[1], hi[0], lo[1]]
+    sw, sn, se, ss = scene_bounds
+    in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
+    buildings, roads, walks, woods = [], [], [], []
+    for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
+        tags, ids = element.get('tags', {}), element.get('nodes', [])
+        if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in scene_ids:
+            continue
+        points = [project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in ids]
+        closed = len(ids) >= 4 and ids[0] == ids[-1]
+        if tags.get('building') and tags['building'] != 'no' and closed:
+            if any(in_scene(x, z) for x, z in points) or not any(bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3] for x, z in points):
+                continue
+            buildings.append({'osmId': element['id'], 'building': tags['building'], 'levels': number(tags.get('building:levels')),
+                              'height': number(tags.get('height')), 'roofShape': tags.get('roof:shape'), 'name': tags.get('name', ''),
+                              'shop': tags.get('shop'), 'amenity': tags.get('amenity'), 'points': r2(points)})
+            continue
+        highway = tags.get('highway')
+        if highway in CONTEXT_ROADS or highway in CONTEXT_WALKS:
+            if tags.get('area') == 'yes' or highway == 'proposed':
+                continue
+            for part in clip_line(points, bounds):
+                for piece in outside_box(part, scene_bounds):
+                    if len(piece) >= 2:
+                        item = {'osmId': element['id'], 'highway': highway, 'points': r2(piece)}
+                        for key in ('lanes', 'width', 'footway', 'surface', 'name', 'service'):
+                            if key in tags:
+                                item[key] = tags[key]
+                        (roads if highway in CONTEXT_ROADS else walks).append(item)
+            continue
+        if closed and (tags.get('natural') == 'wood' or tags.get('landuse') == 'forest'):
+            for ring in clip_polygon(points, bounds):
+                woods.append({'osmId': element['id'], 'points': r2(ring)})
+    # Trees: OSM natural=tree outside the scene, plus the City street trees anywhere in the box.
+    trees = []
+    for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags', {}).get('natural') == 'tree'), key=lambda e: e['id']):
+        x, z = project(node['lat'], node['lon'], ORIGIN, rounded=False)
+        if in_scene(x, z) or not (bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3]):
+            continue
+        tags = node['tags']
+        trees.append({'source': 'osm', 'id': node['id'], 'x': round(x, 2), 'z': round(z, 2), 'leaf': tags.get('leaf_type'),
+                      'species': tags.get('species') or tags.get('genus'), 'dbh': None})
+    known = [(t['x'], t['z']) for t in trees] + [(t['x'], t['z']) for t in scene_trees]
+    grid = {}
+    for x, z in known:
+        grid.setdefault((int(x // 3), int(z // 3)), []).append((x, z))
+    duplicates = 0
+    for tree in trees_body['trees']:
+        x, z = project(tree['lat'], tree['lon'], ORIGIN, rounded=False)
+        near = [q for i in (-1, 0, 1) for j in (-1, 0, 1) for q in grid.get((int(x // 3) + i, int(z // 3) + j), [])]
+        if any((qx - x) ** 2 + (qz - z) ** 2 < 9 for qx, qz in near):
+            duplicates += 1
+            continue
+        trees.append({'source': 'toronto', 'id': tree['id'], 'x': round(x, 2), 'z': round(z, 2), 'leaf': None,
+                      'species': tree['species'], 'dbh': number(tree['dbh']), 'inScene': in_scene(x, z)})
+    return {
+        'bbox': [round(v, 2) for v in bounds], 'bboxWgs84': list(CONTEXT_BBOX),
+        'sources': [{'name': '© OpenStreetMap contributors', 'license': 'ODbL 1.0 - https://www.openstreetmap.org/copyright',
+                     'url': raw['sourceUrl'], 'extractedAt': raw['extractedAt'], 'sha256': hashlib.sha256(source_bytes).hexdigest()},
+                    {'name': trees_body['source'], 'license': trees_body['license'], 'attribution': trees_body['attribution'],
+                     'url': trees_body['datasetUrl'], 'extractedAt': trees_body['extractedAt']}],
+        'buildings': buildings, 'roads': roads, 'walks': walks, 'woods': woods, 'trees': trees,
+        'coverage': {'buildings': len(buildings), 'houses': sum(b['building'] in HOUSES for b in buildings), 'roads': len(roads),
+                     'walks': len(walks), 'woods': len(woods), 'osmTrees': sum(t['source'] == 'osm' for t in trees),
+                     'cityTrees': sum(t['source'] == 'toronto' for t in trees),
+                     'cityTreesInScene': sum(bool(t.get('inScene')) for t in trees), 'cityTreeDuplicatesDropped': duplicates},
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=pathlib.Path, default=SOURCE)
@@ -161,6 +279,13 @@ def main():
     args = parser.parse_args()
     source_bytes = gzip.decompress(args.input.read_bytes())
     output = convert(json.loads(source_bytes), source_bytes)
+    if CONTEXT_SOURCE.exists() and TREES_SOURCE.exists():
+        context_bytes = gzip.decompress(CONTEXT_SOURCE.read_bytes())
+        trees_body = json.loads(gzip.decompress(TREES_SOURCE.read_bytes()))
+        scene_ids = {f['osmId'] for f in output['features']}
+        scene_trees = [p for p in output['points'] if p['type'] == 'tree']
+        output['context'] = context_layer(json.loads(context_bytes), context_bytes, trees_body, output['bbox'], scene_ids, scene_trees)
+        print('Context:', output['context']['coverage'])
     args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f"Toronto: {args.output} ({args.output.stat().st_size/1024:.0f} KB) {output['coverage']['waysByClass']} {output['coverage']['pointsByType']}")
     return 0

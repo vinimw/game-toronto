@@ -16,7 +16,21 @@ class TorontoCityImporterTests(unittest.TestCase):
     def test_snapshot_is_reproducible(self):
         source = gzip.decompress((FILE.with_name('data') / 'toronto-city.osm-source.json.gz').read_bytes())
         snapshot = json.loads((FILE.parents[1] / 'public/data/toronto-city.osm.json').read_text())
+        snapshot_context = snapshot.pop('context', None)
         self.assertEqual(corridor.convert(json.loads(source), source), snapshot)
+        # Spec 0017, iteration 3: the surroundings layer is rebuilt identically from its two archives.
+        context_bytes = gzip.decompress(corridor.CONTEXT_SOURCE.read_bytes())
+        trees = json.loads(gzip.decompress(corridor.TREES_SOURCE.read_bytes()))
+        scene_trees = [p for p in snapshot['points'] if p['type'] == 'tree']
+        context = corridor.context_layer(json.loads(context_bytes), context_bytes, trees, snapshot['bbox'],
+                                         {f['osmId'] for f in snapshot['features']}, scene_trees)
+        self.assertEqual(context, snapshot_context)
+
+    def test_context_archives_carry_no_personal_data(self):
+        raw = json.loads(gzip.decompress(corridor.CONTEXT_SOURCE.read_bytes()))
+        self.assertTrue(all(not {'user', 'uid', 'changeset'} & set(e) for e in raw['elements']))
+        trees = json.loads(gzip.decompress(corridor.TREES_SOURCE.read_bytes()))
+        self.assertTrue(all(set(t) == {'id', 'lat', 'lon', 'species', 'dbh'} for t in trees['trees']))
 
     def test_archive_has_no_contributor_metadata(self):
         raw = json.loads(gzip.decompress((FILE.with_name('data') / 'toronto-city.osm-source.json.gz').read_bytes()))

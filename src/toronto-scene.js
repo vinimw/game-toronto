@@ -9,6 +9,7 @@ import {buildStreetSurfaces,buildStreetFurniture,buildMappedTrees,furniturePlan,
 import {buildTorontoBuildings} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
 import {buildTraffic,trafficPlan,parkedObstacles} from './toronto-traffic.js';
+import {buildTorontoContext,contextPlan,sceneTrees,treeObstacles} from './toronto-context.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
 // street finish, the High Park main gate and the High Park Station exterior. The
@@ -25,15 +26,23 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
   // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
   obstacles.push(...parkedObstacles(trafficPlan(world).parked));
-  let traffic=null;
+  let traffic=null,context=null;
+  // Iteration 3: City of Toronto street trees inside the scene are solid; the surroundings are a backdrop.
+  // Trees already drawn by the park edge (0016), the entrance and the OSM wood keep their place.
+  const taken=[...parkEdgeTrees(world.city?.parkEdge,world.features),...entranceTrees.map(t=>({x:t[1],z:t[2]})),...woodTrees(world)]
+    .filter(t=>Number.isFinite(t.x)&&Number.isFinite(t.z));
+  const fullContext=contextPlan(world,'high');
+  const streetTrees=fullContext?sceneTrees(fullContext,corridorPolyline(world),obstacles,taken):{kept:[],dropped:[]};
+  obstacles.push(...treeObstacles(streetTrees.kept));
   const cityBuildings=world.features.filter(f=>f.kind==='building'&&f.visual!=='station');
   const buildStreetArt=()=>{
-    streets?.dispose();surfaces?.dispose();furniture?.dispose();buildings?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();
+    streets?.dispose();surfaces?.dispose();furniture?.dispose();buildings?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();context?.dispose();
     streets=buildStreets(world,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
     surfaces=buildStreetSurfaces(world,quality);scene.add(surfaces.root);
     furniture=buildStreetFurniture(world,furnishing,quality);scene.add(furniture.root);
     buildings=buildTorontoBuildings(world,cityBuildings,quality);scene.add(buildings.root);
     traffic=buildTraffic(world,quality);scene.add(traffic.root);
+    context=buildTorontoContext(world,quality,{sceneTreesKept:streetTrees.kept});if(context)scene.add(context.root);
   };
   buildStreetArt();
   const massing=stationMassing(world);scene.add(massing.root);
@@ -80,12 +89,12 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
-    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,furniture:furniture?.stats??null,buildings:buildings?.stats??null});
+    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,context:context?{...context.stats,streetTreesDropped:streetTrees.dropped.length}:null,furniture:furniture?.stats??null,buildings:buildings?.stats??null});
   return {
     update(position){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
       if(position)aura.setTouching(insideAura(position));aura.tick(dt);
-      traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles);
+      traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
     },
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
@@ -109,7 +118,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      trees.dispose();surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();furniture?.dispose();buildings?.dispose();
+      trees.dispose();surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();context?.dispose();furniture?.dispose();buildings?.dispose();
       for(const lease of leases)lease.release();
     },
   };
