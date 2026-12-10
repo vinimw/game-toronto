@@ -1,0 +1,153 @@
+import * as THREE from 'three';
+import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
+import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf} from './toronto-street-art.js';
+import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
+import {houseBatch,treeObstacles} from './toronto-context.js';
+import {inventorySidewalks} from './toronto-sidewalks.js';
+import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
+import {Batch} from './toronto-batch.js';
+import {drapeOnGround,groundTile,groundY,activeGround} from './toronto-ground.js';
+import {polygonObstacle} from './world-obstacles.js';
+import {normalizeRing} from './building-shape.js';
+import {nearSegment} from './geo.js';
+import {buildTtcEntrances} from './ttc-entrances.js';
+import {buildUnionStation} from './union-station.js';
+
+// Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
+// sector file holds that sector's OSM buildings (with City 3D Massing heights), streets, walks,
+// mapped points, greens, rail and trees; this builds all of it with the 0017/0018 builders and
+// returns the solid things for the shared obstacle grid, registered while the sector is loaded.
+
+const ROADS=new Set(['primary','secondary','tertiary','residential','unclassified']);
+const asPath=(item,edge=false)=>({kind:'path',osmId:item.osmId,edge,tags:{...item,points:undefined},points:item.points});
+
+// The sector as a small world for the street and building builders.
+export function corridorWorld(world,data){
+  const roads=data.roads.map(r=>asPath(r)),walks=data.walks.map(r=>asPath(r)),edge=(data.edge??[]).map(r=>asPath(r,true));
+  const buildings=data.buildings.map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
+  const features=[...roads,...walks,...edge,...buildings];
+  // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
+  const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds}).features;
+  features.push(...extra);
+  return {features,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],
+    city:{points:data.points??[],buildingParts:data.parts??[]},terrain:activeGround()??{at:()=>0}};
+}
+
+const pointIn=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
+
+// Illustrative street lamps where OSM maps none: both kerbs of the main streets every 36 m
+// (Toronto's arterials are lit on both sides; the spacing is an estimate, not a survey).
+function lampPoints(sector,existing){
+  if(existing.some(p=>p.type==='street_lamp'))return [];
+  const out=[],rings=sector.features.filter(f=>f.kind==='building').map(f=>f.points);
+  for(const road of sector.features.filter(f=>isCarRoad(f)&&!f.edge&&['primary','secondary','tertiary'].includes(f.tags?.highway))){
+    const half=roadHalf(road)+.7;
+    let next=18,done=0;
+    for(let i=1;i<road.points.length;i++){
+      const a=road.points[i-1],b=road.points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.1)continue;
+      const u=[(b[0]-a[0])/length,(b[1]-a[1])/length],n=[-u[1],u[0]];
+      for(;next<=done+length;next+=36){
+        const s=next-done;
+        for(const side of [-1,1]){const x=a[0]+u[0]*s+n[0]*half*side,z=a[1]+u[1]*s+n[1]*half*side;if(!rings.some(r=>pointIn([x,z],r)))out.push({osmId:`lamp:${road.osmId}:${i}:${Math.round(s)}:${side}`,type:'street_lamp',
+          x,z,tags:{},illustrative:true});}
+      }
+      done+=length;
+    }
+  }
+  return out;
+}
+
+export function buildCorridorSector(world,data,quality='high',{material=null,stations=[],unionBuilding=null}={}){
+  const root=new THREE.Group();root.name='toronto:corridor:'+data.sector;
+  const disposers=[],timing={};let mark=performance.now();
+  const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
+  const sector=corridorWorld(world,data);
+  const id=data.sector,obstacles=[],cameraObstacles=[];
+  const ground=activeGround();
+  // Ground tile with the very triangles of `at()`.
+  if(ground&&material){
+    const geometry=groundTile(ground,data.bounds);
+    if(geometry){const mesh=new THREE.Mesh(geometry,material);mesh.position.y=-.1;mesh.receiveShadow=true;mesh.name='toronto:ground-tile';root.add(mesh);disposers.push(()=>geometry.dispose());}
+  }
+  // Streets: kerbs and crosswalks, surfaces and paint, then furniture at mapped nodes.
+  sector.city.points=[...sector.city.points,...lampPoints(sector,sector.city.points)];
+  const plan=streetPlan(sector,data.bounds);
+  const streets=buildStreets(sector,plan,quality,{furniture:false,kerbTop:.13});root.add(streets.root);disposers.push(()=>streets.dispose());
+  const surfaces=buildStreetSurfaces(sector,quality);root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
+  const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
+  const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());
+  obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));
+  lap('streets');
+  // Greens (parks, lawns) and rail land, flat and draped on the ground.
+  const flat=new Batch(),meadow=new THREE.Color(0x6f8f4e),gravel=new THREE.Color(0x8a8378);
+  for(const [items,color,y] of [[data.greens??[],meadow,.015],[data.railLand??[],gravel,.012]])for(const item of items){
+    const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
+    const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
+    for(const [i,j,k] of tri)flat.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);
+  }
+  // Rail: ballast and two rails on the surface lines (streetcar rails are on the asphalt).
+  const rails=new Batch(),steel=new THREE.Color(0x5b5753),ballast=new THREE.Color(0x766d62);
+  const strip=(batch,points,offset,half,y,color)=>{
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;
+      const n=[-(b[1]-a[1])/l,(b[0]-a[0])/l],o=offset;
+      const p=(q,s)=>[q[0]+n[0]*(o+s*half),y,q[1]+n[1]*(o+s*half)];
+      batch.quad(p(a,-1),p(b,-1),p(b,1),p(a,1),color,[0,1,0]);
+    }
+  };
+  for(const rail of data.rails??[]){
+    if(rail.bridge&&rail.bridge!=='no')continue;
+    if(rail.railway==='tram'){for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.035,steel);continue;}
+    strip(rails,rail.points,0,1.6,.02,ballast);
+    for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.16,steel);
+  }
+  for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
+    if(batch.empty)continue;
+    const geometry=drapeOnGround(batch.geometry()),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
+  }
+  // The railway land is fenced off: the walk stops at it.
+  for(const [i,item] of (data.railLand??[]).entries()){
+    const ring=normalizeRing(item.points);if(ring&&ring.length>=3)obstacles.push(polygonObstacle(`corridor:${id}:rail:${i}`,ring,{kind:'railway',sector:id}));
+  }
+  lap('ground');
+  // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
+  const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));
+  const entrances=buildTtcEntrances(sector,data,stations,quality,{stationBuildings});
+  root.add(entrances.root);disposers.push(()=>entrances.dispose());obstacles.push(...entrances.obstacles);cameraObstacles.push(...entrances.cameraObstacles);
+  let union=null;
+  const unionFeature=sector.features.find(f=>f.kind==='building'&&f.osmId===unionBuilding);
+  if(unionFeature){union=buildUnionStation(sector,unionFeature,quality);root.add(union.root);disposers.push(()=>union.dispose());cameraObstacles.push(...union.cameraObstacles);}
+  lap('stations');
+  // Buildings: towers, main-street blocks, civic stone and glass offices; houses in one batch.
+  const buildings=sector.features.filter(f=>f.kind==='building'&&!stationBuildings.has(f.osmId)&&f.osmId!==unionBuilding);
+  const houses=[],others=[];
+  for(const f of buildings){const p=planBuilding(f,sector);if(!p)continue;(p.type==='house'?houses:others).push(f);}
+  const built=buildTorontoBuildings(sector,others,quality);root.add(built.root);disposers.push(()=>built.dispose());
+  const homes=houses.length?houseBatch(houses.map(f=>({osmId:f.osmId,building:f.tags?.building??'house',levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),quality):null;
+  if(homes){root.add(homes.root);disposers.push(()=>homes.dispose());}
+  for(const f of [...buildings,...(unionFeature?[unionFeature]:[]),...data.buildings.filter(b=>stationBuildings.has(b.osmId))]){
+    const ring=normalizeRing(f.points);if(!ring||ring.length<3)continue;
+    obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
+  }
+  for(const plan of built.plans)cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});
+  for(const f of houses){const ring=normalizeRing(f.points);if(!ring)continue;const g=ground?ground.grade(ring):{high:0,low:0};cameraObstacles.push({kind:'building',id:f.osmId,points:ring,minHeight:g.low-.3,height:g.high+(Number.parseFloat(f.tags?.['building:levels'])||2)*3+3});}
+  lap('buildings');
+  // Trees: OSM trees and City street trees, thinned to 5 m and kept off walks, roads and things.
+  const mapped=(data.points??[]).filter(p=>p.type==='tree').map(p=>({id:p.osmId,x:p.x,z:p.z,species:p.tags?.species??p.tags?.genus??'',leaf:p.tags?.leaf_type,dbh:null,inScene:true,source:'osm'}));
+  const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||
+    sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
+    obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+.6);
+  const candidates=[...mapped,...(data.trees??[]).map(t=>({...t,inScene:true}))].filter(t=>!blocked(t));
+  const trees=thinTrees(candidates,quality==='low'?8:5).kept;
+  const species=buildSpeciesTrees(trees,{quality,far:()=>quality==='low',chunk:()=>id});root.add(species.root);disposers.push(()=>species.dispose());
+  obstacles.push(...treeObstacles(trees).map(o=>({...o,id:`corridor:${id}:${o.id}`,sector:id})));
+  lap('trees');
+  // Obstacle ids are made unique per sector (the builders' own ids repeat across sectors).
+  for(const o of obstacles)if(!String(o.id).startsWith('corridor:'))o.id=`corridor:${id}:${o.id}`;
+  root.userData={system:'toronto-corridor',sector:id,representation:'OSM geometry, City 3D Massing heights and street trees; facades, lamps between mapped ones and colours are illustrative'};
+  return {root,obstacles,cameraObstacles,timing,attachTreePack:pack=>species.attach(pack),
+    stats:{buildings:others.length,houses:houses.length,trees:trees.length,triangles:built.stats.triangles+(homes?.triangles??0)+(union?.triangles??0),
+      kerbRuns:plan.kerbs.length,lamps:plan.lamps.length,entrances:entrances.stats.entrances},
+    dispose(){root.removeFromParent();for(const d of disposers)d();}};
+}

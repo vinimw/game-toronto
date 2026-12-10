@@ -1,5 +1,20 @@
+import {nearSegment,pointInPolygon} from './geo.js';
+
 // Scene-owned plan-view broadphase. Solid trunks and low rocks intersect
 // the walking plane; their visual assets can stream independently.
+// Spec 0019: an obstacle can also be a polygon (`points`, a building footprint of a streamed
+// Toronto sector); `x`, `z` and `radius` are then its bounding circle, used only for the cells.
+export function polygonObstacle(id,points,extra={}){
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+  const x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+Math.max(...zs))/2;
+  const reach=Math.max(...points.map(p=>Math.hypot(p[0]-x,p[1]-z)));
+  return {id,kind:'building',...extra,x,z,reach:Math.max(.01,reach),points};
+}
+function polygonDistance(x,z,points){
+  let edge=Infinity;
+  for(let i=0;i<points.length;i++)edge=Math.min(edge,nearSegment([x,z],points[i],points[(i+1)%points.length]));
+  return pointInPolygon([x,z],points)?-edge:edge;
+}
 export function createObstacleGrid(cellSize=8){
   const cells=new Map(),entries=new Map();
   function keys(x,z,r){
@@ -21,8 +36,8 @@ export function createObstacleGrid(cellSize=8){
   return {
     remove,
     add(obstacle){
-      const {id,x,z,radius,halfX,halfZ}=obstacle;
-      const reach=radius??Math.hypot(halfX,halfZ);
+      const {id,x,z,radius,halfX,halfZ,points}=obstacle;
+      const reach=points?obstacle.reach:radius??Math.hypot(halfX,halfZ);
       if(!id||![x,z,reach].every(Number.isFinite)||reach<=0)throw new Error('Invalid environmental obstacle');
       remove(id);
       const entry={...obstacle,keys:keys(x,z,reach)};
@@ -36,7 +51,8 @@ export function createObstacleGrid(cellSize=8){
       for(const key of keys(x,z,r))for(const entry of cells.get(key)??[]){
         const dx=x-entry.x,dz=z-entry.z;
         let distance;
-        if(entry.radius!==undefined)distance=Math.hypot(dx,dz)-entry.radius;
+        if(entry.points)distance=polygonDistance(x,z,entry.points);
+        else if(entry.radius!==undefined)distance=Math.hypot(dx,dz)-entry.radius;
         else{
           const c=Math.cos(entry.yaw??0),s=Math.sin(entry.yaw??0);
           const u=Math.abs(dx*c-dz*s)-entry.halfX,v=Math.abs(dx*s+dz*c)-entry.halfZ;

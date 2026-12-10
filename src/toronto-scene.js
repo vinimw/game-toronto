@@ -15,13 +15,16 @@ import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto
 import {createSectorStreaming,sectorId,sectorDistance} from './toronto-sectors.js';
 import {buildTtcStations} from './toronto-stations.js';
 import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
+import {buildCorridorSector} from './toronto-corridor.js';
+import {buildSkyline} from './toronto-skyline.js';
+import {groundTile} from './toronto-ground.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
 // street finish, the High Park main gate and the High Park Station exterior. The
 // scene is small (about 360 × 220 m), so everything is built on arrival; the two
 // GLBs load once, with plain volumes shown until they are ready. It exposes the
 // subset of the streaming interface the scene manager and the frame loop call.
-export function torontoCityArt(scene,world,physicalObstacles){
+export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[]){
   // Spec 0018: the HRDEM ground (map-loader.js) for every builder; flat when it is missing.
   const ground=world.city?.ground??null;setActiveGround(ground);
   const grounded={...world,terrain:ground??{at:()=>0}};
@@ -63,11 +66,28 @@ export function torontoCityArt(scene,world,physicalObstacles){
   // One step per frame (spec 0018): a sector never costs one long frame while she walks.
   // A task boundary, not requestAnimationFrame: hidden tabs pause rAF and would stall the loading screen.
   const nextFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
+  // Spec 0019: a playable corridor sector is a whole street block of the walk, built from its file.
+  const corridorStations=world.city?.corridorStations??[],unionBuilding=world.city?.corridor?.unionBuilding??null;
+  const buildCorridor=async(sector,data,timing)=>{
+    await nextFrame();
+    const built=buildCorridorSector(world,data,quality,{material:world.city?.groundMaterial,stations:corridorStations,unionBuilding});
+    Object.assign(timing,built.timing);
+    if(disposed){built.dispose();return null;}
+    for(const o of built.obstacles)physicalObstacles.add(o);
+    cameraObstacles.push(...built.cameraObstacles);
+    if(treePack)built.attachTreePack(treePack);
+    scene.add(built.root);
+    return {sector,root:built.root,timing,corridor:true,context:null,attachTreePack:pack=>built.attachTreePack(pack),get stats(){return built.stats;},
+      dispose(){for(const o of built.obstacles)physicalObstacles.remove(o.id);
+        for(const c of built.cameraObstacles){const i=cameraObstacles.indexOf(c);if(i>=0)cameraObstacles.splice(i,1);}
+        built.dispose();}};
+  };
   const buildSector=async sector=>{
     const timing={};let mark=performance.now();
     const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
     const data=await loadContext(sector);lap('fetch');
     if(disposed)return null;
+    if(data.playable)return buildCorridor(sector,data,timing);
     const root=new THREE.Group();root.name='toronto:sector:'+sector.id;
     const parts=[];let context=null;
     const handle={sector,root,timing,get context(){return context;},
@@ -77,6 +97,9 @@ export function torontoCityArt(scene,world,physicalObstacles){
     const buildings=own?cityBuildings.filter(f=>!housePlans.has(f)):sectorBuildings.get(sector.id)??[];
     const houses=own?[...sectorHouses.values()].flat():sectorHouses.get(sector.id)??[];
     try{
+      // Spec 0019: the detailed ground of this sector (the far ground is coarse).
+      const tileGeometry=ground&&world.city?.groundMaterial?groundTile(ground,sector.bounds):null;
+      if(tileGeometry){const tile=new THREE.Mesh(tileGeometry,world.city.groundMaterial);tile.position.y=-.1;tile.receiveShadow=true;tile.name='toronto:ground-tile';root.add(tile);parts.push({dispose:()=>tileGeometry.dispose()});}
       if(buildings.length){await nextFrame();mark=performance.now();const built=buildTorontoBuildings(world,buildings,quality);root.add(built.root);parts.push(built);lap('buildings');}
       if(houses.length){await nextFrame();mark=performance.now();const built=houseBatch(houses,quality);root.add(built.root);parts.push(built);lap('houses');}
       await nextFrame();mark=performance.now();
@@ -99,6 +122,8 @@ export function torontoCityArt(scene,world,physicalObstacles){
     traffic=buildTraffic(world,quality);scene.add(traffic.root);
   };
   buildStreetArt();
+  const skyline=world.city?.skyline?buildSkyline(world.city.skyline):null;if(skyline)scene.add(skyline.root);
+  let skylineSync=0;
   const massing=stationMassing(grounded);scene.add(massing.root);
   // High Park seen from the street (spec 0016): the park's trees at the park's positions, solid
   // at the trunk inside the scene, and the brick HIGH PARK sign beside the gate.
@@ -129,7 +154,8 @@ export function torontoCityArt(scene,world,physicalObstacles){
     if(disposed)return;
     const stationLease=acquireEnvironmentAsset(stationModelKey),gateLease=acquireEntranceGate(),packLease=acquireEnvironmentAsset(TREE_PACK_KEY);
     leases.push(packLease);
-    packLease.ready.then(pack=>{if(disposed)return;treePack=pack;for(const context of contexts())context.attachTreePack(pack);})
+    packLease.ready.then(pack=>{if(disposed)return;treePack=pack;for(const context of contexts())context.attachTreePack(pack);
+      for(const h of streaming.handles())if(h.corridor)h.attachTreePack(pack);})
       .catch(error=>console.warn('Toronto: pacote de árvores indisponível.',error));
     // Street maples and oaks (spec 0017, iteration 4) use the same park models.
     // Spec 0018: sectors load later, so all four park variants are requested up front.
@@ -150,13 +176,14 @@ export function torontoCityArt(scene,world,physicalObstacles){
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
     surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,furniture:furniture?.stats??null,
-    sectors:sectorSummary(),streetTreesDropped:streetTrees.dropped.length});
+    sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,streetTreesDropped:streetTrees.dropped.length});
   return {
     update(position,velocity){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
       if(position)aura.setTouching(insideAura(position));aura.tick(dt);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
       if(position)streaming.update(position,velocity);
+      if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);}
     },
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
@@ -168,6 +195,9 @@ export function torontoCityArt(scene,world,physicalObstacles){
     },
     async primeArrival(){await ready.catch(()=>{});return {ready:Boolean(station&&gate&&forest),...state()};},
     landmarkState:()=>null,
+    // Spec 0019: where she may stand: the 0018 box, or a playable sector that is built.
+    walkable(x,z){const h=streaming.handleAt?.(x,z);return Boolean(h&&h.corridor);},
+    sectorReady:id=>streaming.isActive?.(id)??false,
     landmarkBounds:()=>null,
     setQuality(profile){if(profile===quality)return;quality=profile;buildStreetArt();buildForest();streaming.rebuild();},
     city:state,
@@ -182,7 +212,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
       disposed=true;if(activeGround()===ground)setActiveGround(null);
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();ttc.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
+      gate?.removeFromParent();ttc.dispose();skyline?.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
       surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },

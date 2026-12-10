@@ -291,6 +291,8 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   },
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
+    // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
+    camera.far=world.city?.corridor?4200:1600;camera.updateProjectionMatrix();
     firstRender=performance.now();
     renderer.shadowMap.enabled=quality!=='low';
     renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -304,9 +306,10 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('osm-attribution').classList.toggle('hidden',world.mode!=='osm');
     if(stats.terrain){if(!world.city)source.textContent='OSM · PRÉVIA';note+=' · Altimetria HRDEM (Recursos Naturais do Canadá)';}
     if(world.city?.sidewalks?.inventory)note+=' · calçadas: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
+    if(world.city?.corridor)note+=' · alturas: Toronto 3D Massing (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
     $('place-name').textContent=regionManifest[active.id].name;
-    $('brand-region').textContent=active.id==='toronto'?(world.city?'TORONTO · BLOOR ST W':'TORONTO · DEMONSTRAÇÃO'):'TORONTO · HIGH PARK';
+    $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMONSTRAÇÃO'):'TORONTO · HIGH PARK';
     $('map-title').textContent=regionManifest[active.id].name;
     $('game').setAttribute('aria-label',`Cenário tridimensional de ${regionManifest[active.id].name}`);
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
@@ -538,6 +541,9 @@ if(reviewCapture){
   window.inspectCollisionReview=(x,z,details=true)=>details?({probe:stats.canWalk.inspect(x,z),rejections:stats.collisionTrace,
     terrain:stats.terrain?.at(x,z),water:world.features.filter(f=>f.kind==='water').map(f=>({osmId:f.osmId,level:stats.terrain?.waterLevel(f.points)}))}):{probe:stats.canWalk.inspect(x,z)};
   window.inspectWorldObstacles=()=>stats.physicalObstacles.list();
+  // Spec 0019: meshes whose positions hold NaN (a broken builder input), by name and parent.
+  window.inspectBrokenGeometry=()=>{const out=[];manager.active.scene.traverse(o=>{const p=o.geometry?.attributes?.position;
+    if(p&&Array.prototype.some.call(p.array,v=>Number.isNaN(v)))out.push({name:o.name,parent:o.parent?.name,grand:o.parent?.parent?.name,count:p.count});});return out;};
   window.inspectSceneObject=(x=.5,y=.5)=>{
     const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(x*2-1,1-y*2),camera);
     return ray.intersectObjects(manager.active.scene.children,true).slice(0,10).map(hit=>{

@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {prepareTorontoCity} from '../src/toronto-city.js';
+import {torontoGround,setActiveGround} from '../src/toronto-ground.js';
+import {buildCorridorSector} from '../src/toronto-corridor.js';
+import {createObstacleGrid} from '../src/world-obstacles.js';
+import {ttcRoute} from '../src/ttc-network.js';
+
+// docs/specs/0019: the V4 corridor sectors, Dundas West to Union Station.
+// The builders paint textures on canvases; a do-nothing 2D context stands in for them here.
+if(typeof globalThis.document==='undefined'){
+  const ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):k==='getImageData'?(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}):k==='measureText'?()=>({width:10}):()=>{},set:(t,k,v)=>{t[k]=v;return true;}});
+  globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx,style:{}})};
+}
+const root=new URL('../',import.meta.url);
+const read=async path=>JSON.parse(await readFile(new URL(path,root)));
+let cached=null;
+async function load(){
+  if(cached)return cached;
+  const data=await read('public/data/toronto-city.osm.json');
+  const world=prepareTorontoCity(data);
+  const ground=torontoGround(await read('public/data/toronto-terrain.json'),world.city.terrainBox);
+  setActiveGround(ground);
+  cached={data,world,ground};
+  return cached;
+}
+const sectorFile=async(world,id)=>read('public/'+world.city.sectors.find(s=>s.id===id).context);
+
+test('the station registry: 13 V4 stations in line order, each arriving outside its main entrance',async()=>{
+  const {data}=await load();
+  const ids=data.corridorStations.map(s=>s.id);
+  assert.deepEqual(ids,['lansdowne-station','dufferin-station','ossington-station','christie-station','bathurst-station','spadina-station',
+    'st-george-station','museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']);
+  for(const s of data.corridorStations){
+    const main=s.entrances.find(e=>e.main);assert.ok(main,s.id);
+    const d=Math.hypot(s.destination[0]-main.position[0],s.destination[1]-main.position[1]);
+    assert.ok(Math.abs(d-2.4)<.05,s.id+' arrival 2.4 m out');
+    assert.equal(data.sectors.find(x=>x.id===`toronto:${Math.floor(s.destination[0]/200)}:${Math.floor(s.destination[1]/200)}`)?.status,'playable',s.id);
+  }
+  // Union's portal is a TTC subway stair on Front St, east of the terminal's west wing.
+  const union=data.corridorStations.at(-1);
+  assert.equal(union.main,3694497652);
+});
+
+test('St George is the only Line 2 → Line 1 transfer between Dufferin and Union',()=>{
+  const route=ttcRoute('dufferin-station','union-station');
+  assert.deepEqual(route.map(l=>[l.line,l.from,l.to]),[[2,'dufferin-station','st-george-station'],[1,'st-george-station','union-station']]);
+});
+
+test('a corridor sector builds streets, buildings and solid obstacles, and gives them back',async()=>{
+  const {world}=await load();
+  for(const id of ['toronto:26:-9','toronto:34:3']){
+    const data=await sectorFile(world,id);
+    assert.equal(data.playable,true,id);
+    const built=buildCorridorSector(world,data,'high',{stations:world.city.corridorStations,unionBuilding:world.city.corridor.unionBuilding});
+    assert.ok(built.stats.buildings+built.stats.houses>3,id+' buildings');
+    assert.ok(built.stats.kerbRuns>0,id+' kerbs');
+    const grid=createObstacleGrid();
+    for(const o of built.obstacles)grid.add(o);
+    const ids=new Set(built.obstacles.map(o=>o.id));
+    assert.equal(ids.size,built.obstacles.length,id+' unique obstacle ids');
+    // Every building outline is solid inside (sampled on a 2 m grid).
+    const inside=([x,z],r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[i],[bx,bz]=r[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
+    let checked=0;
+    for(const b of data.buildings.slice(0,40)){
+      const xs=b.points.map(p=>p[0]),zs=b.points.map(p=>p[1]);
+      let probe=null;
+      for(let x=Math.min(...xs)+1;x<Math.max(...xs)&&!probe;x+=2)for(let z=Math.min(...zs)+1;z<Math.max(...zs)&&!probe;z+=2)if(inside([x,z],b.points))probe=[x,z];
+      if(!probe)continue;
+      assert.ok(grid.query(probe[0],probe[1],.3),id+' building solid '+b.osmId);checked++;
+    }
+    assert.ok(checked>3,id+' buildings checked');
+    for(const o of built.obstacles)grid.remove(o.id);
+    built.dispose();
+  }
+});
+
+test('Union Station is built from its OSM outline and colonnade parts',async()=>{
+  const {world}=await load();
+  const data=await sectorFile(world,'toronto:34:4');
+  const built=buildCorridorSector(world,data,'high',{stations:world.city.corridorStations,unionBuilding:world.city.corridor.unionBuilding});
+  const union=built.root.getObjectByName('toronto:union-station');
+  assert.ok(union,'landmark built');
+  assert.ok(built.cameraObstacles.some(o=>o.id===14744491));
+  built.dispose();
+});

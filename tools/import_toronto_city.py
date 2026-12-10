@@ -542,6 +542,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
                  'points': [], 'trees': []} for sid in sorted(playable)}
     centre = lambda pts: (sum(p[0] for p in pts[:-1]) / (len(pts) - 1), sum(p[1] for p in pts[:-1]) / (len(pts) - 1))
     stats = {'buildings': 0, 'massingHeights': 0, 'osmHeights': 0, 'levelsOnly': 0, 'parts': 0}
+    pending_parts = []
     for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
         tags, ids = element.get('tags', {}), element.get('nodes', [])
         if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in landmark_ids:
@@ -567,13 +568,11 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         if closed and tags.get('building:part') not in (None, 'no'):
             cx, cz = centre(points)
-            sid = sector_of(cx, cz)
-            if sid in out and not in_scene(cx, cz):
+            if not in_scene(cx, cz):
                 num = lambda key: number(tags.get(key))
-                out[sid]['parts'].append({'osmId': element['id'], 'part': tags['building:part'], 'levels': num('building:levels'),
-                                          'minLevel': num('building:min_level') or 0, 'height': num('height'), 'minHeight': num('min_height'),
-                                          'points': r2(points)})
-                stats['parts'] += 1
+                pending_parts.append(((cx, cz), {'osmId': element['id'], 'part': tags['building:part'], 'levels': num('building:levels'),
+                                                 'minLevel': num('building:min_level') or 0, 'height': num('height'), 'minHeight': num('min_height'),
+                                                 'points': r2(points)}))
             continue
         highway, railway = tags.get('highway'), tags.get('railway')
         kind = classify(tags, closed)
@@ -617,6 +616,16 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
                             if len(piece) >= 2:
                                 out[sid]['rails'].append({'osmId': element['id'], 'railway': railway, 'bridge': tags.get('bridge'),
                                                           'layer': tags.get('layer'), 'points': r2(piece)})
+    # A part goes with the building it stands in (its own sector may differ: Union Station's
+    # colonnade and halls span three sectors), else with the sector of its centre.
+    from toronto_corridor import Grid, ring_bounds, point_in
+    owners = [(sid, b) for sid, body in out.items() for b in body['buildings']]
+    owner_grid = Grid(owners, lambda item: ring_bounds(item[1]['points']))
+    for (cx, cz), part in pending_parts:
+        home = next((sid for sid, b in owner_grid.near(cx, cz) if point_in((cx, cz), b['points'])), None) or sector_of(cx, cz)
+        if home in out:
+            out[home]['parts'].append(part)
+            stats['parts'] += 1
     for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags')), key=lambda e: e['id']):
         tags = node['tags']
         kind = point_kind(tags)
@@ -805,6 +814,11 @@ def main(argv=None):
         output['overview'] = {'file': 'data/toronto-overview.json'}
         output['terrainBox'] = {'bbox': [round(v, 2) for v in project_bbox(TERRAIN_BBOX)], 'bboxWgs84': list(TERRAIN_BBOX)}
         output['corridor'] = {**corridor_report, 'sources': wide_sources}
+        car_roads = [[project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in e['nodes'] if n in nodes]
+                     for e in wide['elements'] if e['type'] == 'way' and e.get('tags', {}).get('highway') in tc.CAR - {'service'}
+                     and e.get('tags', {}).get('tunnel') in (None, 'no')]
+        output['corridorStations'] = tc.station_registry(wide, nodes, local, car_roads)
+        output['corridor']['unionBuilding'] = tc.UNION_BUILDING
     else:
         output['overview'] = overview(context)
     args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

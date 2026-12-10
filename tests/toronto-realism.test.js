@@ -142,7 +142,8 @@ test('surroundings come from the archived OSM extract and City street trees, out
   const files=await Promise.all(world.city.sectors.filter(s=>s.context).map(s=>readFile(new URL('../public/'+s.context,import.meta.url)).then(JSON.parse)));
   const context={...world.city.context,...Object.fromEntries(['buildings','roads','walks','woods','trees'].map(k=>[k,files.flatMap(f=>f[k])]))};
   assert.ok(files.length>20,'context layer imported');
-  for(const f of files)for(const b of f.buildings){const [x,z]=b.points[0];assert.ok(sectorDistance([x,z],f.bounds)<120,'building near its sector '+b.osmId);}
+  // Spec 0019: a building goes with the sector of its centre (the downtown blocks are hundreds of metres long).
+  for(const f of files)for(const b of f.buildings){const c=b.points.reduce((t,p)=>[t[0]+p[0]/b.points.length,t[1]+p[1]/b.points.length],[0,0]);assert.ok(sectorDistance(c,f.bounds)<120,'building near its sector '+b.osmId);}
   assert.ok(context.sources.some(s=>/OpenStreetMap/.test(s.name))&&context.sources.some(s=>/Toronto/.test(s.name)&&/Open Government Licence/.test(s.license)));
   // Nothing of the backdrop overlaps the playable box: buildings outside, roads clipped at its edge.
   const [w,n,e,s]=world.bbox,inside=([x,z])=>x>w+.01&&x<e-.01&&z>n+.01&&z<s-.01;

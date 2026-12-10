@@ -93,8 +93,13 @@ export function cornerPlan(world,{half,accept=()=>true}={}){
   for(let i=corners.length-1;i>=0;i--)if(crossed(corners[i]))corners.splice(i,1);
   const index=createGridIndex(corners,c=>{const xs=[c.corner[0],c.ta[0],c.tb[0],c.center[0]],zs=[c.corner[1],c.ta[1],c.tb[1],c.center[1]];
     return [Math.min(...xs)-.5,Math.min(...zs)-.5,Math.max(...xs)+.5,Math.max(...zs)+.5];});
+  // Spec 0019: a streamed sector sees the streets 30 m around it, so a corner can be found by two
+  // sectors. It is drawn only by the one holding its apex (`world.cornerArea`); all of them still
+  // trim the straight kerbs.
+  const area=world.cornerArea;
+  const drawn=area?corners.filter(c=>c.apex[0]>=area[0]&&c.apex[0]<area[2]&&c.apex[1]>=area[1]&&c.apex[1]<area[3]):corners;
   return {
-    corners,
+    corners:drawn,
     // A road-edge point between a corner's apex and its tangent point: the curve replaces it.
     trims(point){return index.near(point,.5).some(i=>{const c=corners[i];
       return nearSegment(point,c.corner,c.ta)<.35||nearSegment(point,c.corner,c.tb)<.35;});},

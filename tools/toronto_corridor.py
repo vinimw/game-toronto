@@ -249,3 +249,70 @@ ABBREVIATIONS = {'street': 'st', 'avenue': 'ave', 'road': 'rd', 'west': 'w', 'ea
 def normalise(name):
     words = re.sub(r"[^a-z0-9' ]", ' ', (name or '').lower()).split()
     return ' '.join(ABBREVIATIONS.get(w, w) for w in words)
+
+
+# Spec 0019, decision 5: the V4 stations, in line order, with their OSM entrance nodes (checked
+# against the TTC station pages, 2026-12-10). `main` is the entrance the portal and the arrival use:
+# the TTC's accessible street entrance, or the one named after the station. At Union the portal is
+# a TTC subway stair on Front St W, not a door of the railway terminal.
+STATIONS = [
+    {'id': 'lansdowne-station', 'name': 'Lansdowne', 'line': 2, 'main': 2792724745, 'entrances': [2792724745, 5242102351, 9175716343]},
+    {'id': 'dufferin-station', 'name': 'Dufferin', 'line': 2, 'main': 3295320942,
+     'entrances': [3295320942, 67972267, 2532992381, 2532992384]},
+    {'id': 'ossington-station', 'name': 'Ossington', 'line': 2, 'main': 9951289154, 'entrances': [9951289154, 3393641222]},
+    {'id': 'christie-station', 'name': 'Christie', 'line': 2, 'main': 3958732967, 'entrances': [3958732967]},
+    {'id': 'bathurst-station', 'name': 'Bathurst', 'line': 2, 'main': 2125892321, 'entrances': [2125892321, 424028550]},
+    {'id': 'spadina-station', 'name': 'Spadina', 'line': 2, 'main': 11223388485, 'entrances': [11223388485, 60715211, 58365863]},
+    {'id': 'st-george-station', 'name': 'St George', 'line': 'interchange', 'main': 4454371823,
+     'entrances': [4454371823, 5262723000, 5262723001]},
+    {'id': 'museum-station', 'name': 'Museum', 'line': 1, 'main': 2143277574,
+     'entrances': [2143277574, 2143277998, 2143277573, 2143277999]},
+    {'id': 'queens-park-station', 'name': "Queen's Park", 'line': 1, 'main': 89447064,
+     'entrances': [89447064, 89447066, 89447068, 89447072, 3081114130]},
+    {'id': 'st-patrick-station', 'name': 'St Patrick', 'line': 1, 'main': 3712907651,
+     'entrances': [3712907651, 3712907644, 1385339540, 606308644]},
+    {'id': 'osgoode-station', 'name': 'Osgoode', 'line': 1, 'main': 281660485,
+     'entrances': [281660485, 281660487, 281660489, 4061861175]},
+    {'id': 'st-andrew-station', 'name': 'St Andrew', 'line': 1, 'main': 354971997,
+     'entrances': [354971997, 1974448567, 3590417325, 2401060259, 1974448570]},
+    {'id': 'union-station', 'name': 'Union', 'line': 1, 'main': 3694497652, 'entrances': [3694497652, 11289050665, 505825062]},
+]
+UNION_BUILDING = 14744491
+
+
+def station_registry(raw, nodes, project, roads):
+    """Entrances in the local frame and an arrival point 2.4 m from the main entrance toward its
+    nearest car road (outside, on the walk), facing the entrance."""
+    out = []
+    for station in STATIONS:
+        entrances = []
+        for osm_id in station['entrances']:
+            node = nodes.get(osm_id)
+            if not node:
+                continue
+            x, z = project(node['lat'], node['lon'])
+            tags = node.get('tags', {})
+            entrances.append({'osmId': osm_id, 'name': tags.get('name', ''), 'position': [round(x, 2), round(z, 2)],
+                              'wheelchair': tags.get('wheelchair'), 'main': osm_id == station['main']})
+        main = next((e for e in entrances if e['main']), None)
+        if not main:
+            continue
+        best = None
+        for road in roads:
+            for a, b in zip(road, road[1:]):
+                d = segment_point(main['position'], a, b)
+                if best is None or d < best[0]:
+                    dx, dz = b[0] - a[0], b[1] - a[1]
+                    n = dx * dx + dz * dz or 1
+                    t = max(0, min(1, ((main['position'][0] - a[0]) * dx + (main['position'][1] - a[1]) * dz) / n))
+                    best = (d, (a[0] + dx * t, a[1] + dz * t))
+        ex, ez = main['position']
+        qx, qz = best[1]
+        length = math.hypot(qx - ex, qz - ez) or 1
+        ux, uz = (qx - ex) / length, (qz - ez) / length
+        destination = [round(ex + ux * 2.4, 2), round(ez + uz * 2.4, 2)]
+        out.append({'id': station['id'], 'name': station['name'], 'line': station['line'], 'entrances': entrances,
+                    'main': station['main'], 'destination': destination, 'toRoad': [round(ux, 4), round(uz, 4)],
+                    # Facing the entrance: forward is -toRoad, and heading = atan2(-dx, -dz) (movement.js).
+                    'heading': round(math.atan2(ux, uz), 4)})
+    return out

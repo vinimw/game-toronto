@@ -13,7 +13,7 @@ import {addPlinth,groundGrade} from './toronto-ground.js';
 // porches are illustrative inferences, not a survey of each facade.
 
 const ROADS=new Set(['primary','secondary','tertiary','residential','unclassified']);
-export const STOREY={tower:2.85,walkup:3.1,mainstreet:3.2,house:3.0};
+export const STOREY={tower:2.85,walkup:3.1,mainstreet:3.2,house:3.0,civic:4.2}; // civic: tall institutional storeys (spec 0019)
 export const GROUND_SHOP=4.2;
 const DEFAULT_LEVELS={apartments:4,house:2,roof:1};
 
@@ -25,6 +25,10 @@ const pointIn=([x,z],ring)=>{
   }
   return hit;
 };
+// Spec 0019: civic, institutional and religious buildings (Queen's Park, U of T, University Ave)
+// read as pale stone; offices as glass towers. Both are illustrative, by OSM building type.
+const CIVIC=new Set(['university','college','government','civic','public','museum','church','cathedral','school','hospital','library','train_station','transportation']);
+const OFFICE=new Set(['office','commercial','hotel','retail']);
 const levelsOf=tags=>{const value=Number.parseFloat(tags?.['building:levels']);return value>0?value:null;};
 
 // Parts (building:part) whose centre lies inside a building outline.
@@ -51,7 +55,9 @@ export function planBuilding(feature,world){
   const parts=partsOf(feature,world.city?.buildingParts??world.buildingParts);
   const ownLevels=levelsOf(tags);
   const partTop=Math.max(0,...parts.map(p=>p.levels??0));
-  const levels=ownLevels??(partTop||DEFAULT_LEVELS[tags.building]||2);
+  // Spec 0019: the City's 3D Massing height (metres) when OSM has no storeys; OSM height next.
+  const metres=Number(feature.massingHeight)>0?Number(feature.massingHeight):Number.parseFloat(tags.height)>0?Number.parseFloat(tags.height):null;
+  const levels=ownLevels??(partTop||(metres?Math.max(1,Math.round(metres/3.2)):null)||DEFAULT_LEVELS[tags.building]||2);
   const top=Math.max(levels,partTop);
   const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&pointIn([p.x,p.z],ring));
   const edges=ring.map((a,i)=>{
@@ -72,6 +78,7 @@ export function planBuilding(feature,world){
   const onBloor=front.find(e=>e.roadClass==='primary'&&e.distance<15);
   let type;
   if(tags.building==='roof')type='canopy';
+  else if(CIVIC.has(tags.building)&&top<7)type='civic';
   else if(top>=7)type='tower';
   else if(tags.building==='house')type='house';
   else if(onBloor&&levels<=3&&['yes','retail','commercial'].includes(tags.building??'yes'))type='mainstreet';
@@ -87,8 +94,12 @@ export function planBuilding(feature,world){
   const storey=STOREY[type==='canopy'?'mainstreet':type];
   const ground=shopEdges.size?GROUND_SHOP:storey;
   const height=type==='canopy'?3.6:ground+(levels-1)*storey;
-  return {feature,osmId:feature.osmId,ring,type,levels,storey,ground,height,
-    totalHeight:Math.max(height,...parts.map(p=>(p.levels??0)*STOREY.tower)),
+  // Spec 0019: office and commercial towers get a glass curtain wall (University Ave, Union);
+  // residential towers keep the balcony slabs of the 0017 Bloor towers.
+  const glass=type==='tower'&&(OFFICE.has(tags.building)||tags.building==='yes'&&top>=14);
+  const towerTop=type==='tower'&&!ownLevels&&!parts.some(p=>p.levels)&&metres?metres:null;
+  return {feature,osmId:feature.osmId,ring,type,levels,storey,ground,height,glass,towerTop,
+    totalHeight:Math.max(towerTop??0,height,...parts.map(p=>(p.levels??0)*STOREY.tower)),
     parts,edges,front:front.map(e=>e.index),shopEdges,shops};
 }
 
@@ -185,6 +196,26 @@ function storefrontTexture(size){
 }
 // Concrete slab tower (1960s-70s High Park Ave pattern): 2 bays (3.4 m) x 2 storeys (2.85 m).
 // Light concrete slab edges and balcony parapets (tinted), recessed glass behind.
+// Spec 0019: glass curtain wall, 3 m storeys of blue-grey vision glass behind thin mullions and
+// opaque spandrels (illustrative, not a survey of any tower).
+function curtainTexture(size){
+  const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(5151);
+  const rows=2,cols=4,h=size/rows,w=size/cols;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const x=c*w,y=r*h,g=ctx.createLinearGradient(x,y,x+w,y+h),tone=rand();
+    g.addColorStop(0,tone<.2?'#7f97a4':'#5f7884');g.addColorStop(.55,'#34474f');g.addColorStop(1,tone<.6?'#4d6470':'#425863');
+    ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+    ctx.fillStyle='rgba(32,40,44,.9)';ctx.fillRect(x,y+h*.78,w,h*.22);
+    if(rand()<.2){ctx.fillStyle='rgba(222,214,196,.55)';ctx.fillRect(x+3,y+h*.1,w*.4,h*.6);}
+    ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(x+4,y+4,w*.3,h*.5);
+  }
+  mask.fillStyle='#000';mask.fillRect(0,0,size,size);
+  ctx.fillStyle='#9aa3a6';
+  for(let c=0;c<=cols;c++)ctx.fillRect(c*w-2,0,4,size);
+  for(let r=0;r<=rows;r++)ctx.fillRect(0,r*h-2,size,4);
+  return maskedTexture(paint,maskCanvas);
+}
+
 function towerTexture(size){
   const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(4141);
   const sx=size/6.8,sy=size/5.7;
@@ -217,6 +248,8 @@ function towerTexture(size){
 
 const BRICKS=[[.78,.46,.37],[.70,.40,.33],[.62,.40,.34],[.80,.52,.40],[.55,.33,.28],[.86,.72,.55]];
 const CONCRETE=[[1,1,.97],[.95,.93,.88],[.9,.9,.9],[1,.97,.9]];
+const GLASS=[[1,1,1],[.92,.97,1],[.86,.9,.92],[1,.98,.94]];
+const LIMESTONE=[[1.18,1.12,1.0],[1.1,1.06,.98],[1.22,1.15,1.02]];
 const SIGNS=[0x2b3a46,0x23412f,0x5a2125,0x1f1f22,0x3b2c4a,0x1d3f4f];
 const AWNINGS=[0x2f5d46,0x7a2a2c,0x1f3550,0x3a3a3a,0x9a6a2a];
 const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new THREE.Color(0x3b3833),ROOF=new THREE.Color(0x8b8984);
@@ -239,7 +272,7 @@ function signAtlas(shops,size){
 export function buildTorontoBuildings(world,features,quality='high'){
   const size=quality==='low'?256:quality==='balanced'?512:1024;
   const plans=features.map(f=>planBuilding(f,world)).filter(Boolean);
-  const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch();
+  const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch();
   const outlines=plans.map(p=>p.ring);
   const allShops=[];
   const box=new THREE.BoxGeometry(1,1,1);
@@ -269,6 +302,11 @@ export function buildTorontoBuildings(world,features,quality='high'){
       const a=ring[i],b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       if(length<.05)continue;
       const normal=[(b[1]-a[1])/length,-(b[0]-a[0])/length];
+      if(style==='glass'){
+        wall(curtain,a,b,y0,y1,normal,plan.glassTint,6,6,y0/6);
+        if(parapet)ledge(a,b,y1+.3,.06,.6,plan.glassTint.clone().multiplyScalar(.55));
+        continue;
+      }
       if(style==='tower'){
         wall(tower,a,b,y0,y1,normal,tint,6.8,5.7,y0/5.7);
         // Projecting balcony slabs on the long faces (silhouette from the street).
@@ -362,6 +400,8 @@ export function buildTorontoBuildings(world,features,quality='high'){
     plan.signColor=new THREE.Color(SIGNS[Math.floor(rand()*SIGNS.length)]);
     plan.concrete=new THREE.Color(...CONCRETE[Math.floor(rand()*CONCRETE.length)]);
     plan.cornice=rand()<.5?DARK:STONE;
+    plan.glassTint=new THREE.Color(...GLASS[Math.floor(rand()*GLASS.length)]);
+    if(plan.type==='civic')plan.tint=new THREE.Color(...LIMESTONE[Math.floor(rand()*LIMESTONE.length)]);
     const shopKinds=[...plan.shopEdges.values()].filter(Boolean).map(s=>s.tags?.amenity??s.tags?.shop);
     plan.awning=quality!=='low'&&(plan.type==='mainstreet'||shopKinds.length)&&(shopKinds.some(k=>['cafe','ice_cream','restaurant','convenience','bakery'].includes(k))||rand()<.5)
       ?AWNINGS[Math.floor(rand()*AWNINGS.length)]:null;
@@ -374,15 +414,15 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.type==='house')continue; // houses keep the shared generator (gabled roofs)
     if(plan.type==='tower'){
       const own=levelsOf(plan.feature.tags);
-      const storey=STOREY.tower;
-      if(own||!plan.parts.some(p=>p.levels))prism(plan,plan.ring,0,(own??plan.levels)*storey,'tower',rand);
+      const storey=STOREY.tower,style=plan.glass?'glass':'tower';
+      if(own||!plan.parts.some(p=>p.levels))prism(plan,plan.ring,0,plan.towerTop??(own??plan.levels)*storey,style,rand);
       for(const part of plan.parts){
         if(!part.levels)continue;
         const ring=normalizeRing(part.points);if(!ring)continue;
         const y0=part.minLevel*storey,y1=part.levels*storey;
-        if(part.part==='elevator'||(own&&part.minLevel>=own)){prism(plan,ring,y0,y1,'tower',rand,{parapet:false});continue;}
+        if(part.part==='elevator'||(own&&part.minLevel>=own)){prism(plan,ring,y0,y1,style,rand,{parapet:false});continue;}
         if(part.levels<=4)prism(plan,ring,y0,part.levels*STOREY.walkup,'brick',rand,{cornice:true});
-        else prism(plan,ring,y0,y1,'tower',rand);
+        else prism(plan,ring,y0,y1,style,rand);
       }
       continue;
     }
@@ -430,11 +470,12 @@ export function buildTorontoBuildings(world,features,quality='high'){
   if(!plain.empty)mesh(plain,tintedMaterial(sharedTex('brick-plain',Math.min(512,size),brickPlainTexture)),'toronto:party-walls');
   if(!shopfront.empty)mesh(shopfront,tintedMaterial(sharedTex('storefront',size,storefrontTexture),{roughness:.6}),'toronto:storefronts');
   if(!tower.empty)mesh(tower,tintedMaterial(sharedTex('tower',size,towerTexture),{roughness:.7}),'toronto:towers');
+  if(!curtain.empty)mesh(curtain,tintedMaterial(sharedTex('curtain-wall',Math.min(512,size),curtainTexture),{roughness:.25,metalness:.3}),'toronto:curtain-walls');
   mesh(trim,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),'toronto:trim');
   if(atlas)mesh(signs,new THREE.MeshStandardMaterial({map:tex(atlas.texture),roughness:.5,emissive:0xffffff,emissiveMap:atlas.texture,emissiveIntensity:.12}),'toronto:signs');
   root.userData={system:'toronto-buildings',representation:'OSM footprints, levels and parts; facades, porches, awnings and colours are illustrative inferences from street-level reference'};
   const counts={};for(const plan of plans)counts[plan.type]=(counts[plan.type]??0)+1;
   return {root,plans,stats:{buildings:plans.length,types:counts,signs:named.length,
-    triangles:[brick,plain,shopfront,tower,trim,signs].reduce((n,b)=>n+b.triangles,0),drawCalls:root.children.length},
+    triangles:[brick,plain,shopfront,tower,trim,signs,curtain].reduce((n,b)=>n+b.triangles,0),drawCalls:root.children.length},
   dispose(){root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();for(const l of leases)l.release();}};
 }

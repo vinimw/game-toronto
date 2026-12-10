@@ -33,7 +33,7 @@ import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
 import {setFacadeDetail} from './facade-shader.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
-import {groundGeometry as groundGeometry_,borderLevel,drapeMesh} from './toronto-ground.js';
+import {coarseGroundGeometry,borderLevel,drapeMesh} from './toronto-ground.js';
 import {parkEnvironment} from './park-environment.js';
 import {createForestPlacements} from './park-forest.js';
 const material=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
@@ -107,6 +107,8 @@ function makeBuilding(f,index){
 export function buildWorld(scene,world,portals=[],evidence){
   const real=world.mode==='osm',environment=parkEnvironment(world),{style}=environment;
   scene.background=new THREE.Color(style.sky);scene.fog=new THREE.Fog(style.sky,...style.fog);
+  // Spec 0019: the corridor's towers read kilometres away; the fog thins accordingly.
+  if(world.dataset==='toronto-city'&&world.city?.corridor)scene.fog=new THREE.Fog(style.sky,style.fog[0]*2.4,3600);
   const hemi=new THREE.HemisphereLight(style.hemisphere.sky,style.hemisphere.ground,style.hemisphere.strength);scene.add(hemi);
   const sun=new THREE.DirectionalLight(style.sun.color,style.sun.strength);sun.position.set(...style.sun.position);scene.add(sun);
   const characterShadow=createCharacterShadow(scene,sun,world.terrain?new THREE.Vector3(-44,63,-32):null);
@@ -121,15 +123,20 @@ export function buildWorld(scene,world,portals=[],evidence){
     scene.fog=new THREE.Fog(0xd6ddd2,190,980);
   }
   if(!terrain){
-    const groundGeometry=new THREE.PlaneGeometry(8000,8000);
+    // Spec 0019: the Toronto corridor runs 7 km east of the origin; the far plane covers it all.
+    const groundGeometry=new THREE.PlaneGeometry(ground?24000:8000,ground?24000:8000);
     worldUVs(groundGeometry,true,real);
     const plane=new THREE.Mesh(groundGeometry,new THREE.MeshLambertMaterial({color:style.ground,map:texture}));
     plane.rotation.x=-Math.PI/2;plane.position.y=ground?borderLevel(ground)-.6:-.1;plane.receiveShadow=true;scene.add(plane);
     if(ground){
-      const geometry=groundGeometry_(ground);worldUVs(geometry,false,real);
-      const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground';mesh.receiveShadow=true;
+      plane.position.x=3400;
+      // Spec 0019: the detailed ground is one tile per streamed sector (toronto-scene.js); this
+      // coarse copy (32 m, just under it) is the ground seen beyond them.
+      const geometry=coarseGroundGeometry(ground,4);worldUVs(geometry,false,real);
+      const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground-far';mesh.receiveShadow=false;
       mesh.userData={system:'toronto-ground',source:'HRDEM 2 m DTM averaged to 8 m (Natural Resources Canada, OGL – Canada)'};
       scene.add(mesh);
+      world.city.groundMaterial=plane.material;
     }
   }
   const greens=world.features.filter(f=>f.kind==='green'),paths=world.features.filter(f=>f.kind==='path'||f.kind==='rail');
@@ -281,8 +288,15 @@ export function buildWorld(scene,world,portals=[],evidence){
   const collisionTrace=[];
   const debugCollisions=import.meta.env?.DEV&&new URLSearchParams(globalThis.location?.search).has('collision-debug');
   const physicalObstacles=createObstacleGrid();
-  if(world.dataset==='toronto-city')streaming=torontoCityArt(scene,world,physicalObstacles);
-  const canWalk=createWalkTest(collisionFeatures,world.bbox||[-1000,-1000,1000,1000],{environment:physicalObstacles,onReject:debugCollisions?event=>{if(event.current)collisionTrace.push(event);if(collisionTrace.length>500)collisionTrace.shift();}:undefined});
+  if(world.dataset==='toronto-city')streaming=torontoCityArt(scene,world,physicalObstacles,cameraObstacles);
+  // Spec 0019: with the corridor the walk spans every sector; outside the 0018 box she may stand
+  // only on a playable corridor sector that is built (an unbuilt one blocks, never an empty void).
+  const corridor=world.dataset==='toronto-city'&&world.city?.corridor&&world.city?.sectors?.length;
+  const box=world.bbox||[-1000,-1000,1000,1000];
+  const extent=corridor?world.city.sectors.reduce((b,s)=>[Math.min(b[0],s.bounds[0]),Math.min(b[1],s.bounds[1]),Math.max(b[2],s.bounds[2]),Math.max(b[3],s.bounds[3])],[...box]):box;
+  const inBox=(x,z,r)=>x>box[0]+r&&x<box[2]-r&&z>box[1]+r&&z<box[3]-r;
+  const area=corridor?(x,z,r)=>inBox(x,z,r)||[[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([dx,dz])=>inBox(x+dx,z+dz,0)||streaming.walkable(x+dx,z+dz)):undefined;
+  const canWalk=createWalkTest(collisionFeatures,extent,{area,environment:physicalObstacles,onReject:debugCollisions?event=>{if(event.current)collisionTrace.push(event);if(collisionTrace.length>500)collisionTrace.shift();}:undefined});
   for(const {model} of landmarks)model.decorate?.({canWalk,paths});
   if(furniture.length&&!real)clearings.push([60,114.5,10]);
   // The Maple Leaf Garden middle is open lawn and flower beds: no planted trees inside its walls.
