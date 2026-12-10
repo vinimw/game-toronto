@@ -45,3 +45,4 @@ Pedido do usuário: deixar o High Park mais próximo do real (mapeamento e visua
 
 - 2026-12-09: a spec [0015](0015-do-high-park-a-estacao-a-pe.md) reusa `classify`, `clip_line`, `clip_polygon`, `collect_areas`, `collect_barriers` e `project` do importador num recorte novo, `tools/import_station_corridor.py`. Na área urbana do corredor não se planta nada procedural: só árvores e mobiliário mapeados.
 - 2026-12-09: na revisão "cena Toronto" da 0015, o importador reutilizado passou a se chamar `tools/import_toronto_city.py` e gera a cena Toronto, não mais uma faixa do parque. As árvores da cena são só as mapeadas.
+- 2026-12-09: a [0016](0016-borda-do-high-park-vista-de-toronto.md) reutiliza `createForestPlacements` fora do parque, via `tools/build_toronto_park_edge.mjs`, para gravar a faixa ao sul da Bloor vista da cena Toronto. Mudanças no posicionamento ou no OSM do parque exigem regenerar `public/data/toronto-park-edge.json`; o teste avisa.

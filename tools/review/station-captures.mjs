@@ -22,6 +22,8 @@ export const stationShots=[
   ['09-volta',[-46.86,-186.08],[-35.3,-141.54]],
   ['10-volta-portao',[-32.01,-130.69],[-19.64,-108.4]],
   ['11-mapa',[-37.9,-152.89],[-46.86,-186.08],null,{map:true}],
+  ['12-letreiro-high-park',[-63.5,-112.5],[-62,-104]],
+  ['13-parque-visto-da-bloor',[-38,-140],[-30,-60]],
 ];
 
 async function capture(browser,target,bundle,{name,viewport,mobile,quality,shots}){

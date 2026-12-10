@@ -30,6 +30,8 @@ Depois abra `http://localhost:5179/`. A cena Toronto já é a primeira. Com `?ma
 | --- | --- | --- | --- |
 | Ruas, calçadas, travessias, edifícios, árvores, semáforo, postes, bicicletário e entradas do metrô | OpenStreetMap, API 0.6 `map.json`, bbox −79.4685, 43.6528, −79.463, 43.6553. Resposta arquivada sem `user`, `uid` e `changeset`. A cena usa o recorte 43.6532–43.655156 N × −79.468…−79.4635. | ODbL 1.0, © OpenStreetMap contributors | `tools/data/toronto-city.osm-source.json.gz` → `public/data/toronto-city.osm.json` |
 | Portão do High Park | `public/assets/north-entrance/north-gate.glb` | Arte do projeto (spec 0006) | — |
+| Árvores do High Park vistas da cena (spec 0016) | Mesmo posicionamento do parque (`createForestPlacements`) sobre `high-park-expanded.osm.json`: pontos `natural=tree` do OSM e bosque procedural dentro de `natural=wood` | ODbL 1.0 (posições OSM); modelos de árvore do projeto | `tools/build_toronto_park_edge.mjs` → `public/data/toronto-park-edge.json` |
+| Letreiro de tijolo “HIGH PARK” (spec 0016) | Procedural, inspirado numa foto de referência enviada pelo usuário; posição escolhida no gramado ao lado do portão | Arte própria do projeto | `src/toronto-park-sign.js` |
 | Percurso da entrada (62 m + 87 m) e reforma de março de 2025 | Página da estação High Park no site da TTC e aviso de conclusão do Easier Access (11/03/2025) | Fatos citados, sem cópia de texto ou imagem | Spec 0015 |
 | Volume da estação | `public/assets/north-entrance/high-park-station.glb`, gerado por `tools/art/build_high_park_station.mjs` a partir das plantas OSM | Arte própria do projeto | Script e GLB |
 
@@ -39,6 +41,7 @@ Para reproduzir os dados:
 
 ```bash
 python3 tools/import_toronto_city.py
+node tools/build_toronto_park_edge.mjs
 ```
 
 ## Diagnóstico geográfico (OSM × posição renderizada)
@@ -72,7 +75,13 @@ Mobiliário urbano, também só a partir do OSM:
 
 - 5 postes de iluminação (`highway=street_lamp`) na área de rua;
 - 1 estação Bike Share, “High Park Subway Station”, com `capacity=12`;
-- as 14 árvores mapeadas (`natural=tree`) do recorte.
+- as 14 árvores mapeadas (`natural=tree`) do recorte. As 6 perto do portão usam os modelos de bordo e carvalho do parque (spec 0016); as 8 perto da Quebec Ave são simples (tronco e copa).
+
+### O High Park visto da cena (spec 0016)
+
+Ao sul da Bloor, a cena mostra o parque com as **mesmas árvores, nas mesmas posições** do parque: 9 das 11 árvores da entrada norte (0006) e 209 árvores da faixa x −320…200, z −118…140 do posicionamento do parque (116 delas são pontos `natural=tree` do OSM, o resto é o bosque procedural da 0013). Ficam de fora duas árvores artísticas da entrada, que nesta cena cairiam sobre a Bloor (−39, −124) e junto à calçada da Colborne Lodge Dr (−5, −102). No perfil Low, só as fileiras mais próximas são desenhadas.
+
+No gramado, 6–7 m ao sul da calçada da Bloor e a oeste do portão, há um **letreiro de tijolo “HIGH PARK”**: muro baixo com capa de pedra e placa clara gravada, pedras, capins ornamentais roxos, canteiro de folhagem vermelha e amarela e arbustos atrás. É interpretação a partir de uma foto de referência; a posição não foi medida.
 
 Ficam de fora: os 6 bancos e 7 lixeiras mapeados (ficam na borda do parque, ao sul da Bloor) e os 4 pontos de ônibus, que não têm abrigo (`shelter`) mapeado. Não há colisor sem objeto visível.
 
@@ -112,7 +121,7 @@ Com o norte para cima, o mapa mostra a cena inteira:
 
 ## Carregamento
 
-A cena é pequena (cerca de 363 × 217 m). Prédios, ruas e árvores são montados na chegada, e os dois GLBs (estação, 82 KB, e portão) carregam junto. Enquanto não chegam, a estação aparece como volume simplificado. Os dados somam 61 KB de OSM. Nada além disso carrega no início: o High Park só baixa na prefetch ociosa ou ao passar pelo portal, como na `main`.
+A cena é pequena (cerca de 363 × 217 m). Prédios, ruas, árvores e o letreiro são montados na chegada, e os GLBs (estação, 82 KB, portão e os quatro modelos de árvore do parque, cerca de 230 KB) carregam junto, antes da tela de carregamento sair. Enquanto não chegam, a estação aparece como volume simplificado. Os dados somam 61 KB de OSM e 8 KB de posições de árvores. Nada além disso carrega no início: o High Park só baixa na prefetch ociosa ou ao passar pelo portal, como na `main`.
 
 ## Colisões
 
@@ -125,7 +134,9 @@ A cena é pequena (cerca de 363 × 217 m). Prédios, ruas e árvores são montad
 | Postes de semáforo e iluminação | círculo de 0,11 a 0,12 m |
 | Bicicletário | caixa do tamanho da fileira de bicicletas |
 | Pilares do portão do High Park | sólidos, como no parque (spec 0006) |
-| Árvores mapeadas | círculo do tronco (0,24 m) |
+| Árvores mapeadas simples (Quebec Ave) | círculo do tronco (0,24 m) |
+| Árvores do parque dentro da cena | círculo do tronco, como no parque (0,55–0,64 m × escala); as de fora do recorte são inalcançáveis e não colidem |
+| Letreiro “HIGH PARK” | muro: caixa do tamanho do muro; duas pedras maiores: círculo menor que a pedra; plantas não colidem |
 | Calçadas, travessias e plataforma | livres |
 | Além do recorte | fora da área caminhável |
 
@@ -141,7 +152,9 @@ Nenhum colisor é maior que a malha correspondente. Não há colisor invisível:
 - Celulares foram **emulados** (viewport, toque e CPU 4× mais lenta). Nenhum aparelho físico foi testado.
 - Blender não estava instalado: o GLB é gerado por script com o GLTFExporter do three, com materiais simples e sem texturas assadas.
 - Alturas da estação e de parte do entorno são estimadas; a cena é plana.
-- As árvores mapeadas são simples (tronco e copa), sem as espécies do OSM.
+- As 8 árvores mapeadas perto da Quebec Ave são simples (tronco e copa), sem as espécies do OSM.
+- As árvores do parque ficam no chão plano da cena; no HRDEM, a faixa fica até 4 m abaixo do portão.
+- O letreiro de tijolo existe só na cena Toronto, não dentro do parque, e sua posição é interpretação.
 - Os muros e cercas mapeados, os bancos e as lixeiras não aparecem nesta cena.
 - A rota contorna o segundo pilar do portão, posicionado por fotografia, que fica sobre a calçada OSM.
 - Ir do parque à cidade passa pela troca de cena do portal (pedido do usuário; ver a revisão na spec 0015).

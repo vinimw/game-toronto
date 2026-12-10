@@ -121,3 +121,4 @@ A cena Toronto custa uma fração do parque: 0,2 a 0,4 M triângulos, contra 1,3
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-09: [0016](0016-borda-do-high-park-vista-de-toronto.md) acrescenta à cena Toronto as árvores do High Park (mesmo posicionamento do parque) e um letreiro de tijolo "HIGH PARK" ao lado do portão. As 6 árvores mapeadas junto ao portão passam a usar os modelos do parque. A rota continua livre; os triângulos sobem de cerca de 0,4 M para 0,87 M.

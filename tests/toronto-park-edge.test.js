@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {createWalkTest} from '../src/movement.js';
+import {nearSegment} from '../src/geo.js';
+import {createForestPlacements} from '../src/park-forest.js';
+import {entranceGateBlocks,entranceTrees} from '../src/north-entrance-art.js';
+import {prepareTorontoCity,corridorPolyline} from '../src/toronto-city.js';
+import {parkEdgeTrees,parkEdgeObstacles,selectEdgeTrees,validParkEdge,EDGE_VARIANTS} from '../src/toronto-park-edge.js';
+import {parkSign,parkSignObstacles} from '../src/toronto-park-sign.js';
+
+// docs/specs/0016: High Park seen from the Toronto scene uses the park's own trees.
+const read=path=>readFile(new URL('../'+path,import.meta.url));
+async function load(){
+  const [edgeBytes,cityBytes,parkBytes]=await Promise.all(['public/data/toronto-park-edge.json',
+    'public/data/toronto-city.osm.json','public/data/high-park-expanded.osm.json'].map(read));
+  const edge=JSON.parse(edgeBytes),world=prepareTorontoCity(JSON.parse(cityBytes));
+  return {edge,world,parkBytes,park:JSON.parse(parkBytes)};
+}
+
+test('the park edge is the park\'s own tree layout, from the current expanded data',async()=>{
+  const {edge,parkBytes,park,world}=await load();
+  assert.ok(validParkEdge(edge));
+  assert.deepEqual(edge.origin,world.origin);
+  assert.equal(edge.source.sha256,createHash('sha256').update(parkBytes).digest('hex'),'rebuild with tools/build_toronto_park_edge.mjs');
+  assert.equal(edge.source.osmSourceSha256,park.sourceSha256);
+  const [a,b,c,d]=edge.band,round=value=>Math.round(value*100)/100;
+  const expected=createForestPlacements(park).filter(t=>t.x>=a&&t.x<c&&t.z>=b&&t.z<d)
+    .map(t=>[round(t.x),round(t.z),t.variant,round(t.scale),round(t.yaw),t.osmId??0]).sort((p,q)=>p[1]-q[1]||p[0]-q[0]);
+  assert.deepEqual(edge.trees,expected);
+  assert.ok(edge.trees.length>150,'a park, not a few trees: '+edge.trees.length);
+  assert.ok(edge.trees.filter(tree=>tree[5]).length>80,'mostly mapped OSM trees');
+});
+
+test('edge trees keep off the scene streets; trunks are solid only inside the scene',async()=>{
+  const {edge,world}=await load();
+  const trees=parkEdgeTrees(edge,world.features);
+  // The entrance trees come with the park's art. Two art-only ones stand where this scene draws
+  // Bloor St W (−39, −124) and the Colborne Lodge Drive sidewalk (−5, −102), so they are left out.
+  const entrance=trees.filter(tree=>tree.id.startsWith('north-tree:')).map(tree=>tree.id);
+  assert.equal(entrance.length,entranceTrees.length-2);
+  assert.ok(!entrance.includes('north-tree:6')&&!entrance.includes('north-tree:9'));
+  assert.ok(trees.every(tree=>EDGE_VARIANTS[tree.variant]));
+  for(const feature of world.features.filter(f=>f.kind==='path'))
+    for(let i=1;i<feature.points.length;i++)for(const tree of trees)
+      assert.ok(nearSegment([tree.x,tree.z],feature.points[i-1],feature.points[i])>1.5,`${tree.id} on ${feature.osmId}`);
+  const obstacles=parkEdgeObstacles(trees,world.bbox);
+  const [minX,minZ,maxX,maxZ]=world.bbox;
+  assert.ok(obstacles.length>0);
+  assert.ok(obstacles.every(o=>o.x>minX&&o.x<maxX&&o.z>minZ&&o.z<maxZ&&o.radius<1.1));
+  assert.equal(new Set(obstacles.map(o=>o.id)).size,obstacles.length);
+  // Mobile Low draws a nearer subset of the same trees.
+  const low=selectEdgeTrees(trees,'low');
+  assert.ok(low.length<trees.length&&low.every(tree=>trees.includes(tree)));
+});
+
+test('the HIGH PARK sign stands on the park lawn by the gate, solid only at the wall and boulders',async()=>{
+  const {edge,world}=await load();
+  const obstacles=parkSignObstacles();
+  assert.deepEqual(obstacles.map(o=>o.kind),['wall','rock','rock']);
+  const wall=obstacles[0];
+  assert.equal(wall.halfX,parkSign.width/2);assert.equal(wall.halfZ,parkSign.depth/2);
+  // On the park side of the Bloor sidewalk, a few metres back, inside the scene.
+  const sidewalk=world.features.find(f=>f.osmId===871510607&&f.kind==='path');
+  const gap=Math.min(...sidewalk.points.slice(1).map((p,i)=>nearSegment([parkSign.x,parkSign.z],sidewalk.points[i],p)));
+  assert.ok(gap>4&&gap<10,'sidewalk gap '+gap);
+  for(const feature of world.features.filter(f=>f.kind==='path'))
+    for(let i=1;i<feature.points.length;i++)
+      assert.ok(nearSegment([parkSign.x,parkSign.z],feature.points[i-1],feature.points[i])>parkSign.width/2+1,'sign on '+feature.osmId);
+  for(const tree of parkEdgeTrees(edge,world.features))
+    assert.ok(Math.hypot(tree.x-parkSign.x,tree.z-parkSign.z)>6,'tree in the sign '+tree.id);
+});
+
+test('the gate → station route stays walkable with the edge trees and the sign',async()=>{
+  const {edge,world}=await load();
+  const solid=[...parkEdgeObstacles(parkEdgeTrees(edge,world.features),world.bbox),...parkSignObstacles()];
+  const walk=createWalkTest([...world.features,...entranceGateBlocks({...world,terrain:{at:()=>0}})],world.bbox);
+  const clear=([x,z])=>walk(x,z)&&solid.every(o=>o.radius!==undefined?Math.hypot(x-o.x,z-o.z)>o.radius+.3:
+    Math.abs((x-o.x)*Math.cos(o.yaw)-(z-o.z)*Math.sin(o.yaw))>o.halfX+.3||Math.abs((x-o.x)*Math.sin(o.yaw)+(z-o.z)*Math.cos(o.yaw))>o.halfZ+.3);
+  const line=corridorPolyline(world).slice(0,-1),blocked=[];
+  for(let i=1;i<line.length;i++){
+    const [a,b]=[line[i-1],line[i]],steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.5);
+    for(let j=0;j<=steps;j++){const p=[a[0]+(b[0]-a[0])*j/steps,a[1]+(b[1]-a[1])*j/steps];if(!clear(p))blocked.push(p);}
+  }
+  assert.deepEqual(blocked,[]);
+  // The wall itself blocks.
+  assert.equal(clear([parkSign.x,parkSign.z]),false);
+});
