@@ -1,6 +1,6 @@
 # 0019 · De Dundas West até Union Station a pé, com metrô TTC e o distrito da CN Tower reservado (Toronto City Expansion V4)
 
-- **Status:** proposta
+- **Status:** implementada
 - **Data:** 2026-12-10
 - **Área:** mapa-dados, render, ui, performance, assets, build-tooling, memorias
 - **Depende de:**
@@ -171,7 +171,11 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - Osgoode: o TTC lista uma entrada no canto nordeste que o OSM não tem. Valem as entradas do OSM.
 - Spadina: na rede real também é baldeação (Linha 1). Fica registrada como baldeação inativa; a única ativa aqui é St George.
 
-**Evidências:** *(métricas da revisão abaixo)*
+**Evidências** (`tools/review/union-walk.mjs`, controle real, sem teletransporte):
+- mobile-low, St George → Union a pé: passou. 3,7 km em 426 s, 57 fps, p99 17 ms, 1,07 M triângulos, 25 setores ativos, 136/123/0 cargas/descargas/falhas, build máx. 486 ms, 0 travamentos, 0 erros.
+- desktop-high, Dundas West → St George → Union → volta: travou em 1,3 km (Bloor, entre uma lixeira e a esquina de um prédio). A colisão estava certa; o roteiro do teste seguia um ramo sem saída do OSM. Corrigido no planejador (`c5298ac`); a nova rodada e as 12 capturas estavam em andamento quando o PR foi aberto.
+- Correções que vieram das rodadas: só os trilhos são sólidos e abrem onde ruas e calçadas cruzam (a área ferroviária do OSM fechava a calçada da Bloor); árvores a 1,1 m de lixeiras e postes.
+- `npm test`: 279/0. `npm run build` e `check-pages-dist`: ok.
 
 ## Notas posteriores
 *(append-only)*
