@@ -258,7 +258,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   });
   buildingBatches?.attach();
   for(const canopy of world.features.filter(f=>f.kind==='canopy'))
-    cameraObstacles.push({kind:'canopy',id:canopy.osmId,points:canopy.points,minHeight:3.45,height:4.1});
+    cameraObstacles.push({kind:'canopy',id:canopy.osmId,points:canopy.points,minHeight:canopy.minHeight??3.45,height:canopy.height??4.1});
   if(world.entranceEnabled)furniture.push(...entranceGateBlocks(world));
   // Toronto scene: the same masonry piers of the park's main gate, on flat ground.
   if(world.dataset==='toronto-city')furniture.push(...entranceGateBlocks({...world,terrain:{at:()=>0}}));

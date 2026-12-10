@@ -12,6 +12,7 @@ import {buildTraffic,trafficPlan,parkedObstacles} from './toronto-traffic.js';
 import * as THREE from 'three';
 import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto-context.js';
 import {createSectorStreaming,sectorId,sectorDistance} from './toronto-sectors.js';
+import {buildTtcStations} from './toronto-stations.js';
 import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
@@ -24,7 +25,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
   const plan=streetPlan(world);
   let quality='high',streets=null,surfaces=null,furniture=null,buildings=null,station=null,gate=null,disposed=false;
   // Spec 0017: Toronto street furniture and building art, all from the same OSM snapshot.
-  const canopies=world.features.filter(f=>f.kind==='canopy').map(f=>f.points);
+  const canopies=world.features.filter(f=>f.kind==='canopy'&&f.visual!=='ttc-station').map(f=>f.points);
   const furnishing={...furniturePlan(world,plan,canopies,corridorPolyline(world)),lamps:plan.lamps,docks:plan.docks};
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
   // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
@@ -38,7 +39,9 @@ export function torontoCityArt(scene,world,physicalObstacles){
   obstacles.push(...treeObstacles(streetTrees.kept));
   // Spec 0018: what is global (streets, paint, furniture, traffic, collision) is built once; the
   // rest is built by sector as the character walks (toronto-sectors.js).
-  const cityBuildings=world.features.filter(f=>f.kind==='building'&&f.visual!=='station');
+  // Spec 0018: Keele and Dundas West exteriors, with their pavilions and piers solid.
+  const ttc=buildTtcStations(world,'high');scene.add(ttc.root);obstacles.push(...ttc.obstacles);
+  const cityBuildings=world.features.filter(f=>f.kind==='building'&&f.visual!=='station'&&f.visual!=='ttc-station');
   const centre=points=>[points.reduce((t,p)=>t+p[0],0)/points.length,points.reduce((t,p)=>t+p[1],0)/points.length];
   const bySector=(items,at)=>{const out=new Map();for(const item of items){const id=sectorId(...at(item));if(!out.has(id))out.set(id,[]);out.get(id).push(item);}return out;};
   const housePlans=new Set(cityBuildings.filter(f=>planBuilding(f,world)?.type==='house'));
@@ -175,7 +178,7 @@ export function torontoCityArt(scene,world,physicalObstacles){
       disposed=true;
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
+      gate?.removeFromParent();ttc.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
       trees.dispose();surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
