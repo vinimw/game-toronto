@@ -1,3 +1,4 @@
+import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
 import * as THREE from 'three';
@@ -309,7 +310,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
-    showStationObjective(world.city&&active.id==='toronto'?world.city.station:null);
+    showStationObjective(world.city&&active.id==='toronto'?world.city:null);
     if(mapOpen)drawMiniMap();
   },
 });
@@ -327,39 +328,43 @@ function completeMission(){
   $('mission-desc').textContent='Uma lembrança especial já faz parte do seu álbum. Você pode revisitá-la quando quiser.';
   $('mission-state').textContent='✓ CONCLUÍDA'; $('mission-state').classList.add('completed');
 }
-// Walk to High Park Station (docs/specs/0015). Separate from the memory mission:
-// the arrival is stored in `progress.arrivals`, never in the album.
+// Walk to High Park Station (docs/specs/0015), then Keele and Dundas West (spec 0018). Separate
+// from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
 const STATION_ID='high-park-station';
-let stationObjective=null,boundaryToastAt=-Infinity;
-function showStationObjective(station){
-  stationObjective=station;
-  $('objective').classList.toggle('hidden',!station);
+let stationObjective=null,arrivalList=[],boundaryToastAt=-Infinity;
+const hasArrived=id=>gameState.hasArrived(id);
+function showStationObjective(city){
+  arrivalList=torontoArrivals(city);
+  stationObjective=arrivalList.length?city:null;
+  $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
-  if(station)setObjectiveDone(gameState.hasArrived(STATION_ID));
+  if(stationObjective)renderObjective();
 }
-function setObjectiveDone(done){
+function renderObjective(){
+  const next=nextArrival(arrivalList,hasArrived),done=!next;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
-  $('objective-text').textContent=done?'Você chegou à estação High Park':'Caminhe até a estação High Park';
+  const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
+  $('objective-text').textContent=done?'Você chegou às estações da Bloor':`Caminhe até a estação ${next.name}`;
   if(done)$('objective-distance').textContent='· volte ao parque quando quiser';
+  $('objective').title=last?`Última chegada: ${last.full}`:'';
 }
 const stationLabelPoint=new THREE.Vector3();
 function updateStationObjective(position){
-  const station=stationObjective;
-  if(!station)return;
-  const [dx,dz]=[station.destination[0]-position[0],station.destination[1]-position[1]],distance=Math.hypot(dx,dz);
-  const done=gameState.hasArrived(STATION_ID);
-  if(!done)$('objective-distance').textContent='· '+Math.max(0,Math.round(distance))+' m';
-  if(!done&&distance<=station.arrivalRadius&&!manager.loading){
-    gameState.markArrival(STATION_ID);setObjectiveDone(true);
-    showToast('Você chegou à High Park Station (TTC Linha 2). A porta é o limite deste passeio: o portão do High Park fica do outro lado da Bloor.',6500);
+  if(!stationObjective)return;
+  for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
+    gameState.markArrival(arrival.id);renderObjective();showToast(arrival.reached,6500);
   }
-  // Floating name over the entrance while it is near and in front of the camera.
-  const [ex,ez]=station.entrance.position;
-  const near=Math.hypot(ex-position[0],ez-position[1])<60;
-  stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
-  const visible=near&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;
+  const next=nextArrival(arrivalList,hasArrived);
+  if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
+  // Floating name over the nearest entrance while it is near and in front of the camera.
+  let nearest=null,best=60;
+  for(const arrival of arrivalList){const [ex,ez]=arrival.entrance,d=Math.hypot(ex-position[0],ez-position[1]);if(d<best){best=d;nearest=arrival;}}
   const label=$('station-label');
+  if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;}
+  const [ex,ez]=nearest?.entrance??[0,0];
+  stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
+  const visible=Boolean(nearest)&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;
   label.classList.toggle('hidden',!visible);
   if(visible)label.style.left=((stationLabelPoint.x+1)/2*innerWidth)+'px',label.style.top=((1-stationLabelPoint.y)/2*innerHeight)+'px';
   // Limit of the playable city: same world edge rule as the park, explained once in a while.
@@ -498,8 +503,9 @@ window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 function drawMiniMap(){
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
+  const next=nextArrival(arrivalList,hasArrived);
   drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
-    known.map(point=>point.position));
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})));
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;
@@ -583,7 +589,7 @@ if(reviewCapture)window.inspectStationCorridor=()=>{
   const line=world?.city?corridorPolyline(world):null,position=[avatar.root.position.x,avatar.root.position.z];
   return {available:Boolean(world?.city),city:world?.city?{bbox:world.city.bbox,area:world.city.area,station:world.city.station,dataset:world.city.dataset,
     sourceSha256:world.city.sourceSha256}:null,route:line,distanceToRoute:line?distanceToRoute(position,line):null,
-    arrived:gameState.hasArrived(STATION_ID),progress:gameState.state.progress,memories:{discovered:gameState.state.discoveredMemories,unlocked:gameState.state.unlockedMemories},
+    arrived:gameState.hasArrived(STATION_ID),arrivals:Object.fromEntries(arrivalList.map(a=>[a.id,gameState.hasArrived(a.id)])),progress:gameState.state.progress,memories:{discovered:gameState.state.discoveredMemories,unlocked:gameState.state.unlockedMemories},
     position,terrain:stats?.terrain?.at(...position),streaming:stats?.streaming?.city?.()??null,canWalk:stats?.canWalk.inspect(...position)};
 };
 if(reviewCapture)window.inspectWorldStreaming=()=>({

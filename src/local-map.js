@@ -1,6 +1,9 @@
 import {corridorPolyline} from './toronto-city.js';
 
-export function drawLocalMap(canvas,world,portals,position,memories=[]){
+// Spec 0018: in Toronto the map frames the whole extract. Three states: the playable box (drawn in
+// full), the surroundings (visual context only, from the sectors' overview streets) and what is not
+// in the game (hatched). `arrivals`: [{name,full,entrance,destination,reached,next}].
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[]){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const ratio=Math.min(devicePixelRatio,2);
@@ -9,12 +12,29 @@ export function drawLocalMap(canvas,world,portals,position,memories=[]){
   const ctx=canvas.getContext('2d');
   ctx.scale(canvas.width/width,canvas.height/height);
 
-  const [west,north,east,south]=world.bbox;
+  const city=world.city?.overview?world.city:null;
+  // The playable box with 140 m of its surroundings (inside the extract).
+  const around=(b,c,m)=>[Math.max(c[0],b[0]-m),Math.max(c[1],b[1]-m),Math.min(c[2],b[2]+m),Math.min(c[3],b[3]+m)];
+  const frame=city?.context?.bbox?around(world.bbox,city.context.bbox,140):world.bbox;
+  const [west,north,east,south]=frame;
   const padding=17;
   const scale=Math.max(.01,Math.min((width-2*padding)/(east-west),(height-2*padding)/(south-north)));
   const xy=([x,z])=>[width/2+(x-(west+east)/2)*scale,height/2+(z-(north+south)/2)*scale];
   ctx.fillStyle='#e8ebd9';ctx.fillRect(0,0,width,height);
-  const [left,top]=xy([west,north]),[right,bottom]=xy([east,south]);
+  if(city){
+    // Not in the game: hatched; the surroundings: plain, with their streets.
+    ctx.save();ctx.strokeStyle='#d3d4c6';ctx.lineWidth=1;
+    for(let k=-height;k<width;k+=7){ctx.beginPath();ctx.moveTo(k,0);ctx.lineTo(k+height,height);ctx.stroke();}
+    ctx.restore();
+    const [cl,ct]=xy([west,north]),[cr,cb]=xy([east,south]);
+    ctx.fillStyle='#eceee2';ctx.fillRect(cl,ct,cr-cl,cb-ct);
+    ctx.lineCap='round';ctx.lineJoin='round';
+    for(const road of city.overview.roads){
+      ctx.beginPath();road.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
+      ctx.strokeStyle='#cfd1c2';ctx.lineWidth=['primary','secondary'].includes(road.highway)?2.6:1.1;ctx.stroke();
+    }
+  }
+  const [left,top]=xy(world.bbox.slice(0,2)),[right,bottom]=xy(world.bbox.slice(2));
   ctx.fillStyle='#dce2cd';ctx.fillRect(left,top,right-left,bottom-top);
   ctx.save();
   ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
@@ -46,22 +66,55 @@ export function drawLocalMap(canvas,world,portals,position,memories=[]){
     }
   }
   ctx.restore();
-  ctx.strokeStyle='#9faa90';ctx.lineWidth=1;ctx.strokeRect(left,top,right-left,bottom-top);
-  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0}={})=>{
-    const [x,y]=xy(point);if(x<left||x>right||y<top||y>bottom)return;
+  ctx.strokeStyle=city?'#5f7a5a':'#9faa90';ctx.lineWidth=city?1.6:1;ctx.strokeRect(left,top,right-left,bottom-top);
+  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false}={})=>{
+    const [x,y]=xy(point);if(!anywhere&&(x<left||x>right||y<top||y>bottom))return;
     ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;
     ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
   };
-  if(world.city){
+  if(world.city&&!city){
+    // Older snapshot without the sector overview (spec 0015 layout).
     const station=world.city.station;
     label('Bloor St W',[-100,-128],{angle:-.29});
     label('High Park Ave',[-48,-235],{angle:1.27});
-    label('High Park ↓',[-70,-100],{color:'#3f6b4c',size:11});
     const [sx,sy]=xy(station.entrance.position);
     ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
     label('Estação High Park',[station.entrance.position[0]-4,station.entrance.position[1]-9],{color:'#9b2418',align:'right'});
-    const [dx,dy]=xy(station.destination);
-    ctx.beginPath();ctx.arc(dx,dy,7,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2;ctx.stroke();
+  }
+  if(city){
+    const named=world.features.filter(f=>f.kind==='path'&&f.tags?.name&&['primary','secondary','tertiary','residential'].includes(f.tags.highway))
+      .map(f=>({name:f.tags.name,points:f.points}));
+    // Street names where each named street crosses the playable box, along the street.
+    for(const name of ['Bloor Street West','Keele Street','Dundas Street West','High Park Avenue','Parkside Drive','Indian Road','Indian Grove','Quebec Avenue']){
+      const lines=named.filter(r=>r.name===name);
+      let best=null;
+      for(const r of lines)for(let i=1;i<r.points.length;i++){
+        const a=r.points[i-1],b=r.points[i],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],[w,n,e,so]=world.bbox;
+        if(m[0]<w||m[0]>e||m[1]<n||m[1]>so)continue;
+        const l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+        if(!best||l>best.l)best={l,m,angle:Math.atan2(b[1]-a[1],b[0]-a[0])};
+      }
+      if(!best)continue;
+      let angle=best.angle;if(angle>Math.PI/2)angle-=Math.PI;if(angle<-Math.PI/2)angle+=Math.PI;
+      label(name.replace('Street','St').replace('Avenue','Ave').replace('Drive','Dr').replace('Road','Rd').replace(' West',' W'),best.m,{angle,size:9});
+    }
+    label('High Park ↓',[world.city.station.entrance.position[0]-20,world.bbox[3]+24],{color:'#3f6b4c',size:11,anywhere:true});
+    for(const arrival of arrivals){
+      const [sx,sy]=xy(arrival.entrance);
+      ctx.fillStyle=arrival.reached?'#7a8f7e':'#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
+      label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12],{color:arrival.reached?'#4d5f51':'#9b2418'});
+      if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+    }
+    // Key of the three states, bottom left.
+    const key=[['#dce2cd','Área jogável'],['#eceee2','Contexto visual'],[null,'Não implementado']];
+    ctx.font='600 9px system-ui';ctx.textAlign='left';
+    key.forEach(([fill,text],i)=>{
+      const x=8,y=height-10-(key.length-1-i)*13;
+      if(fill){ctx.fillStyle=fill;ctx.fillRect(x,y-8,10,9);}
+      else{ctx.fillStyle='#e8ebd9';ctx.fillRect(x,y-8,10,9);ctx.strokeStyle='#bfc0b2';ctx.beginPath();ctx.moveTo(x,y+1);ctx.lineTo(x+9,y-8);ctx.stroke();}
+      ctx.strokeStyle='#9faa90';ctx.lineWidth=1;ctx.strokeRect(x,y-8,10,9);
+      ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,x+14,y);ctx.fillStyle='#3e5346';ctx.fillText(text,x+14,y);
+    });
   }
 
   function marker(point,{color,radius,square=false,offset=0}){
