@@ -507,7 +507,7 @@ function drawMiniMap(){
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
   const next=nextArrival(arrivalList,hasArrived);
   drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})));
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y);
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;

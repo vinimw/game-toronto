@@ -3,7 +3,8 @@ import {corridorPolyline} from './toronto-city.js';
 // Spec 0018: in Toronto the map frames the whole extract. Three states: the playable box (drawn in
 // full), the surroundings (visual context only, from the sectors' overview streets) and what is not
 // in the game (hatched). `arrivals`: [{name,full,entrance,destination,reached,next}].
-export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[]){
+// `heading`: the character's yaw (avatar.root.rotation.y); it faces local (−sin, −cos), see movement.js.
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const ratio=Math.min(devicePixelRatio,2);
@@ -134,6 +135,17 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     offset:close(portal.position,position,18)?17:0});
   for(const point of memories)marker(point,{color:'#b95164',radius:5,
     offset:close(point,position,18)||portals.some(portal=>close(portal.position,point,14))?-17:0});
+  // Spec 0018: the character's dot carries a pointer toward where she faces (north is up).
+  if(Number.isFinite(heading)){
+    const [x,y]=xy(position),at=Math.max(9,Math.min(width-9,x)),row=Math.max(9,Math.min(height-9,y));
+    const dx=-Math.sin(heading),dy=-Math.cos(heading),nx=-dy,ny=dx;
+    ctx.beginPath();
+    ctx.moveTo(at+dx*17,row+dy*17);
+    ctx.lineTo(at+dx*4+nx*7,row+dy*4+ny*7);
+    ctx.lineTo(at+dx*4-nx*7,row+dy*4-ny*7);
+    ctx.closePath();
+    ctx.fillStyle='#274c40';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.lineJoin='round';ctx.stroke();
+  }
   marker(position,{color:'#274c40',radius:7});
   ctx.fillStyle='#354639';ctx.font='700 12px system-ui';ctx.textAlign='right';ctx.fillText('↑ N',width-8,15);
 }

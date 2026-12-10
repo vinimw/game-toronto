@@ -276,6 +276,10 @@ Problemas vistos no teste manual: esquinas com o asfalto encostando direto na gr
 
 **Validação:** novos testes em `tests/toronto-ground.test.js`: zero e recorte do relevo, perfil da Bloor, malha igual a `at()`, superfície assentada com o mesmo contorno, faixa de altura dos prédios e precedência e posição das calçadas. Resultado: `npm test` com 273 testes mais 12 do importador, e o build do Pages verificado.
 
+### Iteração: direção da personagem no mapa (pedido do usuário)
+- O ponto "Você" do mapa ganhou uma ponta de seta para onde a personagem está virada (`avatar.root.rotation.y`, com a mesma convenção de `movement.js`: frente = (−sen, −cos) em x/z). Com o norte para cima, dá para saber se ela está indo para cima, para baixo ou para os lados.
+- O mapa é modal e a personagem fica parada enquanto ele está aberto, por isso a seta é desenhada ao abrir, como o resto do mapa.
+
 ### Pendências
 - Carros e o mobiliário largo seguem o chão pelo ponto de apoio, sem inclinar (até cerca de 10 cm nas pontas na rampa de 5 %).
 - Os trilhos de superfície da Linha 2 ainda não viram barreira: a personagem pode andar sobre o leito, onde ele não está sob o tabuleiro.
