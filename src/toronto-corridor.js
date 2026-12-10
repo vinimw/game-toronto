@@ -73,7 +73,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   sector.city.points=[...sector.city.points,...lampPoints(sector,sector.city.points)];
   const plan=streetPlan(sector,data.bounds);
   const streets=buildStreets(sector,plan,quality,{furniture:false,kerbTop:.13});root.add(streets.root);disposers.push(()=>streets.dispose());
-  const surfaces=buildStreetSurfaces(sector,quality);root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
+  const surfaces=buildStreetSurfaces(sector,quality,plan.paint);root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
   const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
   const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());
   obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));

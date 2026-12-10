@@ -44,3 +44,5 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0038](0038-ciclo-ocioso-acenar-sentar-levantar.md) | Ciclo ocioso de aceno, sentar e levantar | implementada | personagem, controles, UI | 0007, 0020, 0035, 0037, `approved-character/idle-greeting.js` |
 | [0039](0039-intervalos-de-cinco-segundos-no-ciclo-ocioso.md) | Pausas de cinco segundos no ciclo ocioso | implementada | personagem | 0038, `approved-character/idle-greeting.js` |
 | [0040](0040-pages-preso-em-46-por-await-no-topo.md) | Pages preso em 46% por await no topo de main.js | implementada | build-tooling, ui | 0019; `main.js` |
+| [0041](0041-acabamento-de-cruzamentos.md) | Acabamento de ruas e cruzamentos de Toronto | implementada | render, performance | 0017, 0018, 0019, `city-streets.js`, `toronto-street-art.js` |
+| [0042](0042-pintura-viaria-estavel.md) | Pintura viária estável em movimento | implementada | render, performance | 0017, 0018, 0019, 0041, `toronto-street-art.js`, `toronto-road-paint.js` |

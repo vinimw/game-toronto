@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {prepareTorontoCity,corridorPolyline,distanceToRoute} from '../src/toronto-city.js';
 import {streetPlan} from '../src/city-streets.js';
-import {markingPlan,roadSection,furniturePlan,furnitureObstacles,isCarRoad,torontoDrawsPath} from '../src/toronto-street-art.js';
+import {addCrosswalkPaint,markingPlan,measure,roadSection,furniturePlan,furnitureObstacles,isCarRoad,torontoDrawsPath} from '../src/toronto-street-art.js';
+import {Batch} from '../src/toronto-batch.js';
+import {roadPaintProjector} from '../src/toronto-road-paint.js';
 import {planBuilding,torontoBuildingHeight,STOREY} from '../src/toronto-buildings.js';
 import {sectorDistance} from '../src/toronto-sectors.js';
 
@@ -56,6 +58,57 @@ test('street furniture stands only at mapped nodes and never on the walk to the 
     const reach=obstacle.radius??Math.hypot(obstacle.halfX,obstacle.halfZ);
     assert.ok(distanceToRoute([obstacle.x,obstacle.z],line)-reach>.45,obstacle.id+' blocks the walk');
   }
+});
+
+test('Bloor at Pacific Avenue has one continuous green bike crossing on the side street approach',async()=>{
+  const world=await load(),junction=[107.56,-170.09];
+  const patches=markingPlan(world).green.filter(patch=>patch.points.some(
+    ([x,z])=>Math.hypot(x-junction[0],z-junction[1])<11));
+  assert.equal(patches.length,1);
+  assert.equal(patches[0].osmId,279010994);
+  assert.ok(measure(patches[0].points).at(-1)>5);
+  assert.ok(patches[0].points.every(([x,z])=>z<junction[1]));
+});
+
+test('Bloor centre markings transition without zigzags at the High Park Avenue OSM join',async()=>{
+  const world=await load(),ids=new Set([298330815,298330816]);
+  const lines=markingPlan(world).lines.filter(line=>ids.has(line.osmId)&&line.color==='yellow'&&line.points.length>5);
+  assert.ok(lines.length>=4);
+  for(const {points} of lines){
+    const headings=points.slice(1).map(([x,z],i)=>Math.atan2(z-points[i][1],x-points[i][0]));
+    for(let i=1;i<headings.length;i++){
+      const delta=headings[i]-headings[i-1];
+      assert.ok(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<Math.PI/90);
+    }
+  }
+});
+
+test('crosswalk paint is clipped to the rendered asphalt planes and leaves the median clear',()=>{
+  const path=(osmId,points,tags)=>({kind:'path',osmId,points,tags});
+  const bbox=[-20,-20,20,20],terrain={at:(x,z)=>Math.abs(x)*.08+z*.14};
+  const world={bbox,terrain,features:[
+    path(1,[[-8,-15],[-8,15]],{highway:'residential'}),
+    path(2,[[8,-15],[8,15]],{highway:'residential'}),
+    path(3,[[-14,-1],[0,0],[14,1]],{highway:'footway',footway:'crossing','crossing:markings':'ladder'}),
+  ]};
+  const plan=streetPlan(world,bbox);
+  assert.equal(plan.paint.length,2);
+  const asphalt=new Batch(),markings=new Batch();
+  for(const x of [-8,8])asphalt.quad([x-3,0,-15],[x-3,1,15],[x+3,-.4,15],[x+3,2,-15],0xffffff,[0,1,0]);
+  addCrosswalkPaint(markings,plan.paint);
+  const surface=asphalt.geometry(),flat=markings.geometry(),paint=roadPaintProjector(surface)(flat);
+  try{
+    const positions=paint.getAttribute('position');
+    assert.ok(positions.count>6);
+    for(let i=0;i<positions.count;i+=3){
+      for(const [x,y,z] of [0,1,2].map(k=>[positions.getX(i+k),positions.getY(i+k),positions.getZ(i+k)])){
+        assert.ok(Math.abs(x)>=5-1e-5&&Math.abs(x)<=11+1e-5,'paint outside asphalt');
+        const u=(x-(Math.sign(x)*8-3))/6,v=(z+15)/30;
+        const expected=v>=u?v-1.4*u:2*u-2.4*v;
+        assert.ok(Math.abs(y-expected-.016)<1e-5,'paint left the asphalt plane');
+      }
+    }
+  }finally{surface.dispose();flat.dispose();paint.dispose();}
 });
 
 test('buildings take storeys and tower massing from OSM levels and parts',async()=>{

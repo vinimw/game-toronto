@@ -179,3 +179,5 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 
 ## Notas posteriores
 *(append-only)*
+
+- 2026-12-10 · [0041](0041-acabamento-de-cruzamentos.md) — Os setores do corredor recebem o acabamento atualizado pelo gerador compartilhado de vias.

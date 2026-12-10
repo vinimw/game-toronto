@@ -118,7 +118,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const buildStreetArt=()=>{
     streets?.dispose();surfaces?.dispose();furniture?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();
     streets=buildStreets(grounded,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
-    surfaces=buildStreetSurfaces(world,quality);scene.add(surfaces.root);
+    surfaces=buildStreetSurfaces(world,quality,plan.paint);scene.add(surfaces.root);
     furniture=buildStreetFurniture(world,furnishing,quality);scene.add(furniture.root);
     traffic=buildTraffic(world,quality);scene.add(traffic.root);
   };
