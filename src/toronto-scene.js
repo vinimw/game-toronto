@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {placeStation,stationMassing,stationModelKey} from './high-park-station.js';
-import {entranceGate} from './north-entrance-art.js';
+import {entranceGate,entranceTrees} from './north-entrance-art.js';
+import {EDGE_VARIANTS,buildEdgeForest,parkEdgeObstacles,parkEdgeTrees,selectEdgeTrees} from './toronto-park-edge.js';
+import {buildParkSign} from './toronto-park-sign.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
 // street finish, the High Park main gate and the High Park Station exterior. The
@@ -19,8 +21,15 @@ export function torontoCityArt(scene,world,physicalObstacles){
   };
   buildStreetArt();
   const massing=stationMassing(world);scene.add(massing.root);
-  // Only mapped trees (natural=tree): a plain trunk and crown, solid at the trunk.
-  const mapped=(world.city?.points??[]).filter(point=>point.type==='tree');
+  // High Park seen from the street (spec 0016): the park's trees at the park's positions, solid
+  // at the trunk inside the scene, and the brick HIGH PARK sign beside the gate.
+  const edgeTrees=parkEdgeTrees(world.city?.parkEdge,world.features);
+  obstacles.push(...parkEdgeObstacles(edgeTrees,world.bbox));
+  const sign=buildParkSign();scene.add(sign.root);obstacles.push(...sign.obstacles);
+  let forest=null;
+  // Other mapped trees (natural=tree) keep a plain trunk and crown; the entrance trees are drawn with the park models.
+  const entranceIds=new Set(entranceTrees.map(tree=>tree[0]).filter(Boolean));
+  const mapped=(world.city?.points??[]).filter(point=>point.type==='tree'&&!entranceIds.has(point.osmId));
   const trees=new THREE.Group();trees.name='toronto:mapped-trees';
   const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.16,.24,3.2,7),new THREE.MeshLambertMaterial({color:0x6b5137}),mapped.length);
   const crown=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.4,1),new THREE.MeshLambertMaterial({color:0x5f7f3e}),mapped.length);
@@ -33,19 +42,30 @@ export function torontoCityArt(scene,world,physicalObstacles){
   trunk.castShadow=crown.castShadow=true;trees.add(trunk,crown);if(mapped.length)scene.add(trees);
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
+  let edgeModels=null;
+  const buildForest=()=>{
+    forest?.dispose();forest=null;
+    if(!edgeModels)return;
+    forest=buildEdgeForest(selectEdgeTrees(edgeTrees,quality),edgeModels);scene.add(forest.root);
+  };
   const ready=(async()=>{
     const {acquireEnvironmentAsset,acquireEntranceGate}=await import('./environment-assets.js');
     if(disposed)return;
     const stationLease=acquireEnvironmentAsset(stationModelKey),gateLease=acquireEntranceGate();
-    leases.push(stationLease,gateLease);
-    const [stationModel,gateModel]=await Promise.all([stationLease.ready,gateLease.ready]);
+    const used=[...new Set(edgeTrees.map(tree=>tree.variant))];
+    const treeLeases=used.map(variant=>[variant,acquireEnvironmentAsset(EDGE_VARIANTS[variant]+'-balanced.glb')]);
+    leases.push(stationLease,gateLease,...treeLeases.map(([,lease])=>lease));
+    const [stationModel,gateModel,...treeModels]=await Promise.all([stationLease.ready,gateLease.ready,...treeLeases.map(([,lease])=>lease.ready)]);
     if(disposed)return;
+    edgeModels=new Map(used.map((variant,index)=>[variant,treeModels[index]]));
+    buildForest();
     station=placeStation(world,stationModel);scene.add(station.root);massing.root.visible=false;
     for(const obstacle of station.obstacles)physicalObstacles.add(obstacle);
     gate=entranceGate(flat,gateModel);gate.name='toronto:high-park-gate';scene.add(gate);
   })();
   ready.catch(error=>console.warn('Toronto: modelos da estação ou do portão indisponíveis.',error));
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
+    parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length}});
   return {
     update(){},
@@ -55,21 +75,22 @@ export function torontoCityArt(scene,world,physicalObstacles){
       await ready.catch(()=>{});
       report?.({done:1,total:1,sector:'toronto:station'});
     },
-    async primeArrival(){await ready.catch(()=>{});return {ready:Boolean(station&&gate),...state()};},
+    async primeArrival(){await ready.catch(()=>{});return {ready:Boolean(station&&gate&&forest),...state()};},
     landmarkState:()=>null,
     landmarkBounds:()=>null,
-    setQuality(profile){if(profile===quality)return;quality=profile;buildStreetArt();},
+    setQuality(profile){if(profile===quality)return;quality=profile;buildStreetArt();buildForest();},
     city:state,
     stats:()=>({sectors:[
       {id:'toronto:streets',state:streets?'active':'idle'},
       {id:'toronto:high-park-station',state:station?'active':'loading'},
       {id:'toronto:high-park-gate',state:gate?'active':'loading'},
+      {id:'toronto:high-park-edge',state:forest?'active':'loading'},
     ],visiblePopInCount:0,lateActivationCount:0,city:state()}),
     dispose(){
       disposed=true;
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();streets?.dispose();massing.dispose();
+      gate?.removeFromParent();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();
       trees.removeFromParent();for(const mesh of [trunk,crown]){mesh.geometry.dispose();mesh.material.dispose();}
       for(const lease of leases)lease.release();
     },

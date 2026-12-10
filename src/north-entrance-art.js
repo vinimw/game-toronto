@@ -11,7 +11,7 @@ import {buildEntranceDressing} from './entrance-dressing.js';
 // Site anchor estimated from the municipal photograph and Colborne Lodge Dr.
 // The six primary trees correspond to mapped OSM points; species are art choices.
 const gateAnchor={lat:43.65341778,lon:-79.46520858};
-const trees=[
+export const entranceTrees=[
   [14007226918,-32.91,-95.30,'oak-31',1.33,.3],
   [14007226919,-41.83,-104.77,'maple-43',1.30,1.8],
   [14007226920,-43.50,-110.70,'oak-67',1.34,3],
@@ -24,7 +24,7 @@ const trees=[
   [null,-39,-124,'maple-79',.96,1.8],
   [null,-51,-111,'maple-43',1.19,3.4],
 ];
-export const entranceTreeObstacles=trees.map(([osmId,x,z,variant,scale],index)=>({
+export const entranceTreeObstacles=entranceTrees.map(([osmId,x,z,variant,scale],index)=>({
   id:'north-tree:'+index,osmId,x,z,kind:'tree',sector:'north-entrance',
   radius:(variant.startsWith('maple')?.64:.55)*scale,height:(variant.startsWith('maple')?13.8:11.7)*scale,
 }));
@@ -142,7 +142,7 @@ export function installEntranceArt(scene,world,sun,{models,surfaces,shared},path
   const instances=new Map(),batches=[],cameraVolumes=[];
   const leafMaps=new Map();
   const hidden=new Set(),zero=new THREE.Matrix4().makeScale(.0001,.0001,.0001).setPosition(0,-500,0);
-  const items=trees.map(([osmId,x,z,variant,scale,yaw],index)=>({
+  const items=entranceTrees.map(([osmId,x,z,variant,scale,yaw],index)=>({
     id:'north-tree:'+index,osmId,x,z,variant,scale,yaw,position:new THREE.Vector3(x,terrain.at(x,z),z),
   }));
   const dummy=new THREE.Object3D();
