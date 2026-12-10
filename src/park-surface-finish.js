@@ -43,6 +43,11 @@ export function parkSurfaceFinish(material,kind,expanded=false){
         float nearGrain=1.-smoothstep(.025,.16,length(fwidth(p)));
         diffuseColor.rgb*=1.+(aggregateGrain-.5)*.17*nearGrain;
       `:''}
+      ${kind==='ground'&&expanded?`
+        // Station corridor north of Bloor St W (docs/specs/0015): mown city boulevards, no meadow flowers.
+        float urban=smoothstep(-131.5-.3*(p.x+20.6)-5.,-131.5-.3*(p.x+20.6)-9.,p.y)
+          *smoothstep(-204.,-198.,p.x)*(1.-smoothstep(58.,64.,p.x));
+      `:`float urban=0.;`}
       ${kind==='ground'?`diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,.86,.72),smoothstep(.66,.91,broad)*.53);
         // Painted meadow: warm sunlit patches, brush-like blade streaks and
         // tiny flowers that fade out with distance (no geometry).
@@ -55,10 +60,11 @@ export function parkSurfaceFinish(material,kind,expanded=false){
         float h1=fract(sin(dot(cellId,vec2(12.9898,78.233)))*43758.5453);
         float h2=fract(sin(dot(cellId,vec2(39.346,11.135)))*24634.6345);
         vec2 off=(vec2(h1,h2)-.5)*.5;
-        float dotMask=1.-smoothstep(.05,.1,length(cellUv-off));
+        float dotMask=(1.-smoothstep(.05,.1,length(cellUv-off)))*(1.-urban);
         float bloom=smoothstep(.55,.8,parkNoise(p*.12+3.));
         vec3 petal=h2<.3?vec3(1.25,1.2,1.05):h2<.55?vec3(1.3,1.05,.22):h2<.8?vec3(1.15,.42,.55):vec3(.8,.62,1.1);
         diffuseColor.rgb=mix(diffuseColor.rgb,petal*.8,dotMask*step(.55,h1)*bloom*near*.85);
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.86,.9,.84),urban);
       `:''}
     `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`

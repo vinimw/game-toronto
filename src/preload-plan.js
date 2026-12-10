@@ -12,6 +12,7 @@ export function parkAssets({expanded,quality='high'}){
     .flatMap(lod=>cherryHill.models.map(model=>model+'-'+lod+'.glb'));
   return [
     'data/high-park-expanded.osm.json','data/high-park-terrain.json',
+    'data/high-park-station.osm.json','data/high-park-station-terrain.json',
     ...[...new Set([...entranceDependencies,...sakura])].map(environment),
   ];
 }

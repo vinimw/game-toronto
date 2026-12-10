@@ -34,13 +34,17 @@ export function overlapsPolygon(point, polygon, radius) {
   return polygon.some((a, i) => nearSegment(point, a, polygon[(i + 1) % polygon.length]) <= radius);
 }
 
-export function createWalkTest(features, bbox, {onReject,environment}={}) {
+// `areas` (optional) replaces the single box with a union of boxes: the park plus
+// the station corridor (docs/specs/0015). A point is inside when its disc fits one box.
+const insideBox=(x,z,radius,[w,n,e,s])=>x>w+radius&&x<e-radius&&z>n+radius&&z<s-radius;
+export function createWalkTest(features, bbox, {onReject,environment,areas}={}) {
+  const bounded=areas?.length?(x,z,radius)=>areas.some(box=>insideBox(x,z,radius,box)):(x,z,radius)=>insideBox(x,z,radius,bbox);
   const obstacles=features.filter(f=>['water','building'].includes(f.kind)||f.tags?.leisure==='swimming_pool')
     .map(feature=>({feature,bounds:cameraBoundsOf(feature)}));
   function inspect(x,z,radius=PLAYER_RADIUS,current=null){
     let reason=null,feature=null,distance=null;
     if(![x,z,radius].every(Number.isFinite)||radius<0)reason='invalid-coordinate';
-    else if(x<=bbox[0]+radius||x>=bbox[2]-radius||z<=bbox[1]+radius||z>=bbox[3]-radius)reason='region-boundary';
+    else if(!bounded(x,z,radius))reason='region-boundary';
     else for(const {feature:f,bounds:[a,b,c,d]} of obstacles){
       if(x<a-radius||x>c+radius||z<b-radius||z>d+radius)continue;
       if(!overlapsPolygon([x,z],f.points,radius))continue;
@@ -53,7 +57,7 @@ export function createWalkTest(features, bbox, {onReject,environment}={}) {
   const walk=(x,z,radius=PLAYER_RADIUS,current=null)=>{
     // Preserve the inexpensive boolean path unless diagnostics are requested.
     if(!onReject)return Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(radius)&&radius>=0&&
-      x>bbox[0]+radius&&x<bbox[2]-radius&&z>bbox[1]+radius&&z<bbox[3]-radius&&
+      bounded(x,z,radius)&&
       !environment?.query(x,z,radius)&&!obstacles.some(({feature:f,bounds:[a,b,c,d]})=>x>=a-radius&&x<=c+radius&&z>=b-radius&&z<=d+radius&&overlapsPolygon([x,z],f.points,radius));
     const result=inspect(x,z,radius,current);if(!result.allowed)onReject(result);return result.allowed;
   };

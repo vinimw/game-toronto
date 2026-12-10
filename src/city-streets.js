@@ -1,0 +1,217 @@
+import * as THREE from 'three';
+import {nearSegment} from './geo.js';
+import {realPathAppearance} from './visual-settings.js';
+import {cityArea} from './station-corridor.js';
+
+// Urban street finish for the High Park → station corridor (docs/specs/0015).
+// Everything here is placed from OSM: kerbs follow mapped road centrelines and
+// their tagged width, crosswalk paint only on crossings with mapped markings,
+// signal poles only at signalised crossings, lamps and bike docks only at mapped
+// nodes. Shapes and colours are illustrative.
+
+const ROADS=new Set(['primary','secondary','tertiary','residential','unclassified','service']);
+// The gate's own kerbs and ladder are drawn by the north entrance art (spec 0006).
+const ENTRANCE_ROAD=23661349,ENTRANCE_CROSSING=719506062;
+const inside=([x,z],[w,n,e,s],pad=0)=>x>=w-pad&&x<=e+pad&&z>=n-pad&&z<=s+pad;
+const touches=(points,area,pad)=>points.some(point=>inside(point,area,pad));
+
+export function streetPlan(world,area=cityArea){
+  const roads=world.features.filter(f=>f.kind==='path'&&ROADS.has(f.tags?.highway)&&touches(f.points,area,30)&&
+    !['parking_aisle'].includes(f.tags?.service)).map(f=>({feature:f,half:realPathAppearance(f).width/2}));
+  const crossings=world.features.filter(f=>f.kind==='path'&&f.tags?.footway==='crossing'&&touches(f.points,area,0));
+  const buildings=world.features.filter(f=>f.kind==='building'&&touches(f.points,area,20));
+  const onRoad=(point,except=null,pad=0)=>roads.find(road=>road!==except&&
+    road.feature.points.some((p,i)=>i&&nearSegment(point,road.feature.points[i-1],p)<road.half+pad));
+  const nearCrossing=point=>crossings.some(c=>c.points.some((p,i)=>i&&nearSegment(point,c.points[i-1],p)<1.25));
+  // Kerb samples along both road edges, cut where another road, a crossing or a driveway meets it.
+  const kerbs=[];
+  for(const road of roads){
+    const {feature,half}=road,points=feature.points;
+    for(const side of [-1,1]){
+      let run=[];
+      const flush=()=>{if(run.length>1)kerbs.push({osmId:feature.osmId,side,points:run});run=[];};
+      for(let i=1;i<points.length;i++){
+        const [ax,az]=points[i-1],[bx,bz]=points[i],dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+        if(length<.05)continue;
+        const nx=-dz/length*side,nz=dx/length*side,steps=Math.max(1,Math.ceil(length/.7));
+        for(let j=i===1?0:1;j<=steps;j++){
+          const t=j/steps,cx=ax+dx*t,cz=az+dz*t,edge=[cx+nx*half,cz+nz*half];
+          const skip=!inside(edge,area)||(feature.osmId===ENTRANCE_ROAD&&cz>-127)||onRoad(edge,road,.15)||nearCrossing(edge)||
+            buildings.some(b=>pointIn(edge,b.points));
+          if(skip){flush();continue;}
+          run.push({x:edge[0],z:edge[1],nx,nz});
+        }
+      }
+      flush();
+    }
+  }
+  // Crosswalk paint where the crossing runs over a road ribbon.
+  const paint=[];
+  for(const crossing of crossings){
+    if(crossing.osmId===ENTRANCE_CROSSING)continue;
+    const markings=crossing.tags['crossing:markings'];
+    if(!['ladder','zebra','yes','lines'].includes(markings))continue;
+    const samples=[];
+    for(let i=1;i<crossing.points.length;i++){
+      const [ax,az]=crossing.points[i-1],[bx,bz]=crossing.points[i],length=Math.hypot(bx-ax,bz-az);
+      const steps=Math.ceil(length/.45);
+      for(let j=0;j<=steps;j++){
+        const t=j/steps,point=[ax+(bx-ax)*t,az+(bz-az)*t];
+        if(onRoad(point,null,-.1))samples.push({point,dx:(bx-ax)/length,dz:(bz-az)/length});
+      }
+    }
+    if(samples.length>1)paint.push({osmId:crossing.osmId,markings,signals:crossing.tags.crossing==='traffic_signals',samples});
+  }
+  // Signal poles at both kerbs of each signalised crossing, beside the walk line.
+  const poles=[];
+  const signalNodes=(world.city?.points??[]).filter(p=>p.type==='traffic_signals'&&inside([p.x,p.z],area));
+  for(const crossing of paint.filter(item=>item.signals)){
+    for(const end of [crossing.samples[0],crossing.samples.at(-1)]){
+      const out=end===crossing.samples[0]?-1:1;
+      const x=end.point[0]+end.dx*out*1.05-end.dz*1.9,z=end.point[1]+end.dz*out*1.05+end.dx*1.9;
+      if(poles.some(p=>Math.hypot(p.x-x,p.z-z)<3)||onRoad([x,z],null,.2))continue;
+      const vehicle=signalNodes.some(node=>Math.hypot(node.x-x,node.z-z)<26);
+      poles.push({id:'city-signal:'+crossing.osmId+':'+out,osmId:crossing.osmId,x,z,yaw:Math.atan2(-end.dx*out,-end.dz*out),vehicle});
+    }
+  }
+  const lamps=(world.city?.points??[]).filter(p=>p.type==='street_lamp'&&inside([p.x,p.z],area)&&!onRoad([p.x,p.z]))
+    .map(p=>({id:'city-lamp:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:roadYaw([p.x,p.z],roads,true)}));
+  const docks=(world.city?.points??[]).filter(p=>p.type==='bicycle_rental'&&inside([p.x,p.z],area)).map(p=>{
+    const yaw=roadYaw([p.x,p.z],roads),count=Math.min(24,Number.parseInt(p.tags.capacity,10)||8);
+    return {id:'city-bikeshare:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw,count,name:p.tags.name??''};
+  });
+  return {kerbs,paint,poles,lamps,docks};
+}
+
+function pointIn([x,z],polygon){
+  let hit=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+    const [ax,az]=polygon[i],[bx,bz]=polygon[j];
+    if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;
+  }
+  return hit;
+}
+
+// Direction of the nearest road, so lamp arms and docks line up with it.
+function roadYaw(point,roads,facing=false){
+  let best=Infinity,yaw=0;
+  for(const {feature} of roads)for(let i=1;i<feature.points.length;i++){
+    const a=feature.points[i-1],b=feature.points[i],d=nearSegment(point,a,b);
+    if(d>=best)continue;
+    best=d;
+    if(!facing){yaw=Math.atan2(-(b[1]-a[1]),b[0]-a[0]);continue;}
+    // Local -Z toward the nearest point of the road (lamp arm over the street).
+    const dx=b[0]-a[0],dz=b[1]-a[1],n=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dz)/n));
+    yaw=Math.atan2(-(a[0]+dx*t-point[0]),-(a[1]+dz*t-point[1]));
+  }
+  return yaw;
+}
+
+// Solid parts of the plan for the shared obstacle grid, never wider than the mesh.
+export function streetObstacles(plan){
+  return [
+    ...plan.poles.map(p=>({id:p.id,sector:'city-streets',kind:'pole',x:p.x,z:p.z,radius:.11,height:3.4})),
+    ...plan.lamps.map(p=>({id:p.id,sector:'city-streets',kind:'pole',x:p.x,z:p.z,radius:.12,height:7})),
+    ...plan.docks.map(d=>({id:d.id,sector:'city-streets',kind:'bike-dock',x:d.x,z:d.z,yaw:d.yaw,halfX:d.count*.36+.35,halfZ:.3,height:1.1})),
+  ];
+}
+
+const dummy=new THREE.Object3D();
+export function buildStreets(world,plan,quality='high'){
+  const terrain=world.terrain,root=new THREE.Group();root.name='city-streets';
+  const resources=[];
+  const keep=item=>{resources.push(item);return item;};
+  const paintMaterial=keep(new THREE.MeshStandardMaterial({color:0xecebe3,roughness:.85,polygonOffset:true,polygonOffsetFactor:-3}));
+  const metal=keep(new THREE.MeshStandardMaterial({color:0x2f3532,roughness:.55,metalness:.5}));
+  const head=keep(new THREE.MeshStandardMaterial({color:0x1f2322,roughness:.6}));
+  const glowRed=keep(new THREE.MeshStandardMaterial({color:0x5a1410,emissive:0xd8321e,emissiveIntensity:.9}));
+  const glowGreen=keep(new THREE.MeshStandardMaterial({color:0x123b22,emissive:0x2fd36a,emissiveIntensity:.8}));
+  const walkWhite=keep(new THREE.MeshStandardMaterial({color:0x303030,emissive:0xf1efe4,emissiveIntensity:.7}));
+  const bikeBlue=keep(new THREE.MeshStandardMaterial({color:0x3f6f3a,roughness:.5,metalness:.3}));
+  const lamp=keep(new THREE.MeshStandardMaterial({color:0xd9d4c4,emissive:0xfff1cc,emissiveIntensity:.25}));
+  const y=(x,z)=>terrain.at(x,z);
+  // Kerbs: vertical face plus top, 0.16 m wide, 0.12 m above the carriageway.
+  const kerbPositions=[];
+  for(const run of plan.kerbs){
+    for(let i=1;i<run.points.length;i++){
+      const a=run.points[i-1],b=run.points[i];
+      const quad=(p,q,r,s)=>kerbPositions.push(...p,...q,...r,...q,...s,...r);
+      const at=(p,off,lift)=>[p.x+p.nx*off,y(p.x,p.z)+lift,p.z+p.nz*off];
+      quad(at(a,0,.02),at(b,0,.02),at(a,0,.15),at(b,0,.15));
+      quad(at(a,0,.15),at(b,0,.15),at(a,.17,.15),at(b,.17,.15));
+    }
+  }
+  if(kerbPositions.length){
+    const geometry=keep(new THREE.BufferGeometry());
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(kerbPositions,3));
+    geometry.computeVertexNormals();
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0xbdb9b0,roughness:.92,side:THREE.DoubleSide}));
+    resources.push(mesh.material);mesh.name='city-kerbs';mesh.receiveShadow=true;root.add(mesh);
+  }
+  // Crosswalk paint: two edge bands; ladders add bars parallel to traffic.
+  const bars=[];
+  for(const crossing of plan.paint){
+    const {samples}=crossing,first=samples[0],last=samples.at(-1);
+    const length=Math.hypot(last.point[0]-first.point[0],last.point[1]-first.point[1]);
+    const dx=(last.point[0]-first.point[0])/length,dz=(last.point[1]-first.point[1])/length;
+    const mid=[(first.point[0]+last.point[0])/2,(first.point[1]+last.point[1])/2];
+    const yaw=Math.atan2(-dz,dx);
+    for(const side of [-1.55,1.55])bars.push({x:mid[0]-dz*side,z:mid[1]+dx*side,sx:length,sz:.22,yaw});
+    if(crossing.markings!=='lines'){
+      for(let t=.4;t<length-.3;t+=.9){
+        const px=first.point[0]+dx*t,pz=first.point[1]+dz*t;
+        bars.push({x:px,z:pz,sx:.42,sz:2.8,yaw});
+      }
+    }
+  }
+  if(bars.length){
+    const mesh=new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)),paintMaterial,bars.length);
+    bars.forEach((bar,i)=>{
+      dummy.position.set(bar.x,y(bar.x,bar.z)+.06,bar.z);dummy.rotation.set(0,bar.yaw,0);dummy.scale.set(bar.sx,1,bar.sz);
+      dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+    });
+    mesh.name='city-crosswalks';mesh.receiveShadow=true;root.add(mesh);
+  }
+  const segments=quality==='low'?6:10;
+  const pole=keep(new THREE.CylinderGeometry(.09,.11,1,segments).translate(0,.5,0));
+  const box=keep(new THREE.BoxGeometry(1,1,1));
+  const part=(geometry,material,position,scale,yaw,parent)=>{
+    const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...position);mesh.scale.set(...scale);mesh.rotation.y=yaw;
+    mesh.castShadow=quality==='high';parent.add(mesh);return mesh;
+  };
+  for(const signal of plan.poles){
+    const group=new THREE.Group();group.position.set(signal.x,y(signal.x,signal.z),signal.z);group.rotation.y=signal.yaw;
+    group.name=signal.id;group.userData={osmId:signal.osmId,representation:'signal pole at a mapped signalised crossing; position beside the crosswalk inferred'};
+    part(pole,metal,[0,0,0],[1,signal.vehicle?5.2:3.3,1],0,group);
+    // Pedestrian head facing across the crossing (walk / don't walk).
+    part(box,head,[0,2.55,.16],[.34,.48,.22],0,group);
+    part(box,walkWhite,[0,2.66,.275],[.22,.16,.02],0,group);
+    part(box,glowRed,[0,2.44,.275],[.22,.16,.02],0,group);
+    if(signal.vehicle){
+      // Three-lamp vehicle head at the top of the corner pole.
+      part(box,head,[0,4.6,-.12],[.36,1.05,.3],0,group);
+      part(box,glowGreen,[0,4.28,-.28],[.2,.2,.02],0,group);
+    }
+    root.add(group);
+  }
+  for(const light of plan.lamps){
+    const group=new THREE.Group();group.position.set(light.x,y(light.x,light.z),light.z);group.rotation.y=light.yaw;
+    group.name=light.id;group.userData={osmId:light.osmId,representation:'mapped street lamp; cobra-head shape illustrative'};
+    part(pole,metal,[0,0,0],[1.1,7,1.1],0,group);
+    part(box,metal,[0,6.95,-.9],[.08,.08,1.8],0,group);
+    part(box,lamp,[0,6.85,-1.8],[.32,.12,.62],0,group);
+    root.add(group);
+  }
+  for(const dock of plan.docks){
+    const group=new THREE.Group();group.position.set(dock.x,y(dock.x,dock.z),dock.z);group.rotation.y=dock.yaw;
+    group.name=dock.id;group.userData={osmId:dock.osmId,name:dock.name,representation:'mapped Bike Share Toronto station; dock count from capacity, layout illustrative'};
+    const span=dock.count*.72;
+    part(box,metal,[0,.05,0],[span+.5,.1,.5],0,group);
+    for(let i=0;i<dock.count;i++)part(box,bikeBlue,[-span/2+.36+i*.72,.55,0],[.16,.9,.3],0,group);
+    part(box,metal,[span/2+.15,.95,0],[.35,1.8,.35],0,group);
+    root.add(group);
+  }
+  root.traverse(object=>{if(object.isMesh)object.receiveShadow=true;});
+  return {root,dispose(){root.removeFromParent();for(const item of resources)item.dispose();},
+    stats:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length}};
+}
