@@ -10,9 +10,9 @@ import {bindGameControls} from '../src/controls.js';
 
 const STEP = 1 / 60;
 // Advances the timer with a fixed step; returns the seconds until `phase` showed up.
-function run(greeting, seconds, still = true) {
+function run(greeting, seconds, still = true, sitPhase = 'standing') {
   const frames = Math.round(seconds / STEP);
-  for (let i = 0; i < frames; i++) greeting.update(STEP, still);
+  for (let i = 0; i < frames; i++) greeting.update(STEP, still, sitPhase);
 }
 function until(greeting, phase, limit = 60) {
   let elapsed = 0;
@@ -20,9 +20,9 @@ function until(greeting, phase, limit = 60) {
   return elapsed;
 }
 
-test('delays are the named constants: 5 s first, 15 s between repeats',() => {
+test('the first wait and each repeat both use five seconds',() => {
   assert.equal(IDLE_FIRST_DELAY, 5);
-  assert.equal(IDLE_REPEAT_DELAY, 15);
+  assert.equal(IDLE_REPEAT_DELAY, 5);
 });
 
 test('the first greeting starts after 5 s of stillness, not before',() => {
@@ -35,7 +35,7 @@ test('the first greeting starts after 5 s of stillness, not before',() => {
   assert.equal(greeting.active, true);
 });
 
-test('it repeats 15 s after the previous greeting ends, and keeps repeating',() => {
+test('it alternates waving, sitting and rising with 5 s after each action finishes',() => {
   const greeting = new IdleGreeting();
   until(greeting, 'greeting');
   const playing = until(greeting, 'waiting');
@@ -44,14 +44,47 @@ test('it repeats 15 s after the previous greeting ends, and keeps repeating',() 
   run(greeting, IDLE_REPEAT_DELAY - .1);
   assert.equal(greeting.phase, 'waiting');
   run(greeting, .2);
+  assert.equal(greeting.phase, 'sitting');
+  assert.equal(greeting.wantsSeated, true);
+  run(greeting, IDLE_REPEAT_DELAY + .1, true, 'sitting');
+  assert.equal(greeting.phase, 'sitting');
+  greeting.update(STEP, true, 'seated');
+  assert.equal(greeting.phase, 'waiting');
+  assert.equal(greeting.wantsSeated, true);
+  run(greeting, IDLE_REPEAT_DELAY - .1, true, 'seated');
+  assert.equal(greeting.phase, 'waiting');
+  run(greeting, .2, true, 'seated');
+  assert.equal(greeting.phase, 'rising');
+  assert.equal(greeting.wantsSeated, false);
+  run(greeting, IDLE_REPEAT_DELAY + .1, true, 'rising');
+  assert.equal(greeting.phase, 'rising');
+  greeting.update(STEP, true, 'standing');
+  run(greeting, IDLE_REPEAT_DELAY + .1);
   assert.equal(greeting.phase, 'greeting');
   until(greeting, 'waiting');
   assert.equal(greeting.count, 2);
-  run(greeting, IDLE_REPEAT_DELAY + .1);
-  assert.equal(greeting.phase, 'greeting');
+  assert.equal(greeting.next, 'sit');
 });
 
-test('any activity while waiting restarts the 5 s countdown and the 5 s / 15 s sequence',() => {
+test('activity while sitting or seated requests standing and restarts the first delay',()=>{
+  for(const sitPhase of ['sitting','seated']){
+    const greeting=new IdleGreeting({firstDelay:1,repeatDelay:2});
+    until(greeting,'greeting');
+    until(greeting,'waiting');
+    run(greeting,2.1);
+    assert.equal(greeting.wantsSeated,true);
+    greeting.update(STEP,true,sitPhase);
+    greeting.update(STEP,false,sitPhase);
+    assert.equal(greeting.wantsSeated,false);
+    run(greeting,3,true,'rising');
+    assert.equal(greeting.phase,'waiting');
+    assert.equal(greeting.wait,1);
+    run(greeting,1.1);
+    assert.equal(greeting.phase,'greeting');
+  }
+});
+
+test('any activity starts a fresh five-second countdown to the greeting',() => {
   const greeting = new IdleGreeting();
   run(greeting, 4.5);
   greeting.update(STEP, false);
@@ -60,11 +93,13 @@ test('any activity while waiting restarts the 5 s countdown and the 5 s / 15 s s
   run(greeting, .6);
   assert.equal(greeting.phase, 'greeting');
   until(greeting, 'waiting');
-  run(greeting, 10);
-  greeting.update(STEP, false); // moves 10 s into the 15 s wait
+  run(greeting, 3);
+  greeting.update(STEP, false);
   assert.equal(greeting.count, 0);
-  run(greeting, IDLE_FIRST_DELAY + .1);
-  assert.equal(greeting.phase, 'greeting', 'back to the 5 s delay, not the remaining 5 s of 15');
+  run(greeting, IDLE_FIRST_DELAY - .1);
+  assert.equal(greeting.phase, 'waiting');
+  run(greeting, .2);
+  assert.equal(greeting.phase, 'greeting');
 });
 
 test('moving mid-greeting eases the pose out instead of snapping, then waits 5 s again',() => {

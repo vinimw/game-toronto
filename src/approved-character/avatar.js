@@ -4,6 +4,11 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
 import {FootIK} from './foot-ik.js';
+import {GroundSit} from './ground-sit.js';
+import {GroundSitPlayback} from './ground-sit-playback.js';
+import {createSeatedLap} from './seated-lap.js';
+import {createWristSupportSkin} from './wrist-support-skin.js';
+import {createSupportFingers} from './support-fingers.js';
 import {TurnSteps} from './turn-steps.js';
 import {Springs} from './springs.js';
 import {IdleGreeting} from './idle-greeting.js';
@@ -39,7 +44,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     if (object.isSkinnedMesh) meshes.push(object);
   });
   if (!meshes.length) throw new Error('Approved avatar has no skinned mesh');
-  const names = ['Head','UpperArm.R','Forearm.R','Hand.R',...secondary,...physics.colliders.map(collider=>collider.bone),
+  const names = ['Pelvis','Spine','Head',...['UpperArm','Forearm','Hand'].flatMap(part=>['L','R'].map(side=>part+'.'+side)),...secondary,...physics.colliders.map(collider=>collider.bone),
     ...['Thigh','Shin','Foot','Toe'].flatMap(part=>['L','R'].map(side=>part+'.'+side))];
   for (const name of names) {
     const bone = bones.get(THREE.PropertyBinding.sanitizeNodeName(name));
@@ -87,6 +92,13 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   const springs = new Springs(bones,physics,scale);
   const feet = new FootIK(bones,scale);
   const turnSteps = new TurnSteps(feet);
+  const supportFingers=createSupportFingers(meshes[0],bones.get('Hand.R'));
+  const sitSolver = new GroundSit(bones,feet,createSeatedLap(meshes[0]),supportFingers);
+  const poseBones=[...new Set(meshes.flatMap(mesh=>mesh.skeleton.bones))].filter(bone=>!secondaryTracks.has(bone.name));
+  const sit = new GroundSitPlayback(sitSolver,poseBones);
+  const wristSupport=meshes.map(mesh=>createWristSupportSkin(
+    mesh,bones.get('Forearm.R'),bones.get('Hand.R'),bones.get('Pelvis'),bones.get('Thigh.R'),
+  )).filter(Boolean);
   const previous = new THREE.Vector3();
   const greeting = new IdleGreeting(greetingTiming);
   const gesture = new GreetingBones(bones);
@@ -113,6 +125,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   }
   function reset() {
     resets++;
+    sit.restore();
     mixer.stopAllAction();
     active=undefined;
     play('Idle',0);
@@ -125,32 +138,41 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   root.add(visual);
   reset();
   return {
-    reset() {reset();greeting.reset();visual.rotation.y=Math.PI;setSmile(smile,0);},
+    reset() {sit.reset();for(const skin of wristSupport)skin.update(0);reset();greeting.reset();visual.rotation.y=Math.PI;setSmile(smile,0);},
+    advanceSit(dt,moving){return sit.advance(dt,moving);},
     update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y}={}) {
       const actualSpeed = speed*multiplier;
       const teleportDistance = Math.max(6,actualSpeed*dt+2);
-      if (discontinuity || (initialized && root.position.distanceToSquared(previous)>teleportDistance**2)) reset();
+      const teleported=initialized&&root.position.distanceToSquared(previous)>teleportDistance**2;
+      if(teleported){
+        sit.reset();
+        greeting.reset();
+      }
+      if(discontinuity||teleported)reset();
       const delta = initialized ? root.rotation.y-heading : 0;
       heading=root.rotation.y;
       previous.copy(root.position);
       initialized=true;
       // Idle greeting: the body turns toward `faceYaw` through the visual group,
       // so the heading the controllers own is never touched.
-      const pose = greeting.update(dt,still);
+      const pose = greeting.update(dt,still,sit.phase);
+      sit.setSeated(greeting.wantsSeated);
       if (greeting.active) {
         if (greeting.phase==='greeting' && greeting.time===0) facing = wrap(faceYaw-root.rotation.y);
         else facing += wrap(faceYaw-root.rotation.y-facing)*(1-Math.exp(-6*dt));
       }
       visual.rotation.y = Math.PI+pose.turn*facing;
-      const next = selectClip(active,elapsed,speed,sprinting,multiplier,Math.atan2(Math.sin(delta),Math.cos(delta)));
+      const next = sit.active?'Idle':selectClip(active,elapsed,speed,sprinting,multiplier,Math.atan2(Math.sin(delta),Math.cos(delta)));
       play(next, strideSpeeds[next] ? .10 : .18);
       const action = actions.get(active);
       const strideSpeed = strideSpeeds[active]*scale;
       rate = playbackRate(active,actualSpeed);
-      action.setEffectiveTimeScale(rate);
+      const sitPoseReady=sit.active&&elapsed>=.18&&!greeting.active;
+      action.setEffectiveTimeScale(sitPoseReady?0:rate);
       elapsed+=dt;
       time+=dt;
       gesture.restore();
+      sit.restore();
       mixer.update(dt);
       root.updateWorldMatrix(true,true);
       if (greeting.active) {
@@ -162,12 +184,14 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
       // While the body turns on the spot the feet take real steps (turnSteps),
       // so the ordinary foot lock hands over to them and back.
-      const footWeight = (quality==='low'?0:quality==='balanced'?.65:.82)*(1-turnSteps.weight);
+      const footWeight = sit.active?0:(quality==='low'?0:quality==='balanced'?.65:.82)*(1-turnSteps.weight);
       // The sprint's short contact needs less IK influence so it can release
       // into the authored lift without an abrupt adjustment at the seam.
       feet.update(dt,root,terrain,active,action.time/action.getClip().duration,
         active==='Sprint'?footWeight*.45:footWeight,lockStrength);
-      turnSteps.update(dt,root,terrain,greeting.active&&speed<.1,root.rotation.y+pose.turn*facing);
+      turnSteps.update(dt,root,terrain,!sit.active&&greeting.active&&speed<.1,root.rotation.y+pose.turn*facing);
+      if(sitPoseReady)sit.apply(root,terrain);
+      for(const skin of wristSupport)skin.update(sit.skinSupportWeight);
       springs.update(dt,time,quality);
       const nextShadow = castShadow && quality!=='low';
       if (nextShadow!==shadows) {
@@ -175,6 +199,6 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
         for (const mesh of meshes) mesh.castShadow=shadows;
       }
     },
-    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.phase,greetingCount:greeting.count,turnSteps:turnSteps.steps};},
+    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.active?greeting.phase:'waiting',greetingCount:greeting.count,idleAction:greeting.phase,idleNext:greeting.next,turnSteps:turnSteps.steps,sitting:sit.phase,sitSupport:sit.supportDiagnostics(),sitLap:sit.lapClearance,wristVolumeScale:wristSupport[0]?.midpointScale??1};},
   };
 }

@@ -125,6 +125,7 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
     get loadError(){return loadError;},
     retryApproved(source=load){return ready=source?attach(source):Promise.resolve(false);},
     resetMotion(){approved?.reset();},
+    advanceSit(dt,moving){return approved?.advanceSit(dt,moving)??false;},
     diagnostics(){return approved?.diagnostics()??{state:'fallback'};},
     update(dt,speed,options={}){
       const {terrain,castShadow=false,sprinting=false}=options;
