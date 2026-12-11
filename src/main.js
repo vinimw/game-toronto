@@ -181,6 +181,7 @@ async function startGame(){
       Object.assign(view,current);recentering.reset();coupledRig.reset(CN_TOWER_START.yaw);cameraClearance=null;
       stats.streaming?.update?.([x,z],null);renderObjective();
       boundaryToastAt=performance.now(); // the edge notice waits while the district's sectors settle
+      introShot={eye:[6462,200,1813],look:[6275,240,1086],hold:performance.now()/1000+2.6,glide:2.6};
     }
     showToast(cnStart?'Bremner Blvd, em frente à CN Tower · a entrada fica logo à frente; a Union Station está a nordeste, pela Lower Simcoe St.':world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
     afterFirstScene();
@@ -605,6 +606,12 @@ function requestRecenter(){
   }else recentering.request(movementInput(inputs)[0],avatar.root.rotation.y);
 }
 let cameraClearance=null,reviewCameraOverride=null;
+// Spec 0043: the opening shot of the CN Tower start. The follow camera never tilts up (min pitch
+// .08), so near the tower it only sees the legs' feet: the game opens on the whole tower from
+// ~750 m south-south-east (eye 200 m up, 53° fov), holds, then glides down to her follow view.
+// Any movement skips the hold.
+let introShot=null;
+const introEye=new THREE.Vector3(),introLook=new THREE.Vector3(),followLook=new THREE.Vector3();
 // Review-only free camera for aerial evidence (docs/specs/0015); stripped from production.
 if(reviewCapture)window.setReviewQuality=profile=>{if(!qualityProfiles[profile])throw new Error('Perfil inválido.');quality=profile;applyQuality();return quality;};
 if(reviewCapture)window.setReviewCamera=(eye,look)=>{reviewCameraOverride=eye&&look?{eye,look}:null;};
@@ -841,6 +848,15 @@ function animate(now){
   cameraClearance=resolveGameplayCamera(target.toArray(),view,stats,cameraClearance,dt,cameraSettings);
   camera.position.fromArray(cameraClearance.position);
   camera.lookAt(target);
+  if(introShot){
+    const now=performance.now()/1000;
+    if(introShot.hold>now&&(inputs.keys.size||controls.isPressing()||right||forward))introShot.hold=now;
+    const k=Math.min(1,Math.max(0,(now-introShot.hold)/introShot.glide)),e=k*k*(3-2*k);
+    introEye.fromArray(introShot.eye).lerp(camera.position,e);
+    introLook.fromArray(introShot.look).lerp(followLook.copy(target),e);
+    camera.position.copy(introEye);camera.lookAt(introLook);
+    if(k>=1)introShot=null;
+  }
   if(reviewCameraOverride){camera.position.fromArray(reviewCameraOverride.eye);camera.lookAt(...reviewCameraOverride.look);}
 
   let diagnostics;
