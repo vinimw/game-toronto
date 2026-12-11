@@ -37,6 +37,7 @@ MASSING_SOURCE = ROOT / 'tools' / 'data' / 'toronto-massing-v4.json.gz'
 CENTRELINE_SOURCE = ROOT / 'tools' / 'data' / 'toronto-centreline-v4.json.gz'
 SKYLINE_OUTPUT = ROOT / 'public' / 'data' / 'toronto-skyline.json'
 OVERVIEW_OUTPUT = ROOT / 'public' / 'data' / 'toronto-overview.json'
+LANDMARKS_OUTPUT = ROOT / 'public' / 'data' / 'toronto-landmarks.json'
 # Spec 0019: the HRDEM crop under the whole corridor (public/data/toronto-terrain.json).
 TERRAIN_BBOX = (43.6370, -79.4740, 43.6760, -79.3720)
 CONTEXT_DIR = ROOT / 'public' / 'data' / 'toronto-context'
@@ -99,6 +100,9 @@ def building_parts(raw, nodes, inside):
                       'minLevel': number('building:min_level') or 0, 'height': number('height'),
                       'points': [[round(x, 2), round(z, 2)] for x, z in points]})
     return parts
+
+
+from toronto_corridor import OPEN_UNDERPASSES, V5_PAVING_BOX, PAVED_SURFACES  # noqa: E402  (spec 0043)
 
 
 def underground(tags):
@@ -420,6 +424,8 @@ def overview(context, corridor=None):
         item = {'name': road.get('name', ''), 'highway': road['highway'], 'points': [[round(x), round(z)] for x, z in points]}
         if walk:
             item['walk'] = True
+            if str(road.get('layer', '0')) not in ('0', '-1') and road.get('bridge') not in (None, 'no'):
+                item['layer'] = str(road['layer'])  # spec 0043: an elevated walk is not a ground route
         roads.append(item)
     return {'roads': roads}
 
@@ -539,12 +545,14 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     sw, sn, se, ss = scene_bounds
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
     out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
-                 'points': [], 'trees': []} for sid in sorted(playable)}
+                 'plazas': [], 'barriers': [], 'points': [], 'trees': []} for sid in sorted(playable)}
     centre = lambda pts: (sum(p[0] for p in pts[:-1]) / (len(pts) - 1), sum(p[1] for p in pts[:-1]) / (len(pts) - 1))
     stats = {'buildings': 0, 'massingHeights': 0, 'osmHeights': 0, 'levelsOnly': 0, 'parts': 0}
     pending_parts = []
     for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
         tags, ids = element.get('tags', {}), element.get('nodes', [])
+        if element['id'] in OPEN_UNDERPASSES:
+            tags = {**{k: v for k, v in tags.items() if k not in ('tunnel', 'layer')}, 'covered': 'yes'}
         if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in landmark_ids:
             continue
         points = [proj(nodes[n]) for n in ids]
@@ -576,10 +584,40 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         highway, railway = tags.get('highway'), tags.get('railway')
         kind = classify(tags, closed)
+        if tags.get('barrier') in ('retaining_wall', 'wall') and tags.get('layer', '0') == '0':
+            xs, zs = [p[0] for p in points], [p[1] for p in points]
+            pw, pn, pe, ps = V5_PAVING_BOX
+            if pw <= sum(xs) / len(xs) <= pe and pn <= sum(zs) / len(zs) <= ps:
+                for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
+                    if sid in out:
+                        for piece in clip_line(points, sector_bounds(sid)):
+                            if len(piece) >= 2 and not all(in_scene(x, z) for x, z in piece):
+                                out[sid]['barriers'].append({'osmId': element['id'], 'barrier': tags['barrier'],
+                                                             **({'height': number(tags['height'])} if number(tags.get('height')) else {}),
+                                                             'points': r2(piece)})
+            continue
+        if closed and paved_area(tags) and tags.get('layer', '0') == '0':
+            xs, zs = [p[0] for p in points], [p[1] for p in points]
+            pw, pn, pe, ps = V5_PAVING_BOX
+            if pw <= sum(xs) / len(xs) <= pe and pn <= sum(zs) / len(zs) <= ps:
+                surface = 'asphalt' if tags.get('amenity') == 'parking' and 'surface' not in tags else PAVED_SURFACES.get(tags.get('surface'), 'stone')
+                for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
+                    if sid in out:
+                        for ring in clip_polygon(points, sector_bounds(sid)):
+                            if len(ring) >= 3 and not all(in_scene(x, z) for x, z in ring):
+                                out[sid]['plazas'].append({'osmId': element['id'], 'surface': surface, 'points': r2(ring)})
+            if highway is None:
+                continue
         if highway in CAR or highway in WALKS:
             if tags.get('area') == 'yes' or highway == 'proposed':
                 continue
             item = {'osmId': element['id'], 'highway': highway, **{k: tags[k] for k in ROAD_TAGS if k in tags}}
+            if highway == 'steps':
+                xs, zs = [p[0] for p in points], [p[1] for p in points]
+                pw, pn, pe, ps = V5_PAVING_BOX
+                if pw <= sum(xs) / len(xs) <= pe and pn <= sum(zs) / len(zs) <= ps:
+                    # Spec 0043: escalators and indoor stairs are not drawn as outdoor flights.
+                    item.update({k: tags[k] for k in ('conveying', 'indoor') if k in tags})
             xs, zs = [p[0] for p in points], [p[1] for p in points]
             for sid in cells([min(xs) - MARGIN, min(zs) - MARGIN, max(xs) + MARGIN, max(zs) + MARGIN]):
                 if sid not in out:
@@ -626,6 +664,57 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         if home in out:
             out[home]['parts'].append(part)
             stats['parts'] += 1
+    # Spec 0043 (revisão 12): the City's 3D Massing (Toronto Open Data, OGL – Toronto) in the CN
+    # Tower district: a measured Massing piece (AVG and MAX height > 0) of 3 m or more whose
+    # footprint is not under any OSM building, part or landmark (less than 30 % of it) is a
+    # building, `source: toronto-3d-massing`, id 9e12 + k. OSM storeys keep precedence elsewhere.
+    grid = getattr(heights, 'grid', None)
+    if grid is not None:
+        from toronto_corridor import polygon_area as _area, frange as _frange
+        pw, pn, pe, ps = V5_PAVING_BOX
+        mid = lambda ring: (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
+        covered = [b['points'] for _, b in owners] + [p['points'] for _, p in pending_parts]
+        for e in raw['elements']:
+            if e['type'] == 'way' and e['id'] in landmark_ids and len(e.get('nodes', [])) >= 4 and all(n in nodes for n in e['nodes']):
+                covered.append([proj(nodes[n]) for n in e['nodes']])
+        cover_grid = Grid(covered, ring_bounds)
+        def covered_share(ring):
+            w, n, e, s = ring_bounds(ring)
+            step = max(.5, max(e - w, s - n) / 12)
+            pts = [(x + step / 2, z + step / 2) for x in _frange(w, e, step) for z in _frange(n, s, step) if point_in((x + step / 2, z + step / 2), ring)]
+            if not pts:
+                return 1
+            near = cover_grid.near((w + e) / 2, (n + s) / 2, max(e - w, s - n) / 2 + 1)
+            return sum(any(point_in(q, r) for r in near) for q in pts) / len(pts)
+        pieces = [(k, shape) for k, shape in enumerate(grid.items) if pw <= mid(shape['ring'])[0] <= pe and pn <= mid(shape['ring'])[1] <= ps]
+        stats['massingBuildings'] = 0
+        for k, shape in pieces:
+            ring = shape['ring']
+            if not shape['measured'] or shape['height'] < 3 or _area(ring) < 20 or covered_share(ring) >= .3:
+                continue
+            sid = sector_of(*mid(ring))
+            if sid not in out:
+                continue
+            out[sid]['buildings'].append({'osmId': 9_000_000_000_000 + k, 'source': 'toronto-3d-massing', 'tags': {'building': 'yes'},
+                                          'points': r2(ring + [ring[0]]), 'massingHeight': shape['height']})
+            stats['massingBuildings'] += 1
+    # Spec 0043 (revisão 7): a building that lies within a building of another sector (the Oracle
+    # tower inside the Convention Centre's outline) is drawn with that sector's data only; the
+    # container goes along as `containers` (not drawn), so the runtime draws the volume once.
+    from toronto_corridor import polygon_area, frange
+    def share(inner, outer):
+        w, n, e, s = ring_bounds(inner)
+        step = max(.5, max(e - w, s - n) / 10)
+        pts = [(x + step / 2, z + step / 2) for x in frange(w, e, step) for z in frange(n, s, step) if point_in((x + step / 2, z + step / 2), inner)]
+        return sum(point_in(q, outer) for q in pts) / len(pts) if pts else 0
+    for sid, b in owners:
+        w, n, e, s = ring_bounds(b['points'])
+        for osid, other in owner_grid.near((w + e) / 2, (n + s) / 2, max(e - w, s - n) / 2 + 1):
+            if osid == sid or other is b or polygon_area(other['points']) < polygon_area(b['points']) or share(b['points'], other['points']) < .9:
+                continue
+            box = out[sid].setdefault('containers', [])
+            if all(c['osmId'] != other['osmId'] for c in box):
+                box.append({k: other[k] for k in ('osmId', 'tags', 'points', 'massingHeight') if k in other})
     for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags')), key=lambda e: e['id']):
         tags = node['tags']
         kind = point_kind(tags)
@@ -681,6 +770,14 @@ def skyline_layer(raw, extent_sectors, scene_bounds, heights, landmark_ids):
     return out
 
 
+def paved_area(tags):
+    """Spec 0043: OSM areas whose ground is paved: pedestrian areas, `area:highway` footways and
+    squares, and surface parking."""
+    return (tags.get('area') == 'yes' and tags.get('highway') in ('pedestrian', 'footway')) \
+        or tags.get('area:highway') in ('pedestrian', 'footway') or tags.get('place') == 'square' \
+        or (tags.get('amenity') == 'parking' and tags.get('parking', 'surface') == 'surface')
+
+
 def landmarks_v5(raw):
     """Spec 0019, decision 8: named OSM features of the CN Tower district, for V5."""
     from toronto_corridor import V5_LANDMARKS
@@ -731,6 +828,7 @@ def main(argv=None):
         massing = json.loads(gzip.decompress(MASSING_SOURCE.read_bytes())) if MASSING_SOURCE.exists() else None
         grid = tc.massing_index(massing, local) if massing else None
         heights = lambda ring: tc.massing_height(ring, grid)
+        heights.grid = grid  # spec 0043 (revisão 12): the Massing pieces themselves, for the CN district
         axes = tc.corridor_axes(wide, nodes, local)
         south, west, north, east = TERRAIN_BBOX
         lo, hi = local(south, west), local(north, east)
@@ -738,23 +836,20 @@ def main(argv=None):
         old_context = set(cells(project_bbox(CONTEXT_BBOX)))
         region = (old_context | corridor_context) - playable
         landmarks = landmarks_v5(wide)
-        landmark_ids = {l['osmId'] for l in landmarks if l['osmType'] == 'way' and l['kind'] != 'street'}
+        # Spec 0043 (V5): nothing is reserved any more. The district's streets are corridor axes, and
+        # the landmarks' own geometry (outline, parts, extras) goes to their generator, not to the
+        # generic buildings. Sectors under a landmark with no street through them stay playable too.
+        landmark_records, landmark_ids = tc.landmark_layer(wide, nodes, local)
         reserved = set()
-        # A sector under a V5 landmark (CN Tower, Rogers Centre, aquarium, convention centre,
-        # Roundhouse Park) is reserved, even near Front St, unless a corridor street runs through it.
-        axis_sectors = {sector_of(x, z) for a in axes for x, z in a['points']}
-        for l in landmarks:
+        for l in landmark_records:
             xs, zs = [p[0] for p in l['points']], [p[1] for p in l['points']]
-            core = set(cells([min(xs), min(zs), max(xs), max(zs)])) if l['kind'] != 'street' else set()
-            playable -= core - axis_sectors
-            reserved.update(cells([min(xs) - 100, min(zs) - 100, max(xs) + 100, max(zs) + 100]))
-        reserved -= playable
-        region |= reserved
+            playable |= set(cells([min(xs) - 40, min(zs) - 40, max(xs) + 40, max(zs) + 40]))
+        region -= playable
         corridor_report = {'axes': [{'osmId': a['osmId'], 'name': a['name']} for a in axes], 'playableSectors': len(playable),
                            'massing': massing['source'] if massing else None, 'landmarksV5': landmarks}
     context = context_layer(wide, wide_digest, trees_body, output['bbox'], scene_ids, scene_trees, region=region, heights=heights)
     if v4:
-        landmark_ids_all = {l['osmId'] for l in corridor_report['landmarksV5'] if l['kind'] != 'street'}
+        landmark_ids_all = landmark_ids
         context['buildings'] = [b for b in context['buildings'] if b['osmId'] not in landmark_ids_all]
     print('Context:', context['coverage'])
     # City street trees inside the playable box stay in the scene file (they are solid); the rest of
@@ -776,6 +871,13 @@ def main(argv=None):
         layer, stats = corridor_layer(wide, playable, output['bbox'], trees_body, heights, landmark_ids)
         apply_corridor_inventory(layer)
         for sid, body in sorted(layer.items()):
+            b, (pw, pn, pe, ps) = sector_bounds(sid), V5_PAVING_BOX
+            district = b[0] < pe and b[2] > pw and b[1] < ps and b[3] > pn
+            for key in ('plazas', 'barriers'):
+                if not body.get(key) or not district:
+                    body.pop(key, None)  # only the CN Tower district has paved areas and walls (spec 0043)
+            if district:
+                body['district'] = 'cn-tower'  # spec 0043: steps, planters and food stands drawn here
             path = args.context_dir / (sid.replace(':', '_') + '.json')
             path.write_text(json.dumps({'version': 1, 'dataset': 'toronto-corridor', 'sector': sid, 'bounds': sector_bounds(sid), 'playable': True, **body},
                                        ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
@@ -794,15 +896,14 @@ def main(argv=None):
         print('Centreline:', {k: v for k, v in (corridor_report['centreline'] or {}).items() if k != 'nameDifferences'})
         extent = playable | region
         skyline = skyline_layer(wide, extent, output['bbox'], heights, landmark_ids_all)
-        tower = next((l for l in corridor_report['landmarksV5'] if l['name'] == 'CN Tower' and l['tags'].get('man_made') == 'tower'), None) \
-            or next((l for l in corridor_report['landmarksV5'] if l['name'] == 'CN Tower'), None)
+        # Spec 0043: the CN Tower placeholder is gone; the landmarks have their own file and models.
         (args.output.parent / SKYLINE_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-skyline', 'origin': ORIGIN, 'buildings': skyline,
-                                              'placeholders': [{'id': 'cn-tower', 'status': 'placeholder-v5', 'osmType': tower['osmType'], 'osmId': tower['osmId'],
-                                                                'position': [round(sum(p[0] for p in tower['points']) / len(tower['points']), 1),
-                                                                             round(sum(p[1] for p in tower['points']) / len(tower['points']), 1)],
-                                                                'height': number(tower['tags'].get('height')) or 553.3}] if tower else [],
+                                              'placeholders': [],
                                               'source': '© OpenStreetMap contributors; heights: City of Toronto 3D Massing 2025 (OGL – Toronto)'},
                                              separators=(',', ':')), encoding='utf-8')
+        (args.output.parent / LANDMARKS_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-landmarks', 'origin': ORIGIN, 'landmarks': landmark_records,
+                                              'source': '© OpenStreetMap contributors (ODbL)', 'spec': '0043'}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        print('Landmarks:', [(l['id'], len(l['parts']), len(l['extras'])) for l in landmark_records])
         print('Skyline:', len(skyline), 'buildings,', f"{(args.output.parent / SKYLINE_OUTPUT.name).stat().st_size/1024:.0f} KB")
     output['context'] = {key: context[key] for key in ('bbox', 'bboxWgs84', 'sources', 'coverage')}
     output['sectorSize'] = SECTOR_SIZE
@@ -819,6 +920,25 @@ def main(argv=None):
                      and e.get('tags', {}).get('tunnel') in (None, 'no')]
         output['corridorStations'] = tc.station_registry(wide, nodes, local, car_roads)
         output['corridor']['unionBuilding'] = tc.UNION_BUILDING
+        # Spec 0043 (revisão 8): the open underpasses, for the runtime to lower the HRDEM along them.
+        def half_width(tags):
+            if tags.get('highway') in ('footway', 'path', 'pedestrian'):
+                return 1.5
+            return 1.75 * int(str(tags.get('lanes', '2')).split(';')[0] or 2) + (2 if tags.get('cycleway:right') or tags.get('cycleway') else 0)
+        output['underpasses'] = [{'osmId': e['id'], 'half': half_width(e.get('tags', {})),
+                                  'points': [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False)] for n in e['nodes'] if n in nodes]}
+                                 for e in sorted(wide['elements'], key=lambda e: e['id']) if e['type'] == 'way' and e['id'] in OPEN_UNDERPASSES]
+        # Spec 0043 (revisão 10): the retaining walls of the CN Tower district, for the runtime to
+        # square the HRDEM's 8 m slopes into vertical cuts (the rail corridor under the Rod Robbie Bridge).
+        bx0, bz0, bx1, bz1 = V5_PAVING_BOX
+        cut_walls = []
+        for e in sorted(wide['elements'], key=lambda e: e['id']):
+            if e['type'] != 'way' or e.get('tags', {}).get('barrier') != 'retaining_wall':
+                continue
+            pts = [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False)] for n in e['nodes'] if n in nodes]
+            if len(pts) >= 2 and any(bx0 <= x <= bx1 and bz0 <= z <= bz1 for x, z in pts):
+                cut_walls.append({'osmId': e['id'], 'points': pts})
+        output['cutWalls'] = cut_walls
     else:
         output['overview'] = overview(context)
     args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

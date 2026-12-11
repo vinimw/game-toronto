@@ -32,17 +32,43 @@ class TorontoCityImporterTests(unittest.TestCase):
         files = {s['context'] for s in snapshot['sectors'] if s['context']}
         self.assertEqual(files, {'data/toronto-context/' + n for n in produced})
 
-    def test_corridor_reaches_union_and_reserves_cn_tower(self):
-        # Spec 0019: playable sectors from Dundas West to Union Station; the CN Tower district is reserved.
+    def test_corridor_reaches_union_and_the_cn_tower_district(self):
+        # Spec 0019: playable sectors from Dundas West to Union Station. Spec 0043 (V5): the CN Tower
+        # district is playable too, nothing is reserved, and the landmarks have their own file.
         snapshot = json.loads((FILE.parents[1] / 'public/data/toronto-city.osm.json').read_text())
         status = {s['id']: s['status'] for s in snapshot['sectors']}
         local = lambda lat, lon: corridor.project(lat, lon, corridor.ORIGIN, rounded=False)
         for lat, lon in ((43.6453, -79.3806), (43.6683, -79.3999), (43.6602, -79.4355)):  # Union, St George, Dufferin
             self.assertEqual(status[corridor.sector_of(*local(lat, lon))], 'playable')
-        self.assertEqual(status[corridor.sector_of(*local(43.6426, -79.3871))], 'reserved')  # CN Tower
+        for lat, lon in ((43.6426, -79.3871), (43.6414, -79.3894), (43.6424, -79.3860), (43.6413, -79.3852)):  # CN Tower, Rogers, Ripley's, Roundhouse
+            self.assertEqual(status[corridor.sector_of(*local(lat, lon))], 'playable')
+        self.assertNotIn('reserved', status.values())
         skyline = json.loads((FILE.parents[1] / 'public/data/toronto-skyline.json').read_text())
-        self.assertEqual(skyline['placeholders'][0]['status'], 'placeholder-v5')
+        self.assertEqual(skyline['placeholders'], [])
+        landmarks = json.loads((FILE.parents[1] / 'public/data/toronto-landmarks.json').read_text())
+        ids = {l['id']: l for l in landmarks['landmarks']}
+        self.assertEqual(set(ids), {'cn-tower', 'rogers-centre', 'ripleys-aquarium', 'roundhouse', 'skywalk', 'rod-robbie-bridge'})
+        self.assertEqual(ids['cn-tower']['osmId'], 32742038)
+        self.assertEqual(max(p['height'] for p in ids['cn-tower']['parts']), 553)
+        # A landmark's own ways never reach the generic buildings of its sector.
+        own = {ids['cn-tower']['osmId'], *(p['osmId'] for p in ids['cn-tower']['parts'])}
+        tower_file = json.loads((FILE.parents[1] / 'public/data/toronto-context' / (corridor.sector_of(6275, 1086).replace(':', '_') + '.json')).read_text())
+        self.assertFalse(own & ({b['osmId'] for b in tower_file['buildings']} | {p['osmId'] for p in tower_file['parts']}))
         self.assertGreater(snapshot['corridor']['centreline']['matchedShare'], .9)
+
+    def test_lower_simcoe_underpass_is_the_ground_route_to_bremner(self):
+        # Spec 0043: Lower Simcoe St and its sidewalks under the rail are kept (open underpass), the
+        # SkyWalk's bridge buildings are the landmark's (overhead, not solid), and the walks on the
+        # Rod Robbie Bridge deck are marked overhead.
+        sector = json.loads((FILE.parents[1] / 'public/data/toronto-context' / (corridor.sector_of(6490, 980).replace(':', '_') + '.json')).read_text())
+        walks = {w['osmId']: w for w in sector['walks'] + sector['roads']}
+        for way in corridor.OPEN_UNDERPASSES:
+            self.assertIn(way, walks)
+            self.assertNotIn('tunnel', walks[way])
+        self.assertFalse({951773295, 951773297} & {b['osmId'] for b in sector['buildings']})
+        landmarks = {l['id']: l for l in json.loads((FILE.parents[1] / 'public/data/toronto-landmarks.json').read_text())['landmarks']}
+        self.assertEqual({e['osmId'] for e in landmarks['skywalk']['extras']}, {951773295, 951773297})
+        self.assertEqual(landmarks['rod-robbie-bridge']['overhead'], [22689361, 34773419])
 
     def test_sectors_have_stable_ids(self):
         self.assertEqual(corridor.sector_of(0, 0), 'toronto:0:0')

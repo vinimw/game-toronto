@@ -64,6 +64,7 @@ test('a corridor sector builds streets, buildings and solid obstacles, and gives
     const inside=([x,z],r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[i],[bx,bz]=r[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
     let checked=0;
     for(const b of data.buildings.slice(0,40)){
+      if(Number(b.tags?.['building:min_level'])>0||Number(b.tags?.min_height)>0)continue; // spec 0043: elevated (a skywalk): she walks under it
       const xs=b.points.map(p=>p[0]),zs=b.points.map(p=>p[1]);
       let probe=null;
       for(let x=Math.min(...xs)+1;x<Math.max(...xs)&&!probe;x+=2)for(let z=Math.min(...zs)+1;z<Math.max(...zs)&&!probe;z+=2)if(inside([x,z],b.points))probe=[x,z];

@@ -46,6 +46,7 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0040](0040-pages-preso-em-46-por-await-no-topo.md) | Pages preso em 46% por await no topo de main.js | implementada | build-tooling, ui | 0019; `main.js` |
 | [0041](0041-acabamento-de-cruzamentos.md) | Acabamento de ruas e cruzamentos de Toronto | implementada | render, performance | 0017, 0018, 0019, `city-streets.js`, `toronto-street-art.js` |
 | [0042](0042-pintura-viaria-estavel.md) | Pintura viária estável em movimento | implementada | render, performance | 0017, 0018, 0019, 0041, `toronto-street-art.js`, `toronto-road-paint.js` |
+| [0043](0043-distrito-da-cn-tower.md) | Distrito da CN Tower em alta fidelidade (Toronto V5) | implementada | mapa-dados, render, assets, performance, ui, build-tooling | 0019 (decisão 8, setores reserved, placeholder), 0018, 0017, 0041, 0042; importador, `toronto-skyline.js`, `toronto-corridor.js`, `toronto-objectives.js`, `local-map.js`, `main.js` |
 | [0044](0044-gesto-de-joia.md) | Gesto de joia da personagem | implementada | personagem, assets | 0038, 0063, `approved-character/thumbs-up.js`, modo de revisão |
 | [0045](0045-botao-de-joia-no-hud.md) | Botão de joia no jogo | implementada | personagem, ui, controles | 0063, 0044, HUD desktop e touch |
 | [0046](0046-fechamento-da-mao-no-gesto-de-joia.md) | Fechamento da mão no gesto de joia | implementada | personagem | 0063, 0044, 0045, `approved-character/thumbs-up.js` |
