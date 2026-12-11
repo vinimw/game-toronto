@@ -664,6 +664,40 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         if home in out:
             out[home]['parts'].append(part)
             stats['parts'] += 1
+    # Spec 0043 (revisão 12): the City's 3D Massing (Toronto Open Data, OGL – Toronto) in the CN
+    # Tower district: a measured Massing piece (AVG and MAX height > 0) of 3 m or more whose
+    # footprint is not under any OSM building, part or landmark (less than 30 % of it) is a
+    # building, `source: toronto-3d-massing`, id 9e12 + k. OSM storeys keep precedence elsewhere.
+    grid = getattr(heights, 'grid', None)
+    if grid is not None:
+        from toronto_corridor import polygon_area as _area, frange as _frange
+        pw, pn, pe, ps = V5_PAVING_BOX
+        mid = lambda ring: (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
+        covered = [b['points'] for _, b in owners] + [p['points'] for _, p in pending_parts]
+        for e in raw['elements']:
+            if e['type'] == 'way' and e['id'] in landmark_ids and len(e.get('nodes', [])) >= 4 and all(n in nodes for n in e['nodes']):
+                covered.append([proj(nodes[n]) for n in e['nodes']])
+        cover_grid = Grid(covered, ring_bounds)
+        def covered_share(ring):
+            w, n, e, s = ring_bounds(ring)
+            step = max(.5, max(e - w, s - n) / 12)
+            pts = [(x + step / 2, z + step / 2) for x in _frange(w, e, step) for z in _frange(n, s, step) if point_in((x + step / 2, z + step / 2), ring)]
+            if not pts:
+                return 1
+            near = cover_grid.near((w + e) / 2, (n + s) / 2, max(e - w, s - n) / 2 + 1)
+            return sum(any(point_in(q, r) for r in near) for q in pts) / len(pts)
+        pieces = [(k, shape) for k, shape in enumerate(grid.items) if pw <= mid(shape['ring'])[0] <= pe and pn <= mid(shape['ring'])[1] <= ps]
+        stats['massingBuildings'] = 0
+        for k, shape in pieces:
+            ring = shape['ring']
+            if not shape['measured'] or shape['height'] < 3 or _area(ring) < 20 or covered_share(ring) >= .3:
+                continue
+            sid = sector_of(*mid(ring))
+            if sid not in out:
+                continue
+            out[sid]['buildings'].append({'osmId': 9_000_000_000_000 + k, 'source': 'toronto-3d-massing', 'tags': {'building': 'yes'},
+                                          'points': r2(ring + [ring[0]]), 'massingHeight': shape['height']})
+            stats['massingBuildings'] += 1
     # Spec 0043 (revisão 7): a building that lies within a building of another sector (the Oracle
     # tower inside the Convention Centre's outline) is drawn with that sector's data only; the
     # container goes along as `containers` (not drawn), so the runtime draws the volume once.
@@ -794,6 +828,7 @@ def main(argv=None):
         massing = json.loads(gzip.decompress(MASSING_SOURCE.read_bytes())) if MASSING_SOURCE.exists() else None
         grid = tc.massing_index(massing, local) if massing else None
         heights = lambda ring: tc.massing_height(ring, grid)
+        heights.grid = grid  # spec 0043 (revisão 12): the Massing pieces themselves, for the CN district
         axes = tc.corridor_axes(wide, nodes, local)
         south, west, north, east = TERRAIN_BBOX
         lo, hi = local(south, west), local(north, east)

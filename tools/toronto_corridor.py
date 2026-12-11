@@ -263,7 +263,8 @@ def massing_index(body, project):
             ring = [project(lat, lon) for lon, lat in part]
             if len(ring) >= 4:
                 shapes.append({'ring': ring[:-1] if ring[0] == ring[-1] else ring, 'height': round(float(height), 1),
-                               'max': round(float(shape.get('MAX_HEIGHT') or height), 1)})
+                               'max': round(float(shape.get('MAX_HEIGHT') or height), 1),
+                               'measured': float(shape.get('AVG_HEIGHT') or 0) > 0 and float(shape.get('MAX_HEIGHT') or 0) > 0})
     return Grid(shapes, lambda s: ring_bounds(s['ring']))
 
 

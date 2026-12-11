@@ -274,3 +274,19 @@ Quatro prints do usuário, com as coordenadas:
    - O modelo da ponte foi gerado sobre o terreno original, mas o jogo o posiciona sobre o terreno ajustado: a base subiu 1,67 m (o Rogers Centre, 0,15 m). Agora `build-landmarks.mjs` usa o mesmo terreno do jogo, com passagens e cortes. Todos os marcos foram regerados; só a ponte, o Rogers e o SkyWalk mudaram.
    - O caminho além da cabeceira era desenhado no talude, abaixo da "tampa" do corte, e aparecia em triângulos. Agora a tampa faz parte do chão: `at()` = máximo(grade, tampas). Caminhos, móveis, prédios e a personagem seguem a tampa; os ladrilhos do chão continuam na grade de 8 m, por baixo.
    - Os trechos são divididos em pedaços de 16 estações: 200 mil consultas de `at()` levam ~0,1 s.
+
+## Nota de revisão 12 (2026-12-11, prédios da 3D Massing que faltam no OSM)
+
+O usuário apontou o Tiny Toronto (tinytoronto.ca) como referência de mapa completo. É uma obra de terceiros, sem licença aberta: não usamos nada dele. A página "About" diz que os prédios vêm do conjunto 3D Massing da Prefeitura (open.toronto.ca/dataset/3d-massing, OGL – Toronto), que já é a nossa fonte de alturas (0019).
+
+**Decisão.** No retângulo do distrito (`V5_PAVING_BOX`), uma peça da Massing vira prédio quando:
+- tem altura medida (AVG_HEIGHT e MAX_HEIGHT > 0) de 3 m ou mais e pelo menos 20 m² de área;
+- menos de 30 % da área está sob um prédio, parte de prédio ou marco do OSM.
+
+Esses prédios são marcados com `source: toronto-3d-massing` e `osmId` 9e12 + índice. Resultado: 5 prédios (21,5 m, 14,1 m, 5,0 m, 4,3 m e 3,8 m).
+
+**Precedência.** Onde as fontes divergem, vale o OSM: ele define o contorno, e os andares (`building:levels`) vêm antes da altura da Massing (0019). A Massing só preenche onde o OSM não tem prédio.
+
+**Alternativa descartada.** Usar as peças da Massing como partes (base + torre) em prédios do OSM. Os três candidatos já têm `building:levels` no OSM, e a peça de 144 m é a torre vizinha, que já existe no OSM como outro prédio. A regra não acrescentaria nada.
+
+**Dado inconsistente.** Algumas peças da Massing têm AVG_HEIGHT > 0 e MAX_HEIGHT = 0 (uma delas, na Bathurst, viraria uma torre falsa de 58 m). As peças novas exigem as duas alturas > 0; nenhuma peça do conjunto tem as duas iguais a zero. O uso de `massingHeight` nos prédios do OSM não muda.
