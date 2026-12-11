@@ -18,3 +18,36 @@ Diagnóstico de desenvolvimento em `?review=1`: o campo `avatar` em `canvas.data
 ## Texturas
 
 O atlas de cor, normal e rugosidade/metal tem centenas de ilhas UV pequenas e restos de outras cores entre elas. Na carga, `src/approved-character/atlas-seams.js` preenche, num worker, cada texel fora das ilhas com a cor da ilha mais próxima, para que filtragem e mipmaps não desenhem pontilhados nas costuras. O GLB não muda e os texels das ilhas ficam iguais. Spec 0014.
+
+## Rig de autoria
+
+O GLB original continua como fonte. O jogo acrescenta 30 juntas dos dedos e 17 controles faciais ao carregar a personagem. O esqueleto do jogo totaliza 86 ossos, contando os três auxiliares internos do apoio da mão direita. Coluna, clavículas, braços, pulsos, pernas, tornozelos, pontas dos pés, cabelo e acessórios continuam sob o rig original.
+
+Para gerar o arquivo de autoria glTF binário com 83 ossos e os sete clipes originais:
+
+```sh
+node tools/art/export-character-rig.mjs
+```
+
+O destino padrão é `artifacts/character-v3/full-rig/toronto-character-rig.glb`. Também é possível passar outro caminho de saída. O export inclui a malha, as texturas originais e os pesos. Os três auxiliares procedurais da pose sentada pertencem ao jogo. O arquivo de autoria contém as juntas independentes da mão direita.
+
+- **Rosto:** `Jaw`, `UpperLip`, `LowerLip` e os pares `LipCorner`, `Cheek`, `Eye`, `UpperLid`, `LowerLid`, `BrowInner` e `BrowOuter`. `LowerLip` segue a mandíbula e admite ajustes próprios.
+- **Mãos:** polegar, indicador, médio, anelar e mínimo, com três juntas por dedo. O primeiro pivô fica ligado ao pulso. O apoio durante o ciclo de sentar continua usando os pesos calibrados desse gesto.
+- **Pés:** cada lado já tem `Foot` e `Toe` para tornozelo e flexão da ponta do calçado.
+
+Em desenvolvimento, com `?review=1`, `window.inspectCharacterRig()` lista os ossos e associa os nomes de controle aos nomes aceitos nas tracks de animação. É possível testar uma pose estática no console:
+
+```js
+window.setCharacterRigPose({
+  'BrowInner.L': {offset:[0,.006,0]},
+  Jaw: {rotation:[.10,0,0]},
+  'Index2.R': {rotation:[0,0,.22]},
+});
+window.setCharacterRigPose({});
+```
+
+`offset` usa unidades locais do modelo e `rotation` usa radianos. Cada chamada define a pose completa dos controles adicionais. Os detalhes dos olhos e lábios estão pintados no atlas. Os controles deformam essa superfície. Piscar completamente, abrir bem a boca e olhar com globos oculares separados exigem geometria própria para closes convincentes.
+
+### Piscada
+
+A spec 0049 adiciona um morph calibrado na região de cada olho para comprimir a abertura pintada em uma linha fina de cílios durante a piscada. O efeito roda na personagem do jogo e usa o atlas atual.

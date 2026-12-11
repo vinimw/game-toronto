@@ -25,3 +25,7 @@ Os testes cobrem a ordem das ações, as pausas, a espera pela pose real no tér
 *(append-only)*
 
 - 2026-12-10 · A [spec 0039](0039-intervalos-de-cinco-segundos-no-ciclo-ocioso.md) passa a usar cinco segundos também entre as ações.
+
+- 2026-12-11 · [0063](0063-rig-completo-da-personagem.md) — O rig adicional conserva os pesos do apoio de chão durante o ciclo ocioso.
+
+- [0051 · Gesto de sono](0051-gesto-de-sono.md). O gesto Sono tem acionamento manual e ocupa o intervalo de repouso enquanto estiver ativo.

@@ -9,9 +9,13 @@ import {GroundSitPlayback} from './ground-sit-playback.js';
 import {createSeatedLap} from './seated-lap.js';
 import {createWristSupportSkin} from './wrist-support-skin.js';
 import {createSupportFingers} from './support-fingers.js';
+import {createFullCharacterRig} from './full-rig.js';
 import {TurnSteps} from './turn-steps.js';
 import {Springs} from './springs.js';
-import {IdleGreeting} from './idle-greeting.js';
+import {GREETING_CANCEL_SECONDS, IdleGreeting, TURN_SECONDS} from './idle-greeting.js';
+import {ThumbsUp} from './thumbs-up.js';
+import {SleepyGesture} from './sleepy-gesture.js';
+import {Blink} from './blink.js';
 import {createSmile, setSmile, GreetingBones} from './greeting-bones.js';
 import {prepareLocomotionLoop} from './locomotion-loop.js';
 import {cleanAvatarAtlas} from './atlas-seams.js';
@@ -92,19 +96,25 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   const springs = new Springs(bones,physics,scale);
   const feet = new FootIK(bones,scale);
   const turnSteps = new TurnSteps(feet);
+  const originalSkin=meshes[0].geometry;
   const supportFingers=createSupportFingers(meshes[0],bones.get('Hand.R'));
   const sitSolver = new GroundSit(bones,feet,createSeatedLap(meshes[0]),supportFingers);
   const poseBones=[...new Set(meshes.flatMap(mesh=>mesh.skeleton.bones))].filter(bone=>!secondaryTracks.has(bone.name));
   const sit = new GroundSitPlayback(sitSolver,poseBones);
+  const rig=supportFingers?createFullCharacterRig(meshes[0],originalSkin,bones):null;
   const wristSupport=meshes.map(mesh=>createWristSupportSkin(
     mesh,bones.get('Forearm.R'),bones.get('Hand.R'),bones.get('Pelvis'),bones.get('Thigh.R'),
   )).filter(Boolean);
   const previous = new THREE.Vector3();
-  const greeting = new IdleGreeting(greetingTiming);
+  const greeting = new IdleGreeting(rig?greetingTiming:{...greetingTiming,actions:['greet','sit']});
   const gesture = new GreetingBones(bones);
+  const thumbsUp=rig?new ThumbsUp(bones,visual,rig):null;
+  const sleepy=rig?new SleepyGesture(bones.get('Head'),rig):null;
+  const blink=rig?new Blink():null;
   const smile = createSmile(bones.get('Head'));
   let facing = 0;
   let active, elapsed=0, time=0, heading=root.rotation.y, initialized=false, shadows=false, resets=0, rate=1;
+  let lastSpeed=0,manualGesture=null,manualIdle=null;
   function play(name, fade=.18) {
     if (name===active) return;
     const previousAction = actions.get(active);
@@ -125,6 +135,13 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   }
   function reset() {
     resets++;
+    manualGesture=null;
+    manualIdle=null;
+    thumbsUp?.reset();
+    sleepy?.reset();
+    blink?.reset();
+    rig?.setBlink(0);
+    lastSpeed=0;
     sit.restore();
     mixer.stopAllAction();
     active=undefined;
@@ -135,10 +152,64 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     turnSteps.reset();
     initialized=false;
   }
+  const gestures=[thumbsUp,sleepy].filter(Boolean);
+  function queueGesture(gesture){
+    manualGesture={gesture,progress:0,facing:null,started:false};
+    return true;
+  }
+  function advanceManualGesture(dt,moving,faceYaw){
+    const turn=manualGesture;
+    if(!turn)return 0;
+    const target=wrap(faceYaw-root.rotation.y);
+    turn.facing??=target;
+    if(!turn.started&&!moving){
+      turn.progress=Math.abs(turn.facing)<.05?1:Math.min(1,turn.progress+dt/TURN_SECONDS);
+      if(turn.progress===1){
+        turn.gesture.start();
+        turn.started=true;
+      }
+    }else if(!turn.gesture.active||moving){
+      if(!turn.started)turn.started=true;
+      const duration=moving?GREETING_CANCEL_SECONDS:TURN_SECONDS;
+      turn.progress=Math.abs(turn.facing)<.05?0:Math.max(0,turn.progress-dt/duration);
+      if(turn.progress===0&&!turn.gesture.active)manualGesture=null;
+      return THREE.MathUtils.smoothstep(turn.progress,0,1)*turn.facing;
+    }
+    turn.facing+=wrap(target-turn.facing)*(1-Math.exp(-6*dt));
+    return THREE.MathUtils.smoothstep(turn.progress,0,1)*turn.facing;
+  }
+  const canPlayGesture=()=>!manualGesture&&!manualIdle&&!sit.active&&!greeting.active&&lastSpeed<.05;
+  const startExternal=action=>queueGesture(action==='thumbs-up'?thumbsUp:sleepy);
+  function playAction(action){
+    if(!canPlayGesture())return false;
+    if(action==='thumbs-up'||action==='sleepy'){
+      greeting.start(action);
+      startExternal(action);
+    }else{
+      manualIdle=action;
+    }
+    return true;
+  }
   root.add(visual);
   reset();
   return {
-    reset() {sit.reset();for(const skin of wristSupport)skin.update(0);reset();greeting.reset();visual.rotation.y=Math.PI;setSmile(smile,0);},
+    rig,
+    reviewBlink(amount){
+      if(!blink)return;
+      if(amount===null)blink.reset();
+      else if(Number.isFinite(amount))blink.override=THREE.MathUtils.clamp(amount,0,1);
+      else blink.trigger();
+    },
+    get canPlayThumbsUp(){return Boolean(thumbsUp&&canPlayGesture());},
+    playThumbsUp(){return this.canPlayThumbsUp&&playAction('thumbs-up');},
+    get thumbsUpTime(){return manualGesture?.gesture===thumbsUp&&manualGesture?thumbsUp.time??0:null;},
+    get canPlayIdleAction(){return canPlayGesture();},
+    playWave(){return playAction('greet');},
+    playSit(){return playAction('sit');},
+    get canPlaySleepy(){return Boolean(sleepy&&canPlayGesture());},
+    playSleepy(){return this.canPlaySleepy&&playAction('sleepy');},
+    get sleepyTime(){return manualGesture?.gesture===sleepy&&manualGesture?sleepy.time??0:null;},
+    reset() {sit.reset();rig?.reset();rig?.setSupport(false);for(const skin of wristSupport)skin.update(0);reset();greeting.reset();visual.rotation.y=Math.PI;setSmile(smile,0);},
     advanceSit(dt,moving){return sit.advance(dt,moving);},
     update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y}={}) {
       const actualSpeed = speed*multiplier;
@@ -149,19 +220,32 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
         greeting.reset();
       }
       if(discontinuity||teleported)reset();
+      lastSpeed=actualSpeed;
+      for(const gesture of gestures){
+        gesture.restore();
+        gesture.step(dt,actualSpeed>=.05);
+      }
+      const manualYaw=advanceManualGesture(dt,actualSpeed>=.05,faceYaw);
       const delta = initialized ? root.rotation.y-heading : 0;
       heading=root.rotation.y;
       previous.copy(root.position);
       initialized=true;
       // Idle greeting: the body turns toward `faceYaw` through the visual group,
       // so the heading the controllers own is never touched.
-      const pose = greeting.update(dt,still,sit.phase);
+      const requested=manualIdle;
+      manualIdle=null;
+      const startRequested=requested&&actualSpeed<.05;
+      const pose = greeting.update(dt,still&&!startRequested,sit.phase,Boolean(manualGesture),startExternal);
+      if(startRequested)greeting.start(requested);
       sit.setSeated(greeting.wantsSeated);
+      rig?.setSupport(sit.active);
+      if(blink)rig.setBlink(Math.max(blink.step(dt),sleepy?.eyeClosure??0));
       if (greeting.active) {
         if (greeting.phase==='greeting' && greeting.time===0) facing = wrap(faceYaw-root.rotation.y);
         else facing += wrap(faceYaw-root.rotation.y-facing)*(1-Math.exp(-6*dt));
       }
-      visual.rotation.y = Math.PI+pose.turn*facing;
+      const bodyTurn=pose.turn*facing+manualYaw;
+      visual.rotation.y = Math.PI+bodyTurn;
       const next = sit.active?'Idle':selectClip(active,elapsed,speed,sprinting,multiplier,Math.atan2(Math.sin(delta),Math.cos(delta)));
       play(next, strideSpeeds[next] ? .10 : .18);
       const action = actions.get(active);
@@ -179,6 +263,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
         gesture.apply(pose,root.rotation.y+pose.turn*facing);
         setSmile(smile,pose.smile);
       } else if (smile.visible) setSmile(smile,0);
+      for(const gesture of gestures)gesture.apply();
       // At traversal speeds far beyond the calibrated clip stride, horizontal
       // locks release sooner. Vertical IK remains planted to the sampled grade.
       const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
@@ -189,9 +274,9 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       // into the authored lift without an abrupt adjustment at the seam.
       feet.update(dt,root,terrain,active,action.time/action.getClip().duration,
         active==='Sprint'?footWeight*.45:footWeight,lockStrength);
-      turnSteps.update(dt,root,terrain,!sit.active&&greeting.active&&speed<.1,root.rotation.y+pose.turn*facing);
+      turnSteps.update(dt,root,terrain,!sit.active&&(greeting.active||Boolean(manualGesture))&&speed<.1,root.rotation.y+bodyTurn);
       if(sitPoseReady)sit.apply(root,terrain);
-      for(const skin of wristSupport)skin.update(sit.skinSupportWeight);
+      for(const skin of wristSupport)skin.update(sit.skinSupportWeight,thumbsUp?.wristWeight??0);
       springs.update(dt,time,quality);
       const nextShadow = castShadow && quality!=='low';
       if (nextShadow!==shadows) {
@@ -199,6 +284,6 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
         for (const mesh of meshes) mesh.castShadow=shadows;
       }
     },
-    diagnostics() {return {state:active,rate,footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.active?greeting.phase:'waiting',greetingCount:greeting.count,idleAction:greeting.phase,idleNext:greeting.next,turnSteps:turnSteps.steps,sitting:sit.phase,sitSupport:sit.supportDiagnostics(),sitLap:sit.lapClearance,wristVolumeScale:wristSupport[0]?.midpointScale??1};},
+    diagnostics() {return {state:active,rate,bodyYaw:wrap(root.rotation.y+visual.rotation.y-Math.PI),footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.active?greeting.phase:'waiting',greetingCount:greeting.count,idleAction:greeting.phase,idleNext:greeting.next,lastIdleAction:greeting.lastAction,turnSteps:turnSteps.steps,sitting:sit.phase,sitSupport:sit.supportDiagnostics(),sitLap:sit.lapClearance,wristVolumeScale:wristSupport[0]?.midpointScale??1};},
   };
 }

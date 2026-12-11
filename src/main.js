@@ -34,6 +34,7 @@ import {corridorPolyline,distanceToRoute} from './toronto-city.js';
 const $=id=>document.getElementById(id);
 const flags=new URLSearchParams(location.search);
 const reviewCapture=import.meta.env.DEV&&flags.get('review')==='1';
+let previewThumbsUp=reviewCapture&&flags.get('gesture')==='thumbs-up';
 const movementDebug=import.meta.env.DEV&&flags.get('movement-debug')==='1';
 const debugPanel=movementDebug?document.createElement('pre'):null;
 if(debugPanel){
@@ -454,8 +455,20 @@ function showConfig(){
   if(manager.loading)return;
   showModal(`<p class="eyebrow">CONFIGURAÇÕES</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
-  }</div><p class="map-note">Salvo neste navegador, separado do progresso e das memórias.</p>`);
+  }</div><p class="map-note">Salvo neste navegador, separado do progresso e das memórias.</p>
+  <details class="config-actions">
+    <summary>Ações</summary>
+    <div class="config-action-options">${gestureActions.map(({id,label,description})=>
+      `<button id="${id}" type="button" aria-label="${description}" disabled>${label}</button>`
+    ).join('')}</div>
+  </details>`);
   for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>settings.set(input.dataset.flag,input.checked);
+  for(const {id,play} of gestureActions){
+    $(id).onclick=()=>{
+      if(!manager.loading&&!metroBusy&&play())closeModal();
+    };
+  }
+  updateGestureActions();
 }
 $('btn-config').addEventListener('click',showConfig);
 function toggleMap(force){
@@ -575,6 +588,34 @@ function requestRecenter(){
   }else recentering.request(movementInput(inputs)[0],avatar.root.rotation.y);
 }
 let cameraClearance=null,reviewCameraOverride=null;
+let thumbsUpReviewCamera=null;
+const gestureActions=[
+  {id:'btn-wave',label:'Dar tchau',description:'Dar tchau',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
+  {id:'btn-sit',label:'Sentar',description:'Sentar',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
+  {id:'btn-thumbs-up',label:'Joia',description:'Fazer joia',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
+  {id:'btn-sleepy',label:'Sono',description:'Fazer gesto de sono',available:()=>avatar.canPlaySleepy,play:()=>avatar.playSleepy()},
+];
+const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy;
+function updateGestureActions(){
+  if(!modalOpen)return;
+  for(const {id,available} of gestureActions){
+    const button=$(id);
+    if(!button)continue;
+    const disabled=manager.loading||metroBusy||!available();
+    if(button.disabled!==disabled)button.disabled=disabled;
+  }
+}
+function playThumbsUpReview(frameCamera=false){
+  if(gestureBlocked()||!avatar.playThumbsUp())return false;
+  if(frameCamera){
+    const {x,y,z}=avatar.root.position;
+    const yaw=avatar.root.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
+    const view={eye:[x+c*.62-s*2.22,y+1.66,z-s*.62-c*2.22],look:[x,y+1.23,z]};
+    thumbsUpReviewCamera={view,previous:reviewCameraOverride};
+    reviewCameraOverride=view;
+  }
+  return true;
+}
 // Review-only free camera for aerial evidence (docs/specs/0015); stripped from production.
 if(reviewCapture)window.setReviewQuality=profile=>{if(!qualityProfiles[profile])throw new Error('Perfil inválido.');quality=profile;applyQuality();return quality;};
 if(reviewCapture)window.setReviewCamera=(eye,look)=>{reviewCameraOverride=eye&&look?{eye,look}:null;};
@@ -593,6 +634,10 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
   cameraClearance=null;
 };
 if(reviewCapture){
+  window.inspectCharacterRig=()=>avatar.rig?{joints:avatar.rig.joints,controls:avatar.rig.controls}:null;
+  window.setCharacterRigPose=pose=>avatar.rig?.setPose(pose);
+  window.reviewCharacterBlink=amount=>avatar.reviewBlink(amount);
+  window.playCharacterThumbsUp=playThumbsUpReview;
   window.inspectCollisionReview=(x,z,details=true)=>details?({probe:stats.canWalk.inspect(x,z),rejections:stats.collisionTrace,
     terrain:stats.terrain?.at(x,z),water:world.features.filter(f=>f.kind==='water').map(f=>({osmId:f.osmId,level:stats.terrain?.waterLevel(f.points)}))}):{probe:stats.canWalk.inspect(x,z)};
   window.inspectWorldObstacles=()=>stats.physicalObstacles.list();
@@ -797,11 +842,17 @@ function animate(now){
   const cameraYaw=view.yaw;
   const still=!blocked&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
     &&!right&&!forward&&motion.speed<.05;
+  if(previewThumbsUp&&still&&playThumbsUpReview(true))previewThumbsUp=false;
   playerActive=false;
   avatar.update(dt,motion.animationSpeed,{sprinting:running,multiplier:player.multiplier,quality,
     discontinuity:timing.real>.16,terrain:stats.terrain,
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
+  updateGestureActions();
+  if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
+    if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
+    thumbsUpReviewCamera=null;
+  }
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock);
 
@@ -888,7 +939,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     position:{local:avatar.root.position.toArray(),headingRadians:avatar.root.rotation.y},
     orbit:{yaw:cameraYaw,pitch:view.pitch,renderedYaw:diagnostics.cameraYaw},
     movement:diagnostics,
-    avatar:{...avatar.diagnostics(),shadowMode},
+    avatar:{...avatar.diagnostics(),shadowMode,thumbsUpTime:avatar.thumbsUpTime,sleepyTime:avatar.sleepyTime,blink:avatar.rig?.blink??null},
     portals:manager.active.portals.map(({id,position})=>({id,position})),
     memoryPoints:stats.memoryPoints.map(({memory,position})=>({
       id:memory.id,position,radius:memory.radius,anchor:memory.anchor,

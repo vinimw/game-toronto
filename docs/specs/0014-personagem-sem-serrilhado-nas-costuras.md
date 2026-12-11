@@ -42,3 +42,5 @@ Diagnóstico: o MSAA já está ligado (0010) e a malha tem 176 mil triângulos c
 
 ## Notas posteriores
 *(append-only)*
+
+- 2026-12-11 · [0063](0063-rig-completo-da-personagem.md) — O rig adicional preserva o GLB e os atlas originais.
