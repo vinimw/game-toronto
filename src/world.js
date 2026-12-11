@@ -356,7 +356,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     ]});
   }
   // Spec 0043 (revisão 9): she walks on the Rod Robbie Bridge deck.
-  const standAt=ground?standingSurface(world.city?.landmarks,(x,z)=>ground.at(x,z)):null;
+  const standAt=ground?standingSurface(world.city?.landmarks,(x,z)=>ground.at(x,z),ground.trenches??[]):null;
   return {terrain:terrain??ground??undefined,standAt,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),

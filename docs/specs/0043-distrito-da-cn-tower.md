@@ -248,3 +248,15 @@ O print em (6477, 978) mostrava a rua subindo por cima da ferrovia, com uma faix
    - os trilhos sobre ele numa altura única;
    - muros de concreto além das calçadas externas onde a rua fica > 1 m abaixo do terreno a 9 m. Esses muros têm colisão.
    - `world.city.underpasses` vem do importador (revisão 8).
+
+## Nota de revisão 10 (2026-12-11, cortes verticais: corredor ferroviário e passagem da Lower Simcoe)
+
+O HRDEM tem células de 8 m. Por isso um muro de arrimo de 6–9 m (o corredor ferroviário sob a ponte Rod Robbie) e as paredes da passagem da Lower Simcoe viravam taludes de terra de 8–16 m. Os muros eram degraus baixos, meio enterrados no talude. Solução (`src/trenches.js`):
+
+- **Importador.** Grava `cutWalls`: os `barrier=retaining_wall` do OSM dentro de `V5_PAVING_BOX`, sem os metadados de contribuidor.
+- **Trechos tratados.** Ao longo de cada muro, a cada 2 m: nível alto (o mais alto entre 6 e 12 m para o lado alto) e nível baixo (o mais baixo entre 6 e 20 m para o outro lado). O lado alto é decidido por maioria, uma vez por muro. Só entram trechos com desnível ≥ 2,5 m e longe das passagens inferiores.
+- **Terreno.** Numa cópia do HRDEM: os vértices até 9 m do lado alto sobem ao nível alto, e os até 16 m do lado baixo descem ao nível baixo.
+- **Passagem da Lower Simcoe.** As duas paredes externas ficam além das calçadas externas. O nível alto vem do terreno antes do rebaixamento (16 m para fora); o nível baixo, do terreno rebaixado.
+- **Desenho.** Muro de concreto contínuo do nível baixo ao alto + 0,9 m de parapeito, sem degraus. Atrás dele, uma "tampa" com o próprio material do chão, no nível alto, cobrindo o que sobra do talude dentro da célula de 8 m: 8 m de largura nos muros de arrimo, 16 m na passagem.
+- **Personagem e colisão.** Ela pisa na tampa (`standingSurface`) e o muro tem colisão. Sob a ponte Rod Robbie, o muro e a tampa ficam abaixo do tabuleiro e não bloqueiam.
+- **Peças antigas.** As peças de muro da revisão 4 (`cn-district-details.js`) sobre um trecho tratado não são mais desenhadas. As paredes da passagem da revisão 9 passam a ser estas.

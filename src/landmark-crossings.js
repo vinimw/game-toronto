@@ -4,6 +4,8 @@
 // SOURCES: OSM SkyWalk 32023075 (`bridge=yes`, `level=2`, enclosed footway) and Rod Robbie Bridge
 // 1385897212 (`man_made=bridge` area). ESTIMATED: SkyWalk floor 7.5 m above the ground and 5.2 m
 // wide; piers at the mapped bends (OSM puts no supports); bridge deck between its end grades.
+import {trenchCapAt} from './trenches.js';
+
 export const SKYWALK={floor:7.5,width:5.2,height:4.2,pier:[1.6,1.6]};
 
 // SkyWalk piers: one at each interior bend of the OSM line and at the ends.
@@ -64,12 +66,17 @@ export function bridgeDeck(points,ground){
   };
 }
 
-// Where she stands: the ground, or the bridge deck where it is above the ground.
-export function standingSurface(data,ground){
+// The bridge deck's top over (x, z), or null (no bridge, or outside it).
+export function deckCeiling(data,ground){
   const l=(data?.landmarks??[]).find(l=>l.id==='rod-robbie-bridge');
-  if(!l||!ground)return null;
-  const deck=bridgeDeck(l.points,ground);
-  return (x,z)=>{const g=ground(x,z),d=deck(x,z);return d!==null&&d>g?d:g;};
+  return l&&ground?bridgeDeck(l.points,ground):()=>null;
+}
+
+// Where she stands: the ground, the bridge deck, or a trench cap (revisão 10), the highest.
+export function standingSurface(data,ground,trenches=[]){
+  if(!ground)return null;
+  const deck=deckCeiling(data,ground);
+  return (x,z)=>{const d=deck(x,z);return Math.max(ground(x,z),d??-Infinity,trenches.length?trenchCapAt(trenches,x,z,deck):-Infinity);};
 }
 
 // The deck's footprint grown by `margin` metres on every side: what lies under it (track pieces,

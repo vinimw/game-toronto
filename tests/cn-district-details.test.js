@@ -88,3 +88,17 @@ test('sign block letters cover every glyph of the Rogers Centre sign',async()=>{
   const xs=boxes.map(b=>b.matrix.elements[12]);
   assert.ok(Math.abs(Math.min(...xs)+Math.max(...xs))<3,'centred on the line');
 });
+
+test('a retaining wall squares its slope into a vertical cut, with a cap she stands on (revisão 10)', async () => {
+  const {cutRuns,cutHeight,trenchCapAt}=await import('../src/trenches.js');
+  // A slope from 0 (z ≤ -8) down to -6 (z ≥ 8) along the wall z = 0.
+  const at=(x,z)=>-6*Math.min(1,Math.max(0,(z+8)/16));
+  const [run]=cutRuns([[0,0],[40,0]],at);
+  assert.ok(run&&run.stations.length>10);
+  assert.ok(Math.abs(run.stations[5].high-0)<.01&&Math.abs(run.stations[5].low+6)<.01,'levels past the slope');
+  assert.ok(Math.abs(cutHeight(run,20,-4,at(20,-4)))<.01,'high side rises to the top');
+  assert.ok(Math.abs(cutHeight(run,20,4,at(20,4))+6)<.01,'low side drops to the bottom');
+  assert.ok(Math.abs(cutHeight(run,20,-30,at(20,-30)))<.01,'far away: unchanged');
+  assert.ok(Math.abs(trenchCapAt([run],20,-3)-0)<.01,'the cap behind the wall');
+  assert.equal(trenchCapAt([run],20,3),-Infinity,'no cap on the low side');
+});

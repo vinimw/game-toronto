@@ -893,6 +893,17 @@ def main(argv=None):
         output['underpasses'] = [{'osmId': e['id'], 'half': half_width(e.get('tags', {})),
                                   'points': [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False)] for n in e['nodes'] if n in nodes]}
                                  for e in sorted(wide['elements'], key=lambda e: e['id']) if e['type'] == 'way' and e['id'] in OPEN_UNDERPASSES]
+        # Spec 0043 (revisão 10): the retaining walls of the CN Tower district, for the runtime to
+        # square the HRDEM's 8 m slopes into vertical cuts (the rail corridor under the Rod Robbie Bridge).
+        bx0, bz0, bx1, bz1 = V5_PAVING_BOX
+        cut_walls = []
+        for e in sorted(wide['elements'], key=lambda e: e['id']):
+            if e['type'] != 'way' or e.get('tags', {}).get('barrier') != 'retaining_wall':
+                continue
+            pts = [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False)] for n in e['nodes'] if n in nodes]
+            if len(pts) >= 2 and any(bx0 <= x <= bx1 and bz0 <= z <= bz1 for x, z in pts):
+                cut_walls.append({'osmId': e['id'], 'points': pts})
+        output['cutWalls'] = cut_walls
     else:
         output['overview'] = overview(context)
     args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

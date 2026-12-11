@@ -142,8 +142,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   }
   // Revisão 9: the underpass as one structure, in the frame of its widest road (u along it, n
   // across): one deck over all its ways (roads and sidewalks) from the first track to the last,
-  // the tracks on it at one height, and concrete retaining walls outside the two outer sidewalks
-  // wherever the street lies more than 1 m below the ground beyond (9 m out, past the carving).
+  // the tracks on it at one height (its walls are trenches: trenches.js, revisão 10).
   const group=world.city?.underpasses??[];
   if(onDeck.length&&group.length){
     const main=group.reduce((a,b)=>b.half>a.half?b:a),p=main.points[0],q=main.points.at(-1);
@@ -157,13 +156,6 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     const [dx,dz]=at((s0+s1)/2,(oMin+oMax)/2);
     structure.add(box,place(dx,top-.7,dz,yaw,[s1-s0,1.4,oMax-oMin+1.2]),slab);
     for(const {seg} of onDeck){strip(structure,seg,0,1.6,top+.02,ballast);for(const o of [-.72,.72])strip(structure,seg,o,.04,top+.16,steel);}
-    for(const [o,out] of [[oMin-.25,-1],[oMax+.25,1]])for(let s=Math.min(...along);s<Math.max(...along);s+=2){
-      const c=at(s+1,o),bottom=groundY(...c),high=groundY(...at(s+1,o+out*9));
-      if(high-bottom<1)continue;
-      const y1=Math.max(high,s+1>s0&&s+1<s1?top:high)+.9;
-      structure.add(box,place(c[0],(y1+bottom-.3)/2,c[1],yaw,[2.05,y1-bottom+.3,.5]),concrete);
-      obstacles.push({id:`corridor:${id}:underpass-wall:${o>0?1:0}:${Math.round(s)}`,sector:id,kind:'district',x:c[0],z:c[1],halfX:1.05,halfZ:.3,yaw:Math.atan2(-u[1],u[0]),height:y1-bottom});
-    }
     const g=structure.geometry(),m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});
     const mesh=new THREE.Mesh(g,m);mesh.name='toronto:rail-underpass';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
     disposers.push(()=>{g.dispose();m.dispose();});box.dispose();
@@ -193,7 +185,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     }
   }
   // Spec 0043: steps, walls, planting beds and food stands of the CN Tower district.
-  const details=buildCnDistrictDetails(data,{sectorId:id,buildings:data.buildings,landmarks:world.city?.landmarks?.landmarks??[]});
+  const details=buildCnDistrictDetails(data,{sectorId:id,buildings:data.buildings,landmarks:world.city?.landmarks?.landmarks??[],trenches:world.city?.ground?.trenches??[]});
   root.add(details.root);disposers.push(()=>details.dispose());obstacles.push(...details.obstacles); // low pieces: the camera passes over them
   lap('ground');
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.

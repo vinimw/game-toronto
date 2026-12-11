@@ -10,16 +10,26 @@
 import * as THREE from 'three';
 import {createTerrain} from './high-park-terrain.js';
 import {buildingGrade} from './building-grounding.js';
+import {cutRuns,editGround,underpassRuns} from './trenches.js';
+
+const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
 export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
-export function torontoGround(data,context,{underpasses=[]}={}){
+export function torontoGround(data,context,{underpasses=[],cutWalls=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
-  if(underpasses.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // carved on a copy
+  if(underpasses.length||cutWalls.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
   const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:800000});
+  // Spec 0043 (revisão 10): retaining walls squared into vertical cuts, then the underpasses
+  // carved (their walls are trenches too); the retaining walls next to an underpass are its own.
+  const near=(x,z)=>underpasses.some(w=>w.points.some((q,i)=>i&&segmentDistance([x,z],w.points[i-1],q)<(w.half??4)+14));
+  const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
+  editGround(terrain,data,cuts);
+  const under=underpassRuns(underpasses);under.prepare(terrain.at);
   if(underpasses.length)carveUnderpasses(terrain,data,underpasses);
+  const trenches=[...cuts,...under.finish(terrain.at)];
   return {
-    ...terrain,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,trenches,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
     grade(points){const {high,low}=buildingGrade(terrain,points);return {high,low};},
   };

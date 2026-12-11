@@ -66,7 +66,7 @@ export async function loadTorontoCity(onProgress=()=>{}){
   if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads}:{roads:[]};
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
   // Spec 0019: the crop covers the whole V4 corridor (`terrainBox`), not only the 0018 context.
-  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[]});}
+  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[]});}
   catch(error){console.warn('Toronto: relevo inválido, chão plano.',error);world.city.ground=null;}
   if(validParkEdge(edge)&&edge.origin.lat===world.origin.lat&&edge.origin.lon===world.origin.lon)world.city.parkEdge=edge;
   return world;

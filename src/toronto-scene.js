@@ -18,7 +18,8 @@ import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 import {buildCorridorSector} from './toronto-corridor.js';
 import {buildSkyline} from './toronto-skyline.js';
 import {buildLandmarks,landmarkObstacles} from './toronto-landmarks.js';
-import {crossingObstacles} from './landmark-crossings.js';
+import {crossingObstacles,deckCeiling,underBridge} from './landmark-crossings.js';
+import {buildTrenches} from './trenches.js';
 import {buildMetroPortals,metroRegistry} from './metro.js';
 import {groundTile} from './toronto-ground.js';
 
@@ -156,6 +157,10 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   for(const tree of mapped)obstacles.push({id:'toronto-tree:'+tree.osmId,sector:'toronto-trees',kind:'tree',x:tree.x,z:tree.z,radius:.24,height:6});
   // Spec 0043: the landmarks' footprints are solid (their models only add detail above them).
   obstacles.push(...landmarkObstacles(world.city?.landmarks),...crossingObstacles(world.city?.landmarks));
+  // Spec 0043 (revisão 10): the vertical cuts (retaining walls, the Lower Simcoe underpass).
+  const deckAbove=deckCeiling(world.city?.landmarks,ground?(x,z)=>ground.at(x,z):null);
+  const trenches=ground?.trenches?.length?buildTrenches(ground.trenches,{groundMaterial:world.city?.groundMaterial,ceiling:deckAbove,open:underBridge(world.city?.landmarks?.landmarks,1)}):null;
+  if(trenches){scene.add(trenches.root);obstacles.push(...trenches.obstacles);}
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
   const buildForest=()=>{
