@@ -1,0 +1,42 @@
+{
+  "spec": "0043",
+  "accessed": "2026-12-10",
+  "precedence": [
+    "OSM geometry and tags (positions, outlines, building parts, heights) win for placement and massing.",
+    "Official owner pages (cntower.ca) win for the CN Tower's published heights and dates.",
+    "Wikipedia (with its cited sources) fills what OSM does not map (roof panels, bay count, turntable size).",
+    "Photos are for checking shapes and colours only; they never move or resize mapped geometry.",
+    "Anything still unknown is an estimate, labelled ESTIMATED in the generator that uses it."
+  ],
+  "divergences": [
+    {"subject": "CN Tower total height", "values": {"brief": "553.33 m", "OSM part 288273456 (relation 14629176)": "553 m", "Wikipedia": "553.3 m"}, "rule": "553.33 m (brief, the published figure); OSM rounds to metres."},
+    {"subject": "CN Tower POI vs outline", "values": {"OSM node (tourism=attraction)": "[6222, 1074]", "outline 32742038 centroid": "[6275, 1086]"}, "rule": "The outline and its parts place the model; the node is ignored."},
+    {"subject": "Rogers Centre height", "values": {"OSM 7969701": "86 m", "Wikipedia": "31 storeys (~86 m)"}, "rule": "86 m (they agree)."},
+    {"subject": "Lower Simcoe St under the rail", "values": {"OSM": "tunnel=yes, layer=-1", "street view / photos": "open-air underpass below the rail bridges"}, "rule": "Kept as the ground route (spec 0043, OPEN_UNDERPASSES); York and Bay St untouched."},
+    {"subject": "SkyWalk", "values": {"OSM 32023075": "indoor footway, level 2", "OSM 951773295": "building=bridge, 3 levels, no min level"}, "rule": "Drawn overhead from the line; the building outline is the landmark's, never solid."}
+  ],
+  "data": [
+    {"id": "osm", "title": "OpenStreetMap", "url": "https://www.openstreetmap.org/copyright", "license": "ODbL 1.0", "used": "outlines, building parts, heights, entrances, rails, park structures, walks", "confidence": "high"},
+    {"id": "hrdem", "title": "HRDEM 2 m DTM (Natural Resources Canada)", "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995", "license": "Open Government Licence – Canada", "used": "ground under the landmarks and the bridge decks", "confidence": "high"},
+    {"id": "cntower-history", "title": "CN Tower – History", "url": "https://www.cntower.ca/history", "license": "reference only (not copied)", "used": "opening year, published heights", "confidence": "high"},
+    {"id": "wiki-cn-tower", "title": "Wikipedia – CN Tower", "url": "https://en.wikipedia.org/wiki/CN_Tower", "license": "CC BY-SA 4.0 (facts only)", "used": "hexagonal core, Y plan, pod levels (342/346/351/356 m), SkyPod 446.5 m, antenna", "confidence": "high"},
+    {"id": "wiki-rogers", "title": "Wikipedia – Rogers Centre", "url": "https://en.wikipedia.org/wiki/Rogers_Centre", "license": "CC BY-SA 4.0 (facts only)", "used": "four roof panels (north fixed, two sliding, south rotating), closed configuration", "confidence": "high"},
+    {"id": "wiki-ripleys", "title": "Wikipedia – Ripley's Aquarium of Canada", "url": "https://en.wikipedia.org/wiki/Ripley%27s_Aquarium_of_Canada", "license": "CC BY-SA 4.0 (facts only)", "used": "faceted aluminium shell, entrance roof, opened 2013", "confidence": "medium"},
+    {"id": "wiki-roundhouse", "title": "Wikipedia – Roundhouse Park / John Street Roundhouse", "url": "https://en.wikipedia.org/wiki/Roundhouse_Park", "license": "CC BY-SA 4.0 (facts only)", "used": "32 bays, 120 ft (37 m) turntable, built 1929–1931, brick and glazing", "confidence": "high"},
+    {"id": "wiki-skywalk", "title": "Wikipedia – SkyWalk (Toronto)", "url": "https://en.wikipedia.org/wiki/SkyWalk_(Toronto)", "license": "CC BY-SA 4.0 (facts only)", "used": "enclosed walkway ~160 m, opened 1989", "confidence": "medium"}
+  ],
+  "photos": [
+    {"view": 1, "subject": "CN Tower from Bremner Blvd", "file": "File:CN Tower. View from Bremner Blvd.jpg", "page": "https://commons.wikimedia.org/wiki/File:CN_Tower._View_from_Bremner_Blvd.jpg", "author": "Sarbjit Bahga", "date": "2018-06-07", "license": "CC BY-SA 4.0", "confidence": "high", "checks": "legs, taper, pod bands, SkyPod, mast proportions"},
+    {"view": 2, "subject": "CN Tower base", "file": "File:Base of the CN Tower Toronto Canada 2025-09-07 16-20-13 1.jpg", "page": "https://commons.wikimedia.org/wiki/File:Base_of_the_CN_Tower_Toronto_Canada_2025-09-07_16-20-13_1.jpg", "author": "G. Edward Johnson", "date": "2025-09-07", "license": "CC BY 4.0", "confidence": "high", "checks": "Y legs at the ground, base pavilions, concrete colour"},
+    {"view": 3, "subject": "Skyline from the lake", "file": "File:Sunset Toronto Skyline Panorama Crop from Snake Island.jpg", "page": "https://commons.wikimedia.org/wiki/File:Sunset_Toronto_Skyline_Panorama_Crop_from_Snake_Island.jpg", "author": "Jchmrt", "date": "2018-11-24", "license": "CC BY-SA 4.0", "confidence": "medium", "checks": "the tower's far silhouette against the skyline and the stadium roof"},
+    {"view": 4, "subject": "Rogers Centre", "file": "File:ON - Rogers Centre Toronto.jpg", "page": "https://commons.wikimedia.org/wiki/File:ON_-_Rogers_Centre_Toronto.jpg", "author": "Taxiarchos228", "date": "2008-09-10", "license": "CC BY-SA 3.0 DE", "confidence": "high", "checks": "closed roof, panel seams, bowl wall and podium"},
+    {"view": 5, "subject": "Ripley's Aquarium of Canada", "file": "File:Ripley's Aquarium of Canada 1.jpg", "page": "https://commons.wikimedia.org/wiki/File:Ripley%27s_Aquarium_of_Canada_1.jpg", "author": "Sarbjit Bahga", "date": "2018-06-07", "license": "CC BY-SA 4.0", "confidence": "medium", "checks": "faceted shell, aluminium panels, entrance canopy, steps"},
+    {"view": 6, "subject": "John Street Roundhouse from above", "file": "File:John Street Roundhouse from the top of the Toronto Dominion Centre.jpg", "page": "https://commons.wikimedia.org/wiki/File:John_Street_Roundhouse_from_the_top_of_the_Toronto_Dominion_Centre.jpg", "author": "Andrew Rivett", "date": "2009-05-24", "license": "CC BY 2.0", "confidence": "high", "checks": "arc of stalls, roof and clerestory, turntable, radial tracks"},
+    {"view": 7, "subject": "Roundhouse Park at ground level", "file": "File:Roundhouse Park August 2017 02.jpg", "page": "https://commons.wikimedia.org/wiki/File:Roundhouse_Park_August_2017_02.jpg", "author": "Arild Vågen", "date": "2017-08", "license": "CC BY-SA 4.0", "confidence": "medium", "checks": "bay doors, brick, exhibits along the tracks"},
+    {"view": 8, "subject": "CN Tower base at night (evening preview)", "file": "File:CN Tower Toronto Canada at night base.jpg", "page": "https://commons.wikimedia.org/wiki/File:CN_Tower_Toronto_Canada_at_night_base.jpg", "author": "Runner1928", "date": "2014-04-29", "license": "CC BY-SA 3.0", "confidence": "low", "checks": "where the lighting sits (leg strips, pod); colours change nightly and are not reproduced"}
+  ],
+  "reference_only": [
+    {"subject": "SkyWalk", "file": "File:Skywalk, Toronto, Canada.jpg", "page": "https://commons.wikimedia.org/wiki/File:Skywalk,_Toronto,_Canada.jpg", "author": "Stu's Images", "date": "2004-09-21", "license": "CC BY-SA 3.0"}
+  ],
+  "note": "Photos are linked here and downloaded only into the ignored review export (artifacts/reviews/v5/), never committed."
+}
