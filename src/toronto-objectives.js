@@ -39,6 +39,9 @@ export function torontoArrivals(city){
   });
 }
 // The objective: the first arrival not reached in walking order, skipping the corridor's discoveries.
-export const nextArrival=(arrivals,hasArrived)=>arrivals.find(a=>!a.discovery&&!hasArrived(a.id))??null;
+// Spec 0043: `first` puts some objectives ahead of the walking order (the game now starts at the
+// CN Tower: the tower, then Union, then the Bloor stations).
+export const nextArrival=(arrivals,hasArrived,first=[])=>first.map(id=>arrivals.find(a=>a.id===id)).find(a=>a&&!hasArrived(a.id))??
+  arrivals.find(a=>!a.discovery&&!hasArrived(a.id))??null;
 // Arrivals within reach of a point that are not recorded yet (any order).
 export const reachedArrivals=(arrivals,[x,z],hasArrived)=>arrivals.filter(a=>!hasArrived(a.id)&&Math.hypot(a.destination[0]-x,a.destination[1]-z)<=a.arrivalRadius);

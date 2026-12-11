@@ -167,7 +167,22 @@ async function startGame(){
   try{
     await ensureAvatar();
     await manager.load('toronto','start',{keepProgress:true});
-    showToast(world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
+    const cnStart=world.city?.landmarks?.landmarks?.some(l=>l.id==='cn-tower')&&!(import.meta.env.DEV&&(flags.has('city')||flags.has('at')));
+    if(cnStart){
+      objectiveFirst=['cn-tower','union-station'];
+      $('transition-stage').textContent='Preparando o distrito da CN Tower';
+      await stats.streaming?.primeSurroundings?.(CN_TOWER_START.position,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparando o distrito da CN Tower · ${done} de ${total} trechos`;}});
+      let [x,z]=CN_TOWER_START.position;
+      if(!stats.canWalk(x,z)){
+        search:for(let r=.5;r<=6;r+=.5)for(let a=0;a<16;a++){const px=x+Math.cos(a/16*Math.PI*2)*r,pz=z+Math.sin(a/16*Math.PI*2)*r;if(stats.canWalk(px,pz)){x=px;z=pz;break search;}}
+      }
+      avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+      avatar.root.rotation.y=current.yaw=CN_TOWER_START.yaw;avatar.resetMotion();
+      Object.assign(view,current);recentering.reset();coupledRig.reset(CN_TOWER_START.yaw);cameraClearance=null;
+      stats.streaming?.update?.([x,z],null);renderObjective();
+      boundaryToastAt=performance.now(); // the edge notice waits while the district's sectors settle
+    }
+    showToast(cnStart?'Bremner Blvd, em frente à CN Tower · a entrada fica logo à frente; a Union Station está a nordeste, pela Lower Simcoe St.':world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
     afterFirstScene();
     // Dev-only deep link: ?city=x,z,yaw puts the character at that point of the Toronto scene (spec 0017).
     if(import.meta.env.DEV&&flags.has('city')&&!flags.has('at')){
@@ -342,6 +357,11 @@ function completeMission(){
 const STATION_ID='high-park-station';
 let stationObjective=null,arrivalList=[],boundaryToastAt=-Infinity;
 let discoveryMarkers=[]; // spec 0043: landmark arrivals (the CN Tower)
+// Spec 0043: the game starts in the CN Tower district, on the lawn north of Bremner Blvd (beside the OSM pedestrian
+// area 1025739550), about 90 m south of the tower, facing it. Placed after the Toronto scene opens, like a metro exit
+// (the entry system only knows points inside the 0018 box).
+const CN_TOWER_START={position:[6262,1176],yaw:-.14};
+let objectiveFirst=[];
 const hasArrived=id=>gameState.hasArrived(id);
 function showStationObjective(city,scene=null){
   arrivalList=torontoArrivals(city);
@@ -355,7 +375,7 @@ function showStationObjective(city,scene=null){
   if(stationObjective)renderObjective();
 }
 function renderObjective(){
-  const next=nextArrival(arrivalList,hasArrived),done=!next;
+  const next=nextArrival(arrivalList,hasArrived,objectiveFirst),done=!next;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
   const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
@@ -372,7 +392,7 @@ function updateStationObjective(position){
     discoveryMarkers.find(m=>m.id===arrival.id)?.marker.setVisited(true);
   }
   for(const m of discoveryMarkers)m.marker.update(performance.now()/1000);
-  const next=nextArrival(arrivalList,hasArrived);
+  const next=nextArrival(arrivalList,hasArrived,objectiveFirst);
   if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
   // Floating name over the nearest entrance while it is near and in front of the camera.
   let nearest=null,best=60;
@@ -573,7 +593,7 @@ $('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor'
 function drawMiniMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
-  const next=nextArrival(arrivalList,hasArrived);
+  const next=nextArrival(arrivalList,hasArrived,objectiveFirst);
   drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
     known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom});
 }

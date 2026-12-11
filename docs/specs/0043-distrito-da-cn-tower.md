@@ -104,6 +104,7 @@ Tudo no mesmo mundo contínuo, com rota a pé real Union → CN Tower → aquár
    - Nova chegada `cn-tower`, um ponto de descoberta na calçada em frente à entrada (nó OSM 768961090). O marcador é discreto e diferente da aura azul do TTC.
    - Ao chegar: registra a descoberta, mostra "CN Tower", marca como visitada e mantém a exploração livre.
    - Sem memórias novas, sem elevador e sem decks.
+   - **Início do jogo (pedido do usuário, 2026-12-10):** a personagem começa no distrito da CN Tower, no gramado ao norte da Bremner Blvd (~90 m ao sul da torre, de frente para ela). A cena de Toronto abre pela entrada `start` de sempre, os setores do distrito são montados antes de a tela abrir (como na saída do metrô), e ela é posicionada lá. O objetivo passa a ser CN Tower → Union Station → estações da Bloor. Os deep links de dev (`?city`, `?at`) continuam valendo.
 6. **Mapa:** os marcos com contorno e nome; a rota sugerida Union → CN Tower; o distrito deixa de ser hachurado.
 7. **Referências:** `docs/references/cn-tower-district.json` registra fonte, data, licença, confiança e o elemento 3D que cada referência apoia. As fotos do Commons ficam só no Review Export.
 8. **Precedência entre fontes:** posição e contorno vêm do OSM; altura vem do Massing, depois do OSM, depois do valor oficial ou da Wikipedia; medidas que faltam são estimadas de fotos e marcadas como tal. Divergências ficam registradas aqui.
