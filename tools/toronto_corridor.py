@@ -43,6 +43,12 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
 # Spec 0043: landmarks built by their own generator (tools/landmarks/), not by the generic
 # building pipeline. Each: outline way, extra ways that belong to it, entrance nodes. Parts
 # (building:part) whose centre falls inside the outline go with it.
+# Spec 0043: Lower Simcoe St and its two sidewalks pass under the rail corridor's bridges. OSM
+# maps them `tunnel=yes`, `layer=-1`, but they are open-air at street level (the ground the HRDEM
+# keeps under the rail bridges), and they are the route from Front St to Bremner Blvd. Only these
+# four ways: the York St and Bay St underpasses of the approved V4 sectors are left as they were.
+OPEN_UNDERPASSES = {37838053, 39162399, 39162535, 45476265}
+
 LANDMARKS = [
     {'id': 'cn-tower', 'name': 'CN Tower', 'outline': 32742038, 'relation': 14629176, 'extra': [237587647, 237587646, 931239825],
      'entrances': [768961090], 'address': '290 Bremner Blvd'},
@@ -57,8 +63,13 @@ LANDMARKS = [
      'extra': [179490240, 888530159, 1086987729, 1326085345, 183625683, 183625682, 1364420914, 1364420922],
      'entrances': [3061260243, 12426225356, 12426225358, 12426225361],
      'railsNear': (179490240, 110), 'nodes': [9395860894, 9395860898, 9395860897, 9395860899, 12414420657]},
-    {'id': 'skywalk', 'name': 'SkyWalk', 'outline': 32023075, 'extra': [], 'entrances': [], 'line': True},
-    {'id': 'rod-robbie-bridge', 'name': 'Rod Robbie Bridge', 'outline': 1385897212, 'extra': [], 'entrances': [], 'altName': 'John Street Bridge'},
+    # The SkyWalk's own building outline (951773295, `building=bridge`) and the PATH bridge over
+    # Lower Simcoe St (951773297, min level 2) are overhead: drawn by the landmark, never solid.
+    {'id': 'skywalk', 'name': 'SkyWalk', 'outline': 32023075, 'extra': [951773295, 951773297], 'entrances': [], 'line': True},
+    # `overhead`: the walks on the deck (layer 1). The deck is drawn overhead and not walked, so they
+    # do not open the railway beneath (spec 0043: the route crosses through Lower Simcoe St).
+    {'id': 'rod-robbie-bridge', 'name': 'Rod Robbie Bridge', 'outline': 1385897212, 'extra': [], 'entrances': [], 'altName': 'John Street Bridge',
+     'overhead': [22689361, 34773419]},
 ]
 
 
@@ -94,7 +105,7 @@ def landmark_layer(raw, nodes, project):
             if w and all(n in nodes for n in w['nodes']):
                 t = w.get('tags', {})
                 extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'building:part', 'railway', 'man_made', 'name', 'height', 'building:levels', 'layer',
-                                                                         'roof:shape', 'building:colour', 'roof:colour', 'building:material') if k in t}, 'points': pts(w)})
+                                                                         'roof:shape', 'building:colour', 'roof:colour', 'building:material', 'building:min_level') if k in t}, 'points': pts(w)})
                 excluded.add(wid)
         if spec.get('railsNear') and spec['railsNear'][0] in ways:
             hub = pts(ways[spec['railsNear'][0]])[:-1]
@@ -115,7 +126,8 @@ def landmark_layer(raw, nodes, project):
         out.append({'id': spec['id'], 'name': spec['name'], **({'altName': spec['altName']} if 'altName' in spec else {}),
                     **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
                     'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
-                    'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features})
+                    'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features,
+                    **({'overhead': spec['overhead']} if spec.get('overhead') else {})})
     return out, excluded
 
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.

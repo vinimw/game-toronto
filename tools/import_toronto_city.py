@@ -102,6 +102,9 @@ def building_parts(raw, nodes, inside):
     return parts
 
 
+from toronto_corridor import OPEN_UNDERPASSES  # noqa: E402  (spec 0043)
+
+
 def underground(tags):
     return (tags.get('tunnel') not in (None, 'no') or tags.get('indoor') == 'yes' or tags.get('location') == 'underground'
             or str(tags.get('layer', '0')).startswith('-') or str(tags.get('level', '0')).startswith('-'))
@@ -421,6 +424,8 @@ def overview(context, corridor=None):
         item = {'name': road.get('name', ''), 'highway': road['highway'], 'points': [[round(x), round(z)] for x, z in points]}
         if walk:
             item['walk'] = True
+            if str(road.get('layer', '0')) not in ('0', '-1') and road.get('bridge') not in (None, 'no'):
+                item['layer'] = str(road['layer'])  # spec 0043: an elevated walk is not a ground route
         roads.append(item)
     return {'roads': roads}
 
@@ -546,6 +551,8 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     pending_parts = []
     for element in sorted((e for e in raw['elements'] if e['type'] == 'way'), key=lambda e: e['id']):
         tags, ids = element.get('tags', {}), element.get('nodes', [])
+        if element['id'] in OPEN_UNDERPASSES:
+            tags = {**{k: v for k, v in tags.items() if k not in ('tunnel', 'layer')}, 'covered': 'yes'}
         if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in landmark_ids:
             continue
         points = [proj(nodes[n]) for n in ids]

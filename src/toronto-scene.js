@@ -18,6 +18,7 @@ import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 import {buildCorridorSector} from './toronto-corridor.js';
 import {buildSkyline} from './toronto-skyline.js';
 import {buildLandmarks,landmarkObstacles} from './toronto-landmarks.js';
+import {crossingObstacles} from './landmark-crossings.js';
 import {buildMetroPortals,metroRegistry} from './metro.js';
 import {groundTile} from './toronto-ground.js';
 
@@ -70,9 +71,10 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const nextFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
   // Spec 0019: a playable corridor sector is a whole street block of the walk, built from its file.
   const corridorStations=world.city?.corridorStations??[],unionBuilding=world.city?.corridor?.unionBuilding??null;
+  const overhead=new Set((world.city?.landmarks?.landmarks??[]).flatMap(l=>l.overhead??[])); // spec 0043
   const buildCorridor=async(sector,data,timing)=>{
     await nextFrame();
-    const built=buildCorridorSector(world,data,quality,{material:world.city?.groundMaterial,stations:corridorStations,unionBuilding});
+    const built=buildCorridorSector(world,data,quality,{material:world.city?.groundMaterial,stations:corridorStations,unionBuilding,overhead});
     Object.assign(timing,built.timing);
     if(disposed){built.dispose();return null;}
     for(const o of built.obstacles)physicalObstacles.add(o);
@@ -149,7 +151,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const mappedTrees=bySector(mapped.map(m=>({id:m.osmId,x:m.x,z:m.z,species:m.tags?.species??m.tags?.genus??'',leaf:m.tags?.leaf_type,dbh:null,inScene:true,source:m.wood?'wood':'osm'})),t=>[t.x,t.z]);
   for(const tree of mapped)obstacles.push({id:'toronto-tree:'+tree.osmId,sector:'toronto-trees',kind:'tree',x:tree.x,z:tree.z,radius:.24,height:6});
   // Spec 0043: the landmarks' footprints are solid (their models only add detail above them).
-  obstacles.push(...landmarkObstacles(world.city?.landmarks));
+  obstacles.push(...landmarkObstacles(world.city?.landmarks),...crossingObstacles(world.city?.landmarks));
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
   const buildForest=()=>{

@@ -682,7 +682,7 @@ if(reviewCapture)window.planBloorWalk=async(from,to)=>{
 // the 0018 box is checked for free room at plan time (the corridor's sectors stream in as she walks).
 if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity,clearance=.35}={})=>{
   const {walkGraph,clearRoute,stitchWalks}=await import('./toronto-walk-graph.js');
-  const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway},points:r.points}));
+  const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway,layer:r.layer},points:r.points}));
   const features=[...world.features.filter(f=>f.kind==='path'),...walks];
   // A walk node inside something solid that is built now (a subway entrance node at the top of
   // its stair, under the enclosure) is left out, with its edges.

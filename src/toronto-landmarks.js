@@ -18,6 +18,8 @@ export const LANDMARK_MODELS={
   'rogers-centre':{far:'assets/landmarks/rogers-centre-far.glb',near:'assets/landmarks/rogers-centre-near.glb',nearRadius:700},
   'ripleys-aquarium':{near:'assets/landmarks/ripleys-aquarium-near.glb',nearRadius:600},
   'roundhouse':{near:'assets/landmarks/roundhouse-near.glb',nearRadius:600},
+  'skywalk':{near:'assets/landmarks/skywalk-near.glb',nearRadius:600},
+  'rod-robbie-bridge':{near:'assets/landmarks/rod-robbie-bridge-near.glb',nearRadius:600},
 };
 const MARGIN=150;
 const loader=new GLTFLoader();
@@ -33,7 +35,7 @@ async function loadModel(path){
 export function landmarkObstacles(data){
   const out=[];
   for(const l of data?.landmarks??[]){
-    if(l.id==='skywalk'||l.id==='rod-robbie-bridge')continue; // elevated: their supports are added by their builders
+    if(l.id==='skywalk'||l.id==='rod-robbie-bridge')continue; // elevated: piers come from src/landmark-crossings.js
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
     for(const e of l.extras??[])if(e.tags?.building)out.push(polygonObstacle(`landmark:${l.id}:${e.osmId}`,e.points.slice(0,-1),{kind:'building',osmId:e.osmId,landmark:l.id}));
   }

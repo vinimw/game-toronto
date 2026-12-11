@@ -56,6 +56,20 @@ class TorontoCityImporterTests(unittest.TestCase):
         self.assertFalse(own & ({b['osmId'] for b in tower_file['buildings']} | {p['osmId'] for p in tower_file['parts']}))
         self.assertGreater(snapshot['corridor']['centreline']['matchedShare'], .9)
 
+    def test_lower_simcoe_underpass_is_the_ground_route_to_bremner(self):
+        # Spec 0043: Lower Simcoe St and its sidewalks under the rail are kept (open underpass), the
+        # SkyWalk's bridge buildings are the landmark's (overhead, not solid), and the walks on the
+        # Rod Robbie Bridge deck are marked overhead.
+        sector = json.loads((FILE.parents[1] / 'public/data/toronto-context' / (corridor.sector_of(6490, 980).replace(':', '_') + '.json')).read_text())
+        walks = {w['osmId']: w for w in sector['walks'] + sector['roads']}
+        for way in corridor.OPEN_UNDERPASSES:
+            self.assertIn(way, walks)
+            self.assertNotIn('tunnel', walks[way])
+        self.assertFalse({951773295, 951773297} & {b['osmId'] for b in sector['buildings']})
+        landmarks = {l['id']: l for l in json.loads((FILE.parents[1] / 'public/data/toronto-landmarks.json').read_text())['landmarks']}
+        self.assertEqual({e['osmId'] for e in landmarks['skywalk']['extras']}, {951773295, 951773297})
+        self.assertEqual(landmarks['rod-robbie-bridge']['overhead'], [22689361, 34773419])
+
     def test_sectors_have_stable_ids(self):
         self.assertEqual(corridor.sector_of(0, 0), 'toronto:0:0')
         self.assertEqual(corridor.sector_of(-0.1, 199.9), 'toronto:-1:0')

@@ -57,7 +57,7 @@ function lampPoints(sector,existing){
   return out;
 }
 
-export function buildCorridorSector(world,data,quality='high',{material=null,stations=[],unionBuilding=null}={}){
+export function buildCorridorSector(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set()}={}){
   const root=new THREE.Group();root.name='toronto:corridor:'+data.sector;
   const disposers=[],timing={};let mark=performance.now();
   const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
@@ -109,7 +109,8 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // The railway is solid along its tracks (pieces of up to 4 m, 3.4 m wide), except where a street
   // or a walk crosses it (a level crossing, or Bloor over the rail): the OSM railway *land* is not
   // solid, it also covers the bridges and the street above.
-  const crossings=sector.features.filter(f=>f.kind==='path');
+  // Spec 0043: walks on a landmark deck drawn overhead (`overhead`) do not open it.
+  const crossings=sector.features.filter(f=>f.kind==='path'&&!overhead.has(f.osmId));
   const crossed=q=>crossings.some(f=>f.points.some((r,i)=>i&&nearSegment(q,f.points[i-1],r)<(isCarRoad(f)?roadHalf(f)+2.5:3)));
   for(const [k,rail] of (data.rails??[]).entries()){
     if(rail.railway==='tram'||rail.bridge&&rail.bridge!=='no'||rail.tunnel&&rail.tunnel!=='no')continue;

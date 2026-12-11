@@ -9,17 +9,25 @@ import {buildCnTower} from './cn-tower.mjs';
 import {buildRogersCentre} from './rogers-centre.mjs';
 import {buildRipleysAquarium} from './ripleys-aquarium.mjs';
 import {buildRoundhouse} from './roundhouse.mjs';
+import {buildSkywalk,buildRodRobbieBridge} from './crossings.mjs';
+import {torontoGround} from '../../src/toronto-ground.js';
+import {landmarkOrigin} from '../../src/landmark-frame.js';
 
 const data=JSON.parse(await readFile('public/data/toronto-landmarks.json','utf8'));
+// The runtime ground (same HRDEM crop and box), for structures that span uneven ground.
+const city=JSON.parse(await readFile('public/data/toronto-city.osm.json','utf8'));
+const world=torontoGround(JSON.parse(await readFile('public/data/toronto-terrain.json','utf8')),city.terrainBox);
 const byId=Object.fromEntries(data.landmarks.map(l=>[l.id,l]));
 // Far models only where the landmark reads from far away (the tower, the stadium roof).
 const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildRogersCentre,['near','far']],
-  'ripleys-aquarium':[buildRipleysAquarium,['near']],'roundhouse':[buildRoundhouse,['near']]};
+  'ripleys-aquarium':[buildRipleysAquarium,['near']],'roundhouse':[buildRoundhouse,['near']],
+  'skywalk':[buildSkywalk,['near']],'rod-robbie-bridge':[buildRodRobbieBridge,['near']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;
   for(const detail of details){
-    const scene=new THREE.Scene();scene.name=`${id}-${detail}`;scene.add(build(byId[id],detail));
+    const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const [ox,oz]=landmarkOrigin(byId[id]),y0=world.at(ox,oz);
+    scene.add(build(byId[id],detail,{ground:(x,z)=>world.at(x+ox,z+oz)-y0}));
     const bytes=await exportGlb(scene,`public/assets/landmarks/${id}-${detail}.glb`);
     console.log(id,detail,triangles(scene),'triangles',(bytes/1024).toFixed(0),'KB');
   }
