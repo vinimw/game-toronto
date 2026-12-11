@@ -25,6 +25,8 @@ const git=args=>{const r=spawnSync('git',args,{cwd:root,encoding:'utf8'});return
 const escape=value=>String(value).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const percentile=(values,p)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.ceil(sorted.length*p)-1]??null;};
 const MULTIPLIER=3;
+// Progress on stderr: one line per stretch, leg and phase, so a stuck run shows where it is.
+const progress=(...parts)=>console.error(new Date().toISOString().slice(11,19),...parts);
 const references=JSON.parse(await readFile(join(root,'docs/references/cn-tower-district.json'),'utf8'));
 const landmarks=Object.fromEntries(JSON.parse(await readFile(join(root,'public/data/toronto-landmarks.json'),'utf8')).landmarks.map(l=>[l.id,l]));
 const origin=l=>{const r=l.points.slice(0,-1);return r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0]);};
@@ -67,6 +69,7 @@ async function open(page,target,query){
 const goalOf=(id,stations)=>id.startsWith('xy:')?id.slice(3).split(',').map(Number):stations.find(s=>s.id===id)?.destination;
 
 async function walkLeg(page,controls,name,from,to){
+  progress(name,'perna',`${from}→${to}`);
   const target=STOPS[to],plan=await page.evaluate(([a,b])=>window.planCorridorWalk(a,b),['start',target]);
   const before=await page.evaluate(()=>window.inspectWorldStreaming().streaming);
   const leg={from,to,status:'passed',durationMs:0,distanceMeters:0,waypointsReached:0,intervals:[],samples:[],stalls:[],stretches:0,waits:0,waitMs:0,replans:[]};
@@ -79,6 +82,7 @@ async function walkLeg(page,controls,name,from,to){
     }
     if(!chunk.waypoints.length){leg.status='no-route';break;}
     const part=await walk(page,chunk.waypoints,`${name} · ${from} → ${to}`,controls,{timeoutMs:300000});
+    progress(name,`${from}→${to}`,`trecho ${leg.stretches+1}`,part.status,`${part.distanceMeters.toFixed(0)} m`,`${(part.durationMs/1000).toFixed(0)} s`,part.position?`@${part.position[0].toFixed(0)},${part.position[2].toFixed(0)}`:'');
     leg.stretches++;leg.durationMs+=part.durationMs;leg.distanceMeters+=part.distanceMeters;leg.waypointsReached+=part.waypointsReached;
     leg.intervals.push(...part.intervals);leg.samples.push(...part.samples);leg.stalls.push(...part.stalls);leg.position=part.position;
     if(part.status==='blocked'&&leg.replans.length<3){
@@ -122,6 +126,7 @@ async function metroTrip(page,name,controls,from,to,bundleFiles){
 }
 
 async function runProfile(browser,target,name){
+  progress('perfil',name);
   const profile=corridorProfiles[name],full=name==='desktop-high'||name==='desktop-balanced',video=name==='desktop-high',LEGS=full?FULL:SHORT;
   const context=await browser.newContext({viewport:profile.viewport,isMobile:profile.mobile,hasTouch:profile.mobile,reducedMotion:'reduce',
     ...(video?{recordVideo:{dir:join(bundle,'video-tmp'),size:profile.viewport}}:{})});

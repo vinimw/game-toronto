@@ -1,6 +1,6 @@
 # 0043 · Distrito da CN Tower em alta fidelidade (Toronto V5)
 
-- **Status:** proposta
+- **Status:** implementada
 - **Data:** 2026-12-10
 - **Área:** mapa-dados, render, assets, performance, ui, build-tooling
 - **Depende de:**
@@ -131,7 +131,21 @@ Tudo no mesmo mundo contínuo, com rota a pé real Union → CN Tower → aquár
 - **cntower.ca:** a página "facts and figures" responde 404 e foi usada `/history`.
 
 ## Resultado
-*(preencher ao final)*
+- **Implementado** em `feat/toronto-cn-tower`: distrito jogável com CN Tower, Rogers Centre, Ripley's, Roundhouse, SkyWalk e ponte Rod Robbie como GLBs gerados por script. O jogo começa no distrito, com chegada `cn-tower`, TTC, mapa e streaming por distância. As revisões 1–12 (abaixo) registram os ajustes feitos a partir dos prints do usuário.
+- **Mudanças de decisão no caminho** (registradas nas notas, sem reescrever a decisão original):
+  - a ponte Rod Robbie ficou caminhável (revisão 9, substitui "não caminhável" da decisão 3);
+  - a passagem da Lower Simcoe é ao ar livre (nota na 0018);
+  - os cortes verticais do corredor ferroviário viraram muros com tampa (revisões 10–11);
+  - prédios da 3D Massing preenchem o que falta no OSM (revisão 12).
+- **Tamanho dos GLBs:** 4,5 MB no total.
+  - CN Tower: 457 KB perto e 50 KB longe;
+  - Rogers Centre: 2,0 MB perto e 113 KB longe;
+  - Roundhouse: 1,2 MB;
+  - Ripley's: 345 KB;
+  - SkyWalk: 127 KB;
+  - ponte: 123 KB.
+- **Verificação:** 303 testes, build e `check-pages-dist` passando. Teste manual do usuário no navegador (travessia da ponte, passagem da Lower Simcoe, Front St, base da CN) aprovado.
+- **Pendente (registrado, fora deste PR):** o Review Export completo (`tools/review/cn-tower-walk.mjs`, 4 perfis, 8 comparações, vídeo e zip) foi adiado a pedido do usuário. Na última execução, a primeira perna (início → CN Tower) não concluiu nenhum trecho em ~10 min; isso precisa ser investigado antes de gerar o pacote. O roteiro agora escreve o progresso por trecho no stderr.
 
 ## Notas posteriores
 *(append-only)*
