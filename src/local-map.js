@@ -5,12 +5,13 @@ import {corridorPolyline} from './toronto-city.js';
 // in the game (hatched). `arrivals`: [{name,full,entrance,destination,reached,next}].
 // `heading`: the character's yaw (avatar.root.rotation.y); it faces local (−sin, −cos), see movement.js.
 // Spec 0019: with the V4 corridor the map has two framings: `local` (1.6 km around her) and
-// `corridor` (Keele to Union). Playable corridor sectors are drawn as playable, the CN Tower
-// district (reserved for V5) hatched apart, and the three district groups outlined.
+// `corridor` (Keele to Union). Playable corridor sectors are drawn as playable and the district
+// groups outlined. Spec 0043: the CN Tower district is playable, its landmarks drawn by outline.
 const DISTRICTS=[
   {name:'Bloor W · Dufferin–Christie',stations:['lansdowne-station','dufferin-station','ossington-station','christie-station']},
   {name:'Annex · Bathurst–St George',stations:['bathurst-station','spadina-station','st-george-station']},
   {name:"Queen's Park · University Ave · Union",stations:['museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
+  {name:'Distrito CN Tower · Bremner Blvd',stations:['cn-tower']}, // spec 0043
 ];
 export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local'}={}){
   const {width,height}=canvas.getBoundingClientRect();
@@ -44,7 +45,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     const [cl,ct]=xy([west,north]),[cr,cb]=xy([east,south]);
     ctx.fillStyle='#eceee2';ctx.fillRect(cl,ct,cr-cl,cb-ct);
     ctx.lineCap='round';ctx.lineJoin='round';
-    // Spec 0019: playable corridor sectors (walkable), the CN Tower district (V5, hatched red).
+    // Spec 0019: playable corridor sectors (walkable); `reserved` (hatched) is no longer produced (0043).
     for(const sector of sectors){
       const [l,t]=xy(sector.bounds.slice(0,2)),[r,b]=xy(sector.bounds.slice(2));
       if(sector.status==='playable'&&sector.corridor){ctx.fillStyle='#dce2cd';ctx.fillRect(l,t,r-l+.5,b-t+.5);}
@@ -132,15 +133,25 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       label(name.replace('Street','St').replace('Avenue','Ave').replace('Drive','Dr').replace('Road','Rd').replace(' West',' W'),best.m,{angle,size:9});
     }
     label('High Park ↓',[world.city.station.entrance.position[0]-20,world.bbox[3]+24],{color:'#3f6b4c',size:11,anywhere:true});
-    // Spec 0019: the CN Tower, reserved for a later expansion (placeholder silhouette only).
-    for(const item of world.city.skyline?.placeholders??[]){
-      const [px,py]=xy(item.position);
-      ctx.beginPath();ctx.moveTo(px,py-9);ctx.lineTo(px+6,py+5);ctx.lineTo(px-6,py+5);ctx.closePath();
-      ctx.fillStyle='#a3a7a0';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
-      label('CN Tower · futuro',[item.position[0],item.position[1]+18/scale],{color:'#7d837b',size:9,anywhere:true});
+    // Spec 0043: the district's landmarks, from their OSM outlines (the SkyWalk as its line).
+    for(const l of world.city.landmarks?.landmarks??[]){
+      ctx.beginPath();l.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
+      if(l.id==='skywalk'){ctx.setLineDash([2,2]);ctx.strokeStyle='#7f8f99';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);continue;}
+      ctx.closePath();ctx.fillStyle=l.id==='rod-robbie-bridge'?'#c9ccc0':'#cbc6b8';ctx.fill();ctx.strokeStyle='#8f8a7c';ctx.lineWidth=1;ctx.stroke();
+      if(l.id==='cn-tower'||l.id==='rod-robbie-bridge')continue;
+      const c=l.points.slice(0,-1).reduce((m,p,_,r)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]);
+      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:'#6d6658',size:9,anywhere:corridor});
     }
     for(const arrival of arrivals){
       const [sx,sy]=xy(arrival.entrance);
+      if(arrival.landmark){
+        // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
+        ctx.beginPath();ctx.moveTo(sx,sy-11);ctx.lineTo(sx+6,sy+5);ctx.lineTo(sx-6,sy+5);ctx.closePath();
+        ctx.fillStyle=arrival.reached?'#7a8f7e':'#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
+        label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true});
+        if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,10,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+        continue;
+      }
       if(arrival.id==='union-station'){
         // The main destination: a larger marker with a star.
         ctx.beginPath();ctx.arc(sx,sy,9,0,Math.PI*2);ctx.fillStyle=arrival.reached?'#7a8f7e':'#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
@@ -153,7 +164,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
     // Key of the three states, bottom left.
-    const key=[['#dce2cd','Área jogável'],['#eceee2','Contexto visual'],...(corridor?[['#efe3dc','Distrito CN Tower (futuro)']]:[]),[null,'Não implementado']];
+    const key=[['#dce2cd','Área jogável'],['#eceee2','Contexto visual'],...(world.city.landmarks?[['#cbc6b8','Marcos (CN Tower e vizinhos)']]:[]),[null,'Não implementado']];
     ctx.font='600 9px system-ui';ctx.textAlign='left';
     key.forEach(([fill,text],i)=>{
       const x=8,y=height-10-(key.length-1-i)*13;

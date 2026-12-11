@@ -33,7 +33,108 @@ BUILDING_TAGS = ('building', 'building:levels', 'height', 'min_height', 'buildin
 AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r"^Queen's Park( Crescent (East|West))?$", -79.3970, -79.3880),
         (r'^University Avenue$', -79.3920, -79.3830),
-        (r'^Front Street West$', -79.3870, -79.3780)]
+        (r'^Front Street West$', -79.3870, -79.3780),
+        # Spec 0043 (V5): the CN Tower district's streets, south of the rail corridor.
+        (r'^Bremner Boulevard$', -79.3950, -79.3800),
+        (r'^Lower Simcoe Street$', -79.3880, -79.3820),
+        (r'^Rees Street$', -79.3900, -79.3840),
+        (r'^Navy Wharf Court$', -79.3950, -79.3880),
+        (r'^John Street$', -79.3920, -79.3880)]
+# Spec 0043: landmarks built by their own generator (tools/landmarks/), not by the generic
+# building pipeline. Each: outline way, extra ways that belong to it, entrance nodes. Parts
+# (building:part) whose centre falls inside the outline go with it.
+# Spec 0043: Lower Simcoe St and its two sidewalks pass under the rail corridor's bridges. OSM
+# maps them `tunnel=yes`, `layer=-1`, but they are open-air at street level (the ground the HRDEM
+# keeps under the rail bridges), and they are the route from Front St to Bremner Blvd. Only these
+# four ways: the York St and Bay St underpasses of the approved V4 sectors are left as they were.
+OPEN_UNDERPASSES = {37838053, 39162399, 39162535, 45476265}
+# Spec 0043: paved ground (pedestrian areas, `area:highway` footways, squares, surface parking) is
+# drawn only in the CN Tower district, south of the rail corridor (local metres: w, n, e, s). The
+# approved V4 sectors keep their ground as it was.
+V5_PAVING_BOX = (5800, 950, 7000, 1600)
+PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones': 'stone', 'sett': 'stone', 'wood': 'wood'}
+
+LANDMARKS = [
+    {'id': 'cn-tower', 'name': 'CN Tower', 'outline': 32742038, 'relation': 14629176, 'extra': [237587647, 237587646, 931239825],
+     'entrances': [768961090], 'address': '290 Bremner Blvd'},
+    {'id': 'rogers-centre', 'name': 'Rogers Centre', 'outline': 7969701, 'extra': [],
+     'entrances': [10103506161, 13414456280, 13414456279, 13414456281, 59577849, 3592134288]},
+    # The aquarium's front steps are mapped as parts just outside its outline: they go with it.
+    {'id': 'ripleys-aquarium', 'name': "Ripley's Aquarium of Canada", 'outline': 197447638, 'extra': [], 'entrances': [], 'address': '288 Bremner Blvd', 'near': 15},
+    # Roundhouse Park: the roundhouse, its turntable, the preserved rails inside the park (radial
+    # stalls included), the Sand & Coaling Tower, the Steam Whistle water tower, Don Station and
+    # the mapped historic locomotives and cars (positions only; OSM does not say which engine).
+    {'id': 'roundhouse', 'name': 'John Street Roundhouse', 'outline': 24008403,
+     'extra': [179490240, 888530159, 1086987729, 1326085345, 183625683, 183625682, 1364420914, 1364420922],
+     'entrances': [3061260243, 12426225356, 12426225358, 12426225361],
+     'railsNear': (179490240, 110), 'nodes': [9395860894, 9395860898, 9395860897, 9395860899, 12414420657]},
+    # The SkyWalk's own building outline (951773295, `building=bridge`) and the PATH bridge over
+    # Lower Simcoe St (951773297, min level 2) are overhead: drawn by the landmark, never solid.
+    {'id': 'skywalk', 'name': 'SkyWalk', 'outline': 32023075, 'extra': [951773295, 951773297], 'entrances': [], 'line': True},
+    # `overhead`: the walks on the deck (layer 1). The deck is drawn overhead and not walked, so they
+    # do not open the railway beneath (spec 0043: the route crosses through Lower Simcoe St).
+    {'id': 'rod-robbie-bridge', 'name': 'Rod Robbie Bridge', 'outline': 1385897212, 'extra': [], 'entrances': [], 'altName': 'John Street Bridge',
+     'overhead': [22689361, 34773419]},
+]
+
+
+def landmark_layer(raw, nodes, project):
+    """Spec 0043: the landmarks' OSM geometry for the landmark generator, and the way ids the
+    generic pipeline must leave out (outlines, their parts and extras)."""
+    ways = {e['id']: e for e in raw['elements'] if e['type'] == 'way'}
+    relations = {e['id']: e for e in raw['elements'] if e['type'] == 'relation'}
+    pts = lambda w: [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])] for n in w['nodes'] if n in nodes]
+    num = lambda v: float(re.sub(r'[^0-9.]', '', str(v))) if v not in (None, '') and re.sub(r'[^0-9.]', '', str(v)) else None
+    parts = [w for w in ways.values() if w.get('tags', {}).get('building:part') not in (None, 'no') and len(w.get('nodes', [])) >= 4]
+    out, excluded = [], set()
+    for spec in LANDMARKS:
+        outline = ways.get(spec['outline'])
+        if not outline or any(n not in nodes for n in outline['nodes']):
+            continue
+        ring = pts(outline)
+        excluded.add(outline['id'])
+        member_parts = {m['ref'] for m in relations.get(spec.get('relation'), {}).get('members', []) if m['type'] == 'way' and m['role'] == 'part'}
+        mine = []
+        for w in parts:
+            p = pts(w)
+            c = (sum(q[0] for q in p[:-1]) / max(len(p) - 1, 1), sum(q[1] for q in p[:-1]) / max(len(p) - 1, 1))
+            near = spec.get('near', 0) and min(segment_point(c, a, b) for a, b in zip(ring, ring[1:])) <= spec['near']
+            if w['id'] in member_parts or not spec.get('line') and (point_in(c, ring) or near):
+                t = w['tags']
+                mine.append({'osmId': w['id'], 'part': t['building:part'], 'height': num(t.get('height')), 'minHeight': num(t.get('min_height')),
+                             'levels': num(t.get('building:levels')), 'roof': t.get('roof:shape'), 'points': p})
+                excluded.add(w['id'])
+        extras = []
+        for wid in spec['extra']:
+            w = ways.get(wid)
+            if w and all(n in nodes for n in w['nodes']):
+                t = w.get('tags', {})
+                extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'building:part', 'railway', 'man_made', 'name', 'height', 'building:levels', 'layer',
+                                                                         'roof:shape', 'building:colour', 'roof:colour', 'building:material', 'building:min_level') if k in t}, 'points': pts(w)})
+                excluded.add(wid)
+        if spec.get('railsNear') and spec['railsNear'][0] in ways:
+            hub = pts(ways[spec['railsNear'][0]])[:-1]
+            hc = (sum(q[0] for q in hub) / len(hub), sum(q[1] for q in hub) / len(hub))
+            for w in sorted(ways.values(), key=lambda w: w['id']):
+                t = w.get('tags', {})
+                if t.get('railway') == 'rail' and t.get('railway:preserved') == 'yes' and all(n in nodes for n in w['nodes']):
+                    line = pts(w)
+                    if all(math.hypot(q[0] - hc[0], q[1] - hc[1]) <= spec['railsNear'][1] for q in line):
+                        extras.append({'osmId': w['id'], 'tags': {'railway': 'rail', 'preserved': 'yes'}, 'points': line})
+                        excluded.add(w['id'])
+        entrances = [{'osmId': n, 'name': nodes[n].get('tags', {}).get('name') or nodes[n].get('tags', {}).get('ref'),
+                      'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]}
+                     for n in spec['entrances'] if n in nodes]
+        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref')},
+                     'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]} for n in spec.get('nodes', []) if n in nodes]
+        t = outline.get('tags', {})
+        out.append({'id': spec['id'], 'name': spec['name'], **({'altName': spec['altName']} if 'altName' in spec else {}),
+                    **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
+                    'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
+                    'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features,
+                    **({'overhead': spec['overhead']} if spec.get('overhead') else {})})
+    return out, excluded
+
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.
 V5_LANDMARKS = [r'^CN Tower$', r'^Rogers Centre$', r"^Ripley's Aquarium of Canada$", r'^Metro Toronto Convention Centre',
                 r'^Roundhouse Park$', r'^Bremner Boulevard$', r'^SkyWalk$']
@@ -162,7 +263,8 @@ def massing_index(body, project):
             ring = [project(lat, lon) for lon, lat in part]
             if len(ring) >= 4:
                 shapes.append({'ring': ring[:-1] if ring[0] == ring[-1] else ring, 'height': round(float(height), 1),
-                               'max': round(float(shape.get('MAX_HEIGHT') or height), 1)})
+                               'max': round(float(shape.get('MAX_HEIGHT') or height), 1),
+                               'measured': float(shape.get('AVG_HEIGHT') or 0) > 0 and float(shape.get('MAX_HEIGHT') or 0) > 0})
     return Grid(shapes, lambda s: ring_bounds(s['ring']))
 
 

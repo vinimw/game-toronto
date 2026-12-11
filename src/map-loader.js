@@ -57,13 +57,16 @@ export async function loadTorontoCity(onProgress=()=>{}){
   const world=prepareTorontoCity(data);
   // Spec 0019: the map's streets are their own file; the skyline (distant towers) too. Both are
   // scenery for the map and the horizon: the scene works without them.
-  const [overview,skyline]=await Promise.all([
+  // Spec 0043: the CN Tower district's landmarks (OSM geometry for their models and collision).
+  const [overview,skyline,landmarks]=await Promise.all([
     data.overview?.file?readGeography(data.overview.file,report).catch(error=>{console.warn('Toronto: ruas do mapa indisponíveis.',error);return null;}):null,
-    data.corridor?readGeography('data/toronto-skyline.json',report).catch(error=>{console.warn('Toronto: skyline indisponível.',error);return null;}):null]);
+    data.corridor?readGeography('data/toronto-skyline.json',report).catch(error=>{console.warn('Toronto: skyline indisponível.',error);return null;}):null,
+    data.corridor?readGeography('data/toronto-landmarks.json',report).catch(error=>{console.warn('Toronto: marcos indisponíveis.',error);return null;}):null]);
+  if(landmarks?.origin?.lat===world.origin.lat&&landmarks.origin.lon===world.origin.lon)world.city.landmarks=landmarks;
   if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads}:{roads:[]};
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
   // Spec 0019: the crop covers the whole V4 corridor (`terrainBox`), not only the 0018 context.
-  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context);}
+  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[]});}
   catch(error){console.warn('Toronto: relevo inválido, chão plano.',error);world.city.ground=null;}
   if(validParkEdge(edge)&&edge.origin.lat===world.origin.lat&&edge.origin.lon===world.origin.lon)world.city.parkEdge=edge;
   return world;

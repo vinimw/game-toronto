@@ -1,17 +1,19 @@
 import * as THREE from 'three';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf} from './toronto-street-art.js';
-import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
+import {buildTorontoBuildings,planBuilding,insideShare} from './toronto-buildings.js';
 import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
-import {Batch} from './toronto-batch.js';
+import {Batch,place} from './toronto-batch.js';
 import {drapeOnGround,groundTile,groundY,activeGround} from './toronto-ground.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {normalizeRing} from './building-shape.js';
 import {nearSegment} from './geo.js';
 import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
+import {buildCnDistrictDetails} from './cn-district-details.js';
+import {underBridge} from './landmark-crossings.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
 // sector file holds that sector's OSM buildings (with City 3D Massing heights), streets, walks,
@@ -24,13 +26,19 @@ const asPath=(item,edge=false)=>({kind:'path',osmId:item.osmId,edge,tags:{...ite
 // The sector as a small world for the street and building builders.
 export function corridorWorld(world,data){
   const roads=data.roads.map(r=>asPath(r)),walks=data.walks.map(r=>asPath(r)),edge=(data.edge??[]).map(r=>asPath(r,true));
-  const buildings=data.buildings.map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
+  // Spec 0043: in the CN Tower district a generic volume mostly inside a landmark's outline, part or
+  // extra is the landmark's own (the SkyWalk's glass segments): the landmark model draws it.
+  const rings=data.district==='cn-tower'?(world.city?.landmarks?.landmarks??[]).flatMap(l=>[l.points,...(l.parts??[]).map(p=>p.points),...(l.extras??[]).filter(e=>e.tags?.building||e.tags?.['building:part']).map(e=>e.points)]):[];
+  const own=b=>rings.some(r=>insideShare(b.points,r)>=.4);
+  const buildings=data.buildings.filter(b=>!own(b)).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
   const features=[...roads,...walks,...edge,...buildings];
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
   const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds}).features;
   features.push(...extra);
-  return {features,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],
-    city:{points:data.points??[],buildingParts:data.parts??[]},terrain:activeGround()??{at:()=>0}};
+  // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
+  const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
+  return {features,containers,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],
+    city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
 const pointIn=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
@@ -57,7 +65,7 @@ function lampPoints(sector,existing){
   return out;
 }
 
-export function buildCorridorSector(world,data,quality='high',{material=null,stations=[],unionBuilding=null}={}){
+export function buildCorridorSector(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set()}={}){
   const root=new THREE.Group();root.name='toronto:corridor:'+data.sector;
   const disposers=[],timing={};let mark=performance.now();
   const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
@@ -73,14 +81,24 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   sector.city.points=[...sector.city.points,...lampPoints(sector,sector.city.points)];
   const plan=streetPlan(sector,data.bounds);
   const streets=buildStreets(sector,plan,quality,{furniture:false,kerbTop:.13});root.add(streets.root);disposers.push(()=>streets.dispose());
-  const surfaces=buildStreetSurfaces(sector,quality,plan.paint);root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
+  const exact=data.district==='cn-tower'; // spec 0043: exact drape in the CN Tower district
+  const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
   const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
   const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());
   obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));
   lap('streets');
   // Greens (parks, lawns) and rail land, flat and draped on the ground.
   const flat=new Batch(),meadow=new THREE.Color(0x6f8f4e),gravel=new THREE.Color(0x8a8378);
-  for(const [items,color,y] of [[data.greens??[],meadow,.015],[data.railLand??[],gravel,.012]])for(const item of items){
+  // Spec 0043: paved ground of the CN Tower district (pedestrian areas, squares, surface parking),
+  // over the greens: a plaza mapped inside a park (Roundhouse Park) is paved there, and the small
+  // planting beds are drawn raised by cn-district-details.js. Under the walks (0.056).
+  const paving={stone:new THREE.Color(0xa9a397),concrete:new THREE.Color(0xb8b4ab),asphalt:new THREE.Color(0x5e5f5d),wood:new THREE.Color(0x8b6b4b)};
+  const plazas=(data.plazas??[]).map(p=>[[p],paving[p.surface]??paving.stone,.04]);
+  // In the district the layers are 1–2 cm apart (greens .015, rail land .028, plazas .04, walks
+  // .056): at 2–3 mm the draped triangles of overlapping layers crossed on slopes (green shards in
+  // the Roundhouse's track beds). Elsewhere the approved 0019 order stays.
+  const railY=data.district==='cn-tower'?.028:.012;
+  for(const [items,color,y] of [...plazas,[data.greens??[],meadow,.015],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
     for(const [i,j,k] of tri)flat.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);
@@ -95,21 +113,69 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
       batch.quad(p(a,-1),p(b,-1),p(b,1),p(a,1),color,[0,1,0]);
     }
   };
+  // Spec 0043 (revisão 7): underpasses. The HRDEM is bare earth, so where a street dips under the
+  // rail corridor (Lower Simcoe, York, Bay…) the tracks were draped down the ramp and across the
+  // asphalt. A piece of track over a car road whose ground lies 2 m or more below the track bed
+  // 24 m along it on either side is on a bridge: the track is not drawn on the street, and a deck
+  // spans it at the bed's height.
+  const carRoads=(data.roads??[]).map(r=>asPath(r)).filter(isCarRoad);
+  const pieces=(points)=>{const out=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;
+    const n=Math.ceil(l/2);for(let j=0;j<n;j++)out.push([[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n],[a[0]+(b[0]-a[0])*(j+1)/n,a[1]+(b[1]-a[1])*(j+1)/n]]);}return out;};
+  // The car road (and its segment) a track piece crosses, with the track bed height, or null.
+  const overRoad=([a,b])=>{
+    const c=[(a[0]+b[0])/2,(a[1]+b[1])/2];let hit=null;
+    for(const f of carRoads)for(let i=1;i<f.points.length;i++){const d=nearSegment(c,f.points[i-1],f.points[i]);if(d<roadHalf(f)+1&&(!hit||d<hit.d))hit={d,f,i};}
+    if(!hit)return null;
+    const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
+    const bed=Math.min(groundY(c[0]+u[0]*24,c[1]+u[1]*24),groundY(c[0]-u[0]*24,c[1]-u[1]*24));
+    return bed-groundY(...c)>=2?{...hit,bed,c}:null;
+  };
+  const onDeck=[];
   for(const rail of data.rails??[]){
     if(rail.bridge&&rail.bridge!=='no')continue;
     if(rail.railway==='tram'){for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.035,steel);continue;}
-    strip(rails,rail.points,0,1.6,.02,ballast);
-    for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.16,steel);
+    for(const seg of pieces(rail.points)){
+      const over=overRoad(seg);
+      if(over){onDeck.push({seg,bed:over.bed,c:over.c});continue;}
+      strip(rails,seg,0,1.6,.02,ballast);for(const o of [-.72,.72])strip(rails,seg,o,.04,.16,steel);
+    }
+  }
+  // Revisão 9: the underpass as one structure, in the frame of its widest road (u along it, n
+  // across): one deck over all its ways (roads and sidewalks) from the first track to the last,
+  // the tracks on it at one height (its walls are trenches: trenches.js, revisão 10).
+  // Revisão 11: a track piece whose probe fell into the carved street (a bed metres below the
+  // others) pulled the whole deck down onto the road: the deck's top is the lowest bed within 1 m
+  // of the median (every piece over the street still lies on it).
+  const deckTop=beds=>{const sorted=[...beds].sort((x,y)=>x-y),median=sorted[sorted.length>>1];return Math.min(...sorted.filter(b=>b>=median-1))+.03;};
+  const group=world.city?.underpasses??[];
+  if(onDeck.length&&group.length){
+    const main=group.reduce((a,b)=>b.half>a.half?b:a),p=main.points[0],q=main.points.at(-1);
+    const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/L,(q[1]-p[1])/L],n=[-u[1],u[0]];
+    const S=([x,z])=>(x-p[0])*u[0]+(z-p[1])*u[1],O=([x,z])=>(x-p[0])*n[0]+(z-p[1])*n[1];
+    const at=(s,o)=>[p[0]+u[0]*s+n[0]*o,p[1]+u[1]*s+n[1]*o],yaw=-Math.atan2(u[1],u[0]);
+    const offs=group.flatMap(w=>w.points.map(pt=>[O(pt),w.half])),along=group.flatMap(w=>w.points.map(S));
+    const oMin=Math.min(...offs.map(([o,h])=>o-h))-.5,oMax=Math.max(...offs.map(([o,h])=>o+h))+.5;
+    const ss=onDeck.map(d=>S(d.c)),s0=Math.min(...ss)-3,s1=Math.max(...ss)+3,top=deckTop(onDeck.map(d=>d.bed));
+    const structure=new Batch(),box=new THREE.BoxGeometry(1,1,1),concrete=new THREE.Color(0x9a968e),slab=new THREE.Color(0x85827c);
+    const [dx,dz]=at((s0+s1)/2,(oMin+oMax)/2);
+    structure.add(box,place(dx,top-.7,dz,yaw,[s1-s0,1.4,oMax-oMin+1.2]),slab);
+    for(const {seg} of onDeck){strip(structure,seg,0,1.6,top+.02,ballast);for(const o of [-.72,.72])strip(structure,seg,o,.04,top+.16,steel);}
+    const g=structure.geometry(),m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});
+    const mesh=new THREE.Mesh(g,m);mesh.name='toronto:rail-underpass';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+    disposers.push(()=>{g.dispose();m.dispose();});box.dispose();
   }
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;
-    const geometry=drapeOnGround(batch.geometry()),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
     const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
   }
   // The railway is solid along its tracks (pieces of up to 4 m, 3.4 m wide), except where a street
   // or a walk crosses it (a level crossing, or Bloor over the rail): the OSM railway *land* is not
   // solid, it also covers the bridges and the street above.
-  const crossings=sector.features.filter(f=>f.kind==='path');
+  // Spec 0043: walks on a landmark deck drawn overhead (`overhead`) do not open it.
+  const crossings=sector.features.filter(f=>f.kind==='path'&&!overhead.has(f.osmId));
+  // Spec 0043 (revisão 9): nor under the Rod Robbie Bridge deck, where she walks over the tracks.
+  const underDeck=underBridge(world.city?.landmarks?.landmarks,2.2);
   const crossed=q=>crossings.some(f=>f.points.some((r,i)=>i&&nearSegment(q,f.points[i-1],r)<(isCarRoad(f)?roadHalf(f)+2.5:3)));
   for(const [k,rail] of (data.rails??[]).entries()){
     if(rail.railway==='tram'||rail.bridge&&rail.bridge!=='no'||rail.tunnel&&rail.tunnel!=='no')continue;
@@ -117,11 +183,14 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
       const a=rail.points[i-1],b=rail.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.1)continue;
       const n=Math.ceil(l/4),u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
       for(let j=0;j<n;j++){
-        const c=[a[0]+u[0]*(j+.5)*l/n,a[1]+u[1]*(j+.5)*l/n];if(crossed(c))continue;
+        const c=[a[0]+u[0]*(j+.5)*l/n,a[1]+u[1]*(j+.5)*l/n];if(crossed(c)||underDeck(...c))continue;
         obstacles.push({id:`corridor:${id}:rail:${k}:${i}:${j}`,sector:id,kind:'railway',x:c[0],z:c[1],halfX:l/n/2+.05,halfZ:1.7,yaw:Math.atan2(-u[1],u[0]),height:1});
       }
     }
   }
+  // Spec 0043: steps, walls, planting beds and food stands of the CN Tower district.
+  const details=buildCnDistrictDetails(data,{sectorId:id,buildings:data.buildings,landmarks:world.city?.landmarks?.landmarks??[],trenches:world.city?.ground?.trenches??[]});
+  root.add(details.root);disposers.push(()=>details.dispose());obstacles.push(...details.obstacles); // low pieces: the camera passes over them
   lap('ground');
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
   const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));
@@ -134,15 +203,16 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Buildings: towers, main-street blocks, civic stone and glass offices; houses in one batch.
   const buildings=sector.features.filter(f=>f.kind==='building'&&!stationBuildings.has(f.osmId)&&f.osmId!==unionBuilding);
   const houses=[],others=[];
-  for(const f of buildings){const p=planBuilding(f,sector);if(!p)continue;(p.type==='house'?houses:others).push(f);}
+  const elevated=new Set();
+  for(const f of buildings){const p=planBuilding(f,sector);if(!p)continue;if(p.minY>=2.5)elevated.add(f.osmId);(p.type==='house'&&!p.minY?houses:others).push(f);}
   const built=buildTorontoBuildings(sector,others,quality);root.add(built.root);disposers.push(()=>built.dispose());
   const homes=houses.length?houseBatch(houses.map(f=>({osmId:f.osmId,building:f.tags?.building??'house',levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),quality):null;
   if(homes){root.add(homes.root);disposers.push(()=>homes.dispose());}
   for(const f of [...buildings,...(unionFeature?[unionFeature]:[]),...data.buildings.filter(b=>stationBuildings.has(b.osmId))]){
-    const ring=normalizeRing(f.points);if(!ring||ring.length<3)continue;
+    const ring=normalizeRing(f.points);if(!ring||ring.length<3||elevated.has(f.osmId))continue; // she walks under a skywalk
     obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
   }
-  for(const plan of built.plans)cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});
+  for(const plan of built.plans)cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:plan.minY?(plan.base??0)+plan.minY:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});
   for(const f of houses){const ring=normalizeRing(f.points);if(!ring)continue;const g=ground?ground.grade(ring):{high:0,low:0};cameraObstacles.push({kind:'building',id:f.osmId,points:ring,minHeight:g.low-.3,height:g.high+(Number.parseFloat(f.tags?.['building:levels'])||2)*3+3});}
   lap('buildings');
   // Trees: OSM trees and City street trees, thinned to 5 m and kept off walks, roads and things.

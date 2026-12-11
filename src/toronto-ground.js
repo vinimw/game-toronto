@@ -10,17 +10,61 @@
 import * as THREE from 'three';
 import {createTerrain} from './high-park-terrain.js';
 import {buildingGrade} from './building-grounding.js';
+import {chunkRuns,cutRuns,editGround,trenchCapAt,underpassRuns} from './trenches.js';
+
+const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
 export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
-export function torontoGround(data,context){
+export function torontoGround(data,context,{underpasses=[],cutWalls=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
+  if(underpasses.length||cutWalls.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
   const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:800000});
+  // Spec 0043 (revisão 10): retaining walls squared into vertical cuts, then the underpasses
+  // carved (their walls are trenches too); the retaining walls next to an underpass are its own.
+  const near=(x,z)=>underpasses.some(w=>w.points.some((q,i)=>i&&segmentDistance([x,z],w.points[i-1],q)<(w.half??4)+14));
+  const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
+  editGround(terrain,data,cuts);
+  const under=underpassRuns(underpasses);under.prepare(terrain.at);
+  if(underpasses.length)carveUnderpasses(terrain,data,underpasses);
+  const trenches=chunkRuns([...cuts,...under.finish(terrain.at)]);
+  // Revisão 11: the caps behind the trench walls are ground. at() includes them, so walks,
+  // furniture, buildings and she follow them (the tiles keep the 8 m grid, under the caps).
+  const at=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
+  const surface={...terrain,at};
   return {
-    ...terrain,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,at,trenches,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
-    grade(points){const {high,low}=buildingGrade(terrain,points);return {high,low};},
+    grade(points){const {high,low}=buildingGrade(surface,points);return {high,low};},
   };
+}
+
+// Spec 0043 (revisão 8): street underpasses. The HRDEM keeps the rail corridor's surface over an
+// underpass (Lower Simcoe St under the Union Station rail corridor), so the street climbed over the
+// tracks. Along each underpass way the ground is lowered to a straight grade between the ground at
+// its two portals, over the road's half width plus `margin` (the 8 m grid needs a band wide enough
+// to hold two vertices across); the tracks then cross on a deck (toronto-corridor.js).
+export function carveUnderpasses(terrain,data,underpasses,margin=7){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;
+  const dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
+  for(const u of underpasses){
+    const pts=u.points;if(!pts||pts.length<2)continue;
+    const lengths=[0];for(let i=1;i<pts.length;i++)lengths.push(lengths[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    const total=lengths.at(-1)||1,y0=terrain.at(...pts[0]),y1=terrain.at(...pts.at(-1)),band=(u.half??4)+margin;
+    const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
+    const c0=Math.max(0,Math.floor((Math.min(...xs)-band-xAt(0))/dx)),c1=Math.min(width-1,Math.ceil((Math.max(...xs)+band-xAt(0))/dx));
+    const r0=Math.max(0,Math.floor((Math.min(...zs)-band-zAt(0))/dz)),r1=Math.min(height-1,Math.ceil((Math.max(...zs)+band-zAt(0))/dz));
+    for(let row=r0;row<=r1;row++)for(let col=c0;col<=c1;col++){
+      const x=xAt(col),z=zAt(row);let best=null;
+      for(let i=1;i<pts.length;i++){
+        const [ax,az]=pts[i-1],[bx,bz]=pts[i],vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));
+        const d=Math.hypot(ax+vx*t-x,az+vz*t-z);if(!best||d<best.d)best={d,s:lengths[i-1]+t*Math.sqrt(L2)};
+      }
+      if(!best||best.d>band)continue;
+      const y=y0+(y1-y0)*best.s/total,k=row*width+col;
+      if(data.heightsCm[k]/100-zero>y)data.heightsCm[k]=Math.round((y+zero)*100);
+    }
+  }
 }
 
 // The ground mesh: same vertices and the same diagonal as createTerrain().at.
@@ -187,10 +231,63 @@ export function setActiveGround(ground){active=ground??null;}
 export function activeGround(){return active;}
 export const groundY=(x,z)=>active?active.at(x,z):0;
 export const groundGrade=points=>active?active.grade(points):{high:0,low:0};
-// A flat surface built by a batch: draped on the active ground (the input is disposed).
-export function drapeOnGround(geometry,maxEdge=3){
+// Spec 0043: an exact drape. Every triangle is cut along the ground's own cell edges and cell
+// diagonals (u = k, v = k, u + v = k in cell units, the diagonal `at()` uses), so each piece lies
+// inside one ground triangle and follows it exactly. The 3 m drape crosses those creases and, on a
+// steep 8 m cell (the 8 m drop beside Bremner Blvd), the ground mesh poked through the asphalt.
+export function drapeExact(geometry,ground){
+  if(!ground)return geometry;
+  const source=geometry.index?geometry.toNonIndexed():geometry;
+  const names=Object.keys(source.attributes),attributes=names.map(n=>source.attributes[n]),P=names.indexOf('position');
+  const west=ground.xAt(0),north=ground.zAt(0),dx=ground.xAt(1)-west,dz=ground.zAt(1)-north;
+  const vertex=i=>attributes.map(a=>{const v=[];for(let k=0;k<a.itemSize;k++)v.push(a.array[i*a.itemSize+k]);return v;});
+  const U=v=>(v[P][0]-west)/dx,V=v=>(v[P][2]-north)/dz;
+  const families=[U,V,v=>U(v)+V(v)];
+  const lerp=(p,q,t)=>p.map((values,k)=>values.map((x,j)=>x+(q[k][j]-x)*t));
+  const cut=(poly,f,k)=>{
+    const below=[],above=[];
+    for(let i=0;i<poly.length;i++){
+      const p=poly[i],q=poly[(i+1)%poly.length],fp=f(p)-k,fq=f(q)-k;
+      if(fp<=0)below.push(p);if(fp>=0)above.push(p);
+      if(fp*fq<0){const m=lerp(p,q,fp/(fp-fq));below.push(m);above.push(m);}
+    }
+    return [below,above];
+  };
+  const out=names.map(()=>[]);
+  for(let i=0;i<source.attributes.position.count;i+=3){
+    let pieces=[[vertex(i),vertex(i+1),vertex(i+2)]];
+    for(const f of families){
+      const next=[];
+      for(const piece of pieces){
+        const values=piece.map(f),lo=Math.floor(Math.min(...values)),hi=Math.ceil(Math.max(...values));
+        let parts=[piece];
+        for(let k=lo+1;k<hi;k++){
+          const keep=[];
+          for(const part of parts){const [b,a]=cut(part,f,k);if(b.length>=3)keep.push(b);if(a.length>=3)keep.push(a);}
+          parts=keep;
+        }
+        next.push(...parts);
+      }
+      pieces=next;
+    }
+    for(const poly of pieces)for(let j=1;j<poly.length-1;j++)for(const v of [poly[0],poly[j],poly[j+1]])
+      v.forEach((values,k)=>{
+        if(k===P)out[k].push(values[0],values[1]+ground.at(values[0],values[2]),values[2]);
+        else out[k].push(...values);
+      });
+  }
+  const result=new THREE.BufferGeometry();
+  names.forEach((name,k)=>result.setAttribute(name,new THREE.Float32BufferAttribute(out[k],attributes[k].itemSize)));
+  result.computeBoundingBox();result.computeBoundingSphere();
+  if(source!==geometry)source.dispose();
+  return result;
+}
+
+// A flat surface built by a batch: draped on the active ground (the input is disposed). `exact`
+// (the CN Tower district, spec 0043) follows the ground's triangles exactly.
+export function drapeOnGround(geometry,maxEdge=3,{exact=false}={}){
   if(!active)return geometry;
-  const draped=drapeGeometry(geometry,active,maxEdge);
+  const draped=exact?drapeExact(geometry,active):drapeGeometry(geometry,active,maxEdge);
   if(draped!==geometry)geometry.dispose();
   return draped;
 }

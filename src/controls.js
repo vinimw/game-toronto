@@ -31,10 +31,14 @@ export function bindGameControls({canvas, joystick, stick, runButton, inputs, ca
     const dx = e.clientX - previousX, dy = e.clientY - previousY;
     if (Number.isFinite(dx) && Number.isFinite(dy)) {
       const delta=-dx*settings.yawSensitivity;
-      const pitch=Math.min(settings.maxPitch,Math.max(settings.minPitch,camera.pitch+dy*settings.pitchSensitivity));
-      if(delta||pitch!==camera.pitch)onCameraInput(delta);
+      // Spec 0043: dragging up past the lowest orbit tilts the view up (`lookUp`, to see tall
+      // landmarks); dragging down takes that back before the orbit rises again.
+      let raw=camera.pitch-(camera.lookUp??0)+dy*settings.pitchSensitivity;
+      const lookUp=Math.min(settings.maxLookUp??0,Math.max(0,settings.minPitch-raw));
+      const pitch=Math.min(settings.maxPitch,Math.max(settings.minPitch,raw));
+      if(delta||pitch!==camera.pitch||lookUp!==(camera.lookUp??0))onCameraInput(delta);
       camera.yaw=(camera.yaw+delta)%(Math.PI*2);
-      camera.pitch=pitch;
+      camera.pitch=pitch;if('lookUp' in camera)camera.lookUp=lookUp;
     }
     previousX = e.clientX; previousY = e.clientY;
   });

@@ -1,5 +1,6 @@
 import {createWalkTest} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
+import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,metroPortalAt,metroMarkup,portalAura} from './metro.js';
 import {FLAGS,createSettings} from './settings.js';
 const settings=createSettings();
@@ -87,7 +88,7 @@ const gameState=createGameState(storage);
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
 const inputs={keys:new Set(),joystickX:0,joystickY:0,runMode:false};
 const runModeButtons=[$('btn-run-mode'),$('mobile-run')];
-const current={yaw:Math.PI*.55,pitch:cameraSettings.pitch,distance:cameraSettings.distance};
+const current={yaw:Math.PI*.55,pitch:cameraSettings.pitch,distance:cameraSettings.distance,lookUp:0};
 const view={...current};
 const requestedReviewMode=reviewCapture?flags.get('camera-follow'):null;
 const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)?requestedReviewMode:cameraSettings.cameraFollowMode;
@@ -166,7 +167,23 @@ async function startGame(){
   try{
     await ensureAvatar();
     await manager.load('toronto','start',{keepProgress:true});
-    showToast(world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
+    const cnStart=world.city?.landmarks?.landmarks?.some(l=>l.id==='cn-tower')&&!(import.meta.env.DEV&&(flags.has('city')||flags.has('at')));
+    if(cnStart){
+      objectiveFirst=['cn-tower','union-station'];
+      $('transition-stage').textContent='Preparando o distrito da CN Tower';
+      await stats.streaming?.primeSurroundings?.(CN_TOWER_START.position,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparando o distrito da CN Tower · ${done} de ${total} trechos`;}});
+      let [x,z]=CN_TOWER_START.position;
+      if(!stats.canWalk(x,z)){
+        search:for(let r=.5;r<=6;r+=.5)for(let a=0;a<16;a++){const px=x+Math.cos(a/16*Math.PI*2)*r,pz=z+Math.sin(a/16*Math.PI*2)*r;if(stats.canWalk(px,pz)){x=px;z=pz;break search;}}
+      }
+      avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+      avatar.root.rotation.y=current.yaw=CN_TOWER_START.yaw;avatar.resetMotion();
+      Object.assign(view,current);recentering.reset();coupledRig.reset(CN_TOWER_START.yaw);cameraClearance=null;
+      stats.streaming?.update?.([x,z],null);renderObjective();
+      boundaryToastAt=performance.now(); // the edge notice waits while the district's sectors settle
+      introShot={eye:[6462,200,1813],look:[6275,240,1086],hold:performance.now()/1000+2.6,glide:2.6};
+    }
+    showToast(cnStart?'Bremner Blvd, em frente à CN Tower · a entrada fica logo à frente; a Union Station está a nordeste, pela Lower Simcoe St.':world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
     afterFirstScene();
     // Dev-only deep link: ?city=x,z,yaw puts the character at that point of the Toronto scene (spec 0017).
     if(import.meta.env.DEV&&flags.has('city')&&!flags.has('at')){
@@ -295,11 +312,13 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
     // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
-    camera.far=world.city?.corridor?4200:1600;camera.updateProjectionMatrix();
+    // Spec 0043: with a 4.2 km far plane a 10 cm near plane left ~5 cm of depth precision at 300 m
+    // and facade details flickered; the camera stays 3.5 m from her, so 0.3 m is safe (3× finer).
+    camera.near=world.city?.corridor?.3:.1;camera.far=world.city?.corridor?4200:1600;camera.updateProjectionMatrix();
     firstRender=performance.now();
     renderer.shadowMap.enabled=quality!=='low';
     renderer.shadowMap.type=THREE.PCFShadowMap;
-    avatar.root.position.y=stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
+    avatar.root.position.y=stats.standAt?.(avatar.root.position.x,avatar.root.position.z)??stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
     avatar.resetMotion();
     current.yaw=active.yaw;Object.assign(view,current);recentering.reset();coupledRig.reset(active.yaw);cameraClearance=null;
     note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)'+(world.city?.context?' · árvores de rua: Toronto Open Data (Open Government Licence – Toronto) · modelos de árvore: "Handpainted Tree Pack", rudolfs (CC BY 4.0)':''):(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
@@ -318,7 +337,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
-    showStationObjective(world.city&&active.id==='toronto'?world.city:null);
+    showStationObjective(world.city&&active.id==='toronto'?world.city:null,active.scene);
     if(mapOpen)drawMiniMap();
   },
 });
@@ -340,9 +359,20 @@ function completeMission(){
 // from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
 const STATION_ID='high-park-station';
 let stationObjective=null,arrivalList=[],boundaryToastAt=-Infinity;
+let discoveryMarkers=[]; // spec 0043: landmark arrivals (the CN Tower)
+// Spec 0043: the game starts in the CN Tower district, on the lawn north of Bremner Blvd (beside the OSM pedestrian
+// area 1025739550), about 90 m south of the tower, facing it. Placed after the Toronto scene opens, like a metro exit
+// (the entry system only knows points inside the 0018 box).
+const CN_TOWER_START={position:[6262,1176],yaw:-.14};
+let objectiveFirst=[];
+let cnTowerAt=null; // the tower's centre (local x, z), for the camera's look-up
 const hasArrived=id=>gameState.hasArrived(id);
-function showStationObjective(city){
+function showStationObjective(city,scene=null){
   arrivalList=torontoArrivals(city);
+  {const t=city?.landmarks?.landmarks?.find(l=>l.id==='cn-tower'),r=t?.points.slice(0,-1);cnTowerAt=r?r.reduce((m,p)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]):null;}
+  for(const m of discoveryMarkers)m.marker.dispose();
+  discoveryMarkers=!scene?[]:arrivalList.filter(a=>a.landmark).map(a=>{const [x,z]=a.destination,marker=createDiscoveryMarker([x,z],stats.terrain?.at(x,z)??0);
+    marker.setVisited(hasArrived(a.id));scene.add(marker.root);return {id:a.id,marker};});
   metroStations=metroRegistry(city);
   stationObjective=arrivalList.length?city:null;
   $('objective').classList.toggle('hidden',!stationObjective);
@@ -350,11 +380,12 @@ function showStationObjective(city){
   if(stationObjective)renderObjective();
 }
 function renderObjective(){
-  const next=nextArrival(arrivalList,hasArrived),done=!next;
+  const next=nextArrival(arrivalList,hasArrived,objectiveFirst),done=!next;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
   const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
-  $('objective-text').textContent=done?(arrivalList.some(a=>a.id==='union-station')?'Você chegou à Union Station':'Você chegou às estações da Bloor'):next.objective??`Caminhe até a estação ${next.name}`;
+  const finale=arrivalList.some(a=>a.id==='cn-tower')?'Você chegou à CN Tower':arrivalList.some(a=>a.id==='union-station')?'Você chegou à Union Station':'Você chegou às estações da Bloor';
+  $('objective-text').textContent=done?finale:next.objective??`Caminhe até a estação ${next.name}`;
   if(done)$('objective-distance').textContent='· volte ao parque quando quiser';
   $('objective').title=last?`Última chegada: ${last.full}`:'';
 }
@@ -363,14 +394,18 @@ function updateStationObjective(position){
   if(!stationObjective)return;
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
     gameState.markArrival(arrival.id);renderObjective();showToast(arrival.reached,arrival.discovery?4200:6500);
+    discoveryMarkers.find(m=>m.id===arrival.id)?.marker.setVisited(true);
   }
-  const next=nextArrival(arrivalList,hasArrived);
+  for(const m of discoveryMarkers)m.marker.update(performance.now()/1000);
+  const next=nextArrival(arrivalList,hasArrived,objectiveFirst);
   if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
   // Floating name over the nearest entrance while it is near and in front of the camera.
   let nearest=null,best=60;
   for(const arrival of arrivalList){const [ex,ez]=arrival.entrance,d=Math.hypot(ex-position[0],ez-position[1]);if(d<best){best=d;nearest=arrival;}}
   const label=$('station-label');
-  if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;}
+  if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;
+    // Spec 0043: a landmark's label names its address, not a TTC line.
+    const small=label.querySelector('small');small.dataset.ttc??=small.textContent;small.textContent=nearest.landmark?nearest.address??'':small.dataset.ttc;}
   const [ex,ez]=nearest?.entrance??[0,0];
   stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
   const visible=Boolean(nearest)&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;
@@ -563,7 +598,7 @@ $('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor'
 function drawMiniMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
-  const next=nextArrival(arrivalList,hasArrived);
+  const next=nextArrival(arrivalList,hasArrived,objectiveFirst);
   drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
     known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom});
 }
@@ -575,6 +610,12 @@ function requestRecenter(){
   }else recentering.request(movementInput(inputs)[0],avatar.root.rotation.y);
 }
 let cameraClearance=null,reviewCameraOverride=null;
+// Spec 0043: the opening shot of the CN Tower start. The follow camera never tilts up (min pitch
+// .08), so near the tower it only sees the legs' feet: the game opens on the whole tower from
+// ~750 m south-south-east (eye 200 m up, 53° fov), holds, then glides down to her follow view.
+// Any movement skips the hold.
+let introShot=null;
+const introEye=new THREE.Vector3(),introLook=new THREE.Vector3(),followLook=new THREE.Vector3();
 // Review-only free camera for aerial evidence (docs/specs/0015); stripped from production.
 if(reviewCapture)window.setReviewQuality=profile=>{if(!qualityProfiles[profile])throw new Error('Perfil inválido.');quality=profile;applyQuality();return quality;};
 if(reviewCapture)window.setReviewCamera=(eye,look)=>{reviewCameraOverride=eye&&look?{eye,look}:null;};
@@ -587,7 +628,7 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
   avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   avatar.root.rotation.y=current.yaw=yaw;
   avatar.resetMotion();
-  current.pitch=cameraSettings.pitch;current.distance=cameraSettings.distance;
+  current.pitch=cameraSettings.pitch;current.distance=cameraSettings.distance;current.lookUp=0;
   Object.assign(view,current);
   recentering.reset();coupledRig.reset(yaw);
   cameraClearance=null;
@@ -682,7 +723,7 @@ if(reviewCapture)window.planBloorWalk=async(from,to)=>{
 // the 0018 box is checked for free room at plan time (the corridor's sectors stream in as she walks).
 if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity,clearance=.35}={})=>{
   const {walkGraph,clearRoute,stitchWalks}=await import('./toronto-walk-graph.js');
-  const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway},points:r.points}));
+  const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway,layer:r.layer},points:r.points}));
   const features=[...world.features.filter(f=>f.kind==='path'),...walks];
   // A walk node inside something solid that is built now (a subway entrance node at the top of
   // its stair, under the enclosure) is left out, with its edges.
@@ -773,6 +814,14 @@ function animate(now){
     if(!turn.manual&&(!turn.planar||turn.following))current.yaw=view.yaw;
   }else if(!coupled)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit});
   view.pitch+=(current.pitch-view.pitch)*blend;
+  // Spec 0043: look up at the CN Tower. The drag's tilt (current.lookUp) plus a gentle automatic
+  // lift (at most .22 rad) while the tower is within 900 m and ahead of the camera, so its shaft
+  // and pod enter the frame instead of only the legs' feet.
+  let autoLift=0;
+  if(cnTowerAt&&world.city){const dx=cnTowerAt[0]-avatar.root.position.x,dz=cnTowerAt[1]-avatar.root.position.z,d=Math.hypot(dx,dz);
+    const ahead=(-Math.sin(view.yaw)*dx-Math.cos(view.yaw)*dz)/(d||1);
+    if(d<900&&ahead>.7)autoLift=.22*Math.min(1,(ahead-.7)/.2)*Math.min(1,(900-d)/300);}
+  view.lookUp=(view.lookUp??0)+((Math.max(current.lookUp,autoLift))-(view.lookUp??0))*blend;
   view.distance+=(current.distance-view.distance)*blend;
   const command=turn?.move??{right,forward,yaw:recentering.movementYaw({right,forward,yaw:view.yaw})};
   const commandYaw=command.yaw;
@@ -781,7 +830,7 @@ function animate(now){
   const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk});
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
-    avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+    avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
   }
   if(turn?.planar){
     avatar.root.rotation.y=turn.locomotionHeading=coupledRig.faceKeyboardMotion(motion.heading,dt,turn.diagonal);
@@ -811,6 +860,16 @@ function animate(now){
   cameraClearance=resolveGameplayCamera(target.toArray(),view,stats,cameraClearance,dt,cameraSettings);
   camera.position.fromArray(cameraClearance.position);
   camera.lookAt(target);
+  if(view.lookUp>.001)camera.rotateX(view.lookUp);
+  if(introShot){
+    const now=performance.now()/1000;
+    if(introShot.hold>now&&(inputs.keys.size||controls.isPressing()||right||forward))introShot.hold=now;
+    const k=Math.min(1,Math.max(0,(now-introShot.hold)/introShot.glide)),e=k*k*(3-2*k);
+    introEye.fromArray(introShot.eye).lerp(camera.position,e);
+    introLook.fromArray(introShot.look).lerp(followLook.copy(target),e);
+    camera.position.copy(introEye);camera.lookAt(introLook);
+    if(k>=1)introShot=null;
+  }
   if(reviewCameraOverride){camera.position.fromArray(reviewCameraOverride.eye);camera.lookAt(...reviewCameraOverride.look);}
 
   let diagnostics;
