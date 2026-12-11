@@ -88,7 +88,7 @@ const gameState=createGameState(storage);
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
 const inputs={keys:new Set(),joystickX:0,joystickY:0,runMode:false};
 const runModeButtons=[$('btn-run-mode'),$('mobile-run')];
-const current={yaw:Math.PI*.55,pitch:cameraSettings.pitch,distance:cameraSettings.distance};
+const current={yaw:Math.PI*.55,pitch:cameraSettings.pitch,distance:cameraSettings.distance,lookUp:0};
 const view={...current};
 const requestedReviewMode=reviewCapture?flags.get('camera-follow'):null;
 const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)?requestedReviewMode:cameraSettings.cameraFollowMode;
@@ -363,9 +363,11 @@ let discoveryMarkers=[]; // spec 0043: landmark arrivals (the CN Tower)
 // (the entry system only knows points inside the 0018 box).
 const CN_TOWER_START={position:[6262,1176],yaw:-.14};
 let objectiveFirst=[];
+let cnTowerAt=null; // the tower's centre (local x, z), for the camera's look-up
 const hasArrived=id=>gameState.hasArrived(id);
 function showStationObjective(city,scene=null){
   arrivalList=torontoArrivals(city);
+  {const t=city?.landmarks?.landmarks?.find(l=>l.id==='cn-tower'),r=t?.points.slice(0,-1);cnTowerAt=r?r.reduce((m,p)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]):null;}
   for(const m of discoveryMarkers)m.marker.dispose();
   discoveryMarkers=!scene?[]:arrivalList.filter(a=>a.landmark).map(a=>{const [x,z]=a.destination,marker=createDiscoveryMarker([x,z],stats.terrain?.at(x,z)??0);
     marker.setVisited(hasArrived(a.id));scene.add(marker.root);return {id:a.id,marker};});
@@ -624,7 +626,7 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
   avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   avatar.root.rotation.y=current.yaw=yaw;
   avatar.resetMotion();
-  current.pitch=cameraSettings.pitch;current.distance=cameraSettings.distance;
+  current.pitch=cameraSettings.pitch;current.distance=cameraSettings.distance;current.lookUp=0;
   Object.assign(view,current);
   recentering.reset();coupledRig.reset(yaw);
   cameraClearance=null;
@@ -810,6 +812,14 @@ function animate(now){
     if(!turn.manual&&(!turn.planar||turn.following))current.yaw=view.yaw;
   }else if(!coupled)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit});
   view.pitch+=(current.pitch-view.pitch)*blend;
+  // Spec 0043: look up at the CN Tower. The drag's tilt (current.lookUp) plus a gentle automatic
+  // lift (at most .22 rad) while the tower is within 900 m and ahead of the camera, so its shaft
+  // and pod enter the frame instead of only the legs' feet.
+  let autoLift=0;
+  if(cnTowerAt&&world.city){const dx=cnTowerAt[0]-avatar.root.position.x,dz=cnTowerAt[1]-avatar.root.position.z,d=Math.hypot(dx,dz);
+    const ahead=(-Math.sin(view.yaw)*dx-Math.cos(view.yaw)*dz)/(d||1);
+    if(d<900&&ahead>.7)autoLift=.22*Math.min(1,(ahead-.7)/.2)*Math.min(1,(900-d)/300);}
+  view.lookUp=(view.lookUp??0)+((Math.max(current.lookUp,autoLift))-(view.lookUp??0))*blend;
   view.distance+=(current.distance-view.distance)*blend;
   const command=turn?.move??{right,forward,yaw:recentering.movementYaw({right,forward,yaw:view.yaw})};
   const commandYaw=command.yaw;
@@ -848,6 +858,7 @@ function animate(now){
   cameraClearance=resolveGameplayCamera(target.toArray(),view,stats,cameraClearance,dt,cameraSettings);
   camera.position.fromArray(cameraClearance.position);
   camera.lookAt(target);
+  if(view.lookUp>.001)camera.rotateX(view.lookUp);
   if(introShot){
     const now=performance.now()/1000;
     if(introShot.hold>now&&(inputs.keys.size||controls.isPressing()||right||forward))introShot.hold=now;
