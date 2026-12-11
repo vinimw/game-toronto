@@ -1,5 +1,6 @@
 import {createWalkTest} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
+import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,metroPortalAt,metroMarkup,portalAura} from './metro.js';
 import {FLAGS,createSettings} from './settings.js';
 const settings=createSettings();
@@ -318,7 +319,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
-    showStationObjective(world.city&&active.id==='toronto'?world.city:null);
+    showStationObjective(world.city&&active.id==='toronto'?world.city:null,active.scene);
     if(mapOpen)drawMiniMap();
   },
 });
@@ -340,9 +341,13 @@ function completeMission(){
 // from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
 const STATION_ID='high-park-station';
 let stationObjective=null,arrivalList=[],boundaryToastAt=-Infinity;
+let discoveryMarkers=[]; // spec 0043: landmark arrivals (the CN Tower)
 const hasArrived=id=>gameState.hasArrived(id);
-function showStationObjective(city){
+function showStationObjective(city,scene=null){
   arrivalList=torontoArrivals(city);
+  for(const m of discoveryMarkers)m.marker.dispose();
+  discoveryMarkers=!scene?[]:arrivalList.filter(a=>a.landmark).map(a=>{const [x,z]=a.destination,marker=createDiscoveryMarker([x,z],stats.terrain?.at(x,z)??0);
+    marker.setVisited(hasArrived(a.id));scene.add(marker.root);return {id:a.id,marker};});
   metroStations=metroRegistry(city);
   stationObjective=arrivalList.length?city:null;
   $('objective').classList.toggle('hidden',!stationObjective);
@@ -354,7 +359,8 @@ function renderObjective(){
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
   const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
-  $('objective-text').textContent=done?(arrivalList.some(a=>a.id==='union-station')?'Você chegou à Union Station':'Você chegou às estações da Bloor'):next.objective??`Caminhe até a estação ${next.name}`;
+  const finale=arrivalList.some(a=>a.id==='cn-tower')?'Você chegou à CN Tower':arrivalList.some(a=>a.id==='union-station')?'Você chegou à Union Station':'Você chegou às estações da Bloor';
+  $('objective-text').textContent=done?finale:next.objective??`Caminhe até a estação ${next.name}`;
   if(done)$('objective-distance').textContent='· volte ao parque quando quiser';
   $('objective').title=last?`Última chegada: ${last.full}`:'';
 }
@@ -363,14 +369,18 @@ function updateStationObjective(position){
   if(!stationObjective)return;
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
     gameState.markArrival(arrival.id);renderObjective();showToast(arrival.reached,arrival.discovery?4200:6500);
+    discoveryMarkers.find(m=>m.id===arrival.id)?.marker.setVisited(true);
   }
+  for(const m of discoveryMarkers)m.marker.update(performance.now()/1000);
   const next=nextArrival(arrivalList,hasArrived);
   if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
   // Floating name over the nearest entrance while it is near and in front of the camera.
   let nearest=null,best=60;
   for(const arrival of arrivalList){const [ex,ez]=arrival.entrance,d=Math.hypot(ex-position[0],ez-position[1]);if(d<best){best=d;nearest=arrival;}}
   const label=$('station-label');
-  if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;}
+  if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;
+    // Spec 0043: a landmark's label names its address, not a TTC line.
+    const small=label.querySelector('small');small.dataset.ttc??=small.textContent;small.textContent=nearest.landmark?nearest.address??'':small.dataset.ttc;}
   const [ex,ez]=nearest?.entrance??[0,0];
   stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
   const visible=Boolean(nearest)&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;

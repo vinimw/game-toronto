@@ -74,9 +74,9 @@ export function buildRogersCentre(l,detail='near'){
   const toUV=([x,z])=>[(x-c[0])*u[0]+(z-c[1])*u[1],(x-c[0])*v[0]+(z-c[1])*v[1]];
   const sMax=Math.max(...edge.map(p=>Math.abs(toUV(p)[0])));
   if(near){
-    // Pilasters every ~6 m around the bowl.
+    // Pilasters every ~7 m around the bowl (ESTIMATED rhythm).
     const box=new THREE.BoxGeometry(1.1,WALL-2.4,.8);box.translate(0,(WALL-2.4)/2,0);
-    for(let i=0;i<n;i+=1){const p=edge[i],q=edge[(i+1)%n];const a=Math.atan2(q[1]-p[1],q[0]-p[0]);
+    for(let i=0;i<n;i+=2){const p=edge[i],q=edge[(i+1)%n];const a=Math.atan2(q[1]-p[1],q[0]-p[0]);
       const nrm=[Math.sin(a),-Math.cos(a)];B.add(M.pilaster,box,new THREE.Matrix4().makeTranslation(p[0]+nrm[0]*.35,0,p[1]+nrm[1]*.35).multiply(new THREE.Matrix4().makeRotationY(-a)));}
     // Gate portals at the OSM gates: dark recess on the nearest stretch of the bowl or podium.
     const portal=new THREE.BoxGeometry(8,6,1.2);portal.translate(0,3,0);

@@ -13,6 +13,9 @@ const approved=new Set([
   ...['maple-43','maple-79','oak-31','oak-67','sakura-19','sakura-61']
     .flatMap(name=>['high','balanced'].map(lod=>'assets/north-entrance/'+name+'-'+lod+'.glb')),
   'assets/characters/character_deformacao.glb',
+  // Spec 0043: the CN Tower district's landmarks (tools/landmarks/build-landmarks.mjs).
+  ...['cn-tower','rogers-centre'].map(id=>'assets/landmarks/'+id+'-far.glb'),
+  ...['cn-tower','rogers-centre','ripleys-aquarium','roundhouse','skywalk','rod-robbie-bridge'].map(id=>'assets/landmarks/'+id+'-near.glb'),
 ]);
 // Spec 0018: the Toronto surroundings, one file per sector, approved through the scene's own manifest.
 const toronto=JSON.parse(await readFile('public/data/toronto-city.osm.json','utf8'));

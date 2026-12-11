@@ -129,6 +129,10 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const skyline=world.city?.skyline?buildSkyline(world.city.skyline):null;if(skyline)scene.add(skyline.root);
   const evening=Boolean(import.meta.env?.DEV&&new URLSearchParams(globalThis.location?.search).has('evening'));
   const landmarks=world.city?.landmarks?buildLandmarks(world.city.landmarks,{groundY,evening}):null;if(landmarks)scene.add(landmarks.root);
+  // Spec 0043: `?evening` (dev only) is a still preview of the landmarks' lighting at dusk: the same
+  // lights dimmed and a dusk sky. Not a day/night cycle; the game itself stays in daylight.
+  if(evening){const dusk=new THREE.Color(0x2a3350);scene.background=dusk;if(scene.fog)scene.fog.color=dusk;
+    scene.traverse(o=>{if(o.isHemisphereLight)o.intensity*=.28;if(o.isDirectionalLight)o.intensity*=.12;});}
   // Spec 0019: the metro portals' auras at the stations' main entrances.
   const portals=buildMetroPortals(metroRegistry(world.city),groundY);scene.add(portals.root);
   let skylineSync=0;

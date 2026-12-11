@@ -4,7 +4,7 @@
 import {writeFile,mkdir} from 'node:fs/promises';
 import * as THREE from 'three';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 
 globalThis.FileReader??=class{ // GLTFExporter reads Blobs through FileReader (absent in Node).
   readAsArrayBuffer(blob){blob.arrayBuffer().then(buffer=>{this.result=buffer;this.onloadend?.();});}
@@ -28,7 +28,8 @@ export class Batch{
   meshes(prefix){
     const out=[];
     for(const [material,list] of this.parts){
-      const merged=mergeGeometries(list,false);
+      // Indexed: vertices equal in position and normal are shared (about half the bytes).
+      const merged=mergeVertices(mergeGeometries(list,false),1e-4);
       merged.computeBoundingBox();merged.computeBoundingSphere();
       const mesh=new THREE.Mesh(merged,material);mesh.name=`${prefix}:${material.name}`;out.push(mesh);
     }
