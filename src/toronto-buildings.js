@@ -303,7 +303,10 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const size=quality==='low'?256:quality==='balanced'?512:1024;
   const planned=features.map(f=>planBuilding(f,world)).filter(Boolean);
   // A building mapped inside another one that is at least as tall is the same volume twice.
-  const plans=trimNested(planned.map(plan=>({ring:plan.ring,y0:0,y1:plan.totalHeight,plan}))).map(v=>v.plan);
+  // Containers from other sectors (world.containers) take part in the test and are never drawn.
+  const phantoms=(world.containers??[]).map(f=>planBuilding(f,world)).filter(Boolean);
+  const kept=trimNested([...phantoms,...planned].map(plan=>({ring:plan.ring,y0:plan.minY??0,y1:plan.totalHeight,plan,phantom:phantoms.includes(plan)})));
+  const plans=kept.filter(v=>!v.phantom).map(v=>{if(v.y0>(v.plan.minY??0)+.01)v.plan.minY=v.y0;return v.plan;});
   const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch();
   const outlines=plans.map(p=>p.ring);
   const allShops=[];
@@ -342,7 +345,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
       if(style==='tower'){
         wall(tower,a,b,y0,y1,normal,tint,6.8,5.7,y0/5.7);
         // Projecting balcony slabs on the long faces (silhouette from the street).
-        if(parapet&&length>=12&&y1-y0>14){
+        if(parapet&&plan.type==='tower'&&length>=12&&y1-y0>14){
           const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),w=length*.78,mid=[(a[0]+b[0])/2+normal[0]*.62,(a[1]+b[1])/2+normal[1]*.62];
           for(let y=y0+2*STOREY.tower;y<y1-1;y+=STOREY.tower)trim.add(box,place(mid[0],y,mid[1],yaw,[w,.2,1.24]),tint.clone().multiplyScalar(.97));
         }
@@ -434,6 +437,11 @@ export function buildTorontoBuildings(world,features,quality='high'){
     plan.cornice=rand()<.5?DARK:STONE;
     plan.glassTint=new THREE.Color(...GLASS[Math.floor(rand()*GLASS.length)]);
     if(plan.type==='civic')plan.tint=new THREE.Color(...LIMESTONE[Math.floor(rand()*LIMESTONE.length)]);
+    // Spec 0043 (revisão 7): OSM building:colour and building:material, when mapped, take precedence
+    // over the illustrative palette (a concrete convention centre is not a brick walk-up).
+    const tags=plan.feature.tags??{},colour=/^#[0-9a-f]{6}$/i.test(tags['building:colour']??'')?new THREE.Color(tags['building:colour']):null;
+    if(colour){plan.tint=colour.clone();plan.concrete=colour.clone();}
+    plan.face=tags['building:material']==='glass'?'glass':tags['building:material']==='concrete'&&plan.type!=='house'?'tower':'brick';
     const shopKinds=[...plan.shopEdges.values()].filter(Boolean).map(s=>s.tags?.amenity??s.tags?.shop);
     plan.awning=quality!=='low'&&(plan.type==='mainstreet'||shopKinds.length)&&(shopKinds.some(k=>['cafe','ice_cream','restaurant','convenience','bakery'].includes(k))||rand()<.5)
       ?AWNINGS[Math.floor(rand()*AWNINGS.length)]:null;
@@ -446,7 +454,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.type==='house')continue; // houses keep the shared generator (gabled roofs)
     if(plan.type==='tower'){
       const own=levelsOf(plan.feature.tags);
-      const storey=STOREY.tower,style=plan.glass?'glass':'tower';
+      const storey=STOREY.tower,style=plan.glass||plan.face==='glass'?'glass':'tower';
       const volumes=[];
       if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
       for(const part of plan.parts){
@@ -466,7 +474,8 @@ export function buildTorontoBuildings(world,features,quality='high'){
       }
       continue;
     }
-    if(plan.minY){if(plan.height-plan.minY>.3)prism(plan,plan.ring,plan.minY,plan.height,'brick',rand,{cornice:true});continue;}
+    if(plan.minY){if(plan.height-plan.minY>.3)prism(plan,plan.ring,plan.minY,plan.height,plan.face,rand,{cornice:plan.face==='brick'});continue;}
+    if(plan.face!=='brick'){prism(plan,plan.ring,0,plan.height,plan.face,rand);continue;}
     prism(plan,plan.ring,0,plan.height,'brick',rand,{cornice:true});
     if(plan.type==='walkup')porches(plan,rand);
     // Rooftop details: a hatch box on larger roofs.

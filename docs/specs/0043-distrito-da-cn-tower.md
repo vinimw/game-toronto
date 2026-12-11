@@ -211,3 +211,17 @@ Outras mudanças a partir da foto 4:
 - **Pódio:** aberturas horizontais só em pavimentos alternados, com vidro mais claro.
 
 O modelo `near` passa a ter 40 mil triângulos e 1,95 MB.
+
+## Nota de revisão 7 (2026-12-11, texturas de prédios, ponte e vidro vermelho)
+
+1. **Prédio dentro de prédio de outro setor.** A torre Oracle fica dentro do contorno do Convention Centre (North Building), mas cada um cai num setor diferente. Por isso o `trimNested` da revisão 5 não os comparava, e as fachadas de tijolo e de vidro se misturavam. Agora:
+   - o importador grava `containers` (prédios de outros setores que contêm ≥ 90 % de um prédio do setor);
+   - em tempo de execução eles entram no teste, mas não são desenhados;
+   - mudaram só 7 arquivos de setor.
+2. **Cor e material do OSM.** `building:colour` (hex) e `building:material` têm precedência sobre a paleta ilustrativa:
+   - `glass` usa fachada de vidro (passarelas, por exemplo);
+   - `concrete` usa a parede de concreto, sem varandas em prédios baixos.
+   - Isso afeta a 0017 em todo o mapa, mas só onde o OSM tem essas tags.
+3. **Ponte Rod Robbie.** O piso listrado era sombra de uma superfície de face dupla. Virou uma laje fechada.
+4. **Vidro vermelho da base da CN Tower.** Agora fica só nas paredes do prédio da entrada voltadas para ela. Antes, a parede norte de 40 m sobre a ferrovia e o prédio vizinho também eram vermelhos.
+5. **Trilhos sobre ruas rebaixadas.** Um pedaço de trilho sobre uma rua cujo chão fica ≥ 2 m abaixo do leito (12 m ao longo do trilho) não é mais desenhado no asfalto. No lugar dele vai um tabuleiro de ponte na altura do leito.

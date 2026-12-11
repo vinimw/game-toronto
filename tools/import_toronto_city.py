@@ -664,6 +664,23 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         if home in out:
             out[home]['parts'].append(part)
             stats['parts'] += 1
+    # Spec 0043 (revisão 7): a building that lies within a building of another sector (the Oracle
+    # tower inside the Convention Centre's outline) is drawn with that sector's data only; the
+    # container goes along as `containers` (not drawn), so the runtime draws the volume once.
+    from toronto_corridor import polygon_area, frange
+    def share(inner, outer):
+        w, n, e, s = ring_bounds(inner)
+        step = max(.5, max(e - w, s - n) / 10)
+        pts = [(x + step / 2, z + step / 2) for x in frange(w, e, step) for z in frange(n, s, step) if point_in((x + step / 2, z + step / 2), inner)]
+        return sum(point_in(q, outer) for q in pts) / len(pts) if pts else 0
+    for sid, b in owners:
+        w, n, e, s = ring_bounds(b['points'])
+        for osid, other in owner_grid.near((w + e) / 2, (n + s) / 2, max(e - w, s - n) / 2 + 1):
+            if osid == sid or other is b or polygon_area(other['points']) < polygon_area(b['points']) or share(b['points'], other['points']) < .9:
+                continue
+            box = out[sid].setdefault('containers', [])
+            if all(c['osmId'] != other['osmId'] for c in box):
+                box.append({k: other[k] for k in ('osmId', 'tags', 'points', 'massingHeight') if k in other})
     for node in sorted((e for e in raw['elements'] if e['type'] == 'node' and e.get('tags')), key=lambda e: e['id']):
         tags = node['tags']
         kind = point_kind(tags)

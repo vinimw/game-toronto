@@ -5,7 +5,7 @@ import {buildTorontoBuildings,planBuilding,insideShare} from './toronto-building
 import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
-import {Batch} from './toronto-batch.js';
+import {Batch,place} from './toronto-batch.js';
 import {drapeOnGround,groundTile,groundY,activeGround} from './toronto-ground.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {normalizeRing} from './building-shape.js';
@@ -34,7 +34,9 @@ export function corridorWorld(world,data){
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
   const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds}).features;
   features.push(...extra);
-  return {features,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],
+  // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
+  const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
+  return {features,containers,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
@@ -110,12 +112,35 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
       batch.quad(p(a,-1),p(b,-1),p(b,1),p(a,1),color,[0,1,0]);
     }
   };
+  // Spec 0043 (revisão 7): underpasses. The HRDEM is bare earth, so where a street dips under the
+  // rail corridor (Lower Simcoe, York, Bay…) the tracks were draped down the ramp and across the
+  // asphalt. A piece of track over a car road whose ground lies 2 m or more below the track bed
+  // 12 m along it on either side is on a bridge: the track is not drawn on the street, and a deck
+  // spans it at the bed's height.
+  const carRoads=(data.roads??[]).map(r=>asPath(r)).filter(isCarRoad);
+  const bridgeDecks=new Batch(),deckBox=new THREE.BoxGeometry(1,1,1),deckColor=new THREE.Color(0x8d8a84);
+  const pieces=(points)=>{const out=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;
+    const n=Math.ceil(l/2);for(let j=0;j<n;j++)out.push([[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n],[a[0]+(b[0]-a[0])*(j+1)/n,a[1]+(b[1]-a[1])*(j+1)/n]]);}return out;};
+  const overRoad=([a,b])=>{
+    const c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    if(!carRoads.some(f=>f.points.some((r,i)=>i&&nearSegment(c,f.points[i-1],r)<roadHalf(f)+1)))return null;
+    const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
+    const bed=Math.min(groundY(c[0]+u[0]*12,c[1]+u[1]*12),groundY(c[0]-u[0]*12,c[1]-u[1]*12));
+    return bed-groundY(...c)>=2?bed:null;
+  };
   for(const rail of data.rails??[]){
     if(rail.bridge&&rail.bridge!=='no')continue;
     if(rail.railway==='tram'){for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.035,steel);continue;}
-    strip(rails,rail.points,0,1.6,.02,ballast);
-    for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.16,steel);
+    for(const seg of pieces(rail.points)){
+      const bed=overRoad(seg);
+      if(bed===null){strip(rails,seg,0,1.6,.02,ballast);for(const o of [-.72,.72])strip(rails,seg,o,.04,.16,steel);continue;}
+      const [a,b]=seg,l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      bridgeDecks.add(deckBox,place((a[0]+b[0])/2,bed-.6,(a[1]+b[1])/2,-Math.atan2(b[1]-a[1],b[0]-a[0]),[l+.1,1.2,4.4]),deckColor);
+    }
   }
+  if(!bridgeDecks.empty){const g=bridgeDecks.geometry(),m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});
+    const mesh=new THREE.Mesh(g,m);mesh.name='toronto:rail-underpass-decks';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{g.dispose();m.dispose();});}
+  deckBox.dispose();
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;
     const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});

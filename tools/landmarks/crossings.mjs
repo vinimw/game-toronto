@@ -15,6 +15,8 @@ const M={
   glass:mat('skywalk-glass',0x6f8f9c,{roughness:.1,metalness:.3,transparent:true,opacity:.55,side:THREE.DoubleSide}),
   frame:mat('skywalk-frame',0xd8d9d6,{roughness:.5,metalness:.4}),
   deck:mat('deck-concrete',0xa9a59c,{roughness:.9,side:THREE.DoubleSide}),
+  // Revisão 7: a closed slab, single-sided: the double-sided deck plane self-shadowed in stripes.
+  slab:mat('bridge-deck',0xa9a59c,{roughness:.9}),
   pier:mat('pier-concrete',0xb3aea4,{roughness:.9}),
   steel:mat('bridge-steel',0x4c5a63,{roughness:.5,metalness:.55}),
   cable:mat('stay-cable',0x2b2f33,{roughness:.4,metalness:.7}),
@@ -73,12 +75,11 @@ export function buildRodRobbieBridge(l,detail='near',{ground}){
   const P=(t,off=0,dy=0)=>[s[0]+(e[0]-s[0])*t+n[0]*off,ys+(ye-ys)*t+dy,s[1]+(e[1]-s[1])*t+n[1]*off];
   // Deck: a shallow arch over the tracks (+0.6 m at mid-span), steel edge girders, railings.
   const N=24,arch=t=>.6*Math.sin(Math.PI*t);
-  const deck=[];for(let i=0;i<N;i++){const t0=i/N,t1=(i+1)/N;
-    deck.push([P(t0,-w/2,arch(t0)),P(t1,-w/2,arch(t1)),P(t1,w/2,arch(t1)),P(t0,w/2,arch(t0))]);
+  for(let i=0;i<N;i++){const t0=i/N,t1=(i+1)/N;
     for(const side of [-1,1]){beam(B,M.steel,P(t0,side*w/2,arch(t0)),P(t1,side*w/2,arch(t1)),.35,1.1);
       beam(B,M.steel,P(t0,side*(w/2-.15),arch(t0)+1.1),P(t1,side*(w/2-.15),arch(t1)+1.1),.08,.08);
       const post=new THREE.BoxGeometry(.08,1.1,.08);post.translate(0,.55,0);B.add(M.steel,post,at(...P(t0,side*(w/2-.15),arch(t0))));}}
-  B.add(M.deck,faces(deck));
+  for(let i=0;i<N;i++){const t0=i/N,t1=(i+1)/N;beam(B,M.slab,P(t0,0,arch(t0)),P(t1,0,arch(t1)),w,.4);}
   // Piers at the two thirds (shared with the collision) and the mid-span pylon with fan stays.
   for(const t of [.38,.62]){const [x,y,z]=P(t,0,arch(t)),g=ground(x,z),h=y-.8-g;
     const pier=new THREE.BoxGeometry(1.8,h,w);pier.translate(0,h/2,0);B.add(M.pier,pier,at(x,g,z).multiply(rotY(Math.atan2(-u[1],u[0]))));}

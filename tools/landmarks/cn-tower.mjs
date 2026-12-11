@@ -148,7 +148,16 @@ export function buildCnTower(landmark,detail='near'){
   if(near)for(const extra of landmark.extras){
     const ring=extra.points.slice(0,-1).map(p=>toLandmark(landmark,p));
     const h=extra.osmId===237587647?9:extra.osmId===237587646?5:8,tickets=extra.osmId===237587646;
-    const front=(p,q)=>door&&Math.hypot((p[0]+q[0])/2-door[0],(p[1]+q[1])/2-door[1])<40;
+    // Only the building the entrance is on, and only its walls facing the entrance's side: the
+    // 40 m north wall over the rail corridor and the neighbouring building were red too (revisão 7).
+    const sign=ring.reduce((acc,[x,z],i)=>{const [u,v]=ring[(i+1)%ring.length];return acc+(x*v-u*z);},0)>0?1:-1;
+    const c=ring.reduce((acc,p)=>[acc[0]+p[0]/ring.length,acc[1]+p[1]/ring.length],[0,0]);
+    const onDoor=door&&ring.some((p,i)=>{const q=ring[(i+1)%ring.length];return Math.hypot((p[0]+q[0])/2-door[0],(p[1]+q[1])/2-door[1])<4;});
+    const front=(p,q)=>{if(!onDoor)return false;const m=[(p[0]+q[0])/2,(p[1]+q[1])/2];if(Math.hypot(m[0]-door[0],m[1]-door[1])>=40)return false;
+      // The wall's own outward normal must face the entrance side (a long building: its centroid is
+      // far from the door, so the direction from it says nothing about one wall).
+      const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,n=[(q[1]-p[1])/L*sign,-(q[0]-p[0])/L*sign];
+      return n[0]*(door[0]-c[0])+n[1]*(door[1]-c[1])>0;};
     for(let i=0;i<ring.length;i++){
       const seg=[ring[i],ring[(i+1)%ring.length]];
       if(tickets){B.add(M.baseGlass,prism(seg,0,h-.8,{top:false}));B.add(M.fascia,prism(seg,h-.8,h,{top:false}));}

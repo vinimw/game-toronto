@@ -377,3 +377,5 @@ O usuário pediu para trocar as árvores procedurais "meio quadradas" pelos mode
 - 2026-12-10 · [0043](0043-distrito-da-cn-tower.md) — Os contornos e partes dos marcos do distrito da CN Tower (e os prédios `building=bridge` do SkyWalk) saem dos prédios genéricos: são desenhados por GLBs gerados em `tools/landmarks/`.
 
 - Nota (2026-12-10, spec 0043, revisão 5): volumes OSM repetidos não são mais desenhados em duplicidade (`trimNested`), volumes elevados (`building:min_level`/`min_height`) começam na altura deles e o plano próximo da câmera no corredor passa a 0,3 m (paredes piscando). Decisões desta spec mantidas.
+
+- Nota (2026-12-11, spec 0043, revisão 7): `building:colour` e `building:material` (glass/concrete) do OSM têm precedência sobre a paleta ilustrativa; prédios contidos em prédios de outro setor são desenhados uma vez (`containers`). Decisões desta spec mantidas.
