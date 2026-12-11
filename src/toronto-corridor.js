@@ -74,7 +74,8 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   sector.city.points=[...sector.city.points,...lampPoints(sector,sector.city.points)];
   const plan=streetPlan(sector,data.bounds);
   const streets=buildStreets(sector,plan,quality,{furniture:false,kerbTop:.13});root.add(streets.root);disposers.push(()=>streets.dispose());
-  const surfaces=buildStreetSurfaces(sector,quality,plan.paint);root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
+  const exact=data.district==='cn-tower'; // spec 0043: exact drape in the CN Tower district
+  const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
   const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
   const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());
   obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));
@@ -113,7 +114,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   }
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;
-    const geometry=drapeOnGround(batch.geometry()),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
     const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
   }
   // The railway is solid along its tracks (pieces of up to 4 m, 3.4 m wide), except where a street

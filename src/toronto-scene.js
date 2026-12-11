@@ -192,12 +192,13 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,furniture:furniture?.stats??null,
     sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,landmarks:landmarks?.stats()??null,metroPortals:portals.count,streetTreesDropped:streetTrees.dropped.length});
   return {
-    update(position,velocity){
+    update(position,velocity,_view,frame){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
       if(position)aura.setTouching(insideAura(position));aura.tick(dt);portals.update(dt,position??null);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
       if(position)streaming.update(position,velocity);
       landmarks?.update(position);
+      if(frame?.camera)landmarks?.skyline(frame.camera.position.toArray(),scene.fog?.color??null);
       if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);}
     },
     async prime(){await ready.catch(()=>{});},

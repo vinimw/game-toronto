@@ -166,3 +166,18 @@ Comparação com as fotos do manifesto (`docs/references/cn-tower-district.json`
 4. **Roundhouse.** Cada estrutura do parque fica no chão mais baixo do próprio contorno (Don Station e Cabin D estão a 120 m da base). Trilhos e dormentes seguem o chão em peças de até 3 m. O vagão preservado (`building=transportation`) é um vagão (caixa no eixo longo, dois truques, teto plano), não mais uma casa com telhado de pirâmide.
 5. **Portões do Rogers.** Com a base no canto mais baixo, os portões 2, 12 e 14 (5,9–9 m acima, no lado do pódio) ficavam enterrados. Agora cada portal fica no chão do próprio portão.
 6. **Lascas de grama no leito dos trilhos e nas praças.** No distrito as camadas de chão ficam a 1–2 cm umas das outras: gramados 0,015, faixa ferroviária 0,028, praças 0,04 e calçadas 0,056. A 2–3 mm, os triângulos de camadas sobrepostas se cruzavam nas encostas. Fora do distrito, a ordem aprovada da 0019 não muda. As praças agora ficam acima dos gramados: uma praça mapeada dentro de um parque é pavimentada, e os canteiros pequenos são elevados pelo módulo do distrito.
+
+## Nota de revisão 4 (2026-12-10, rua, estádio e CN Tower à distância)
+
+1. **Rua com chão atravessando o asfalto (Bremner Blvd, ~6170,1330).** O HRDEM tem células de 8 m. Ao lado da Bremner o chão cai 8 m dentro de uma única célula, e o drape de 3 m cruzava as dobras dos triângulos do chão. Com isso, a grama aparecia por cima do asfalto. No distrito, asfalto, calçadas e camadas de chão agora usam `drapeExact` (`src/toronto-ground.js`), que corta cada triângulo nas arestas e diagonais das células do chão: cada pedaço fica exatamente sobre o seu triângulo. Fora do distrito, o drape aprovado (0019) não muda.
+2. **Rogers Centre mais próximo das fotos.**
+   - Teto quase branco. Há um emissivo fraco no lugar do mapa de ambiente, no lado oposto ao sol de noroeste.
+   - As três emendas dos painéis viram um ressalto de 2,2 m (ESTIMADO). Arcos e nervuras agora são vigas em relevo, não faixas planas.
+   - O pódio ganha aletas verticais de concreto a cada 6 m (ESTIMADO) e faixas de vidro mais finas.
+   - O muro do anel tem uma faixa de janelas do concourse superior a 23–28 m (ESTIMADO).
+   - O modelo `near` passa de 0,98 para 1,8 MB e de 21 mil para 37 mil triângulos.
+3. **CN Tower vista de longe (o ponto mais importante do mapa).**
+   - A silhueta `far` é desenhada sem a névoa da cena, que apagava tudo a partir de 3,6 km, e recebe uma névoa leve própria: até 50 %, de 0,9 a 7,9 km.
+   - A partir de 3,8 km, ela é desenhada como uma cópia em escala na mesma linha de visão (`skylinePlacement`). O ângulo na tela é o mesmo, e o plano distante da câmera (4,2 km) não corta a torre.
+   - Conferido a 3,1 km e a ~6 km (borda do High Park): a torre aparece acima do skyline e das árvores, no tamanho angular real.
+   - A cena própria do High Park (fora do corredor) continua sem a torre.

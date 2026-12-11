@@ -6,18 +6,22 @@
 // CLOSED (the documented configuration seen from the street most of the year).
 // ESTIMATED: bowl wall height (32 m, as the podium parts around it), the roof's rise profile, the
 // panel seam positions (quarters along the bowl's long axis), rib spacing, pilaster rhythm, gate
-// portal size. No sculptures (artworks are not replicated), no interior.
+// portal size, the seam lip (2.2 m), podium fin rhythm (6 m), the upper concourse window band. No sculptures (artworks are not replicated), no interior.
 import * as THREE from 'three';
 import {Batch,mat,faces,prism,loft} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
 
 const M={
-  concrete:mat('precast',0xc6c1b6,{roughness:.86}),
-  concreteDark:mat('precast-shade',0xa29d93,{roughness:.9}),
-  pilaster:mat('pilaster',0xd5d1c7,{roughness:.8}),
-  glass:mat('glass-band',0x2c3a44,{roughness:.15,metalness:.35,side:THREE.DoubleSide}),
-  roof:mat('roof-panels',0xd9dcdc,{roughness:.55,metalness:.35}),
-  rib:mat('roof-ribs',0x8e9396,{roughness:.5,metalness:.5}),
+  concrete:mat('precast',0xd3cfc5,{roughness:.86}),
+  concreteDark:mat('precast-shade',0xaaa59b,{roughness:.9}),
+  pilaster:mat('pilaster',0xe2ded5,{roughness:.8}),
+  glass:mat('glass-band',0x34444f,{roughness:.2,side:THREE.DoubleSide}),
+  // Revisão 2026-12-10: the roof reads near-white in daylight photos (painted steel panels).
+  // No environment map here: a faint emissive stands in for the sky the white steel reflects on
+  // the side away from the (north-west) sun.
+  roof:mat('roof-panels',0xf0f1ef,{roughness:.5,emissive:0x34363a}),
+  rib:mat('roof-ribs',0xc3c7c9,{roughness:.45}),
+  seam:mat('roof-seam',0x9da2a5,{roughness:.6}),
   portal:mat('gate-portal',0x1f2326,{roughness:.7}),
   cap:mat('roof-membrane',0x7d7f7b,{roughness:.95}),
 };
@@ -44,7 +48,7 @@ function podium(B,ring,h,levels){
   B.add(M.concrete,prism(ring,0,h,{top:false}));
   const out=[];
   for(let k=0;k<storeys;k++){
-    const y0=k*step+step*.38,y1=k*step+step*.82;
+    const y0=k*step+step*.5,y1=k*step+step*.8;
     for(let i=0;i<ring.length;i++){
       const p=ring[i],q=ring[(i+1)%ring.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<4)continue;
       const nx=(q[1]-p[1])/l,nz=-(q[0]-p[0])/l,ccw=area(ring)>0?1:-1,o=.06*ccw;
@@ -54,6 +58,16 @@ function podium(B,ring,h,levels){
   }
   B.add(M.glass,faces(out.map(f=>area(ring)>0?f:f.slice().reverse())));
   B.add(M.cap,prism(ring,h-.02,h,{top:true}));
+  // Vertical precast fins every ~6 m (ESTIMATED rhythm): the podium reads as the stadium's
+  // ribbed concrete base, not as a parking deck of plain horizontal bands.
+  const fin=new THREE.BoxGeometry(.7,h,.6);fin.translate(0,h/2,0);
+  const ccw=area(ring)>0?1:-1;
+  for(let i=0;i<ring.length;i++){
+    const p=ring[i],q=ring[(i+1)%ring.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<4)continue;
+    const a=Math.atan2(q[1]-p[1],q[0]-p[0]),nx=(q[1]-p[1])/l*ccw,nz=-(q[0]-p[0])/l*ccw,count=Math.max(1,Math.round(l/6));
+    for(let j=0;j<=count;j++){const t=j/count,x=p[0]+(q[0]-p[0])*t+nx*.3,z=p[1]+(q[1]-p[1])*t+nz*.3;
+      B.add(M.pilaster,fin,new THREE.Matrix4().makeTranslation(x,0,z).multiply(new THREE.Matrix4().makeRotationY(-a)));}
+  }
 }
 const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2;
 
@@ -70,6 +84,14 @@ export function buildRogersCentre(l,detail='near',{ground=()=>0}={}){
   const n=near?192:64,edge=resample(area(bowl)>0?bowl:bowl.slice().reverse(),n);
   B.add(M.concrete,loft([{y:0,ring:edge},{y:WALL-2.2,ring:edge}]));
   B.add(M.concreteDark,loft([{y:WALL-2.2,ring:edge},{y:WALL,ring:edge}]));
+  if(near){
+    // Upper concourse windows: a dark band just under the cornice (ESTIMATED 23–28 m), set
+    // 5 cm proud of the wall; the pilasters cross it.
+    const ccw=area(edge)>0?1:-1,band=[];
+    for(let i=0;i<n;i++){const p=edge[i],q=edge[(i+1)%n],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,nx=(q[1]-p[1])/l*ccw*.05,nz=-(q[0]-p[0])/l*ccw*.05;
+      band.push([[p[0]+nx,23,p[1]+nz],[q[0]+nx,23,q[1]+nz],[q[0]+nx,28,q[1]+nz],[p[0]+nx,28,p[1]+nz]]);}
+    B.add(M.glass,faces(band.map(f=>ccw>0?f:f.slice().reverse())));
+  }
   const {c,u,v}=principal(bowl);
   const toUV=([x,z])=>[(x-c[0])*u[0]+(z-c[1])*u[1],(x-c[0])*v[0]+(z-c[1])*v[1]];
   const sMax=Math.max(...edge.map(p=>Math.abs(toUV(p)[0])));
@@ -108,15 +130,20 @@ export function buildRogersCentre(l,detail='near',{ground=()=>0}={}){
       const ang=Math.atan2(z-c[1],x-c[0]);let e=edge[0],dot=-2;
       for(const p of edge){const d=Math.cos(Math.atan2(p[1]-c[1],p[0]-c[0])-ang);if(d>dot){dot=d;e=p;}}
       const k=Math.hypot(x-c[0],z-c[1])/Math.max(1,Math.hypot(e[0]-c[0],e[1]-c[1]));return k<1?[x,rise(k)+.25,z]:null;};
-    const strip=(pts,w,material)=>{const quads=[];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(!a||!b)continue;
-      const dx=b[0]-a[0],dz=b[2]-a[2],L=Math.hypot(dx,dz)||1,ox=-dz/L*w/2,oz=dx/L*w/2;
-      quads.push([[a[0]-ox,a[1],a[2]-oz],[a[0]+ox,a[1],a[2]+oz],[b[0]+ox,b[1],b[2]+oz],[b[0]-ox,b[1],b[2]-oz]]);}
-      if(quads.length)B.add(material,faces(quads.flatMap(q=>[q,q.slice().reverse()])));};
+    // Raised members along the surface: boxes between consecutive points (the arched trusses and
+    // the panel edges stand out of the skin and catch the light).
+    const unit=new THREE.BoxGeometry(1,1,1);
+    const strip=(pts,w,material,h=.8)=>{for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(!a||!b)continue;
+      const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=d.length();if(L<.01)continue;
+      const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1,0,0),d.clone().normalize());
+      B.add(material,unit,new THREE.Matrix4().compose(new THREE.Vector3((a[0]+b[0])/2,(a[1]+b[1])/2+h/2-.2,(a[2]+b[2])/2),q,new THREE.Vector3(L+.05,h,w)));}};
     const tSpan=sMax*1.2;
-    for(const s of [-sMax*.5,0,sMax*.5]){const line=[];for(let t=-tSpan;t<=tSpan;t+=3)line.push(surf(s,t));strip(line,1.8,M.rib);}
-    for(let s=-sMax*.5+9;s<sMax*.5-4;s+=9){if(Math.abs(s)<4)continue;const line=[];for(let t=-tSpan;t<=tSpan;t+=4)line.push(surf(s,t));strip(line,.6,M.rib);}
+    // Panel edges: the four panels overlap at three seams, seen as a stepped lip (ESTIMATED 2.2 m).
+    for(const s of [-sMax*.5,0,sMax*.5]){const line=[];for(let t=-tSpan;t<=tSpan;t+=3)line.push(surf(s,t));strip(line,1.6,M.seam,2.2);}
+    // Transverse arches on the two sliding barrel panels, radial ribs on the end panels.
+    for(let s=-sMax*.5+9;s<sMax*.5-4;s+=9){if(Math.abs(s)<4)continue;const line=[];for(let t=-tSpan;t<=tSpan;t+=4)line.push(surf(s,t));strip(line,.9,M.rib,.9);}
     for(const sign of [-1,1])for(let k=1;k<12;k++){const a=(k/12-.5)*Math.PI,line=[];
-      for(let r=0;r<=sMax;r+=4)line.push(surf(sign*(sMax*.5+Math.cos(a)*r),Math.sin(a)*r));strip(line,.6,M.rib);}
+      for(let r=0;r<=sMax;r+=4)line.push(surf(sign*(sMax*.5+Math.cos(a)*r),Math.sin(a)*r));strip(line,.8,M.rib,.8);}
   }
   const root=new THREE.Group();root.name=`landmark:rogers-centre:${detail}`;
   for(const mesh of B.meshes('rogers-centre'))root.add(mesh);

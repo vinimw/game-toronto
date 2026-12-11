@@ -187,10 +187,63 @@ export function setActiveGround(ground){active=ground??null;}
 export function activeGround(){return active;}
 export const groundY=(x,z)=>active?active.at(x,z):0;
 export const groundGrade=points=>active?active.grade(points):{high:0,low:0};
-// A flat surface built by a batch: draped on the active ground (the input is disposed).
-export function drapeOnGround(geometry,maxEdge=3){
+// Spec 0043: an exact drape. Every triangle is cut along the ground's own cell edges and cell
+// diagonals (u = k, v = k, u + v = k in cell units, the diagonal `at()` uses), so each piece lies
+// inside one ground triangle and follows it exactly. The 3 m drape crosses those creases and, on a
+// steep 8 m cell (the 8 m drop beside Bremner Blvd), the ground mesh poked through the asphalt.
+export function drapeExact(geometry,ground){
+  if(!ground)return geometry;
+  const source=geometry.index?geometry.toNonIndexed():geometry;
+  const names=Object.keys(source.attributes),attributes=names.map(n=>source.attributes[n]),P=names.indexOf('position');
+  const west=ground.xAt(0),north=ground.zAt(0),dx=ground.xAt(1)-west,dz=ground.zAt(1)-north;
+  const vertex=i=>attributes.map(a=>{const v=[];for(let k=0;k<a.itemSize;k++)v.push(a.array[i*a.itemSize+k]);return v;});
+  const U=v=>(v[P][0]-west)/dx,V=v=>(v[P][2]-north)/dz;
+  const families=[U,V,v=>U(v)+V(v)];
+  const lerp=(p,q,t)=>p.map((values,k)=>values.map((x,j)=>x+(q[k][j]-x)*t));
+  const cut=(poly,f,k)=>{
+    const below=[],above=[];
+    for(let i=0;i<poly.length;i++){
+      const p=poly[i],q=poly[(i+1)%poly.length],fp=f(p)-k,fq=f(q)-k;
+      if(fp<=0)below.push(p);if(fp>=0)above.push(p);
+      if(fp*fq<0){const m=lerp(p,q,fp/(fp-fq));below.push(m);above.push(m);}
+    }
+    return [below,above];
+  };
+  const out=names.map(()=>[]);
+  for(let i=0;i<source.attributes.position.count;i+=3){
+    let pieces=[[vertex(i),vertex(i+1),vertex(i+2)]];
+    for(const f of families){
+      const next=[];
+      for(const piece of pieces){
+        const values=piece.map(f),lo=Math.floor(Math.min(...values)),hi=Math.ceil(Math.max(...values));
+        let parts=[piece];
+        for(let k=lo+1;k<hi;k++){
+          const keep=[];
+          for(const part of parts){const [b,a]=cut(part,f,k);if(b.length>=3)keep.push(b);if(a.length>=3)keep.push(a);}
+          parts=keep;
+        }
+        next.push(...parts);
+      }
+      pieces=next;
+    }
+    for(const poly of pieces)for(let j=1;j<poly.length-1;j++)for(const v of [poly[0],poly[j],poly[j+1]])
+      v.forEach((values,k)=>{
+        if(k===P)out[k].push(values[0],values[1]+ground.at(values[0],values[2]),values[2]);
+        else out[k].push(...values);
+      });
+  }
+  const result=new THREE.BufferGeometry();
+  names.forEach((name,k)=>result.setAttribute(name,new THREE.Float32BufferAttribute(out[k],attributes[k].itemSize)));
+  result.computeBoundingBox();result.computeBoundingSphere();
+  if(source!==geometry)source.dispose();
+  return result;
+}
+
+// A flat surface built by a batch: draped on the active ground (the input is disposed). `exact`
+// (the CN Tower district, spec 0043) follows the ground's triangles exactly.
+export function drapeOnGround(geometry,maxEdge=3,{exact=false}={}){
   if(!active)return geometry;
-  const draped=drapeGeometry(geometry,active,maxEdge);
+  const draped=exact?drapeExact(geometry,active):drapeGeometry(geometry,active,maxEdge);
   if(draped!==geometry)geometry.dispose();
   return draped;
 }

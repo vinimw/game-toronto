@@ -14,7 +14,7 @@ import {polygonObstacle} from './world-obstacles.js';
 import {disposeScene} from './scene-resources.js';
 
 export const LANDMARK_MODELS={
-  'cn-tower':{far:'assets/landmarks/cn-tower-far.glb',near:'assets/landmarks/cn-tower-near.glb',nearRadius:900},
+  'cn-tower':{far:'assets/landmarks/cn-tower-far.glb',near:'assets/landmarks/cn-tower-near.glb',nearRadius:900,skyline:true},
   'rogers-centre':{far:'assets/landmarks/rogers-centre-far.glb',near:'assets/landmarks/rogers-centre-near.glb',nearRadius:700},
   'ripleys-aquarium':{near:'assets/landmarks/ripleys-aquarium-near.glb',nearRadius:600},
   'roundhouse':{near:'assets/landmarks/roundhouse-near.glb',nearRadius:600},
@@ -22,6 +22,19 @@ export const LANDMARK_MODELS={
   'rod-robbie-bridge':{near:'assets/landmarks/rod-robbie-bridge-near.glb',nearRadius:600},
 };
 const MARGIN=150;
+// Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
+// silhouette is drawn without the scene fog (which hides everything past 3.6 km) and with a light
+// haze of its own; past SKYLINE_RADIUS it is drawn as a scaled copy on the same line of sight
+// (same angle on screen) so the camera's far plane (4.2 km) never cuts it.
+export const SKYLINE_RADIUS=3800;
+const HAZE_FROM=900,HAZE_SPAN=7000,HAZE_MAX=.5;
+export function skylinePlacement(origin,eye,radius=SKYLINE_RADIUS){
+  const d=Math.hypot(origin[0]-eye[0],origin[1]-eye[1],origin[2]-eye[2]);
+  if(d<=radius)return {position:origin,scale:1,distance:d};
+  const s=radius/d;
+  return {position:origin.map((v,k)=>eye[k]+(v-eye[k])*s),scale:s,distance:d};
+}
+export const skylineHaze=d=>Math.min(HAZE_MAX,Math.max(0,(d-HAZE_FROM)/HAZE_SPAN));
 const loader=new GLTFLoader();
 
 async function loadModel(path){
@@ -52,9 +65,9 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
     const model=LANDMARK_MODELS[l.id];if(!model)continue;
     const [x,z]=landmarkOrigin(l);
     const group=new THREE.Group();group.name=`landmark:${l.id}`;group.position.set(x,landmarkBaseY(l,groundY),z);root.add(group);
-    const item={id:l.id,model,group,x,z,far:null,near:null,loadingNear:null,error:null};
+    const item={id:l.id,model,group,x,z,base:group.position.toArray(),far:null,near:null,loadingNear:null,error:null,haze:[]};
     items.push(item);
-    if(model.far)loadModel(model.far).then(scene=>{if(disposed){disposeScene(scene);return;}item.far=prepare(scene,false);group.add(item.far);sync(item);})
+    if(model.far)loadModel(model.far).then(scene=>{if(disposed){disposeScene(scene);return;}item.far=prepare(scene,false);if(model.skyline)item.haze=clearOfFog(item.far);group.add(item.far);sync(item);})
       .catch(error=>{item.error=String(error);console.warn('Toronto: marco indisponível',l.id,error);});
   }
   function prepare(scene,near){
@@ -65,6 +78,27 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
     return scene;
   }
   function sync(item){if(item.far)item.far.visible=!item.near;}
+  // The silhouette's own materials, out of the fog; their colours are hazed in skyline().
+  function clearOfFog(scene){
+    const list=[],seen=new Map();
+    scene.traverse(o=>{if(!o.isMesh)return;
+      o.material=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{
+        if(!seen.has(m)){const c=m.clone();c.fog=false;seen.set(m,c);list.push({material:c,color:c.color.clone()});}
+        return seen.get(m);
+      });
+      if(o.material.length===1)o.material=o.material[0];
+    });
+    return list;
+  }
+  // Called each frame with the camera: keeps the skyline landmarks on screen from any distance.
+  function skyline(eye,fogColor){
+    for(const item of items){
+      if(!item.model.skyline)continue;
+      const near=Boolean(item.near),{position,scale,distance}=near?{position:item.base,scale:1,distance:0}:skylinePlacement(item.base,eye);
+      item.group.position.fromArray(position);item.group.scale.setScalar(scale);
+      if(fogColor){const t=skylineHaze(distance);for(const h of item.haze)h.material.color.copy(h.color).lerp(fogColor,t);}
+    }
+  }
   function update(position){
     if(!position||disposed)return;
     for(const item of items){
@@ -82,7 +116,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   }
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   if(import.meta.env?.DEV)globalThis.inspectLandmarks=stats; // review hook, dev only
-  return {root,update,
+  return {root,update,skyline,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},
     stats,
     dispose(){disposed=true;root.removeFromParent();for(const i of items)for(const s of [i.far,i.near])if(s)disposeScene(s);}};

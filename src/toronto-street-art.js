@@ -397,7 +397,8 @@ function symbolTexture(){
   return canvasTexture(element,{repeat:false});
 }
 
-export function buildStreetSurfaces(world,quality='high',crosswalks=[]){
+export function buildStreetSurfaces(world,quality='high',crosswalks=[],{exact=false}={}){
+  const drape=exact?g=>drapeOnGround(g,3,{exact:true}):drapeOnGround;
   const size=quality==='low'?256:quality==='balanced'?512:1024;
   const asphalt=new Batch(),walks=new Batch(),paint=new Batch(),symbols=new Batch(),pads=new Batch();
   const white=new THREE.Color(0xeeede6),yellow=new THREE.Color(0xe2b23a),green=new THREE.Color(0x4f8d5f),grey=new THREE.Color(0xffffff);
@@ -452,11 +453,11 @@ export function buildStreetSurfaces(world,quality='high',crosswalks=[]){
   const owned=[],leases=[];
   // Spec 0018: the painted textures are shared by every sector's surfaces.
   const shared=(name,size,make)=>{const lease=acquireTexture(name,size,make);leases.push(lease);return lease.texture;};
-  const add=(batch,material,name,shape=drapeOnGround)=>{
+  const add=(batch,material,name,shape=drape)=>{
     owned.push(material);
     if(batch.empty)return;
     const flat=batch.geometry(),geometry=shape(flat);
-    if(shape!==drapeOnGround)flat.dispose();
+    if(shape!==drape)flat.dispose();
     owned.push(geometry);
     const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);
     return geometry;

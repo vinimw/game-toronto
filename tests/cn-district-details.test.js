@@ -43,3 +43,31 @@ test('landmarks stand on the lowest ground under their outline',()=>{
   const l={points:[[0,0],[10,0],[10,10],[0,10],[0,0]]};
   assert.equal(landmarkBaseY(l,(x,z)=>-(x+z)),-20);
 });
+
+test('the exact drape follows the ground triangles, creases included',async()=>{
+  const THREE=await import('three');
+  const {drapeExact}=await import('../src/toronto-ground.js');
+  // A 3 × 3 grid of 8 m cells with a steep crease, interpolated like createTerrain().at.
+  const h=[[0,0,0,0],[0,-8,-8,0],[0,-8,0,0],[0,0,0,0]],dx=8;
+  const get=(c,r)=>h[r][c];
+  const ground={xAt:c=>c*dx,zAt:r=>r*dx,at(x,z){const col=x/dx,row=z/dx,i=Math.min(2,Math.floor(col)),j=Math.min(2,Math.floor(row)),u=col-i,v=row-j;
+    const a=get(i,j),b=get(i+1,j),c=get(i,j+1),d=get(i+1,j+1);return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}};
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([1,0,1,23,0,2,4,0,22],3));
+  const out=drapeExact(g,ground),p=out.attributes.position.array;
+  assert.ok(p.length/9>8,'split along the grid');
+  for(let t=0;t<p.length;t+=9){
+    const cx=(p[t]+p[t+3]+p[t+6])/3,cz=(p[t+2]+p[t+5]+p[t+8])/3,cy=(p[t+1]+p[t+4]+p[t+7])/3;
+    assert.ok(Math.abs(cy-ground.at(cx,cz))<1e-4,'each piece lies on its ground triangle');
+  }
+});
+
+test('the CN Tower skyline copy keeps its angle on screen past the far plane',async()=>{
+  const {skylinePlacement,skylineHaze,SKYLINE_RADIUS}=await import('../src/toronto-landmarks.js');
+  const near=skylinePlacement([1000,0,0],[0,0,0]);
+  assert.deepEqual(near,{position:[1000,0,0],scale:1,distance:1000});
+  const far=skylinePlacement([6000,-30,800],[0,2,0]);
+  const moved=Math.hypot(far.position[0],far.position[1]-2,far.position[2]);
+  assert.ok(Math.abs(moved-SKYLINE_RADIUS)<1e-6,'drawn at the skyline radius');
+  assert.ok(Math.abs(far.scale-SKYLINE_RADIUS/far.distance)<1e-9,'scaled by the same ratio: same angle');
+  assert.equal(skylineHaze(100),0);assert.ok(skylineHaze(6000)>0&&skylineHaze(60000)<=.5);
+});
