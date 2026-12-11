@@ -31,6 +31,32 @@ const CIVIC=new Set(['university','college','government','civic','public','museu
 const OFFICE=new Set(['office','commercial','hotel','retail']);
 const levelsOf=tags=>{const value=Number.parseFloat(tags?.['building:levels']);return value>0?value:null;};
 
+// Spec 0043 (revisão 2026-12-10): coplanar walls flicker. OSM often maps the same volume twice
+// (a building inside another building, a part inside a part or inside its outline); drawn both,
+// their walls share a plane and z-fight as the camera moves. `insideShare` is the share of a ring's
+// area (sampled) that lies inside another ring.
+const ringArea=r=>Math.abs(r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2);
+export function insideShare(inner,outer){
+  const xs=inner.map(p=>p[0]),zs=inner.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+  const step=Math.max(.4,Math.max(x1-x0,z1-z0)/10);let n=0,k=0;
+  for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step)if(pointIn([x,z],inner)){n++;if(pointIn([x,z],outer))k++;}
+  return n?k/n:0;
+}
+// Volumes [{ring,y0,y1}] trimmed so none is drawn inside another: a volume within a larger one
+// (90 % of its area) is dropped when it is no taller, or starts at the larger one's top.
+export function trimNested(volumes){
+  const out=volumes.map(v=>({...v,area:ringArea(v.ring)}));
+  for(const v of out){
+    for(const w of out){
+      if(w===v||w.skip||w.area<v.area||(w.area===v.area&&out.indexOf(w)>out.indexOf(v)))continue;
+      if(w.y0>v.y0+.01||insideShare(v.ring,w.ring)<.9)continue;
+      if(v.y1<=w.y1+.01){v.skip=true;break;}
+      v.y0=Math.max(v.y0,w.y1);
+    }
+  }
+  return out.filter(v=>!v.skip);
+}
+
 // Parts (building:part) whose centre lies inside a building outline.
 export function partsOf(feature,parts=[]){
   const ring=normalizeRing(feature.points);
@@ -98,7 +124,11 @@ export function planBuilding(feature,world){
   // residential towers keep the balcony slabs of the 0017 Bloor towers.
   const glass=type==='tower'&&(OFFICE.has(tags.building)||tags.building==='yes'&&top>=14);
   const towerTop=type==='tower'&&!ownLevels&&!parts.some(p=>p.levels)&&metres?metres:null;
-  return {feature,osmId:feature.osmId,ring,type,levels,storey,ground,height,glass,towerTop,
+  // Spec 0043: elevated volumes (skywalks, bridges between buildings: building:min_level or
+  // min_height) start above the street; they were drawn from the ground as solid blocks.
+  const minLevel=Number.parseFloat(tags['building:min_level']),minHeight=Number.parseFloat(tags.min_height);
+  const minY=minHeight>0?minHeight:minLevel>0?minLevel*(type==='tower'?STOREY.tower:storey):0;
+  return {feature,osmId:feature.osmId,ring,type,levels,storey,ground,height,glass,towerTop,minY,
     totalHeight:Math.max(towerTop??0,height,...parts.map(p=>(p.levels??0)*STOREY.tower)),
     parts,edges,front:front.map(e=>e.index),shopEdges,shops};
 }
@@ -271,7 +301,9 @@ function signAtlas(shops,size){
 // Builds every Toronto building of the scene into a few merged meshes.
 export function buildTorontoBuildings(world,features,quality='high'){
   const size=quality==='low'?256:quality==='balanced'?512:1024;
-  const plans=features.map(f=>planBuilding(f,world)).filter(Boolean);
+  const planned=features.map(f=>planBuilding(f,world)).filter(Boolean);
+  // A building mapped inside another one that is at least as tall is the same volume twice.
+  const plans=trimNested(planned.map(plan=>({ring:plan.ring,y0:0,y1:plan.totalHeight,plan}))).map(v=>v.plan);
   const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch();
   const outlines=plans.map(p=>p.ring);
   const allShops=[];
@@ -405,7 +437,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const shopKinds=[...plan.shopEdges.values()].filter(Boolean).map(s=>s.tags?.amenity??s.tags?.shop);
     plan.awning=quality!=='low'&&(plan.type==='mainstreet'||shopKinds.length)&&(shopKinds.some(k=>['cafe','ice_cream','restaurant','convenience','bakery'].includes(k))||rand()<.5)
       ?AWNINGS[Math.floor(rand()*AWNINGS.length)]:null;
-    if(plan.plinth>.05&&plan.type!=='canopy')addPlinth((...q)=>trim.quad(...q),plan.ring,plan.plinth+.3,plan.type==='tower'?plan.concrete.clone().multiplyScalar(.8):new THREE.Color(0x8b8378));
+    if(plan.plinth>.05&&plan.type!=='canopy'&&!plan.minY)addPlinth((...q)=>trim.quad(...q),plan.ring,plan.plinth+.3,plan.type==='tower'?plan.concrete.clone().multiplyScalar(.8):new THREE.Color(0x8b8378));
     if(plan.type==='canopy'){
       flatRoof(plan.ring,3.6,DARK);flatRoof(plan.ring,3.3,DARK);
       for(const [x,z] of plan.ring)trim.add(box,place(x,1.65,z,0,[.18,3.3,.18]),DARK);
@@ -415,17 +447,26 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.type==='tower'){
       const own=levelsOf(plan.feature.tags);
       const storey=STOREY.tower,style=plan.glass?'glass':'tower';
-      if(own||!plan.parts.some(p=>p.levels))prism(plan,plan.ring,0,plan.towerTop??(own??plan.levels)*storey,style,rand);
+      const volumes=[];
+      if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
       for(const part of plan.parts){
         if(!part.levels)continue;
         const ring=normalizeRing(part.points);if(!ring)continue;
-        const y0=part.minLevel*storey,y1=part.levels*storey;
-        if(part.part==='elevator'||(own&&part.minLevel>=own)){prism(plan,ring,y0,y1,style,rand,{parapet:false});continue;}
-        if(part.levels<=4)prism(plan,ring,y0,part.levels*STOREY.walkup,'brick',rand,{cornice:true});
-        else prism(plan,ring,y0,y1,style,rand);
+        const y0=part.minLevel*storey;
+        if(part.part==='elevator'||(own&&part.minLevel>=own))volumes.push({ring,y0,y1:part.levels*storey,draw:'bare'});
+        else if(part.levels<=4)volumes.push({ring,y0,y1:part.levels*STOREY.walkup,draw:'brick'});
+        else volumes.push({ring,y0,y1:part.levels*storey,draw:'tower'});
+      }
+      // Parts within the outline or within a bigger part start at its top (spec 0043: no coplanar walls).
+      for(const v of trimNested(volumes)){
+        if(v.y1-v.y0<.3)continue;
+        if(v.draw==='bare')prism(plan,v.ring,v.y0,v.y1,style,rand,{parapet:false});
+        else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,'brick',rand,{cornice:true});
+        else prism(plan,v.ring,v.y0,v.y1,style,rand);
       }
       continue;
     }
+    if(plan.minY){if(plan.height-plan.minY>.3)prism(plan,plan.ring,plan.minY,plan.height,'brick',rand,{cornice:true});continue;}
     prism(plan,plan.ring,0,plan.height,'brick',rand,{cornice:true});
     if(plan.type==='walkup')porches(plan,rand);
     // Rooftop details: a hatch box on larger roofs.

@@ -373,3 +373,7 @@ O usuário pediu para trocar as árvores procedurais "meio quadradas" pelos mode
 - 2026-12-10: [0018](0018-bloor-ate-keele-e-dundas-west.md) passa os planos de ruas a uma grade espacial (mesmo resultado, 14 s → 80 ms no recorte novo), estende meio-fio, postes e docas ao recorte inteiro, monta prédios, casas e árvores por setor e compartilha as texturas de canvas entre setores. As árvores de bosque do recorte viram impostores abaixo do High.
 
 - 2026-12-10 · [0041](0041-acabamento-de-cruzamentos.md) — A pintura das ciclovias passa a preencher os conflitos continuamente, os separadores seguem a seção local e os remendos do asfalto ficam mais discretos.
+
+- 2026-12-10 · [0043](0043-distrito-da-cn-tower.md) — Os contornos e partes dos marcos do distrito da CN Tower (e os prédios `building=bridge` do SkyWalk) saem dos prédios genéricos: são desenhados por GLBs gerados em `tools/landmarks/`.
+
+- Nota (2026-12-10, spec 0043, revisão 5): volumes OSM repetidos não são mais desenhados em duplicidade (`trimNested`), volumes elevados (`building:min_level`/`min_height`) começam na altura deles e o plano próximo da câmera no corredor passa a 0,3 m (paredes piscando). Decisões desta spec mantidas.

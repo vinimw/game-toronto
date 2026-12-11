@@ -312,7 +312,9 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
     // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
-    camera.far=world.city?.corridor?4200:1600;camera.updateProjectionMatrix();
+    // Spec 0043: with a 4.2 km far plane a 10 cm near plane left ~5 cm of depth precision at 300 m
+    // and facade details flickered; the camera stays 3.5 m from her, so 0.3 m is safe (3× finer).
+    camera.near=world.city?.corridor?.3:.1;camera.far=world.city?.corridor?4200:1600;camera.updateProjectionMatrix();
     firstRender=performance.now();
     renderer.shadowMap.enabled=quality!=='low';
     renderer.shadowMap.type=THREE.PCFShadowMap;

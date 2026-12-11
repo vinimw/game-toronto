@@ -181,3 +181,19 @@ Comparação com as fotos do manifesto (`docs/references/cn-tower-district.json`
    - A partir de 3,8 km, ela é desenhada como uma cópia em escala na mesma linha de visão (`skylinePlacement`). O ângulo na tela é o mesmo, e o plano distante da câmera (4,2 km) não corta a torre.
    - Conferido a 3,1 km e a ~6 km (borda do High Park): a torre aparece acima do skyline e das árvores, no tamanho angular real.
    - A cena própria do High Park (fora do corredor) continua sem a torre.
+
+## Nota de revisão 5 (2026-12-10, paredes que piscam ou faltam)
+
+O print do usuário mostrava a Roundhouse com o telhado flutuando e janelas fora da parede. Ele relatou que outros prédios do mapa piscam. A revisão encontrou cinco causas. As três últimas valem para o mapa todo e afetam as specs 0017 e 0019, sem mudar as decisões delas.
+
+1. **Roundhouse no contorno real.** O modelo usava um anel ideal com um único raio externo, mas o contorno OSM fica a 72–103 m da plataforma giratória. Por isso as paredes ficavam fora da planta, o telhado avançava sobre o parque e as janelas flutuavam no gramado. Agora:
+   - paredes, cornija e telhado seguem o contorno 24008403;
+   - o lanternim corre ao longo do arco (ESTIMADO: 12 m para dentro, 3 m de largura);
+   - as 32 portas ficam nas arestas voltadas para a plataforma giratória, e as janelas nas demais.
+2. **Precisão de profundidade.** Com o plano distante em 4,2 km (0019) e o próximo em 0,1 m, a precisão a 300 m era de ~5 cm, e os detalhes de fachada piscavam. No corredor, o plano próximo passa a 0,3 m. A câmera fica a pelo menos 3,5 m da personagem, então o plano maior não corta nada perto dela.
+3. **Volumes repetidos.** O OSM às vezes desenha o mesmo volume duas vezes: prédio dentro de prédio, `building:part` dentro do contorno ou dentro de outra parte. Com as duas cópias desenhadas, as paredes ficavam no mesmo plano e piscavam. O `trimNested` (`src/toronto-buildings.js`) resolve assim:
+   - o volume que tem ≥ 90 % da área dentro de um maior é descartado quando não é mais alto que ele;
+   - quando é mais alto, só é desenhado a partir do topo do maior.
+   - Levantamento: 54 pares prédio/prédio, 1 504 parte/prédio e 295 parte/parte.
+4. **Volumes elevados.** Há 59 prédios com `building:min_level`/`min_height` (passarelas e pontes entre prédios). Antes eram blocos sólidos desde a rua. Agora começam na altura deles, não têm embasamento e não bloqueiam a passagem a partir de 2,5 m.
+5. **Duplicatas do SkyWalk.** No distrito, um volume genérico com ≥ 40 % dentro de um contorno, parte ou extra de um marco pertence ao marco e não é desenhado de novo. Exemplo: os segmentos de vidro 951773294 e 951773298–300 do SkyWalk.

@@ -7,7 +7,7 @@
 // pyramidal); 183625682 (brick, gabled, grey roof); CP railcar 1364420922 (3 m); historic
 // locomotive / railway car nodes. Wikipedia (Roundhouse Park): 32 bay doors on the inner rounded
 // facade, brick and glazing, wooden bay doors, 120 ft (37 m) turntable, built 1929–1931.
-// ESTIMATED: wall and roof heights and the clerestory profile, door proportions, window rhythm,
+// ESTIMATED: wall (7.2 m) and roof heights and the clerestory monitor (12 m in, 3 m wide), door proportions, window rhythm,
 // the coaling tower's height (none in OSM), the exhibits' shapes (OSM gives positions only, not
 // which engine or car: drawn as plain, unbranded volumes along their track).
 import * as THREE from 'three';
@@ -49,32 +49,45 @@ export function buildRoundhouse(l,detail='near',{ground=()=>0}={}){
   const rel=out.map(p=>({...p,d:Math.atan2(Math.sin(p.a-mean),Math.cos(p.a-mean))}));
   const a0=mean+Math.min(...rel.map(p=>p.d)),a1=mean+Math.max(...rel.map(p=>p.d));
   const sorted=rel.map(p=>p.r).sort((a,b)=>a-b),rIn=sorted[Math.floor(sorted.length*.08)],rOut=sorted[Math.floor(sorted.length*.92)];
-  const BAYS=32,seg=near?BAYS*4:BAYS;
-  const P=(r,a,y)=>[C[0]+Math.cos(a)*r,y,C[1]+Math.sin(a)*r];
-  const wallIn=7.2,ridge=10.2,wallOut=7.8,rRidge=rIn+(rOut-rIn)*.42;
-  const quads={brick:[],roof:[],clere:[],trim:[]};
-  for(let i=0;i<seg;i++){
-    const t0=a0+(a1-a0)*i/seg,t1=a0+(a1-a0)*(i+1)/seg;
-    quads.brick.push([P(rOut,t0,0),P(rOut,t1,0),P(rOut,t1,wallOut),P(rOut,t0,wallOut)]);      // outer wall
-    quads.trim.push([P(rIn,t1,0),P(rIn,t0,0),P(rIn,t0,.6),P(rIn,t1,.6)]);                   // inner plinth
-    quads.brick.push([P(rIn,t1,5.6),P(rIn,t0,5.6),P(rIn,t0,wallIn),P(rIn,t1,wallIn)]);        // inner wall above the doors
-    quads.roof.push([P(rIn,t0,wallIn),P(rIn,t1,wallIn),P(rRidge,t1,ridge-1.2),P(rRidge,t0,ridge-1.2)]);
-    quads.clere.push([P(rRidge,t0,ridge-1.2),P(rRidge,t1,ridge-1.2),P(rRidge,t1,ridge),P(rRidge,t0,ridge)]); // clerestory
-    quads.roof.push([P(rRidge,t0,ridge),P(rRidge,t1,ridge),P(rOut,t1,wallOut),P(rOut,t0,wallOut)]);
+  // The building on its OSM outline (revisão 2026-12-10): the earlier idealised annulus used one
+  // outer radius for the whole arc, but the outline is 72–103 m from the turntable, so the walls
+  // stood off the real footprint, the roof overhung the park and the windows floated on the grass.
+  const BAYS=32,wallH=7.2,roofY=7.6,P=(r,a,y)=>[C[0]+Math.cos(a)*r,y,C[1]+Math.sin(a)*r];
+  const area=r=>r.reduce((acc,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return acc+(x*v-u*z);},0)/2;
+  const inPoly=([x,z],r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[i],[bx,bz]=r[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
+  let outline=ring(l,l.points).filter((p,i,r)=>i===0||Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1])>.05);
+  if(area(outline)<0)outline=outline.slice().reverse();
+  B.add(M.brick,prism(outline,0,wallH,{top:false}));
+  B.add(M.trim,prism(outline,wallH,wallH+.3,{top:false}));
+  B.add(M.roof,prism(outline,wallH+.3,roofY,{top:true}));
+  // Clerestory monitor along the arc (ESTIMATED: 12 m in from the inner facade, 3 m wide, 1.8 m
+  // high), only where it lies over the roof.
+  const rM=rIn+12,steps=near?128:48,mon={glass:[],roof:[]};
+  for(let i=0;i<steps;i++){
+    const t0=a0+(a1-a0)*i/steps,t1=a0+(a1-a0)*(i+1)/steps;
+    const inside=[rM-2.5,rM+2.5].every(r=>[t0,t1].every(t=>inPoly([C[0]+Math.cos(t)*r,C[1]+Math.sin(t)*r],outline)));if(!inside)continue;
+    const y0=roofY,y1=roofY+1.8,ri=rM-1.5,ro=rM+1.5;
+    mon.glass.push([P(ri,t1,y0),P(ri,t0,y0),P(ri,t0,y1),P(ri,t1,y1)],[P(ro,t0,y0),P(ro,t1,y0),P(ro,t1,y1),P(ro,t0,y1)]);
+    mon.roof.push([P(ri-.3,t0,y1),P(ri-.3,t1,y1),P(ro+.3,t1,y1+.25),P(ro+.3,t0,y1+.25)].reverse());
   }
-  for(const end of [a0,a1]){const s=end===a0?1:-1;
-    quads.brick.push(s>0?[P(rIn,end,0),P(rOut,end,0),P(rOut,end,wallOut),P(rRidge,end,ridge),P(rIn,end,wallIn)]:[P(rOut,end,0),P(rIn,end,0),P(rIn,end,wallIn),P(rRidge,end,ridge),P(rOut,end,wallOut)]);}
-  B.add(M.brick,faces(quads.brick));B.add(M.roof,faces(quads.roof));B.add(M.clerestory,faces(quads.clere));B.add(M.trim,faces(quads.trim));
-  // 32 bay doors on the inner facade, brick piers between them, and a window row outside.
-  for(let b=0;b<BAYS;b++){
-    const a=a0+(a1-a0)*(b+.5)/BAYS,w=(a1-a0)/BAYS*rIn;
-    const m=at(...P(rIn-.05,a,0)).multiply(rotY(-a+Math.PI/2));
-    if(near){
-      const door=new THREE.BoxGeometry(w*.72,5,.25);door.translate(0,2.5+.6,0);B.add(M.door,door,m);
-      const pane=new THREE.BoxGeometry(w*.6,1.4,.3);pane.translate(0,4.3+.6,0);B.add(M.doorGlass,pane,m);
-      const pier=new THREE.BoxGeometry(w*.24,5.6,.6);pier.translate(w*.5,2.8,0);B.add(M.brick,pier,m);
-      const win=new THREE.BoxGeometry(w*.5,2.4,.25);const wa=a,mo=at(...P(rOut+.06,wa,0)).multiply(rotY(-wa+Math.PI/2));win.translate(0,3.6,0);B.add(M.clerestory,win,mo);
+  if(mon.glass.length){B.add(M.clerestory,faces(mon.glass));B.add(M.roof,faces(mon.roof));}
+  // Facades: the edges facing the turntable carry the 32 bay doors; the others a row of windows.
+  const edges=outline.map((p,i)=>{const q=outline[(i+1)%outline.length],L=Math.hypot(q[0]-p[0],q[1]-p[1]);
+    const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2],out=[(q[1]-p[1])/L,-(q[0]-p[0])/L]; // ccw ring: right-hand normal points out
+    return {p,q,L,a:Math.atan2(q[1]-p[1],q[0]-p[0]),out,inner:Math.hypot(mid[0]-C[0],mid[1]-C[1])<rIn+6};});
+  const place=(e,d,off)=>[e.p[0]+(e.q[0]-e.p[0])*d/e.L+e.out[0]*off,e.p[1]+(e.q[1]-e.p[1])*d/e.L+e.out[1]*off];
+  const inner=edges.filter(e=>e.inner&&e.L>.3),innerL=inner.reduce((acc,e)=>acc+e.L,0),bay=innerL/BAYS;
+  if(near){
+    const door=new THREE.BoxGeometry(bay*.7,5,.3);door.translate(0,2.5+.6,0);
+    const pane=new THREE.BoxGeometry(bay*.6,1.2,.3);pane.translate(0,6.2,0);
+    let k=0,acc=0;
+    for(let b=0;b<BAYS;b++){
+      const d=(b+.5)*bay;while(k<inner.length-1&&acc+inner[k].L<d){acc+=inner[k].L;k++;}
+      const e=inner[k],[x,z]=place(e,Math.min(e.L,d-acc),.1),m=at(x,0,z).multiply(rotY(-e.a));
+      B.add(M.door,door,m);B.add(M.doorGlass,pane,m);
     }
+    const win=new THREE.BoxGeometry(1.6,2.4,.3);win.translate(0,3.6,0);
+    for(const e of edges)if(!e.inner&&e.L>=3)for(let d=2.25;d<=e.L-1;d+=4.5){const [x,z]=place(e,d,.1);B.add(M.clerestory,win,at(x,0,z).multiply(rotY(-e.a)));}
   }
   // Turntable: concrete pit ring, the girder bridge with rails, centre pivot.
   B.add(M.pit,lathe([[R+.4,0],[R+.4,.25],[R,.25],[R,-1.1],[0,-1.1]],near?72:24));

@@ -71,3 +71,11 @@ test('the CN Tower skyline copy keeps its angle on screen past the far plane',as
   assert.ok(Math.abs(far.scale-SKYLINE_RADIUS/far.distance)<1e-9,'scaled by the same ratio: same angle');
   assert.equal(skylineHaze(100),0);assert.ok(skylineHaze(6000)>0&&skylineHaze(60000)<=.5);
 });
+
+test('nested OSM volumes are not drawn twice (no coplanar walls)',async()=>{
+  const {trimNested,insideShare}=await import('../src/toronto-buildings.js');
+  const sq=(x,z,s)=>[[x,z],[x+s,z],[x+s,z+s],[x,z+s]];
+  assert.ok(insideShare(sq(1,1,2),sq(0,0,10))>.99);assert.ok(insideShare(sq(-5,0,10),sq(0,0,10))<.6);
+  const out=trimNested([{ring:sq(0,0,20),y0:0,y1:30,id:'outline'},{ring:sq(2,2,5),y0:0,y1:12,id:'low'},{ring:sq(10,10,5),y0:0,y1:80,id:'tower'},{ring:sq(0,0,20),y0:0,y1:30,id:'dup'}]);
+  assert.deepEqual(out.map(v=>[v.id,v.y0,v.y1]),[['outline',0,30],['tower',30,80]]);
+});

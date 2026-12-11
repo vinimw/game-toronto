@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf} from './toronto-street-art.js';
-import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
+import {buildTorontoBuildings,planBuilding,insideShare} from './toronto-buildings.js';
 import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
@@ -25,13 +25,17 @@ const asPath=(item,edge=false)=>({kind:'path',osmId:item.osmId,edge,tags:{...ite
 // The sector as a small world for the street and building builders.
 export function corridorWorld(world,data){
   const roads=data.roads.map(r=>asPath(r)),walks=data.walks.map(r=>asPath(r)),edge=(data.edge??[]).map(r=>asPath(r,true));
-  const buildings=data.buildings.map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
+  // Spec 0043: in the CN Tower district a generic volume mostly inside a landmark's outline, part or
+  // extra is the landmark's own (the SkyWalk's glass segments): the landmark model draws it.
+  const rings=data.district==='cn-tower'?(world.city?.landmarks?.landmarks??[]).flatMap(l=>[l.points,...(l.parts??[]).map(p=>p.points),...(l.extras??[]).filter(e=>e.tags?.building||e.tags?.['building:part']).map(e=>e.points)]):[];
+  const own=b=>rings.some(r=>insideShare(b.points,r)>=.4);
+  const buildings=data.buildings.filter(b=>!own(b)).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
   const features=[...roads,...walks,...edge,...buildings];
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
   const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds}).features;
   features.push(...extra);
   return {features,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],
-    city:{points:data.points??[],buildingParts:data.parts??[]},terrain:activeGround()??{at:()=>0}};
+    city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
 const pointIn=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
@@ -149,15 +153,16 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Buildings: towers, main-street blocks, civic stone and glass offices; houses in one batch.
   const buildings=sector.features.filter(f=>f.kind==='building'&&!stationBuildings.has(f.osmId)&&f.osmId!==unionBuilding);
   const houses=[],others=[];
-  for(const f of buildings){const p=planBuilding(f,sector);if(!p)continue;(p.type==='house'?houses:others).push(f);}
+  const elevated=new Set();
+  for(const f of buildings){const p=planBuilding(f,sector);if(!p)continue;if(p.minY>=2.5)elevated.add(f.osmId);(p.type==='house'&&!p.minY?houses:others).push(f);}
   const built=buildTorontoBuildings(sector,others,quality);root.add(built.root);disposers.push(()=>built.dispose());
   const homes=houses.length?houseBatch(houses.map(f=>({osmId:f.osmId,building:f.tags?.building??'house',levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),quality):null;
   if(homes){root.add(homes.root);disposers.push(()=>homes.dispose());}
   for(const f of [...buildings,...(unionFeature?[unionFeature]:[]),...data.buildings.filter(b=>stationBuildings.has(b.osmId))]){
-    const ring=normalizeRing(f.points);if(!ring||ring.length<3)continue;
+    const ring=normalizeRing(f.points);if(!ring||ring.length<3||elevated.has(f.osmId))continue; // she walks under a skywalk
     obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
   }
-  for(const plan of built.plans)cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});
+  for(const plan of built.plans)cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:plan.minY?(plan.base??0)+plan.minY:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});
   for(const f of houses){const ring=normalizeRing(f.points);if(!ring)continue;const g=ground?ground.grade(ring):{high:0,low:0};cameraObstacles.push({kind:'building',id:f.osmId,points:ring,minHeight:g.low-.3,height:g.high+(Number.parseFloat(f.tags?.['building:levels'])||2)*3+3});}
   lap('buildings');
   // Trees: OSM trees and City street trees, thinned to 5 m and kept off walks, roads and things.
