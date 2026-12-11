@@ -135,3 +135,15 @@ Tudo no mesmo mundo contínuo, com rota a pé real Union → CN Tower → aquár
 
 ## Notas posteriores
 *(append-only)*
+
+## Nota de revisão visual (2026-12-10, pedido do usuário: "deixe essa área exatamente igual ao que é")
+
+Comparação com as fotos do manifesto (`docs/references/cn-tower-district.json`) e falhas corrigidas:
+
+1. **Luzes noturnas acesas de dia.** O GLTFLoader tira os `:` dos nomes (`lighting:cn-tower` chega como `lightingcn-tower`), então o filtro `startsWith('lighting:')` nunca casava: a faixa de LED das pernas (a faixa branca), o anel do pod e as luzes de aviação apareciam de dia. `src/toronto-landmarks.js` agora aceita os dois nomes.
+2. **Metal e vidro escuros demais.** A cena de Toronto não tem mapa de ambiente, então `metalness` só escurece. `tools/landmarks/lib.mjs` limita metalness a 0,15 em todos os marcos; o Ripley's ganhou painéis de alumínio claros e vidro azul-acinzentado, como na foto 5.
+3. **Entrada da torre.** As paredes da base a até 40 m da entrada mapeada (nó 768961090) viram a fachada de vidro vermelho com faixa branca (foto 2); o pavilhão de ingressos (237587646) é de vidro com beiral branco. Sem letreiros.
+4. **Chão pavimentado.** O importador exporta `plazas` por setor: áreas OSM pedestres (`highway=pedestrian|footway` + `area=yes`, `area:highway`, `place=square`) e estacionamentos de superfície, com o `surface` do OSM (pedra, concreto, asfalto, madeira). Elas são desenhadas por baixo dos canteiros verdes e só dentro de `V5_PAVING_BOX` (o distrito, ao sul da ferrovia). Os setores aprovados da V4 não mudam; os arquivos sem praças não ganham a chave.
+
+**Lacuna de dados registrada:** a praça oeste da torre (foto 2) não está mapeada como área no OSM, só pelas calçadas. Ela continua com o chão padrão. Pela regra de fontes, nada é inventado: a correção certa é no OSM.
+

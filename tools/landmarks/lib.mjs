@@ -11,7 +11,9 @@ globalThis.FileReader??=class{ // GLTFExporter reads Blobs through FileReader (a
   readAsDataURL(blob){blob.arrayBuffer().then(buffer=>{this.result='data:application/octet-stream;base64,'+Buffer.from(buffer).toString('base64');this.onloadend?.();});}
 };
 
-export const mat=(name,color,extra={})=>Object.assign(new THREE.MeshStandardMaterial({color,roughness:.85,metalness:0,...extra}),{name});
+// The Toronto scene has no environment map, so metalness only darkens a surface (it reflects
+// nothing): metal and glass are capped at .15 and get their brightness from the colour instead.
+export const mat=(name,color,extra={})=>Object.assign(new THREE.MeshStandardMaterial({color,roughness:.85,...extra,metalness:Math.min(.15,extra.metalness??0)}),{name});
 
 // Collects geometry per material and merges it into one mesh each (one draw call per material).
 export class Batch{

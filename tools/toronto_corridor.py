@@ -48,6 +48,11 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
 # keeps under the rail bridges), and they are the route from Front St to Bremner Blvd. Only these
 # four ways: the York St and Bay St underpasses of the approved V4 sectors are left as they were.
 OPEN_UNDERPASSES = {37838053, 39162399, 39162535, 45476265}
+# Spec 0043: paved ground (pedestrian areas, `area:highway` footways, squares, surface parking) is
+# drawn only in the CN Tower district, south of the rail corridor (local metres: w, n, e, s). The
+# approved V4 sectors keep their ground as it was.
+V5_PAVING_BOX = (5800, 950, 7000, 1600)
+PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones': 'stone', 'sett': 'stone', 'wood': 'wood'}
 
 LANDMARKS = [
     {'id': 'cn-tower', 'name': 'CN Tower', 'outline': 32742038, 'relation': 14629176, 'extra': [237587647, 237587646, 931239825],

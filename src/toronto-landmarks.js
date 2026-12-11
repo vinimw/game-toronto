@@ -42,6 +42,9 @@ export function landmarkObstacles(data){
   return out;
 }
 
+// GLTFLoader sanitizes node names (PropertyBinding.sanitizeNodeName drops ':'), so the exported
+// `lighting:cn-tower` arrives as `lightingcn-tower`: match both spellings.
+const isLighting=o=>/^lighting:?/.test(o.name);
 export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const root=new THREE.Group();root.name='toronto:landmarks';
   const items=[];let disposed=false;
@@ -56,7 +59,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   }
   function prepare(scene,near){
     scene.traverse(o=>{
-      if(o.name.startsWith('lighting:'))o.visible=evening;
+      if(isLighting(o))o.visible=evening;
       if(o.isMesh){o.castShadow=near;o.receiveShadow=near;o.matrixAutoUpdate=false;o.updateMatrix();}
     });
     return scene;
@@ -80,7 +83,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   if(import.meta.env?.DEV)globalThis.inspectLandmarks=stats; // review hook, dev only
   return {root,update,
-    setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(o.name.startsWith('lighting:'))o.visible=on;});},
+    setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},
     stats,
     dispose(){disposed=true;root.removeFromParent();for(const i of items)for(const s of [i.far,i.near])if(s)disposeScene(s);}};
 }

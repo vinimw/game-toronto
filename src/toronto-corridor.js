@@ -80,7 +80,11 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   lap('streets');
   // Greens (parks, lawns) and rail land, flat and draped on the ground.
   const flat=new Batch(),meadow=new THREE.Color(0x6f8f4e),gravel=new THREE.Color(0x8a8378);
-  for(const [items,color,y] of [[data.greens??[],meadow,.015],[data.railLand??[],gravel,.012]])for(const item of items){
+  // Spec 0043: paved ground of the CN Tower district (pedestrian areas, squares, surface parking),
+  // under the greens so planting beds mapped inside a plaza stay green.
+  const paving={stone:new THREE.Color(0xa9a397),concrete:new THREE.Color(0xb8b4ab),asphalt:new THREE.Color(0x5e5f5d),wood:new THREE.Color(0x8b6b4b)};
+  const plazas=(data.plazas??[]).map(p=>[[p],paving[p.surface]??paving.stone,.008]);
+  for(const [items,color,y] of [...plazas,[data.greens??[],meadow,.015],[data.railLand??[],gravel,.012]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
     for(const [i,j,k] of tri)flat.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);

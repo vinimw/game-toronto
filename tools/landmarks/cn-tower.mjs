@@ -24,12 +24,15 @@ const M={
   concrete:mat('concrete',0xbdb8ad,{roughness:.88}),
   concreteShade:mat('concrete-shade',0xa9a499,{roughness:.9}),
   radome:mat('radome-fabric',0xe9e7e1,{roughness:.7}),
-  glass:mat('glass-dark',0x26323b,{roughness:.12,metalness:.35}),
+  glass:mat('glass-dark',0x34424c,{roughness:.12,metalness:.35}),
   mullion:mat('mullion',0x6d7378,{roughness:.45,metalness:.6}),
   steel:mat('steel-mast',0xa7acb0,{roughness:.5,metalness:.55}),
   rail:mat('edgewalk-rail',0x8d9196,{roughness:.4,metalness:.7}),
-  baseGlass:mat('base-glass',0x5d7280,{roughness:.1,metalness:.3}),
+  baseGlass:mat('base-glass',0x6f8796,{roughness:.1,metalness:.3}),
   roof:mat('roof-membrane',0x7a7b77,{roughness:.95}),
+  // The main entrance's red glazed front and white fascia (Commons "Base of the CN Tower", 2023).
+  redGlass:mat('entrance-red-glass',0xb42a22,{roughness:.2,metalness:.1}),
+  fascia:mat('fascia-white',0xe8e8e4,{roughness:.6}),
   // Night components: separate meshes named lighting:*; the runtime hides them in daylight.
   led:mat('led',0xffffff,{emissive:0xffffff,emissiveIntensity:2,roughness:1}),
   aviation:mat('aviation-red',0xff2a1a,{emissive:0xff2a1a,emissiveIntensity:3,roughness:1}),
@@ -139,13 +142,20 @@ export function buildCnTower(landmark,detail='near'){
   }
 
   // Base buildings around the foot (OSM extras; heights estimated, entrance pavilion glazed).
+  // The walls within 40 m of the mapped entrance (node 768961090) are the red glazed front under a
+  // white fascia; the ticket pavilion (237587646) is glazed with a white roof edge.
+  const door=landmark.entrances?.[0]?toLandmark(landmark,landmark.entrances[0].point):null;
   if(near)for(const extra of landmark.extras){
     const ring=extra.points.slice(0,-1).map(p=>toLandmark(landmark,p));
-    const h=extra.osmId===237587647?9:extra.osmId===237587646?5:8;
-    B.add(M.baseGlass,prism(ring,0,4.2,{top:false}));
-    B.add(M.concrete,prism(ring,4.2,h-.6,{top:false}));
-    B.add(M.concreteShade,prism(ring,h-.6,h,{top:false}));
-    B.add(M.roof,prism(ring,h-.02,h-.01,{top:true}));
+    const h=extra.osmId===237587647?9:extra.osmId===237587646?5:8,tickets=extra.osmId===237587646;
+    const front=(p,q)=>door&&Math.hypot((p[0]+q[0])/2-door[0],(p[1]+q[1])/2-door[1])<40;
+    for(let i=0;i<ring.length;i++){
+      const seg=[ring[i],ring[(i+1)%ring.length]];
+      if(tickets){B.add(M.baseGlass,prism(seg,0,h-.8,{top:false}));B.add(M.fascia,prism(seg,h-.8,h,{top:false}));}
+      else if(front(...seg)){B.add(M.redGlass,prism(seg,0,h-.9,{top:false}));B.add(M.fascia,prism(seg,h-.9,h,{top:false}));}
+      else{B.add(M.baseGlass,prism(seg,0,4.2,{top:false}));B.add(M.concrete,prism(seg,4.2,h-.6,{top:false}));B.add(M.concreteShade,prism(seg,h-.6,h,{top:false}));}
+    }
+    B.add(tickets?M.fascia:M.roof,prism(ring,h-.02,h-.01,{top:true}));
   }
 
   const root=new THREE.Group();root.name=`landmark:cn-tower:${detail}`;

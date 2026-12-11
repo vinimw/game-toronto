@@ -102,7 +102,7 @@ def building_parts(raw, nodes, inside):
     return parts
 
 
-from toronto_corridor import OPEN_UNDERPASSES  # noqa: E402  (spec 0043)
+from toronto_corridor import OPEN_UNDERPASSES, V5_PAVING_BOX, PAVED_SURFACES  # noqa: E402  (spec 0043)
 
 
 def underground(tags):
@@ -545,7 +545,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     sw, sn, se, ss = scene_bounds
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
     out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
-                 'points': [], 'trees': []} for sid in sorted(playable)}
+                 'plazas': [], 'points': [], 'trees': []} for sid in sorted(playable)}
     centre = lambda pts: (sum(p[0] for p in pts[:-1]) / (len(pts) - 1), sum(p[1] for p in pts[:-1]) / (len(pts) - 1))
     stats = {'buildings': 0, 'massingHeights': 0, 'osmHeights': 0, 'levelsOnly': 0, 'parts': 0}
     pending_parts = []
@@ -584,6 +584,18 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         highway, railway = tags.get('highway'), tags.get('railway')
         kind = classify(tags, closed)
+        if closed and paved_area(tags) and tags.get('layer', '0') == '0':
+            xs, zs = [p[0] for p in points], [p[1] for p in points]
+            pw, pn, pe, ps = V5_PAVING_BOX
+            if pw <= sum(xs) / len(xs) <= pe and pn <= sum(zs) / len(zs) <= ps:
+                surface = 'asphalt' if tags.get('amenity') == 'parking' and 'surface' not in tags else PAVED_SURFACES.get(tags.get('surface'), 'stone')
+                for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
+                    if sid in out:
+                        for ring in clip_polygon(points, sector_bounds(sid)):
+                            if len(ring) >= 3 and not all(in_scene(x, z) for x, z in ring):
+                                out[sid]['plazas'].append({'osmId': element['id'], 'surface': surface, 'points': r2(ring)})
+            if highway is None:
+                continue
         if highway in CAR or highway in WALKS:
             if tags.get('area') == 'yes' or highway == 'proposed':
                 continue
@@ -689,6 +701,14 @@ def skyline_layer(raw, extent_sectors, scene_bounds, heights, landmark_ids):
     return out
 
 
+def paved_area(tags):
+    """Spec 0043: OSM areas whose ground is paved: pedestrian areas, `area:highway` footways and
+    squares, and surface parking."""
+    return (tags.get('area') == 'yes' and tags.get('highway') in ('pedestrian', 'footway')) \
+        or tags.get('area:highway') in ('pedestrian', 'footway') or tags.get('place') == 'square' \
+        or (tags.get('amenity') == 'parking' and tags.get('parking', 'surface') == 'surface')
+
+
 def landmarks_v5(raw):
     """Spec 0019, decision 8: named OSM features of the CN Tower district, for V5."""
     from toronto_corridor import V5_LANDMARKS
@@ -781,6 +801,8 @@ def main(argv=None):
         layer, stats = corridor_layer(wide, playable, output['bbox'], trees_body, heights, landmark_ids)
         apply_corridor_inventory(layer)
         for sid, body in sorted(layer.items()):
+            if not body.get('plazas'):
+                body.pop('plazas', None)  # only the CN Tower district has paved areas (spec 0043)
             path = args.context_dir / (sid.replace(':', '_') + '.json')
             path.write_text(json.dumps({'version': 1, 'dataset': 'toronto-corridor', 'sector': sid, 'bounds': sector_bounds(sid), 'playable': True, **body},
                                        ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

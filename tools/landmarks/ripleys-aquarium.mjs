@@ -12,13 +12,13 @@ import {Batch,mat,faces,prism} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
 
 const M={
-  panelA:mat('aluminium-a',0xb9bec2,{roughness:.42,metalness:.55,side:THREE.DoubleSide}),
-  panelB:mat('aluminium-b',0x9da3a8,{roughness:.48,metalness:.55,side:THREE.DoubleSide}),
-  soffit:mat('soffit',0xd6dadc,{roughness:.25,metalness:.75,side:THREE.DoubleSide}),
-  glass:mat('front-glass',0x284759,{roughness:.08,metalness:.35,side:THREE.DoubleSide}),
-  mullion:mat('mullion',0x3b4248,{roughness:.4,metalness:.6}),
+  panelA:mat('aluminium-a',0xd9dde0,{roughness:.42,metalness:.55,side:THREE.DoubleSide}),
+  panelB:mat('aluminium-b',0xc4c9cd,{roughness:.48,metalness:.55,side:THREE.DoubleSide}),
+  soffit:mat('soffit',0xe6e9ea,{roughness:.25,metalness:.75,side:THREE.DoubleSide}),
+  glass:mat('front-glass',0x4f6f84,{roughness:.08,metalness:.35,side:THREE.DoubleSide}),
+  mullion:mat('mullion',0x8d959b,{roughness:.4,metalness:.6}),
   stone:mat('steps-stone',0xb9b4aa,{roughness:.9}),
-  roof:mat('roof-membrane',0x8d908c,{roughness:.95,side:THREE.DoubleSide}),
+  roof:mat('roof-membrane',0xc9cdd0,{roughness:.95,side:THREE.DoubleSide}),
 };
 const ring=(l,pts)=>pts.slice(0,-1).map(p=>toLandmark(l,p));
 const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2;
