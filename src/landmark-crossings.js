@@ -37,11 +37,46 @@ export function crossingObstacles(data){
       out.push({id:`landmark:skywalk:pier:${k}`,kind:'landmark',x:p.x,z:p.z,halfX:SKYWALK.pier[0]/2,halfZ:SKYWALK.pier[1]/2,yaw:p.yaw,height:SKYWALK.floor});
     if(l.id==='rod-robbie-bridge'){
       const ax=bridgeAxis(l.points),yaw=Math.atan2(-(ax.end[1]-ax.start[1]),ax.end[0]-ax.start[0]);
-      for(const [k,t] of [.38,.62].entries()){
-        const x=ax.start[0]+(ax.end[0]-ax.start[0])*t,z=ax.start[1]+(ax.end[1]-ax.start[1])*t;
-        out.push({id:`landmark:rod-robbie-bridge:pier:${k}`,kind:'landmark',x,z,halfX:.9,halfZ:ax.width/2,yaw,height:6});
+      // Revisão 9: she walks on the deck, so the piers (under it) do not block; its two railings
+      // do, in 4 m pieces, and its ends stay open.
+      const u=[(ax.end[0]-ax.start[0])/ax.length,(ax.end[1]-ax.start[1])/ax.length],n=Math.ceil(ax.length/4);
+      for(const side of [-1,1])for(let k=0;k<n;k++){
+        const t=(k+.5)/n,off=side*(ax.width/2-.15);
+        out.push({id:`landmark:rod-robbie-bridge:railing:${side}:${k}`,kind:'landmark',x:ax.start[0]+u[0]*t*ax.length-u[1]*off,z:ax.start[1]+u[1]*t*ax.length+u[0]*off,
+          halfX:ax.length/n/2+.05,halfZ:.12,yaw,height:7});
       }
     }
   }
   return out;
+}
+
+// Spec 0043 (revisão 9): the Rod Robbie Bridge deck is walkable. Its top in the world frame, the
+// same profile tools/landmarks/crossings.mjs draws (end grades +0.25 m, a 0.6 m arch; the slab hangs
+// below that line), or null outside the deck. `ground(x, z)` is the HRDEM height.
+export const DECK_ARCH=.6;
+export function bridgeDeck(points,ground){
+  const ax=bridgeAxis(points),u=[(ax.end[0]-ax.start[0])/ax.length,(ax.end[1]-ax.start[1])/ax.length];
+  const ys=ground(...ax.start)+.25,ye=ground(...ax.end)+.25;
+  return (x,z)=>{
+    const dx=x-ax.start[0],dz=z-ax.start[1],t=(dx*u[0]+dz*u[1])/ax.length,off=-dx*u[1]+dz*u[0];
+    if(t<0||t>1||Math.abs(off)>ax.width/2)return null;
+    return ys+(ye-ys)*t+DECK_ARCH*Math.sin(Math.PI*t);
+  };
+}
+
+// Where she stands: the ground, or the bridge deck where it is above the ground.
+export function standingSurface(data,ground){
+  const l=(data?.landmarks??[]).find(l=>l.id==='rod-robbie-bridge');
+  if(!l||!ground)return null;
+  const deck=bridgeDeck(l.points,ground);
+  return (x,z)=>{const g=ground(x,z),d=deck(x,z);return d!==null&&d>g?d:g;};
+}
+
+// The deck's footprint grown by `margin` metres on every side: what lies under it (track pieces,
+// retaining walls) does not block her, and walls are not drawn through it.
+export function underBridge(landmarks,margin=0){
+  const l=(landmarks??[]).find(l=>l.id==='rod-robbie-bridge');if(!l)return ()=>false;
+  const ax=bridgeAxis(l.points),u=[(ax.end[0]-ax.start[0])/ax.length,(ax.end[1]-ax.start[1])/ax.length];
+  return (x,z)=>{const dx=x-ax.start[0],dz=z-ax.start[1],s=dx*u[0]+dz*u[1],off=-dx*u[1]+dz*u[0];
+    return s>=-margin&&s<=ax.length+margin&&Math.abs(off)<=ax.width/2+margin;};
 }

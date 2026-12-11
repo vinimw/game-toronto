@@ -318,7 +318,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     firstRender=performance.now();
     renderer.shadowMap.enabled=quality!=='low';
     renderer.shadowMap.type=THREE.PCFShadowMap;
-    avatar.root.position.y=stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
+    avatar.root.position.y=stats.standAt?.(avatar.root.position.x,avatar.root.position.z)??stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
     avatar.resetMotion();
     current.yaw=active.yaw;Object.assign(view,current);recentering.reset();coupledRig.reset(active.yaw);cameraClearance=null;
     note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)'+(world.city?.context?' · árvores de rua: Toronto Open Data (Open Government Licence – Toronto) · modelos de árvore: "Handpainted Tree Pack", rudolfs (CC BY 4.0)':''):(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
@@ -830,7 +830,7 @@ function animate(now){
   const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk});
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
-    avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+    avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
   }
   if(turn?.planar){
     avatar.root.rotation.y=turn.locomotionHeading=coupledRig.faceKeyboardMotion(motion.heading,dt,turn.diagonal);

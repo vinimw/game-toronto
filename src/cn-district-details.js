@@ -3,6 +3,7 @@ import {Batch,place} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {normalizeRing} from './building-shape.js';
+import {underBridge} from './landmark-crossings.js';
 
 // Spec 0043 (revisão de fidelidade): ground-level detail of the CN Tower district, only in the
 // sectors the importer marks `district: 'cn-tower'`, all from OSM:
@@ -32,7 +33,7 @@ const STAND_AMENITIES=new Set(['fast_food','ice_cream','cafe']);
 
 export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[]}={}){
   const root=new THREE.Group();root.name='toronto:cn-district:'+sectorId;
-  const obstacles=[],batch=new Batch();
+  const obstacles=[],batch=new Batch(),bridged=underBridge(landmarks,1);
   if(data.district!=='cn-tower')return {root,obstacles,dispose(){}};
   const solid=(id,c,u,len,width,height)=>obstacles.push({id:`cn:${sectorId}:${id}`,sector:sectorId,kind:'district',x:c[0],z:c[1],halfX:len/2,halfZ:width/2,yaw:yawOf(u),height});
 
@@ -95,7 +96,7 @@ export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[]}
     for(const [a,b,key] of pieces){
       const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.2)continue;
       const u=[(b[0]-a[0])/len,(b[1]-a[1])/len],n=[-u[1],u[0]],c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-      if(crossed(c))continue;
+      if(crossed(c)||bridged(...c))continue; // revisão 9: the Rod Robbie Bridge passes over it
       const i=key;
       const sides=[-1,1].flatMap(s=>[a,c,b].map(p=>groundY(p[0]+n[0]*1.5*s,p[1]+n[1]*1.5*s)));
       const high=Math.max(...sides),low=Math.min(...sides);

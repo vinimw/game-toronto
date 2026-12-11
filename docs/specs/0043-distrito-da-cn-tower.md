@@ -235,3 +235,16 @@ O print em (6477, 978) mostrava a rua subindo por cima da ferrovia, com uma faix
 - **Rua.** A rua desce e passa por baixo, como na realidade. As faixas e a ciclovia seguem as tags do OSM (2 + 1 faixas de mão única).
 - **Trilhos.** Os trechos sobre a rua rebaixada viraram um tabuleiro: uma laje por segmento de rua cruzado, cobrindo a largura da rua + 4 m de cada lado. Os trilhos passam por cima, na altura do leito.
 - **Alcance.** As passagens de York St e Bay St, nos setores V4 aprovados, não mudam.
+
+## Nota de revisão 9 (2026-12-11, ponte Rod Robbie caminhável e passagem da Lower Simcoe)
+
+1. **Ponte Rod Robbie caminhável (pedido do usuário).** A decisão original desta spec era "tabuleiro não caminhável; a rota usa a Lower Simcoe". Ela continua registrada acima e passa a ser substituída por esta nota.
+   - `standingSurface` (`landmark-crossings.js`) põe a personagem em cima do tabuleiro, com o mesmo perfil que `crossings.mjs` desenha: rampa entre os níveis das cabeceiras + arco de 0,6 m.
+   - Os pilares deixam de bloquear; os dois guarda-corpos bloqueiam, em peças de 4 m, e as cabeceiras ficam abertas.
+   - Trilhos e muros de arrimo sob o tabuleiro (até 2,2 m e 1 m além dele, respectivamente) não bloqueiam. Os muros também não são desenhados ali, porque atravessavam o tabuleiro.
+   - A colisão é 2D, então embaixo da ponte vale o mesmo que em cima. Lá embaixo só há leito ferroviário, que já não é caminhável.
+2. **Passagem da Lower Simcoe como uma estrutura só.** O enquadramento é o da via mais larga:
+   - um tabuleiro sobre todas as vias da passagem (ruas e calçadas), do primeiro ao último trilho (+3 m);
+   - os trilhos sobre ele numa altura única;
+   - muros de concreto além das calçadas externas onde a rua fica > 1 m abaixo do terreno a 9 m. Esses muros têm colisão.
+   - `world.city.underpasses` vem do importador (revisão 8).

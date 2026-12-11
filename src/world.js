@@ -34,6 +34,7 @@ import {makeFacadeBuilding} from './building-facade.js';
 import {setFacadeDetail} from './facade-shader.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
 import {coarseGroundGeometry,borderLevel,drapeMesh} from './toronto-ground.js';
+import {standingSurface} from './landmark-crossings.js';
 import {parkEnvironment} from './park-environment.js';
 import {createForestPlacements} from './park-forest.js';
 const material=c=>new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide});
@@ -354,7 +355,9 @@ export function buildWorld(scene,world,portals=[],evidence){
       [px-1.8,pz-.125],[px+1.8,pz-.125],[px+1.8,pz+.125],[px-1.8,pz+.125],
     ]});
   }
-  return {terrain:terrain??ground??undefined,buildingPlacements,streaming,collisionTrace,physicalObstacles,
+  // Spec 0043 (revisão 9): she walks on the Rod Robbie Bridge deck.
+  const standAt=ground?standingSurface(world.city?.landmarks,(x,z)=>ground.at(x,z)):null;
+  return {terrain:terrain??ground??undefined,standAt,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};
