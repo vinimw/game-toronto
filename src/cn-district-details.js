@@ -40,9 +40,13 @@ export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[]}
   const paths=[...(data.walks??[]),...(data.roads??[])].filter(w=>!(w.layer&&w.layer!=='0')&&!(w.bridge&&w.bridge!=='no'));
   const crossed=(q,skip=null,reach=1.6)=>paths.some(w=>w!==skip&&w.points.some((r,j)=>j&&near(q,w.points[j-1],r)<reach));
 
-  // Steps.
+  // Steps. A flight inside a landmark's outline or one of its parts (Ripley's front steps) is the
+  // landmark model's own; it is not drawn twice.
+  const landmarkRings=landmarks.flatMap(l=>[l.points,...(l.parts??[]).map(p=>p.points)]).filter(Boolean);
   for(const walk of data.walks??[]){
     if(walk.highway!=='steps'||walk.layer&&walk.layer!=='0'||walk.indoor==='yes'||walk.conveying==='yes')continue;
+    const mid=walk.points[Math.floor(walk.points.length/2)],first=walk.points[0];
+    if(landmarkRings.some(r=>inside(mid,r)||inside(first,r)||inside(walk.points.at(-1),r)))continue;
     const width=num(walk.width)??2.4;
     for(let i=1;i<walk.points.length;i++){
       const a=walk.points[i-1],b=walk.points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.6)continue;
@@ -52,8 +56,9 @@ export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[]}
       for(let k=0;k<count;k++){
         const t=(k+.5)/count,c=[a[0]+u[0]*len*t,a[1]+u[1]*len*t];
         if(Math.abs(dy)>=RISE*2){
-          // A tread whose top is the ground's height at its upper edge, down past the lower end.
-          const top=ya+dy*(dy>0?(k+1)/count:k/count),bottom=low-.3;
+          // A tread whose top is the HRDEM ground under its centre (the height the player walks at),
+          // down past the lower end: the flight never stands above or sinks under the walk.
+          const top=groundY(...c)+.03,bottom=low-.3;
           batch.add(box,place(c[0],(top+bottom)/2,c[1],yaw,[run+.02,top-bottom,width]),C.stone);
           const e=dy>0?k/count:(k+1)/count,edge=[a[0]+u[0]*len*e,a[1]+u[1]*len*e];
           batch.add(box,place(edge[0],top+.006,edge[1],yaw,[.06,.012,width]),C.nosing);
@@ -68,7 +73,8 @@ export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[]}
       // of both ends, where the walks that meet the flight come in from the side.
       // Pieces of a cheek within 1.6 m of another mapped walk are left open.
       const cheek=len-2,m=Math.max(1,Math.ceil(cheek/1.5)),top=Math.max(ya,yb)+.9,bottom=low-.3;
-      if(cheek>.5)for(const side of [-1,1])for(let j=0;j<m;j++){
+      // Only straight flights (two OSM nodes) get cheeks: a bent flight's pieces would not meet.
+      if(cheek>.5&&walk.points.length===2)for(const side of [-1,1])for(let j=0;j<m;j++){
         const s0=1+cheek*(j+.5)/m,mid=[a[0]+u[0]*s0+n[0]*(width/2+.12)*side,a[1]+u[1]*s0+n[1]*(width/2+.12)*side];
         if(crossed(mid,walk))continue;
         batch.add(box,place(mid[0],(top+bottom)/2,mid[1],yaw,[cheek/m+.02,top-bottom,.24]),C.wall);

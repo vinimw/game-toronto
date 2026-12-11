@@ -57,7 +57,7 @@ function podium(B,ring,h,levels){
 }
 const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2;
 
-export function buildRogersCentre(l,detail='near'){
+export function buildRogersCentre(l,detail='near',{ground=()=>0}={}){
   const B=new Batch();const near=detail==='near';
   const bowlPart=l.parts.find(p=>p.roof==='dome');
   for(const part of l.parts){
@@ -85,7 +85,9 @@ export function buildRogersCentre(l,detail='near'){
       for(let i=0;i<n;i++){const p=edge[i],d=Math.hypot(p[0]-x,p[1]-z);if(!best||d<best.d)best={d,i};}
       const p=edge[best.i],q=edge[(best.i+1)%n],a=Math.atan2(q[1]-p[1],q[0]-p[0]);
       const at=best.d<12?p:[x,z];
-      B.add(M.portal,portal,new THREE.Matrix4().makeTranslation(at[0],0,at[1]).multiply(new THREE.Matrix4().makeRotationY(-a)));
+      // The portal stands on the ground at the gate: up to 9 m above the stadium's lowest corner
+      // (Gates 2, 12 and 14 are on the podium side), where a portal at y = 0 was buried.
+      B.add(M.portal,portal,new THREE.Matrix4().makeTranslation(at[0],ground(at[0],at[1]),at[1]).multiply(new THREE.Matrix4().makeRotationY(-a)));
     }
   }
   // Roof (closed): a shell from the wall top to 86 m; the centre is the bowl's centroid, so the

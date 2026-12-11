@@ -39,7 +39,7 @@ const centroid=r=>r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0])
 const rotY=a=>new THREE.Matrix4().makeRotationY(a);
 const at=(x,y,z)=>new THREE.Matrix4().makeTranslation(x,y,z);
 
-export function buildRoundhouse(l,detail='near'){
+export function buildRoundhouse(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),near=detail==='near';
   const turntable=l.extras.find(e=>e.osmId===179490240);
   const tt=ring(l,turntable.points),C=centroid(tt),R=tt.reduce((s,p)=>s+Math.hypot(p[0]-C[0],p[1]-C[1]),0)/tt.length;
@@ -88,35 +88,52 @@ export function buildRoundhouse(l,detail='near'){
   for(const pts of tracks)for(let i=1;i<pts.length;i++){
     const p=pts[i-1],q=pts[i],L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<.05)continue;
     const a=Math.atan2(q[1]-p[1],q[0]-p[0]),mid=[(p[0]+q[0])/2,(p[1]+q[1])/2],n=[-Math.sin(a),Math.cos(a)];
-    for(const s of [-.7175,.7175])B.add(M.rail,railBox,at(mid[0]+n[0]*s,.2,mid[1]+n[1]*s).multiply(rotY(-a)).multiply(new THREE.Matrix4().makeScale(L,1,1)));
-    if(near)for(let d=.6;d<L;d+=1.2)B.add(M.tie,tieBox,at(p[0]+(q[0]-p[0])*d/L,.07,p[1]+(q[1]-p[1])*d/L).multiply(rotY(-a)));
+    {const k=Math.max(1,Math.ceil(L/3));for(let j=0;j<k;j++){const t=(j+.5)/k,mx=p[0]+(q[0]-p[0])*t,mz=p[1]+(q[1]-p[1])*t;
+      for(const s of [-.7175,.7175])B.add(M.rail,railBox,at(mx+n[0]*s,ground(mx,mz)+.2,mz+n[1]*s).multiply(rotY(-a)).multiply(new THREE.Matrix4().makeScale(L/k+.02,1,1)));}}
+    if(near)for(let d=.6;d<L;d+=1.2){const tx=p[0]+(q[0]-p[0])*d/L,tz=p[1]+(q[1]-p[1])*d/L;B.add(M.tie,tieBox,at(tx,ground(tx,tz)+.07,tz).multiply(rotY(-a)));}
     rails.push({p,q,a});
   }
   // Other park structures from their OSM outlines.
+  // Each structure stands on the lowest HRDEM ground under its own outline (the park is not level:
+  // Don Station and Cabin D are 120 m from the roundhouse's base).
   for(const e of l.extras){
     if(e.tags?.railway)continue;
-    const r=ring(l,e.points),h=Number(e.tags.height)||null;
+    const r=ring(l,e.points),h=Number(e.tags.height)||null,g=Math.min(...r.map(p=>ground(...p)));
+    const lift=new THREE.Matrix4().makeTranslation(0,g,0),add=(m,geo,mat4=null)=>B.add(m,geo,mat4?lift.clone().multiply(mat4):lift);
     if(e.tags.man_made==='water_tower'){
       const c=centroid(r),rad=Math.max(1.5,Math.sqrt(r.reduce((s,p)=>s+Math.hypot(p[0]-c[0],p[1]-c[1]),0)/r.length)**2/1.2);
       const H=h??17,leg=new THREE.CylinderGeometry(.18,.22,H*.55,6);leg.deleteAttribute('uv');
-      for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;B.add(M.steel,leg,at(c[0]+Math.cos(a)*rad*.8,H*.275,c[1]+Math.sin(a)*rad*.8));}
-      B.add(M.green,lathe([[0,H*.55],[rad,H*.55],[rad,H*.86],[0,H*.86]],near?24:10),at(c[0],0,c[1]));
-      B.add(M.black,lathe([[rad*1.05,H*.86],[0,H]],near?24:10),at(c[0],0,c[1]));
+      for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;B.add(M.steel,leg,at(c[0]+Math.cos(a)*rad*.8,g+H*.275,c[1]+Math.sin(a)*rad*.8));}
+      B.add(M.green,lathe([[0,H*.55],[rad,H*.55],[rad,H*.86],[0,H*.86]],near?24:10),at(c[0],g,c[1]));
+      B.add(M.black,lathe([[rad*1.05,H*.86],[0,H]],near?24:10),at(c[0],g,c[1]));
       continue;
     }
-    if(/Coaling/.test(e.tags.name??'')){B.add(M.concrete,prism(r,0,24));B.add(M.roof,prism(r,24,24.6));continue;}
+    if(/Coaling/.test(e.tags.name??'')){add(M.concrete,prism(r,0,24));add(M.roof,prism(r,24,24.6));continue;}
+    if(e.tags.building==='transportation'){
+      // A preserved railcar (OSM building=transportation, 3 m): a car body along the outline's long
+      // axis on two trucks, flat roof; not a house with a pitched roof.
+      const c=centroid(r);let best=0,axis=[1,0];
+      for(let i=0;i<r.length;i++){const q=r[(i+1)%r.length],L=Math.hypot(q[0]-r[i][0],q[1]-r[i][1]);if(L>best){best=L;axis=[(q[0]-r[i][0])/L,(q[1]-r[i][1])/L];}}
+      const proj=(p,v)=>p[0]*v[0]+p[1]*v[1],nrm=[-axis[1],axis[0]];
+      const len=Math.max(...r.map(p=>proj(p,axis)))-Math.min(...r.map(p=>proj(p,axis))),wid=Math.min(3.2,Math.max(...r.map(p=>proj(p,nrm)))-Math.min(...r.map(p=>proj(p,nrm))));
+      const m=at(c[0],g,c[1]).multiply(rotY(-Math.atan2(axis[1],axis[0]))),H3=h??3.9;
+      const body=new THREE.BoxGeometry(len,H3-1.1,wid);body.translate(0,1.1+(H3-1.1)/2,0);B.add(M.car,body,m);
+      const roof=new THREE.BoxGeometry(len+.2,.18,wid+.15);roof.translate(0,H3+.09,0);B.add(M.black,roof,m);
+      for(const s of [-.36,.36]){const truck=new THREE.BoxGeometry(2.6,.8,wid*.8);truck.translate(s*len,.5,0);B.add(M.engine,truck,m);}
+      continue;
+    }
     const H=h??(e.tags['building:levels']?Number(e.tags['building:levels'])*4.2:4.5);
-    const material=e.tags.building==='train_station'||e.tags['building:part']?M.station:e.tags.building==='transportation'?M.car:M.brick;
-    B.add(material,prism(r,0,H*.72,{top:false}));
+    const material=e.tags.building==='train_station'||e.tags['building:part']?M.station:M.brick;
+    add(material,prism(r,0,H*.72,{top:false}));
     // Pitched roof as a low pyramid over the outline (hipped/gabled/pyramidal all read alike here).
-    const c=centroid(r);B.add(M.stationRoof,faces(r.map((p,i)=>{const q=r[(i+1)%r.length];return [[p[0],H*.72,p[1]],[q[0],H*.72,q[1]],[c[0],H,c[1]]];})));
+    const c=centroid(r);add(M.stationRoof,faces(r.map((p,i)=>{const q=r[(i+1)%r.length];return [[p[0],H*.72,p[1]],[q[0],H*.72,q[1]],[c[0],H,c[1]]];})));
   }
   // Historic exhibits at their OSM nodes, aligned with the nearest preserved rail.
   if(near)for(const f of l.features){
     const [x,z]=toLandmark(l,f.point);let best=null;
     for(const r of rails){const dx=r.q[0]-r.p[0],dz=r.q[1]-r.p[1],L2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-r.p[0])*dx+(z-r.p[1])*dz)/L2));
       const d=Math.hypot(r.p[0]+dx*t-x,r.p[1]+dz*t-z);if(!best||d<best.d)best={d,a:r.a,x:r.p[0]+dx*t,z:r.p[1]+dz*t};}
-    const a=best&&best.d<6?best.a:0,px=best&&best.d<6?best.x:x,pz=best&&best.d<6?best.z:z,m=at(px,.36,pz).multiply(rotY(-a));
+    const a=best&&best.d<6?best.a:0,px=best&&best.d<6?best.x:x,pz=best&&best.d<6?best.z:z,m=at(px,ground(px,pz)+.36,pz).multiply(rotY(-a));
     if(f.tags.historic==='locomotive'){
       const frame=new THREE.BoxGeometry(18,1.2,3);frame.translate(0,1,0);B.add(M.engine,frame,m);
       const boiler=new THREE.CylinderGeometry(1.1,1.1,11,14);boiler.deleteAttribute('uv');boiler.rotateZ(Math.PI/2);boiler.translate(2.2,2.7,0);B.add(M.engine,boiler,m);

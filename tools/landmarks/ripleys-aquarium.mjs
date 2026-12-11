@@ -24,6 +24,7 @@ const ring=(l,pts)=>pts.slice(0,-1).map(p=>toLandmark(l,p));
 const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2;
 const ccw=r=>area(r)>0?r:r.slice().reverse();
 const centroid=r=>r.reduce((s,p)=>[s[0]+p[0]/r.length,s[1]+p[1]/r.length],[0,0]);
+const inPoly=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
 const hash=i=>{const s=Math.sin(i*127.1+11.7)*43758.5453;return s-Math.floor(s);};
 
 // Polygon clipped to the half-plane d·p ≥ k (Sutherland–Hodgman).
@@ -55,7 +56,7 @@ function shell(B,r,h0,h1,seed,{glassFacing=null}={}){
   }
 }
 
-export function buildRipleysAquarium(l,detail='near'){
+export function buildRipleysAquarium(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),near=detail==='near';
   const outline=ring(l,l.points);
   const steps=l.parts.filter(p=>p.part==='steps'||p.height!=null&&p.height<=3);
@@ -79,13 +80,35 @@ export function buildRipleysAquarium(l,detail='near'){
     if(near)shell(B,r,0,part.height,10+k*7,{glassFacing});else B.add(M.panelB,prism(r,0,part.height));
   }
   if(near&&stepsAt){
-    // Front steps: treads of 17 cm rising toward the building.
-    const c=centroid(outline);
+    // Front steps and landings (OSM parts of 0.1–3 m). The game walks on the HRDEM ground, which
+    // already climbs from Bremner Blvd to the entrance, so the flight is drawn ON that ground: a
+    // stone surface draped over it (triangles of at most ~1 m) with a dark nosing every 35 cm along
+    // the climb (tread depth, estimate). Extruding the OSM heights stood 1.5–3 m above the path and buried the
+    // player (revisão 2026-12-10).
+    const c=centroid(outline),lift=.03;
     for(const part of steps){
-      const r=ccw(ring(l,part.points)),pc=centroid(r),d=[c[0]-pc[0],c[1]-pc[1]],n=Math.hypot(...d)||1,u=[d[0]/n,d[1]/n];
-      const proj=p=>p[0]*u[0]+p[1]*u[1],lo=Math.min(...r.map(proj)),hi=Math.max(...r.map(proj)),h=part.height??1.5;
-      const count=Math.max(1,Math.round(h/.17));
-      for(let s=0;s<count;s++){const piece=clip(r,u,lo+(hi-lo)*s/count);if(piece.length>=3)B.add(M.stone,prism(piece,s*h/count,(s+1)*h/count,{top:true}));}
+      const r=ccw(ring(l,part.points));if(r.length<3)continue;
+      const xs=r.map(p=>p[0]),zs=r.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+      const cells=[];
+      for(let x=x0;x<x1;x+=1)for(let z=z0;z<z1;z+=1){
+        let piece=[[x,z],[x+1,z],[x+1,z+1],[x,z+1]];
+        // Clip the cell to the (possibly concave) part: keep cells whose centre is inside, clipped
+        // to the part's bounding cell edges; concave notches are smaller than a cell here.
+        if(!inPoly([x+.5,z+.5],r))continue;
+        piece=piece.map(([px,pz])=>[Math.min(x1,Math.max(x0,px)),Math.min(z1,Math.max(z0,pz))]);
+        cells.push(piece.map(([px,pz])=>[px,ground(px,pz)+lift,pz]));
+      }
+      if(cells.length)B.add(M.stone,faces(cells.map(q=>q.slice().reverse())));
+      if(part.part!=='steps')continue;
+      // Nosings across the climb, every 35 cm.
+      const pc=centroid(r),d=[c[0]-pc[0],c[1]-pc[1]],n=Math.hypot(...d)||1,u=[d[0]/n,d[1]/n],v=[-u[1],u[0]];
+      const proj=(p,w)=>p[0]*w[0]+p[1]*w[1],lo=Math.min(...r.map(p=>proj(p,u))),hi=Math.max(...r.map(p=>proj(p,u)));
+      const vlo=Math.min(...r.map(p=>proj(p,v))),vhi=Math.max(...r.map(p=>proj(p,v)));
+      const nose=new THREE.BoxGeometry(1,.02,.07);
+      for(let t=lo+.35;t<hi;t+=.35)for(let s=vlo+.75;s<vhi;s+=1.5){
+        const x=u[0]*t+v[0]*s,z=u[1]*t+v[1]*s;if(!inPoly([x,z],r))continue;
+        B.add(M.mullion,nose,new THREE.Matrix4().makeTranslation(x,ground(x,z)+lift+.012,z).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(v[1],v[0]))).multiply(new THREE.Matrix4().makeScale(1.52,1,1)));
+      }
     }
   }
   const root=new THREE.Group();root.name=`landmark:ripleys-aquarium:${detail}`;
