@@ -545,7 +545,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     sw, sn, se, ss = scene_bounds
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
     out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
-                 'plazas': [], 'points': [], 'trees': []} for sid in sorted(playable)}
+                 'plazas': [], 'barriers': [], 'points': [], 'trees': []} for sid in sorted(playable)}
     centre = lambda pts: (sum(p[0] for p in pts[:-1]) / (len(pts) - 1), sum(p[1] for p in pts[:-1]) / (len(pts) - 1))
     stats = {'buildings': 0, 'massingHeights': 0, 'osmHeights': 0, 'levelsOnly': 0, 'parts': 0}
     pending_parts = []
@@ -584,6 +584,18 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         highway, railway = tags.get('highway'), tags.get('railway')
         kind = classify(tags, closed)
+        if tags.get('barrier') in ('retaining_wall', 'wall') and tags.get('layer', '0') == '0':
+            xs, zs = [p[0] for p in points], [p[1] for p in points]
+            pw, pn, pe, ps = V5_PAVING_BOX
+            if pw <= sum(xs) / len(xs) <= pe and pn <= sum(zs) / len(zs) <= ps:
+                for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
+                    if sid in out:
+                        for piece in clip_line(points, sector_bounds(sid)):
+                            if len(piece) >= 2 and not all(in_scene(x, z) for x, z in piece):
+                                out[sid]['barriers'].append({'osmId': element['id'], 'barrier': tags['barrier'],
+                                                             **({'height': number(tags['height'])} if number(tags.get('height')) else {}),
+                                                             'points': r2(piece)})
+            continue
         if closed and paved_area(tags) and tags.get('layer', '0') == '0':
             xs, zs = [p[0] for p in points], [p[1] for p in points]
             pw, pn, pe, ps = V5_PAVING_BOX
@@ -600,6 +612,12 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             if tags.get('area') == 'yes' or highway == 'proposed':
                 continue
             item = {'osmId': element['id'], 'highway': highway, **{k: tags[k] for k in ROAD_TAGS if k in tags}}
+            if highway == 'steps':
+                xs, zs = [p[0] for p in points], [p[1] for p in points]
+                pw, pn, pe, ps = V5_PAVING_BOX
+                if pw <= sum(xs) / len(xs) <= pe and pn <= sum(zs) / len(zs) <= ps:
+                    # Spec 0043: escalators and indoor stairs are not drawn as outdoor flights.
+                    item.update({k: tags[k] for k in ('conveying', 'indoor') if k in tags})
             xs, zs = [p[0] for p in points], [p[1] for p in points]
             for sid in cells([min(xs) - MARGIN, min(zs) - MARGIN, max(xs) + MARGIN, max(zs) + MARGIN]):
                 if sid not in out:
@@ -801,8 +819,13 @@ def main(argv=None):
         layer, stats = corridor_layer(wide, playable, output['bbox'], trees_body, heights, landmark_ids)
         apply_corridor_inventory(layer)
         for sid, body in sorted(layer.items()):
-            if not body.get('plazas'):
-                body.pop('plazas', None)  # only the CN Tower district has paved areas (spec 0043)
+            b, (pw, pn, pe, ps) = sector_bounds(sid), V5_PAVING_BOX
+            district = b[0] < pe and b[2] > pw and b[1] < ps and b[3] > pn
+            for key in ('plazas', 'barriers'):
+                if not body.get(key) or not district:
+                    body.pop(key, None)  # only the CN Tower district has paved areas and walls (spec 0043)
+            if district:
+                body['district'] = 'cn-tower'  # spec 0043: steps, planters and food stands drawn here
             path = args.context_dir / (sid.replace(':', '_') + '.json')
             path.write_text(json.dumps({'version': 1, 'dataset': 'toronto-corridor', 'sector': sid, 'bounds': sector_bounds(sid), 'playable': True, **body},
                                        ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

@@ -147,3 +147,13 @@ Comparação com as fotos do manifesto (`docs/references/cn-tower-district.json`
 
 **Lacuna de dados registrada:** a praça oeste da torre (foto 2) não está mapeada como área no OSM, só pelas calçadas. Ela continua com o chão padrão. Pela regra de fontes, nada é inventado: a correção certa é no OSM.
 
+
+## Nota de revisão de fidelidade 2 (2026-12-10, "prédios mal colocados", escadas, bares)
+
+1. **Apoio dos marcos no terreno.** O `y = 0` de cada modelo era o chão HRDEM no centro do contorno; o Rogers Centre tem 10 m de desnível sob ele (flutuava até 6 m) e o Ripley's 4,6 m. Agora é o chão **mais baixo** sob o contorno (`landmarkBaseY`, mesmo valor no gerador e no runtime). Diverge da regra dos prédios genéricos (0018: piso no ponto mais alto com plinto) de propósito: estes marcos são construídos na encosta que sobe da Bremner Blvd para a torre, com entradas e escadas no lado baixo da rua.
+2. **Detalhes do chão do distrito** (`src/cn-district-details.js`), só nos setores marcados `district: 'cn-tower'` pelo importador (os que tocam `V5_PAVING_BOX`), tudo do OSM:
+   - escadas `highway=steps` (19 lances mapeados): degraus que seguem o HRDEM entre as pontas, com muretas laterais sólidas que param 1 m antes das pontas e abrem onde outra calçada passa; onde o HRDEM é mais plano que um espelho, só os focinhos no chão. Escadas rolantes e internas (`conveying`, `indoor`) ficam de fora;
+   - muros `barrier=retaining_wall|wall`: do lado baixo até 0,9 m (arrimo) ou 1,2 m (muro) acima do lado alto, estimativa; `height` do OSM vence. Abertos a até 1,6 m de uma calçada ou rua mapeada;
+   - canteiros `leisure=garden` com menos de 400 m² (os canteiros elevados da praça): mureta de 0,45 m e topo de terra e grama, sólidos;
+   - barracas de comida: nós `amenity=fast_food|ice_cream|cafe` no térreo, fora de prédios e marcos (le Grill, sorvete, limonada, Beavertails), quiosque de 3,0 × 2,2 m sem marca, sólido. Restaurantes e bares que ficam dentro de prédios (The Rec Room e Steam Whistle na Roundhouse, 360 Restaurant, Ripley's Café) não ganham volume próprio.
+3. Rotas a pé revalidadas: início → CN Tower, CN → Ripley's → Roundhouse → Union e CN → Rogers (Gate 6) passam sem bloqueio. O ponto de revisão a 4 m do Gate 5 do Rogers fica ao lado de uma escada, e a última reta até ele passa na mureta; o roteiro de revisão usa o Gate 6.

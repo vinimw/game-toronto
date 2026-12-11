@@ -9,7 +9,7 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import {assets} from './asset-fetch.js';
-import {landmarkOrigin,toLandmark} from './landmark-frame.js';
+import {landmarkOrigin,landmarkBaseY,toLandmark} from './landmark-frame.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {disposeScene} from './scene-resources.js';
 
@@ -51,7 +51,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   for(const l of data?.landmarks??[]){
     const model=LANDMARK_MODELS[l.id];if(!model)continue;
     const [x,z]=landmarkOrigin(l);
-    const group=new THREE.Group();group.name=`landmark:${l.id}`;group.position.set(x,groundY(x,z),z);root.add(group);
+    const group=new THREE.Group();group.name=`landmark:${l.id}`;group.position.set(x,landmarkBaseY(l,groundY),z);root.add(group);
     const item={id:l.id,model,group,x,z,far:null,near:null,loadingNear:null,error:null};
     items.push(item);
     if(model.far)loadModel(model.far).then(scene=>{if(disposed){disposeScene(scene);return;}item.far=prepare(scene,false);group.add(item.far);sync(item);})
