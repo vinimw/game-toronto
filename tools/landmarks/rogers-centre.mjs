@@ -6,22 +6,26 @@
 // CLOSED (the documented configuration seen from the street most of the year).
 // ESTIMATED: bowl wall height (32 m, as the podium parts around it), the roof's rise profile, the
 // panel seam positions (quarters along the bowl's long axis), rib spacing, pilaster rhythm, gate
-// portal size, the seam lip (2.2 m), podium fin rhythm (6 m), the upper concourse window band. No sculptures (artworks are not replicated), no interior.
+// portal size, the panel-edge fascia (3.4 m), the concourse band (9–11.5 m), sign height (3 m), the seam lip, podium fin rhythm (6 m), the upper concourse window band. No sculptures (artworks are not replicated), no interior.
 import * as THREE from 'three';
 import {Batch,mat,faces,prism,loft} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
+import {textBoxes} from './letters.mjs';
 
 const M={
   concrete:mat('precast',0xd3cfc5,{roughness:.86}),
   concreteDark:mat('precast-shade',0xaaa59b,{roughness:.9}),
   pilaster:mat('pilaster',0xe2ded5,{roughness:.8}),
-  glass:mat('glass-band',0x34444f,{roughness:.2,side:THREE.DoubleSide}),
+  glass:mat('glass-band',0x56656d,{roughness:.25,side:THREE.DoubleSide}),
   // Revisão 2026-12-10: the roof reads near-white in daylight photos (painted steel panels).
   // No environment map here: a faint emissive stands in for the sky the white steel reflects on
   // the side away from the (north-west) sun.
-  roof:mat('roof-panels',0xf0f1ef,{roughness:.5,emissive:0x34363a}),
+  roof:mat('roof-panels',0xf3f4f2,{roughness:.5,emissive:0x50535a}),
   rib:mat('roof-ribs',0xc3c7c9,{roughness:.45}),
-  seam:mat('roof-seam',0x9da2a5,{roughness:.6}),
+  // Revisão 6 (foto 4): the sliding panel's edge is a thick white arched fascia, not a grey seam.
+  seam:mat('roof-seam',0xe8eae9,{roughness:.5,emissive:0x2c2e30}),
+  band:mat('concourse-band',0x2f6656,{roughness:.6,emissive:0x0a1a15,side:THREE.DoubleSide}),
+  sign:mat('sign-red',0xd0181f,{roughness:.45,emissive:0x5a0808}),
   portal:mat('gate-portal',0x1f2326,{roughness:.7}),
   cap:mat('roof-membrane',0x7d7f7b,{roughness:.95}),
 };
@@ -47,8 +51,9 @@ function podium(B,ring,h,levels){
   const storeys=Math.max(1,levels||Math.round(h/4));const step=h/storeys;
   B.add(M.concrete,prism(ring,0,h,{top:false}));
   const out=[];
-  for(let k=0;k<storeys;k++){
-    const y0=k*step+step*.5,y1=k*step+step*.8;
+  // Foto 4: a few long horizontal openings, not a band on every storey.
+  for(let k=1;k<storeys;k+=2){
+    const y0=k*step+step*.55,y1=k*step+step*.8;
     for(let i=0;i<ring.length;i++){
       const p=ring[i],q=ring[(i+1)%ring.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<4)continue;
       const nx=(q[1]-p[1])/l,nz=-(q[0]-p[0])/l,ccw=area(ring)>0?1:-1,o=.06*ccw;
@@ -139,11 +144,40 @@ export function buildRogersCentre(l,detail='near',{ground=()=>0}={}){
       B.add(material,unit,new THREE.Matrix4().compose(new THREE.Vector3((a[0]+b[0])/2,(a[1]+b[1])/2+h/2-.2,(a[2]+b[2])/2),q,new THREE.Vector3(L+.05,h,w)));}};
     const tSpan=sMax*1.2;
     // Panel edges: the four panels overlap at three seams, seen as a stepped lip (ESTIMATED 2.2 m).
-    for(const s of [-sMax*.5,0,sMax*.5]){const line=[];for(let t=-tSpan;t<=tSpan;t+=3)line.push(surf(s,t));strip(line,1.6,M.seam,2.2);}
+    for(const s of [-sMax*.5,0,sMax*.5]){const line=[];for(let t=-tSpan;t<=tSpan;t+=3)line.push(surf(s,t));strip(line,3,M.seam,3.4);}
     // Transverse arches on the two sliding barrel panels, radial ribs on the end panels.
-    for(let s=-sMax*.5+9;s<sMax*.5-4;s+=9){if(Math.abs(s)<4)continue;const line=[];for(let t=-tSpan;t<=tSpan;t+=4)line.push(surf(s,t));strip(line,.9,M.rib,.9);}
+    for(let s=-sMax*.5+9;s<sMax*.5-4;s+=9){if(Math.abs(s)<4)continue;const line=[];for(let t=-tSpan;t<=tSpan;t+=4)line.push(surf(s,t));strip(line,.5,M.rib,.35);}
     for(const sign of [-1,1])for(let k=1;k<12;k++){const a=(k/12-.5)*Math.PI,line=[];
-      for(let r=0;r<=sMax;r+=4)line.push(surf(sign*(sMax*.5+Math.cos(a)*r),Math.sin(a)*r));strip(line,.8,M.rib,.8);}
+      for(let r=0;r<=sMax;r+=4)line.push(surf(sign*(sMax*.5+Math.cos(a)*r),Math.sin(a)*r));strip(line,.45,M.rib,.3);}
+  }
+  if(near){
+    // Dark green concourse band around the base (foto 4: the band at about a third of the wall;
+    // ESTIMATED 9–11.5 m), on the bowl and on every podium part tall enough to carry it.
+    // Each stretch sits above the street there (the site climbs up to 9 m across the stadium).
+    const bandRing=(r,y0,y1,off)=>{const ccw=area(r)>0?1:-1,q=[];for(let i=0;i<r.length;i++){const p=r[i],e=r[(i+1)%r.length],L=Math.hypot(e[0]-p[0],e[1]-p[1])||1,nx=(e[1]-p[1])/L*ccw*off,nz=-(e[0]-p[0])/L*ccw*off;
+      const g=ground((p[0]+e[0])/2,(p[1]+e[1])/2);q.push([[p[0]+nx,g+y0,p[1]+nz],[e[0]+nx,g+y0,e[1]+nz],[e[0]+nx,g+y1,e[1]+nz],[p[0]+nx,g+y1,p[1]+nz]]);}return faces(q.map(f=>ccw>0?f:f.slice().reverse()));};
+    B.add(M.band,bandRing(edge,8.5,11.5,.7));
+    for(const part of l.parts)if(part!==bowlPart&&(part.height??20)>12)B.add(M.band,bandRing(ringOf(l,part.points),8.5,11.5,.7));
+    // "ROGERS CENTRE" twice on the south facade, near the top of the wall (foto 4), in the block
+    // letters of letters.mjs (not the logotype): 3 m high, red, 0.3 m proud of the outer face.
+    const parts=l.parts.filter(p=>p!==bowlPart).map(p=>({ring:ringOf(l,p.points),h:p.height??(p.levels?p.levels*4:20)}));
+    const inside=([x,z],r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[i],[bx,bz]=r[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
+    const top=pt=>Math.max(inside(pt,edge)?WALL:0,...parts.filter(p=>inside(pt,p.ring)).map(p=>p.h));
+    const signY=WALL-7.5;
+    for(const deg of [-28,28]){
+      // From far out on the south side, walk toward the bowl's centre until a face tall enough.
+      const a=Math.PI/2+deg*Math.PI/180;let hit=null;
+      for(let d=260;d>0;d-=.25){const pt=[c[0]+Math.cos(a)*d,c[1]+Math.sin(a)*d];if(top(pt)>=signY+4){hit=pt;break;}}
+      if(!hit)continue;
+      // The face: the outer edge 8 m to each side of the hit; its normal points away from the bowl.
+      const side=e=>{const t=[-Math.sin(a),Math.cos(a)];for(let d=-6;d<=10;d+=.25){const pt=[hit[0]+t[0]*e+Math.cos(a)*d,hit[1]+t[1]*e+Math.sin(a)*d];if(top(pt)<signY+4)return pt;}return [hit[0]+t[0]*e,hit[1]+t[1]*e];};
+      const L=side(-8),R=side(8),tx=R[0]-L[0],tz=R[1]-L[1],tl=Math.hypot(tx,tz)||1;
+      let n=[tz/tl,-tx/tl];if(n[0]*Math.cos(a)+n[1]*Math.sin(a)<0)n=[-n[0],-n[1]];
+      const face=[(L[0]+R[0])/2,(L[1]+R[1])/2],t=[n[1],-n[0]];
+      const basis=new THREE.Matrix4().makeBasis(new THREE.Vector3(t[0],0,t[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]));
+      const place=new THREE.Matrix4().makeTranslation(face[0]+n[0]*.7,signY,face[1]+n[1]*.7).multiply(basis); // in front of the 0.6 m fins
+      for(const {geometry,matrix} of textBoxes('ROGERS CENTRE',{height:3.4,stroke:.2}))B.add(M.sign,geometry,place.clone().multiply(matrix));
+    }
   }
   const root=new THREE.Group();root.name=`landmark:rogers-centre:${detail}`;
   for(const mesh of B.meshes('rogers-centre'))root.add(mesh);

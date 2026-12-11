@@ -79,3 +79,12 @@ test('nested OSM volumes are not drawn twice (no coplanar walls)',async()=>{
   const out=trimNested([{ring:sq(0,0,20),y0:0,y1:30,id:'outline'},{ring:sq(2,2,5),y0:0,y1:12,id:'low'},{ring:sq(10,10,5),y0:0,y1:80,id:'tower'},{ring:sq(0,0,20),y0:0,y1:30,id:'dup'}]);
   assert.deepEqual(out.map(v=>[v.id,v.y0,v.y1]),[['outline',0,30],['tower',30,80]]);
 });
+
+test('sign block letters cover every glyph of the Rogers Centre sign',async()=>{
+  const {GLYPHS,textBoxes}=await import('../tools/landmarks/letters.mjs');
+  for(const ch of 'ROGERS CENTRE')assert.ok(ch in GLYPHS,ch);
+  const boxes=textBoxes('ROGERS CENTRE',{height:3});
+  assert.ok(boxes.length>40);
+  const xs=boxes.map(b=>b.matrix.elements[12]);
+  assert.ok(Math.abs(Math.min(...xs)+Math.max(...xs))<3,'centred on the line');
+});

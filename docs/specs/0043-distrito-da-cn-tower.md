@@ -197,3 +197,17 @@ O print do usuário mostrava a Roundhouse com o telhado flutuando e janelas fora
    - Levantamento: 54 pares prédio/prédio, 1 504 parte/prédio e 295 parte/parte.
 4. **Volumes elevados.** Há 59 prédios com `building:min_level`/`min_height` (passarelas e pontes entre prédios). Antes eram blocos sólidos desde a rua. Agora começam na altura deles, não têm embasamento e não bloqueiam a passagem a partir de 2,5 m.
 5. **Duplicatas do SkyWalk.** No distrito, um volume genérico com ≥ 40 % dentro de um contorno, parte ou extra de um marco pertence ao marco e não é desenhado de novo. Exemplo: os segmentos de vidro 951773294 e 951773298–300 do SkyWalk.
+
+## Nota de revisão 6 (2026-12-10, Rogers Centre fiel à foto 4, com letreiro)
+
+**Exceção à regra "sem letreiros" desta spec, decidida pelo usuário em 2026-12-10.** O Rogers Centre recebe o nome "ROGERS CENTRE" em vermelho duas vezes na fachada sul, perto do topo do muro, como na foto 4.
+- As letras são de bastão, feitas de caixas (`tools/landmarks/letters.mjs`). É uma fonte própria e não copia o logotipo nem a tipografia da marca.
+- Medidas: 3,4 m de altura, a 0,7 m da face, na frente das aletas.
+- Continuam fora do modelo: banners de jogadores, logotipos de times, bandeiras e as outras regras de "sem marca" (quiosques, exposições, entrada da CN Tower).
+
+Outras mudanças a partir da foto 4:
+- **Teto:** borda dos painéis como uma faixa branca e grossa em arco (ESTIMADO 3,4 m), nervuras finas e mais claras, teto mais claro.
+- **Faixa verde-escura do concourse:** a 8,5–11,5 m acima da rua de cada trecho (o terreno sobe até 9 m ao redor do estádio).
+- **Pódio:** aberturas horizontais só em pavimentos alternados, com vidro mais claro.
+
+O modelo `near` passa a ter 40 mil triângulos e 1,95 MB.
