@@ -13,14 +13,44 @@ import {buildingGrade} from './building-grounding.js';
 
 export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
-export function torontoGround(data,context){
+export function torontoGround(data,context,{underpasses=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
+  if(underpasses.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // carved on a copy
   const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:800000});
+  if(underpasses.length)carveUnderpasses(terrain,data,underpasses);
   return {
     ...terrain,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
     grade(points){const {high,low}=buildingGrade(terrain,points);return {high,low};},
   };
+}
+
+// Spec 0043 (revisão 8): street underpasses. The HRDEM keeps the rail corridor's surface over an
+// underpass (Lower Simcoe St under the Union Station rail corridor), so the street climbed over the
+// tracks. Along each underpass way the ground is lowered to a straight grade between the ground at
+// its two portals, over the road's half width plus `margin` (the 8 m grid needs a band wide enough
+// to hold two vertices across); the tracks then cross on a deck (toronto-corridor.js).
+export function carveUnderpasses(terrain,data,underpasses,margin=7){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;
+  const dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
+  for(const u of underpasses){
+    const pts=u.points;if(!pts||pts.length<2)continue;
+    const lengths=[0];for(let i=1;i<pts.length;i++)lengths.push(lengths[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    const total=lengths.at(-1)||1,y0=terrain.at(...pts[0]),y1=terrain.at(...pts.at(-1)),band=(u.half??4)+margin;
+    const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
+    const c0=Math.max(0,Math.floor((Math.min(...xs)-band-xAt(0))/dx)),c1=Math.min(width-1,Math.ceil((Math.max(...xs)+band-xAt(0))/dx));
+    const r0=Math.max(0,Math.floor((Math.min(...zs)-band-zAt(0))/dz)),r1=Math.min(height-1,Math.ceil((Math.max(...zs)+band-zAt(0))/dz));
+    for(let row=r0;row<=r1;row++)for(let col=c0;col<=c1;col++){
+      const x=xAt(col),z=zAt(row);let best=null;
+      for(let i=1;i<pts.length;i++){
+        const [ax,az]=pts[i-1],[bx,bz]=pts[i],vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));
+        const d=Math.hypot(ax+vx*t-x,az+vz*t-z);if(!best||d<best.d)best={d,s:lengths[i-1]+t*Math.sqrt(L2)};
+      }
+      if(!best||best.d>band)continue;
+      const y=y0+(y1-y0)*best.s/total,k=row*width+col;
+      if(data.heightsCm[k]/100-zero>y)data.heightsCm[k]=Math.round((y+zero)*100);
+    }
+  }
 }
 
 // The ground mesh: same vertices and the same diagonal as createTerrain().at.

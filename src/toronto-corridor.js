@@ -115,31 +115,45 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Spec 0043 (revisão 7): underpasses. The HRDEM is bare earth, so where a street dips under the
   // rail corridor (Lower Simcoe, York, Bay…) the tracks were draped down the ramp and across the
   // asphalt. A piece of track over a car road whose ground lies 2 m or more below the track bed
-  // 12 m along it on either side is on a bridge: the track is not drawn on the street, and a deck
+  // 24 m along it on either side is on a bridge: the track is not drawn on the street, and a deck
   // spans it at the bed's height.
   const carRoads=(data.roads??[]).map(r=>asPath(r)).filter(isCarRoad);
-  const bridgeDecks=new Batch(),deckBox=new THREE.BoxGeometry(1,1,1),deckColor=new THREE.Color(0x8d8a84);
   const pieces=(points)=>{const out=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;
     const n=Math.ceil(l/2);for(let j=0;j<n;j++)out.push([[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n],[a[0]+(b[0]-a[0])*(j+1)/n,a[1]+(b[1]-a[1])*(j+1)/n]]);}return out;};
+  // The car road (and its segment) a track piece crosses, with the track bed height, or null.
   const overRoad=([a,b])=>{
-    const c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-    if(!carRoads.some(f=>f.points.some((r,i)=>i&&nearSegment(c,f.points[i-1],r)<roadHalf(f)+1)))return null;
+    const c=[(a[0]+b[0])/2,(a[1]+b[1])/2];let hit=null;
+    for(const f of carRoads)for(let i=1;i<f.points.length;i++){const d=nearSegment(c,f.points[i-1],f.points[i]);if(d<roadHalf(f)+1&&(!hit||d<hit.d))hit={d,f,i};}
+    if(!hit)return null;
     const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
-    const bed=Math.min(groundY(c[0]+u[0]*12,c[1]+u[1]*12),groundY(c[0]-u[0]*12,c[1]-u[1]*12));
-    return bed-groundY(...c)>=2?bed:null;
+    const bed=Math.min(groundY(c[0]+u[0]*24,c[1]+u[1]*24),groundY(c[0]-u[0]*24,c[1]-u[1]*24));
+    return bed-groundY(...c)>=2?{...hit,bed,c}:null;
   };
+  const floating=new Batch(),spans=new Map();
   for(const rail of data.rails??[]){
     if(rail.bridge&&rail.bridge!=='no')continue;
     if(rail.railway==='tram'){for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.035,steel);continue;}
     for(const seg of pieces(rail.points)){
-      const bed=overRoad(seg);
-      if(bed===null){strip(rails,seg,0,1.6,.02,ballast);for(const o of [-.72,.72])strip(rails,seg,o,.04,.16,steel);continue;}
-      const [a,b]=seg,l=Math.hypot(b[0]-a[0],b[1]-a[1]);
-      bridgeDecks.add(deckBox,place((a[0]+b[0])/2,bed-.6,(a[1]+b[1])/2,-Math.atan2(b[1]-a[1],b[0]-a[0]),[l+.1,1.2,4.4]),deckColor);
+      const over=overRoad(seg);
+      if(!over){strip(rails,seg,0,1.6,.02,ballast);for(const o of [-.72,.72])strip(rails,seg,o,.04,.16,steel);continue;}
+      // On the deck: the track at the bed's height, not draped down to the street.
+      strip(floating,seg,0,1.6,over.bed+.02,ballast);for(const o of [-.72,.72])strip(floating,seg,o,.04,over.bed+.16,steel);
+      const key=over.f.osmId+':'+over.i,span=spans.get(key)??{f:over.f,i:over.i,beds:[],s:[]};
+      const p=over.f.points[over.i-1],q=over.f.points[over.i],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1;
+      span.beds.push(over.bed);span.s.push(((over.c[0]-p[0])*(q[0]-p[0])+(over.c[1]-p[1])*(q[1]-p[1]))/L);spans.set(key,span);
     }
   }
-  if(!bridgeDecks.empty){const g=bridgeDecks.geometry(),m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});
-    const mesh=new THREE.Mesh(g,m);mesh.name='toronto:rail-underpass-decks';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{g.dispose();m.dispose();});}
+  // One deck per road segment the tracks cross: a slab over the road's width plus the sidewalks,
+  // from the first track to the last (+3 m), its top at the lowest track bed (the tracks stay on it).
+  const decks=new Batch(),deckBox=new THREE.BoxGeometry(1,1,1),deckColor=new THREE.Color(0x8d8a84);
+  for(const {f,i,beds,s} of spans.values()){
+    const p=f.points[i-1],q=f.points[i],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/L,(q[1]-p[1])/L];
+    const s0=Math.min(...s)-3,s1=Math.max(...s)+3,mid=(s0+s1)/2,top=Math.min(...beds)+.03;
+    decks.add(deckBox,place(p[0]+u[0]*mid,top-.7,p[1]+u[1]*mid,-Math.atan2(u[1],u[0]),[s1-s0,1.4,2*(roadHalf(f)+4)]),deckColor);
+  }
+  for(const [batch,name] of [[decks,'toronto:rail-underpass-decks'],[floating,'toronto:rail-underpass-tracks']]){
+    if(batch.empty)continue;const g=batch.geometry(),m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});
+    const mesh=new THREE.Mesh(g,m);mesh.name=name;mesh.castShadow=batch===decks;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{g.dispose();m.dispose();});}
   deckBox.dispose();
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;

@@ -225,3 +225,13 @@ O modelo `near` passa a ter 40 mil triângulos e 1,95 MB.
 3. **Ponte Rod Robbie.** O piso listrado era sombra de uma superfície de face dupla. Virou uma laje fechada.
 4. **Vidro vermelho da base da CN Tower.** Agora fica só nas paredes do prédio da entrada voltadas para ela. Antes, a parede norte de 40 m sobre a ferrovia e o prédio vizinho também eram vermelhos.
 5. **Trilhos sobre ruas rebaixadas.** Um pedaço de trilho sobre uma rua cujo chão fica ≥ 2 m abaixo do leito (12 m ao longo do trilho) não é mais desenhado no asfalto. No lugar dele vai um tabuleiro de ponte na altura do leito.
+
+## Nota de revisão 8 (2026-12-11, passagem inferior da Lower Simcoe)
+
+O print em (6477, 978) mostrava a rua subindo por cima da ferrovia, com uma faixa larga de asfalto e os trilhos desenhados sobre ela. A causa é o HRDEM: é chão nu e guarda a superfície do corredor ferroviário sobre a passagem inferior. O OSM mapeia a rua como `tunnel=yes`, `layer=-1`, `maxheight=4.65`. Mudanças:
+
+- **Importador.** Grava `underpasses`: as 4 vias de `OPEN_UNDERPASSES`, com a meia-largura calculada por `lanes` e pela ciclovia.
+- **Terreno.** `torontoGround(..., {underpasses})` rebaixa o terreno ao longo dessas vias, numa cópia dos dados. O perfil é uma rampa reta entre os dois portais, e a faixa vai até a meia-largura + 7 m, porque a grade é de 8 m.
+- **Rua.** A rua desce e passa por baixo, como na realidade. As faixas e a ciclovia seguem as tags do OSM (2 + 1 faixas de mão única).
+- **Trilhos.** Os trechos sobre a rua rebaixada viraram um tabuleiro: uma laje por segmento de rua cruzado, cobrindo a largura da rua + 4 m de cada lado. Os trilhos passam por cima, na altura do leito.
+- **Alcance.** As passagens de York St e Bay St, nos setores V4 aprovados, não mudam.

@@ -885,6 +885,14 @@ def main(argv=None):
                      and e.get('tags', {}).get('tunnel') in (None, 'no')]
         output['corridorStations'] = tc.station_registry(wide, nodes, local, car_roads)
         output['corridor']['unionBuilding'] = tc.UNION_BUILDING
+        # Spec 0043 (revisão 8): the open underpasses, for the runtime to lower the HRDEM along them.
+        def half_width(tags):
+            if tags.get('highway') in ('footway', 'path', 'pedestrian'):
+                return 1.5
+            return 1.75 * int(str(tags.get('lanes', '2')).split(';')[0] or 2) + (2 if tags.get('cycleway:right') or tags.get('cycleway') else 0)
+        output['underpasses'] = [{'osmId': e['id'], 'half': half_width(e.get('tags', {})),
+                                  'points': [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False)] for n in e['nodes'] if n in nodes]}
+                                 for e in sorted(wide['elements'], key=lambda e: e['id']) if e['type'] == 'way' and e['id'] in OPEN_UNDERPASSES]
     else:
         output['overview'] = overview(context)
     args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
