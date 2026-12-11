@@ -168,3 +168,10 @@ export function underpassRuns(underpasses,{cap=16,sample=16}={}){
     },
   };
 }
+
+// Runs cut into pieces of at most `size` stations (sharing their ends), so a lookup only walks the
+// pieces whose bounds hold the point.
+export function chunkRuns(runs,size=16){
+  return runs.flatMap(run=>{const out=[];for(let i=0;i<run.stations.length-1;i+=size-1)
+    out.push({...run,bounds:undefined,stations:run.stations.slice(i,i+size)});return out.filter(r=>r.stations.length>1);});
+}

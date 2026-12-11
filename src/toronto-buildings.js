@@ -2,7 +2,14 @@ import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
 import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
-import {addPlinth,groundGrade} from './toronto-ground.js';
+import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
+
+// The median ground along a ring's edges, sampled every 3 m.
+export function perimeterMedian(ring,at=groundY){
+  const ys=[];for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/3));
+    for(let j=0;j<n;j++)ys.push(at(a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n));}
+  if(!ys.length)return null;ys.sort((x,y)=>x-y);return ys[ys.length>>1];
+}
 
 // Buildings of the real Toronto scene (docs/specs/0017). OSM gives the footprint,
 // building:levels, building:part (tower massing) and the shops inside; the
@@ -427,7 +434,11 @@ export function buildTorontoBuildings(world,features,quality='high'){
   };
   // Spec 0018: each building is level, its floor on the highest ground under it, with a plinth
   // down past the lowest (the park's grounding rule, spec 0011). Batch.lift raises every piece.
-  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=high;plan.plinth=high-low;}
+  // Spec 0043 (revisão 11): on ground that falls more than 4 m under it (the Convention Centre
+  // between Front St and the rail corridor), the highest point lifted the whole building over the
+  // street on a storey-high plinth. There it stands on the median ground along its walls instead:
+  // it meets the street, and is set into the slope where the ground is higher.
+  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=high>low+4?perimeterMedian(plan.ring)??high:high;plan.plinth=plan.base-low;}
   for(const plan of plans){
     Batch.lift=plan.base;
     const rand=seeded((Number(plan.osmId)%2147483647)+31);

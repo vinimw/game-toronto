@@ -16,7 +16,9 @@ import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
 const data=JSON.parse(await readFile('public/data/toronto-landmarks.json','utf8'));
 // The runtime ground (same HRDEM crop and box), for structures that span uneven ground.
 const city=JSON.parse(await readFile('public/data/toronto-city.osm.json','utf8'));
-const world=torontoGround(JSON.parse(await readFile('public/data/toronto-terrain.json','utf8')),city.terrainBox);
+// Spec 0043 (revisão 11): the very ground the game uses (underpasses carved, retaining walls cut,
+// caps), so each model meets the ground it is placed on.
+const world=torontoGround(JSON.parse(await readFile('public/data/toronto-terrain.json','utf8')),city.terrainBox,{underpasses:city.underpasses??[],cutWalls:city.cutWalls??[]});
 const byId=Object.fromEntries(data.landmarks.map(l=>[l.id,l]));
 // Far models only where the landmark reads from far away (the tower, the stadium roof).
 const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildRogersCentre,['near','far']],

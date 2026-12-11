@@ -143,6 +143,10 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Revisão 9: the underpass as one structure, in the frame of its widest road (u along it, n
   // across): one deck over all its ways (roads and sidewalks) from the first track to the last,
   // the tracks on it at one height (its walls are trenches: trenches.js, revisão 10).
+  // Revisão 11: a track piece whose probe fell into the carved street (a bed metres below the
+  // others) pulled the whole deck down onto the road: the deck's top is the lowest bed within 1 m
+  // of the median (every piece over the street still lies on it).
+  const deckTop=beds=>{const sorted=[...beds].sort((x,y)=>x-y),median=sorted[sorted.length>>1];return Math.min(...sorted.filter(b=>b>=median-1))+.03;};
   const group=world.city?.underpasses??[];
   if(onDeck.length&&group.length){
     const main=group.reduce((a,b)=>b.half>a.half?b:a),p=main.points[0],q=main.points.at(-1);
@@ -151,7 +155,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     const at=(s,o)=>[p[0]+u[0]*s+n[0]*o,p[1]+u[1]*s+n[1]*o],yaw=-Math.atan2(u[1],u[0]);
     const offs=group.flatMap(w=>w.points.map(pt=>[O(pt),w.half])),along=group.flatMap(w=>w.points.map(S));
     const oMin=Math.min(...offs.map(([o,h])=>o-h))-.5,oMax=Math.max(...offs.map(([o,h])=>o+h))+.5;
-    const ss=onDeck.map(d=>S(d.c)),s0=Math.min(...ss)-3,s1=Math.max(...ss)+3,top=Math.min(...onDeck.map(d=>d.bed))+.03;
+    const ss=onDeck.map(d=>S(d.c)),s0=Math.min(...ss)-3,s1=Math.max(...ss)+3,top=deckTop(onDeck.map(d=>d.bed));
     const structure=new Batch(),box=new THREE.BoxGeometry(1,1,1),concrete=new THREE.Color(0x9a968e),slab=new THREE.Color(0x85827c);
     const [dx,dz]=at((s0+s1)/2,(oMin+oMax)/2);
     structure.add(box,place(dx,top-.7,dz,yaw,[s1-s0,1.4,oMax-oMin+1.2]),slab);

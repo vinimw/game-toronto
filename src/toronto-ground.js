@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import {createTerrain} from './high-park-terrain.js';
 import {buildingGrade} from './building-grounding.js';
-import {cutRuns,editGround,underpassRuns} from './trenches.js';
+import {chunkRuns,cutRuns,editGround,trenchCapAt,underpassRuns} from './trenches.js';
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
@@ -27,11 +27,15 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[]}={}){
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
   if(underpasses.length)carveUnderpasses(terrain,data,underpasses);
-  const trenches=[...cuts,...under.finish(terrain.at)];
+  const trenches=chunkRuns([...cuts,...under.finish(terrain.at)]);
+  // Revisão 11: the caps behind the trench walls are ground. at() includes them, so walks,
+  // furniture, buildings and she follow them (the tiles keep the 8 m grid, under the caps).
+  const at=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
+  const surface={...terrain,at};
   return {
-    ...terrain,trenches,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,at,trenches,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
-    grade(points){const {high,low}=buildingGrade(terrain,points);return {high,low};},
+    grade(points){const {high,low}=buildingGrade(surface,points);return {high,low};},
   };
 }
 

@@ -260,3 +260,17 @@ O HRDEM tem células de 8 m. Por isso um muro de arrimo de 6–9 m (o corredor f
 - **Desenho.** Muro de concreto contínuo do nível baixo ao alto + 0,9 m de parapeito, sem degraus. Atrás dele, uma "tampa" com o próprio material do chão, no nível alto, cobrindo o que sobra do talude dentro da célula de 8 m: 8 m de largura nos muros de arrimo, 16 m na passagem.
 - **Personagem e colisão.** Ela pisa na tampa (`standingSurface`) e o muro tem colisão. Sob a ponte Rod Robbie, o muro e a tampa ficam abaixo do tabuleiro e não bloqueiam.
 - **Peças antigas.** As peças de muro da revisão 4 (`cn-district-details.js`) sobre um trecho tratado não são mais desenhadas. As paredes da passagem da revisão 9 passam a ser estas.
+
+## Nota de revisão 11 (2026-12-11, correções dos cortes verticais e da Front St)
+
+Quatro prints do usuário, com as coordenadas:
+
+1. **(6344, 883) e (6309, 884), Front St: prédio sobre um pedestal.** O Convention Centre (North Building, 32023077) apoiava o piso no ponto mais alto sob a planta, porque o terreno cai 11,7 m entre a Front St e o corredor. Isso deixava um pedestal de ~6 m sobre a rua (era assim desde a V4).
+   - Regra nova, que substitui a da 0011/0018 só para esses casos: um prédio cujo terreno varia mais de 4 m sob a planta fica no terreno mediano ao longo das paredes (amostra a cada 3 m). Ele encosta na rua e entra no terreno onde o chão é mais alto.
+   - Prédios com variação ≤ 4 m não mudam.
+2. **(6309, 884): caixa branca na pista.** Era o food truck "Don Juan's" (nó OSM `amenity=fast_food` mapeado onde ele estaciona). Quiosques sobre a pista de uma rua de carros (meia-largura = 1,75 m × faixas + 0,5 m) não são desenhados.
+3. **(6470, 940): tabuleiro da passagem da Lower Simcoe quase na rua.** Um pedaço de trilho na borda norte media o leito dentro da vala (−33,2 m em vez de −29,5 m), e o topo do tabuleiro usava o mínimo. Agora o topo é o menor leito dentro de 1 m da mediana; todos os pedaços sobre a rua continuam no tabuleiro.
+4. **(6188, 1063): cabeceira sul da ponte Rod Robbie.**
+   - O modelo da ponte foi gerado sobre o terreno original, mas o jogo o posiciona sobre o terreno ajustado: a base subiu 1,67 m (o Rogers Centre, 0,15 m). Agora `build-landmarks.mjs` usa o mesmo terreno do jogo, com passagens e cortes. Todos os marcos foram regerados; só a ponte, o Rogers e o SkyWalk mudaram.
+   - O caminho além da cabeceira era desenhado no talude, abaixo da "tampa" do corte, e aparecia em triângulos. Agora a tampa faz parte do chão: `at()` = máximo(grade, tampas). Caminhos, móveis, prédios e a personagem seguem a tampa; os ladrilhos do chão continuam na grade de 8 m, por baixo.
+   - Os trechos são divididos em pedaços de 16 estações: 200 mil consultas de `at()` levam ~0,1 s.

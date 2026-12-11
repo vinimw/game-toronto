@@ -32,6 +32,8 @@ const area=r=>Math.abs(r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];retu
 const inside=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
 const STAND_AMENITIES=new Set(['fast_food','ice_cream','cafe']);
 
+const CAR_ROADS=new Set(['motorway','trunk','primary','secondary','tertiary','unclassified','residential','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link']);
+
 export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[],trenches=[]}={}){
   const root=new THREE.Group();root.name='toronto:cn-district:'+sectorId;
   const obstacles=[],batch=new Batch(),bridged=underBridge(landmarks,1);
@@ -129,6 +131,8 @@ export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[],
     const t=point.tags??{};
     if(point.type!=='storefront'||!STAND_AMENITIES.has(t.amenity)||(t.level&&t.level!=='0'))continue;
     const at=[point.x,point.z];if(rings.some(r=>r&&inside(at,r)))continue;
+    // Revisão 11: a food truck mapped where it parks (Front St) is not a kiosk in the traffic lane.
+    if((data.roads??[]).some(w=>CAR_ROADS.has(w.highway)&&w.points.some((r,j)=>j&&near(at,w.points[j-1],r)<1.75*(parseInt(w.lanes)||2)+.5)))continue;
     const y=groundY(...at),k=Math.abs(Number(point.osmId))%C.awnings.length,yaw=(Math.abs(Number(point.osmId))%4)*Math.PI/2;
     batch.add(box,place(at[0],y+1.3,at[1],yaw,[3,2.6,2.2]),C.kiosk);
     batch.add(box,place(at[0],y+1.0,at[1],yaw,[3.08,.08,2.4]),C.counter);
