@@ -1,4 +1,4 @@
-// The avatar waves, sits, and stands in a loop while the player is idle.
+// Schedule character actions while the player is idle.
 // The caller supplies elapsed time and reports when the ground pose is ready.
 
 // Seconds of stillness before the first greeting, and between later ones
@@ -37,11 +37,15 @@ export function greetingPose(time, out = {}) {
 // 'cancelling' (the player acted; easing the pose out).
 export class IdleGreeting {
   constructor({firstDelay = IDLE_FIRST_DELAY, repeatDelay = IDLE_REPEAT_DELAY,
-    duration = GREETING_DURATION, cancelSeconds = GREETING_CANCEL_SECONDS} = {}) {
+    duration = GREETING_DURATION, cancelSeconds = GREETING_CANCEL_SECONDS,
+    random = Math.random, actions = ['greet','sit','thumbs-up','sleepy']} = {}) {
     this.firstDelay = firstDelay;
     this.repeatDelay = repeatDelay;
     this.duration = duration;
     this.cancelSeconds = cancelSeconds;
+    this.random = random;
+    this.actions = actions;
+    this.lastAction = null;
     this.pose = greetingPose(0);
     this.reset();
   }
@@ -49,7 +53,7 @@ export class IdleGreeting {
   reset() {
     this.phase = 'waiting';
     this.wait = this.firstDelay; // seconds of stillness still needed
-    this.next = 'greet';
+    this.next = null;
     this.time = 0;               // seconds into the current greeting
     this.fade = 0;               // 1 while playing, easing to 0 when cancelled
     this.count = 0;              // greetings completed since the last reset
@@ -67,32 +71,51 @@ export class IdleGreeting {
     this.wait = this.repeatDelay;
   }
 
+  start(action) {
+    this.lastAction = action;
+    this.finish(null);
+    if(action==='greet'){
+      this.phase='greeting';
+      this.fade=1;
+    }else if(action==='sit'){
+      this.phase='sitting';
+    }
+  }
+
   // `still` is true while the player is doing nothing at all.
-  update(dt, still, sitPhase = 'standing') {
+  update(dt, still, sitPhase = 'standing', busy = false, startExternal) {
     if (!(dt > 0)) dt = 0;
     if (!still) {
       if (this.phase === 'greeting') this.phase = 'cancelling';
       if (this.phase === 'sitting' || this.phase === 'rising') this.phase = 'waiting';
-      this.wait = this.firstDelay;
-      this.next = 'greet';
+      if(!busy)this.wait = this.firstDelay;
+      this.next = null;
       this.count = 0;
     }
     if (this.phase === 'waiting') {
       const ready = this.next === 'stand' ? sitPhase === 'seated' : sitPhase === 'standing';
-      if (still && ready) {
+      if (still && !busy && ready) {
         this.wait -= dt;
         if (this.wait <= 1e-9) {
-          this.phase = this.next === 'sit' ? 'sitting' : this.next === 'stand' ? 'rising' : 'greeting';
-          if (this.phase === 'greeting') {
-            this.time = 0;
-            this.fade = 1;
+          if(this.next==='stand'){
+            this.phase='rising';
+          }else{
+            const options=this.actions.filter(action=>action!==this.lastAction
+              && (startExternal||action==='greet'||action==='sit'));
+            if(options.length){
+              const action=options[Math.floor(this.random()*options.length)];
+              this.start(action);
+              if(action!=='greet'&&action!=='sit')startExternal(action);
+            }else{
+              this.wait=this.repeatDelay;
+            }
           }
         }
       }
     } else if (this.phase === 'greeting') {
       this.time += dt;
       if (this.time >= this.duration) {
-        this.finish('sit');
+        this.finish(null);
         this.count++;
       }
     } else if (this.phase === 'cancelling') {
@@ -105,7 +128,7 @@ export class IdleGreeting {
     } else if (this.phase === 'sitting' && sitPhase === 'seated') {
       this.finish('stand');
     } else if (this.phase === 'rising' && sitPhase === 'standing') {
-      this.finish('greet');
+      this.finish(null);
     }
     if (!this.active) greetingPose(0, this.pose);
     else {

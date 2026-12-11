@@ -21,3 +21,5 @@ Os testes verificam os cinco segundos na primeira espera, nas repetições e ap�
 
 ## Notas posteriores
 *(append-only)*
+
+- [0062 · Ações ociosas aleatórias](0062-acoes-ociosas-aleatorias.md). Preserva a pausa de cinco segundos e substitui a sequência fixa pelo sorteio.

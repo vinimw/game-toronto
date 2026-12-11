@@ -13,15 +13,18 @@ export function createWristSupportSkin(mesh,forearm,hand,pelvis,thigh) {
   if(forearmIndex<0||handIndex<0||Array.isArray(mesh.material))return null;
   const pelvisIndex=skeleton.bones.indexOf(pelvis);
   const thighIndex=skeleton.bones.indexOf(thigh);
+  const spineIndex=skeleton.bones.findIndex(bone=>bone.name==='Spine');
 
   const pivot=new Vector3(), axis=new Vector3();
   const strength={value:0};
   const pose={value:0};
+  const gesture={value:0};
   const uniforms={
     supportWristPivot:{value:pivot},
     supportWristAxis:{value:axis},
     supportWristStrength:strength,
     supportWristPose:pose,
+    gestureWristPose:gesture,
   };
   // This seam has only two meaningful weights. Leave vertices that also
   // follow the elbow or torso under the original skinning.
@@ -31,10 +34,18 @@ export function createWristSupportSkin(mesh,forearm,hand,pelvis,thigh) {
       uniform vec3 supportWristAxis;
       uniform float supportWristStrength;
       uniform float supportWristPose;
+      uniform float gestureWristPose;
       vec4 supportSkinWeights() {
-        if (supportWristPose <= 0.0) return skinWeight;
+        if (supportWristPose <= 0.0 && gestureWristPose <= 0.0) return skinWeight;
         vec4 arm = vec4(equal(skinIndex, vec4(${forearmIndex}.0))) + vec4(equal(skinIndex, vec4(${handIndex}.0)));
         vec4 body = vec4(equal(skinIndex, vec4(${pelvisIndex}.0))) + vec4(equal(skinIndex, vec4(${thighIndex}.0)));
+        if (gestureWristPose > 0.0) {
+          // Keep the cuff attached to the arm as it lifts away from the hip.
+          float followsArm = smoothstep(.35,.75,dot(skinWeight,arm));
+          vec4 torso = body + vec4(equal(skinIndex,vec4(${spineIndex}.0)));
+          vec4 weights = skinWeight * (1.0 - torso * gestureWristPose * followsArm);
+          return weights / dot(weights,vec4(1.0));
+        }
         if (dot(skinWeight,arm) < .001 || dot(skinWeight,body) < .001) return skinWeight;
         // The baked pose has the sleeve close to the hip. Some seam
         // vertices follow both, which pulls cloth toward the extended hand.
@@ -98,10 +109,12 @@ export function createWristSupportSkin(mesh,forearm,hand,pelvis,thigh) {
     return target.setFromRotationMatrix(rotationMatrix.extractRotation(matrix));
   }
   return {
-    update(amount) {
+    update(amount,gestureAmount=0) {
       strength.value=0;
       pose.value=MathUtils.smoothstep(amount,0,.65);
-      if(!amount)return;
+      gesture.value=MathUtils.smoothstep(gestureAmount,0,.9);
+      const volumeAmount=Math.max(amount,gestureAmount);
+      if(!volumeAmount)return;
       hand.getWorldPosition(pivot);
       skinRotation(forearm,forearmIndex,forearmRotation);
       skinRotation(hand,handIndex,handRotation);
@@ -110,7 +123,7 @@ export function createWristSupportSkin(mesh,forearm,hand,pelvis,thigh) {
       const sineSquared=axis.lengthSq();
       if(sineSquared<1e-8)return;
       axis.normalize();
-      strength.value=MathUtils.smoothstep(amount,0,.8)*Math.min(sineSquared,.75);
+      strength.value=MathUtils.smoothstep(volumeAmount,0,.8)*Math.min(sineSquared,.75);
     },
     get midpointScale(){return wristVolumeScale(.5,strength.value);},
   };

@@ -47,3 +47,23 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0041](0041-acabamento-de-cruzamentos.md) | Acabamento de ruas e cruzamentos de Toronto | implementada | render, performance | 0017, 0018, 0019, `city-streets.js`, `toronto-street-art.js` |
 | [0042](0042-pintura-viaria-estavel.md) | Pintura viária estável em movimento | implementada | render, performance | 0017, 0018, 0019, 0041, `toronto-street-art.js`, `toronto-road-paint.js` |
 | [0043](0043-distrito-da-cn-tower.md) | Distrito da CN Tower em alta fidelidade (Toronto V5) | implementada | mapa-dados, render, assets, performance, ui, build-tooling | 0019 (decisão 8, setores reserved, placeholder), 0018, 0017, 0041, 0042; importador, `toronto-skyline.js`, `toronto-corridor.js`, `toronto-objectives.js`, `local-map.js`, `main.js` |
+| [0044](0044-gesto-de-joia.md) | Gesto de joia da personagem | implementada | personagem, assets | 0038, 0063, `approved-character/thumbs-up.js`, modo de revisão |
+| [0045](0045-botao-de-joia-no-hud.md) | Botão de joia no jogo | implementada | personagem, ui, controles | 0063, 0044, HUD desktop e touch |
+| [0046](0046-fechamento-da-mao-no-gesto-de-joia.md) | Fechamento da mão no gesto de joia | implementada | personagem | 0063, 0044, 0045, `approved-character/thumbs-up.js` |
+| [0047](0047-palma-no-gesto-de-joia.md) | Palma à vista no gesto de joia | implementada | personagem | 0044–0046, 0063, orientação de antebraço, pulso e polegar |
+| [0048](0048-punho-natural-no-gesto-de-joia.md) | Punho natural no gesto de joia | implementada | personagem | 0063, 0046, 0047, pesos e volume da manga |
+| [0049](0049-piscada-natural-da-personagem.md) | Piscada natural da personagem | implementada | personagem, performance | 0014, 0063, `approved-character/blink.js` |
+| [0050](0050-cadencia-das-piscadas.md) | Cadência das piscadas automáticas | implementada | personagem | 0049, intervalos de `approved-character/blink.js` |
+| [0051](0051-gesto-de-sono.md) | Gesto de sono com botão no HUD | implementada | personagem, ui, controles | 0038, 0063, 0045, 0048–0050, `approved-character/sleepy-gesture.js` |
+| [0052](0052-punho-do-gesto-de-sono.md) | Punho do gesto de sono | implementada | personagem | 0063, 0048, 0051, `approved-character/sleepy-gesture.js` |
+| [0053](0053-contato-da-mao-no-rosto.md) | Contato da mão no rosto no gesto Sono | implementada | personagem | 0051, 0052, `approved-character/sleepy-gesture.js` |
+| [0054](0054-apoio-junto-a-palpebra.md) | Apoio junto à pálpebra | implementada | personagem | 0052, 0053, `approved-character/sleepy-gesture.js` |
+| [0055](0055-eixos-do-rig-da-mao.md) | Eixos de flexão do rig da mão | implementada | personagem | 0063, 0052, 0054, `approved-character/full-rig.js` |
+| [0056](0056-sono-com-mao-aberta.md) | Sono com mão aberta | implementada | personagem | 0053–0055, `approved-character/sleepy-gesture.js` |
+| [0057](0057-ritmo-e-manga-do-gesto-sono.md) | Ritmo e manga do gesto Sono | implementada | personagem | 0055, 0056, `approved-character/sleepy-gesture.js` |
+| [0058](0058-sono-apenas-facial.md) | Sono apenas facial | implementada | personagem | 0049, 0055, 0057, `approved-character/sleepy-gesture.js` |
+| [0059](0059-olhos-fechados-no-sono.md) | Pausa de olhos fechados no gesto Sono | implementada | personagem | 0049, 0050, 0058, `approved-character/sleepy-gesture.js` |
+| [0060](0060-gestos-voltados-para-a-camera.md) | Joia e Sono voltados para a câmera | implementada | personagem, camera | 0038, 0045, 0059, `approved-character/avatar.js` |
+| [0061](0061-acoes-no-menu-config.md) | Ações no menu Config | implementada | ui, personagem | 0045, 0060, `main.js` |
+| [0062](0062-acoes-ociosas-aleatorias.md) | Ações ociosas aleatórias | implementada | personagem, ui | 0038, 0039, 0060, 0061, `approved-character/idle-greeting.js` |
+| [0063](0063-rig-completo-da-personagem.md) | Rig completo da personagem aprovada | implementada | personagem, assets, performance | 0014, 0020–0039, `approved-character/avatar.js`, `approved-character/full-rig.js` |

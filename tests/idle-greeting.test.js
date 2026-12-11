@@ -26,7 +26,7 @@ test('the first wait and each repeat both use five seconds',() => {
 });
 
 test('the first greeting starts after 5 s of stillness, not before',() => {
-  const greeting = new IdleGreeting();
+  const greeting = new IdleGreeting({random:()=>0});
   run(greeting, IDLE_FIRST_DELAY - .1);
   assert.equal(greeting.phase, 'waiting');
   assert.equal(greeting.active, false);
@@ -35,8 +35,8 @@ test('the first greeting starts after 5 s of stillness, not before',() => {
   assert.equal(greeting.active, true);
 });
 
-test('it alternates waving, sitting and rising with 5 s after each action finishes',() => {
-  const greeting = new IdleGreeting();
+test('sitting holds for 5 s and rising finishes before the next choice',() => {
+  const greeting = new IdleGreeting({random:()=>0});
   until(greeting, 'greeting');
   const playing = until(greeting, 'waiting');
   assert.ok(Math.abs(playing - GREETING_DURATION) < .05);
@@ -63,12 +63,12 @@ test('it alternates waving, sitting and rising with 5 s after each action finish
   assert.equal(greeting.phase, 'greeting');
   until(greeting, 'waiting');
   assert.equal(greeting.count, 2);
-  assert.equal(greeting.next, 'sit');
+  assert.equal(greeting.lastAction, 'greet');
 });
 
 test('activity while sitting or seated requests standing and restarts the first delay',()=>{
   for(const sitPhase of ['sitting','seated']){
-    const greeting=new IdleGreeting({firstDelay:1,repeatDelay:2});
+    const greeting=new IdleGreeting({firstDelay:1,repeatDelay:2,random:()=>0});
     until(greeting,'greeting');
     until(greeting,'waiting');
     run(greeting,2.1);
@@ -85,7 +85,7 @@ test('activity while sitting or seated requests standing and restarts the first 
 });
 
 test('any activity starts a fresh five-second countdown to the greeting',() => {
-  const greeting = new IdleGreeting();
+  const greeting = new IdleGreeting({random:()=>0});
   run(greeting, 4.5);
   greeting.update(STEP, false);
   run(greeting, 4.5);
@@ -99,11 +99,11 @@ test('any activity starts a fresh five-second countdown to the greeting',() => {
   run(greeting, IDLE_FIRST_DELAY - .1);
   assert.equal(greeting.phase, 'waiting');
   run(greeting, .2);
-  assert.equal(greeting.phase, 'greeting');
+  assert.equal(greeting.phase, 'sitting');
 });
 
 test('moving mid-greeting eases the pose out instead of snapping, then waits 5 s again',() => {
-  const greeting = new IdleGreeting();
+  const greeting = new IdleGreeting({random:()=>0});
   until(greeting, 'greeting');
   run(greeting, 2);
   const before = greeting.pose.turn;
@@ -127,11 +127,11 @@ test('moving mid-greeting eases the pose out instead of snapping, then waits 5 s
   run(greeting, IDLE_FIRST_DELAY - .1);
   assert.equal(greeting.phase, 'waiting');
   run(greeting, .2);
-  assert.equal(greeting.phase, 'greeting');
+  assert.equal(greeting.phase, 'sitting');
 });
 
 test('stopping again before the ease-out ends does not restart the greeting early',() => {
-  const greeting = new IdleGreeting();
+  const greeting = new IdleGreeting({random:()=>0});
   until(greeting, 'greeting');
   run(greeting, 1);
   greeting.update(STEP, false);
@@ -143,7 +143,7 @@ test('stopping again before the ease-out ends does not restart the greeting earl
 });
 
 test('custom delays and reset (dev review shortcut)',() => {
-  const greeting = new IdleGreeting({firstDelay: 1, repeatDelay: 2});
+  const greeting = new IdleGreeting({firstDelay: 1, repeatDelay: 2, random:()=>0});
   run(greeting, 1.1);
   assert.equal(greeting.phase, 'greeting');
   greeting.reset();
@@ -152,8 +152,32 @@ test('custom delays and reset (dev review shortcut)',() => {
   assert.equal(greeting.count, 0);
 });
 
+test('the idle draw excludes the last manual or automatic choice and waits for external gestures',()=>{
+  const greeting=new IdleGreeting({random:()=>.999});
+  const choices=[];
+  const play=action=>choices.push(action);
+  const advance=(seconds,busy=false)=>{
+    for(let frame=0;frame<Math.round(seconds/STEP);frame++)greeting.update(STEP,true,'standing',busy,play);
+  };
+  greeting.start('greet');
+  advance(GREETING_DURATION+.1);
+  advance(4.8);
+  assert.deepEqual(choices,[]);
+  advance(.2);
+  assert.deepEqual(choices,['sleepy']);
+  advance(12,true);
+  assert.deepEqual(choices,['sleepy']);
+  advance(4.9);
+  assert.deepEqual(choices,['sleepy']);
+  advance(.2);
+  assert.deepEqual(choices,['sleepy','thumbs-up']);
+  greeting.update(STEP,false);
+  advance(5.1);
+  assert.deepEqual(choices,['sleepy','thumbs-up','sleepy']);
+});
+
 test('zero or invalid frame time never advances the timer',() => {
-  const greeting = new IdleGreeting();
+  const greeting = new IdleGreeting({random:()=>0});
   for (const dt of [0, -1, NaN, undefined]) greeting.update(dt, true);
   assert.equal(greeting.wait, IDLE_FIRST_DELAY);
 });

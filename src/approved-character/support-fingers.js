@@ -1,4 +1,5 @@
-import {Bone, BufferGeometry, MathUtils, Matrix4, Skeleton, Vector3} from 'three';
+import {Bone, MathUtils, Matrix4, Skeleton, Vector3} from 'three';
+import {withSkinAttributes} from './skin-geometry.js';
 
 const basePivot=new Vector3(.005,.046,.033);
 const tipPivot=new Vector3(.006,.067,.034);
@@ -54,19 +55,7 @@ function addFingerGeometry(mesh,handIndex,handInverse,jointStart) {
     }
     weights.setComponent(vertex,handLane,Math.max(0,remaining));
   }
-  const geometry=new BufferGeometry();
-  geometry.name=source.name;
-  geometry.setIndex(source.index);
-  for(const [name,attribute] of Object.entries(source.attributes))geometry.setAttribute(name,attribute);
-  geometry.setAttribute('skinIndex',indices);
-  geometry.setAttribute('skinWeight',weights);
-  geometry.morphAttributes=source.morphAttributes;
-  geometry.morphTargetsRelative=source.morphTargetsRelative;
-  for(const {start,count,materialIndex} of source.groups)geometry.addGroup(start,count,materialIndex);
-  geometry.setDrawRange(source.drawRange.start,source.drawRange.count);
-  geometry.boundingBox=source.boundingBox?.clone()??null;
-  geometry.boundingSphere=source.boundingSphere?.clone()??null;
-  geometry.userData=source.userData;
+  const geometry=withSkinAttributes(source,indices,weights);
   geometryCache.set(source,geometry);
   return geometry;
 }
