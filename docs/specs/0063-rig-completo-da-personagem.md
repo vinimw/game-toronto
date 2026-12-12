@@ -33,3 +33,4 @@ Os testes usam a malha real para verificar soma de pesos, hierarquia dos dedos, 
 ## Notas posteriores
 
 - 2026-12-11 · A [spec 0049](0049-piscada-natural-da-personagem.md) usa um morph em torno das pálpebras para fechar os olhos com o atlas existente.
+- 2026-12-11 · A [spec 0064](0064-novo-personagem-v3-tripo.md) propõe um segundo personagem (v3 do Tripo) que reaproveita esta camada; o personagem aprovado continua padrão.

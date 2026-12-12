@@ -67,3 +67,4 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0061](0061-acoes-no-menu-config.md) | Ações no menu Config | implementada | ui, personagem | 0045, 0060, `main.js` |
 | [0062](0062-acoes-ociosas-aleatorias.md) | Ações ociosas aleatórias | implementada | personagem, ui | 0038, 0039, 0060, 0061, `approved-character/idle-greeting.js` |
 | [0063](0063-rig-completo-da-personagem.md) | Rig completo da personagem aprovada | implementada | personagem, assets, performance | 0014, 0020–0039, `approved-character/avatar.js`, `approved-character/full-rig.js` |
+| [0064](0064-novo-personagem-v3-tripo.md) | Novo personagem (v3 do Tripo): segundo personagem com as animações do download em Config → Ações | implementada | personagem, assets, performance | 0014, 0049, 0063, `approved-character/*`, `public/assets/characters/` |

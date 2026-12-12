@@ -31,6 +31,8 @@ import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {avatarAsset,regionAssets,shouldPrefetch} from './preload-plan.js';
 import {loadApprovedAvatar} from './approved-character/avatar.js';
+import {loadManAvatar,manAvatarAsset,prepareManAvatar} from './man-character/man-avatar.js';
+import {manActions} from './man-character/man-animation.js';
 import {corridorPolyline,distanceToRoute} from './toronto-city.js';
 const $=id=>document.getElementById(id);
 const flags=new URLSearchParams(location.search);
@@ -73,8 +75,11 @@ $('game').appendChild(renderer.domElement);
 // Real, measured loading progress. The avatar is a required download: it is
 // counted here and awaited before the first scene so it never swaps in later.
 const progress=new LoadingProgress();
+// Spec 0064: ?character=man loads the second character (Tripo model) instead of the approved one.
+const useMan=flags.get('character')==='man';
+const characterAsset=useMan?manAvatarAsset:avatarAsset;
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
-progress.addTotal('download',assets.expectedBytes(avatarAsset));
+progress.addTotal('download',assets.expectedBytes(characterAsset));
 // Review-only shortcut (?idle-first=1&idle-repeat=3) to shorten the idle action waits in dev.
 const greetingTiming={};
 if(import.meta.env.DEV){
@@ -82,7 +87,8 @@ if(import.meta.env.DEV){
   if(first>=0&&flags.has('idle-first'))greetingTiming.firstDelay=first;
   if(repeat>=0&&flags.has('idle-repeat'))greetingTiming.repeatDelay=repeat;
 }
-const avatar=createCharacter(new THREE.Group(),{greeting:greetingTiming,load:()=>loadApprovedAvatar({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
+const loadCharacter=useMan?loadManAvatar:loadApprovedAvatar;
+const avatar=createCharacter(new THREE.Group(),{greeting:greetingTiming,prepare:useMan?prepareManAvatar:undefined,load:()=>loadCharacter({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
 const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
@@ -156,7 +162,7 @@ async function ensureAvatar(){
       [{id:'retry',label:'Tentar novamente'},{id:'simple',label:'Continuar com a personagem simples'}]);
     if(choice==='simple'){avatarSettled=true;return;}
     progress.reset();
-    progress.addTotal('download',assets.expectedBytes(avatarAsset));
+    progress.addTotal('download',assets.expectedBytes(characterAsset));
     $('transition-label').textContent='Carregando Toronto…';
     avatar.retryApproved();
   }
@@ -168,7 +174,8 @@ async function startGame(){
   try{
     await ensureAvatar();
     await manager.load('toronto','start',{keepProgress:true});
-    const cnStart=world.city?.landmarks?.landmarks?.some(l=>l.id==='cn-tower')&&!(import.meta.env.DEV&&(flags.has('city')||flags.has('at')));
+    // Spec 0064: the man character starts at the High Park gate, a lighter scene than the CN Tower district.
+    const cnStart=world.city?.landmarks?.landmarks?.some(l=>l.id==='cn-tower')&&!useMan&&!(import.meta.env.DEV&&(flags.has('city')||flags.has('at')));
     if(cnStart){
       objectiveFirst=['cn-tower','union-station'];
       $('transition-stage').textContent='Preparando o distrito da CN Tower';
@@ -573,7 +580,17 @@ async function travelMetro(fromId,toId){
     showToast(`${to.name} · você saiu na calçada, em frente à entrada da estação.`,4000);
   }
 }
+// Spec 0064: "Correr sozinho" holds forward + run so the run can be inspected and photographed
+// hands-free. Any key or pointer press hands control back.
+let autoRun=false;
+function setAutoRun(on){
+  if(on===autoRun)return;
+  autoRun=on;
+  for(const key of ['w','shift'])on?inputs.keys.add(key):inputs.keys.delete(key);
+}
+window.addEventListener('pointerdown',()=>setAutoRun(false),true);
 window.addEventListener('keydown',e=>{
+  setAutoRun(false);
   const key=e.key.toLowerCase();
   if(key==='escape'){closeModal();toggleMap(false);return;}
   const editing=e.target.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]');
@@ -627,12 +644,19 @@ function requestRecenter(){
 }
 let cameraClearance=null,reviewCameraOverride=null;
 let thumbsUpReviewCamera=null;
-const gestureActions=[
+const approvedActions=[
   {id:'btn-wave',label:'Dar tchau',description:'Dar tchau',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
   {id:'btn-sit',label:'Sentar',description:'Sentar',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
   {id:'btn-thumbs-up',label:'Joia',description:'Fazer joia',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
   {id:'btn-sleepy',label:'Sono',description:'Fazer gesto de sono',available:()=>avatar.canPlaySleepy,play:()=>avatar.playSleepy()},
 ];
+// Spec 0064: the man's clips replace the approved gestures, one button per clip.
+const manButtons=manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}));
+manButtons.push({id:'btn-man-autorun',label:'Correr sozinho',description:'Correr sozinho para frente',available:()=>true,
+  play:()=>{setAutoRun(true);showToast('Correndo sozinho · toque ou aperte uma tecla para parar',4000);return true;}});
+manButtons.push({id:'btn-man-runstill',label:'Correr parado',description:'Animação de corrida sem sair do lugar. Toque de novo para parar',available:()=>true,
+  play:()=>{const on=avatar.toggleHoldRun();showToast(on?'Correndo parado · abra Ações e toque de novo para parar':'Corrida parada',3500);return true;}});
+const gestureActions=useMan?manButtons:approvedActions;
 const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy;
 function updateGestureActions(){
   if(!modalOpen)return;
@@ -681,6 +705,54 @@ if(reviewCapture){
   window.inspectCharacterRig=()=>avatar.rig?{joints:avatar.rig.joints,controls:avatar.rig.controls}:null;
   window.setCharacterRigPose=pose=>avatar.rig?.setPose(pose);
   window.reviewCharacterBlink=amount=>avatar.reviewBlink(amount);
+  window.reviewManRun=time=>avatar.reviewRunAt(time);
+  window.reviewManLayers=layers=>avatar.reviewLayers(layers);
+  window.reviewManAction=(id,time)=>avatar.reviewActionAt(id,time);
+  // Spec 0064: render now and count flat debug colours (red = caps/lining, green = inside of the shell).
+  window.reviewLeak=({isolate=false,at=[]}={})=>{
+    const scene=manager.active.scene,hidden=[],background=scene.background;
+    // isolate: only the avatar, on a magenta background; magenta enclosed by the body = see-through holes.
+    if (isolate) {
+      for (const child of scene.children) if (child!==avatar.root && child.visible && !child.isLight) {child.visible=false;hidden.push(child);}
+      scene.background=new THREE.Color(1,0,1);
+    }
+    renderer.render(scene,camera);
+    for (const child of hidden) child.visible=true;
+    scene.background=background;
+    const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,px=new Uint8Array(w*h*4);
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);
+    let red=0,green=0,blue=0,rx=0,ry=0,gx=0,gy=0;
+    for (let i=0;i<w*h;i++) {
+      const r=px[i*4],g=px[i*4+1],b=px[i*4+2],x=i%w,y=h-1-Math.floor(i/w);
+      if (r>200&&g<50&&b<50) {red++;rx+=x;ry+=y;}
+      else if (g>200&&r<50&&b<50) {green++;gx+=x;gy+=y;}
+      else if (b>200&&r<50&&g<50) blue++;
+    }
+    let holes=0,holeX=0,holeY=0;const regions=[];
+    if (isolate) {
+      const magenta=i=>px[i*4]>200&&px[i*4+1]<60&&px[i*4+2]>200,seen=new Uint8Array(w*h),queue=[];
+      for (let x=0;x<w;x++) for (const y of [0,h-1]) {const i=y*w+x;if (magenta(i)&&!seen[i]) {seen[i]=1;queue.push(i);}}
+      for (let y=0;y<h;y++) for (const x of [0,w-1]) {const i=y*w+x;if (magenta(i)&&!seen[i]) {seen[i]=1;queue.push(i);}}
+      while (queue.length) {
+        const i=queue.pop(),x=i%w,y=Math.floor(i/w);
+        for (const j of [x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1]) if (j>=0&&!seen[j]&&magenta(j)) {seen[j]=1;queue.push(j);}
+      }
+      for (let i=0;i<w*h;i++) if (magenta(i)&&!seen[i]) {holes++;holeX+=i%w;holeY+=h-1-Math.floor(i/w);}
+      // Each enclosed region: size and box in % of the screen (y from the top).
+      for (let i=0;i<w*h;i++) if (magenta(i)&&!seen[i]) {
+        let n=0,x0=w,x1=0,y0=h,y1=0;seen[i]=1;queue.push(i);
+        while (queue.length) {
+          const k=queue.pop(),x=k%w,y=Math.floor(k/w);n++;
+          x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+          for (const j of [x>0?k-1:-1,x<w-1?k+1:-1,y>0?k-w:-1,y<h-1?k+w:-1]) if (j>=0&&!seen[j]&&magenta(j)) {seen[j]=1;queue.push(j);}
+        }
+        regions.push({n,box:[Math.round(x0/w*100),Math.round((h-1-y1)/h*100),Math.round(x1/w*100),Math.round((h-1-y0)/h*100)]});
+      }
+      regions.sort((a,b)=>b.n-a.n);
+    }
+    const colors=at.map(([x,y])=>{const i=((h-1-y)*w+x)*4;return [px[i],px[i+1],px[i+2]];});
+    return {w,h,red,green,blue,holes,colors,regions:regions.slice(0,6),holeAt:holes?[Math.round(holeX/holes/w*100),Math.round(holeY/holes/h*100)]:null,redAt:red?[Math.round(rx/red/w*100),Math.round(ry/red/h*100)]:null,greenAt:green?[Math.round(gx/green/w*100),Math.round(gy/green/h*100)]:null};
+  };
   window.playCharacterThumbsUp=playThumbsUpReview;
   window.inspectCollisionReview=(x,z,details=true)=>details?({probe:stats.canWalk.inspect(x,z),rejections:stats.collisionTrace,
     terrain:stats.terrain?.at(x,z),water:world.features.filter(f=>f.kind==='water').map(f=>({osmId:f.osmId,level:stats.terrain?.waterLevel(f.points)}))}):{probe:stats.canWalk.inspect(x,z)};
