@@ -29,3 +29,4 @@ Em desenvolvimento, com `?review=1`, `window.reviewCharacterBlink()` toca uma pi
 - 2026-12-11 · A [spec 0050](0050-cadencia-das-piscadas.md) calibra a cadência regular em torno de 4,2 s.
 
 - [0051 · Gesto de sono](0051-gesto-de-sono.md). O gesto Sono usa o mesmo fechamento das pálpebras durante a expressão.
+- 2026-12-11 · A [spec 0064](0064-novo-personagem-v3-tripo.md) propõe um segundo personagem (v3 do Tripo) que reaproveita esta camada; o personagem aprovado continua padrão.

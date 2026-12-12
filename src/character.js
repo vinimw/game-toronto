@@ -41,7 +41,7 @@ function solveLeg(leg,hipHeight,footY,forward){
   leg.ankle.rotation.x=knee-hip;
 }
 
-export function createCharacter(scene,{load=typeof window==='undefined'?null:loadApprovedAvatar,greeting}={}){
+export function createCharacter(scene,{load=typeof window==='undefined'?null:loadApprovedAvatar,prepare=prepareApprovedAvatar,greeting}={}){
   const root=new THREE.Group();
   root.name='character-v2';
   scene.add(root);
@@ -106,7 +106,7 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
   // A failed download leaves the procedural avatar and records why, so the
   // loading screen can offer a retry instead of failing silently.
   const attach=source=>Promise.resolve().then(source).then(asset=>{
-    approved=prepareApprovedAvatar(asset,root,{greeting});
+    approved=prepare(asset,root,{greeting});
     for(const child of root.children) if(child.isBone) child.visible=false;
     loadError=null;
     return true;
@@ -124,6 +124,13 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
     get ready(){return ready;},
     get rig(){return approved?.rig??null;},
     reviewBlink(amount){approved?.reviewBlink(amount);},
+    get actions(){return approved?.actions??[];},
+    canPlayAction(id){return approved?.canPlayAction?.(id)??false;},
+    playAction(id){return approved?.playAction?.(id)??false;},
+    toggleHoldRun(){return approved?.toggleHoldRun?.()??false;},
+    reviewRunAt(time){return approved?.reviewRunAt?.(time)??null;},
+    reviewLayers(layers){return approved?.reviewLayers?.(layers)??null;},
+    reviewActionAt(id,time){return approved?.reviewActionAt?.(id,time)??null;},
     get canPlayThumbsUp(){return approved?.canPlayThumbsUp??false;},
     get thumbsUpTime(){return approved?.thumbsUpTime??null;},
     playThumbsUp(){return approved?.playThumbsUp()??false;},

@@ -1,0 +1,263 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {assetUrl} from '../asset-url.js';
+import {assets} from '../asset-fetch.js';
+import {addArmholeCaps} from './armpit-caps.js';
+import {cleanAvatarAtlas} from '../approved-character/atlas-seams.js';
+import {
+  ACTION_FADE,HIPS,MAN_HEIGHT,RUN_CLIP,clipTravelSpeed,dampenSwing,symmetrizeGait,manActions,runPlaybackRate,stripRootMotion,
+} from './man-animation.js';
+
+export const manAvatarAsset='assets/characters/man.glb';
+
+// The inside of the shell (back faces, seen through the armholes and the hem) gets the
+// front's lighting with a flipped normal and looks brighter than the shirt. Real fabric
+// is in shadow there: darken back faces. `insideAdd` is a review aid (tint the inside).
+export const INSIDE_SHADE=.45;
+// Above INSIDE_SKIN_FROM (bind-pose height, model of 1 unit) the inside shows through the armholes
+// and the shoulders: paint it the shadowed skin of the torso. Below, near the hem, it stays shirt.
+export const INSIDE_SKIN_FROM=.55;
+// The inner side of the shirt near the armhole, lit as if facing out (radial normal), slightly darker.
+export const INSIDE_FABRIC=.75;
+const insideUniforms={insideShade:{value:INSIDE_SHADE},insideAdd:{value:new THREE.Color(0,0,0)},insideDebug:{value:0},
+  insideSkin:{value:new THREE.Color(0xa9785a)},insideSkinFrom:{value:INSIDE_SKIN_FROM},insideAxisZ:{value:0},insideAsShirt:{value:1}};
+// Skin tone of the inside faces (above INSIDE_SKIN_FROM, when not drawn as fabric), caps and lining.
+function setInsideTone(color) {
+  insideUniforms.insideSkin.value.copy(color);
+}
+function shadeInside(material) {
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.insideShade=insideUniforms.insideShade;
+    shader.uniforms.insideAdd=insideUniforms.insideAdd;
+    shader.uniforms.insideDebug=insideUniforms.insideDebug;
+    shader.uniforms.insideSkin=insideUniforms.insideSkin;
+    shader.uniforms.insideSkinFrom=insideUniforms.insideSkinFrom;
+    shader.uniforms.insideAxisZ=insideUniforms.insideAxisZ;
+    shader.uniforms.insideAsShirt=insideUniforms.insideAsShirt;
+    // Inside faces get a radial (away from the torso axis) normal, skinned like the body's.
+    shader.vertexShader='uniform float insideAxisZ;\nvarying float vManHeight;\nvarying vec3 vRadialNormal;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n\tvManHeight=position.y;')
+      .replace('#include <skinnormal_vertex>','#include <skinnormal_vertex>\n\tvec3 radial=normalize(vec3(position.x,0.,position.z-insideAxisZ)+vec3(0.,1e-4,0.));\n\t#ifdef USE_SKINNING\n\tradial=(skinMatrix*vec4(radial,0.)).xyz;\n\t#endif\n\tvRadialNormal=normalMatrix*radial;');
+    shader.fragmentShader='uniform float insideShade;\nuniform vec3 insideAdd;\nuniform float insideDebug;\nuniform vec3 insideSkin;\nuniform float insideSkinFrom;\nvarying float vManHeight;\nvarying vec3 vRadialNormal;\nuniform float insideAsShirt;\n#define INSIDE_FABRIC '+INSIDE_FABRIC.toFixed(3)+'\n'+shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n\tif (!gl_FrontFacing) diffuseColor.rgb=(vManHeight>insideSkinFrom?(insideAsShirt>.5?diffuseColor.rgb*INSIDE_FABRIC:insideSkin):diffuseColor.rgb*insideShade)+insideAdd;')
+      .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n\tif (!gl_FrontFacing && vManHeight>insideSkinFrom) normal=normalize(vRadialNormal);')
+      .replace('#include <dithering_fragment>','#include <dithering_fragment>\n\tif (insideDebug>.5 && !gl_FrontFacing) gl_FragColor=vManHeight>insideSkinFrom?vec4(0.,0.,1.,1.):vec4(0.,1.,0.,1.);');
+  };
+  material.customProgramCacheKey=()=>'man-inside-shade';
+  material.needsUpdate=true;
+}
+
+let asset;
+export function loadManAvatar({onBytes,onDecode,signal}={}) {
+  return asset ??= assets.load(manAvatarAsset,{onBytes,signal})
+    .then(bytes=>{onDecode?.();return new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'));})
+    .then(async gltf=>{
+      // Same fragmented atlas as the approved character (spec 0014).
+      await cleanAvatarAtlas(gltf).catch(()=>null);
+      return gltf;
+    })
+    .catch(error=>{asset=undefined;throw error;});
+}
+
+const none=()=>false;
+
+export function prepareManAvatar({scene,animations}, root) {
+  const model=clone(scene);
+  const meshes=[];
+  let hips=null;
+  model.traverse(object=>{
+    if (object.isSkinnedMesh) meshes.push(object);
+    if (object.isBone && object.name===HIPS) hips=object;
+  });
+  if (!meshes.length || !hips) throw new Error('Man avatar has no skinned mesh or hips');
+  const bounds=new THREE.Box3().setFromObject(model);
+  const height=bounds.max.y-bounds.min.y;
+  if (!Number.isFinite(height) || height<.25 || height>4) throw new Error('Invalid man avatar bounds');
+  const scale=MAN_HEIGHT/height;
+  const visual=new THREE.Group();
+  visual.name='man-avatar';
+  // The model faces +Z; the game's forward is -Z, so turn it around (as the approved avatar does).
+  visual.rotation.y=Math.PI;
+  visual.scale.setScalar(scale);
+  model.position.y=-bounds.min.y;
+  visual.add(model);
+  let triangles=0;
+  for (const mesh of meshes) {
+    mesh.frustumCulled=false;
+    // The Tripo shell is open at the armholes: with the arms raised the inside shows through. Draw both faces.
+    for (const material of [mesh.material].flat()) {
+      material.side=THREE.DoubleSide;
+      shadeInside(material);
+    }
+    triangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3;
+  }
+
+  // Close the open armholes so raised arms do not show the hollow body (spec 0064).
+  const capped=meshes.map(mesh=>addArmholeCaps(mesh)).filter(Boolean);
+  for (const cap of capped) meshes.push(cap.mesh);
+  if (capped[0]?.tone) setInsideTone(capped[0].tone);
+  insideUniforms.insideAxisZ.value=capped[0]?.axisZ??0;
+  const rest=hips.position.clone();
+  const mixer=new THREE.AnimationMixer(model);
+  const byName=new Map(animations.map(clip=>[clip.name,clip]));
+  const runSource=byName.get(RUN_CLIP);
+  if (!runSource) throw new Error('Man avatar missing clip '+RUN_CLIP);
+  const naturalSpeed=clipTravelSpeed(runSource)*scale;
+  // The source run limps and does not loop cleanly: make both strides mirror images (spec 0064).
+  const run=mixer.clipAction(stripRootMotion(dampenSwing(symmetrizeGait(runSource,model)),rest));
+  const actions=new Map();
+  for (const {id,clip} of manActions) {
+    const source=byName.get(clip);
+    if (!source) throw new Error('Man avatar missing clip '+clip);
+    const action=mixer.clipAction(stripRootMotion(source,rest));
+    action.setLoop(THREE.LoopOnce,1);
+    action.clampWhenFinished=true;
+    actions.set(id,action);
+  }
+
+  const previous=new THREE.Vector3();
+  let initialized=false,shadows=false,resets=0,rate=1,lastSpeed=0,holdRun=false;
+  let running=false,current=null,fading=false,state='Idle',frozen=null;
+
+  function stopAction(fade=.2) {
+    if (!current) return;
+    current.fadeOut(fade);
+    current=null;
+    fading=false;
+  }
+  function reset() {
+    resets++;
+    mixer.stopAllAction();
+    running=false;
+    current=null;
+    fading=false;
+    state='Idle';
+    lastSpeed=0;
+    initialized=false;
+  }
+  const canPlayAction=()=>Boolean(!current && lastSpeed<.05);
+  function playAction(id) {
+    const action=actions.get(id);
+    if (!action || !canPlayAction()) return false;
+    if (running) {
+      run.fadeOut(.2);
+      running=false;
+    }
+    action.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.25).play();
+    current=action;
+    fading=false;
+    state=id;
+    return true;
+  }
+  root.add(visual);
+  reset();
+  return {
+    rig:null,
+    actions:manActions,
+    canPlayAction,
+    playAction,
+    // Spec 0064: review aid. Keeps the run clip playing without moving so it can be photographed.
+    toggleHoldRun(){holdRun=!holdRun;return holdRun;},
+    // Review aid: hold the run clip at a fixed time (seconds) so the same pose can be compared; null resumes.
+    reviewRunAt(time){
+      frozen=Number.isFinite(time)?time:null;
+      holdRun=frozen!==null;
+      return {duration:run.getClip().duration,time:frozen};
+    },
+    // Review aid: hold one of the actions at a fixed time (seconds); null id returns to idle.
+    reviewActionAt(id,time=0){
+      frozen=null;
+      holdRun=false;
+      mixer.stopAllAction();
+      running=false;
+      current=null;
+      state='Idle';
+      const action=id?actions.get(id):null;
+      if (!action) return null;
+      action.reset().setEffectiveWeight(1).play();
+      action.time=time;
+      action.setEffectiveTimeScale(0);
+      current=action;
+      state=id;
+      return {duration:action.getClip().duration,time};
+    },
+    // Review aid: show or hide the armhole caps and the shirt lining.
+    reviewLayers({caps,lining,tint,inside,debug,tone,asShirt}={}){
+      if (asShirt!==undefined) insideUniforms.insideAsShirt.value=asShirt?1:0;
+      const capMesh=visual.getObjectByName('armhole-caps'),liningMesh=visual.getObjectByName('shirt-lining');
+      if (inside!==undefined) insideUniforms.insideAdd.value.set(inside??0x000000);
+      if (tone!==undefined) {
+        setInsideTone(new THREE.Color(tone));
+        for (const mesh of [capMesh,liningMesh]) if (mesh) (mesh.userData.material??mesh.material).color.set(tone);
+      }
+      // debug: flat pure colours for leak counting (inside = green, caps and lining = red).
+      if (debug!==undefined) {
+        insideUniforms.insideDebug.value=debug?1:0;
+        for (const name of ['armhole-caps','shirt-lining']) {
+          const mesh=visual.getObjectByName(name);
+          if (!mesh) continue;
+          mesh.userData.material??=mesh.material;
+          mesh.material=debug?new THREE.MeshBasicMaterial({color:0xff0000,toneMapped:false,side:THREE.DoubleSide}):mesh.userData.material;
+        }
+      }
+      if (capMesh && caps!==undefined) capMesh.visible=caps;
+      if (liningMesh && lining!==undefined) liningMesh.visible=lining;
+      if (tint!==undefined) for (const mesh of [capMesh,liningMesh]) if (mesh) {
+        mesh.userData.tone??=mesh.material.color.clone();
+        mesh.material.color.copy(tint===null?mesh.userData.tone:new THREE.Color(tint));
+        mesh.material.needsUpdate=true;
+      }
+      return {caps:capMesh?.visible??null,lining:liningMesh?.visible??null,insideSkin:insideUniforms.insideSkin.value.getHexString(),capTone:capMesh?.material.color?.getHexString()};
+    },
+    reviewBlink(){},
+    canPlayThumbsUp:false,thumbsUpTime:null,playThumbsUp:none,
+    canPlayIdleAction:false,playWave:none,playSit:none,
+    canPlaySleepy:false,sleepyTime:null,playSleepy:none,
+    reset,
+    advanceSit:none,
+    update(dt,speed,{multiplier=1,castShadow=false,quality='high',discontinuity=false}={}) {
+      const actualSpeed=speed*multiplier;
+      const teleportDistance=Math.max(6,actualSpeed*dt+2);
+      const teleported=initialized && root.position.distanceToSquared(previous)>teleportDistance**2;
+      if (discontinuity || teleported) reset();
+      initialized=true;
+      previous.copy(root.position);
+      lastSpeed=actualSpeed;
+      const moving=actualSpeed>=.1 || holdRun;
+      if (current) {
+        if (moving) stopAction(.25);
+        else if (!fading && current.time>=current.getClip().duration-ACTION_FADE) {
+          current.fadeOut(ACTION_FADE);
+          fading=true;
+        }
+        if (current && fading && current.time>=current.getClip().duration-.001) {
+          current=null;
+          fading=false;
+          state='Idle';
+        }
+      }
+      if (!current) {
+        if (moving && !running) {
+          run.reset().setEffectiveWeight(1).fadeIn(.18).play();
+          running=true;
+          state='Run';
+        } else if (!moving && running) {
+          run.fadeOut(.2);
+          running=false;
+          state='Idle';
+        } else if (!moving && !running && state!=='Idle') state='Idle';
+      }
+      rate=running&&actualSpeed>=.1?runPlaybackRate(actualSpeed,naturalSpeed):1;
+      if (running) run.setEffectiveTimeScale(rate);
+      if (running && frozen!==null) {run.time=frozen;run.setEffectiveTimeScale(0);}
+      mixer.update(dt);
+      const nextShadow=castShadow && quality!=='low';
+      if (nextShadow!==shadows) {
+        shadows=nextShadow;
+        for (const mesh of meshes) mesh.castShadow=shadows;
+      }
+    },
+    diagnostics() {return {state,model:'man',rate,resets,triangles,scale,holdRun};},
+  };
+}
