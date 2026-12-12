@@ -136,6 +136,11 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
     playThumbsUp(){return approved?.playThumbsUp()??false;},
     get canPlayIdleAction(){return approved?.canPlayIdleAction??false;},
     playWave(){return approved?.playWave()??false;},
+    // Spec 0065: the gestures of the selection screen.
+    playSelect(){return approved?.playSelect?.()??false;},
+    endSelect(){approved?.endSelect?.();},
+    get selectPose(){return approved?.selectPose??false;},
+    playConfirm(){return approved?.playConfirm?.()??false;},
     playSit(){return approved?.playSit()??false;},
     get canPlaySleepy(){return approved?.canPlaySleepy??false;},
     get sleepyTime(){return approved?.sleepyTime??null;},

@@ -29,9 +29,11 @@ import {drawLocalMap} from './local-map.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
-import {avatarAsset,regionAssets,shouldPrefetch} from './preload-plan.js';
-import {loadApprovedAvatar} from './approved-character/avatar.js';
-import {loadManAvatar,manAvatarAsset,prepareManAvatar} from './man-character/man-avatar.js';
+import {regionAssets,shouldPrefetch} from './preload-plan.js';
+import {getCharacter} from './characters/registry.js';
+import {characterLoader} from './characters/loaders.js';
+import {takeHandoff} from './characters/handoff.js';
+import {createRenderer} from './renderer.js';
 import {manActions} from './man-character/man-animation.js';
 import {corridorPolyline,distanceToRoute} from './toronto-city.js';
 const $=id=>document.getElementById(id);
@@ -60,7 +62,9 @@ touchHud.addEventListener('change',event=>{
 });
 let world,stats,note;
 const camera=new THREE.PerspectiveCamera(53,innerWidth/innerHeight,.1,1600);
-const renderer=new THREE.WebGLRenderer({antialias:flags.get('aa')!=='0',alpha:false,powerPreference:'high-performance'});
+// Spec 0065: the selection screen hands over its renderer and the chosen, already built character.
+const handoff=takeHandoff();
+const renderer=handoff?.renderer??createRenderer(flags);
 let quality=mobile?'balanced':'high';
 function applyQuality(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,qualityProfiles[quality].pixelRatio,mobile?1.25:1.65));
@@ -68,18 +72,15 @@ function applyQuality(){
 }
 applyQuality();
 renderer.setSize(innerWidth,innerHeight);
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.16;
 $('game').appendChild(renderer.domElement);
 // Real, measured loading progress. The avatar is a required download: it is
 // counted here and awaited before the first scene so it never swaps in later.
 const progress=new LoadingProgress();
-// Spec 0064: ?character=man loads the second character (Tripo model) instead of the approved one.
-const useMan=flags.get('character')==='man';
-const characterAsset=useMan?manAvatarAsset:avatarAsset;
+// Spec 0065: the character chosen on the selection screen, or ?character=<id> on a direct entry.
+const character=getCharacter(handoff?.id??flags.get('character'));
+const characterFiles=characterLoader(character.id);
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
-progress.addTotal('download',assets.expectedBytes(characterAsset));
+if(!handoff)progress.addTotal('download',assets.expectedBytes(character.asset));
 // Review-only shortcut (?idle-first=1&idle-repeat=3) to shorten the idle action waits in dev.
 const greetingTiming={};
 if(import.meta.env.DEV){
@@ -87,8 +88,7 @@ if(import.meta.env.DEV){
   if(first>=0&&flags.has('idle-first'))greetingTiming.firstDelay=first;
   if(repeat>=0&&flags.has('idle-repeat'))greetingTiming.repeatDelay=repeat;
 }
-const loadCharacter=useMan?loadManAvatar:loadApprovedAvatar;
-const avatar=createCharacter(new THREE.Group(),{greeting:greetingTiming,prepare:useMan?prepareManAvatar:undefined,load:()=>loadCharacter({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
+const avatar=handoff?.avatar??createCharacter(new THREE.Group(),{greeting:greetingTiming,prepare:characterFiles.prepare,load:()=>characterFiles.load({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
 const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
@@ -162,36 +162,19 @@ async function ensureAvatar(){
       [{id:'retry',label:'Tentar novamente'},{id:'simple',label:'Continuar com a personagem simples'}]);
     if(choice==='simple'){avatarSettled=true;return;}
     progress.reset();
-    progress.addTotal('download',assets.expectedBytes(characterAsset));
+    progress.addTotal('download',assets.expectedBytes(character.asset));
     $('transition-label').textContent='Carregando Toronto…';
     avatar.retryApproved();
   }
 }
-let avatarSettled=false;
+let avatarSettled=Boolean(handoff);
 async function startGame(){
   retry.hidden=true;
   delete content.dataset.failed;
   try{
     await ensureAvatar();
     await manager.load('toronto','start',{keepProgress:true});
-    // Spec 0064: the man character starts at the High Park gate, a lighter scene than the CN Tower district.
-    const cnStart=world.city?.landmarks?.landmarks?.some(l=>l.id==='cn-tower')&&!useMan&&!(import.meta.env.DEV&&(flags.has('city')||flags.has('at')));
-    if(cnStart){
-      objectiveFirst=['cn-tower','union-station'];
-      $('transition-stage').textContent='Preparando o distrito da CN Tower';
-      await stats.streaming?.primeSurroundings?.(CN_TOWER_START.position,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparando o distrito da CN Tower · ${done} de ${total} trechos`;}});
-      let [x,z]=CN_TOWER_START.position;
-      if(!stats.canWalk(x,z)){
-        search:for(let r=.5;r<=6;r+=.5)for(let a=0;a<16;a++){const px=x+Math.cos(a/16*Math.PI*2)*r,pz=z+Math.sin(a/16*Math.PI*2)*r;if(stats.canWalk(px,pz)){x=px;z=pz;break search;}}
-      }
-      avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
-      avatar.root.rotation.y=current.yaw=CN_TOWER_START.yaw;avatar.resetMotion();
-      Object.assign(view,current);recentering.reset();coupledRig.reset(CN_TOWER_START.yaw);cameraClearance=null;
-      stats.streaming?.update?.([x,z],null);renderObjective();
-      boundaryToastAt=performance.now(); // the edge notice waits while the district's sectors settle
-      introShot={eye:[6462,200,1813],look:[6275,240,1086],hold:performance.now()/1000+2.6,glide:2.6};
-    }
-    showToast(cnStart?'Bremner Blvd, em frente à CN Tower · a entrada fica logo à frente; a Union Station está a nordeste, pela Lower Simcoe St.':world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
+    showToast(world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
     afterFirstScene();
     // Dev-only deep link: ?city=x,z,yaw puts the character at that point of the Toronto scene (spec 0017).
     if(import.meta.env.DEV&&flags.has('city')&&!flags.has('at')){
@@ -368,11 +351,6 @@ function completeMission(){
 const STATION_ID='high-park-station';
 let stationObjective=null,arrivalList=[],boundaryToastAt=-Infinity;
 let discoveryMarkers=[]; // spec 0043: landmark arrivals (the CN Tower)
-// Spec 0043: the game starts in the CN Tower district, on the lawn north of Bremner Blvd (beside the OSM pedestrian
-// area 1025739550), about 90 m south of the tower, facing it. Placed after the Toronto scene opens, like a metro exit
-// (the entry system only knows points inside the 0018 box).
-const CN_TOWER_START={position:[6262,1176],yaw:-.14};
-let objectiveFirst=[];
 let cnTowerAt=null; // the tower's centre (local x, z), for the camera's look-up
 const hasArrived=id=>gameState.hasArrived(id);
 function showStationObjective(city,scene=null){
@@ -388,7 +366,7 @@ function showStationObjective(city,scene=null){
   if(stationObjective)renderObjective();
 }
 function renderObjective(){
-  const next=nextArrival(arrivalList,hasArrived,objectiveFirst),done=!next;
+  const next=nextArrival(arrivalList,hasArrived),done=!next;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
   const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
@@ -405,7 +383,7 @@ function updateStationObjective(position){
     discoveryMarkers.find(m=>m.id===arrival.id)?.marker.setVisited(true);
   }
   for(const m of discoveryMarkers)m.marker.update(performance.now()/1000);
-  const next=nextArrival(arrivalList,hasArrived,objectiveFirst);
+  const next=nextArrival(arrivalList,hasArrived);
   if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
   // Floating name over the nearest entrance while it is near and in front of the camera.
   let nearest=null,best=60;
@@ -508,7 +486,6 @@ function showConfig(){
   for(const {id,play} of gestureActions){
     $(id).onclick=()=>{
       if(!manager.loading&&!metroBusy&&play()){
-        introShot=null;
         closeModal();
       }
     };
@@ -631,7 +608,7 @@ $('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor'
 function drawMiniMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
-  const next=nextArrival(arrivalList,hasArrived,objectiveFirst);
+  const next=nextArrival(arrivalList,hasArrived);
   drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
     known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom});
 }
@@ -656,7 +633,7 @@ manButtons.push({id:'btn-man-autorun',label:'Correr sozinho',description:'Correr
   play:()=>{setAutoRun(true);showToast('Correndo sozinho · toque ou aperte uma tecla para parar',4000);return true;}});
 manButtons.push({id:'btn-man-runstill',label:'Correr parado',description:'Animação de corrida sem sair do lugar. Toque de novo para parar',available:()=>true,
   play:()=>{const on=avatar.toggleHoldRun();showToast(on?'Correndo parado · abra Ações e toque de novo para parar':'Corrida parada',3500);return true;}});
-const gestureActions=useMan?manButtons:approvedActions;
+const gestureActions=character.actions==='clips'?manButtons:approvedActions;
 const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy;
 function updateGestureActions(){
   if(!modalOpen)return;
@@ -678,12 +655,6 @@ function playThumbsUpReview(frameCamera=false){
   }
   return true;
 }
-// Spec 0043: the opening shot of the CN Tower start. The follow camera never tilts up (min pitch
-// .08), so near the tower it only sees the legs' feet: the game opens on the whole tower from
-// ~750 m south-south-east (eye 200 m up, 53° fov), holds, then glides down to her follow view.
-// Any movement skips the hold.
-let introShot=null;
-const introEye=new THREE.Vector3(),introLook=new THREE.Vector3(),followLook=new THREE.Vector3();
 // Review-only free camera for aerial evidence (docs/specs/0015); stripped from production.
 if(reviewCapture)window.setReviewQuality=profile=>{if(!qualityProfiles[profile])throw new Error('Perfil inválido.');quality=profile;applyQuality();return quality;};
 if(reviewCapture)window.setReviewCamera=(eye,look)=>{reviewCameraOverride=eye&&look?{eye,look}:null;};
@@ -947,7 +918,7 @@ function animate(now){
   const commandYaw=command.yaw;
   const running=wantsToRun(inputs);
   const previousPosition=[avatar.root.position.x,avatar.root.position.z];
-  const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk});
+  const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:character.collisionRadius});
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
@@ -964,7 +935,7 @@ function animate(now){
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
   const cameraYaw=view.yaw;
-  const still=!blocked&&!introShot&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
+  const still=!blocked&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
     &&!right&&!forward&&motion.speed<.05;
   if(previewThumbsUp&&still&&playThumbsUpReview(true))previewThumbsUp=false;
   playerActive=false;
@@ -982,20 +953,11 @@ function animate(now){
 
   // Translate the whole orbit with the avatar. Smoothing its world position
   // would temporarily rotate the view after sideways motion.
-  target.set(avatar.root.position.x,avatar.root.position.y+1.48,avatar.root.position.z);
+  target.set(avatar.root.position.x,avatar.root.position.y+character.cameraTargetHeight,avatar.root.position.z);
   cameraClearance=resolveGameplayCamera(target.toArray(),view,stats,cameraClearance,dt,cameraSettings);
   camera.position.fromArray(cameraClearance.position);
   camera.lookAt(target);
   if(view.lookUp>.001)camera.rotateX(view.lookUp);
-  if(introShot){
-    const now=performance.now()/1000;
-    if(introShot.hold>now&&(inputs.keys.size||controls.isPressing()||right||forward))introShot.hold=now;
-    const k=Math.min(1,Math.max(0,(now-introShot.hold)/introShot.glide)),e=k*k*(3-2*k);
-    introEye.fromArray(introShot.eye).lerp(camera.position,e);
-    introLook.fromArray(introShot.look).lerp(followLook.copy(target),e);
-    camera.position.copy(introEye);camera.lookAt(introLook);
-    if(k>=1)introShot=null;
-  }
   if(reviewCameraOverride){camera.position.fromArray(reviewCameraOverride.eye);camera.lookAt(...reviewCameraOverride.look);}
 
   let diagnostics;

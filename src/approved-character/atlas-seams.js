@@ -100,16 +100,13 @@ export function cleanAtlasJob({meshes,images,width,height}) {
   return {pixels,filled};
 }
 
-let worker;
+// One worker per job: the selection screen cleans both characters at the same time (spec 0065).
 function runInWorker(job) {
-  worker ??= new Worker(new URL('./atlas-seams.worker.js',import.meta.url),{type:'module'});
+  const worker=new Worker(new URL('./atlas-seams.worker.js',import.meta.url),{type:'module'});
   return new Promise((resolve,reject)=>{
-    const done=event=>{
-      worker.removeEventListener('message',done);worker.removeEventListener('error',failed);
-      event.data?.error?reject(new Error(event.data.error)):resolve(event.data);
-    };
-    const failed=event=>{worker.removeEventListener('message',done);worker.removeEventListener('error',failed);worker.terminate();worker=null;reject(event.error??new Error(event.message||'Atlas worker failed'));};
-    worker.addEventListener('message',done);worker.addEventListener('error',failed);
+    const settle=(callback,value)=>{worker.terminate();callback(value);};
+    worker.addEventListener('message',event=>event.data?.error?settle(reject,new Error(event.data.error)):settle(resolve,event.data));
+    worker.addEventListener('error',event=>settle(reject,event.error??new Error(event.message||'Atlas worker failed')));
     worker.postMessage(job);
   });
 }
@@ -153,7 +150,6 @@ export async function cleanAvatarAtlas(gltf, {useWorker=true}={}) {
     });
     report.textures+=list.length; report.filled+=filled;
   }
-  worker?.terminate(); worker=null;
   report.ms=Math.round(performance.now()-started);
   return report;
 }

@@ -86,6 +86,8 @@ O v3 roda como segundo personagem com `?character=man`; sem o parâmetro o jogo 
 
 *(append-only)*
 
+- 2026-12-12, [0065](0065-tela-de-selecao-de-personagem.md): a escolha do personagem passou a ser a tela de seleção; o homem começa na CN Tower como a mulher, repousa no início de `fold_arms` e mede 1,92.
+
 ## Decisão final: voltar ao v3 original e reduzir o balanço
 O v3.2 segmentado (Blender) melhorou o buraco do ombro, mas a regata ficou manchada e a malha ruidosa; o usuário avaliou "longe de ficar bom" e decidiu voltar ao início e reduzir os movimentos de andar e correr. Resultado:
 - `public/assets/characters/man.glb` voltou a ser a cópia intacta do Tripo (38.950 triângulos, SHA `5efda63c…eec9`); `tools/man-character/` foi removido e o limite do teste voltou a 45.000.

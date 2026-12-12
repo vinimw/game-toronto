@@ -67,7 +67,7 @@ export function createWalkTest(features, bbox, {onReject,environment,area}={}) {
 }
 
 // Small steps prevent tunnelling; independent axes allow sliding along walls.
-export function movePlayer(position, delta, canWalk, dt) {
+export function movePlayer(position, delta, canWalk, dt, radius = PLAYER_RADIUS) {
   if (!finitePoint(position)) throw new RangeError('Invalid player position');
   if (!finitePoint(delta) || !Number.isFinite(dt) || dt <= 0) return {position: [...position], speed: 0, heading: null};
   const distance = Math.hypot(...delta);
@@ -75,10 +75,10 @@ export function movePlayer(position, delta, canWalk, dt) {
   const maximumDisplacement=RUN_SPEED*MAX_MULTIPLIER*Math.min(dt,.05);
   if (!Number.isFinite(distance) || distance > maximumDisplacement + 1e-9) return {position: [...position], speed: 0, heading: null};
   let [x, z] = position;
-  const steps = Math.max(1, Math.ceil(distance / (PLAYER_RADIUS / 2)));
+  const steps = Math.max(1, Math.ceil(distance / (radius / 2)));
   for (let i = 0; i < steps; i++) {
-    if (canWalk(x + delta[0] / steps, z, PLAYER_RADIUS, [x,z])) x += delta[0] / steps;
-    if (canWalk(x, z + delta[1] / steps, PLAYER_RADIUS, [x,z])) z += delta[1] / steps;
+    if (canWalk(x + delta[0] / steps, z, radius, [x,z])) x += delta[0] / steps;
+    if (canWalk(x, z + delta[1] / steps, radius, [x,z])) z += delta[1] / steps;
   }
   const dx = x - position[0], dz = z - position[1];
   const executed = Math.hypot(dx, dz);

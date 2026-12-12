@@ -12,9 +12,9 @@ export class PlayerController {
     return this.multiplier;
   }
   configuredSpeed(running=false){return (running?RUN_SPEED:WALK_SPEED)*this.multiplier;}
-  move(position,{right,forward,yaw,running,dt,canWalk}){
+  move(position,{right,forward,yaw,running,dt,canWalk,radius}){
     const delta=movementDelta(right,forward,yaw,this.configuredSpeed(running),dt);
-    const motion=movePlayer(position,delta,canWalk,dt);
+    const motion=movePlayer(position,delta,canWalk,dt,radius);
     // Preserve normal walk/run cadence while still stopping animation at walls.
     return {...motion,animationSpeed:motion.speed/this.multiplier};
   }
