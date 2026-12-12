@@ -136,6 +136,7 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
     playThumbsUp(){return approved?.playThumbsUp()??false;},
     get canPlayIdleAction(){return approved?.canPlayIdleAction??false;},
     playWave(){return approved?.playWave()??false;},
+    playConfirm(){return approved?.playConfirm?.()??false;},
     playSit(){return approved?.playSit()??false;},
     get canPlaySleepy(){return approved?.canPlaySleepy??false;},
     get sleepyTime(){return approved?.sleepyTime??null;},

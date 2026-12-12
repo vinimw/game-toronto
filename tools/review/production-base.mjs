@@ -36,7 +36,7 @@ try{
   });
   await page.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));
   const avatarResponse=page.waitForResponse(response=>response.url()===origin+prefix+'assets/characters/character_deformacao.glb');
-  await page.goto(origin+prefix+'?park=expanded');
+  await page.goto(origin+prefix+'?park=expanded&select=0');
   assert.equal((await avatarResponse).status(),200);
   await page.waitForFunction(()=>document.querySelector('#app').getAttribute('aria-busy')==='false');
   let cdp;

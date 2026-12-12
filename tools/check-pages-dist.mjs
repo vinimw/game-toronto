@@ -13,6 +13,10 @@ const approved=new Set([
   ...['maple-43','maple-79','oak-31','oak-67','sakura-19','sakura-61']
     .flatMap(name=>['high','balanced'].map(lod=>'assets/north-entrance/'+name+'-'+lod+'.glb')),
   'assets/characters/character_deformacao.glb',
+  // Spec 0065: background of the selection screen (images sent by the user).
+  'assets/selection/background-landscape.webp','assets/selection/background-portrait.webp',
+  // Spec 0065: the second character of the selection screen (spec 0064).
+  'assets/characters/man.glb',
   // Spec 0043: the CN Tower district's landmarks (tools/landmarks/build-landmarks.mjs).
   ...['cn-tower','rogers-centre'].map(id=>'assets/landmarks/'+id+'-far.glb'),
   ...['cn-tower','rogers-centre','ripleys-aquarium','roundhouse','skywalk','rod-robbie-bridge'].map(id=>'assets/landmarks/'+id+'-near.glb'),

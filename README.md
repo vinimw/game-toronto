@@ -23,6 +23,8 @@ npm run dev
 
 Abra `http://localhost:5173`. O jogo começa em **Toronto DEMO**. Aproxime-se do portal de madeira e use `E` (ou o botão na tela) para **entrar no High Park**. A saída do parque oferece **Voltar a Toronto**, com o mesmo personagem e o mesmo progresso. Para experimentar a prévia ampliada, abra `http://localhost:5173/?park=expanded`.
 
+Antes do mundo aparece a [seleção de personagem](docs/specs/0065-tela-de-selecao-de-personagem.md); depois o jogo começa no portão do High Park, na Bloor St W.
+
 Para evitar conflito com outros projetos na porta padrão:
 
 ```bash
@@ -33,6 +35,7 @@ npm run dev -- --port 5175 --strictPort
 
 | Parâmetro | Efeito |
 | --- | --- |
+| `?character=man`, `?character=woman`, `?select=0` | Entra direto no jogo, sem a tela de seleção de personagem |
 | `?map=demo` | Força a cena ilustrativa do High Park |
 | `?park=expanded` | Carrega a prévia ampliada com terreno e streaming |
 | `?entrance=legacy` | Na prévia ampliada, usa a entrada anterior em vez da arte atual |

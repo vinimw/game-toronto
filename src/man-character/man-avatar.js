@@ -6,7 +6,7 @@ import {assets} from '../asset-fetch.js';
 import {addArmholeCaps} from './armpit-caps.js';
 import {cleanAvatarAtlas} from '../approved-character/atlas-seams.js';
 import {
-  ACTION_FADE,HIPS,MAN_HEIGHT,RUN_CLIP,clipTravelSpeed,dampenSwing,symmetrizeGait,manActions,runPlaybackRate,stripRootMotion,
+  ACTION_FADE,CONFIRM_FROM,CONFIRM_RATE,HIPS,IDLE_RATE,IDLE_SOURCE,MAN_HEIGHT,RUN_CLIP,idleClip,clipTravelSpeed,dampenSwing,symmetrizeGait,manActions,runPlaybackRate,stripRootMotion,
 } from './man-animation.js';
 
 export const manAvatarAsset='assets/characters/man.glb';
@@ -60,9 +60,12 @@ export function loadManAvatar({onBytes,onDecode,signal}={}) {
     .catch(error=>{asset=undefined;throw error;});
 }
 
+// Spec 0065: drop the cached file of a character that was not chosen.
+export function releaseManAvatar(){asset=undefined;}
+
 const none=()=>false;
 
-export function prepareManAvatar({scene,animations}, root) {
+export function prepareManAvatar({scene,animations}, root, {height:targetHeight=MAN_HEIGHT,groundOffset=0}={}) {
   const model=clone(scene);
   const meshes=[];
   let hips=null;
@@ -74,11 +77,12 @@ export function prepareManAvatar({scene,animations}, root) {
   const bounds=new THREE.Box3().setFromObject(model);
   const height=bounds.max.y-bounds.min.y;
   if (!Number.isFinite(height) || height<.25 || height>4) throw new Error('Invalid man avatar bounds');
-  const scale=MAN_HEIGHT/height;
+  const scale=targetHeight/height;
   const visual=new THREE.Group();
   visual.name='man-avatar';
   // The model faces +Z; the game's forward is -Z, so turn it around (as the approved avatar does).
   visual.rotation.y=Math.PI;
+  visual.position.y=groundOffset;
   visual.scale.setScalar(scale);
   model.position.y=-bounds.min.y;
   visual.add(model);
@@ -116,6 +120,19 @@ export function prepareManAvatar({scene,animations}, root) {
     actions.set(id,action);
   }
 
+  const idleSource=byName.get(IDLE_SOURCE);
+  if (!idleSource) throw new Error('Man avatar missing clip '+IDLE_SOURCE);
+  const idle=mixer.clipAction(stripRootMotion(idleClip(idleSource),rest));
+  idle.setLoop(THREE.LoopPingPong,Infinity);
+  let idling=false;
+  function setIdle(on,fade=.25) {
+    if (on===idling) return;
+    idling=on;
+    if (!on) {idle.fadeOut(fade);return;}
+    idle.reset().setEffectiveWeight(1).setEffectiveTimeScale(IDLE_RATE).play();
+    if (fade) idle.fadeIn(fade);
+  }
+
   const previous=new THREE.Vector3();
   let initialized=false,shadows=false,resets=0,rate=1,lastSpeed=0,holdRun=false;
   let running=false,current=null,fading=false,state='Idle',frozen=null;
@@ -129,6 +146,9 @@ export function prepareManAvatar({scene,animations}, root) {
   function reset() {
     resets++;
     mixer.stopAllAction();
+    idling=false;
+    setIdle(true,0);
+    mixer.update(0);
     running=false;
     current=null;
     fading=false;
@@ -144,6 +164,7 @@ export function prepareManAvatar({scene,animations}, root) {
       run.fadeOut(.2);
       running=false;
     }
+    setIdle(false);
     action.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.25).play();
     current=action;
     fading=false;
@@ -170,11 +191,12 @@ export function prepareManAvatar({scene,animations}, root) {
       frozen=null;
       holdRun=false;
       mixer.stopAllAction();
+      idling=false;
       running=false;
       current=null;
       state='Idle';
       const action=id?actions.get(id):null;
-      if (!action) return null;
+      if (!action) {setIdle(true,0);return null;}
       action.reset().setEffectiveWeight(1).play();
       action.time=time;
       action.setEffectiveTimeScale(0);
@@ -211,6 +233,13 @@ export function prepareManAvatar({scene,animations}, root) {
       return {caps:capMesh?.visible??null,lining:liningMesh?.visible??null,insideSkin:insideUniforms.insideSkin.value.getHexString(),capTone:capMesh?.material.color?.getHexString()};
     },
     reviewBlink(){},
+    // Spec 0065: the gesture of the selection screen (arms crossing).
+    playConfirm(){
+      if (!playAction('fold-arms')) return false;
+      current.time=CONFIRM_FROM;
+      current.setEffectiveTimeScale(CONFIRM_RATE);
+      return true;
+    },
     canPlayThumbsUp:false,thumbsUpTime:null,playThumbsUp:none,
     canPlayIdleAction:false,playWave:none,playSit:none,
     canPlaySleepy:false,sleepyTime:null,playSleepy:none,
@@ -251,6 +280,7 @@ export function prepareManAvatar({scene,animations}, root) {
       rate=running&&actualSpeed>=.1?runPlaybackRate(actualSpeed,naturalSpeed):1;
       if (running) run.setEffectiveTimeScale(rate);
       if (running && frozen!==null) {run.time=frozen;run.setEffectiveTimeScale(0);}
+      setIdle(!running && (!current || fading), current ? ACTION_FADE : .2);
       mixer.update(dt);
       const nextShadow=castShadow && quality!=='low';
       if (nextShadow!==shadows) {

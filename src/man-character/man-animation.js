@@ -14,6 +14,17 @@ export const manActions=[
 export const RUN_CLIP='run.001';
 export const HIPS='mixamorigHips';
 export const ACTION_FADE=.3;
+// Spec 0065: the GLB has no idle. The first second of fold_arms is a relaxed stance; it plays
+// back and forth, slowly. The same clip, later on, is the confirmation on the selection screen.
+export const IDLE_SOURCE='fold_arms.001';
+export const IDLE_SECONDS=.9;
+export const IDLE_RATE=.35;
+export const CONFIRM_FROM=.8;
+export const CONFIRM_RATE=1.5;
+
+export function idleClip(source, seconds=IDLE_SECONDS, fps=30) {
+  return THREE.AnimationUtils.subclip(source,'idle',0,Math.round(seconds*fps),fps);
+}
 
 // Mixamo clips carry the body's travel in the hips. The game owns the position, so
 // the horizontal part is pinned to the rest pose; the height of the hips is kept.

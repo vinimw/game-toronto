@@ -38,7 +38,10 @@ export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
     .catch(error=>{asset=undefined;throw error;});
 }
 
-export function prepareApprovedAvatar({scene, animations}, root, {greeting:greetingTiming}={}) {
+// Spec 0065: drop the cached file of a character that was not chosen.
+export function releaseApprovedAvatar(){asset=undefined;}
+
+export function prepareApprovedAvatar({scene, animations}, root, {greeting:greetingTiming,height:targetHeight=1.98,groundOffset=0}={}) {
   const model = clone(scene);
   const secondary = ['hair','cloth'].flatMap(group=>physics[group].chains.flat());
   const bones = new Map();
@@ -59,10 +62,11 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   const bounds = new THREE.Box3().setFromObject(model);
   const height = bounds.max.y-bounds.min.y;
   if (!Number.isFinite(height) || height<.25 || height>4) throw new Error('Invalid approved avatar bounds');
-  const scale = 1.98/height;
+  const scale = targetHeight/height;
   const visual = new THREE.Group();
   visual.name='approved-avatar';
   visual.rotation.y=Math.PI;
+  visual.position.y=groundOffset;
   visual.scale.setScalar(scale);
   model.position.y=-bounds.min.y;
   visual.add(model);
@@ -203,6 +207,8 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     get canPlayThumbsUp(){return Boolean(thumbsUp&&canPlayGesture());},
     playThumbsUp(){return this.canPlayThumbsUp&&playAction('thumbs-up');},
     get thumbsUpTime(){return manualGesture?.gesture===thumbsUp&&manualGesture?thumbsUp.time??0:null;},
+    // Spec 0065: the gesture of the selection screen.
+    playConfirm(){return this.playThumbsUp();},
     get canPlayIdleAction(){return canPlayGesture();},
     playWave(){return playAction('greet');},
     playSit(){return playAction('sit');},

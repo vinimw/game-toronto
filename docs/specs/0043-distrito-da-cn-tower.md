@@ -304,3 +304,5 @@ Esses prédios são marcados com `source: toronto-3d-massing` e `osmId` 9e12 + �
 **Alternativa descartada.** Usar as peças da Massing como partes (base + torre) em prédios do OSM. Os três candidatos já têm `building:levels` no OSM, e a peça de 144 m é a torre vizinha, que já existe no OSM como outro prédio. A regra não acrescentaria nada.
 
 **Dado inconsistente.** Algumas peças da Massing têm AVG_HEIGHT > 0 e MAX_HEIGHT = 0 (uma delas, na Bathurst, viraria uma torre falsa de 58 m). As peças novas exigem as duas alturas > 0; nenhuma peça do conjunto tem as duas iguais a zero. O uso de `massingHeight` nos prédios do OSM não muda.
+
+- 2026-12-12, [0065](0065-tela-de-selecao-de-personagem.md): a pedido do usuário, o jogo volta a começar no portão do High Park; o início na CN Tower e a câmera de abertura saíram.
