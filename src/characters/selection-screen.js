@@ -154,7 +154,8 @@ export async function chooseCharacter({flags,greeting}){
     for(const button of names.values())button.disabled=true;
     element.classList.add('confirmed');
     const chosen=loaded.find(entry=>entry.character.id===selected);
-    if(chosen.avatar.playConfirm())await wait(chosen.character.selection.confirmSeconds*1000);
+    // The gesture started on selection; a new one only if the character is free.
+    await wait((chosen.avatar.playConfirm()?chosen.character.selection.confirmSeconds:.7)*1000);
     const fade=element.querySelector('.selection-fade');
     fade.classList.add('in');
     await wait(calm?0:650);

@@ -12,7 +12,7 @@ import {createSupportFingers} from './support-fingers.js';
 import {createFullCharacterRig} from './full-rig.js';
 import {TurnSteps} from './turn-steps.js';
 import {Springs} from './springs.js';
-import {GREETING_CANCEL_SECONDS, IdleGreeting, TURN_SECONDS} from './idle-greeting.js';
+import {GREETING_CANCEL_SECONDS, GREETING_RAISE_AT, IdleGreeting, TURN_SECONDS} from './idle-greeting.js';
 import {ThumbsUp} from './thumbs-up.js';
 import {SleepyGesture} from './sleepy-gesture.js';
 import {Blink} from './blink.js';
@@ -182,6 +182,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     turn.facing+=wrap(target-turn.facing)*(1-Math.exp(-6*dt));
     return THREE.MathUtils.smoothstep(turn.progress,0,1)*turn.facing;
   }
+  let selectWave=false;
   const canPlayGesture=()=>!manualGesture&&!manualIdle&&!sit.active&&!greeting.active&&lastSpeed<.05;
   const startExternal=action=>queueGesture(action==='thumbs-up'?thumbsUp:sleepy);
   function playAction(action){
@@ -207,7 +208,14 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     get canPlayThumbsUp(){return Boolean(thumbsUp&&canPlayGesture());},
     playThumbsUp(){return this.canPlayThumbsUp&&playAction('thumbs-up');},
     get thumbsUpTime(){return manualGesture?.gesture===thumbsUp&&manualGesture?thumbsUp.time??0:null;},
-    // Spec 0065: the gesture of the selection screen.
+    // Spec 0065: chosen on the selection screen, she waves; confirming is a thumbs up.
+    playSelect(){
+      if(!playAction('greet'))return false;
+      selectWave=true;
+      return true;
+    },
+    endSelect(){selectWave=false;},
+    get selectPose(){return selectWave&&(manualIdle==='greet'||greeting.phase==='greeting');},
     playConfirm(){return this.playThumbsUp();},
     get canPlayIdleAction(){return canPlayGesture();},
     playWave(){return playAction('greet');},
@@ -215,7 +223,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     get canPlaySleepy(){return Boolean(sleepy&&canPlayGesture());},
     playSleepy(){return this.canPlaySleepy&&playAction('sleepy');},
     get sleepyTime(){return manualGesture?.gesture===sleepy&&manualGesture?sleepy.time??0:null;},
-    reset() {sit.reset();rig?.reset();rig?.setSupport(false);for(const skin of wristSupport)skin.update(0);reset();greeting.reset();visual.rotation.y=Math.PI;setSmile(smile,0);},
+    reset() {sit.reset();rig?.reset();rig?.setSupport(false);for(const skin of wristSupport)skin.update(0);reset();greeting.reset();selectWave=false;visual.rotation.y=Math.PI;setSmile(smile,0);},
     advanceSit(dt,moving){return sit.advance(dt,moving);},
     update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y}={}) {
       const actualSpeed = speed*multiplier;
@@ -242,7 +250,11 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       manualIdle=null;
       const startRequested=requested&&actualSpeed<.05;
       const pose = greeting.update(dt,still&&!startRequested,sit.phase,Boolean(manualGesture),startExternal);
-      if(startRequested)greeting.start(requested);
+      if(startRequested){
+        greeting.start(requested);
+        // Already facing the camera there: skip the turn and raise the hand at once.
+        if(selectWave&&requested==='greet'){greeting.time=GREETING_RAISE_AT;facing=0;}
+      }
       sit.setSeated(greeting.wantsSeated);
       rig?.setSupport(sit.active);
       if(blink)rig.setBlink(Math.max(blink.step(dt),sleepy?.eyeClosure??0));

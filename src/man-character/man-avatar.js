@@ -6,7 +6,7 @@ import {assets} from '../asset-fetch.js';
 import {addArmholeCaps} from './armpit-caps.js';
 import {cleanAvatarAtlas} from '../approved-character/atlas-seams.js';
 import {
-  ACTION_FADE,CONFIRM_FROM,CONFIRM_RATE,HIPS,IDLE_RATE,IDLE_SOURCE,MAN_HEIGHT,RUN_CLIP,idleClip,clipTravelSpeed,dampenSwing,symmetrizeGait,manActions,runPlaybackRate,stripRootMotion,
+  ACTION_FADE,CONFIRM_FROM,CONFIRM_RATE,HIPS,HOLD_FROM,HOLD_RATE,HOLD_TO,IDLE_RATE,IDLE_SOURCE,MAN_HEIGHT,RUN_CLIP,idleClip,clipTravelSpeed,dampenSwing,symmetrizeGait,manActions,runPlaybackRate,stripRootMotion,
 } from './man-animation.js';
 
 export const manAvatarAsset='assets/characters/man.glb';
@@ -135,13 +135,14 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
 
   const previous=new THREE.Vector3();
   let initialized=false,shadows=false,resets=0,rate=1,lastSpeed=0,holdRun=false;
-  let running=false,current=null,fading=false,state='Idle',frozen=null;
+  let running=false,current=null,fading=false,state='Idle',frozen=null,holding=false;
 
   function stopAction(fade=.2) {
     if (!current) return;
     current.fadeOut(fade);
     current=null;
     fading=false;
+    holding=false;
   }
   function reset() {
     resets++;
@@ -152,6 +153,7 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
     running=false;
     current=null;
     fading=false;
+    holding=false;
     state='Idle';
     lastSpeed=0;
     initialized=false;
@@ -233,13 +235,18 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
       return {caps:capMesh?.visible??null,lining:liningMesh?.visible??null,insideSkin:insideUniforms.insideSkin.value.getHexString(),capTone:capMesh?.material.color?.getHexString()};
     },
     reviewBlink(){},
-    // Spec 0065: the gesture of the selection screen (arms crossing).
-    playConfirm(){
+    // Spec 0065: on the selection screen he crosses his arms and keeps them crossed while chosen.
+    playSelect(){
       if (!playAction('fold-arms')) return false;
       current.time=CONFIRM_FROM;
       current.setEffectiveTimeScale(CONFIRM_RATE);
+      holding=true;
       return true;
     },
+    endSelect(){if (holding) stopAction(.35);},
+    get selectPose(){return holding;},
+    // The arms are already crossed: confirming only holds the pose a moment.
+    playConfirm(){return holding;},
     canPlayThumbsUp:false,thumbsUpTime:null,playThumbsUp:none,
     canPlayIdleAction:false,playWave:none,playSit:none,
     canPlaySleepy:false,sleepyTime:null,playSleepy:none,
@@ -256,6 +263,12 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
       const moving=actualSpeed>=.1 || holdRun;
       if (current) {
         if (moving) stopAction(.25);
+        else if (holding) {
+          // Back and forth inside the part of the clip where the arms stay crossed.
+          const forward=current.getEffectiveTimeScale()>0;
+          if (forward && current.time>=HOLD_TO) current.setEffectiveTimeScale(-HOLD_RATE);
+          else if (!forward && current.time<=HOLD_FROM) current.setEffectiveTimeScale(HOLD_RATE);
+        }
         else if (!fading && current.time>=current.getClip().duration-ACTION_FADE) {
           current.fadeOut(ACTION_FADE);
           fading=true;

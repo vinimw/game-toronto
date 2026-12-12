@@ -71,7 +71,7 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
     beam.scale.set(1.15,1.15,1);beam.position.set(0,.575,-.3);group.add(beam);
     const hit=new THREE.Mesh(hitGeometry,hitMaterial);
     hit.position.y=1.1;hit.userData.id=id;group.add(hit);
-    stands.set(id,{group,light,ring,idle,beam,hit,side,weight:0,avatar:null});
+    stands.set(id,{group,light,ring,idle,beam,hit,side,weight:0,avatar:null,pending:false});
     return stands.get(id);
   }
 
@@ -94,7 +94,14 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
       stand.avatar=avatar;
       stand.group.add(avatar.root);
     },
-    select(id){selected=id;},
+    // The chosen one does their gesture; the one left behind drops theirs.
+    select(id){
+      selected=id;
+      for(const [key,stand] of stands){
+        stand.pending=key===id;
+        if(key!==id)stand.avatar.endSelect();
+      }
+    },
     resize({width,height,top,bottom}){
       frame=frameSelection({width,height,top,bottom});
       camera.aspect=frame.aspect;
@@ -127,7 +134,9 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
         const root=stand.avatar.root;
         root.rotation.y=Math.PI-stand.side*.2*(1-stand.weight);
         root.position.z=stand.weight*.14;
-        stand.avatar.update(dt,0,{quality,castShadow:true,faceYaw:root.rotation.y});
+        // A gesture still easing out refuses a new one: ask again on the next frame.
+        if(stand.pending&&stand.avatar.playSelect())stand.pending=false;
+        stand.avatar.update(dt,0,{quality,castShadow:true,faceYaw:root.rotation.y,still:stand.avatar.selectPose});
       }
       if(motes&&dt){
         const attribute=motes.geometry.attributes.position;

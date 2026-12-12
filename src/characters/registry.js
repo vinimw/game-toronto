@@ -16,8 +16,8 @@ export const characters=Object.freeze([
     collisionRadius:PLAYER_RADIUS,
     // Config → Ações buttons this character has ('gestures' or 'clips').
     actions:'clips',
-    // Spec 0064: his clips are the only confirmation he has; the start of fold_arms.
-    selection:{confirm:'fold-arms',confirmSeconds:1.4},
+    // Chosen, he crosses his arms (the fold_arms clip, spec 0064).
+    selection:{gesture:'fold-arms',confirm:'fold-arms',confirmSeconds:.8},
   },
   {
     id:'woman',
@@ -29,7 +29,7 @@ export const characters=Object.freeze([
     cameraTargetHeight:1.48,
     collisionRadius:PLAYER_RADIUS,
     actions:'gestures',
-    selection:{confirm:'thumbs-up',confirmSeconds:1.25},
+    selection:{gesture:'wave',confirm:'thumbs-up',confirmSeconds:1.25},
   },
 ]);
 

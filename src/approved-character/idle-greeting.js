@@ -10,6 +10,8 @@ export const GREETING_DURATION = 4.9;
 export const GREETING_CANCEL_SECONDS = .35;
 // Seconds the body takes to turn to the camera (and to turn back).
 export const TURN_SECONDS = 1.3;
+// When the hand starts to go up.
+export const GREETING_RAISE_AT = .8;
 // Wave oscillation, in cycles per second, while the hand is up.
 export const WAVE_FREQUENCY = 1.6;
 
@@ -24,7 +26,7 @@ const smooth = (from, to, t) => {
 export function greetingPose(time, out = {}) {
   // The body turns over ~1.3 s, long enough for the feet to take real steps.
   out.turn = smooth(0, TURN_SECONDS, time) * (1 - smooth(3.6, 3.6 + TURN_SECONDS, time));
-  out.raise = smooth(.8, 1.5, time) * (1 - smooth(3.3, 4, time));
+  out.raise = smooth(GREETING_RAISE_AT, 1.5, time) * (1 - smooth(3.3, 4, time));
   const hand = smooth(1.5, 1.8, time) * (1 - smooth(3, 3.3, time));
   out.wave = Math.sin(Math.PI * 2 * WAVE_FREQUENCY * Math.max(0, time - 1.5)) * hand;
   // The smile only lives while she squarely faces the camera: it fades in once

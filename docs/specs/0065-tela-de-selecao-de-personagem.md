@@ -83,6 +83,14 @@ Verificado de novo em desktop, retrato e paisagem (Chromium headless): os dois i
 - Pedido do usuário: o jogo volta a começar na entrada do High Park pelo lado de Toronto (entrada `start` da região `toronto`, 0015), para os dois personagens. Isso substitui o início na CN Tower da 0043 e a Decisão 6 acima. A câmera de abertura sobre a torre saiu junto; o distrito da CN Tower continua igual e acessível a pé ou de metrô.
 - O deploy do PR #35 falhou em "Verify public files" (`Unapproved public file: assets/characters/man.glb`); a lista aprovada agora inclui o modelo e os fundos.
 
+## Escopo ampliado: gesto ao selecionar (2026-12-12)
+
+Pedido do usuário: ao ser selecionado, o homem cruza os braços e a mulher dá um tchau. Vale no lugar do que as decisões acima diziam sobre o gesto de confirmação.
+
+- **Homem:** clipe `fold_arms` e fica de braços cruzados enquanto estiver escolhido (o trecho 2,6–6 s vai e volta); ao trocar, descruza.
+- **Mulher:** o aceno que o jogo já tem (`greet`), sem o giro inicial porque ela já olha para a câmera; ao trocar, o braço desce.
+- Vale também para quem abre a tela já pré-marcado. Na confirmação ele mantém os braços cruzados; ela faz o joinha se o aceno já acabou.
+
 ## Notas posteriores
 
 *(append-only)*

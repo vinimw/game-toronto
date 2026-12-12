@@ -21,6 +21,10 @@ export const IDLE_SECONDS=.9;
 export const IDLE_RATE=.35;
 export const CONFIRM_FROM=.8;
 export const CONFIRM_RATE=1.5;
+// Arms stay crossed between these times of the clip.
+export const HOLD_FROM=2.6;
+export const HOLD_TO=6;
+export const HOLD_RATE=.5;
 
 export function idleClip(source, seconds=IDLE_SECONDS, fps=30) {
   return THREE.AnimationUtils.subclip(source,'idle',0,Math.round(seconds*fps),fps);
