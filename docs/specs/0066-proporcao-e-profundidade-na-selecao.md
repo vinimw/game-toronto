@@ -1,0 +1,30 @@
+# 0066 · Proporção e profundidade na seleção de personagem
+
+- **Status:** implementada
+- **Data:** 2026-12-12
+- **Área:** personagem, ui, camera
+- **Depende de:** 0065, 0064
+- **Afeta:** 0065 (alturas e enquadramento), avatares no jogo
+- **Specs lidas antes de começar:** 0065
+
+## Contexto
+Depois do merge da 0065, o usuário achou a proporção dos dois diferente na seleção e pediu que o escolhido venha para a frente e fique maior, com o outro mais atrás.
+
+## Decisão
+- **Proporção:** as alturas já eram quase iguais; a diferença era o desenho das cabeças. Entre quatro prévias, o usuário escolheu o meio-termo: cabeça do homem 1,14× e da mulher 0,89× (`headScale` no registro, aplicado no osso depois do mixer), na seleção e no jogo. Os dois ficam com cerca de 1,95 (`height` 1,91 e 2,00). Rosto, roupas e texturas não mudam.
+- **Profundidade:** o escolhido vem para a frente (z 0,45) e cresce 6%; o outro recua (z −0,65), com anel, luz e sombra juntos. Os nomes ficam numa linha só. O enquadramento considera o da frente.
+
+## Alternativas consideradas
+- Manter como está — rejeitada pelo usuário.
+- Mudar só uma das cabeças — concentra a distorção num personagem.
+- Só aumentar o escolhido, sem profundidade — parece distorção, não um passo à frente.
+
+## Impactos e riscos
+A cabeça muda também no jogo; cabelo (molas), piscar e sorriso estão presos ao osso e acompanham. Sem custo novo de desempenho.
+
+## Resultado
+`registry.js`, `loaders.js`, os dois avatares, `framing.js`, `selection-scene.js` e o teste da seleção. `npm test` (333), build e `check-pages-dist` passam; capturas em desktop, retrato e paisagem (Chromium headless) e entrada no mundo com cada um. Não testado em celular real nem nos gestos sentados com a cabeça nova.
+
+Correção: ao vir para a frente acenando, os pés dela ficavam presos no chão onde o aceno começou e as pernas esticavam. Na seleção o apoio dos pés por IK fica desligado (`footwork: false`); no jogo nada muda.
+
+## Notas posteriores

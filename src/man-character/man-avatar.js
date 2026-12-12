@@ -65,7 +65,7 @@ export function releaseManAvatar(){asset=undefined;}
 
 const none=()=>false;
 
-export function prepareManAvatar({scene,animations}, root, {height:targetHeight=MAN_HEIGHT,groundOffset=0}={}) {
+export function prepareManAvatar({scene,animations}, root, {height:targetHeight=MAN_HEIGHT,headScale=1,groundOffset=0}={}) {
   const model=clone(scene);
   const meshes=[];
   let hips=null;
@@ -103,6 +103,10 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
   if (capped[0]?.tone) setInsideTone(capped[0].tone);
   insideUniforms.insideAxisZ.value=capped[0]?.axisZ??0;
   const rest=hips.position.clone();
+  // Spec 0065: the head is resized on its bone, again after every mixer update.
+  const head=model.getObjectByName(HIPS.replace('Hips','Head'));
+  const headRest=head?.scale.clone();
+  const sizeHead=()=>head?.scale.copy(headRest).multiplyScalar(headScale);
   const mixer=new THREE.AnimationMixer(model);
   const byName=new Map(animations.map(clip=>[clip.name,clip]));
   const runSource=byName.get(RUN_CLIP);
@@ -150,6 +154,7 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
     idling=false;
     setIdle(true,0);
     mixer.update(0);
+    sizeHead();
     running=false;
     current=null;
     fading=false;
@@ -295,6 +300,7 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
       if (running && frozen!==null) {run.time=frozen;run.setEffectiveTimeScale(0);}
       setIdle(!running && (!current || fading), current ? ACTION_FADE : .2);
       mixer.update(dt);
+      sizeHead();
       const nextShadow=castShadow && quality!=='low';
       if (nextShadow!==shadows) {
         shadows=nextShadow;

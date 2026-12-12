@@ -41,7 +41,7 @@ export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
 // Spec 0065: drop the cached file of a character that was not chosen.
 export function releaseApprovedAvatar(){asset=undefined;}
 
-export function prepareApprovedAvatar({scene, animations}, root, {greeting:greetingTiming,height:targetHeight=1.98,groundOffset=0}={}) {
+export function prepareApprovedAvatar({scene, animations}, root, {greeting:greetingTiming,height:targetHeight=1.98,headScale=1,groundOffset=0}={}) {
   const model = clone(scene);
   const secondary = ['hair','cloth'].flatMap(group=>physics[group].chains.flat());
   const bones = new Map();
@@ -100,6 +100,9 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   const springs = new Springs(bones,physics,scale);
   const feet = new FootIK(bones,scale);
   const turnSteps = new TurnSteps(feet);
+  // Spec 0065: the head is resized on its bone, again after every mixer update.
+  const headRest=bones.get('Head').scale.clone();
+  const sizeHead=()=>bones.get('Head').scale.copy(headRest).multiplyScalar(headScale);
   const originalSkin=meshes[0].geometry;
   const supportFingers=createSupportFingers(meshes[0],bones.get('Hand.R'));
   const sitSolver = new GroundSit(bones,feet,createSeatedLap(meshes[0]),supportFingers);
@@ -151,6 +154,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     active=undefined;
     play('Idle',0);
     mixer.update(0);
+    sizeHead();
     springs.reset();
     feet.reset();
     turnSteps.reset();
@@ -225,7 +229,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     get sleepyTime(){return manualGesture?.gesture===sleepy&&manualGesture?sleepy.time??0:null;},
     reset() {sit.reset();rig?.reset();rig?.setSupport(false);for(const skin of wristSupport)skin.update(0);reset();greeting.reset();selectWave=false;visual.rotation.y=Math.PI;setSmile(smile,0);},
     advanceSit(dt,moving){return sit.advance(dt,moving);},
-    update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y}={}) {
+    update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y,footwork=true}={}) {
       const actualSpeed = speed*multiplier;
       const teleportDistance = Math.max(6,actualSpeed*dt+2);
       const teleported=initialized&&root.position.distanceToSquared(previous)>teleportDistance**2;
@@ -276,6 +280,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       gesture.restore();
       sit.restore();
       mixer.update(dt);
+      sizeHead();
       root.updateWorldMatrix(true,true);
       if (greeting.active) {
         gesture.apply(pose,root.rotation.y+pose.turn*facing);
@@ -287,12 +292,12 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
       // While the body turns on the spot the feet take real steps (turnSteps),
       // so the ordinary foot lock hands over to them and back.
-      const footWeight = sit.active?0:(quality==='low'?0:quality==='balanced'?.65:.82)*(1-turnSteps.weight);
+      const footWeight = sit.active||!footwork?0:(quality==='low'?0:quality==='balanced'?.65:.82)*(1-turnSteps.weight);
       // The sprint's short contact needs less IK influence so it can release
       // into the authored lift without an abrupt adjustment at the seam.
       feet.update(dt,root,terrain,active,action.time/action.getClip().duration,
         active==='Sprint'?footWeight*.45:footWeight,lockStrength);
-      turnSteps.update(dt,root,terrain,!sit.active&&(greeting.active||Boolean(manualGesture))&&speed<.1,root.rotation.y+bodyTurn);
+      turnSteps.update(dt,root,terrain,footwork&&!sit.active&&(greeting.active||Boolean(manualGesture))&&speed<.1,root.rotation.y+bodyTurn);
       if(sitPoseReady)sit.apply(root,terrain);
       for(const skin of wristSupport)skin.update(sit.skinSupportWeight,thumbsUp?.wristWeight??0);
       springs.update(dt,time,quality);
