@@ -229,7 +229,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
     get sleepyTime(){return manualGesture?.gesture===sleepy&&manualGesture?sleepy.time??0:null;},
     reset() {sit.reset();rig?.reset();rig?.setSupport(false);for(const skin of wristSupport)skin.update(0);reset();greeting.reset();selectWave=false;visual.rotation.y=Math.PI;setSmile(smile,0);},
     advanceSit(dt,moving){return sit.advance(dt,moving);},
-    update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y,footwork=true}={}) {
+    update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y,footwork=true,walkRate=0,reverse=false}={}) {
       const actualSpeed = speed*multiplier;
       const teleportDistance = Math.max(6,actualSpeed*dt+2);
       const teleported=initialized&&root.position.distanceToSquared(previous)>teleportDistance**2;
@@ -272,7 +272,8 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       play(next, strideSpeeds[next] ? .10 : .18);
       const action = actions.get(active);
       const strideSpeed = strideSpeeds[active]*scale;
-      rate = playbackRate(active,actualSpeed);
+      // The selection screen sets the cadence itself; backwards is the walk played in reverse.
+      rate = walkRate&&active==='Walk' ? (reverse?-walkRate:walkRate) : playbackRate(active,actualSpeed);
       const sitPoseReady=sit.active&&elapsed>=.18&&!greeting.active;
       action.setEffectiveTimeScale(sitPoseReady?0:rate);
       elapsed+=dt;

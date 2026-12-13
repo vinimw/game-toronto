@@ -19,7 +19,7 @@ export const characters=Object.freeze([
     // Config → Ações buttons this character has ('gestures' or 'clips').
     actions:'clips',
     // Chosen, he crosses his arms (the fold_arms clip, spec 0064).
-    selection:{gesture:'fold-arms',confirm:'fold-arms',confirmSeconds:.8},
+    selection:{walkRate:1,gesture:'fold-arms',confirm:'fold-arms',confirmSeconds:.8},
   },
   {
     id:'woman',
@@ -32,7 +32,7 @@ export const characters=Object.freeze([
     cameraTargetHeight:1.48,
     collisionRadius:PLAYER_RADIUS,
     actions:'gestures',
-    selection:{gesture:'wave',confirm:'thumbs-up',confirmSeconds:1.25},
+    selection:{walkRate:1,gesture:'wave',confirm:'thumbs-up',confirmSeconds:1.25},
   },
 ]);
 

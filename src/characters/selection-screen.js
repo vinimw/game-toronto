@@ -103,7 +103,7 @@ export async function chooseCharacter({flags,greeting}){
   renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.5:1.75));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=PCFShadowMap;
-  loaded.forEach(({character,avatar},index)=>stage.add(character.id,index===0?-1:1,avatar));
+  loaded.forEach(({character,avatar},index)=>stage.add(character.id,index===0?-1:1,avatar,character.selection));
 
   const app=$('app');
   const element=markup(mobile);

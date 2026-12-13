@@ -7,6 +7,8 @@ export const CAMERA_HEIGHT=1.6;
 
 // The chosen character steps toward the camera and grows a little; the other steps back.
 export const FRONT_Z=.45,BACK_Z=-.65,FRONT_SCALE=1.06;
+// Metres per second of the steps between the two places.
+export const WALK_PACE=.85;
 
 export const spacingFor=aspect=>aspect<.8?1.15:aspect<1.2?1.6:2.35;
 
