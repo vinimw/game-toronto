@@ -6,8 +6,9 @@ import {assets} from '../asset-fetch.js';
 import {addArmholeCaps} from './armpit-caps.js';
 import {cleanAvatarAtlas} from '../approved-character/atlas-seams.js';
 import {
-  ACTION_FADE,CONFIRM_FROM,CONFIRM_RATE,HIPS,HOLD_FROM,HOLD_RATE,HOLD_TO,IDLE_RATE,IDLE_SOURCE,MAN_HEIGHT,RUN_CLIP,idleClip,clipTravelSpeed,dampenSwing,symmetrizeGait,manActions,runPlaybackRate,stripRootMotion,
+  ACTION_FADE,CONFIRM_FROM,CONFIRM_RATE,HIPS,HOLD_FROM,HOLD_RATE,HOLD_TO,IDLE_RATE,IDLE_SOURCE,MAN_HEIGHT,GAME_STRIDE,RUN_CLIP,WALK_RATES,idleClip,clipTravelSpeed,dampenSwing,symmetrizeGait,manActions,runPlaybackRate,stripRootMotion,
 } from './man-animation.js';
+import {walkClip} from './man-walk.js';
 
 export const manAvatarAsset='assets/characters/man.glb';
 
@@ -65,7 +66,7 @@ export function releaseManAvatar(){asset=undefined;}
 
 const none=()=>false;
 
-export function prepareManAvatar({scene,animations}, root, {height:targetHeight=MAN_HEIGHT,groundOffset=0}={}) {
+export function prepareManAvatar({scene,animations}, root, {height:targetHeight=MAN_HEIGHT,headScale=1,groundOffset=0}={}) {
   const model=clone(scene);
   const meshes=[];
   let hips=null;
@@ -103,6 +104,10 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
   if (capped[0]?.tone) setInsideTone(capped[0].tone);
   insideUniforms.insideAxisZ.value=capped[0]?.axisZ??0;
   const rest=hips.position.clone();
+  // Spec 0065: the head is resized on its bone, again after every mixer update.
+  const head=model.getObjectByName(HIPS.replace('Hips','Head'));
+  const headRest=head?.scale.clone();
+  const sizeHead=()=>head?.scale.copy(headRest).multiplyScalar(headScale);
   const mixer=new THREE.AnimationMixer(model);
   const byName=new Map(animations.map(clip=>[clip.name,clip]));
   const runSource=byName.get(RUN_CLIP);
@@ -124,6 +129,19 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
   if (!idleSource) throw new Error('Man avatar missing clip '+IDLE_SOURCE);
   const idle=mixer.clipAction(stripRootMotion(idleClip(idleSource),rest));
   idle.setLoop(THREE.LoopPingPong,Infinity);
+  // Spec 0066: the walk is laid over the standing pose of that stance.
+  const probe=clone(scene);
+  const stance=new THREE.AnimationMixer(probe);
+  stance.clipAction(idle.getClip()).play();
+  stance.update(0);
+  const walk=mixer.clipAction(walkClip(probe));
+  // A second probe: building a clip leaves the first one posed.
+  const gameProbe=clone(scene);
+  const gameStance=new THREE.AnimationMixer(gameProbe);
+  gameStance.clipAction(idle.getClip()).play();
+  gameStance.update(0);
+  const stroll=mixer.clipAction(walkClip(gameProbe,{stride:GAME_STRIDE,name:'stroll'}));
+  const strollSpeed=stroll.getClip().userData.speed*scale;
   let idling=false;
   function setIdle(on,fade=.25) {
     if (on===idling) return;
@@ -135,7 +153,7 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
 
   const previous=new THREE.Vector3();
   let initialized=false,shadows=false,resets=0,rate=1,lastSpeed=0,holdRun=false;
-  let running=false,current=null,fading=false,state='Idle',frozen=null,holding=false;
+  let gait=null,current=null,fading=false,state='Idle',frozen=null,holding=false;
 
   function stopAction(fade=.2) {
     if (!current) return;
@@ -150,7 +168,8 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
     idling=false;
     setIdle(true,0);
     mixer.update(0);
-    running=false;
+    sizeHead();
+    gait=null;
     current=null;
     fading=false;
     holding=false;
@@ -162,10 +181,8 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
   function playAction(id) {
     const action=actions.get(id);
     if (!action || !canPlayAction()) return false;
-    if (running) {
-      run.fadeOut(.2);
-      running=false;
-    }
+    gait?.fadeOut(.2);
+    gait=null;
     setIdle(false);
     action.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.25).play();
     current=action;
@@ -194,7 +211,7 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
       holdRun=false;
       mixer.stopAllAction();
       idling=false;
-      running=false;
+      gait=null;
       current=null;
       state='Idle';
       const action=id?actions.get(id):null;
@@ -252,7 +269,7 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
     canPlaySleepy:false,sleepyTime:null,playSleepy:none,
     reset,
     advanceSit:none,
-    update(dt,speed,{multiplier=1,castShadow=false,quality='high',discontinuity=false}={}) {
+    update(dt,speed,{multiplier=1,castShadow=false,quality='high',discontinuity=false,sprinting=false,walkRate=0,reverse=false}={}) {
       const actualSpeed=speed*multiplier;
       const teleportDistance=Math.max(6,actualSpeed*dt+2);
       const teleported=initialized && root.position.distanceToSquared(previous)>teleportDistance**2;
@@ -279,22 +296,25 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
           state='Idle';
         }
       }
+      // The selection screen sets a walking rate; in the game Correr/Shift picks between walk and run.
+      const next=current||!moving?null:walkRate?walk:sprinting||holdRun?run:stroll;
       if (!current) {
-        if (moving && !running) {
-          run.reset().setEffectiveWeight(1).fadeIn(.18).play();
-          running=true;
-          state='Run';
-        } else if (!moving && running) {
-          run.fadeOut(.2);
-          running=false;
-          state='Idle';
-        } else if (!moving && !running && state!=='Idle') state='Idle';
+        if (next!==gait) {
+          gait?.fadeOut(.2);
+          next?.reset().setEffectiveWeight(1).fadeIn(.18).play();
+          gait=next;
+        }
+        state=gait===run?'Run':gait?'Walk':'Idle';
       }
-      rate=running&&actualSpeed>=.1?runPlaybackRate(actualSpeed,naturalSpeed):1;
-      if (running) run.setEffectiveTimeScale(rate);
-      if (running && frozen!==null) {run.time=frozen;run.setEffectiveTimeScale(0);}
-      setIdle(!running && (!current || fading), current ? ACTION_FADE : .2);
+      rate=1;
+      if (gait===walk) rate=reverse?-walkRate:walkRate;
+      else if (gait===stroll) rate=THREE.MathUtils.clamp(actualSpeed/strollSpeed,...WALK_RATES);
+      else if (gait && actualSpeed>=.1) rate=runPlaybackRate(actualSpeed,naturalSpeed);
+      gait?.setEffectiveTimeScale(rate);
+      if (gait===run && frozen!==null) {run.time=frozen;run.setEffectiveTimeScale(0);}
+      setIdle(!gait && (!current || fading), current ? ACTION_FADE : .2);
       mixer.update(dt);
+      sizeHead();
       const nextShadow=castShadow && quality!=='low';
       if (nextShadow!==shadows) {
         shadows=nextShadow;

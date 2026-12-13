@@ -1,7 +1,7 @@
 // Spec 0065: the 3D stage of the selection screen. Its own scene; the world is not loaded.
 import * as THREE from 'three';
 import {createBackdrop} from './selection-backdrop.js';
-import {CAMERA_HEIGHT,FOV,frameSelection} from './framing.js';
+import {BACK_Z,CAMERA_HEIGHT,FOV,FRONT_SCALE,FRONT_Z,WALK_PACE,frameSelection} from './framing.js';
 
 const ease=(from,to,rate,dt)=>from+(to-from)*(1-Math.exp(-rate*dt));
 
@@ -71,7 +71,7 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
     beam.scale.set(1.15,1.15,1);beam.position.set(0,.575,-.3);group.add(beam);
     const hit=new THREE.Mesh(hitGeometry,hitMaterial);
     hit.position.y=1.1;hit.userData.id=id;group.add(hit);
-    stands.set(id,{group,light,ring,idle,beam,hit,side,weight:0,avatar:null,pending:false});
+    stands.set(id,{group,light,ring,idle,beam,hit,side,weight:0,step:0,walkRate:0,avatar:null,pending:false});
     return stands.get(id);
   }
 
@@ -89,8 +89,9 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
   let frame=null,selected=null,cameraX=0,clock=0,snapped=false;
   return {
     scene,camera,
-    add(id,side,avatar){
+    add(id,side,avatar,{walkRate=0}={}){
       const stand=addStand(id,side);
+      stand.walkRate=walkRate;
       stand.avatar=avatar;
       stand.group.add(avatar.root);
     },
@@ -117,9 +118,12 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
       return ray.intersectObjects([...stands.values()].map(stand=>stand.hit))[0]?.object.userData.id??null;
     },
     // Screen position (CSS pixels) of the feet, for the names under each character.
+    // The names stay on one line, under where the front one stands.
     feet(id,width,height){
-      const point=new THREE.Vector3(stands.get(id).group.position.x,0,.12).project(camera);
-      return [(point.x+1)/2*width,(1-point.y)/2*height];
+      const {position}=stands.get(id).group;
+      const x=new THREE.Vector3(position.x,0,position.z).project(camera).x;
+      const y=new THREE.Vector3(position.x,0,FRONT_Z+.12).project(camera).y;
+      return [(x+1)/2*width,(1-y)/2*height];
     },
     update(dt,{quality='high'}={}){
       clock+=dt;
@@ -133,10 +137,18 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
         // The chosen one faces the camera; the other turns a little toward them. Models face -Z.
         const root=stand.avatar.root;
         root.rotation.y=Math.PI-stand.side*.2*(1-stand.weight);
-        root.position.z=stand.weight*.14;
+        // They walk between the back and the front; with reduced motion they are simply there.
+        const goal=id===selected?1:0,before=stand.step,pace=dt*WALK_PACE/(FRONT_Z-BACK_Z);
+        stand.step=calm?goal:goal>before?Math.min(goal,before+pace):Math.max(goal,before-pace);
+        const walking=!calm&&(stand.step!==before||stand.step!==goal);
+        stand.group.position.z=THREE.MathUtils.lerp(BACK_Z,FRONT_Z,stand.step);
+        stand.group.scale.setScalar(THREE.MathUtils.lerp(1,FRONT_SCALE,stand.step));
         // A gesture still easing out refuses a new one: ask again on the next frame.
-        if(stand.pending&&stand.avatar.playSelect())stand.pending=false;
-        stand.avatar.update(dt,0,{quality,castShadow:true,faceYaw:root.rotation.y,still:stand.avatar.selectPose});
+        if(stand.pending&&!walking&&stand.avatar.playSelect())stand.pending=false;
+        stand.avatar.update(dt,walking?1.5:0,{quality,castShadow:true,faceYaw:root.rotation.y,still:!walking&&stand.avatar.selectPose,
+          walkRate:stand.walkRate,reverse:goal===0,
+          // The stand carries the character forward and back: feet held to the ground would stay behind.
+          footwork:false});
       }
       if(motes&&dt){
         const attribute=motes.geometry.attributes.position;

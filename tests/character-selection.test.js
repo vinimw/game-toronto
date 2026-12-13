@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {DEFAULT_CHARACTER_ID,characters,getCharacter,isCharacterId} from '../src/characters/registry.js';
 import {CHARACTER_KEY,loadCharacterChoice,saveCharacterChoice} from '../src/characters/selection-store.js';
 import {directEntry} from '../src/characters/entry.js';
-import {CAMERA_HEIGHT,CHARACTER_TOP,FOV,frameSelection} from '../src/characters/framing.js';
+import {CAMERA_HEIGHT,CHARACTER_TOP,FOV,frameSelection,BACK_Z,FRONT_SCALE,FRONT_Z} from '../src/characters/framing.js';
 import {selectionConfig} from '../src/characters/selection-config.js';
 import {setHandoff,takeHandoff} from '../src/characters/handoff.js';
 import {idleClip} from '../src/man-character/man-animation.js';
@@ -76,16 +76,21 @@ test('both characters fit on screen, head to toe, standing on the pavement',()=>
     const camera=new THREE.PerspectiveCamera(FOV,width/height,.1,80);
     camera.setViewOffset(width,height,0,(.5-f.horizon)*height,width,height);
     camera.position.set(0,CAMERA_HEIGHT,f.distance);camera.lookAt(0,CAMERA_HEIGHT,0);camera.updateMatrixWorld();
-    const screen=(x,y)=>{const p=new THREE.Vector3(x,y,0).project(camera);return [(p.x+1)/2*width,(1-p.y)/2*height];};
-    for(const x of [-f.spacing/2-.5,f.spacing/2+.5]){
-      for(const y of [0,CHARACTER_TOP]){
-        const [px,py]=screen(x,y);
-        assert.ok(px>=0&&px<=width,`${width}x${height} x ${px}`);
-        assert.ok(py>=top-1&&py<=height-bottom+1,`${width}x${height} y ${py}`);
-      }
+    const screen=(x,y,z)=>{const p=new THREE.Vector3(x,y,z).project(camera);return [(p.x+1)/2*width,(1-p.y)/2*height];};
+    const inside=([px,py],what)=>{
+      assert.ok(px>=0&&px<=width,`${width}x${height} ${what} x ${px}`);
+      assert.ok(py>=top-1&&py<=height-bottom+1,`${width}x${height} ${what} y ${py}`);
+    };
+    for(const side of [-1,1]){
+      const x=side*(f.spacing/2+.5);
+      for(const y of [0,CHARACTER_TOP*FRONT_SCALE])inside(screen(x,y,FRONT_Z),'front');
+      for(const y of [0,CHARACTER_TOP])inside(screen(x,y,BACK_Z),'back');
       // The background's pavement fills the lower third of both images.
-      assert.ok(screen(x,0)[1]/height>.65,`feet ${screen(x,0)[1]/height}`);
+      for(const z of [FRONT_Z,BACK_Z])assert.ok(screen(x,0,z)[1]/height>.6,`feet ${screen(x,0,z)[1]/height}`);
     }
+    // The chosen one reads clearly bigger.
+    const tall=(z,s)=>screen(0,0,z)[1]-screen(0,CHARACTER_TOP*s,z)[1];
+    assert.ok(tall(FRONT_Z,FRONT_SCALE)/tall(BACK_Z,1)>1.15);
   }
 });
 

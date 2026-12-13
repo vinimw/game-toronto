@@ -12,7 +12,7 @@ export function characterLoader(id){
   const character=getCharacter(id),loader=loaders[character.id];
   return {
     load:options=>loader.load(options),
-    prepare:(asset,root,options)=>loader.prepare(asset,root,{...options,height:character.height,groundOffset:character.groundOffset}),
+    prepare:(asset,root,options)=>loader.prepare(asset,root,{...options,height:character.height,headScale:character.headScale,groundOffset:character.groundOffset}),
     release:()=>loader.release(),
   };
 }

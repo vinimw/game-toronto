@@ -10,26 +10,29 @@ export const characters=Object.freeze([
     name:'Male Character',
     shortName:'Male',
     asset:'assets/characters/man.glb',
-    height:1.92,
+    height:1.91,
+    // Head size relative to the model's own, so both read with similar proportions (spec 0065).
+    headScale:1.14,
     groundOffset:0,
     cameraTargetHeight:1.48,
     collisionRadius:PLAYER_RADIUS,
     // Config → Ações buttons this character has ('gestures' or 'clips').
     actions:'clips',
     // Chosen, he crosses his arms (the fold_arms clip, spec 0064).
-    selection:{gesture:'fold-arms',confirm:'fold-arms',confirmSeconds:.8},
+    selection:{walkRate:1,gesture:'fold-arms',confirm:'fold-arms',confirmSeconds:.8},
   },
   {
     id:'woman',
     name:'Female Character',
     shortName:'Female',
     asset:avatarAsset,
-    height:1.98,
+    height:2,
+    headScale:.89,
     groundOffset:0,
     cameraTargetHeight:1.48,
     collisionRadius:PLAYER_RADIUS,
     actions:'gestures',
-    selection:{gesture:'wave',confirm:'thumbs-up',confirmSeconds:1.25},
+    selection:{walkRate:1,gesture:'wave',confirm:'thumbs-up',confirmSeconds:1.25},
   },
 ]);
 

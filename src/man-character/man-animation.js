@@ -12,6 +12,10 @@ export const manActions=[
   {id:'defeat',clip:'defeat_03.001',label:'Derrota',description:'Cair derrotado'},
 ];
 export const RUN_CLIP='run.001';
+// Spec 0066: in the game his walk takes longer steps than on the selection screen. Its rate
+// follows the speed within these limits; past the upper one the steps would look frantic.
+export const GAME_STRIDE=1.25;
+export const WALK_RATES=[.5,1.65];
 export const HIPS='mixamorigHips';
 export const ACTION_FADE=.3;
 // Spec 0065: the GLB has no idle. The first second of fold_arms is a relaxed stance; it plays
