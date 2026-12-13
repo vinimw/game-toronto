@@ -36,7 +36,7 @@ test('Toronto data shares the park origin and comes from the archived OSM respon
   assert.deepEqual(data.origin,park.origin);
   assert.ok(validTorontoData(data));
   assert.equal(validTorontoData({...data,dataset:'downtown'}),false);
-  assert.throws(()=>prepareTorontoCity({...data,origin:{lat:43.6,lon:-79.4}}),/inválido/);
+  assert.throws(()=>prepareTorontoCity({...data,origin:{lat:43.6,lon:-79.4}}),/Invalid Toronto/);
 });
 
 test('the Toronto region is the real city: start on Bloor at the gate, portal into High Park',async()=>{

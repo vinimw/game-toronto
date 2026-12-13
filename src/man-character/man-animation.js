@@ -4,12 +4,12 @@ import * as THREE from 'three';
 // `run` drives locomotion; the other six become one-shot actions in Config → Ações.
 export const MAN_HEIGHT=1.8;
 export const manActions=[
-  {id:'dance',clip:'dance_05.001',label:'Dançar',description:'Dançar'},
-  {id:'fold-arms',clip:'fold_arms.001',label:'Braços cruzados',description:'Cruzar os braços'},
-  {id:'box',clip:'box_01.001',label:'Boxear',description:'Boxear'},
-  {id:'kick',clip:'front_kick_01.001',label:'Chute',description:'Dar um chute'},
-  {id:'press-up',clip:'press-up.001',label:'Flexão',description:'Fazer flexão'},
-  {id:'defeat',clip:'defeat_03.001',label:'Derrota',description:'Cair derrotado'},
+  {id:'dance',clip:'dance_05.001',label:'Dance',description:'Dance'},
+  {id:'fold-arms',clip:'fold_arms.001',label:'Fold arms',description:'Cross the arms'},
+  {id:'box',clip:'box_01.001',label:'Box',description:'Box'},
+  {id:'kick',clip:'front_kick_01.001',label:'Kick',description:'Kick'},
+  {id:'press-up',clip:'press-up.001',label:'Push-ups',description:'Do push-ups'},
+  {id:'defeat',clip:'defeat_03.001',label:'Defeat',description:'Fall in defeat'},
 ];
 export const RUN_CLIP='run.001';
 // Spec 0066: in the game his walk takes longer steps than on the selection screen. Its rate

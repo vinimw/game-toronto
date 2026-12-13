@@ -13,7 +13,7 @@ export function createTerrain(data,bbox,bboxWgs84,{maxCells=100000}={}){
     width*height>maxCells||!Array.isArray(heightsCm)||heightsCm.length!==width*height||
     !heightsCm.every(v=>Number.isInteger(v)&&v>=0&&v<=40000)||!Number.isFinite(zeroMeters)||
     !/^[a-f0-9]{64}$/.test(data.sourceSha256??'')||JSON.stringify(data.bboxWgs84)!==JSON.stringify(bboxWgs84))
-    throw new Error('Modelo de terreno incompleto ou incompatível com o recorte OSM.');
+    throw new Error('Terrain model is incomplete or does not match the OSM extract.');
   const [west,north,east,south]=bbox;
   const dx=(east-west)/(width-1),dz=(south-north)/(height-1);
   const get=(col,row)=>heightsCm[row*width+col]/100-zeroMeters;

@@ -37,7 +37,7 @@ function cnPlaceholder(item){
   add(new THREE.CylinderGeometry(6,6,h*.015,12),h*.80);            // SkyPod
   add(new THREE.CylinderGeometry(.9,2.2,h*.19,8),h*.80+h*.095);   // antenna
   root.userData={system:'toronto-landmark-placeholder',id:item.id,status:item.status,osmId:item.osmId,
-    note:'Silhueta provisória (V5): posição OSM, altura 553 m; formas ilustrativas, sem colisão, sem interior.'};
+    note:'Provisional silhouette (V5): OSM position, 553 m tall; illustrative shapes, no collision, no interior.'};
   return {root,dispose(){root.removeFromParent();root.traverse(o=>o.geometry?.dispose());material.dispose();}};
 }
 

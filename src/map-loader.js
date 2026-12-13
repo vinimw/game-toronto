@@ -23,17 +23,17 @@ export function prepareHighParkMap(data){
     !Array.isArray(features)||features.length===0||
     !features.every(f=>f.osmType==='way'&&Number.isSafeInteger(f.osmId)&&f.points?.length>=2&&
       f.points.every(p=>p.length===2&&p.every(Number.isFinite)))){
-    throw new Error('Snapshot OSM ausente, inválido ou sem proveniência.');
+    throw new Error('OSM snapshot missing, invalid or without provenance.');
   }
   const spawn=latLonToLocal(HIGH_PARK_GATE.lat,HIGH_PARK_GATE.lon,origin);
   const canWalk=createWalkTest(features,bbox);
   if(!canWalk(...spawn)||nearestOnPath(spawn,features,pedestrianPath).dist>.10)
-    throw new Error('A chegada não coincide com uma calçada caminhável do recorte.');
+    throw new Error('The arrival point is not on a walkable sidewalk of the extract.');
   // Keep the legacy vegetation clearance anchor so procedural planting stays fixed.
   const memoryAnchor=latLonToLocal(43.652846,-79.4653253,origin);
   const marker=nearestOnPath(memoryAnchor,features,f=>pedestrianPath(f)&&f.osmId===174188399);
   const memory=marker.dist<5&&canWalk(...marker.point)?marker.point:spawn;
-  return {...data,spawn,memory,label:'High Park norte · © OpenStreetMap contributors'};
+  return {...data,spawn,memory,label:'North High Park · © OpenStreetMap contributors'};
 }
 
 // Downloads go through the versioned, retrying fetcher; `report` receives the
@@ -48,52 +48,52 @@ async function readGeography(path,report){
 export async function loadTorontoCity(onProgress=()=>{}){
   const [{prepareTorontoCity,TORONTO_CITY_DATA},{TORONTO_PARK_EDGE_DATA,validParkEdge},{torontoGround,TORONTO_TERRAIN_DATA}]=
     await Promise.all([import('./toronto-city.js'),import('./toronto-park-edge.js'),import('./toronto-ground.js')]);
-  const report=bytes=>onProgress('Dados geográficos',bytes);
+  const report=bytes=>onProgress('Geographic data',bytes);
   const [data,edge,terrain]=await Promise.all([readGeography(TORONTO_CITY_DATA,report),
     // The park edge is scenery (spec 0016): without it the scene still works, just without the park's trees.
-    readGeography(TORONTO_PARK_EDGE_DATA,report).catch(error=>{console.warn('Toronto: borda do High Park indisponível.',error);return null;}),
+    readGeography(TORONTO_PARK_EDGE_DATA,report).catch(error=>{console.warn('Toronto: High Park edge unavailable.',error);return null;}),
     // Spec 0018: HRDEM ground; without it the scene falls back to flat ground.
-    readGeography(TORONTO_TERRAIN_DATA,report).catch(error=>{console.warn('Toronto: relevo indisponível, chão plano.',error);return null;})]);
+    readGeography(TORONTO_TERRAIN_DATA,report).catch(error=>{console.warn('Toronto: terrain unavailable, flat ground.',error);return null;})]);
   const world=prepareTorontoCity(data);
   // Spec 0019: the map's streets are their own file; the skyline (distant towers) too. Both are
   // scenery for the map and the horizon: the scene works without them.
   // Spec 0043: the CN Tower district's landmarks (OSM geometry for their models and collision).
   const [overview,skyline,landmarks]=await Promise.all([
-    data.overview?.file?readGeography(data.overview.file,report).catch(error=>{console.warn('Toronto: ruas do mapa indisponíveis.',error);return null;}):null,
-    data.corridor?readGeography('data/toronto-skyline.json',report).catch(error=>{console.warn('Toronto: skyline indisponível.',error);return null;}):null,
-    data.corridor?readGeography('data/toronto-landmarks.json',report).catch(error=>{console.warn('Toronto: marcos indisponíveis.',error);return null;}):null]);
+    data.overview?.file?readGeography(data.overview.file,report).catch(error=>{console.warn('Toronto: map streets unavailable.',error);return null;}):null,
+    data.corridor?readGeography('data/toronto-skyline.json',report).catch(error=>{console.warn('Toronto: skyline unavailable.',error);return null;}):null,
+    data.corridor?readGeography('data/toronto-landmarks.json',report).catch(error=>{console.warn('Toronto: landmarks unavailable.',error);return null;}):null]);
   if(landmarks?.origin?.lat===world.origin.lat&&landmarks.origin.lon===world.origin.lon)world.city.landmarks=landmarks;
   if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads}:{roads:[]};
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
   // Spec 0019: the crop covers the whole V4 corridor (`terrainBox`), not only the 0018 context.
   try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[]});}
-  catch(error){console.warn('Toronto: relevo inválido, chão plano.',error);world.city.ground=null;}
+  catch(error){console.warn('Toronto: invalid terrain, flat ground.',error);world.city.ground=null;}
   if(validParkEdge(edge)&&edge.origin.lat===world.origin.lat&&edge.origin.lon===world.origin.lon)world.city.parkEdge=edge;
   return world;
 }
 
 export async function loadWorld(onProgress=()=>{}){
   if(globalThis.location && new URLSearchParams(location.search).get('map')==='demo')
-    return {...makeDemoWorld(),fallbackReason:'DEMO solicitado por URL.'};
+    return {...makeDemoWorld(),fallbackReason:'Demo requested in the URL.'};
   const expanded=globalThis.location&&new URLSearchParams(location.search).get('park')==='expanded';
   if(expanded){
     let received=0;
-    const report=bytes=>onProgress('Dados geográficos',received+=bytes);
+    const report=bytes=>onProgress('Geographic data',received+=bytes);
     const [data,terrainData]=await Promise.all([readGeography('data/high-park-expanded.osm.json',report),readGeography('data/high-park-terrain.json',report)]);
     const world=prepareHighParkMap(data);
-    if(world.dataset!=='high-park-expanded')throw new Error('Recorte ampliado inválido.');
+    if(world.dataset!=='high-park-expanded')throw new Error('Invalid expanded extract.');
     const flags=new URLSearchParams(location.search);
     const entranceEnabled=flags.get('entrance')!=='legacy';
     const streamingEager=import.meta.env?.DEV&&flags.get('streaming')==='eager';
     // Development A/B switch: ?precompile=off mounts streamed sectors without parallel shader compilation.
     const sectorPrecompile=!(import.meta.env?.DEV&&flags.get('precompile')==='off');
     return {...world,steppedGrounding:!(import.meta.env?.DEV&&flags.get('grounding')==='v1'),legacyGrounding:import.meta.env?.DEV&&flags.get('grounding')==='legacy',entranceEnabled,sectorPrecompile,cherryEnabled:!(import.meta.env?.DEV&&flags.get('cherry')==='legacy'),streamingEager,terrain:createTerrain(terrainData,world.bbox,world.bboxWgs84),terrainData,
-      label:'High Park ampliado · prévia geográfica'};
+      label:'Expanded High Park · geographic preview'};
   }
   try {
-    return prepareHighParkMap(await readGeography(snapshotPath,bytes=>onProgress('Dados geográficos',bytes)));
+    return prepareHighParkMap(await readGeography(snapshotPath,bytes=>onProgress('Geographic data',bytes)));
   }catch(error){
-    console.info('Toronto Live: High Park DEMO foi carregado como fallback.',error.message);
+    console.info('Toronto Live: the High Park demo was loaded as a fallback.',error.message);
     return {...makeDemoWorld(),fallbackReason:error.message};
   }
 }

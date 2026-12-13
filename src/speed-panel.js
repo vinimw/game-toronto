@@ -11,17 +11,17 @@ export function bindSpeedPanel(root,player,{minimized=false,onFocus=()=>{}}={}){
   const toggle=root.querySelector('[data-toggle]'),body=root.querySelector('[data-body]');
   const chevron=root.querySelector('[data-chevron]');
   const minus=root.querySelector('[data-minus]'),plus=root.querySelector('[data-plus]');
-  const format=value=>value.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const format=value=>value.toLocaleString('en-CA',{minimumFractionDigits:1,maximumFractionDigits:1});
   function render(){
     slider.value=String(player.multiplier);
-    badge.textContent=`${player.multiplier.toLocaleString('pt-BR')}×`;
-    configured.textContent=`Caminhar ${format(player.configuredSpeed())} · Correr ${format(player.configuredSpeed(true))} un/s`;
-    slider.setAttribute('aria-valuetext',`${player.multiplier.toLocaleString('pt-BR')} vezes`);
+    badge.textContent=`${player.multiplier.toLocaleString('en-CA')}×`;
+    configured.textContent=`Walk ${format(player.configuredSpeed())} · Run ${format(player.configuredSpeed(true))} u/s`;
+    slider.setAttribute('aria-valuetext',`${player.multiplier.toLocaleString('en-CA')} times`);
     minus.disabled=player.multiplier===1;plus.disabled=player.multiplier===MAX_MULTIPLIER;
   }
   function collapse(value){
     body.hidden=value;toggle.setAttribute('aria-expanded',String(!value));
-    toggle.setAttribute('aria-label',value?'Expandir controle de velocidade':'Minimizar controle de velocidade');
+    toggle.setAttribute('aria-label',value?'Expand speed control':'Minimize speed control');
     chevron.textContent=value?'⌄':'⌃';
     root.dataset.collapsed=String(value);
   }
@@ -38,7 +38,7 @@ export function bindSpeedPanel(root,player,{minimized=false,onFocus=()=>{}}={}){
     shortcut(event){const direction=speedShortcut(event);if(!direction)return false;event.preventDefault();player.setMultiplier(player.multiplier+direction*.5);render();return true;},
     update(speed){
       const value=format(Number.isFinite(speed)?speed:0);
-      if(lastSpeed!==value){actual.textContent=`Atual: ${value} un/s`;lastSpeed=value;}
+      if(lastSpeed!==value){actual.textContent=`Current: ${value} u/s`;lastSpeed=value;}
     },
   };
 }

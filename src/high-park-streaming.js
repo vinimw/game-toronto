@@ -93,7 +93,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
   for(const sector of forest)manifests.push({
     id:sector.id,bounds:sector.bounds,loadRadius:154,keepRadius:236,lane:'forest',bias:-18,
     lods:['high','balanced'],hasDetail:()=>quality!=='low',continuousPresentation:true,
-    assets:{source:'GLBs autorais distribuídos sobre polígonos OSM natural=wood/landuse=forest',
+    assets:{source:'original GLBs spread over OSM polygons natural=wood/landuse=forest',
       get shared(){return [...new Set(sector.trees.map(tree=>tree.variant))]
         .map(index=>['maple-43','maple-79','oak-31','oak-67'][index]+'-'+(quality==='high'?'high':'balanced')+'.glb');}},
     async load(signal,frame){
@@ -234,7 +234,7 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
           signal.throwIfAborted();
           const start=performance.now();
           const trees=getSeasonalTreePlacements();
-          if(!trees.length)throw new Error('Nenhum plantio sazonal válido no grupo oeste.');
+          if(!trees.length)throw new Error('No valid seasonal planting in the west group.');
           const art=buildCherryArt(world,trees,models,lod,seasonalGrove.id);
           return {
             root:art.root,mount(){seasonalLayers.set(lod,art);scene.add(art.root);onSakuraArt(art,true);showSeasonalLod();},

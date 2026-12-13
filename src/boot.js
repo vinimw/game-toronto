@@ -16,8 +16,8 @@ async function boot(){
 boot().catch(error=>{
   console.error('Boot failed:',error);
   const $=id=>document.getElementById(id);
-  $('transition-label').textContent='Não foi possível abrir Toronto.';
-  $('transition-stage').textContent=error?.message??'Erro desconhecido.';
+  $('transition-label').textContent='Could not open Toronto.';
+  $('transition-stage').textContent=error?.message??'Unknown error.';
   const retry=$('transition-retry');
   retry.hidden=false;retry.onclick=()=>location.reload();
 });

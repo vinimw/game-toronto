@@ -18,7 +18,7 @@ export function memoryMarkup(memory,firstOpening){
   const src=imagePath(memory);
   const art=src?'<div class="memory-photo"><img src="'+src+'" alt="'+text(memory.image.alt)+'">'+landscape()+'</div>':landscape();
   return `<article data-memory-id="${text(memory.id)}"${firstOpening?' class="memory-reveal"':''}>
-    <p class="eyebrow">${memory.demo?'Memória fictícia de demonstração':'Memória'}</p>
+    <p class="eyebrow">${memory.demo?'Fictional demo memory':'Memory'}</p>
     <h2 id="modal-title" class="memory-title">${text(memory.title)}</h2>
     <p class="memory-sub">${regionName(memory)}</p>
     ${art}
@@ -30,8 +30,8 @@ export function albumMarkup(memories,state){
   const rows=memories.map(memory=>{
     const unlocked=state.unlockedMemories.includes(memory.id);
     const discovered=state.discoveredMemories.includes(memory.id);
-    const title=discovered?memory.title:'Lembrança por descobrir';
-    const status=unlocked?'Desbloqueada':discovered?'Descoberta · bloqueada':'Bloqueada';
+    const title=discovered?memory.title:'A memory yet to be found';
+    const status=unlocked?'Unlocked':discovered?'Discovered · locked':'Locked';
     const src=unlocked?imagePath(memory):null;
     const thumbnail=src?`<img class="album-entry-image" src="${src}" alt="">`:'';
     const body=`<span class="album-entry-icon" aria-hidden="true">${thumbnail}${unlocked?'✦':'◇'}</span>
@@ -40,7 +40,7 @@ export function albumMarkup(memories,state){
     return unlocked?`<button type="button" class="album-entry" data-open-memory="${text(memory.id)}">${body}<span aria-hidden="true">›</span></button>`:
       `<div class="album-entry album-locked" data-locked-memory="${text(memory.id)}">${body}</div>`;
   });
-  return `<h2 id="modal-title" class="memory-title">Álbum de memórias</h2><ul class="memory-album">${rows.map(row=>'<li>'+row+'</li>').join('')}</ul>`;
+  return `<h2 id="modal-title" class="memory-title">Memory album</h2><ul class="memory-album">${rows.map(row=>'<li>'+row+'</li>').join('')}</ul>`;
 }
 
 export function showPhotoFallbacks(root){

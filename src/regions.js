@@ -11,7 +11,7 @@ export const TORONTO_MAIN_GATE = localToLatLon([-29.2,-121.2],PARK_ORIGIN);
 const TORONTO_START_YAW = .28;
 // Entrance aura (docs/specs/0016): a bluish veil filling the gate's main arch, between the two
 // tall pillars (entranceGateBlocks). Touching it — within `halfAcross` of the veil, inside its
-// width — offers "Entrar no High Park". `yaw` is the gate's: local X runs along the pillars.
+// width — offers "Enter High Park". `yaw` is the gate's: local X runs along the pillars.
 export const GATE_AURA = {center:[-16.8,-118.87], yaw:.24, halfAlong:4.9, halfAcross:1.4, height:3.6};
 export const TORONTO_GATE_ARCH = localToLatLon(GATE_AURA.center,PARK_ORIGIN);
 // True when a point (local metres) touches the aura; same box convention as world obstacles.
@@ -31,13 +31,13 @@ export const regionManifest = {
     // The real city (OSM) enters through the aura in the arch; the illustrative demo square keeps
     // the plain radius portal at the gate.
     portals:[{id:'toronto:high-park-gate', geo:{...HIGH_PARK_GATE}, radius:5.3, aura:{...GATE_AURA,geo:{...TORONTO_GATE_ARCH}},
-      label:'Entrar no High Park', target:{region:'high-park', entry:'toronto-gate'}}],
+      label:'Enter High Park', target:{region:'high-park', entry:'toronto-gate'}}],
   },
   'high-park': {
     id:'high-park', name:'High Park', loader:'high-park',
     demoOrigin:{...HIGH_PARK_GATE},
     entries:{'toronto-gate':{geo:{...HIGH_PARK_GATE}, yaw:Math.PI}},
     portals:[{id:'high-park:toronto-gate', geo:{...HIGH_PARK_GATE}, radius:5.3,
-      label:'Voltar a Toronto', target:{region:'toronto', entry:'high-park-gate'}}],
+      label:'Back to Toronto', target:{region:'toronto', entry:'high-park-gate'}}],
   },
 };

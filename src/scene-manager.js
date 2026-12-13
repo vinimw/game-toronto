@@ -95,19 +95,19 @@ export class SceneManager {
       progress?.complete('download');
       // Keep the old scene for recoverable data/validation errors. Only data,
       // never a second GPU scene, is prepared while it remains alive.
-      this.onProgress('Dados geográficos');
-      progress?.begin('build',{total:3,detail:'Lendo o mapa'});
+      this.onProgress('Geographic data');
+      progress?.begin('build',{total:3,detail:'Reading the map'});
       const prepared=this.prepare(id,entryId,await this.loadRegion(definition,this.onProgress));
-      progress?.advance('build',1,{detail:'Montando terreno, edifícios e vegetação'});
+      progress?.advance('build',1,{detail:'Building terrain, buildings and plants'});
       if(this.active)previous={prepared:this.active,position:[this.avatar.root.position.x,this.avatar.root.position.z],yaw:this.avatar.root.rotation.y};
-      this.onProgress('Terreno e navegação');
+      this.onProgress('Terrain and navigation');
       this.unload();
       let destination;
       try {
         await this.yieldToPaint(); // Show the phase before the blocking build.
         destination=this.create(prepared);
         progress?.complete('build');
-        progress?.begin('arrival',{total:1,detail:'Arredores da chegada'});
+        progress?.begin('arrival',{total:1,detail:'Arrival surroundings'});
         if(prepared.world.streamingEager)await destination.stats.streaming?.prime();
         await this.preparePresentation(destination,progress);
         progress?.complete('arrival');

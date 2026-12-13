@@ -413,7 +413,7 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
     return {procedural:true,environment:environment.id,
       seasonal:sakuraGrove?{id:sakuraGrove.id,position:center,treePositions:blossomPositions,petals:count('petal')}:null,
       placed:{trees:trees.length,forestFallbackTrees:forestFallbacks.size,shrubInstances:count('shrub'),grass:count('grass'),flowers:count('flower')},
-      detailInstancesEnabled:detailsEnabled,grid:{bounds,order:'Norte a sul nas linhas, oeste a leste nas colunas.',
+      detailInstancesEnabled:detailsEnabled,grid:{bounds,order:'North to south in rows, west to east in columns.',
         treeCounts:grid('trunk','sakuraWood'),shrubInstanceCounts:grid('shrub')}};
   }
   if(world.terrain)for(const {center} of cameraVolumes)center[1]+=world.terrain.at(center[0],center[2]);

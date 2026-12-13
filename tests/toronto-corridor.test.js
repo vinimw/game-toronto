@@ -98,7 +98,7 @@ test('metro: every built station by default, only those reached on foot with the
   assert.deepEqual(gated.filter(s=>s.available).map(s=>s.id),['union-station']);
   const open=metroDestinations(stations,'st-george-station',id=>reached.has(id));
   assert.equal(open.filter(s=>s.available).length,15,'all but the current one');
-  assert.equal(routeText('dufferin-station','union-station'),'Linha 2 até St George · Linha 1 até Union');
+  assert.equal(routeText('dufferin-station','union-station'),'Line 2 to St George · Line 1 to Union');
   const union=stations.find(s=>s.id==='union-station');
   assert.equal(metroPortalAt(stations,portalAura(union).center)?.id,'union-station');
   assert.equal(metroPortalAt(stations,union.destination),null,'the arrival point is outside the aura');

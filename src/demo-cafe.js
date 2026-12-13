@@ -13,7 +13,7 @@ function addSign(group){
   ctx.fillStyle='#3f6357';ctx.fillRect(0,0,512,128);
   ctx.strokeStyle='#e2bf8b';ctx.lineWidth=3;ctx.strokeRect(9,9,494,110);
   ctx.fillStyle='#fff2d4';ctx.font='bold 49px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText('CAFÉ DO PARQUE',256,66);
+  ctx.fillText('PARK CAFÉ',256,66);
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(5.7,1.02),new THREE.MeshBasicMaterial({map}));
   mesh.rotation.y=-Math.PI/2;mesh.position.set(-.46,3.56,0);

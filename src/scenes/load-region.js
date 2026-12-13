@@ -6,7 +6,7 @@ export async function loadRegion(definition,onProgress) {
       try{
         const {loadTorontoCity}=await import('../map-loader.js');
         return await loadTorontoCity(onProgress);
-      }catch(error){console.info('Toronto Live: cena demonstrativa de Toronto como fallback.',error.message);}
+      }catch(error){console.info('Toronto Live: demo Toronto scene as a fallback.',error.message);}
     }
     const {makeTorontoWorld}=await import('./toronto.js');
     return makeTorontoWorld(definition);
