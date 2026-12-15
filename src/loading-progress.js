@@ -2,11 +2,11 @@
 // from the network or cache, sectors mounted, programs compiled. Nothing here
 // animates on a timer.
 export const LOADING_PHASES=[
-  {id:'download',label:'Baixando arquivos',weight:.46},
-  {id:'build',label:'Montando o mundo',weight:.14},
-  {id:'arrival',label:'Preparando os arredores',weight:.2},
-  {id:'compile',label:'Compilando gráficos',weight:.12},
-  {id:'frame',label:'Primeiro quadro',weight:.08},
+  {id:'download',label:'Downloading files',weight:.46},
+  {id:'build',label:'Building the world',weight:.14},
+  {id:'arrival',label:'Preparing the surroundings',weight:.2},
+  {id:'compile',label:'Compiling graphics',weight:.12},
+  {id:'frame',label:'First frame',weight:.08},
 ];
 
 const SLOW_BYTES_PER_SECOND=150*1024;
@@ -14,16 +14,16 @@ const SPEED_WINDOW_MS=4000;
 
 export function formatBytes(bytes){
   if(!Number.isFinite(bytes)||bytes<=0)return '0 KiB';
-  if(bytes<1024*1024)return Math.max(1,Math.round(bytes/1024)).toLocaleString('pt-BR')+' KiB';
-  return (bytes/1024/1024).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' MiB';
+  if(bytes<1024*1024)return Math.max(1,Math.round(bytes/1024)).toLocaleString('en-CA')+' KiB';
+  return (bytes/1024/1024).toLocaleString('en-CA',{minimumFractionDigits:1,maximumFractionDigits:1})+' MiB';
 }
 
 export function formatEta(seconds){
   if(!Number.isFinite(seconds)||seconds<0)return '';
-  if(seconds<1.5)return 'quase pronto';
-  if(seconds<60)return 'cerca de '+Math.round(seconds)+' s';
+  if(seconds<1.5)return 'almost ready';
+  if(seconds<60)return 'about '+Math.round(seconds)+' s';
   const minutes=Math.floor(seconds/60),rest=Math.round(seconds%60);
-  return 'cerca de '+minutes+' min'+(rest?' '+rest+' s':'');
+  return 'about '+minutes+' min'+(rest?' '+rest+' s':'');
 }
 
 // `navigator.connection` is not available everywhere; absent means "unknown".
@@ -58,7 +58,7 @@ export class LoadingProgress{
 
   phase(id){
     const phase=this.phases.get(id);
-    if(!phase)throw new Error('Fase de carregamento desconhecida: '+id);
+    if(!phase)throw new Error('Unknown loading phase: '+id);
     return phase;
   }
 

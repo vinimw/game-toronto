@@ -11,7 +11,7 @@ const DISTRICTS=[
   {name:'Bloor W · Dufferin–Christie',stations:['lansdowne-station','dufferin-station','ossington-station','christie-station']},
   {name:'Annex · Bathurst–St George',stations:['bathurst-station','spadina-station','st-george-station']},
   {name:"Queen's Park · University Ave · Union",stations:['museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
-  {name:'Distrito CN Tower · Bremner Blvd',stations:['cn-tower']}, // spec 0043
+  {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
 ];
 export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local'}={}){
   const {width,height}=canvas.getBoundingClientRect();
@@ -113,7 +113,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     label('High Park Ave',[-48,-235],{angle:1.27});
     const [sx,sy]=xy(station.entrance.position);
     ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
-    label('Estação High Park',[station.entrance.position[0]-4,station.entrance.position[1]-9],{color:'#9b2418',align:'right'});
+    label('High Park station',[station.entrance.position[0]-4,station.entrance.position[1]-9],{color:'#9b2418',align:'right'});
   }
   if(city){
     const named=world.features.filter(f=>f.kind==='path'&&f.tags?.name&&['primary','secondary','tertiary','residential'].includes(f.tags.highway))
@@ -164,7 +164,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
     // Key of the three states, bottom left.
-    const key=[['#dce2cd','Área jogável'],['#eceee2','Contexto visual'],...(world.city.landmarks?[['#cbc6b8','Marcos (CN Tower e vizinhos)']]:[]),[null,'Não implementado']];
+    const key=[['#dce2cd','Playable area'],['#eceee2','Visual context'],...(world.city.landmarks?[['#cbc6b8','Landmarks (CN Tower and neighbours)']]:[]),[null,'Not built yet']];
     ctx.font='600 9px system-ui';ctx.textAlign='left';
     key.forEach(([fill,text],i)=>{
       const x=8,y=height-10-(key.length-1-i)*13;

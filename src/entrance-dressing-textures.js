@@ -170,7 +170,7 @@ export function createSignTexture(){
   ctx.textBaseline='alphabetic';
   ctx.font='bold 86px "Playfair Display","Georgia",serif';ctx.fillText('High',170,126);
   ctx.fillText('Park',170,206);
-  ctx.font='28px "Georgia",serif';ctx.fillStyle='#d9d2b6';ctx.fillText('Parque High Park',52,252);
+  ctx.font='28px "Georgia",serif';ctx.fillStyle='#d9d2b6';ctx.fillText('High Park',52,252);
   const texture=new THREE.CanvasTexture(surface);
   texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;texture.name='entrance-sign';
   return texture;

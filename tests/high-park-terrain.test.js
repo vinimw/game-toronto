@@ -32,7 +32,7 @@ test('expanded data retains the original coordinate origin and verified sources'
   assert.ok(terrain.at(...world.spawn)>terrain.at(-173,1050)+25);
   const pond=raw.features.find(f=>f.osmId===174225267);
   assert.ok(pond.points.every(point=>!walk(...point)));
-  assert.throws(()=>createTerrain({...terrainData,heightsCm:[]},raw.bbox,raw.bboxWgs84),/incompatível/);
+  assert.throws(()=>createTerrain({...terrainData,heightsCm:[]},raw.bbox,raw.bboxWgs84),/does not match/);
 });
 
 test('terrain mesh and camera ground collision use the same triangulated elevations',()=>{

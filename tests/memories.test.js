@@ -68,7 +68,7 @@ test('album hides locked content and supports configured images and illustration
   const [definition]=memories;
   const memory={...definition,narrative:'Trecho <privado>',description:'Resumo fictício',image:{src:'/memories/demo.jpg',alt:'Uma árvore'}};
   const locked=albumMarkup([memory],{discoveredMemories:[memory.id],unlockedMemories:[]});
-  assert.match(locked,/High Park.*Descoberta/);
+  assert.match(locked,/High Park.*Discovered/);
   for(const value of ['Trecho','Resumo','demo.jpg','data-open-memory'])assert.ok(!locked.includes(value));
   const unlocked=albumMarkup([memory],{discoveredMemories:[memory.id],unlockedMemories:[memory.id]});
   assert.match(unlocked,/data-open-memory/);

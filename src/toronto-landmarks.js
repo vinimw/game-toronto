@@ -68,7 +68,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
     const item={id:l.id,model,group,x,z,base:group.position.toArray(),far:null,near:null,loadingNear:null,error:null,haze:[]};
     items.push(item);
     if(model.far)loadModel(model.far).then(scene=>{if(disposed){disposeScene(scene);return;}item.far=prepare(scene,false);if(model.skyline)item.haze=clearOfFog(item.far);group.add(item.far);sync(item);})
-      .catch(error=>{item.error=String(error);console.warn('Toronto: marco indisponível',l.id,error);});
+      .catch(error=>{item.error=String(error);console.warn('Toronto: landmark unavailable',l.id,error);});
   }
   function prepare(scene,near){
     scene.traverse(o=>{

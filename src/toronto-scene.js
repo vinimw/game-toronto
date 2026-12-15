@@ -175,7 +175,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     leases.push(packLease);
     packLease.ready.then(pack=>{if(disposed)return;treePack=pack;for(const context of contexts())context.attachTreePack(pack);
       for(const h of streaming.handles())if(h.corridor)h.attachTreePack(pack);})
-      .catch(error=>console.warn('Toronto: pacote de árvores indisponível.',error));
+      .catch(error=>console.warn('Toronto: tree pack unavailable.',error));
     // Street maples and oaks (spec 0017, iteration 4) use the same park models.
     // Spec 0018: sectors load later, so all four park variants are requested up front.
     const used=[...new Set([...edgeTrees.map(tree=>tree.variant),...(quality==='low'?[]:[0,1,2,3])])];
@@ -190,7 +190,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     for(const obstacle of station.obstacles)physicalObstacles.add(obstacle);
     gate=entranceGate(grounded,gateModel);gate.name='toronto:high-park-gate';scene.add(gate);
   })();
-  ready.catch(error=>console.warn('Toronto: modelos da estação ou do portão indisponíveis.',error));
+  ready.catch(error=>console.warn('Toronto: station or gate models unavailable.',error));
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},

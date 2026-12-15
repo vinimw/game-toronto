@@ -42,7 +42,7 @@ test('real High Park portal lands on OSM sidewalk and movement remains within th
   const {makeTorontoWorld}=await import('../src/scenes/toronto.js');
   const source=JSON.parse(await readFile(new URL('../public/data/high-park.osm.json',import.meta.url)));
   const world=prepareHighParkMap(source);
-  assert.throws(()=>prepareHighParkMap({...source,sourceSha256:null}),/proveniência/);
+  assert.throws(()=>prepareHighParkMap({...source,sourceSha256:null}),/provenance/);
   const avatar=createCharacter(new THREE.Group());
   const manager=new SceneManager({manifest:regionManifest,avatar,buildScene:buildWorld,
     loadRegion:async definition=>definition.id==='high-park'?world:makeTorontoWorld(definition)});

@@ -54,12 +54,12 @@ test('slider, buttons, minimize and output stay synchronized without persistence
   nodes.input.value='3.5';nodes.input.dispatchEvent(new Event('input'));assert.equal(player.multiplier,3.5);
   nodes['[data-plus]'].dispatchEvent(new Event('click'));assert.equal(player.multiplier,4);
   nodes['[data-minus]'].dispatchEvent(new Event('click'));assert.equal(player.multiplier,3.5);
-  panel.update(17.85);assert.equal(nodes['[data-actual]'].textContent,'Atual: 17,9 un/s');
+  panel.update(17.85);assert.equal(nodes['[data-actual]'].textContent,'Current: 17.9 u/s');
   assert.equal(nodes.input.max,'15');
   nodes.input.value='14.5';nodes.input.dispatchEvent(new Event('input'));
   nodes['[data-plus]'].dispatchEvent(new Event('click'));
   assert.equal(nodes['[data-multiplier]'].textContent,'15×');
   assert.equal(nodes['[data-plus]'].disabled,true);
   nodes['[data-normal]'].dispatchEvent(new Event('click'));assert.equal(player.multiplier,1);assert.equal(nodes.input.value,'1');
-  assert.equal(nodes['[data-minus]'].disabled,true);assert.match(nodes['[data-configured]'].textContent,new RegExp(`${WALK_SPEED}`.replace('.',',')+'.*'+`${RUN_SPEED}`.replace('.',',')));
+  assert.equal(nodes['[data-minus]'].disabled,true);assert.match(nodes['[data-configured]'].textContent,new RegExp(`${WALK_SPEED}`.replace('.','\\.')+'.*'+`${RUN_SPEED}`.replace('.','\\.')));
 });

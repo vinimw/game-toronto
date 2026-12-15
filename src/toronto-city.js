@@ -20,10 +20,10 @@ const headHouseVertices=[[-131.6,-172.3],[-130.1,-167.7],[-154.8,-159.7],[-157.6
 // against the TTC page: 62 m north on the west sidewalk of High Park Ave, then
 // west along the bus platform).
 export const corridorRoute=[
-  {osmId:1507795250,reverse:true,label:'Calçada do portão principal do High Park'},
-  {osmId:719506065,reverse:true,label:'Travessia sinalizada da Bloor St W (perna oeste)'},
-  {osmId:1447849675,reverse:true,label:'Calçada oeste da High Park Ave'},
-  {osmId:255411155,label:'Plataforma externa de ônibus'},
+  {osmId:1507795250,reverse:true,label:'High Park main gate sidewalk'},
+  {osmId:719506065,reverse:true,label:'Signalised Bloor St W crossing (west leg)'},
+  {osmId:1447849675,reverse:true,label:'High Park Ave west sidewalk'},
+  {osmId:255411155,label:'Outdoor bus platform'},
 ];
 // Street finish (kerbs, crosswalks, signals, lamps) covers the gate, the Bloor
 // crossing and the station block.
@@ -54,7 +54,7 @@ function headHouseFeature(feature){
 
 export function entrancePosition(data){
   const node=data.points.find(point=>point.osmId===stationEntrance.osmId);
-  if(!node)throw new Error('Entrada High Park Avenue ausente no recorte de Toronto.');
+  if(!node)throw new Error('High Park Avenue entrance missing from the Toronto extract.');
   return [node.x,node.z];
 }
 
@@ -74,7 +74,7 @@ function pointAlong(points,from,distance){
 // 0.7 m along the walk), the station split into head-house, canopy and east body.
 const TTC_BY_BUILDING=new Map(TTC_STATIONS.map(station=>[station.building,station]));
 export function prepareTorontoCity(data){
-  if(!validTorontoData(data))throw new Error('Recorte de Toronto inválido.');
+  if(!validTorontoData(data))throw new Error('Invalid Toronto extract.');
   const features=[];
   for(const feature of data.features){
     if(feature.kind==='building'&&feature.osmId===stationWays.building){
@@ -96,9 +96,9 @@ export function prepareTorontoCity(data){
     version:2,mode:'osm',dataset:'toronto-city',origin:data.origin,bbox:data.bbox,bboxWgs84:data.bboxWgs84,
     source:data.source,license:data.license,sourceUrl:data.sourceUrl,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,
     vegetation:false,memory:null,features,barriers:data.barriers??[],environment:'toronto-city',
-    label:'Toronto · Bloor St W e estação High Park · OpenStreetMap',
+    label:'Toronto · Bloor St W and High Park station · OpenStreetMap',
     city:{dataset:data.dataset,bbox:data.bbox,terrainBox:data.terrainBox??null,corridor:data.corridor??null,corridorStations:data.corridorStations??[],underpasses:data.underpasses??[],area:data.sectors?data.bbox:cityArea,sectors:data.sectors??[],sectorSize:data.sectorSize??200,overview:data.overview??null,streetTrees:data.streetTrees??[],points:data.points,buildingParts:data.buildingParts??[],context:data.context??null,sourceSha256:data.sourceSha256,extractedAt:data.extractedAt,
-      station:{name:'High Park Station',line:'TTC Linha 2 Bloor–Danforth',entrance:{...stationEntrance,position:[x,z]},
+      station:{name:'High Park Station',line:'TTC Line 2 Bloor–Danforth',entrance:{...stationEntrance,position:[x,z]},
         destination,arrivalRadius,heading:Math.atan2(x-destination[0],z-destination[1])}},
   };
   // Spec 0018: Keele and Dundas West, arrival points outside their real doors.

@@ -7,10 +7,10 @@
 // station interiors, no invented track.
 
 export const TTC_LINES={
-  2:{id:2,name:'Linha 2 Bloor–Danforth',short:'Linha 2',color:'#00923f',
+  2:{id:2,name:'Line 2 Bloor–Danforth',short:'Line 2',color:'#00923f',
     stations:['high-park-station','keele-station','dundas-west-station','lansdowne-station','dufferin-station','ossington-station',
       'christie-station','bathurst-station','spadina-station','st-george-station']},
-  1:{id:1,name:'Linha 1 Yonge–University',short:'Linha 1',color:'#ffc41e',
+  1:{id:1,name:'Line 1 Yonge–University',short:'Line 1',color:'#ffc41e',
     stations:['st-george-station','museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
 };
 

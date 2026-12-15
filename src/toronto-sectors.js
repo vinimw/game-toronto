@@ -37,7 +37,7 @@ export function createSectorStreaming(sectors,build,{loadRadius=260,retainRadius
         return handle;
       }catch(error){
         failed.set(sector.id,performance.now()+5000);counts.failures++;log.push({id:sector.id,event:'error',reason:String(error?.message??error),at:performance.now()});
-        console.warn('Toronto: setor indisponível',sector.id,error);return null;
+        console.warn('Toronto: sector unavailable',sector.id,error);return null;
       }finally{pending.delete(sector.id);}
     });
     queue=task.then(()=>{},()=>{});

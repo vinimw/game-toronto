@@ -70,16 +70,16 @@ test('errors are surfaced in the snapshot and cleared when the phase restarts',(
   assert.equal(progress.snapshot().error.message,'rede');
   progress.begin('download',{total:1});
   assert.equal(progress.snapshot().error,null);
-  assert.throws(()=>progress.begin('nope'),/desconhecida/);
+  assert.throws(()=>progress.begin('nope'),/Unknown loading phase/);
 });
 
-test('byte and time formatting use pt-BR units',()=>{
+test('byte and time formatting use English units',()=>{
   assert.equal(formatBytes(0),'0 KiB');
   assert.equal(formatBytes(2048),'2 KiB');
-  assert.equal(formatBytes(9710896),'9,3 MiB');
-  assert.equal(formatEta(0.4),'quase pronto');
-  assert.equal(formatEta(12.2),'cerca de 12 s');
-  assert.equal(formatEta(125),'cerca de 2 min 5 s');
+  assert.equal(formatBytes(9710896),'9.3 MiB');
+  assert.equal(formatEta(0.4),'almost ready');
+  assert.equal(formatEta(12.2),'about 12 s');
+  assert.equal(formatEta(125),'about 2 min 5 s');
   assert.equal(formatEta(Infinity),'');
 });
 
@@ -154,14 +154,14 @@ test('server errors are retried, client errors are not, and the final error is c
     assert.ok(error instanceof AssetLoadError);
     assert.equal(error.status,404);
     assert.equal(error.path,'d.bin');
-    assert.match(error.message,/baixar d\.bin.*404/);
+    assert.match(error.message,/download d\.bin.*404/);
     return true;
   });
   assert.equal(missing,1);
 
   const offline=createAssetFetcher({manifest:{},cacheStorage:null,resolveUrl,...quick,
     fetchFn:async()=>{throw new TypeError('Failed to fetch');}});
-  await assert.rejects(offline.load('e.bin'),error=>error.status===null&&/sem resposta da rede/.test(error.message)&&error.attempts===3);
+  await assert.rejects(offline.load('e.bin'),error=>error.status===null&&/no network response/.test(error.message)&&error.attempts===3);
 });
 
 test('a download that stops sending bytes is cancelled and retried',async()=>{

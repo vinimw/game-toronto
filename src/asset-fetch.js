@@ -17,8 +17,8 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 export class AssetLoadError extends Error{
   constructor(path,{status=null,cause=null,attempts=1}={}){
-    const reason=status?'o servidor respondeu '+status:'sem resposta da rede';
-    super('Não foi possível baixar '+path.split('/').pop()+' ('+reason+').');
+    const reason=status?'the server answered '+status:'no network response';
+    super('Could not download '+path.split('/').pop()+' ('+reason+').');
     Object.assign(this,{name:'AssetLoadError',path,status,attempts,cause});
   }
 }
@@ -109,7 +109,7 @@ export function createAssetFetcher({
       }else{
         buffer=await response.arrayBuffer();received=buffer.byteLength;report(received);
       }
-      if(expected!==undefined&&received!==expected)throw new Error('Arquivo incompleto: '+received+' de '+expected+' bytes');
+      if(expected!==undefined&&received!==expected)throw new Error('Incomplete file: '+received+' of '+expected+' bytes');
       return buffer;
     }catch(error){
       if(received)report(-received); // The next attempt counts these bytes again.

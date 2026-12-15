@@ -3,8 +3,8 @@
 // note; unknown or missing values fall back to the default.
 export const SETTINGS_KEY='toronto-live-settings-v1';
 export const FLAGS={
-  metroAllStations:{default:true,label:'Metrô para todas as estações',
-    note:'Ligado: o metrô leva a qualquer estação construída, mesmo sem ter chegado lá a pé. Desligado: só às estações já descobertas a pé.'},
+  metroAllStations:{default:true,label:'Subway to every station',
+    note:'On: the subway goes to any built station, even one you have not walked to. Off: only to stations already discovered on foot.'},
 };
 
 export function createSettings(storage=globalThis.localStorage){

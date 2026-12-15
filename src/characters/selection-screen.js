@@ -25,7 +25,7 @@ function loadingScreen(){
     $('transition-bar').setAttribute('aria-valuenow',String(snapshot.percent));
     $('transition-percent').textContent=snapshot.percent+'%';
     $('transition-stage').textContent=snapshot.label;
-    $('transition-bytes').textContent=snapshot.bytesTotal>0?formatBytes(snapshot.bytesDone)+' de '+formatBytes(snapshot.bytesTotal):'';
+    $('transition-bytes').textContent=snapshot.bytesTotal>0?formatBytes(snapshot.bytesDone)+' of '+formatBytes(snapshot.bytesTotal):'';
   };
   progress.subscribe(()=>requestAnimationFrame(paint));
   paint();
@@ -36,7 +36,7 @@ function loadingScreen(){
 async function loadCharacters(greeting){
   const progress=loadingScreen();
   for(const character of characters)progress.addTotal('download',assets.expectedBytes(character.asset));
-  progress.begin('download',{detail:'Personagens'});
+  progress.begin('download',{detail:'Characters'});
   const loaded=characters.map(character=>{
     const loader=characterLoader(character.id);
     const onBytes=(bytes,cached)=>progress.advance('download',bytes,{network:!cached&&bytes>0});
@@ -177,8 +177,8 @@ export async function chooseCharacter({flags,greeting}){
     chosen.avatar.resetMotion();
     renderer.domElement.remove();
     // Behind the black layer is the game's own loading screen.
-    $('transition-label').textContent='Carregando Toronto…';
-    $('transition-stage').textContent='Preparando';
+    $('transition-label').textContent='Loading Toronto…';
+    $('transition-stage').textContent='Preparing';
     $('transition-bytes').textContent='';
     for(const child of [...element.children])if(child!==fade)child.remove();
     element.classList.add('leaving');

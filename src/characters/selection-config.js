@@ -20,8 +20,8 @@ export const selectionText={
   select:'Select Character',
   confirm:'Confirm',
   touch:'Tap to select',
-  loading:'Carregando personagens…',
-  failed:'Não foi possível baixar os personagens.',
-  retry:'Tentar novamente',
-  skip:'Jogar sem escolher',
+  loading:'Loading characters…',
+  failed:'Could not download the characters.',
+  retry:'Try again',
+  skip:'Play without choosing',
 };

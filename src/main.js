@@ -88,7 +88,7 @@ if(import.meta.env.DEV){
   if(first>=0&&flags.has('idle-first'))greetingTiming.firstDelay=first;
   if(repeat>=0&&flags.has('idle-repeat'))greetingTiming.repeatDelay=repeat;
 }
-const avatar=handoff?.avatar??createCharacter(new THREE.Group(),{greeting:greetingTiming,prepare:characterFiles.prepare,load:()=>characterFiles.load({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparando a personagem'})})});
+const avatar=handoff?.avatar??createCharacter(new THREE.Group(),{greeting:greetingTiming,prepare:characterFiles.prepare,load:()=>characterFiles.load({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparing the character'})})});
 const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
@@ -119,9 +119,9 @@ function paintProgress(snapshot=progress.snapshot()){
   $('transition-percent').textContent=percent+'%';
   $('transition-stage').textContent=snapshot.label+(snapshot.detail?' · '+snapshot.detail:'');
   $('transition-bytes').textContent=snapshot.bytesTotal>0&&snapshot.phaseId==='download'
-    ?formatBytes(snapshot.bytesDone)+' de '+formatBytes(snapshot.bytesTotal)+(snapshot.etaSeconds!==null?' · '+formatEta(snapshot.etaSeconds):''):'';
+    ?formatBytes(snapshot.bytesDone)+' of '+formatBytes(snapshot.bytesTotal)+(snapshot.etaSeconds!==null?' · '+formatEta(snapshot.etaSeconds):''):'';
   $('transition-hint').textContent=snapshot.slow&&snapshot.phaseId==='download'
-    ?'Conexão lenta. A primeira visita baixa mais; nas próximas, os arquivos já estarão guardados neste aparelho.':'';
+    ?'Slow connection. The first visit downloads more; next time the files will already be saved on this device.':'';
 }
 progress.subscribe(()=>{
   if(paintQueued)return;
@@ -130,7 +130,7 @@ progress.subscribe(()=>{
 });
 paintProgress();
 // Blocks on the player's choice after a failure. Downloaded files stay cached,
-// so "Tentar novamente" resumes instead of starting from zero.
+// so "Try again" resumes instead of starting from zero.
 function askPlayer(title,message,actions){
   transition.classList.remove('hidden');transition.style.opacity='1';
   content.dataset.failed='';
@@ -153,17 +153,17 @@ function askPlayer(title,message,actions){
     buttons.find(button=>!button.hidden)?.focus();
   });
 }
-const failureText=error=>error instanceof AssetLoadError?error.message:(error?.message??'Erro desconhecido.');
+const failureText=error=>error instanceof AssetLoadError?error.message:(error?.message??'Unknown error.');
 async function ensureAvatar(){
   if(avatarSettled)return;
   for(;;){
     if(await avatar.ready){avatarSettled=true;return;}
-    const choice=await askPlayer('Não foi possível baixar a personagem.',failureText(avatar.loadError)+' Verifique a conexão.',
-      [{id:'retry',label:'Tentar novamente'},{id:'simple',label:'Continuar com a personagem simples'}]);
+    const choice=await askPlayer('Could not download the character.',failureText(avatar.loadError)+' Check your connection.',
+      [{id:'retry',label:'Try again'},{id:'simple',label:'Continue with the simple character'}]);
     if(choice==='simple'){avatarSettled=true;return;}
     progress.reset();
     progress.addTotal('download',assets.expectedBytes(character.asset));
-    $('transition-label').textContent='Carregando Toronto…';
+    $('transition-label').textContent='Loading Toronto…';
     avatar.retryApproved();
   }
 }
@@ -174,7 +174,7 @@ async function startGame(){
   try{
     await ensureAvatar();
     await manager.load('toronto','start',{keepProgress:true});
-    showToast(world.city?'Bloor St W, no portão do High Park · a estação fica do outro lado da rua; o portão leva ao parque.':'Toronto demonstrativa · aproxime-se do portal para entrar no High Park.');
+    showToast(world.city?'Bloor St W, at the High Park gate · the station is across the street; the gate leads into the park.':'Demo Toronto · walk up to the portal to enter High Park.');
     afterFirstScene();
     // Dev-only deep link: ?city=x,z,yaw puts the character at that point of the Toronto scene (spec 0017).
     if(import.meta.env.DEV&&flags.has('city')&&!flags.has('at')){
@@ -201,7 +201,7 @@ async function startGame(){
     console.error('Initial region failed:',error);
     transition.classList.remove('hidden');transition.style.opacity='1';
     content.dataset.failed='';
-    $('transition-label').textContent='Não foi possível abrir Toronto.';
+    $('transition-label').textContent='Could not open Toronto.';
     $('transition-stage').textContent=failureText(error);
     $('transition-bytes').textContent='';$('transition-hint').textContent='';
     retry.hidden=false;retry.onclick=startGame;retry.focus();
@@ -230,10 +230,10 @@ async function downloadRegion(definition){
     try{await preloadAssets(paths,{assets,progress,concurrency:mobile?2:3});return;}
     catch(error){
       console.warn('Region download failed:',error);
-      const choice=await askPlayer('Não foi possível baixar '+definition.name+'.',failureText(error),
-        [{id:'retry',label:'Tentar novamente'},{id:'cancel',label:'Voltar'}]);
+      const choice=await askPlayer('Could not download '+definition.name+'.',failureText(error),
+        [{id:'retry',label:'Try again'},{id:'cancel',label:'Back'}]);
       if(choice==='cancel')throw error;
-      $('transition-label').textContent='Carregando '+definition.name+'…';
+      $('transition-label').textContent='Loading '+definition.name+'…';
       progress.reset();
     }
   }
@@ -251,14 +251,14 @@ async function warmUp(destination,phases){
     warm.updateMatrixWorld(true);
   };
   const programsBefore=renderer.info.programs?.length??0;
-  phases?.begin('compile',{total:1,detail:'Programas de sombreamento'});
+  phases?.begin('compile',{total:1,detail:'Shader programs'});
   try{
     destination.stats.updateCharacterShadow?.(avatar.root.position);
     place(0);
     if(renderer.compileAsync)await renderer.compileAsync(destination.scene,warm);
   }catch(error){console.warn('Shader precompile skipped:',error);}
   phases?.complete('compile');
-  phases?.begin('frame',{total:4,detail:'Enviando a cena para a GPU'});
+  phases?.begin('frame',{total:4,detail:'Sending the scene to the GPU'});
   for(let index=0;index<4;index++){
     try{place(index);renderer.render(destination.scene,warm);}
     catch(error){console.warn('Warm-up render skipped:',error);break;}
@@ -278,8 +278,8 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     // Build everything the streaming queue wants around the arrival point, so
     // nothing pops in after the screen goes away. Progress counts sectors.
     await streaming.primeSurroundings(destination.spawn,{report:({done,total,sector})=>{
-      if(!done&&total)phases?.begin('arrival',{total,detail:'0 de '+total+' trechos'});
-      else if(sector)phases?.advance('arrival',1,{detail:done+' de '+total+' trechos'});
+      if(!done&&total)phases?.begin('arrival',{total,detail:'0 of '+total+' sections'});
+      else if(sector)phases?.advance('arrival',1,{detail:done+' of '+total+' sections'});
     }});
     destination.visualReadiness=await streaming.primeArrival(destination.spawn);
   },
@@ -293,7 +293,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   async fade(opaque,name){
     const alreadyOpaque=opaque&&!transition.classList.contains('hidden')&&transition.style.opacity==='1';
     transition.classList.remove('hidden');
-    $('transition-label').textContent=`Carregando ${name}…`;
+    $('transition-label').textContent=`Loading ${name}…`;
     if(alreadyOpaque)return; // First load: the page already starts on the loading screen.
     const animation=transition.animate([{opacity:opaque?0:1},{opacity:opaque?1:0}],
       {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:220,fill:'forwards'});
@@ -312,19 +312,19 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     avatar.root.position.y=stats.standAt?.(avatar.root.position.x,avatar.root.position.z)??stats.terrain?.at(avatar.root.position.x,avatar.root.position.z)??0;
     avatar.resetMotion();
     current.yaw=active.yaw;Object.assign(view,current);recentering.reset();coupledRig.reset(active.yaw);cameraClearance=null;
-    note=world.mode==='osm'?'Geometria de OpenStreetMap (© colaboradores OSM)'+(world.city?.context?' · árvores de rua: Toronto Open Data (Open Government Licence – Toronto) · modelos de árvore: "Handpainted Tree Pack", rudolfs (CC BY 4.0)':''):(world.fallbackReason?'Cenário ilustrativo · '+world.fallbackReason:'Cenário demonstrativo ilustrativo · não representa a geografia real');
+    note=world.mode==='osm'?'Geometry from OpenStreetMap (© OSM contributors)'+(world.city?.context?' · street trees: Toronto Open Data (Open Government Licence – Toronto) · tree models: "Handpainted Tree Pack", rudolfs (CC BY 4.0)':''):(world.fallbackReason?'Illustrative scene · '+world.fallbackReason:'Illustrative demo scene · does not represent the real geography');
     const source=$('data-status');
     source.dataset.origin=world.mode==='osm'?'osm':'demo';
     source.textContent=world.mode==='osm'?'OSM REAL':'DEMO';
     $('osm-attribution').classList.toggle('hidden',world.mode!=='osm');
-    if(stats.terrain){if(!world.city)source.textContent='OSM · PRÉVIA';note+=' · Altimetria HRDEM (Recursos Naturais do Canadá)';}
-    if(world.city?.sidewalks?.inventory)note+=' · calçadas: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
-    if(world.city?.corridor)note+=' · alturas: Toronto 3D Massing (Open Government Licence – Toronto)';
+    if(stats.terrain){if(!world.city)source.textContent='OSM · PREVIEW';note+=' · HRDEM elevation (Natural Resources Canada)';}
+    if(world.city?.sidewalks?.inventory)note+=' · sidewalks: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
+    if(world.city?.corridor)note+=' · heights: Toronto 3D Massing (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
     $('place-name').textContent=regionManifest[active.id].name;
-    $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMONSTRAÇÃO'):'TORONTO · HIGH PARK';
+    $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):'TORONTO · HIGH PARK';
     $('map-title').textContent=regionManifest[active.id].name;
-    $('game').setAttribute('aria-label',`Cenário tridimensional de ${regionManifest[active.id].name}`);
+    $('game').setAttribute('aria-label',`3D scene of ${regionManifest[active.id].name}`);
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
@@ -337,14 +337,14 @@ function updateMemoryProgress(){
   const count=memories.filter(memory=>isUnlocked(memory.id)).length;
   $('album-count').textContent=count+'/'+memories.length;
   $('mission-progress').textContent=count+'/'+memories.length;
-  $('mission-progress').setAttribute('aria-label',count+' de '+memories.length+' memórias');
+  $('mission-progress').setAttribute('aria-label',count+' of '+memories.length+' memories');
   if(memories.length&&count===memories.length)completeMission();
 }
 function completeMission(){
-  $('mission-short').textContent='Memória encontrada';
-  $('mission-title').textContent='Memória encontrada ✦';
-  $('mission-desc').textContent='Uma lembrança especial já faz parte do seu álbum. Você pode revisitá-la quando quiser.';
-  $('mission-state').textContent='✓ CONCLUÍDA'; $('mission-state').classList.add('completed');
+  $('mission-short').textContent='Memory found';
+  $('mission-title').textContent='Memory found ✦';
+  $('mission-desc').textContent='A special moment is now part of your album. You can revisit it whenever you like.';
+  $('mission-state').textContent='✓ COMPLETED'; $('mission-state').classList.add('completed');
 }
 // Walk to High Park Station (docs/specs/0015), then Keele and Dundas West (spec 0018). Separate
 // from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
@@ -370,10 +370,10 @@ function renderObjective(){
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
   const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
-  const finale=arrivalList.some(a=>a.id==='cn-tower')?'Você chegou à CN Tower':arrivalList.some(a=>a.id==='union-station')?'Você chegou à Union Station':'Você chegou às estações da Bloor';
-  $('objective-text').textContent=done?finale:next.objective??`Caminhe até a estação ${next.name}`;
-  if(done)$('objective-distance').textContent='· volte ao parque quando quiser';
-  $('objective').title=last?`Última chegada: ${last.full}`:'';
+  const finale=arrivalList.some(a=>a.id==='cn-tower')?'You reached the CN Tower':arrivalList.some(a=>a.id==='union-station')?'You reached Union Station':'You reached the Bloor stations';
+  $('objective-text').textContent=done?finale:next.objective??`Walk to ${next.name} station`;
+  if(done)$('objective-distance').textContent='· head back to the park whenever you like';
+  $('objective').title=last?`Last arrival: ${last.full}`:'';
 }
 const stationLabelPoint=new THREE.Vector3();
 function updateStationObjective(position){
@@ -406,7 +406,7 @@ function updateStationObjective(position){
     if(pz>south&&px>w&&px<e)return false;return stats.canWalk.inspect(px,pz).reason==='region-boundary';}):x<w+1.6||x>e-1.6||z<n+1.6;
   if(performance.now()-boundaryToastAt>9000&&edge()){
     boundaryToastAt=performance.now();
-    showToast('Esta parte de Toronto ainda não está no jogo. O mapa (M) mostra a área disponível.',4200);
+    showToast('This part of Toronto is not in the game yet. The map (M) shows the available area.',4200);
   }
 }
 let modalTrigger=null;
@@ -443,12 +443,12 @@ function showAlbum(){
 }
 function showHelp(){
   if(manager.loading)return;
-  showModal(`<p class="eyebrow">COMO JOGAR</p><h2 id="modal-title" class="memory-title">Um passeio por Toronto</h2><p class="memory-copy">Este protótipo valida a câmera, a movimentação, a importação de ruas e o sistema de memórias.</p><div class="help-rows"><p><strong>W A S D</strong><span>Caminhar</span></p><p><strong>Mouse / gesto</strong><span>Girar câmera</span></p><p><strong>↟ Correr</strong><span>Alternar entre andar e correr</span></p><p><strong>Shift</strong><span>Correr enquanto pressionado</span></p><p><strong>E / tocar</strong><span>Interagir perto da memória</span></p><p><strong>M / I</strong><span>Mapa / Álbum</span></p><p><strong>Scroll</strong><span>Zoom da câmera</span></p></div><fieldset class="visual-settings"><legend>Câmera e gráficos</legend>
-    <label>Acompanhamento<select id="camera-follow-mode"><option value="stable">Estável</option><option value="third-person-coupled">Terceira pessoa com curvas</option></select></label>
-    <button id="camera-recenter" type="button">Recentralizar câmera</button>
-    <label>Distância da câmera<input id="camera-distance" type="range" min="${cameraSettings.minDistance}" max="${cameraSettings.maxDistance}" step="0.1" value="${current.distance}"></label>
-    <label>Inclinação da câmera<input id="camera-pitch" type="range" min="${cameraSettings.minPitch}" max="${cameraSettings.maxPitch}" step="0.01" value="${current.pitch}"></label>
-    <label>Qualidade gráfica<select id="visual-quality"><option value="low">Baixa</option><option value="balanced">Equilibrada</option><option value="high">Alta</option></select></label>
+  showModal(`<p class="eyebrow">HOW TO PLAY</p><h2 id="modal-title" class="memory-title">A walk through Toronto</h2><p class="memory-copy">This prototype tests the camera, movement, street import and the memory system.</p><div class="help-rows"><p><strong>W A S D</strong><span>Walk</span></p><p><strong>Mouse / swipe</strong><span>Turn the camera</span></p><p><strong>↟ Run</strong><span>Switch between walking and running</span></p><p><strong>Shift</strong><span>Run while held</span></p><p><strong>E / tap</strong><span>Interact near a memory</span></p><p><strong>M / I</strong><span>Map / Album</span></p><p><strong>Scroll</strong><span>Camera zoom</span></p></div><fieldset class="visual-settings"><legend>Camera and graphics</legend>
+    <label>Follow mode<select id="camera-follow-mode"><option value="stable">Stable</option><option value="third-person-coupled">Third person with turns</option></select></label>
+    <button id="camera-recenter" type="button">Recenter camera</button>
+    <label>Camera distance<input id="camera-distance" type="range" min="${cameraSettings.minDistance}" max="${cameraSettings.maxDistance}" step="0.1" value="${current.distance}"></label>
+    <label>Camera tilt<input id="camera-pitch" type="range" min="${cameraSettings.minPitch}" max="${cameraSettings.maxPitch}" step="0.01" value="${current.pitch}"></label>
+    <label>Graphics quality<select id="visual-quality"><option value="low">Low</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
   </fieldset><p class="map-note">${note}.</p>`);
   const followMode=$('camera-follow-mode');
   followMode.value=recentering.mode;
@@ -473,11 +473,11 @@ $('btn-album').addEventListener('click',showAlbum);$('btn-help').addEventListene
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;
-  showModal(`<p class="eyebrow">CONFIGURAÇÕES</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
+  showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
-  }</div><p class="map-note">Salvo neste navegador, separado do progresso e das memórias.</p>
+  }</div><p class="map-note">Saved in this browser, separately from progress and memories.</p>
   <details class="config-actions">
-    <summary>Ações</summary>
+    <summary>Actions</summary>
     <div class="config-action-options">${gestureActions.map(({id,label,description})=>
       `<button id="${id}" type="button" aria-label="${description}" disabled>${label}</button>`
     ).join('')}</div>
@@ -514,7 +514,7 @@ async function interact(){
   if(manager.loading||modalOpen||mapOpen)return;
   if(nearMetro&&!nearPortal){showMetro(nearMetro);return;}
   if(nearPortal){
-    try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Verifique a conexão e tente de novo.':'Não foi possível carregar o local. Tente novamente.',6000);}
+    try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
     const point=nearbyMemory(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
@@ -537,10 +537,10 @@ async function travelMetro(fromId,toId){
   $('action-wrap').classList.add('hidden');nearMetro=null;
   const streaming=stats.streaming;
   try{
-    await manager.fade(true,'Metrô · '+to.name);
-    $('transition-stage').textContent='Preparando a saída da estação';
+    await manager.fade(true,'Subway · '+to.name);
+    $('transition-stage').textContent='Preparing the station exit';
     // The sectors around the exit are built before she stands there (no pop-in, no void).
-    await streaming?.primeSurroundings?.(to.destination,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparando a saída · ${done} de ${total} trechos`;}});
+    await streaming?.primeSurroundings?.(to.destination,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparing the exit · ${done} of ${total} sections`;}});
     // A safe spot: the arrival point, else the nearest free one around it (never inside a wall).
     let [x,z]=to.destination;
     if(!stats.canWalk(x,z)){
@@ -551,10 +551,10 @@ async function travelMetro(fromId,toId){
     Object.assign(view,current);recentering.reset();coupledRig.reset(to.heading);cameraClearance=null;
     streaming?.update?.([x,z],null);
     gameState.save();
-  }catch(error){console.error('Metro travel failed:',error);showToast('Não foi possível viajar de metrô agora. Tente novamente.',5000);}
+  }catch(error){console.error('Metro travel failed:',error);showToast('The subway trip is not available right now. Try again.',5000);}
   finally{
-    try{await manager.fade(false,'Metrô');}finally{metroBusy=false;}
-    showToast(`${to.name} · você saiu na calçada, em frente à entrada da estação.`,4000);
+    try{await manager.fade(false,'Subway');}finally{metroBusy=false;}
+    showToast(`${to.name} · you came out on the sidewalk, in front of the station entrance.`,4000);
   }
 }
 // Spec 0064: "Correr sozinho" holds forward + run so the run can be inspected and photographed
@@ -603,7 +603,7 @@ window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 // Spec 0019: the map frames 1.6 km around her, or the whole corridor (Keele to Union).
 let mapZoom='local';
-$('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor':'local';$('map-zoom').textContent=mapZoom==='local'?'Corredor inteiro':'Perto de você';
+$('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor':'local';$('map-zoom').textContent=mapZoom==='local'?'Whole corridor':'Near you';
   $('map-zoom').setAttribute('aria-pressed',String(mapZoom==='corridor'));drawMiniMap();});
 function drawMiniMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
@@ -622,17 +622,17 @@ function requestRecenter(){
 let cameraClearance=null,reviewCameraOverride=null;
 let thumbsUpReviewCamera=null;
 const approvedActions=[
-  {id:'btn-wave',label:'Dar tchau',description:'Dar tchau',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
-  {id:'btn-sit',label:'Sentar',description:'Sentar',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
-  {id:'btn-thumbs-up',label:'Joia',description:'Fazer joia',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
-  {id:'btn-sleepy',label:'Sono',description:'Fazer gesto de sono',available:()=>avatar.canPlaySleepy,play:()=>avatar.playSleepy()},
+  {id:'btn-wave',label:'Wave',description:'Wave goodbye',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
+  {id:'btn-sit',label:'Sit',description:'Sit down',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
+  {id:'btn-thumbs-up',label:'Thumbs up',description:'Give a thumbs up',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
+  {id:'btn-sleepy',label:'Sleepy',description:'Make a sleepy gesture',available:()=>avatar.canPlaySleepy,play:()=>avatar.playSleepy()},
 ];
 // Spec 0064: the man's clips replace the approved gestures, one button per clip.
 const manButtons=manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}));
-manButtons.push({id:'btn-man-autorun',label:'Correr sozinho',description:'Correr sozinho para frente',available:()=>true,
-  play:()=>{setAutoRun(true);showToast('Correndo sozinho · toque ou aperte uma tecla para parar',4000);return true;}});
-manButtons.push({id:'btn-man-runstill',label:'Correr parado',description:'Animação de corrida sem sair do lugar. Toque de novo para parar',available:()=>true,
-  play:()=>{const on=avatar.toggleHoldRun();showToast(on?'Correndo parado · abra Ações e toque de novo para parar':'Corrida parada',3500);return true;}});
+manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward on its own',available:()=>true,
+  play:()=>{setAutoRun(true);showToast('Auto running · tap or press a key to stop',4000);return true;}});
+manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,
+  play:()=>{const on=avatar.toggleHoldRun();showToast(on?'Running in place · open Actions and tap again to stop':'Running stopped',3500);return true;}});
 const gestureActions=character.actions==='clips'?manButtons:approvedActions;
 const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy;
 function updateGestureActions(){
@@ -656,7 +656,7 @@ function playThumbsUpReview(frameCamera=false){
   return true;
 }
 // Review-only free camera for aerial evidence (docs/specs/0015); stripped from production.
-if(reviewCapture)window.setReviewQuality=profile=>{if(!qualityProfiles[profile])throw new Error('Perfil inválido.');quality=profile;applyQuality();return quality;};
+if(reviewCapture)window.setReviewQuality=profile=>{if(!qualityProfiles[profile])throw new Error('Invalid profile.');quality=profile;applyQuality();return quality;};
 if(reviewCapture)window.setReviewCamera=(eye,look)=>{reviewCameraOverride=eye&&look?{eye,look}:null;};
 const target=new THREE.Vector3();
 // Stage reproducible camera routes without changing the saved game or
@@ -767,11 +767,11 @@ if(reviewCapture){
   window.groundingReviewHeight=(x,z)=>stats.terrain?.at(x,z)??0;
   window.planExplorationReview=id=>{
     const connection=explorationConnections.find(route=>route.id===id);
-    if(!connection||world?.dataset!=='high-park-expanded')throw new Error('Percurso de revisão inválido.');
+    if(!connection||world?.dataset!=='high-park-expanded')throw new Error('Invalid review route.');
     return planParkConnection(world,connection.anchors,stats.canWalk,connection.exterior);
   };
   window.aimExplorationReview=yaw=>{
-    if(!Number.isFinite(yaw))throw new Error('Yaw de revisão inválido.');
+    if(!Number.isFinite(yaw))throw new Error('Invalid review yaw.');
     current.yaw=view.yaw=yaw;
     coupledRig.reset(yaw);
     recentering.reset();
@@ -979,14 +979,14 @@ function animate(now){
     if(reviewCapture)diagnostics.obstruction.body=inspectCameraBody();
     if(debugPanel){
       const format=vector=>vector.map(value=>value.toFixed(2)).join(' / ');
-      const targetLine=turn?`Locomoção    ${turn.locomotionHeading.toFixed(2)} rad
-Alvo câmera  ${turn.targetYaw.toFixed(2)} rad`:`Comando yaw  ${commandYaw.toFixed(2)} rad`;
-      debugPanel.textContent=`${document.documentElement.dataset.movementStage??flags.get('movement-scenario')??'Diagnóstico de movimento'}
-Entrada X/Y  ${format(diagnostics.input)}
-Yaw câmera   ${cameraYaw.toFixed(2)} rad
-Corpo        ${diagnostics.characterHeading.toFixed(2)} rad
-Dist. câmera ${cameraClearance.distance.toFixed(2)} m
-Obstrução    ${cameraClearance.diagnostics.state}
+      const targetLine=turn?`Locomotion    ${turn.locomotionHeading.toFixed(2)} rad
+Camera goal  ${turn.targetYaw.toFixed(2)} rad`:`Yaw command  ${commandYaw.toFixed(2)} rad`;
+      debugPanel.textContent=`${document.documentElement.dataset.movementStage??flags.get('movement-scenario')??'Movement diagnostics'}
+Input X/Y    ${format(diagnostics.input)}
+Camera yaw   ${cameraYaw.toFixed(2)} rad
+Body         ${diagnostics.characterHeading.toFixed(2)} rad
+Camera dist. ${cameraClearance.distance.toFixed(2)} m
+Obstruction  ${cameraClearance.diagnostics.state}
 ${targetLine}
 Direita/frente ${format(projected)} m/s
 Modo: ${recentering.mode} · ${diagnostics.followState}`;
@@ -999,7 +999,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   nearPortal=manager.nearbyPortal([avatar.root.position.x,avatar.root.position.z]);
   nearMetro=!blocked&&!nearPortal&&!metroBusy&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
   $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro)||manager.loading||modalOpen||mapOpen||metroBusy);
-  if(nearPortal||nearMetro||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Metrô · '+nearMetro.name:nearMemory.memory.shortTitle);
+  if(nearPortal||nearMetro||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearMemory.memory.shortTitle);
   $('compass').textContent=(((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))<Math.PI/4||((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))>Math.PI*1.75)?'N':Math.sin(cameraYaw)>0?'O':'L';
   accum+=timing.real;frameCounter++;
   if(accum>.45){const metrics=frameMetrics(frameCounter,accum);frameCounter=0;accum=0;

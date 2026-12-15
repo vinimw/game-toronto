@@ -1,7 +1,7 @@
 export function makeTorontoWorld(definition) {
   return {
     mode:'demo', environment:'toronto-default', vegetation:false, origin:{...definition.origin}, bbox:[-45,-35,45,45], memory:null,
-    label:'Toronto · área demonstrativa de transição, sem fidelidade geográfica',
+    label:'Toronto · demo transition area, not geographically accurate',
     features:[
       {kind:'path',tags:{highway:'pedestrian'},points:[[-40,8],[0,8],[40,8]]},
       {kind:'path',tags:{highway:'footway'},points:[[0,35],[0,8],[0,0],[0,-24]]},
