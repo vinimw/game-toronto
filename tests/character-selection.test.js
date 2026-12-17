@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import * as THREE from 'three';
 import {DEFAULT_CHARACTER_ID,characters,getCharacter,isCharacterId} from '../src/characters/registry.js';
-import {CHARACTER_KEY,loadCharacterChoice,saveCharacterChoice} from '../src/characters/selection-store.js';
+import {CHARACTER_KEY,loadCharacterChoice,saveCharacterChoice,savedCharacterChoice} from '../src/characters/selection-store.js';
 import {directEntry} from '../src/characters/entry.js';
 import {CAMERA_HEIGHT,CHARACTER_TOP,FOV,frameSelection,BACK_Z,FRONT_SCALE,FRONT_Z} from '../src/characters/framing.js';
 import {selectionConfig} from '../src/characters/selection-config.js';
@@ -62,6 +62,13 @@ test('the selection screen shows by default and developer links skip it',()=>{
     assert.equal(direct(query,true),true,query);
     assert.equal(direct(query,false),false,'development only: '+query);
   }
+});
+
+test('a saved choice is what skips the screen, and only a valid one',()=>{
+  assert.equal(savedCharacterChoice(storage()),null);
+  assert.equal(savedCharacterChoice(storage({[CHARACTER_KEY]:'robot'})),null);
+  assert.equal(savedCharacterChoice(storage({[CHARACTER_KEY]:'man'})),'man');
+  assert.equal(savedCharacterChoice({getItem(){throw new Error('blocked');}}),null);
 });
 
 test('the handoff to the game is used once',()=>{

@@ -1,12 +1,16 @@
-// Spec 0065: entry point. Character selection first, then the game (main.js).
+// Spec 0065: entry point. Character selection first, then the game (main.js). Spec 0069: with a
+// saved choice the game opens straight away; ?select=1 shows the screen again.
 // No top-level await here (spec 0040).
 import './styles.css';
 import {directEntry} from './characters/entry.js';
 import {setHandoff} from './characters/handoff.js';
+import {savedCharacterChoice} from './characters/selection-store.js';
+
+const saved=()=>{try{return savedCharacterChoice(localStorage);}catch{return null;}};
 
 async function boot(){
   const flags=new URLSearchParams(location.search);
-  if(!directEntry(flags,{dev:import.meta.env.DEV})){
+  if(!directEntry(flags,{dev:import.meta.env.DEV})&&(flags.get('select')==='1'||!saved())){
     const {chooseCharacter}=await import('./characters/selection-screen.js');
     setHandoff(await chooseCharacter({flags}));
   }

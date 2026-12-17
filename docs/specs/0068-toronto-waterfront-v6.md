@@ -73,3 +73,5 @@ Chrome com GPU Metal neste Mac; mobile é viewport emulado com CPU 4x, não um a
 
 ## Notas posteriores
 *(append-only)*
+
+- 2026-12-17: o atalho de desenvolvimento `?city=` passou a preparar os setores e não mostra mais o aviso de limite na chegada.

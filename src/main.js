@@ -30,7 +30,8 @@ import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-pr
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {regionAssets,shouldPrefetch} from './preload-plan.js';
-import {getCharacter} from './characters/registry.js';
+import {getCharacter,isCharacterId} from './characters/registry.js';
+import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
 import {takeHandoff} from './characters/handoff.js';
 import {createRenderer} from './renderer.js';
@@ -77,7 +78,10 @@ $('game').appendChild(renderer.domElement);
 // counted here and awaited before the first scene so it never swaps in later.
 const progress=new LoadingProgress();
 // Spec 0065: the character chosen on the selection screen, or ?character=<id> on a direct entry.
-const character=getCharacter(handoff?.id??flags.get('character'));
+// Spec 0069: otherwise the saved choice.
+const requested=handoff?.id??flags.get('character');
+let chosen=null;try{chosen=savedCharacterChoice(localStorage);}catch{/* storage blocked */}
+const character=getCharacter(isCharacterId(requested)?requested:chosen);
 const characterFiles=characterLoader(character.id);
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
 if(!handoff)progress.addTotal('download',assets.expectedBytes(character.asset));
@@ -183,6 +187,8 @@ async function startGame(){
         avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
         avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
         Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+        // Her sectors are still being built: without this the edge notice shows on arrival.
+        stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
       }
     }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.

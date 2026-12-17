@@ -72,3 +72,4 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0066](0066-proporcao-e-profundidade-na-selecao.md) | Proporção, profundidade e caminhada na seleção; andar e correr do personagem masculino | implementada | personagem, ui, camera, animação | 0065, 0064; `characters/`, avatares |
 | [0067](0067-jogo-todo-em-ingles.md) | Jogo todo em inglês | implementada | ui, processo | 0065; `index.html`, `src/`, `.claude/rules/` |
 | [0068](0068-toronto-waterfront-v6.md) | Waterfront: Queens Quay, Harbourfront, HTO Park e Music Garden (Toronto V6) | implementada | mapa-dados, render, ui, performance, assets, build-tooling | 0019, 0043; importador, relevo, `toronto-scene.js`, `toronto-ground.js`, `toronto-corridor.js`, objetivos, mapa |
+| [0069](0069-personagem-salvo.md) | Entrar direto com o personagem já escolhido | implementada | personagem, ui | 0065; `boot.js`, `main.js`, `selection-store.js` |
