@@ -1,5 +1,5 @@
 import {sectorId} from './toronto-sectors.js';
-import {createWalkTest} from './movement.js';
+import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
@@ -543,21 +543,25 @@ async function travelMetro(fromId,toId){
     $('transition-stage').textContent='Preparing the station exit';
     // The sectors around the exit are built before she stands there (no pop-in, no void).
     await streaming?.primeSurroundings?.(to.destination,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparing the exit · ${done} of ${total} sections`;}});
+    const bloorExit=to.source==='0018';
+    const arrivalYaw=bloorExit?to.heading+Math.PI/2:to.heading;
+    const canopy=to.id==='high-park-station'&&world.features.find(f=>f.stationPart==='canopy');
     const arrival=findMetroExit(to,{
-      canWalk:stats.canWalk,
+      canWalk:(x,z,r)=>stats.canWalk(x,z,r)&&(!canopy||!overlapsPolygon([x,z],canopy.points,2)),
       height:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z),
       visible:(x,y,z)=>{
         const camera=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],
-          {...current,yaw:to.heading},stats,null,0,cameraSettings);
-        return !camera.diagnostics.excessiveProximity;
+          {...current,yaw:arrivalYaw},stats,null,0,cameraSettings);
+        return !camera.diagnostics.excessiveProximity&&(!bloorExit||
+          (camera.pitch<=current.pitch+.05&&camera.distance>=current.distance*.9));
       },
       sectorReady:(x,z)=>streaming.sectorReady(sectorId(x,z)),
     });
     if(!arrival)throw new Error('No safe subway exit at '+to.id);
     const [x,y,z]=arrival;
     avatar.root.position.set(x,y,z);
-    avatar.root.rotation.y=current.yaw=to.heading;avatar.resetMotion();
-    Object.assign(view,current);recentering.reset();coupledRig.reset(to.heading);cameraClearance=null;
+    avatar.root.rotation.y=current.yaw=arrivalYaw;avatar.resetMotion();
+    Object.assign(view,current);recentering.reset();coupledRig.reset(arrivalYaw);cameraClearance=null;
     streaming?.update?.([x,z],[0,0]);
     gameState.save();
     message=`Arrived at ${to.name}.`;
