@@ -114,12 +114,12 @@ def fetch_osm_corridor(box, output, reach=750):
         time.sleep(1)
     body = {'version': '0.6', 'elements': sorted(elements.values(), key=lambda e: (e['type'], e['id'])),
             'sourceUrl': 'https://api.openstreetmap.org/api/0.6/map.json?bbox=' + ','.join(str(v) for v in (west, south, east, north)),
-            'tiles': [list(t) for t in tiles], 'tileReachMeters': reach, 'extractedAt': now()}
+            'tiles': [list(t) for t in tiles], 'tileReachMeters': None if math.isinf(reach) else reach, 'extractedAt': now()}
     output.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
     print('OSM corridor', len(tiles), 'tiles', len(elements), 'elements ->', output)
 
 
-def fetch_trees(wards, box):
+def fetch_trees(wards, box, output=None):
     south, west, north, east = box
     trees = []
     for ward in wards:
@@ -148,8 +148,9 @@ def fetch_trees(wards, box):
             'bboxWgs84': list(box), 'extractedAt': now(),
             'fields': 'id (_id), lat, lon, species (SPECIES_COMMON_NAME), dbh cm (TREE_SIZE_DBH); addresses dropped',
             'trees': trees}
-    TREES.write_bytes(gzip.compress(json.dumps(body, ensure_ascii=False, separators=(',', ':')).encode(), mtime=0))
-    print('Trees', len(trees), 'in', box, 'wards', wards, '->', TREES)
+    target = output or TREES
+    target.write_bytes(gzip.compress(json.dumps(body, ensure_ascii=False, separators=(',', ':')).encode(), mtime=0))
+    print('Trees', len(trees), 'in', box, 'wards', wards, '->', target)
 
 
 def read_polylines(shp, dbf):
@@ -184,7 +185,7 @@ def read_polylines(shp, dbf):
     return list(zip(shapes, records))
 
 
-def fetch_sidewalks(box):
+def fetch_sidewalks(box, output=None):
     south, west, north, east = box
     request = urllib.request.Request(SIDEWALK_ZIP, headers={'User-Agent': AGENT})
     with urllib.request.urlopen(request, timeout=300) as response:
@@ -206,8 +207,9 @@ def fetch_sidewalks(box):
                        'license': 'Open Government Licence - Toronto - https://open.toronto.ca/open-data-license/',
                        'datasetUrl': 'https://open.toronto.ca/dataset/sidewalk-inventory/', 'bbox': list(box)},
             'segments': segments}
-    SIDEWALKS.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':'), ensure_ascii=False).encode(), mtime=0))
-    print('Sidewalk Inventory', len(segments), 'segments ->', SIDEWALKS)
+    target = output or SIDEWALKS
+    target.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':'), ensure_ascii=False).encode(), mtime=0))
+    print('Sidewalk Inventory', len(segments), 'segments ->', target)
 
 
 MASSING = ROOT / 'tools' / 'data' / 'toronto-massing-v4.json.gz'
@@ -232,7 +234,7 @@ def touches_box(points, box):
                 max(p[1] for p in points) < south or min(p[1] for p in points) > north)
 
 
-def fetch_massing(box, cached=None):
+def fetch_massing(box, cached=None, output=None):
     """City of Toronto 3D Massing 2025 (spec 0019): only height fields and the footprint of the
     polygons touching the box; the importer uses the height, the OSM outline stays the geometry."""
     archive = download(MASSING_ZIP, cached)
@@ -259,11 +261,12 @@ def fetch_massing(box, cached=None):
                        'license': 'Open Government Licence - Toronto - https://open.toronto.ca/open-data-license/',
                        'datasetUrl': 'https://open.toronto.ca/dataset/3d-massing/', 'bbox': list(box), 'fields': fields},
             'shapes': shapes}
-    MASSING.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
-    print('3D Massing', len(shapes), 'polygons, fields', fields, '->', MASSING)
+    target = output or MASSING
+    target.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
+    print('3D Massing', len(shapes), 'polygons, fields', fields, '->', target)
 
 
-def fetch_centreline(box, cached=None):
+def fetch_centreline(box, cached=None, output=None):
     """Toronto Centreline v2 (spec 0019), for topology checks only: name, feature class and line."""
     import csv
     raw = download(CENTRELINE_CSV, cached)
@@ -284,28 +287,31 @@ def fetch_centreline(box, cached=None):
                        'license': 'Open Government Licence - Toronto - https://open.toronto.ca/open-data-license/',
                        'datasetUrl': 'https://open.toronto.ca/dataset/toronto-centreline-tcl/', 'bbox': list(box)},
             'segments': sorted(kept, key=lambda r: r['id'])}
-    CENTRELINE.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':'), ensure_ascii=False).encode(), mtime=0))
-    print('Centreline', len(kept), 'segments ->', CENTRELINE)
+    target = output or CENTRELINE
+    target.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':'), ensure_ascii=False).encode(), mtime=0))
+    print('Centreline', len(kept), 'segments ->', target)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('kind', choices=('osm', 'osm-corridor', 'trees', 'sidewalks', 'massing', 'centreline'))
+    parser.add_argument('kind', choices=('osm', 'osm-area', 'osm-corridor', 'trees', 'sidewalks', 'massing', 'centreline'))
     parser.add_argument('--bbox', required=True, help='osm: W,S,E,N · the others: S,W,N,E')
     parser.add_argument('--output', type=pathlib.Path)
     parser.add_argument('--wards', default='04')
     parser.add_argument('--cached', help='massing, centreline: a local copy of the City download')
     args = parser.parse_args()
     if args.kind in ('massing', 'centreline'):
-        (fetch_massing if args.kind == 'massing' else fetch_centreline)(tuple(float(v) for v in args.bbox.split(',')), args.cached)
+        (fetch_massing if args.kind == 'massing' else fetch_centreline)(tuple(float(v) for v in args.bbox.split(',')), args.cached, args.output)
     elif args.kind == 'osm-corridor':
         fetch_osm_corridor(tuple(float(v) for v in args.bbox.split(',')), args.output)
+    elif args.kind == 'osm-area':  # spec 0068: every tile of the box (S,W,N,E)
+        fetch_osm_corridor(tuple(float(v) for v in args.bbox.split(',')), args.output, reach=math.inf)
     elif args.kind == 'osm':
         fetch_osm(args.bbox, args.output)
     elif args.kind == 'sidewalks':
-        fetch_sidewalks(tuple(float(v) for v in args.bbox.split(',')))
+        fetch_sidewalks(tuple(float(v) for v in args.bbox.split(',')), args.output)
     else:
-        fetch_trees(args.wards.split(','), tuple(float(v) for v in args.bbox.split(',')))
+        fetch_trees(args.wards.split(','), tuple(float(v) for v in args.bbox.split(',')), args.output)
     return 0
 
 
