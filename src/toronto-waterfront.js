@@ -73,7 +73,7 @@ export function ribbon(batch,points,width,height,c,{offset=0,step=2,keep=null}={
     return [-1,1].map(s=>{const x=q[0]+n[0]*(offset+s*width/2),z=q[1]+n[1]*(offset+s*width/2);return [x,height(x,z),z];});
   });
   for(let i=1;i<p.length;i++){
-    if(keep&&!keep((p[i][0]+p[i-1][0])/2,(p[i][1]+p[i-1][1])/2))continue;
+    if(keep&&!keep((edge[i-1][0][0]+edge[i][1][0])/2,(edge[i-1][0][2]+edge[i][1][2])/2))continue;
     batch.quad(edge[i-1][0],edge[i][0],edge[i][1],edge[i-1][1],c,[0,1,0]);
   }
 }
@@ -107,7 +107,9 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   // Flat layers win the depth test over the sector greens (polygonOffset -1) at a distance.
   const paved=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  const materials={solid,ground:paved,sheet,timber,glass},textures=planks?[planks]:[];
+  // The street's own ground sits between the greens and the streets' asphalt (.04).
+  const street=paved.clone();street.polygonOffsetFactor=-1;street.polygonOffsetUnits=0;
+  const materials={solid,ground:paved,street,sheet,timber,glass},textures=planks?[planks]:[];
   let level=quality;
 
   const meshes=(batches,group,owned)=>{
@@ -118,7 +120,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       group.add(mesh);owned.push(geometry);
     }
   };
-  const batches=()=>({solid:new Batch(),ground:new Batch(),sheet:new Batch(),timber:new Batch(),glass:new Batch()});
+  const batches=()=>({solid:new Batch(),ground:new Batch(),street:new Batch(),sheet:new Batch(),timber:new Batch(),glass:new Batch()});
 
   // ---- Lake Ontario: one mesh from the mapped shore to beyond the far plane. ----
   const owned=[];
@@ -212,7 +214,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   function platformsAndWays(zone,b){
     const mine=item=>zoneOf(item.points[0][0]).id===zone.id;
     for(const path of data.paths.filter(mine)){
-      if(path.highway==='steps')continue;
+      if(path.highway==='steps'||path.crossing)continue;
       const c=path.surface==='wood'?C.wood:path.surface==='paving_stones'?C.promenade:C.path;
       const target=path.surface==='wood'?b.timber:b.ground;
       if(path.area)fill(target,path.points,flat(.044),c,4);else ribbon(target,path.points,path.highway==='pedestrian'?3.2:2.2,flat(.046),c,{keep:(x,z)=>!water.contains(x,z)});
@@ -353,6 +355,21 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   // the south curb, 12 m deep, or to the water in front of Harbourfront Centre. The centreline is
   // sampled from the OSM street; parks, lawns, beaches and lots keep their own ground.
   const keepGround=[...data.parks,...data.gardens,...data.lawns,...data.beaches,...data.lots].map(item=>item.points);
+  // The street's own ground: Queens Quay and its track bed, paved in 3 m strips with straight
+  // edges, and asphalt closing the middle of each junction (under the streets' own asphalt).
+  const openGround=(x,z)=>!water.contains(x,z)&&!keepGround.some(ring=>pointInPolygon([x,z],ring));
+  function streetBed(zone,b){
+    const mine=item=>zoneOf(item.points[0][0]).id===zone.id;
+    for(const [ways,half] of [[data.drives??[],9],[data.tracks??[],4.5]])for(const way of ways.filter(mine))
+      for(let offset=-half+1.5;offset<half;offset+=3)ribbon(b.street,way.points,3.02,flat(.01),C.promenade,{offset,keep:openGround});
+    const junctions=(data.junctions??[]).filter(([x])=>zoneOf(x).id===zone.id);
+    for(const [i,a] of junctions.entries()){
+      const circle=(x,z)=>Array.from({length:20},(_,k)=>[x+Math.cos(k/20*Math.PI*2)*8,z+Math.sin(k/20*Math.PI*2)*8]);
+      fill(b.street,circle(...a),flat(.018),C.asphalt,3);
+      // The two carriageways of one crossing: fill between them too.
+      for(const c of junctions.slice(i+1))if(Math.hypot(c[0]-a[0],c[1]-a[1])<30)ribbon(b.street,[a,c],15,flat(.019),C.asphalt);
+    }
+  }
   function promenade(zone,b){
     for(let x=Math.max(zone.west,QUAY_LINE[0][0]);x<Math.min(zone.east,QUAY_LINE.at(-1)[0]);x+=2){
       const i=QUAY_LINE.findIndex(p=>p[0]>x),a=QUAY_LINE[i-1],c=QUAY_LINE[i],curb=a[1]+(c[1]-a[1])*(x-a[0])/(c[0]-a[0])+7;
@@ -444,7 +461,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   function buildZone(zone){
     const group=new THREE.Group();group.name='toronto:waterfront:'+zone.id;
     const own=[],b=batches();
-    promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);
+    streetBed(zone,b);promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);
     if(zone.id==='garden')musicGarden(b);
     if(zone.id==='hto')hto(b);
     if(zone.id==='harbourfront')harbourfront(b,group,own);

@@ -65,6 +65,23 @@ function lampPoints(sector,existing){
   return out;
 }
 
+export function kerbsOffTracks(kerbs,tracks,clear=2.2){
+  const on=p=>tracks.some(t=>t.points.some((q,i)=>i&&nearSegment([p.x,p.z],t.points[i-1],q)<clear));
+  return kerbs.flatMap(run=>{
+    // Sampled every metre, so a long straight piece cannot step over a track unseen.
+    const points=run.points.flatMap((b,i)=>{
+      if(!i)return [b];
+      const a=run.points[i-1],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)));
+      return Array.from({length:n},(_,k)=>({...b,x:a.x+(b.x-a.x)*(k+1)/n,z:a.z+(b.z-a.z)*(k+1)/n}));
+    });
+    if(!points.some(on))return [run];
+    if(run.side===0)return [];
+    const pieces=[[]];
+    for(const p of points)if(on(p))pieces.push([]);else pieces.at(-1).push(p);
+    return pieces.filter(piece=>piece.length>1).map(piece=>({...run,points:piece}));
+  });
+}
+
 export function buildCorridorSector(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set()}={}){
   const root=new THREE.Group();root.name='toronto:corridor:'+data.sector;
   const disposers=[],timing={};let mark=performance.now();
@@ -80,6 +97,10 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Streets: kerbs and crosswalks, surfaces and paint, then furniture at mapped nodes.
   sector.city.points=[...sector.city.points,...lampPoints(sector,sector.city.points)];
   const plan=streetPlan(sector,data.bounds);
+  // Spec 0068: on the waterfront no kerb crosses the streetcar tracks (corner returns of the
+  // split carriageways ran over them).
+  const tracks=data.waterfront?world.city?.waterfront?.tracks??[]:[];
+  if(tracks.length)plan.kerbs=kerbsOffTracks(plan.kerbs,tracks);
   const streets=buildStreets(sector,plan,quality,{furniture:false,kerbTop:.13});root.add(streets.root);disposers.push(()=>streets.dispose());
   const exact=data.district==='cn-tower'; // spec 0043: exact drape in the CN Tower district
   const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());

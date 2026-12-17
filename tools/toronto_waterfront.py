@@ -70,7 +70,7 @@ def layer(raw, project):
     if shore[0][0] > shore[-1][0]:
         shore.reverse()
     out = {'shore': shore, 'waterLevelMeters': WATER_LEVEL_M, 'water': water_polygon(shore),
-           'drives': [], 'tracks': [], 'lawns': [], 'boards': [], 'decks': [], 'piers': [], 'parks': [], 'beaches': [], 'gardens': [], 'paths': [],
+           'drives': [], 'junctions': [], 'tracks': [], 'lawns': [], 'boards': [], 'decks': [], 'piers': [], 'parks': [], 'beaches': [], 'gardens': [], 'paths': [],
            'cycleways': [], 'platforms': [], 'lots': [], 'buildings': [], 'chimneys': [], 'gardiner': [], 'marinas': [], 'walls': []}
     for wid, way in sorted(ways.items()):
         tags = way.get('tags', {})
@@ -107,7 +107,7 @@ def layer(raw, project):
         elif tags.get('name') == 'Queens Quay West' and highway in ('primary', 'secondary', 'tertiary'):
             out['drives'].append({**item, 'oneway': tags.get('oneway') == 'yes', 'points': p})
         elif tags.get('railway') == 'tram' and tags.get('tunnel') in (None, 'no'):
-            if any(5500 <= x <= 7000 and 1350 <= z <= 1800 for x, z in p):
+            if any(5300 <= x <= 7300 and 1150 <= z <= 1900 for x, z in p):
                 out['tracks'].append({**item, 'points': p})
         elif highway == 'cycleway' and tags.get('tunnel') in (None, 'no'):
             out['cycleways'].append({**item, 'bridge': tags.get('bridge') == 'yes', 'points': p})
@@ -119,7 +119,18 @@ def layer(raw, project):
                 out['walls'].append({**item, 'barrier': tags['barrier'], 'points': p})
         elif highway in ('footway', 'path', 'pedestrian', 'steps') and wid not in DECK_WAYS:
             if any(5500 <= x <= 7000 and 1450 <= z <= 1800 for x, z in p):
-                out['paths'].append({**item, 'highway': highway, 'surface': tags.get('surface'), 'area': closed(way) and tags.get('area') == 'yes', 'bridge': tags.get('bridge') == 'yes', 'points': p})
+                out['paths'].append({**item, 'highway': highway, 'surface': tags.get('surface'), 'area': closed(way) and tags.get('area') == 'yes', 'bridge': tags.get('bridge') == 'yes', 'points': p,
+                                     **({'crossing': True} if tags.get('footway') == 'crossing' else {})})
+    # Where another street meets Queens Quay: the shared OSM nodes (the asphalt of the junction).
+    streets = ('primary', 'secondary', 'tertiary', 'residential', 'unclassified')
+    quay = {n for way in ways.values() if way.get('tags', {}).get('name') == 'Queens Quay West' and way['tags'].get('highway') in streets
+            for n in way['nodes']}
+    other = {n for way in ways.values() if way.get('tags', {}).get('highway') in streets
+             and way['tags'].get('name') != 'Queens Quay West' and way['tags'].get('tunnel') in (None, 'no') for n in way['nodes']}
+    for n in sorted(quay & other):
+        x, z = project(nodes[n]['lat'], nodes[n]['lon'])
+        if near([[x, z]]):
+            out['junctions'].append([round(x, 2), round(z, 2)])
     for n in raw['elements']:
         if n['type'] == 'node' and n.get('tags', {}).get('man_made') == 'chimney':
             x, z = project(n['lat'], n['lon'])

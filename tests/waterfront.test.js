@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {createWater,createSurfaces,waveLift} from '../src/waterfront-geo.js';
 import {deckProfiles,DECK_HEIGHT,isElevatedRoad} from '../src/toronto-gardiner.js';
 import {quayTrafficPlan,createTraffic} from '../src/toronto-traffic.js';
+import {kerbsOffTracks} from '../src/toronto-corridor.js';
 import {torontoGround} from '../src/toronto-ground.js';
 import {TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
 
@@ -66,6 +67,15 @@ test('Queens Quay has cars both ways, on the right, from end to end',()=>{
   // At the same x on the two-way stretch, eastbound runs south of westbound (right-hand traffic).
   const zAt=(route,x)=>route.points.reduce((a,b)=>Math.abs(b[0]-x)<Math.abs(a[0]-x)?b:a)[1];
   assert.ok(zAt(east,6450)>zAt(west,6450)+2);
+});
+
+test('no kerb is left on the streetcar tracks, and junctions are mapped',()=>{
+  const tracks=[{points:[[0,0],[100,0]]}];
+  const run=(side,...points)=>({side,points:points.map(([x,z])=>({x,z,nx:1,nz:0}))});
+  const out=kerbsOffTracks([run(1,[50,-20],[50,20]),run(0,[10,-3],[12,0],[14,3]),run(-1,[0,9],[9,9])],tracks);
+  assert.equal(out.length,3);
+  assert.ok(out.every(run=>run.points.every(({z})=>Math.abs(z)>=2.2)));
+  assert.ok(data.junctions.some(([x,z])=>Math.hypot(x-5503,z-1751)<3),'Dan Leckie Way');
 });
 
 test('the Gardiner is raised, and only motorway ways are',()=>{

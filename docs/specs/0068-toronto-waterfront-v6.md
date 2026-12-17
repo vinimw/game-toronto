@@ -74,6 +74,9 @@ Chrome com GPU Metal neste Mac; mobile é viewport emulado com CPU 4x, não um a
 ## Escopo ampliado: carros na Queens Quay West (pedido do usuário, 2026-12-17)
 O usuário perguntou pela rua ao lado do Music Garden e pediu carros nas ruas. Os carros ilustrativos da 0017 passam a andar também na Queens Quay West, nas duas mãos (vias OSM; mão única a oeste do Music Garden, mão dupla a leste, andando pela direita). Param antes da personagem e são sólidos, como na 0017. Só andam e são desenhados com ela na orla. Sem carros estacionados, semáforos ou bondes em movimento; as demais ruas do corredor continuam sem carros. Até 40 carros (20 no perfil Low). Verificado: teste de rotas e mão de direção (345 testes no total), build, e 4 trechos a pé que cruzam ou seguem a rua (desktop balanced, 59–60 FPS). Não testado em celular.
 
+## Correção: desenho das ruas na Queens Quay (usuário, 2026-12-17)
+No cruzamento com a Dan Leckie Way apareciam cunhas de grama no miolo, meios-fios curvos atravessando o asfalto e os trilhos, e grama entre as pistas. Na orla: a faixa da rua e dos trilhos é pavimentada em faixas contínuas, o miolo dos cruzamentos (nós OSM da Queens Quay com outra rua) é fechado com asfalto, meio-fio não passa sobre trilho, e a calçada OSM `footway=crossing` não é desenhada por cima da rua (a faixa de pedestres já é pintada). Feito: conferido por capturas de cima em 3 pontos (Dan Leckie, ponte da Peter Street, x≈6500). Sobram pequenos remendos no miolo do cruzamento e junto à água; não é um desenho fiel de cruzamento (ilhas e geometria de curva continuam simplificadas).
+
 ## Notas posteriores
 *(append-only)*
 
