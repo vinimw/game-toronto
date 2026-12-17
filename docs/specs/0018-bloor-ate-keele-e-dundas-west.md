@@ -302,3 +302,4 @@ Problemas vistos no teste manual: esquinas com o asfalto encostando direto na gr
 
 - 2026-12-10 · [0041](0041-acabamento-de-cruzamentos.md) — A tinta das faixas de pedestres acompanha o HRDEM, com interrupções onde a travessia sai da pista.
 - 2026-12-10 · [0043](0043-distrito-da-cn-tower.md) — O filtro `underground()` ganha uma exceção explícita para quatro vias (Lower Simcoe St e suas calçadas sob a ferrovia, `tunnel=yes` no OSM): são passagem ao ar livre e a rota a pé da Front à Bremner. Os túneis da York e da Bay não mudam.
+- 2026-12-17 — Spec 0068: o HRDEM da cena Toronto foi estendido ao sul na mesma malha de 8 m; linhas antigas inalteradas.

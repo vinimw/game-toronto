@@ -1,6 +1,6 @@
 # 0068 · Waterfront de Toronto: Queens Quay, Harbourfront, HTO Park e Music Garden (City Expansion V6)
 
-- **Status:** proposta
+- **Status:** implementada
 - **Data:** 2026-12-17
 - **Área:** mapa-dados, render, ui, performance, assets, build-tooling
 - **Depende de:** 0015 (cena Toronto), 0017 (ruas e prédios), 0018 (grade de 200 m, HRDEM), 0019 (corredor, metrô), 0041/0042 (pintura viária), 0043 (distrito da CN Tower), 0065 (início no portão do High Park), 0067 (jogo em inglês)
@@ -32,7 +32,44 @@ Levar o mundo contínuo da CN Tower até o lago Ontario e para oeste pela Queens
 - Medidas sem fonte (alturas de decks, pilares, guarda-corpos) são marcadas como ESTIMADAS.
 
 ## Resultado
-*(preencher ao final)*
+Implementado na branch `feat/waterfront-v6` (sem push).
+
+**Entregue:** 15 setores de waterfront regerados (205 jogáveis, 381 no total), relevo estendido, `toronto-waterfront.json` (147 KB), lago com margem, muro de cais e passeio, 3 WaveDecks (Simcoe, Rees, Spadina), 3 pontes sobre a enseada da Peter Street, calçadão sul da Queens Quay, plataformas do bonde, marinas com barcos estáticos, Harbourfront Centre, The Power Plant, HTO Park (areia, 38 guarda-sóis), Music Garden, Gardiner elevada, mapa e 3 descobertas.
+
+**Decisões acrescentadas na implementação**
+- Vias OSM `bridge=yes` sobre a água viram deck caminhável com guarda-corpo (sem isso o lago bloqueava o caminho entre HTO e Music Garden).
+- Calçadão da Queens Quay pintado em runtime (o chão padrão é grama); o eixo é amostrado da via OSM.
+- As camadas planas do waterfront usam `polygonOffset -2` (o gramado dos setores, com -1, cobria a areia à distância).
+- O aviso "not in the game yet" não aparece mais na beira da água.
+
+**Validação:** ver "Medições" abaixo. Capturas por `tools/review/waterfront-views.mjs`; caminhadas por `tools/review/waterfront-walk.mjs`. O script de caminhada da CN Tower (pendência da 0043) não foi reutilizado nem considerado aprovado.
+
+**Limitações**
+- Sem medição em celular físico (só viewport emulado com CPU 4x).
+- Ilhas de Toronto, lagoa/rinque do York Quay e interiores não modelados.
+- Plantio do Music Garden, pavilhão, perfis dos decks (só a crista de Simcoe é publicada), alturas da Gardiner e do prédio principal do Harbourfront são ESTIMADOS.
+- A câmera não colide com o tabuleiro baixo das rampas da Gardiner.
+- A comparação com fotos foi feita para Simcoe, York Quay e Music Garden; os demais locais não têm foto de referência conferida.
+- O aviso de limite pode aparecer no primeiro segundo do atalho de desenvolvimento `?city=`, antes dos setores carregarem.
+
+### Medições
+Chrome com GPU Metal neste Mac; mobile é viewport emulado com CPU 4x, não um aparelho. Velocidade de teste 3x, controlador, câmera e colisão reais, sem teleporte.
+
+| Perfil | Trechos | FPS | p99 quadro | Quadros >50 ms (por trecho) | Draw calls (máx.) | Triângulos (máx.) | Setores ativos (máx.) | Falhas de setor |
+|---|---|---|---|---|---|---|---|---|
+| desktop balanced | 7 de 7 passaram | 60 | 16,8 ms | 2–9 | 426 | 2,62 M | 23 | 0 |
+| desktop high | 2 de 2 | 60 | 16,8 ms | 4–5 | 434 | 2,84 M | 22 | 0 |
+| mobile balanced (emulado) | 2 de 2 | 57–59 | 16,8 ms | 5–18 | 292 | 1,60 M | 22 | 0 |
+| mobile low (emulado) | 2 de 2 | 58–59 | 16,8 ms | 5–18 | 267 | 0,72 M | 22 | 0 |
+
+- Rotas (balanced): CN Tower → Harbourfront → HTO → Music Garden → Harbourfront → CN Tower → Union → Harbourfront. Três trechos tiveram um replanejamento do planejador de teste (4 travadas cada).
+- Metrô: Union → High Park concluído, chegada em ponto caminhável.
+- Montagem de setor: ~100 ms no desktop; o primeiro setor do carregamento chegou a 1,1 s (desktop) e 4,7–6 s (mobile low), quase tudo espera de download (`fetch` 4,5 s na amostra inspecionada).
+- Cena pronta: 3–4 s no desktop, 14–17 s no mobile emulado.
+- Dados: `public/data` passou de 20,0 MB para 20,6 MB (relevo 3,13 → 3,36 MB; waterfront 0,15 MB).
+- Testes: 343 de `npm test`, 14 do importador, build e `check-pages-dist` passam.
+- Os trilhos do bonde foram redesenhados sobre o calçadão depois das caminhadas (só visual, sem colisão).
+- Pacote de revisão (fora do git): `artifacts/reviews/waterfront-v6-review.zip`.
 
 ## Notas posteriores
 *(append-only)*
