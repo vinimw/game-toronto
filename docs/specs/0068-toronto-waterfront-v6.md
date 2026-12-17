@@ -77,6 +77,13 @@ O usuário perguntou pela rua ao lado do Music Garden e pediu carros nas ruas. O
 ## Correção: desenho das ruas na Queens Quay (usuário, 2026-12-17)
 No cruzamento com a Dan Leckie Way apareciam cunhas de grama no miolo, meios-fios curvos atravessando o asfalto e os trilhos, e grama entre as pistas. Na orla: a faixa da rua e dos trilhos é pavimentada em faixas contínuas, o miolo dos cruzamentos (nós OSM da Queens Quay com outra rua) é fechado com asfalto, meio-fio não passa sobre trilho, e a calçada OSM `footway=crossing` não é desenhada por cima da rua (a faixa de pedestres já é pintada). Feito: conferido por capturas de cima em 3 pontos (Dan Leckie, ponte da Peter Street, x≈6500). Sobram pequenos remendos no miolo do cruzamento e junto à água; não é um desenho fiel de cruzamento (ilhas e geometria de curva continuam simplificadas).
 
+## Revisão das pontes (usuário, 2026-12-17)
+Problema: rampas do Gardiner terminavam sobre a grama (o trecho OSM no chão era apagado junto com o elevado), pistas principais paravam no ar no limite dos dados, e a Spadina e a Blue Jays Way desciam para dentro do fosso dos trilhos (o relevo é solo sem pontes).
+
+Decisão: (a) todas as vias `motorway*` do mapa são do módulo do Gardiner: `bridge` é tabuleiro, o resto é rampa no chão até a rua; (b) pista principal sem continuação segue reta por 900 m (ESTIMADO) até sumir no horizonte; (c) `data.spans` lista as vias OSM de cada ponte sobre o fosso; `src/toronto-spans.js` faz o tabuleiro (chão para a personagem e as ruas), com laje, parapeitos e pilares ESTIMADOS; o muro de contenção para sob o tabuleiro. Alternativa descartada: aterrar o fosso (os trilhos subiriam na ponte).
+
+Verificado: capturas das 9 junções rampa/chão e das pontes mapeadas, travessia a pé da Spadina (2 sentidos) e Blue Jays Way, 4 rotas da orla, testes e build. Não verificado: celular. Sem mudança: passarelas e a Puente de Luz (ponte curva sobre os trilhos, continua acompanhando o relevo).
+
 ## Notas posteriores
 *(append-only)*
 

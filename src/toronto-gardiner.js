@@ -5,19 +5,22 @@ import * as THREE from 'three';
 import {Batch,place} from './toronto-batch.js';
 import {nearSegment} from './geo.js';
 
-export const DECK_HEIGHT=11,SLAB=1.4,RAMP_GRADE=.07;
+export const DECK_HEIGHT=11,SLAB=1.4,RAMP_GRADE=.07,TOUCHDOWN=.08;
+// ESTIMATED: how far a carriageway carries on, straight, past the end of the map data.
+export const RUN_OUT=900;
 export const isElevatedRoad=road=>String(road.highway??road.tags?.highway??'').startsWith('motorway');
 
 const length=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
-// Height above ground at every vertex: a way end shared with no other elevated way, inside the
-// extract, touches down; from there the deck climbs at `RAMP_GRADE` up to DECK_HEIGHT.
-export function deckProfiles(ways,{west=5150,east=7350}={}){
+// Height above ground at every vertex: the end of a ramp (or of any way that carries on along the
+// ground) shared with no other elevated way touches down; from there the deck climbs at
+// `RAMP_GRADE` up to DECK_HEIGHT.
+export function deckProfiles(ways,ramps=[]){
+  const grounded=new Set(ramps.flatMap(r=>r.ends));
   const uses=new Map();
   for(const way of ways)for(const id of way.ends)uses.set(id,(uses.get(id)??0)+1);
   const reach=new Map();
   for(const way of ways)way.ends.forEach((id,i)=>{
-    const p=way.points[i?way.points.length-1:0];
-    if(way.link&&uses.get(id)===1&&p[0]>west&&p[0]<east)reach.set(id,0);
+    if(uses.get(id)===1&&(way.link||grounded.has(id)))reach.set(id,0);
   });
   const lengths=ways.map(w=>w.points.reduce((t,p,i)=>i?t+length(w.points[i-1],p):0,0));
   for(let pass=0;pass<ways.length;pass++){
@@ -36,17 +39,35 @@ export function deckProfiles(ways,{west=5150,east=7350}={}){
     return way.points.map((p,i)=>{
       if(i)s+=length(way.points[i-1],p);
       const d=Math.min((reach.get(way.ends[0])??Infinity)+s,(reach.get(way.ends[1])??Infinity)+lengths[k]-s);
-      return Math.min(DECK_HEIGHT,.4+RAMP_GRADE*d);
+      return Math.min(DECK_HEIGHT,TOUCHDOWN+RAMP_GRADE*d);
     });
   });
 }
 
+// The expressway goes on beyond the map: an open end of a main carriageway runs straight out of
+// sight instead of stopping in mid-air.
+export function extendOpenEnds(ways,ramps=[]){
+  const uses=new Map();
+  for(const way of [...ways,...ramps])for(const id of way.ends)uses.set(id,(uses.get(id)??0)+1);
+  return ways.map(way=>{
+    if(way.link)return way;
+    let points=way.points;const ends=[...way.ends];
+    way.ends.forEach((id,i)=>{
+      if(uses.get(id)!==1)return;
+      const end=way.points.at(i?-1:0),before=way.points.at(i?-2:1),l=length(before,end)||1;
+      const far=[end[0]+(end[0]-before[0])/l*RUN_OUT,end[1]+(end[1]-before[1])/l*RUN_OUT];
+      points=i?[...points,far]:[far,...points];ends[i]=`run-out:${id}`;
+    });
+    return {...way,points,ends};
+  });
+}
+
 export function buildGardiner(data,{ground,roads=[]}){
-  const ways=data.gardiner??[];
+  const ramps=data.ramps??[],ways=extendOpenEnds(data.gardiner??[],ramps);
   const root=new THREE.Group();root.name='toronto:gardiner';
   const obstacles=[],batch=new Batch(),box=new THREE.BoxGeometry(1,1,1);
   const concrete=new THREE.Color(0x9b978e),under=new THREE.Color(0x7c7870),asphalt=new THREE.Color(0x4f5153),line=new THREE.Color(0xd6d4cc);
-  const profiles=deckProfiles(ways);
+  const profiles=deckProfiles(ways,ramps);
   // The ground under the deck, smoothed over ~90 m so the deck does not follow every dip.
   const level=(points,i)=>{let sum=0,n=0;for(let k=Math.max(0,i-4);k<=Math.min(points.length-1,i+4);k++){sum+=ground.at(...points[k]);n++;}return sum/n;};
   const streets=roads.filter(r=>!r.walk&&!isElevatedRoad(r));
@@ -61,7 +82,9 @@ export function buildGardiner(data,{ground,roads=[]}){
     const half=way.lanes*1.8+1;
     const rows=points.map((p,i)=>{
       const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=length(a,b)||1,n=[-(b[1]-a[1])/l,(b[0]-a[0])/l];
-      return {p,n,u:[(b[0]-a[0])/l,(b[1]-a[1])/l],y:level(points,i)+lift[i],lift:lift[i]};
+      // Near the ground the deck follows the ground itself, so a ramp meets it with no step.
+      const t=Math.min(1,lift[i]/DECK_HEIGHT);
+      return {p,n,u:[(b[0]-a[0])/l,(b[1]-a[1])/l],y:ground.at(...p)*(1-t)+level(points,i)*t+lift[i],lift:lift[i]};
     });
     let since=18;
     for(let i=1;i<rows.length;i++){
@@ -92,6 +115,22 @@ export function buildGardiner(data,{ground,roads=[]}){
       }
     }
   });
+  // The rest of each ramp, on the ground down to the street it meets.
+  for(const ramp of ramps){
+    const half=ramp.lanes*1.8+.6;
+    for(let i=1;i<ramp.points.length;i++){
+      const a=ramp.points[i-1],b=ramp.points[i],l=length(a,b),n=Math.max(1,Math.ceil(l/3));
+      if(l<.1)continue;
+      const u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
+      // Each segment reaches a little past its ends, to close the bends.
+      for(let j=0;j<n;j++){
+        const s0=j===0?-.8:l*j/n,s1=j===n-1?l+.8:l*(j+1)/n;
+        const o=(s,d,dy)=>{const x=a[0]+u[0]*s-u[1]*d,z=a[1]+u[1]*s+u[0]*d;return [x,ground.at(x,z)+dy,z];};
+        batch.quad(o(s0,-half,.06),o(s1,-half,.06),o(s1,half,.06),o(s0,half,.06),asphalt,[0,1,0]);
+        if(j%2===0)batch.quad(o(s0,-.08,.08),o(s1,-.08,.08),o(s1,.08,.08),o(s0,.08,.08),line,[0,1,0]);
+      }
+    }
+  }
   const geometry=batch.geometry(),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
   const mesh=new THREE.Mesh(geometry,material);mesh.name='toronto:gardiner-deck';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
   box.dispose();

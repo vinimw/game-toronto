@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createWater,createSurfaces,waveLift} from '../src/waterfront-geo.js';
-import {deckProfiles,DECK_HEIGHT,isElevatedRoad} from '../src/toronto-gardiner.js';
+import {deckProfiles,extendOpenEnds,DECK_HEIGHT,isElevatedRoad} from '../src/toronto-gardiner.js';
 import {quayTrafficPlan,createTraffic} from '../src/toronto-traffic.js';
 import {kerbsOffTracks} from '../src/toronto-corridor.js';
 import {torontoGround} from '../src/toronto-ground.js';
@@ -86,6 +86,32 @@ test('the Gardiner is raised, and only motorway ways are',()=>{
   const heights=JSON.stringify(profiles,(k,v)=>v instanceof Map?[...v]:v);
   assert.ok(heights.includes(String(DECK_HEIGHT)));
   assert.ok(data.gardiner.length>0);
+});
+
+test('every ramp reaches the ground and continues to its street; no carriageway stops in mid-air',()=>{
+  const {gardiner,ramps}=data,ways=extendOpenEnds(gardiner,ramps),profiles=deckProfiles(ways,ramps);
+  const uses=new Map();
+  for(const way of [...ways,...ramps])for(const id of way.ends)uses.set(id,(uses.get(id)??0)+1);
+  ways.forEach((way,k)=>way.ends.forEach((id,i)=>{
+    if(uses.get(id)!==1||String(id).startsWith('run-out:'))return;
+    assert.ok(way.link,`main carriageway ${way.osmId} ends in the air`);
+    assert.ok(profiles[k].at(i?-1:0)<.2,`ramp ${way.osmId} stops ${profiles[k].at(i?-1:0)} m up`);
+  }));
+  // The ramp she found ending over the grass carries on along the ground (OSM 34398664).
+  assert.ok(ramps.some(r=>r.osmId===34398664));
+});
+
+test('the Spadina bridge crosses the rail cutting instead of dropping into it',()=>{
+  const ground=torontoGround(json('toronto-terrain.json'),city.terrainBox??city.context,{underpasses:city.underpasses??[],cutWalls:city.cutWalls??[],water:data});
+  const spadina=data.spans.find(s=>s.name==='Spadina Avenue bridge').ways.find(w=>w.osmId===22689354);
+  const [a,b]=[spadina.points[0],spadina.points.at(-1)];
+  let previous=null,dip=0;
+  for(let k=0;k<=50;k++){
+    const x=a[0]+(b[0]-a[0])*k/50,z=a[1]+(b[1]-a[1])*k/50,y=ground.at(x,z);
+    if(previous!==null)assert.ok(Math.abs(y-previous)<.6,`step of ${y-previous} m`);
+    previous=y;dip=Math.max(dip,y-ground.land(x,z));
+  }
+  assert.ok(dip>6,'the cutting is still under the deck');
 });
 
 test('waterfront sectors are listed once and playable, and discoveries never change the objective',()=>{

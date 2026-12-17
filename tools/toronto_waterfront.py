@@ -58,6 +58,11 @@ def centroid(ring):
     return [round(sum(p[0] for p in pts) / len(pts), 2), round(sum(p[1] for p in pts) / len(pts), 2)]
 
 
+SPANS = (('Spadina Avenue bridge', (22689354, 22689358, 22689356, 340033783, 42967270, 42967271)),
+         ('Blue Jays Way bridge', (5686845, 1447179170, 76536192, 76536193)))
+SPAN_HALF = {'primary': 8, 'tertiary': 6, 'footway': 2.5}
+
+
 def layer(raw, project):
     """data/toronto-waterfront.json: everything the waterfront module draws or walks, from OSM."""
     nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
@@ -71,7 +76,23 @@ def layer(raw, project):
         shore.reverse()
     out = {'shore': shore, 'waterLevelMeters': WATER_LEVEL_M, 'water': water_polygon(shore),
            'drives': [], 'junctions': [], 'tracks': [], 'lawns': [], 'boards': [], 'decks': [], 'piers': [], 'parks': [], 'beaches': [], 'gardens': [], 'paths': [],
-           'cycleways': [], 'platforms': [], 'lots': [], 'buildings': [], 'chimneys': [], 'gardiner': [], 'marinas': [], 'walls': []}
+           'cycleways': [], 'platforms': [], 'lots': [], 'buildings': [], 'chimneys': [], 'gardiner': [], 'ramps': [], 'spans': [], 'marinas': [], 'walls': []}
+    # Bridges over the rail corridor's cutting: the OSM bridge ways of each, with half widths.
+    for name, ids in SPANS:
+        deck = [{'osmId': i, 'points': pts(ways[i]), 'half': SPAN_HALF.get(ways[i]['tags'].get('highway'), 4)} for i in ids if i in ways]
+        if deck:
+            out['spans'].append({'name': name, 'ways': deck})
+    # The whole expressway of the map, not only the waterfront box: a deck cut at the box would end in
+    # mid-air. Bridges are the raised deck; the rest of the ramps run on the ground to their street.
+    for wid, way in sorted(ways.items()):
+        tags = way.get('tags', {})
+        highway, p = tags.get('highway'), pts(way)
+        if highway not in ('motorway', 'motorway_link') or len(p) < 2 or tags.get('tunnel') not in (None, 'no'):
+            continue
+        out['gardiner' if tags.get('bridge') not in (None, 'no') else 'ramps'].append(
+            {'osmId': wid, **({'name': tags['name']} if tags.get('name') else {}), 'link': highway.endswith('link'),
+             'lanes': int(str(tags.get('lanes', '1')).split(';')[0]), 'layer': tags.get('layer'), 'points': p,
+             'ends': [way['nodes'][0], way['nodes'][-1]]})
     for wid, way in sorted(ways.items()):
         tags = way.get('tags', {})
         p = pts(way)
@@ -79,8 +100,8 @@ def layer(raw, project):
             continue
         item = {'osmId': wid, **({'name': tags['name']} if tags.get('name') else {})}
         highway = tags.get('highway')
-        if highway in ('motorway', 'motorway_link') and tags.get('bridge') not in (None, 'no'):
-            out['gardiner'].append({**item, 'link': highway.endswith('link'), 'lanes': int(str(tags.get('lanes', '1')).split(';')[0]), 'layer': tags.get('layer'), 'points': p, 'ends': [way['nodes'][0], way['nodes'][-1]]})
+        if highway in ('motorway', 'motorway_link'):
+            continue
         elif wid in WAVEDECKS:
             out['decks'].append({**item, 'id': WAVEDECKS[wid][0], 'name': WAVEDECKS[wid][1], 'points': p})
         elif wid == REES_WAY:

@@ -12,6 +12,7 @@ import {createTerrain} from './high-park-terrain.js';
 import {buildingGrade} from './building-grounding.js';
 import {chunkRuns,cutRuns,editGround,trenchCapAt,underpassRuns} from './trenches.js';
 import {createWater} from './waterfront-geo.js';
+import {spanDecks} from './toronto-spans.js';
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
@@ -33,10 +34,13 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   const trenches=chunkRuns([...cuts,...under.finish(terrain.at)]);
   // Revisão 11: the caps behind the trench walls are ground. at() includes them, so walks,
   // furniture, buildings and she follow them (the tiles keep the 8 m grid, under the caps).
-  const at=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
+  const land=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
+  // Spec 0068: bridge decks are ground too; `land` is what lies under them.
+  const spans=spanDecks(water?.spans,land);
+  const at=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
   const surface={...terrain,at};
   return {
-    ...terrain,at,trenches,water:lake,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,at,land,spans,trenches,water:lake,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
     grade(points){const {high,low}=buildingGrade(surface,points);return {high,low};},
   };

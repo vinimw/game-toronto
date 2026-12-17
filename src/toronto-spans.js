@@ -1,0 +1,64 @@
+// Spec 0068: street bridges over the rail corridor. The HRDEM is bare earth, so a bridge way
+// followed the ground down into the cutting. Each crossing (the OSM bridge ways of one bridge)
+// becomes one deck: ground height over its footprint, a slab, parapets and piers. Alignment is from
+// OSM; widths, the straight grade between the abutments, slab and piers are ESTIMATED.
+import * as THREE from 'three';
+import {Batch,place} from './toronto-batch.js';
+
+const APPROACH=16,SLAB=1.2,PARAPET=1.05,DROP=1.5;
+
+// One deck per span: an oriented rectangle along its longest way, `y0` to `y1` between abutments
+// (the highest ground met at each end and just beyond it, where the cutting's wall stands).
+export function spanDecks(spans,at){
+  const decks=(spans??[]).map(span=>{
+    const main=span.ways.reduce((a,b)=>reach(b.points)>reach(a.points)?b:a),p=main.points[0],q=main.points.at(-1);
+    const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l],n=[-u[1],u[0]];
+    const all=span.ways.flatMap(w=>w.points.map(([x,z])=>({s:(x-p[0])*u[0]+(z-p[1])*u[1],o:(x-p[0])*n[0]+(z-p[1])*n[1],half:w.half})));
+    const s0=Math.min(...all.map(a=>a.s)),s1=Math.max(...all.map(a=>a.s));
+    const o0=Math.min(...all.map(a=>a.o-a.half)),o1=Math.max(...all.map(a=>a.o+a.half));
+    const point=(s,o)=>[p[0]+u[0]*s+n[0]*o,p[1]+u[1]*s+n[1]*o];
+    const abutment=(s,out)=>Math.max(...[0,.5,1].flatMap(f=>[0,.25,.5,.75,1].map(k=>at(...point(s+out*APPROACH*f,o0+(o1-o0)*k)))));
+    return {name:span.name,p,u,n,s0:s0-APPROACH,s1:s1+APPROACH,o0,o1,y0:abutment(s0,-1),y1:abutment(s1,1),point};
+  });
+  const local=(d,x,z)=>[(x-d.p[0])*d.u[0]+(z-d.p[1])*d.u[1],(x-d.p[0])*d.n[0]+(z-d.p[1])*d.n[1]];
+  const height=(d,s)=>d.y0+(d.y1-d.y0)*Math.max(0,Math.min(1,(s-d.s0)/(d.s1-d.s0)));
+  const find=(x,z,margin=0)=>decks.find(d=>{const [s,o]=local(d,x,z);return s>=d.s0-margin&&s<=d.s1+margin&&o>=d.o0-margin&&o<=d.o1+margin;});
+  return {decks,height,contains:(x,z,margin=0)=>Boolean(find(x,z,margin)),
+    at:(x,z)=>{const d=find(x,z,.5);return d?height(d,local(d,x,z)[0]):-Infinity;}};
+}
+const reach=points=>Math.hypot(points.at(-1)[0]-points[0][0],points.at(-1)[1]-points[0][1]);
+
+export function buildSpans({decks,height},under){
+  const root=new THREE.Group();root.name='toronto:bridges';
+  const batch=new Batch(),box=new THREE.BoxGeometry(1,1,1),obstacles=[];
+  const concrete=new THREE.Color(0xa29e95),shade=new THREE.Color(0x7c7870),paving=new THREE.Color(0x8f8c85);
+  for(const [k,d] of decks.entries()){
+    const yaw=Math.atan2(-d.u[1],d.u[0]),n=Math.ceil((d.s1-d.s0)/4),step=(d.s1-d.s0)/n;
+    const v=(s,o,y)=>{const [x,z]=d.point(s,o);return [x,y,z];};
+    for(let i=0;i<n;i++){
+      const a=d.s0+step*i,b=a+step,mid=(a+b)/2,ya=height(d,a),yb=height(d,b),y=height(d,mid);
+      const over=o=>y-under(...d.point(mid,o))>DROP;
+      // The slab hangs under the streets drawn on the deck.
+      if(!over((d.o0+d.o1)/2)&&!over(d.o0)&&!over(d.o1))continue;
+      batch.quad(v(a,d.o0,ya-.12),v(b,d.o0,yb-.12),v(b,d.o1,yb-.12),v(a,d.o1,ya-.12),paving,[0,1,0]);
+      batch.quad(v(a,d.o0,ya-SLAB),v(b,d.o0,yb-SLAB),v(b,d.o1,yb-SLAB),v(a,d.o1,ya-SLAB),shade,[0,-1,0]);
+      for(const [o,side] of [[d.o0,-1],[d.o1,1]]){
+        const hint=[d.n[0]*side,0,d.n[1]*side];
+        batch.quad(v(a,o,ya-SLAB),v(b,o,yb-SLAB),v(b,o,yb+PARAPET),v(a,o,ya+PARAPET),concrete,hint);
+        batch.quad(v(a,o-side*.35,ya-.12),v(b,o-side*.35,yb-.12),v(b,o-side*.35,yb+PARAPET),v(a,o-side*.35,ya+PARAPET),concrete,[-hint[0],0,-hint[2]]);
+        batch.quad(v(a,o,ya+PARAPET),v(b,o,yb+PARAPET),v(b,o-side*.35,yb+PARAPET),v(a,o-side*.35,ya+PARAPET),concrete,[0,1,0]);
+        const [x,z]=d.point(mid,o-side*.18);
+        obstacles.push({id:`span:${k}:parapet:${side}:${i}`,sector:'toronto-spans',kind:'bridge',x,z,halfX:step/2+.05,halfZ:.2,yaw,height:PARAPET});
+      }
+      // A pier bent every ~24 m where the cutting is deep.
+      if(i%6===3)for(const o of [d.o0+1.5,d.o1-1.5]){
+        const [x,z]=d.point(mid,o),foot=under(x,z),top=y-SLAB;
+        if(top-foot>1)batch.add(box,place(x,(foot+top)/2-.2,z,yaw,[1.2,top-foot+.4,1.2]),concrete);
+      }
+    }
+  }
+  const geometry=batch.geometry(),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
+  const mesh=new THREE.Mesh(geometry,material);mesh.name='toronto:bridge-decks';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+  box.dispose();
+  return {root,obstacles,dispose(){root.removeFromParent();geometry.dispose();material.dispose();}};
+}
