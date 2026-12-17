@@ -71,3 +71,4 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0065](0065-tela-de-selecao-de-personagem.md) | Tela de seleção de personagem | implementada | personagem, ui, controles, camera, performance, assets, build-tooling | 0064, 0005, 0040, 0043; `index.html`, `boot.js`, `characters/`, `main.js`, avatares |
 | [0066](0066-proporcao-e-profundidade-na-selecao.md) | Proporção, profundidade e caminhada na seleção; andar e correr do personagem masculino | implementada | personagem, ui, camera, animação | 0065, 0064; `characters/`, avatares |
 | [0067](0067-jogo-todo-em-ingles.md) | Jogo todo em inglês | implementada | ui, processo | 0065; `index.html`, `src/`, `.claude/rules/` |
+| [0068](0068-chegada-segura-metro.md) | Teleporte para uma saída segura do metrô | implementada | mapa-dados, controles, camera | 0019, streaming de Toronto |

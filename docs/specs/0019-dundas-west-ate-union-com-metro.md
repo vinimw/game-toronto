@@ -184,3 +184,5 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - 2026-12-10 · [0043](0043-distrito-da-cn-tower.md) — A decisão 8 é substituída: os setores `reserved` do distrito da CN Tower passam a jogáveis, o placeholder da torre sai do skyline e do mapa, e a Union deixa de ser a última chegada (a seguinte é `cn-tower`). Caminhos sobre o deck de um marco (`overhead`) não abrem mais a ferrovia por baixo; os demais cruzamentos continuam como antes.
 
 - Nota (2026-12-10, spec 0043, revisão 5): volumes OSM repetidos não são mais desenhados em duplicidade (`trimNested`), volumes elevados (`building:min_level`/`min_height`) começam na altura deles e o plano próximo da câmera no corredor passa a 0,3 m (paredes piscando). Decisões desta spec mantidas.
+
+- [0068](0068-chegada-segura-metro.md) verifica o espaço disponível na chegada depois de carregar os setores.
