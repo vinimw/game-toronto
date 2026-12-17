@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createWater,createSurfaces,waveLift} from '../src/waterfront-geo.js';
 import {deckProfiles,DECK_HEIGHT,isElevatedRoad} from '../src/toronto-gardiner.js';
+import {quayTrafficPlan,createTraffic} from '../src/toronto-traffic.js';
 import {torontoGround} from '../src/toronto-ground.js';
 import {TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
 
@@ -51,6 +52,20 @@ test('the shore raises land above the lake and drops the bed under it',()=>{
     assert.ok(ground.at(x,z-12)>water.level,`land north of ${x},${z}`);
   }
   assert.ok(ground.at(6450,1760)<water.level);
+});
+
+test('Queens Quay has cars both ways, on the right, from end to end',()=>{
+  const plan=quayTrafficPlan(data.drives);
+  assert.deepEqual(plan.routes.map(r=>r.id),['quay-east','quay-west']);
+  const [east,west]=plan.routes;
+  assert.ok(east.points.at(-1)[0]-east.points[0][0]>1700,'eastbound crosses the whole waterfront');
+  assert.ok(west.points[0][0]-west.points.at(-1)[0]>1700,'westbound too');
+  const traffic=createTraffic(plan,{maxCars:24});
+  for(let i=0;i<2400;i++)traffic.step(.1);
+  assert.ok(traffic.cars.length>8,String(traffic.cars.length));
+  // At the same x on the two-way stretch, eastbound runs south of westbound (right-hand traffic).
+  const zAt=(route,x)=>route.points.reduce((a,b)=>Math.abs(b[0]-x)<Math.abs(a[0]-x)?b:a)[1];
+  assert.ok(zAt(east,6450)>zAt(west,6450)+2);
 });
 
 test('the Gardiner is raised, and only motorway ways are',()=>{

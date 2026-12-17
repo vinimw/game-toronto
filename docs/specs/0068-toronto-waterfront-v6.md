@@ -71,6 +71,9 @@ Chrome com GPU Metal neste Mac; mobile é viewport emulado com CPU 4x, não um a
 - Os trilhos do bonde foram redesenhados sobre o calçadão depois das caminhadas (só visual, sem colisão).
 - Pacote de revisão (fora do git): `artifacts/reviews/waterfront-v6-review.zip`.
 
+## Escopo ampliado: carros na Queens Quay West (pedido do usuário, 2026-12-17)
+O usuário perguntou pela rua ao lado do Music Garden e pediu carros nas ruas. Os carros ilustrativos da 0017 passam a andar também na Queens Quay West, nas duas mãos (vias OSM; mão única a oeste do Music Garden, mão dupla a leste, andando pela direita). Param antes da personagem e são sólidos, como na 0017. Só andam e são desenhados com ela na orla. Sem carros estacionados, semáforos ou bondes em movimento; as demais ruas do corredor continuam sem carros. Até 40 carros (20 no perfil Low). Verificado: teste de rotas e mão de direção (345 testes no total), build, e 4 trechos a pé que cruzam ou seguem a rua (desktop balanced, 59–60 FPS). Não testado em celular.
+
 ## Notas posteriores
 *(append-only)*
 

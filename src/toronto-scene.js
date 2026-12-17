@@ -9,7 +9,7 @@ import {GATE_AURA,insideAura} from './regions.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees} from './toronto-street-art.js';
 import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
-import {buildTraffic,trafficPlan,parkedObstacles} from './toronto-traffic.js';
+import {buildTraffic,trafficPlan,quayTrafficPlan,parkedObstacles} from './toronto-traffic.js';
 import * as THREE from 'three';
 import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto-context.js';
 import {createSectorStreaming,sectorId,sectorDistance} from './toronto-sectors.js';
@@ -169,6 +169,16 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   // Spec 0068: the lake and the waterfront, and the Gardiner lifted off the ground.
   const waterfront=world.city?.waterfront&&ground?.water?createWaterfront(world.city.waterfront,{ground,water:ground.water,surfaces:world.city.waterSurfaces}):null;
   const gardiner=world.city?.waterfront&&ground?buildGardiner(world.city.waterfront,{ground,roads:world.city.overview?.roads??[]}):null;
+  // Spec 0068: cars on Queens Quay West, moved and drawn only while she is at the waterfront.
+  const quayPlan=waterfront&&world.city.waterfront.drives?.length?quayTrafficPlan(world.city.waterfront.drives):null;
+  let quay=null;
+  const buildQuay=level=>{
+    quay?.clearObstacles(physicalObstacles);quay?.dispose();quay=null;
+    if(!quayPlan?.routes.length)return;
+    quay=buildTraffic(world,level,{plan:quayPlan,cars:40,warm:240,prefix:'toronto-quay-car:',name:'toronto:quay-traffic'});scene.add(quay.root);
+  };
+  buildQuay(quality);
+  const atQuay=([x,z])=>x>5100&&x<7500&&z>1000&&z<2200;
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
   if(gardiner){scene.add(gardiner.root);obstacles.push(...gardiner.obstacles);}
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
@@ -204,13 +214,17 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
-    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,furniture:furniture?.stats??null,
+    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,quayTraffic:quay?.stats??null,furniture:furniture?.stats??null,
     sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,landmarks:landmarks?.stats()??null,metroPortals:portals.count,waterfront:waterfront?.stats()??null,streetTreesDropped:streetTrees.dropped.length});
   return {
     update(position,velocity,_view,frame){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
       if(position)aura.setTouching(insideAura(position));aura.tick(dt);portals.update(dt,position??null);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
+      if(quay){
+        const near=Boolean(position)&&atQuay(position);quay.root.visible=near;
+        if(near){quay.update(dt,position);quay.syncObstacles(physicalObstacles,position);}else quay.clearObstacles(physicalObstacles);
+      }
       if(position)streaming.update(position,velocity);
       waterfront?.update(position??null,now/1000);
       landmarks?.update(position);
@@ -232,7 +246,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     walkable(x,z){const h=streaming.handleAt?.(x,z);return Boolean(h&&h.corridor)&&!world.city?.waterSurfaces?.blocked(x,z);},
     sectorReady:id=>streaming.isActive?.(id)??false,
     landmarkBounds:()=>null,
-    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildForest();streaming.rebuild();},
+    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildQuay(profile);buildForest();streaming.rebuild();},
     city:state,
     stats:()=>({sectors:[
       ...streaming.stats().sectors,
@@ -246,7 +260,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();waterfront?.dispose();gardiner?.dispose();ttc.dispose();skyline?.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();streaming.dispose();furniture?.dispose();
+      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
   };
