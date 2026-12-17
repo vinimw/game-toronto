@@ -22,6 +22,8 @@ import {crossingObstacles,deckCeiling,underBridge} from './landmark-crossings.js
 import {buildTrenches} from './trenches.js';
 import {buildMetroPortals,metroRegistry} from './metro.js';
 import {groundTile} from './toronto-ground.js';
+import {createWaterfront} from './toronto-waterfront.js';
+import {buildGardiner,isElevatedRoad} from './toronto-gardiner.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
 // street finish, the High Park main gate and the High Park Station exterior. The
@@ -65,7 +67,10 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const loadContext=async sector=>{
     if(!sector.context)return emptyContext;
     const {assets}=await import('./asset-fetch.js');
-    return JSON.parse(new TextDecoder().decode(await assets.load(sector.context)));
+    const data=JSON.parse(new TextDecoder().decode(await assets.load(sector.context)));
+    // Spec 0068: elevated motorway ways are the Gardiner module's, never painted on the ground.
+    if(world.city?.waterfront&&sector.bounds[0]<7300&&sector.bounds[1]>=800)for(const key of ['roads','edge'])if(data[key])data[key]=data[key].filter(road=>!isElevatedRoad(road));
+    return data;
   };
   // One step per frame (spec 0018): a sector never costs one long frame while she walks.
   // A task boundary, not requestAnimationFrame: hidden tabs pause rAF and would stall the loading screen.
@@ -161,6 +166,11 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const deckAbove=deckCeiling(world.city?.landmarks,ground?(x,z)=>ground.at(x,z):null);
   const trenches=ground?.trenches?.length?buildTrenches(ground.trenches,{groundMaterial:world.city?.groundMaterial,ceiling:deckAbove,open:underBridge(world.city?.landmarks?.landmarks,1)}):null;
   if(trenches){scene.add(trenches.root);obstacles.push(...trenches.obstacles);}
+  // Spec 0068: the lake and the waterfront, and the Gardiner lifted off the ground.
+  const waterfront=world.city?.waterfront&&ground?.water?createWaterfront(world.city.waterfront,{ground,water:ground.water,surfaces:world.city.waterSurfaces}):null;
+  const gardiner=world.city?.waterfront&&ground?buildGardiner(world.city.waterfront,{ground,roads:world.city.overview?.roads??[]}):null;
+  if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
+  if(gardiner){scene.add(gardiner.root);obstacles.push(...gardiner.obstacles);}
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
   const buildForest=()=>{
@@ -195,13 +205,14 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
     surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,furniture:furniture?.stats??null,
-    sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,landmarks:landmarks?.stats()??null,metroPortals:portals.count,streetTreesDropped:streetTrees.dropped.length});
+    sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,landmarks:landmarks?.stats()??null,metroPortals:portals.count,waterfront:waterfront?.stats()??null,streetTreesDropped:streetTrees.dropped.length});
   return {
     update(position,velocity,_view,frame){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
       if(position)aura.setTouching(insideAura(position));aura.tick(dt);portals.update(dt,position??null);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
       if(position)streaming.update(position,velocity);
+      waterfront?.update(position??null,now/1000);
       landmarks?.update(position);
       if(frame?.camera)landmarks?.skyline(frame.camera.position.toArray(),scene.fog?.color??null);
       if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);}
@@ -212,15 +223,16 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       const wanted=sectors.filter(s=>sectorDistance(spawn,s.bounds)<=260),total=wanted.length+1;
       let done=0;report?.({done,total});
       await Promise.all([ready.catch(()=>{}),...wanted.map(s=>streaming.load(s,'prime').then(()=>report?.({done:++done,total,sector:s.id})))]);
+      waterfront?.prime(spawn);
       report?.({done:total,total,sector:'toronto:station'});
     },
     async primeArrival(){await ready.catch(()=>{});return {ready:Boolean(station&&gate&&forest),...state()};},
     landmarkState:()=>null,
     // Spec 0019: where she may stand: the 0018 box, or a playable sector that is built.
-    walkable(x,z){const h=streaming.handleAt?.(x,z);return Boolean(h&&h.corridor);},
+    walkable(x,z){const h=streaming.handleAt?.(x,z);return Boolean(h&&h.corridor)&&!world.city?.waterSurfaces?.blocked(x,z);},
     sectorReady:id=>streaming.isActive?.(id)??false,
     landmarkBounds:()=>null,
-    setQuality(profile){if(profile===quality)return;quality=profile;buildStreetArt();buildForest();streaming.rebuild();},
+    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildForest();streaming.rebuild();},
     city:state,
     stats:()=>({sectors:[
       ...streaming.stats().sectors,
@@ -233,7 +245,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       disposed=true;if(activeGround()===ground)setActiveGround(null);
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();ttc.dispose();skyline?.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
+      gate?.removeFromParent();waterfront?.dispose();gardiner?.dispose();ttc.dispose();skyline?.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
       surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },

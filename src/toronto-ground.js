@@ -11,18 +11,21 @@ import * as THREE from 'three';
 import {createTerrain} from './high-park-terrain.js';
 import {buildingGrade} from './building-grounding.js';
 import {chunkRuns,cutRuns,editGround,trenchCapAt,underpassRuns} from './trenches.js';
+import {createWater} from './waterfront-geo.js';
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
 export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
-export function torontoGround(data,context,{underpasses=[],cutWalls=[]}={}){
+export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
-  if(underpasses.length||cutWalls.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
+  if(underpasses.length||cutWalls.length||water)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
   const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:800000});
   // Spec 0043 (revisão 10): retaining walls squared into vertical cuts, then the underpasses
   // carved (their walls are trenches too); the retaining walls next to an underpass are its own.
   const near=(x,z)=>underpasses.some(w=>w.points.some((q,i)=>i&&segmentDistance([x,z],w.points[i-1],q)<(w.half??4)+14));
+  const lake=water?createWater(water,data.zeroMeters??0):null;
+  if(lake)shoreGround(terrain,data,lake);
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
@@ -33,10 +36,39 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[]}={}){
   const at=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
   const surface={...terrain,at};
   return {
-    ...terrain,at,trenches,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,at,trenches,water:lake,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
     grade(points){const {high,low}=buildingGrade(surface,points);return {high,low};},
   };
+}
+
+// Spec 0068: the lake's edge. The 8 m grid averages quay and water into a slope, so the land
+// within 10 m of the shore stands at least `freeboard` over the lake and the water vertices next to
+// it take the nearest land height; the tiles are cut at the shore and a quay wall closes the step.
+// Farther out the vertices are the lake bed, never drawn.
+export const FREEBOARD=.8;
+export function shoreGround(terrain,data,water){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
+  const floor=Math.round((water.level+FREEBOARD+zero)*100),bed=Math.round((water.level-2+zero)*100);
+  const first=Math.max(0,Math.floor((water.north-20-zAt(0))/dz));
+  const wet=new Map();
+  for(let row=first;row<height;row++)for(let col=0;col<width;col++){
+    const x=xAt(col),z=zAt(row),k=row*width+col;
+    if(water.contains(x,z))wet.set(k,water.shoreDistance(x,z,40));
+    else if(water.shoreDistance(x,z,10)<10)data.heightsCm[k]=Math.max(data.heightsCm[k],floor);
+  }
+  const reach=6,values=new Map();
+  for(const [k,distance] of wet){
+    if(distance>=40){values.set(k,bed);continue;}
+    const col=k%width,row=(k-col)/width;let best=null;
+    for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i++){
+      const c=col+i,r=row+j,n=r*width+c;
+      if(c<0||r<0||c>=width||r>=height||wet.has(n))continue;
+      const d=Math.hypot(i*dx,j*dz);if(!best||d<best.d)best={d,n};
+    }
+    values.set(k,best?Math.max(data.heightsCm[best.n],floor):bed);
+  }
+  for(const [k,v] of values)data.heightsCm[k]=v;
 }
 
 // Spec 0043 (revisão 8): street underpasses. The HRDEM keeps the rail corridor's surface over an
@@ -100,13 +132,29 @@ export function groundTile(ground,[w,n,e,s]){
     positions.set([x,ground.get(c0+col,r0+row),z],k*3);uvs.set([x/6,-z/6],k*2);
   }
   const index=[];
+  const water=ground.water,extra=[];
+  const vertex=(x,z)=>{const at=positions.length/3+extra.length/3;extra.push(x,ground.at(x,z),z);return at;};
   for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){
     const a=row*cols+col,b=a+1,c=a+cols,d=c+1;
-    index.push(a,c,b,d,b,c);
+    const x0=ground.xAt(c0+col),z0=ground.zAt(r0+row);
+    // Spec 0068: cells on the shore are cut into 1 m pieces and only the land ones are drawn.
+    const near=water&&z0+dz>water.north&&water.shoreDistance(x0+dx/2,z0+dz/2,8)<8;
+    if(!near){if(!water?.contains(x0+dx/2,z0+dz/2))index.push(a,c,b,d,b,c);continue;}
+    const n=8,ids=[];
+    for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)ids.push(vertex(x0+dx*i/n,z0+dz*j/n));
+    const keep=(x,z)=>!water.contains(x,z);
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const p=j*(n+1)+i,q=p+1,r=p+n+1,t=r+1;
+      if(keep(x0+dx*(i+1/3)/n,z0+dz*(j+1/3)/n))index.push(ids[p],ids[r],ids[q]);
+      if(keep(x0+dx*(i+2/3)/n,z0+dz*(j+2/3)/n))index.push(ids[t],ids[q],ids[r]);
+    }
   }
+  const all=new Float32Array(positions.length+extra.length),uv=new Float32Array(all.length/3*2);
+  all.set(positions);all.set(extra,positions.length);uv.set(uvs);
+  for(let k=positions.length;k<all.length;k+=3){uv[k/3*2]=all[k]/6;uv[k/3*2+1]=-all[k+2]/6;}
   const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
-  geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+  geometry.setAttribute('position',new THREE.BufferAttribute(all,3));
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   geometry.setIndex(index);geometry.computeVertexNormals();
   geometry.computeBoundingBox();geometry.computeBoundingSphere();
   return geometry;
@@ -122,7 +170,13 @@ export function coarseGroundGeometry(ground,step=4){
     let low=Infinity;
     for(let i=Math.max(0,c-step);i<=Math.min(ground.width-1,c+step);i++)for(let j=Math.max(0,r-step);j<=Math.min(ground.height-1,r+step);j++)low=Math.min(low,ground.get(i,j));
     const k=row*cols+col,x=ground.xAt(c),z=ground.zAt(r);
-    positions.set([x,low-.4,z],k*3);uvs.set([x/6,-z/6],k*2);
+    // Spec 0068: the far shore stays just over the lake, the far lake bed under it.
+    let y=low-.4;const water=ground.water;
+    if(water&&z>water.north-80){
+      if(water.contains(x,z))y=water.level-1.5;
+      else if(water.shoreDistance(x,z,90)<90)y=water.level+.15;
+    }
+    positions.set([x,y,z],k*3);uvs.set([x/6,-z/6],k*2);
   }
   const index=[];
   for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){

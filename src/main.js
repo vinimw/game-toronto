@@ -391,7 +391,7 @@ function updateStationObjective(position){
   const label=$('station-label');
   if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;
     // Spec 0043: a landmark's label names its address, not a TTC line.
-    const small=label.querySelector('small');small.dataset.ttc??=small.textContent;small.textContent=nearest.landmark?nearest.address??'':small.dataset.ttc;}
+    const small=label.querySelector('small');small.dataset.ttc??=small.textContent;small.textContent=nearest.landmark||nearest.place?nearest.address??'':small.dataset.ttc;}
   const [ex,ez]=nearest?.entrance??[0,0];
   stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
   const visible=Boolean(nearest)&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;
@@ -403,7 +403,7 @@ function updateStationObjective(position){
   // Spec 0019: with the corridor the edge is wherever the walk stops at the region boundary
   // (an unbuilt or non-playable sector), not the 0018 box; south of that box is still the park.
   const edge=()=>world.city?.corridor?[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]].some(([dx,dz])=>{const px=x+dx,pz=z+dz;
-    if(pz>south&&px>w&&px<e)return false;return stats.canWalk.inspect(px,pz).reason==='region-boundary';}):x<w+1.6||x>e-1.6||z<n+1.6;
+    if(pz>south&&px>w&&px<e)return false;if(world.city.waterSurfaces?.blocked(px,pz))return false;return stats.canWalk.inspect(px,pz).reason==='region-boundary';}):x<w+1.6||x>e-1.6||z<n+1.6;
   if(performance.now()-boundaryToastAt>9000&&edge()){
     boundaryToastAt=performance.now();
     showToast('This part of Toronto is not in the game yet. The map (M) shows the available area.',4200);
@@ -815,7 +815,9 @@ if(reviewCapture)window.planBloorWalk=async(from,to)=>{
 if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity,clearance=.35}={})=>{
   const {walkGraph,clearRoute,stitchWalks}=await import('./toronto-walk-graph.js');
   const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway,layer:r.layer},points:r.points}));
-  const features=[...world.features.filter(f=>f.kind==='path'),...walks];
+  // Spec 0068: the mapped waterfront walkways and public piers' paths.
+  const shore=(world.city.waterfront?.paths??[]).filter(p=>!p.area).map(p=>({kind:'path',osmId:p.osmId??'waterfront',tags:{highway:p.highway},points:p.points}));
+  const features=[...world.features.filter(f=>f.kind==='path'),...walks,...shore];
   // A walk node inside something solid that is built now (a subway entrance node at the top of
   // its stair, under the enclosure) is left out, with its edges.
   const solid=(x,z)=>['building','railway'].includes(stats.physicalObstacles.query(x,z,0)?.obstacle.kind);

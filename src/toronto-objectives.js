@@ -23,6 +23,13 @@ export const TORONTO_ARRIVALS=[
   // 768961090), the objective after Union. Exterior only: no elevator, no observation deck.
   {id:'cn-tower',name:'CN Tower',full:'CN Tower',objective:'Get to the CN Tower',landmark:'cn-tower',address:'290 Bremner Blvd',
     reached:'You reached the CN Tower, at 290 Bremner Blvd: 553.33 m of concrete since 1976. Ripley\'s Aquarium is next door, the Rogers Centre is to the west and the Roundhouse to the south.'},
+  // Spec 0068: the waterfront's places, discoveries on the way (never an objective of their own).
+  {id:'harbourfront-centre',name:'Harbourfront Centre',full:'Harbourfront Centre',discovery:true,place:true,address:'235 Queens Quay W',
+    reached:'Harbourfront Centre discovered, at 235 Queens Quay W. The Power Plant gallery and the WaveDecks are along the water.'},
+  {id:'hto-park',name:'HTO Park',full:'HTO Park',discovery:true,place:true,address:'339 Queens Quay W',
+    reached:'HTO Park discovered: the city beach with the yellow umbrellas, at 339 Queens Quay W.'},
+  {id:'toronto-music-garden',name:'Music Garden',full:'Toronto Music Garden',discovery:true,place:true,address:'479 Queens Quay W',
+    reached:'Toronto Music Garden discovered, at 479 Queens Quay W: six gardens after the movements of Bach\'s first cello suite.'},
 ];
 
 // The arrivals with their places in this world, in order; those without a place are left out.
@@ -32,7 +39,8 @@ export function torontoArrivals(city){
     ...Object.fromEntries((city.corridorStations??[]).map(s=>[s.id,{...s,entrance:s.entrances.find(e=>e.main)?.position,arrivalRadius:4}])),
     // Spec 0043: a landmark's arrival is its mapped entrance (reached within 7 m, from outside).
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
-      return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];}))};
+      return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};
   return TORONTO_ARRIVALS.filter(a=>places[a.landmark??a.id]?.destination).map(a=>{
     const place=places[a.landmark??a.id];
     return {...a,destination:place.destination,arrivalRadius:place.arrivalRadius??4,entrance:place.entrance?.position??place.entrance};

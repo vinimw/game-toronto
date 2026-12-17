@@ -7,14 +7,16 @@ export const pondId=174225267;
 export const pondDetailId='high-park:grenadier-pond';
 export const pondBounds=[-376,752,-222,994];
 
-export function pondWater(base){
+// Spec 0068: Lake Ontario reuses it; `origin` keeps the noise precise far from the scene's origin.
+export function pondWater(base,{origin=[0,0],deep=[[.07,.21,.17],[.04,.17,.24]]}={}){
   const time={value:0},detail={value:1};
   const material=new THREE.MeshStandardMaterial({color:base.color,side:base.side,roughness:.28});
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{pondTime:time,pondDetail:detail});
-    shader.vertexShader='varying vec3 vPond;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvPond=(modelMatrix*vec4(transformed,1.)).xyz;');
-    shader.fragmentShader=`uniform float pondTime, pondDetail; varying vec3 vPond;
+    Object.assign(shader.uniforms,{pondTime:time,pondDetail:detail,pondOrigin:{value:new THREE.Vector2(...origin)},
+      pondShallow:{value:new THREE.Vector3(...deep[0])},pondDeep:{value:new THREE.Vector3(...deep[1])}});
+    shader.vertexShader='varying vec3 vPond;\nuniform vec2 pondOrigin;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvPond=(modelMatrix*vec4(transformed,1.)).xyz;\nvPond.xz-=pondOrigin;');
+    shader.fragmentShader=`uniform float pondTime, pondDetail; varying vec3 vPond; uniform vec3 pondShallow, pondDeep;
       float pondHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float pondNoise(vec2 p){
         vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -45,7 +47,7 @@ export function pondWater(base){
         vec3 sky=mix(vec3(.62,.76,.84),vec3(.28,.5,.8),pow(height,.5));
         sky=mix(sky,vec3(.9,.94,.96),smoothstep(.55,.9,cloud)*.3);
         // Body colour: murky green shallows turning to blue-green in the middle.
-        vec3 deep=mix(vec3(.07,.21,.17),vec3(.04,.17,.24),smoothstep(.25,.75,bank));
+        vec3 deep=mix(pondShallow,pondDeep,smoothstep(.25,.75,bank));
         deep*=1.+(a+b)*.6*attenuation;
         outgoingLight=mix(deep,sky,.06+.46*fresnel);
         #if NUM_DIR_LIGHTS>0
