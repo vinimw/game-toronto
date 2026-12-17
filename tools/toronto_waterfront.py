@@ -70,7 +70,7 @@ def layer(raw, project):
     if shore[0][0] > shore[-1][0]:
         shore.reverse()
     out = {'shore': shore, 'waterLevelMeters': WATER_LEVEL_M, 'water': water_polygon(shore),
-           'lawns': [], 'boards': [], 'decks': [], 'piers': [], 'parks': [], 'beaches': [], 'gardens': [], 'paths': [],
+           'tracks': [], 'lawns': [], 'boards': [], 'decks': [], 'piers': [], 'parks': [], 'beaches': [], 'gardens': [], 'paths': [],
            'cycleways': [], 'platforms': [], 'lots': [], 'buildings': [], 'chimneys': [], 'gardiner': [], 'marinas': [], 'walls': []}
     for wid, way in sorted(ways.items()):
         tags = way.get('tags', {})
@@ -104,6 +104,9 @@ def layer(raw, project):
             out['lawns'].append({**item, 'points': p})  # HTO Park's grassy knolls
         elif wid == REES_LOT:
             out['lots'].append({**item, 'points': p, 'note': 'Surface parking; future Rees Street Park, not built (checked 2026-12-17).'})
+        elif tags.get('railway') == 'tram' and tags.get('tunnel') in (None, 'no'):
+            if any(5500 <= x <= 7000 and 1350 <= z <= 1800 for x, z in p):
+                out['tracks'].append({**item, 'points': p})
         elif highway == 'cycleway' and tags.get('tunnel') in (None, 'no'):
             out['cycleways'].append({**item, 'bridge': tags.get('bridge') == 'yes', 'points': p})
         elif tags.get('public_transport') == 'platform' or tags.get('railway') == 'platform':

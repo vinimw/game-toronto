@@ -8,8 +8,8 @@ import {corridorProfiles} from './station-corridor.mjs';
 // at: where she is moved (sectors stream around her); eye/look: offsets [x, height, z] from `at`.
 export const WATERFRONT_VIEWS=[
   {name:'01-aerial-overview',at:[6350,1560],eye:[0,900,750],look:[0,0,0]},
-  {name:'02-cn-tower-to-lower-simcoe',at:[6640,1420],eye:[5,28,-90],look:[-10,6,60]},
-  {name:'03-queens-quay-tracks',at:[6420,1478],eye:[60,8,4],look:[-30,1,-2]},
+  {name:'02-cn-tower-to-lower-simcoe',at:[6640,1420],eye:[25,150,-190],look:[-20,0,60]},
+  {name:'03-queens-quay-tracks',at:[6420,1478],eye:[55,14,-20],look:[-30,0,-2]},
   {name:'04-harbourfront-centre',at:[6600,1560],eye:[10,26,110],look:[10,5,-40]},
   {name:'05-simcoe-wavedeck',at:[6475,1490],eye:[-48,9,26],look:[0,0,0]},
   {name:'06-rees-wavedeck',at:[6258,1545],eye:[-32,8,22],look:[0,0,0]},
@@ -20,7 +20,7 @@ export const WATERFRONT_VIEWS=[
   {name:'11-back-to-cn-tower',at:[6200,1660],eye:[-60,12,45],look:[550,150,-330]},
   {name:'12-lake-from-south',at:[6450,1500],eye:[0,35,420],look:[0,20,-200]},
   {name:'13-spadina-wavedeck',at:[5910,1650],eye:[-42,10,22],look:[0,0,0]},
-  {name:'14-shore-edge',at:[6370,1545],eye:[-25,5,18],look:[10,0,-4]},
+  {name:'14-shore-edge',at:[6370,1545],eye:[-20,30,80],look:[10,0,-20]},
 ];
 
 export async function openWaterfront(browser,base,profile,at){

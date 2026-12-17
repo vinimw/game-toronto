@@ -378,6 +378,13 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       }
     }
   }
+  // The streetcar's right of way on Queens Quay, redrawn over the promenade paving.
+  function tracks(zone,b){
+    for(const way of (data.tracks??[]).filter(t=>zoneOf(t.points[0][0]).id===zone.id)){
+      ribbon(b.ground,way.points,2.4,flat(.05),C.stone);
+      for(const offset of [-.72,.72])ribbon(b.ground,way.points,.09,flat(.068),C.dark,{offset});
+    }
+  }
   function parkingLot(zone,b){
     for(const lot of data.lots.filter(l=>zoneOf(l.points[0][0]).id===zone.id))fill(b.ground,lot.points,flat(.043),C.asphalt,5);
   }
@@ -437,7 +444,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   function buildZone(zone){
     const group=new THREE.Group();group.name='toronto:waterfront:'+zone.id;
     const own=[],b=batches();
-    promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);bridges(zone,b);parkingLot(zone,b);
+    promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);
     if(zone.id==='garden')musicGarden(b);
     if(zone.id==='hto')hto(b);
     if(zone.id==='harbourfront')harbourfront(b,group,own);
