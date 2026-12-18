@@ -11,18 +11,24 @@ import * as THREE from 'three';
 import {createTerrain} from './high-park-terrain.js';
 import {buildingGrade} from './building-grounding.js';
 import {chunkRuns,cutRuns,editGround,trenchCapAt,underpassRuns} from './trenches.js';
+import {createWater} from './waterfront-geo.js';
+import {spanDecks} from './toronto-spans.js';
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
 export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
-export function torontoGround(data,context,{underpasses=[],cutWalls=[]}={}){
+export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null,roads=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
-  if(underpasses.length||cutWalls.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
+  if(underpasses.length||cutWalls.length||water||roads.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
   const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:800000});
   // Spec 0043 (revisão 10): retaining walls squared into vertical cuts, then the underpasses
   // carved (their walls are trenches too); the retaining walls next to an underpass are its own.
   const near=(x,z)=>underpasses.some(w=>w.points.some((q,i)=>i&&segmentDistance([x,z],w.points[i-1],q)<(w.half??4)+14));
+  const lake=water?createWater(water,data.zeroMeters??0):null;
+  if(lake)shoreGround(terrain,data,lake);
+  // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
+  if(roads.length)regradeStreets(terrain,data,roads,lake);
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
@@ -30,13 +36,94 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[]}={}){
   const trenches=chunkRuns([...cuts,...under.finish(terrain.at)]);
   // Revisão 11: the caps behind the trench walls are ground. at() includes them, so walks,
   // furniture, buildings and she follow them (the tiles keep the 8 m grid, under the caps).
-  const at=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
+  const land=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
+  // Spec 0072: bridge decks are ground too; `land` is what lies under them.
+  const spans=spanDecks(water?.spans,land);
+  const at=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
   const surface={...terrain,at};
   return {
-    ...terrain,at,trenches,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,at,land,spans,trenches,water:lake,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
     grade(points){const {high,low}=buildingGrade(surface,points);return {high,low};},
   };
+}
+
+// Spec 0072: the lake's edge. The 8 m grid averages quay and water into a slope, so the land
+// within 10 m of the shore stands at least `freeboard` over the lake and the water vertices next to
+// it take the nearest land height; the tiles are cut at the shore and a quay wall closes the step.
+// Farther out the vertices are the lake bed, never drawn.
+export const FREEBOARD=.8;
+export function shoreGround(terrain,data,water){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
+  const floor=Math.round((water.level+FREEBOARD+zero)*100),bed=Math.round((water.level-2+zero)*100);
+  const first=Math.max(0,Math.floor((water.north-20-zAt(0))/dz));
+  const wet=new Map();
+  for(let row=first;row<height;row++)for(let col=0;col<width;col++){
+    const x=xAt(col),z=zAt(row),k=row*width+col;
+    if(water.contains(x,z))wet.set(k,water.shoreDistance(x,z,40));
+    else if(water.shoreDistance(x,z,10)<10)data.heightsCm[k]=Math.max(data.heightsCm[k],floor);
+  }
+  const reach=6,values=new Map();
+  for(const [k,distance] of wet){
+    if(distance>=40){values.set(k,bed);continue;}
+    const col=k%width,row=(k-col)/width;let best=null;
+    for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i++){
+      const c=col+i,r=row+j,n=r*width+c;
+      if(c<0||r<0||c>=width||r>=height||wet.has(n))continue;
+      const d=Math.hypot(i*dx,j*dz);if(!best||d<best.d)best={d,n};
+    }
+    values.set(k,best?Math.max(data.heightsCm[best.n],floor):bed);
+  }
+  for(const [k,v] of values)data.heightsCm[k]=v;
+}
+
+// Spec 0072: street regrade. The 8 m grid cannot hold a street's profile: its vertices sit on
+// the carriageway, the median and the verge at once, and the HRDEM's small cross relief (1 to
+// 2 m, trees' and walls' leftovers included) turned medians into mounds and lanes into
+// trenches. Along each vehicular street the ground within the road, its walks and a short
+// verge takes the street's own profile, the terrain under the centreline smoothed over
+// `window` metres, so a street has no cross slope and no bump; the verge fades back into the
+// terrain. Two streets side by side (a median) each level their own half. The lake's edge
+// (shore walls) and everything under 12 m from it is left to `shoreGround`.
+export const STREET_CLASSES={primary:9,trunk:9,secondary:8,tertiary:7,residential:5.5,unclassified:5.5,living_street:5};
+export function regradeStreets(terrain,data,roads,water=null,{step=4,window=28,verge=7,walks=4}={}){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
+  const best=new Float32Array(width*height).fill(Infinity),target=new Float32Array(width*height),reach=new Float32Array(width*height);
+  const x0=xAt(0),z0=zAt(0);
+  for(const road of roads){
+    const half=STREET_CLASSES[road.highway];if(!half||road.tunnel||road.bridge||road.points?.length<2)continue;
+    const flat=half+walks,outer=flat+verge;
+    // Resample every `step` metres and read the terrain under the centreline.
+    const pts=[];let carried=0;
+    for(let i=1;i<road.points.length;i++){
+      const [ax,az]=road.points[i-1],[bx,bz]=road.points[i],len=Math.hypot(bx-ax,bz-az);
+      for(let d=carried;d<len;d+=step)pts.push([ax+(bx-ax)*d/len,az+(bz-az)*d/len]);
+      carried=((carried-len)%step+step)%step;
+    }
+    pts.push(road.points.at(-1));
+    if(pts.length<2)continue;
+    const raw=pts.map(([x,z])=>terrain.at(x,z)),span=Math.max(1,Math.round(window/step));
+    const smooth=raw.map((_,i)=>{let sum=0,n=0;for(let j=Math.max(0,i-span);j<=Math.min(raw.length-1,i+span);j++){sum+=raw[j];n++;}return sum/n;});
+    for(let i=0;i<pts.length;i++){
+      const [x,z]=pts[i],c0=Math.max(0,Math.ceil((x-outer-x0)/dx)),c1=Math.min(width-1,Math.floor((x+outer-x0)/dx));
+      const r0=Math.max(0,Math.ceil((z-outer-z0)/dz)),r1=Math.min(height-1,Math.floor((z+outer-z0)/dz));
+      for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
+        const d=Math.hypot(xAt(c)-x,zAt(r)-z);if(d>outer)continue;
+        const k=r*width+c;if(d>=best[k])continue;
+        best[k]=d;target[k]=smooth[i];reach[k]=flat;
+      }
+    }
+  }
+  const changed=[];
+  for(let k=0;k<best.length;k++){
+    if(best[k]===Infinity)continue;
+    const c=k%width,r=(k-c)/width,x=xAt(c),z=zAt(r);
+    if(water&&(water.contains(x,z)||water.shoreDistance(x,z,12)<12))continue;
+    const fade=best[k]<=reach[k]?1:Math.max(0,1-(best[k]-reach[k])/verge);
+    const now=data.heightsCm[k]/100-zero;
+    changed.push([k,Math.round((now+(target[k]-now)*fade+zero)*100)]);
+  }
+  for(const [k,v] of changed)data.heightsCm[k]=Math.max(0,Math.min(40000,v));
 }
 
 // Spec 0043 (revisão 8): street underpasses. The HRDEM keeps the rail corridor's surface over an
@@ -100,13 +187,29 @@ export function groundTile(ground,[w,n,e,s]){
     positions.set([x,ground.get(c0+col,r0+row),z],k*3);uvs.set([x/6,-z/6],k*2);
   }
   const index=[];
+  const water=ground.water,extra=[];
+  const vertex=(x,z)=>{const at=positions.length/3+extra.length/3;extra.push(x,ground.at(x,z),z);return at;};
   for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){
     const a=row*cols+col,b=a+1,c=a+cols,d=c+1;
-    index.push(a,c,b,d,b,c);
+    const x0=ground.xAt(c0+col),z0=ground.zAt(r0+row);
+    // Spec 0072: cells on the shore are cut into 1 m pieces and only the land ones are drawn.
+    const near=water&&z0+dz>water.north&&water.shoreDistance(x0+dx/2,z0+dz/2,8)<8;
+    if(!near){if(!water?.contains(x0+dx/2,z0+dz/2))index.push(a,c,b,d,b,c);continue;}
+    const n=8,ids=[];
+    for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)ids.push(vertex(x0+dx*i/n,z0+dz*j/n));
+    const keep=(x,z)=>!water.contains(x,z);
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const p=j*(n+1)+i,q=p+1,r=p+n+1,t=r+1;
+      if(keep(x0+dx*(i+1/3)/n,z0+dz*(j+1/3)/n))index.push(ids[p],ids[r],ids[q]);
+      if(keep(x0+dx*(i+2/3)/n,z0+dz*(j+2/3)/n))index.push(ids[t],ids[q],ids[r]);
+    }
   }
+  const all=new Float32Array(positions.length+extra.length),uv=new Float32Array(all.length/3*2);
+  all.set(positions);all.set(extra,positions.length);uv.set(uvs);
+  for(let k=positions.length;k<all.length;k+=3){uv[k/3*2]=all[k]/6;uv[k/3*2+1]=-all[k+2]/6;}
   const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
-  geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+  geometry.setAttribute('position',new THREE.BufferAttribute(all,3));
+  geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   geometry.setIndex(index);geometry.computeVertexNormals();
   geometry.computeBoundingBox();geometry.computeBoundingSphere();
   return geometry;
@@ -122,7 +225,13 @@ export function coarseGroundGeometry(ground,step=4){
     let low=Infinity;
     for(let i=Math.max(0,c-step);i<=Math.min(ground.width-1,c+step);i++)for(let j=Math.max(0,r-step);j<=Math.min(ground.height-1,r+step);j++)low=Math.min(low,ground.get(i,j));
     const k=row*cols+col,x=ground.xAt(c),z=ground.zAt(r);
-    positions.set([x,low-.4,z],k*3);uvs.set([x/6,-z/6],k*2);
+    // Spec 0072: the far shore stays just over the lake, the far lake bed under it.
+    let y=low-.4;const water=ground.water;
+    if(water&&z>water.north-80){
+      if(water.contains(x,z))y=water.level-1.5;
+      else if(water.shoreDistance(x,z,90)<90)y=water.level+.15;
+    }
+    positions.set([x,y,z],k*3);uvs.set([x/6,-z/6],k*2);
   }
   const index=[];
   for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){

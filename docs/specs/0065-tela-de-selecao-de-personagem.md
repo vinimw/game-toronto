@@ -97,3 +97,4 @@ Pedido do usuário: ao ser selecionado, o homem cruza os braços e a mulher dá 
 
 - 2026-12-12, [0066](0066-proporcao-e-profundidade-na-selecao.md): cabeças redimensionadas e alturas 1,91/2,00; o escolhido vem para a frente e o outro recua.
 - 0067: o jogo inteiro passou para inglês, não só a tela de seleção.
+- 2026-12-17, [0072](0072-toronto-waterfront-v6.md): com escolha salva a tela não aparece mais; `?select=1` a mostra de novo (substitui parte da Decisão 5).

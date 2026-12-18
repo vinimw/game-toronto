@@ -31,7 +31,8 @@ import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-pr
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {regionAssets,shouldPrefetch} from './preload-plan.js';
-import {getCharacter} from './characters/registry.js';
+import {getCharacter,isCharacterId} from './characters/registry.js';
+import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
 import {takeHandoff} from './characters/handoff.js';
 import {createRenderer} from './renderer.js';
@@ -78,7 +79,10 @@ $('game').appendChild(renderer.domElement);
 // counted here and awaited before the first scene so it never swaps in later.
 const progress=new LoadingProgress();
 // Spec 0065: the character chosen on the selection screen, or ?character=<id> on a direct entry.
-const character=getCharacter(handoff?.id??flags.get('character'));
+// Spec 0072: otherwise the saved choice.
+const requested=handoff?.id??flags.get('character');
+let chosen=null;try{chosen=savedCharacterChoice(localStorage);}catch{/* storage blocked */}
+const character=getCharacter(isCharacterId(requested)?requested:chosen);
 const characterFiles=characterLoader(character.id);
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
 if(!handoff)progress.addTotal('download',assets.expectedBytes(character.asset));
@@ -184,6 +188,8 @@ async function startGame(){
         avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
         avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
         Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+        // Her sectors are still being built: without this the edge notice shows on arrival.
+        stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
       }
     }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
@@ -392,7 +398,7 @@ function updateStationObjective(position){
   const label=$('station-label');
   if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;
     // Spec 0043: a landmark's label names its address, not a TTC line.
-    const small=label.querySelector('small');small.dataset.ttc??=small.textContent;small.textContent=nearest.landmark?nearest.address??'':small.dataset.ttc;}
+    const small=label.querySelector('small');small.dataset.ttc??=small.textContent;small.textContent=nearest.landmark||nearest.place?nearest.address??'':small.dataset.ttc;}
   const [ex,ez]=nearest?.entrance??[0,0];
   stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
   const visible=Boolean(nearest)&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;
@@ -404,7 +410,7 @@ function updateStationObjective(position){
   // Spec 0019: with the corridor the edge is wherever the walk stops at the region boundary
   // (an unbuilt or non-playable sector), not the 0018 box; south of that box is still the park.
   const edge=()=>world.city?.corridor?[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]].some(([dx,dz])=>{const px=x+dx,pz=z+dz;
-    if(pz>south&&px>w&&px<e)return false;return stats.canWalk.inspect(px,pz).reason==='region-boundary';}):x<w+1.6||x>e-1.6||z<n+1.6;
+    if(pz>south&&px>w&&px<e)return false;if(world.city.waterSurfaces?.blocked(px,pz))return false;return stats.canWalk.inspect(px,pz).reason==='region-boundary';}):x<w+1.6||x>e-1.6||z<n+1.6;
   if(performance.now()-boundaryToastAt>9000&&edge()){
     boundaryToastAt=performance.now();
     showToast('This part of Toronto is not in the game yet. The map (M) shows the available area.',4200);
@@ -779,6 +785,7 @@ if(reviewCapture){
     return {waterId:174225267};
   };
   window.groundingReviewHeight=(x,z)=>stats.terrain?.at(x,z)??0;
+  window.inspectAvatarPosition=()=>avatar.root.position.toArray(); // spec 0072: where she stands, height included
   window.planExplorationReview=id=>{
     const connection=explorationConnections.find(route=>route.id===id);
     if(!connection||world?.dataset!=='high-park-expanded')throw new Error('Invalid review route.');
@@ -829,7 +836,9 @@ if(reviewCapture)window.planBloorWalk=async(from,to)=>{
 if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity,clearance=.35}={})=>{
   const {walkGraph,clearRoute,stitchWalks}=await import('./toronto-walk-graph.js');
   const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway,layer:r.layer},points:r.points}));
-  const features=[...world.features.filter(f=>f.kind==='path'),...walks];
+  // Spec 0072: the mapped waterfront walkways and public piers' paths.
+  const shore=(world.city.waterfront?.paths??[]).filter(p=>!p.area).map(p=>({kind:'path',osmId:p.osmId??'waterfront',tags:{highway:p.highway},points:p.points}));
+  const features=[...world.features.filter(f=>f.kind==='path'),...walks,...shore];
   // A walk node inside something solid that is built now (a subway entrance node at the top of
   // its stair, under the enclosure) is left out, with its edges.
   const solid=(x,z)=>['building','railway'].includes(stats.physicalObstacles.query(x,z,0)?.obstacle.kind);

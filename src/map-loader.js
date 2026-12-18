@@ -46,8 +46,8 @@ async function readGeography(path,report){
 
 // Real Toronto scene: Bloor St W, High Park Ave and the station (docs/specs/0015).
 export async function loadTorontoCity(onProgress=()=>{}){
-  const [{prepareTorontoCity,TORONTO_CITY_DATA},{TORONTO_PARK_EDGE_DATA,validParkEdge},{torontoGround,TORONTO_TERRAIN_DATA}]=
-    await Promise.all([import('./toronto-city.js'),import('./toronto-park-edge.js'),import('./toronto-ground.js')]);
+  const [{prepareTorontoCity,TORONTO_CITY_DATA},{TORONTO_PARK_EDGE_DATA,validParkEdge},{torontoGround,TORONTO_TERRAIN_DATA},{createSurfaces}]=
+    await Promise.all([import('./toronto-city.js'),import('./toronto-park-edge.js'),import('./toronto-ground.js'),import('./waterfront-geo.js')]);
   const report=bytes=>onProgress('Geographic data',bytes);
   const [data,edge,terrain]=await Promise.all([readGeography(TORONTO_CITY_DATA,report),
     // The park edge is scenery (spec 0016): without it the scene still works, just without the park's trees.
@@ -66,8 +66,15 @@ export async function loadTorontoCity(onProgress=()=>{}){
   if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads}:{roads:[]};
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
   // Spec 0019: the crop covers the whole V4 corridor (`terrainBox`), not only the 0018 context.
-  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[]});}
+  // Spec 0072: the waterfront (shore, decks, parks). Without it the scene has no lake.
+  const waterfront=data.waterfront?.file?await readGeography(data.waterfront.file,report).catch(error=>{console.warn('Toronto: waterfront unavailable.',error);return null;}):null;
+  const valid=waterfront?.origin?.lat===world.origin.lat&&waterfront.origin.lon===world.origin.lon&&waterfront.water?.length>3;
+  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[],water:valid?waterfront:null,roads:data.overview?.file?(overview?.roads??[]).filter(r=>!r.walk):[]});}
   catch(error){console.warn('Toronto: invalid terrain, flat ground.',error);world.city.ground=null;}
+  if(valid&&world.city.ground){
+    world.city.waterfront=waterfront;
+    world.city.waterSurfaces=createSurfaces(waterfront,world.city.ground.at,world.city.ground.water);
+  }
   if(validParkEdge(edge)&&edge.origin.lat===world.origin.lat&&edge.origin.lon===world.origin.lon)world.city.parkEdge=edge;
   return world;
 }

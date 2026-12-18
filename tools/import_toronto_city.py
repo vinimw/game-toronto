@@ -54,6 +54,12 @@ HOUSES = {'house', 'detached', 'semidetached_house', 'terrace', 'bungalow'}
 CONTEXT_ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street'}
 CONTEXT_WALKS = {'footway', 'path', 'pedestrian', 'cycleway', 'steps'}
 OUTPUT = ROOT / 'public' / 'data' / 'toronto-city.osm.json'
+# Spec 0072 (V6): the waterfront's own archives, read only for its sectors and its data file.
+WATERFRONT = {key: ROOT / 'tools' / 'data' / f'toronto-waterfront{suffix}.json.gz' for key, suffix in
+              (('osm', '.osm-source'), ('trees', '-trees'), ('sidewalks', '-sidewalks'), ('massing', '-massing'))}
+WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
+# The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
+TERRAIN_SOUTH_V6 = 43.633761992619924
 # Same origin as the High Park snapshots: one coordinate system for both scenes.
 ORIGIN = {'lat': 43.65235, 'lon': -79.465}
 # South: the gate's pedestrian opening, just inside the park (unchanged since 0015). West: Quebec Ave.
@@ -501,9 +507,9 @@ def inventory_sidewalk(points, index):
     return side, geo_id
 
 
-def apply_corridor_inventory(layer):
+def apply_corridor_inventory(layer, body=None):
     """Spec 0019: the inventory side on the corridor's roads (`inventorySidewalk`), as in the context."""
-    index = sidewalk_index(json.loads(gzip.decompress(SIDEWALK_SOURCE.read_bytes())))
+    index = sidewalk_index(body or json.loads(gzip.decompress(SIDEWALK_SOURCE.read_bytes())))
     for body in layer.values():
         for road in body['roads'] + body['edge']:
             if road['highway'] in INVENTORY_ROADS:
@@ -532,7 +538,7 @@ def apply_sidewalk_inventory(output, context):
     return {**inventory['source'], 'segments': len(inventory['segments']), 'matchedRoads': matched}
 
 
-def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_ids):
+def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_ids, paving=None):
     """Spec 0019: the V4 playable sectors, one rich file each. Buildings (whole outline, by
     centroid) with their parts and Massing height; streets and walks clipped to the sector, plus
     the 30 m around it (`edge`) so corners and kerbs at the border see their neighbours; mapped
@@ -544,6 +550,8 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
     sw, sn, se, ss = scene_bounds
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
+    boxes = (V5_PAVING_BOX,) + ((paving,) if paving else ())
+    paved_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in boxes)
     out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
                  'plazas': [], 'barriers': [], 'points': [], 'trees': []} for sid in sorted(playable)}
     centre = lambda pts: (sum(p[0] for p in pts[:-1]) / (len(pts) - 1), sum(p[1] for p in pts[:-1]) / (len(pts) - 1))
@@ -598,8 +606,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         if closed and paved_area(tags) and tags.get('layer', '0') == '0':
             xs, zs = [p[0] for p in points], [p[1] for p in points]
-            pw, pn, pe, ps = V5_PAVING_BOX
-            if pw <= sum(xs) / len(xs) <= pe and pn <= sum(zs) / len(zs) <= ps:
+            if paved_at(sum(xs) / len(xs), sum(zs) / len(zs)):
                 surface = 'asphalt' if tags.get('amenity') == 'parking' and 'surface' not in tags else PAVED_SURFACES.get(tags.get('surface'), 'stone')
                 for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
                     if sid in out:
@@ -770,6 +777,48 @@ def skyline_layer(raw, extent_sectors, scene_bounds, heights, landmark_ids):
     return out
 
 
+def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark_ids, local):
+    """Spec 0072: rebuild the waterfront sectors from the V4 sources plus the waterfront archives
+    (which win), and write data/toronto-waterfront.json. Returns the sector ids."""
+    import toronto_corridor as tc
+    import toronto_waterfront as tw
+    load = lambda path: json.loads(gzip.decompress(path.read_bytes()))
+    paths = [SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE, WATERFRONT['osm']]
+    raw, _, sources = merge_sources(paths)
+    data = tw.layer(raw, local)
+    sectors = tw.land_sectors(data['water'])
+    trees = dict(trees_body)
+    seen = {t['id'] for t in trees_body['trees']}
+    trees['trees'] = trees_body['trees'] + [t for t in load(WATERFRONT['trees'])['trees'] if t['id'] not in seen]
+    south = TERRAIN_BBOX[0]
+    extra = [s for s in load(WATERFRONT['massing'])['shapes'] if all(lat < south for part in s['parts'] for _, lat in part)]
+    grid = tc.massing_index({'shapes': massing['shapes'] + extra}, local)
+    heights = lambda ring: tc.massing_height(ring, grid)
+    heights.grid = grid
+    fresh, stats = corridor_layer(raw, sectors, output['bbox'], trees, heights, landmark_ids | set(tw.LANDMARK_BUILDINGS), paving=tw.BOX)
+    inventory = load(SIDEWALK_SOURCE)
+    known = {s['geoId'] for s in inventory['segments']}
+    inventory['segments'] += [s for s in load(WATERFRONT['sidewalks'])['segments'] if s['geoId'] not in known]
+    apply_corridor_inventory(fresh, inventory)
+    for building in data['buildings']:
+        massed = heights(building['points'][:-1])
+        if massed:
+            building['height'] = massed['height']
+    water = data['water']
+    for body in fresh.values():
+        body['greens'] = [g for g in body['greens'] if g['tags'].get('natural') != 'water' and not g['tags'].get('water')]
+        body['walks'] = [w for w in body['walks'] if w['osmId'] not in tw.DECK_WAYS]
+        body['edge'] = [w for w in body['edge'] if w['osmId'] not in tw.DECK_WAYS]
+        body['points'] = [p for p in body['points'] if not tc.point_in((p['x'], p['z']), water)]
+        body['trees'] = [t for t in body['trees'] if not tc.point_in((t['x'], t['z']), water)]
+    layer.update(fresh)
+    data.update(version=1, dataset='toronto-waterfront', origin=ORIGIN, spec='0068', sources=sources,
+                source='© OpenStreetMap contributors (ODbL)')
+    WATERFRONT_OUTPUT.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    print('Waterfront:', len(sectors), 'sectors', stats, {k: len(v) for k, v in data.items() if isinstance(v, list)}, data['places'])
+    return sectors
+
+
 def paved_area(tags):
     """Spec 0043: OSM areas whose ground is paved: pedestrian areas, `area:highway` footways and
     squares, and surface parking."""
@@ -870,12 +919,19 @@ def main(argv=None):
     if v4:
         layer, stats = corridor_layer(wide, playable, output['bbox'], trees_body, heights, landmark_ids)
         apply_corridor_inventory(layer)
+        waterfront_sectors = waterfront_stage(layer, output, wide_digest, trees_body, massing, nodes, landmark_ids, local) if WATERFRONT['osm'].exists() else set()
+        playable |= waterfront_sectors
         for sid, body in sorted(layer.items()):
             b, (pw, pn, pe, ps) = sector_bounds(sid), V5_PAVING_BOX
             district = b[0] < pe and b[2] > pw and b[1] < ps and b[3] > pn
             for key in ('plazas', 'barriers'):
-                if not body.get(key) or not district:
+                if not body.get(key) or not district and not (key == 'plazas' and sid in waterfront_sectors):
                     body.pop(key, None)  # only the CN Tower district has paved areas and walls (spec 0043)
+            if sid in waterfront_sectors:
+                body['waterfront'] = True  # spec 0072: its paving stays even outside the district box
+                for key in ('plazas',):
+                    if not body.get(key):
+                        body.pop(key, None)
             if district:
                 body['district'] = 'cn-tower'  # spec 0043: steps, planters and food stands drawn here
             path = args.context_dir / (sid.replace(':', '_') + '.json')
@@ -894,6 +950,8 @@ def main(argv=None):
             corridor_report['centrelineSource'] = centreline['source']
         print('Corridor:', len(layer), 'playable sectors', stats)
         print('Centreline:', {k: v for k, v in (corridor_report['centreline'] or {}).items() if k != 'nameDifferences'})
+        region -= waterfront_sectors
+        split = {sid: body for sid, body in split.items() if sid not in waterfront_sectors}
         extent = playable | region
         skyline = skyline_layer(wide, extent, output['bbox'], heights, landmark_ids_all)
         # Spec 0043: the CN Tower placeholder is gone; the landmarks have their own file and models.
@@ -913,7 +971,10 @@ def main(argv=None):
         (args.output.parent / OVERVIEW_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-overview', **overview(context, corridor=layer)},
                                               ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         output['overview'] = {'file': 'data/toronto-overview.json'}
-        output['terrainBox'] = {'bbox': [round(v, 2) for v in project_bbox(TERRAIN_BBOX)], 'bboxWgs84': list(TERRAIN_BBOX)}
+        terrain_box = (TERRAIN_SOUTH_V6,) + TERRAIN_BBOX[1:]
+        output['terrainBox'] = {'bbox': [round(v, 2) for v in project_bbox(terrain_box)], 'bboxWgs84': list(terrain_box)}
+        if waterfront_sectors:
+            output['waterfront'] = {'file': 'data/toronto-waterfront.json'}
         output['corridor'] = {**corridor_report, 'sources': wide_sources}
         car_roads = [[project(nodes[n]['lat'], nodes[n]['lon'], ORIGIN, rounded=False) for n in e['nodes'] if n in nodes]
                      for e in wide['elements'] if e['type'] == 'way' and e.get('tags', {}).get('highway') in tc.CAR - {'service'}

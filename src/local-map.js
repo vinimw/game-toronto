@@ -1,3 +1,4 @@
+import {deckRing} from './waterfront-geo.js';
 import {corridorPolyline} from './toronto-city.js';
 
 // Spec 0018: in Toronto the map frames the whole extract. Three states: the playable box (drawn in
@@ -12,6 +13,7 @@ const DISTRICTS=[
   {name:'Annex · Bathurst–St George',stations:['bathurst-station','spadina-station','st-george-station']},
   {name:"Queen's Park · University Ave · Union",stations:['museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
   {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
+  {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden']}, // spec 0072
 ];
 export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local'}={}){
   const {width,height}=canvas.getBoundingClientRect();
@@ -55,6 +57,17 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       }
     }
     const roadScale=corridor&&zoom==='corridor'?.6:1;
+    // Spec 0072: Lake Ontario, the parks and the waterside decks, under the streets.
+    const waterfront=world.city.waterfront;
+    const shape=(points,fill)=>{ctx.beginPath();points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));ctx.closePath();ctx.fillStyle=fill;ctx.fill();};
+    if(waterfront){
+      shape(waterfront.water,'#8fc3d6');
+      for(const park of waterfront.parks)shape(park.points,'#b7cb9b');
+      for(const beach of waterfront.beaches)shape(beach.points,'#e6d39c');
+      for(const building of waterfront.buildings)shape(building.points,'#baaa97');
+      for(const deck of waterfront.decks)shape(deckRing(deck),'#b98c5e');
+      for(const pier of waterfront.piers)if(pier.walkable)shape(pier.points,'#b98c5e');
+    }
     for(const road of city.overview.roads){
       ctx.beginPath();road.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
       ctx.strokeStyle=road.walk?'#e3e1d3':'#cfd1c2';ctx.lineWidth=(road.walk?.7:['primary','secondary'].includes(road.highway)?2.6:1.1)*roadScale;ctx.stroke();
@@ -142,8 +155,18 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       const c=l.points.slice(0,-1).reduce((m,p,_,r)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]);
       label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:'#6d6658',size:9,anywhere:corridor});
     }
+    if(world.city.waterfront){
+      label('Lake Ontario',[position[0],2050],{color:'#2d6076',size:11,anywhere:true});
+      label('Queens Quay W',[6330,1505],{angle:-.25,size:9,anywhere:true});
+    }
     for(const arrival of arrivals){
       const [sx,sy]=xy(arrival.entrance);
+      if(arrival.place){
+        // Spec 0072: a place of the waterfront, a teal dot.
+        ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fillStyle=arrival.reached?'#7a8f7e':'#2f7d86';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
+        if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true});
+        continue;
+      }
       if(arrival.landmark){
         // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
         ctx.beginPath();ctx.moveTo(sx,sy-11);ctx.lineTo(sx+6,sy+5);ctx.lineTo(sx-6,sy+5);ctx.closePath();

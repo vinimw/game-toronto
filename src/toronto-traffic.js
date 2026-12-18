@@ -81,6 +81,50 @@ export function trafficPlan(world){
   return {routes,sources,parked:parkedCars(world,chains)};
 }
 
+// Spec 0072: cars on Queens Quay West. `drives` are its OSM ways: one-way carriageways keep their
+// direction, two-way ways are driven both ways, on the right. One route per direction, the
+// shortest way along them from one end of the street to the other.
+export function quayTrafficPlan(drives,{lane=1.7}={}){
+  const key=p=>Math.round(p[0])+','+Math.round(p[1]),edges=new Map(),nodes=new Map();
+  const add=(points,offset)=>{
+    const length=measure(points).at(-1),from=key(points[0]),to=key(points.at(-1));
+    nodes.set(from,points[0]);nodes.set(to,points.at(-1));
+    if(!edges.has(from))edges.set(from,[]);
+    edges.get(from).push({to,length,offset,points});
+  };
+  for(const way of drives){
+    add(way.points,way.oneway?0:lane);
+    if(!way.oneway)add([...way.points].reverse(),lane);
+  }
+  const path=(from,to)=>{
+    const best=new Map([[from,{length:0}]]),open=new Set([from]);
+    while(open.size){
+      const node=[...open].reduce((a,b)=>best.get(b).length<best.get(a).length?b:a);open.delete(node);
+      for(const edge of edges.get(node)??[]){
+        const length=best.get(node).length+edge.length;
+        if(length<(best.get(edge.to)?.length??Infinity)){best.set(edge.to,{length,back:node,edge});open.add(edge.to);}
+      }
+    }
+    const chain=[];for(let node=to;best.get(node)?.edge;node=best.get(node).back)chain.unshift(best.get(node).edge);
+    return best.has(to)?chain:[];
+  };
+  // Offset to the right of travel (x east, z south: right of heading (dx, dz) is (-dz, dx)).
+  const shifted=({points,offset})=>points.map((p,i)=>{
+    const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+    return [p[0]-(b[1]-a[1])/l*offset,p[1]+(b[0]-a[0])/l*offset];
+  });
+  const byX=[...nodes.keys()].sort((a,b)=>nodes.get(a)[0]-nodes.get(b)[0]);
+  const west=byX.filter(k=>nodes.get(k)[0]<nodes.get(byX[0])[0]+60),east=byX.at(-1);
+  const routes=[];
+  for(const [id,ends] of [['quay-east',west.map(k=>[k,east])],['quay-west',west.map(k=>[east,k])]]){
+    const chain=ends.map(([a,b])=>path(a,b)).find(c=>c.length);
+    if(!chain)continue;
+    const points=chain.flatMap((edge,i)=>shifted(edge).slice(i?1:0));
+    routes.push(route(id,points,{speed:9.5}));
+  }
+  return {routes,sources:routes.map(r=>({routes:[r.id],weights:[1]})),parked:[]};
+}
+
 // Parallel parking only along ways tagged parking:lane=parallel, clear of junctions,
 // crosswalks, driveways and the scene edge.
 export function parkedCars(world,chains=roadChains(world)){
@@ -285,9 +329,8 @@ function carGeometry(c){
   return g;
 }
 
-export function buildTraffic(world,quality='high'){
-  const plan=trafficPlan(world);
-  const maxCars=quality==='low'?7:14;
+export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:most=14,warm=30,prefix='toronto-car:',name='toronto:traffic'}={}){
+  const maxCars=quality==='low'?Math.ceil(most/2):most;
   const traffic=createTraffic(plan,{maxCars});
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.15});
   material.onBeforeCompile=shader=>{
@@ -295,7 +338,7 @@ export function buildTraffic(world,quality='high'){
       .replace('#include <color_vertex>','vColor=vec4(1.0);\n#ifdef USE_COLOR\nvColor.rgb*=color;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb*=mix(vec3(1.0),instanceColor.rgb,paint);\n#endif');
   };
   material.customProgramCacheKey=()=>'toronto-car';
-  const root=new THREE.Group();root.name='toronto:traffic';
+  const root=new THREE.Group();root.name=name;
   const capacity=maxCars+plan.parked.length;
   const meshes=SHAPES.map(shape=>{
     const mesh=new THREE.InstancedMesh(carGeometry(shape),material,capacity);mesh.receiveShadow=true;
@@ -320,7 +363,7 @@ export function buildTraffic(world,quality='high'){
   };
   let solid=new Set();
   // A short warm-up so the street is already busy on arrival.
-  for(let i=0;i<300;i++)traffic.step(.1);
+  for(let i=0;i<warm*10;i++)traffic.step(.1);
   draw();
   return {
     root,plan,traffic,
@@ -332,7 +375,7 @@ export function buildTraffic(world,quality='high'){
       for(const car of traffic.cars){
         // A car already touching the avatar is not solid until she steps away, so she can never be trapped.
         if(avatar&&carDistance(car,avatar)<AVATAR-.05)continue;
-        const o=carObstacle(car);live.add(o.id);grid.add(o);
+        const o={...carObstacle(car),id:prefix+car.id};live.add(o.id);grid.add(o);
       }
       for(const id of solid)if(!live.has(id))grid.remove(id);
       solid=live;

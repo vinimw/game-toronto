@@ -73,5 +73,6 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0067](0067-jogo-todo-em-ingles.md) | Jogo todo em inglês | implementada | ui, processo | 0065; `index.html`, `src/`, `.claude/rules/` |
 | [0068](0068-chegada-segura-metro.md) | Chegadas do metrô e movimento do cabelo | implementada | mapa-dados, controles, camera, personagem, processo | 0002, 0019, 0063 |
 | [0071](0071-direcao-do-joystick-mobile.md) | Direção do joystick e câmera touch | implementada | controles, camera, personagem | 0001, 0008 |
+| [0072](0072-toronto-waterfront-v6.md) | Waterfront: Queens Quay, Harbourfront, HTO Park e Music Garden (Toronto V6) | implementada | mapa-dados, render, ui, performance, assets, build-tooling | 0019, 0043; 0065 (personagem salvo); importador, relevo, `toronto-scene.js`, `toronto-ground.js`, `toronto-corridor.js`, objetivos, mapa |
 
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.

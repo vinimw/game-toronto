@@ -1,0 +1,38 @@
+{
+  "spec": "0068",
+  "accessed": "2026-12-17",
+  "precedence": [
+    "OSM geometry and tags win for placement: shore, decks, piers, parks, beaches, gardens, paths, bridges, buildings.",
+    "City of Toronto 3D Massing gives building heights where OSM has none.",
+    "Photos are for checking shapes and colours only; they never move or resize mapped geometry.",
+    "Anything still unknown is an estimate, labelled ESTIMATED in the generator that uses it."
+  ],
+  "data": [
+    {"id": "osm", "title": "OpenStreetMap", "url": "https://www.openstreetmap.org/copyright", "license": "ODbL 1.0", "used": "shore (way 22952597), water features, streets, rail, buildings, parks, information boards of the Music Garden"},
+    {"id": "trees", "title": "City of Toronto Open Data – Street Tree Data", "license": "Open Government Licence – Toronto", "used": "street trees"},
+    {"id": "sidewalks", "title": "City of Toronto Open Data – Sidewalk Inventory", "license": "Open Government Licence – Toronto", "used": "sidewalks"},
+    {"id": "massing", "title": "City of Toronto Open Data – 3D Massing", "license": "Open Government Licence – Toronto", "used": "building heights and footprints missing in OSM"},
+    {"id": "hrdem", "title": "HRDEM 2 m DTM (Natural Resources Canada), averaged to 8 m", "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995", "license": "Open Government Licence – Canada", "used": "relief south of the old crop and the lake level (75.0 m CGVD2013)"},
+    {"id": "wavedecks", "title": "Waterfront Toronto – WaveDecks", "url": "https://www.waterfrontoronto.ca/our-projects/wavedecks", "license": "reference only", "used": "which decks exist and their form"},
+    {"id": "wiki-wavedecks", "title": "Wikipedia – WaveDecks", "license": "CC BY-SA 4.0 (facts only)", "used": "Simcoe crest of 2.6 m"},
+    {"id": "harbourfront", "title": "Harbourfront Centre", "url": "https://harbourfrontcentre.com/", "license": "reference only", "used": "name and address"},
+    {"id": "rees-park", "title": "City of Toronto page for the new park at 318 Queens Quay W, and BlogTO (August 2026)", "license": "reference only", "used": "current condition: surface parking"}
+  ],
+  "photos": [
+    {"subject": "Simcoe WaveDeck", "page": "https://commons.wikimedia.org/wiki/File:Simcoe_wavedeck_Toronto.jpg", "license": "CC BY 2.0"},
+    {"subject": "Simcoe WaveDeck at Queens Quay", "page": "https://commons.wikimedia.org/wiki/File:Wavedeck_at_Simcoe_and_Queens_Quay.jpg", "license": "CC BY 2.0"},
+    {"subject": "Music Garden", "page": "https://commons.wikimedia.org/wiki/File:The_Music_Garden,_Toronto.jpg", "license": "CC BY-SA 4.0"},
+    {"subject": "Music Garden", "page": "https://commons.wikimedia.org/wiki/File:Toronto_-_ON_-_Toronto_Music_Garden.jpg", "license": "CC BY-SA 3.0"},
+    {"subject": "CN Tower from the Music Garden", "page": "https://commons.wikimedia.org/wiki/File:CN_Tower_from_Toronto_Music_Garden,_2025.jpg", "license": "CC BY-SA 4.0"},
+    {"subject": "York Quay Centre", "page": "https://commons.wikimedia.org/wiki/File:York_Quay_Centre.JPG", "license": "CC BY-SA 3.0"}
+  ],
+  "estimated": [
+    "WaveDeck profiles (only Simcoe's crest is published), railings and supports",
+    "HTO umbrella positions (the count of 38 comes from a single case study), chairs, boardwalk and knolls",
+    "Music Garden planting, pavilion position and grass tiers",
+    "Harbourfront Centre main building height, chimney height, tents",
+    "Gardiner deck height, slab, parapets and columns",
+    "Promenade paving of Queens Quay W (12 m from a 7 m half-width of the street)",
+    "Bridge width over the Peter Street slip and its railings"
+  ]
+}
