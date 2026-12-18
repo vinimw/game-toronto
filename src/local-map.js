@@ -13,7 +13,7 @@ const DISTRICTS=[
   {name:'Annex · Bathurst–St George',stations:['bathurst-station','spadina-station','st-george-station']},
   {name:"Queen's Park · University Ave · Union",stations:['museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
   {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
-  {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden']}, // spec 0072
+  {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden','love-park','harbour-square','jack-layton-ferry-terminal']}, // spec 0072
 ];
 export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local'}={}){
   const {width,height}=canvas.getBoundingClientRect();
