@@ -30,6 +30,13 @@ export const TORONTO_ARRIVALS=[
     reached:'HTO Park discovered: the city beach with the yellow umbrellas, at 339 Queens Quay W.'},
   {id:'toronto-music-garden',name:'Music Garden',full:'Toronto Music Garden',discovery:true,place:true,address:'479 Queens Quay W',
     reached:'Toronto Music Garden discovered, at 479 Queens Quay W: six gardens after the movements of Bach\'s first cello suite.'},
+  // Spec 0073 (V7): the harbour east of York St.
+  {id:'love-park',name:'Love Park',full:'Love Park',discovery:true,place:true,address:'96 Queens Quay W',
+    reached:'Love Park discovered, at 96 Queens Quay W: the heart-shaped walk and pond, on the site of an old Gardiner ramp.'},
+  {id:'harbour-square',name:'Harbour Square',full:'Harbour Square Park',discovery:true,place:true,address:'1 Harbour Square',
+    reached:'Harbour Square discovered: the park and promenade between Bay St and the ferry docks.'},
+  {id:'jack-layton-ferry-terminal',name:'Ferry Terminal',full:'Jack Layton Ferry Terminal',discovery:true,place:true,address:'9 Queens Quay W',
+    reached:'Jack Layton Ferry Terminal discovered, at 9 Queens Quay W. The boats to the Toronto Islands are not running in this version.'},
 ];
 
 // The arrivals with their places in this world, in order; those without a place are left out.

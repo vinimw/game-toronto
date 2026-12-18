@@ -1,0 +1,25 @@
+{
+  "spec": "0073",
+  "accessed": "2026-12-18",
+  "precedence": [
+    "OSM geometry and tags win for placement: Love Park, its heart-shaped footway, the ferry terminal relation, gates, stops, paths, buildings.",
+    "City of Toronto 3D Massing and Street Tree data fill heights and trees where OSM has none (same sources as waterfront-v6.json).",
+    "Photos and descriptions are for checking shapes only; they never move or resize mapped geometry.",
+    "Anything still unknown is an estimate, labelled ESTIMATED in the generator that uses it."
+  ],
+  "data": [
+    {"id": "osm", "title": "OpenStreetMap", "url": "https://www.openstreetmap.org/copyright", "license": "ODbL 1.0", "used": "Love Park (way 35893783), heart-shaped footway (way 1290753869), Jack Layton Ferry Terminal (relation 2248865, outer 168876339, inner 168876341), terminal gates (nodes 8309595750, 8309595747, 8309595748, 8309595749), ferry stops, shore, paths, buildings, ferry routes to Centre Island (10427160), Ward's Island (13538984) and Hanlan's Point (33910090)"},
+    {"id": "trees", "title": "City of Toronto Open Data – Street Tree Data", "license": "Open Government Licence – Toronto", "used": "street trees"},
+    {"id": "sidewalks", "title": "City of Toronto Open Data – Sidewalk Inventory", "license": "Open Government Licence – Toronto", "used": "sidewalks"},
+    {"id": "massing", "title": "City of Toronto Open Data – 3D Massing", "license": "Open Government Licence – Toronto", "used": "building heights"},
+    {"id": "hrdem", "title": "HRDEM 2 m DTM (Natural Resources Canada), averaged to 8 m", "license": "Open Government Licence – Canada", "used": "relief (same grid as V6)"}
+  ],
+  "estimated": [
+    "Love Park pond: OSM has no pond polygon (only the heart footway). Size and centre are computed to fit the clear space inside the heart.",
+    "Curved seating, lamps and planting beds around the pond.",
+    "Ferry canopy height, fascia and post spacing; boarding platforms (berths) and queue positions.",
+    "Boarding fence east of the mapped gates (OSM maps only a short fence).",
+    "Harbour Square promenade furniture (benches, planters, lamps)."
+  ],
+  "notScraped": "No Google Maps/Street View data was used."
+}

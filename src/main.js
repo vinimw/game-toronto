@@ -3,6 +3,7 @@ import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
+import {ferryRegistry,ferryTerminalAt,ferryMarkup} from './ferry.js';
 import {FLAGS,createSettings} from './settings.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
@@ -107,7 +108,7 @@ const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)
 const recentering=new CameraRecentering(followModeDefault);
 const coupledRig=new ThirdPersonRig();
 const usesCoupledRig=()=>recentering.mode==='third-person-coupled';
-let modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,metroStations=[],metroBusy=false,frameCounter=0,accum=0;
+let modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,frameCounter=0,accum=0;
 let clock=0;
 const transition=$('scene-transition');
 const retry=$('transition-retry');
@@ -367,6 +368,7 @@ function showStationObjective(city,scene=null){
   discoveryMarkers=!scene?[]:arrivalList.filter(a=>a.landmark).map(a=>{const [x,z]=a.destination,marker=createDiscoveryMarker([x,z],stats.terrain?.at(x,z)??0);
     marker.setVisited(hasArrived(a.id));scene.add(marker.root);return {id:a.id,marker};});
   metroStations=metroRegistry(city);
+  ferryTerminals=ferryRegistry(city); // spec 0073: the ferry terminal's interaction anchor; no trips yet
   stationObjective=arrivalList.length?city:null;
   $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
@@ -520,6 +522,7 @@ new ResizeObserver(()=>{if(mapOpen)drawMiniMap();}).observe($('map-canvas'));
 async function interact(){
   if(manager.loading||modalOpen||mapOpen)return;
   if(nearMetro&&!nearPortal){showMetro(nearMetro);return;}
+  if(nearFerry&&!nearPortal){showModal(ferryMarkup(nearFerry));return;} // spec 0073: every destination is disabled for now
   if(nearPortal){
     try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
@@ -884,6 +887,7 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
     throw new Error('Review is outside the station arrival area');
   showMetro(station);
 };
+if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null});
 if(reviewCapture)window.metroReview=()=>({stations:metroStations.map(s=>({id:s.id,ready:s.ready,destination:s.destination,portal:portalAura(s).center})),near:nearMetro?.id??null,busy:metroBusy});
 if(reviewCapture)window.inspectStationCorridor=()=>{
   const line=world?.city?corridorPolyline(world):null,position=[avatar.root.position.x,avatar.root.position.z];
@@ -1028,8 +1032,9 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     gameState.discoverMemory(nearMemory.memory.id);
   nearPortal=manager.nearbyPortal([avatar.root.position.x,avatar.root.position.z]);
   nearMetro=!blocked&&!nearPortal&&!metroBusy&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
-  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro)||manager.loading||modalOpen||mapOpen||metroBusy);
-  if(nearPortal||nearMetro||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearMemory.memory.shortTitle);
+  nearFerry=!blocked&&!nearPortal&&!nearMetro&&ferryTerminals.length?ferryTerminalAt(ferryTerminals,[avatar.root.position.x,avatar.root.position.z]):null;
+  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry)||manager.loading||modalOpen||mapOpen||metroBusy);
+  if(nearPortal||nearMetro||nearFerry||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?'Ferry · '+nearFerry.name:nearMemory.memory.shortTitle);
   $('compass').textContent=(((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))<Math.PI/4||((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))>Math.PI*1.75)?'N':Math.sin(cameraYaw)>0?'O':'L';
   accum+=timing.real;frameCounter++;
   if(accum>.45){const metrics=frameMetrics(frameCounter,accum);frameCounter=0;accum=0;

@@ -114,7 +114,9 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // over the greens: a plaza mapped inside a park (Roundhouse Park) is paved there, and the small
   // planting beds are drawn raised by cn-district-details.js. Under the walks (0.056).
   const paving={stone:new THREE.Color(0xa9a397),concrete:new THREE.Color(0xb8b4ab),asphalt:new THREE.Color(0x5e5f5d),wood:new THREE.Color(0x8b6b4b)};
-  const plazas=(data.plazas??[]).map(p=>[[p],paving[p.surface]??paving.stone,.04]);
+  // Spec 0073: Harbour Square's wooden plazas are drawn by the waterfront as planked boardwalk (a flat brown tint hid the planks).
+  const harbourBoards=p=>p.surface==='wood'&&p.points?.length&&p.points[0][0]>=6780&&p.points[0][1]>=1100&&p.points[0][1]<=1600;
+  const plazas=(data.plazas??[]).filter(p=>!harbourBoards(p)).map(p=>[[p],paving[p.surface]??paving.stone,.04]);
   // In the district the layers are 1–2 cm apart (greens .015, rail land .028, plazas .04, walks
   // .056): at 2–3 mm the draped triangles of overlapping layers crossed on slopes (green shards in
   // the Roundhouse's track beds). Elsewhere the approved 0019 order stays.
@@ -233,6 +235,9 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   if(homes){root.add(homes.root);disposers.push(()=>homes.dispose());}
   for(const f of [...buildings,...(unionFeature?[unionFeature]:[]),...data.buildings.filter(b=>stationBuildings.has(b.osmId))]){
     const ring=normalizeRing(f.points);if(!ring||ring.length<3||elevated.has(f.osmId))continue; // she walks under a skywalk
+    // Spec 0073: a roof (`building=roof`, a canopy on posts) is walked under: its posts are solid, its footprint is not.
+    if(f.tags?.building==='roof'){const walks=sector.features.filter(w=>w.kind==='path'&&w.points?.length>1);
+      ring.forEach(([x,z],i)=>!walks.some(w=>w.points.some((q,k)=>k&&nearSegment([x,z],w.points[k-1],q)<1.3))&&obstacles.push({id:`corridor:${id}:canopy:${f.osmId}:${i}`,sector:id,kind:'furniture',x,z,radius:.14,height:3.3}));continue;}
     obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
   }
   for(const plan of built.plans)cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:plan.minY?(plan.base??0)+plan.minY:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});

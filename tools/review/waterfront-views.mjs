@@ -21,6 +21,14 @@ export const WATERFRONT_VIEWS=[
   {name:'12-lake-from-south',at:[6450,1500],eye:[0,35,420],look:[0,20,-200]},
   {name:'13-spadina-wavedeck',at:[5910,1650],eye:[-42,10,22],look:[0,0,0]},
   {name:'14-shore-edge',at:[6370,1545],eye:[-20,30,80],look:[10,0,-20]},
+  // Spec 0073 (V7): Love Park, Harbour Square and the Jack Layton Ferry Terminal.
+  {name:'15-v6-to-v7-transition',at:[6730,1420],eye:[-45,9,28],look:[40,2,-20]},
+  {name:'16-love-park-aerial',at:[6865,1294],eye:[0,75,1],look:[0,0,0]},
+  {name:'17-love-park-player',at:[6858,1312],eye:[-4,2,9],look:[8,.5,-24]},
+  {name:'18-harbour-square-promenade',at:[7040,1446],eye:[-7,3,-13],look:[5,.8,10]},
+  {name:'19-ferry-terminal-entrance',at:[7196,1336],eye:[-12,3,-10],look:[14,2.5,10]},
+  {name:'20-ferry-docks-and-lake',at:[7250,1335],eye:[-14,5,-8],look:[20,0,14]},
+  {name:'21-v6-v7-connection-aerial',at:[6900,1400],eye:[-260,140,140],look:[60,0,-60]},
 ];
 
 export async function openWaterfront(browser,base,profile,at){

@@ -106,3 +106,4 @@ Problema: canteiros centrais pareciam morros ou buracos (Spadina com a Front) e 
 *(append-only)*
 
 - 2026-12-17: o atalho de desenvolvimento `?city=` passou a preparar os setores e não mostra mais o aviso de limite na chegada.
+- 2026-12-18: a spec 0073 estende o waterfront para leste (Love Park, Harbour Square, Jack Layton Ferry Terminal) e torna `building=roof` atravessável no corredor (só os postes são sólidos). Nada do V6 foi redesenhado.
