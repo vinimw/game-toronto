@@ -115,19 +115,20 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   // The street's own ground sits between the greens and the streets' asphalt (.04).
   const street=paved.clone();street.polygonOffsetFactor=-1;street.polygonOffsetUnits=0;
-  const materials={solid,ground:paved,street,sheet,timber,glass},textures=planks?[planks]:[];
+  const walkBoards=timber.clone();walkBoards.polygonOffset=true;walkBoards.polygonOffsetFactor=-1;walkBoards.polygonOffsetUnits=0; // Spec 0073: boardwalk over the greens, under streets
+  const materials={solid,ground:paved,street,sheet,timber,walkBoards,glass},textures=planks?[planks]:[];
   let level=quality;
 
   const laid=flat=>{const draped=drapeExact(flat,ground);flat.dispose();return draped;};
   const meshes=(batches,group,owned)=>{
     for(const [name,batch] of Object.entries(batches)){
       if(batch.empty)continue;
-      const geometry=name==='street'?laid(batch.geometry()):batch.geometry(),mesh=new THREE.Mesh(geometry,materials[name]);
+      const geometry=name==='street'||name==='walkBoards'?laid(batch.geometry()):batch.geometry(),mesh=new THREE.Mesh(geometry,materials[name]);
       mesh.name=group.name+':'+name;mesh.receiveShadow=true;mesh.castShadow=name!=='sheet'&&name!=='glass'&&name!=='ground';
       group.add(mesh);owned.push(geometry);
     }
   };
-  const batches=()=>({solid:new Batch(),ground:new Batch(),street:new Batch(),sheet:new Batch(),timber:new Batch(),glass:new Batch()});
+  const batches=()=>({solid:new Batch(),ground:new Batch(),street:new Batch(),sheet:new Batch(),timber:new Batch(),walkBoards:new Batch(),glass:new Batch()});
 
   // ---- Lake Ontario: one mesh from the mapped shore to beyond the far plane. ----
   const owned=[];
@@ -391,6 +392,20 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       }
     }
   }
+  // Spec 0073: Harbour Square is timber boardwalk, not bare terrain. Open ground within 42 m of the shore is decked in planks
+  // (ESTIMATED extent: OSM maps only patches of wood and concrete here); parks, gardens and lawns keep their grass.
+  function boardwalk(zone,b){
+    if(zone.id!=='harbour')return;
+    for(let x=6900;x<7330;x+=4)for(let z=1320;z<1520;z+=4){
+      const cell=[[x,z],[x+4,z],[x+4,z+4],[x,z+4]],mid=[x+2,z+2];
+      if(keepGround.some(ring=>pointInPolygon(mid,ring))||water.shoreDistance(...mid)>42)continue;
+      if(!cell.some(q=>water.contains(...q))){fill(b.walkBoards,cell,above(.034),C.wood,4);continue;}
+      for(let i=0;i<4;i++)for(let j=0;j<4;j++){ // the shore edge: 1 m cells, only the dry ones
+        const sub=[[x+i,z+j],[x+i+1,z+j],[x+i+1,z+j+1],[x+i,z+j+1]];
+        if(!sub.some(q=>water.contains(...q)))fill(b.walkBoards,sub,above(.034),C.wood,4);
+      }
+    }
+  }
   function bridges(zone,b){
     for(const s of surfaces.list.filter(s=>s.kind==='bridge'&&zoneOf(s.ring[0][0]).id===zone.id)){
       fill(b.ground,s.ring,(x,z)=>s.height(x,z)+.02,C.promenade,3);
@@ -471,7 +486,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   function buildZone(zone){
     const group=new THREE.Group();group.name='toronto:waterfront:'+zone.id;
     const own=[],b=batches();
-    streetBed(zone,b);promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);
+    streetBed(zone,b);promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);boardwalk(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);
     if(zone.id==='garden')musicGarden(b);
     if(zone.id==='hto')hto(b);
     if(zone.id==='harbourfront')harbourfront(b,group,own);

@@ -114,7 +114,9 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // over the greens: a plaza mapped inside a park (Roundhouse Park) is paved there, and the small
   // planting beds are drawn raised by cn-district-details.js. Under the walks (0.056).
   const paving={stone:new THREE.Color(0xa9a397),concrete:new THREE.Color(0xb8b4ab),asphalt:new THREE.Color(0x5e5f5d),wood:new THREE.Color(0x8b6b4b)};
-  const plazas=(data.plazas??[]).map(p=>[[p],paving[p.surface]??paving.stone,.04]);
+  // Spec 0073: Harbour Square's wooden plazas are drawn by the waterfront as planked boardwalk (a flat brown tint hid the planks).
+  const harbourBoards=p=>p.surface==='wood'&&p.points?.length&&p.points[0][0]>=6780&&p.points[0][1]>=1100&&p.points[0][1]<=1600;
+  const plazas=(data.plazas??[]).filter(p=>!harbourBoards(p)).map(p=>[[p],paving[p.surface]??paving.stone,.04]);
   // In the district the layers are 1–2 cm apart (greens .015, rail land .028, plazas .04, walks
   // .056): at 2–3 mm the draped triangles of overlapping layers crossed on slopes (green shards in
   // the Roundhouse's track beds). Elsewhere the approved 0019 order stays.

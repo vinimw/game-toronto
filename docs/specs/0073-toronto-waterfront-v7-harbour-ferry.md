@@ -42,3 +42,5 @@ O V6 termina em x≈6780 (York St). O V7 leva o mundo contínuo para leste até 
 
 ## Notas posteriores
 *(append-only)*
+
+- 2026-12-18 (teste do usuário): o chão da Harbour Square aparecia marrom liso com só alguns trechos de tábua. Agora todo o solo aberto a até 42 m da margem (fora de parques, jardins e gramados) é deque de madeira com a textura de tábuas (`boardwalk` em `toronto-waterfront.js`, lote `walkBoards` assentado no relevo, abaixo das ruas e dos caminhos de pedra). As praças de madeira do setor (cor chapada) passam a ser ignoradas nessa caixa (`toronto-corridor.js`). Extensão ESTIMADA.
