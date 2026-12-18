@@ -9,3 +9,11 @@ Leia `docs/specs/INDEX.md` e as specs relacionadas antes de começar. Use uma ú
 ## Idioma do jogo (obrigatório)
 
 Todo texto e conteúdo do jogo fica em **inglês**, mesmo quando o pedido vier em português. Regra completa: @.claude/rules/english-only.md
+
+## Delegação a subagentes (spec 0074)
+
+Tarefas mecânicas vão para subagentes em `.claude/agents/`, cada um com seu modelo:
+- `git-pr` (sonnet): atualizar main, commit, push, abrir PR, resolver conflitos.
+- `spec-writer` (haiku): criar/fechar a spec da PR, INDEX e notas.
+
+Ao delegar, passe briefing completo (branch, spec, objetivo); eles começam sem contexto. Decisões, código e revisão ficam na sessão principal.
