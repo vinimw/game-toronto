@@ -17,10 +17,10 @@
         "Hair03.R"
       ]
     ],
-    "stiffness": 66,
-    "damping": 12,
-    "gravity": 0.34,
-    "limit": 0.16,
+    "stiffness": 88,
+    "damping": 19,
+    "gravity": 0.14,
+    "limits": [0.035, 0.065, 0.10],
     "radius": 0.012
   },
   "cloth": {

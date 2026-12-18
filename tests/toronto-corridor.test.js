@@ -115,3 +115,14 @@ test('settings: flags default, survive a reload and ignore bad values',async()=>
   store.set(SETTINGS_KEY,'{broken');
   assert.equal(createSettings(storage).get('metroAllStations'),true);
 });
+
+test('metro arrivals require an active sector, finite floor, walking room and camera clearance',async()=>{
+  const {findMetroExit}=await import('../src/metro.js');
+  const station={entrance:[0,0],destination:[0,4]};
+  const checks={sectorReady:()=>true,canWalk:()=>true,height:()=>2,visible:()=>true};
+  assert.deepEqual(findMetroExit(station,checks),[0,2,4]);
+  for(const [key,value] of Object.entries({sectorReady:false,canWalk:false,height:NaN,visible:false}))
+    assert.equal(findMetroExit(station,{...checks,[key]:()=>value}),null,key);
+  const fallback=findMetroExit(station,{...checks,canWalk:(x,z,r)=>r>=1&&x>=1});
+  assert.ok(fallback&&fallback[0]>=1);
+});
