@@ -93,6 +93,9 @@ Alternativas descartadas: tabuleiro sempre caminhável (ela seria puxada para ci
 
 Verificado: captura do ponto do buraco antes e depois, captura da Queens Quay, caminhada de teclado pela rampa (5765,1521 → rampa → pista principal, altura de -35 a -23 m), lateral parada pelo parapeito, volta ao chão; testes. Perfil de celular não testado em aparelho.
 
+## Degrau na entrada das pontes (usuário, 2026-12-18)
+Problema: na cabeceira da ponte da Blue Jays Way o chão pulava do relevo para a altura do tabuleiro de uma vez, e o asfalto virava uma cunha inclinada ("buraco no solo"). Decisão: nos primeiros e últimos 16 m (APPROACH) o chão sob o tabuleiro sobe do relevo até o nível do tabuleiro (`toronto-spans.js`), e a laje e os parapetos só começam onde o tabuleiro já está nivelado. Verificado por captura do local e travessia a pé da Spadina (2 sentidos) e da Blue Jays Way. O morro do canteiro central da Spadina com a Front (o relevo HRDEM tem a pista até 2 m abaixo do canteiro) não foi alterado.
+
 ## Notas posteriores
 *(append-only)*
 

@@ -24,7 +24,13 @@ export function spanDecks(spans,at){
   const height=(d,s)=>d.y0+(d.y1-d.y0)*Math.max(0,Math.min(1,(s-d.s0)/(d.s1-d.s0)));
   const find=(x,z,margin=0)=>decks.find(d=>{const [s,o]=local(d,x,z);return s>=d.s0-margin&&s<=d.s1+margin&&o>=d.o0-margin&&o<=d.o1+margin;});
   return {decks,height,contains:(x,z,margin=0)=>Boolean(find(x,z,margin)),
-    at:(x,z)=>{const d=find(x,z,.5);return d?height(d,local(d,x,z)[0]):-Infinity;}};
+    // The ground over the deck. Across its first and last APPROACH metres it rises from the land
+    // to the deck's own level, so a street does not climb a step at the deck's edge.
+    at:(x,z)=>{
+      const d=find(x,z,.5);if(!d)return -Infinity;
+      const [s]=local(d,x,z),y=height(d,s),edge=Math.min(s-d.s0,d.s1-s)/APPROACH;
+      return edge>=1?y:Math.max(0,edge)*y+(1-Math.max(0,edge))*at(x,z);
+    }};
 }
 const reach=points=>Math.hypot(points.at(-1)[0]-points[0][0],points.at(-1)[1]-points[0][1]);
 
@@ -37,6 +43,8 @@ export function buildSpans({decks,height},under){
     const v=(s,o,y)=>{const [x,z]=d.point(s,o);return [x,y,z];};
     for(let i=0;i<n;i++){
       const a=d.s0+step*i,b=a+step,mid=(a+b)/2,ya=height(d,a),yb=height(d,b),y=height(d,mid);
+      // The approaches are ground the street climbs on; the slab starts where the deck is level.
+      if(mid-d.s0<APPROACH||d.s1-mid<APPROACH)continue;
       const over=o=>y-under(...d.point(mid,o))>DROP;
       // The slab hangs under the streets drawn on the deck.
       if(!over((d.o0+d.o1)/2)&&!over(d.o0)&&!over(d.o1))continue;
