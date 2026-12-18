@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 
 from toronto_corridor import Grid, point_in, ring_bounds, sector_bounds
+import toronto_harbour
 
 # Lake Ontario's shore in the harbour: one OSM way (a member of relation 1206310) that already
 # follows every slip.
@@ -18,6 +19,12 @@ SHORE_WAY = 22952597
 WATER_LEVEL_M = 75.0
 # The V6 play area in local metres (w, n, e, s): Music Garden to York St, Queens Quay to the shore.
 BOX = (5500, 1400, 7000, 1800)
+# Spec 0073 (V7): Love Park, Harbour Square and the Jack Layton Ferry Terminal, east of York St
+# (x 6780 to 7400) from the Gardiner's old ramp site (z 1100) down to the shore (z 1600).
+BOX_V7 = (6780, 1100, 7400, 1600)
+BOXES = (BOX, BOX_V7)
+inside = lambda p, box: box[0] <= p[0] <= box[2] and box[1] <= p[1] <= box[3]
+in_play_area = lambda p: any(inside(p, b) for b in BOXES)
 WAVEDECKS = {798912556: ('simcoe', 'Simcoe WaveDeck'), 683024654: ('spadina', 'Spadina WaveDeck')}
 # The Rees WaveDeck is mapped only as its footway; the deck area is between it and the slip.
 REES_WAY = 407154122
@@ -42,14 +49,14 @@ def water_polygon(shore):
 
 def land_sectors(water):
     """Sectors of the V6 box with some land."""
-    w, n, e, s = BOX
     out = set()
-    for col in range(int(w // 200), int((e - 1) // 200) + 1):
-        for row in range(int(n // 200), int((s - 1) // 200) + 1):
-            b = sector_bounds(f'toronto:{col}:{row}')
-            samples = [(b[0] + 5 + 10 * i, b[1] + 5 + 10 * j) for i in range(20) for j in range(20)]
-            if sum(not point_in(p, water) for p in samples) >= 8:
-                out.add(f'toronto:{col}:{row}')
+    for w, n, e, s in BOXES:
+        for col in range(int(w // 200), int((e - 1) // 200) + 1):
+            for row in range(int(n // 200), int((s - 1) // 200) + 1):
+                b = sector_bounds(f'toronto:{col}:{row}')
+                samples = [(b[0] + 5 + 10 * i, b[1] + 5 + 10 * j) for i in range(20) for j in range(20)]
+                if sum(not point_in(p, water) for p in samples) >= 8:
+                    out.add(f'toronto:{col}:{row}')
     return out
 
 
@@ -69,7 +76,7 @@ def layer(raw, project):
     ways = {e['id']: e for e in raw['elements'] if e['type'] == 'way'}
     pts = lambda w: [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])] for n in w['nodes'] if n in nodes]
     closed = lambda w: len(w['nodes']) >= 4 and w['nodes'][0] == w['nodes'][-1]
-    x0, z0, x1, z1 = 5100, 1000, 7400, 2150
+    x0, z0, x1, z1 = 5100, 1000, 7700, 2150
     near = lambda p: any(x0 <= x <= x1 and z0 <= z <= z1 for x, z in p)
     shore = pts(ways[SHORE_WAY])
     if shore[0][0] > shore[-1][0]:
@@ -136,10 +143,10 @@ def layer(raw, project):
             if tags.get('tunnel') in (None, 'no') and not str(tags.get('layer', '0')).startswith('-'):
                 out['platforms'].append({**item, 'points': p, 'closed': closed(way)})
         elif tags.get('barrier') in ('retaining_wall', 'wall', 'fence', 'handrail', 'guard_rail') and tags.get('layer', '0') == '0':
-            if any(5500 <= x <= 7000 and 1450 <= z <= 1800 for x, z in p):
+            if any(5500 <= x <= 7000 and 1450 <= z <= 1800 or inside((x, z), BOX_V7) for x, z in p):
                 out['walls'].append({**item, 'barrier': tags['barrier'], 'points': p})
         elif highway in ('footway', 'path', 'pedestrian', 'steps') and wid not in DECK_WAYS:
-            if any(5500 <= x <= 7000 and 1450 <= z <= 1800 for x, z in p):
+            if any(5500 <= x <= 7000 and 1450 <= z <= 1800 or inside((x, z), BOX_V7) for x, z in p):
                 out['paths'].append({**item, 'highway': highway, 'surface': tags.get('surface'), 'area': closed(way) and tags.get('area') == 'yes', 'bridge': tags.get('bridge') == 'yes', 'points': p,
                                      **({'crossing': True} if tags.get('footway') == 'crossing' else {})})
     # Where another street meets Queens Quay: the shared OSM nodes (the asphalt of the junction).
@@ -165,6 +172,8 @@ def layer(raw, project):
             if 5540 <= x <= 5830 and 1650 <= z <= 1760:
                 out['boards'].append({'osmId': n['id'], 'name': name[2:], 'number': int(name[0]), 'x': round(x, 2), 'z': round(z, 2)})
     out['boards'].sort(key=lambda b: b['number'])
+    out['harbour'] = toronto_harbour.layer(raw, project, out['water'])
+    out['harbour']['squarePark'] = next(pts(w) for w in ways.values() if w['id'] == 34720944)
     out['places'] = places(out)
     return out
 
@@ -179,4 +188,8 @@ def places(out):
     south = [c[0], max(p[1] for p in main['points']) + 6]
     beach = centroid(out['beaches'][0]['points'])
     garden = centroid(next(p for p in out['parks'] if p['id'] == 'music-garden')['points'])
-    return {'harbourfront-centre': nearest(south), 'hto-park': nearest([beach[0], beach[1] - 8]), 'toronto-music-garden': nearest(garden)}
+    love = out['harbour']['lovePark']['pond']['centre']
+    square = centroid(out['harbour']['squarePark'])
+    terminal = out['harbour']['ferry']['entrance'] or out['harbour']['ferry']['stops'][0]['point']
+    return {'harbourfront-centre': nearest(south), 'hto-park': nearest([beach[0], beach[1] - 8]), 'toronto-music-garden': nearest(garden),
+            'love-park': nearest([love[0], love[1] + 10]), 'harbour-square': nearest(square), 'jack-layton-ferry-terminal': nearest(terminal)}

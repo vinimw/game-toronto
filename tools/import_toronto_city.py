@@ -550,7 +550,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
     sw, sn, se, ss = scene_bounds
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
-    boxes = (V5_PAVING_BOX,) + ((paving,) if paving else ())
+    boxes = (V5_PAVING_BOX,) + tuple(paving or ())
     paved_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in boxes)
     out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
                  'plazas': [], 'barriers': [], 'points': [], 'trees': []} for sid in sorted(playable)}
@@ -795,7 +795,7 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
     grid = tc.massing_index({'shapes': massing['shapes'] + extra}, local)
     heights = lambda ring: tc.massing_height(ring, grid)
     heights.grid = grid
-    fresh, stats = corridor_layer(raw, sectors, output['bbox'], trees, heights, landmark_ids | set(tw.LANDMARK_BUILDINGS), paving=tw.BOX)
+    fresh, stats = corridor_layer(raw, sectors, output['bbox'], trees, heights, landmark_ids | set(tw.LANDMARK_BUILDINGS), paving=tw.BOXES)
     inventory = load(SIDEWALK_SOURCE)
     known = {s['geoId'] for s in inventory['segments']}
     inventory['segments'] += [s for s in load(WATERFRONT['sidewalks'])['segments'] if s['geoId'] not in known]
@@ -812,7 +812,7 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
         body['points'] = [p for p in body['points'] if not tc.point_in((p['x'], p['z']), water)]
         body['trees'] = [t for t in body['trees'] if not tc.point_in((t['x'], t['z']), water)]
     layer.update(fresh)
-    data.update(version=1, dataset='toronto-waterfront', origin=ORIGIN, spec='0068', sources=sources,
+    data.update(version=1, dataset='toronto-waterfront', origin=ORIGIN, spec='0073', sources=sources,
                 source='© OpenStreetMap contributors (ODbL)')
     WATERFRONT_OUTPUT.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('Waterfront:', len(sectors), 'sectors', stats, {k: len(v) for k, v in data.items() if isinstance(v, list)}, data['places'])
