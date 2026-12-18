@@ -1,6 +1,7 @@
 // Spec 0072: the waterfront's geometry rules, free of rendering: where the lake is, which decks
 // and knolls are walked on, and how high they stand. Local metres (x east, z south).
 import {nearSegment,pointInPolygon} from './geo.js';
+import {dockPiers} from './centre-island.js';
 
 export const WATERFRONT_DATA='data/toronto-waterfront.json';
 export const ZERO_PIER_HALF=1.6;
@@ -12,13 +13,16 @@ export const edgeDistance=(p,ring)=>{let d=Infinity;for(let i=0;i<ring.length;i+
 // The lake: `contains` is the water polygon; `shoreDistance` the distance to the mapped shore way.
 export function createWater(data,zeroMeters){
   const ring=data.water,shore=data.shore,box=bounds(ring),north=Math.min(...shore.map(p=>p[1]));
+  // Spec 0074 (V8): islands are holes in the lake; their outline is a shore too.
+  const islands=(data.islands??[]).map(points=>({points,box:bounds(points)}));
+  const edges=[shore,...islands.map(i=>i.points)];
   return {
-    level:data.waterLevelMeters-zeroMeters,ring,shore,north,
-    contains:(x,z)=>z>north&&inside([x,z],ring,box),
+    level:data.waterLevelMeters-zeroMeters,ring,shore,north,islands:islands.map(i=>i.points),
+    contains:(x,z)=>z>north&&inside([x,z],ring,box)&&!islands.some(i=>inside([x,z],i.points,i.box)),
     shoreDistance(x,z,limit=Infinity){
       let d=limit;
-      for(let i=1;i<shore.length;i++){
-        const a=shore[i-1],b=shore[i];
+      for(const line of edges)for(let i=1;i<line.length;i++){
+        const a=line[i-1],b=line[i];
         if(Math.min(a[0],b[0])-d>x||Math.max(a[0],b[0])+d<x||Math.min(a[1],b[1])-d>z||Math.max(a[1],b[1])+d<z)continue;
         d=Math.min(d,nearSegment([x,z],a,b));
       }
@@ -97,11 +101,12 @@ export function createSurfaces(data,ground,water){
     const ring=deckRing(deck),frame=deckFrame(ring,water);
     list.push({kind:'deck',id:deck.id,name:deck.name,ring,frame,height:(x,z)=>{const [s,t]=frame.st(x,z);return ground(x,z)+.04+waveLift(deck.id,s,t);}});
   }
-  for(const pier of data.piers??[]){
+  // Spec 0074: the ferry docks' piers (the island's and the mainland berth's) are public piers too.
+  for(const pier of [...(data.piers??[]),...dockPiers(data,(x,z)=>water.contains(x,z))]){
     if(!pier.walkable)continue;
     const ring=pierRing(pier);
-    // Level with the quay at its landward (northern) end.
-    const land=ring.reduce((a,b)=>b[1]<a[1]?b:a),top=ground(...land)+.05;
+    // Level with the quay at its landward end (a dock's pier names its root).
+    const land=pier.root??ring.reduce((a,b)=>b[1]<a[1]?b:a),top=ground(...land)+.05;
     list.push({kind:'pier',id:'pier:'+pier.osmId,name:pier.name,ring,top,height:()=>top});
   }
   for(const path of [...data.paths??[],...data.cycleways??[]])

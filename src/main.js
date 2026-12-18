@@ -3,7 +3,9 @@ import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
-import {ferryRegistry,ferryTerminalAt,ferryMarkup} from './ferry.js';
+import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById} from './ferry.js';
+import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
+import {ISLAND_DOCK_ID as ISLAND_DOCK,FERRY_TRAVEL_SECONDS} from './ferry.js';
 import {FLAGS,createSettings} from './settings.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
@@ -108,7 +110,7 @@ const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)
 const recentering=new CameraRecentering(followModeDefault);
 const coupledRig=new ThirdPersonRig();
 const usesCoupledRig=()=>recentering.mode==='third-person-coupled';
-let modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,frameCounter=0,accum=0;
+let modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
 let clock=0;
 const transition=$('scene-transition');
 const retry=$('transition-retry');
@@ -368,7 +370,8 @@ function showStationObjective(city,scene=null){
   discoveryMarkers=!scene?[]:arrivalList.filter(a=>a.landmark).map(a=>{const [x,z]=a.destination,marker=createDiscoveryMarker([x,z],stats.terrain?.at(x,z)??0);
     marker.setVisited(hasArrived(a.id));scene.add(marker.root);return {id:a.id,marker};});
   metroStations=metroRegistry(city);
-  ferryTerminals=ferryRegistry(city); // spec 0073: the ferry terminal's interaction anchor; no trips yet
+  ferryTerminals=stats.streaming?.ferry?.terminals??ferryRegistry(city); // specs 0073/0074: terminals, anchors and routes (same water as the scene)
+  setupFerry();
   stationObjective=arrivalList.length?city:null;
   $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
@@ -432,6 +435,7 @@ function showModal(html){
 function closeModal(){
   if(!modalOpen)return;
   modalOpen=false;$('modal-layer').classList.add('hidden');updateOverlay();
+  if(ferryTransport?.state===FERRY_STATES.selecting)ferryTransport.close();
   if(!manager.loading)modalTrigger?.focus({preventScroll:true});
   modalTrigger=null;
 }
@@ -522,7 +526,7 @@ new ResizeObserver(()=>{if(mapOpen)drawMiniMap();}).observe($('map-canvas'));
 async function interact(){
   if(manager.loading||modalOpen||mapOpen)return;
   if(nearMetro&&!nearPortal){showMetro(nearMetro);return;}
-  if(nearFerry&&!nearPortal){showModal(ferryMarkup(nearFerry));return;} // spec 0073: every destination is disabled for now
+  if(nearFerry&&!nearPortal){showFerry(nearFerry);return;}
   if(nearPortal){
     try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
@@ -534,6 +538,108 @@ async function interact(){
   }
 }
 $('action-btn').addEventListener('click',interact);
+// Spec 0074 (V8): the ferry. The state machine is ferry-transport.js; this is its player, camera and
+// loading side. She is carried on the deck (movement locked, the camera still orbits), the destination
+// is built before she steps off, and every failure ends on a validated position at a terminal.
+function rideDeckPoint(){return stats.streaming?.ferry?.rider()??null;}
+function rideFerry(dt){
+  ferryTransport.tick(dt);
+  const deck=['travelling','arriving'].includes(ferryTransport.state)?rideDeckPoint():null;
+  if(deck){
+    avatar.root.position.set(deck.x,deck.y,deck.z);
+    avatar.root.rotation.y=stats.streaming?.ferry.vessel.root.rotation.y;
+  }
+  const snap=ferryTransport.snapshot();
+  $('ferry-ride-fill').style.width=Math.round(snap.progress*100)+'%';
+  $('ferry-skip').disabled=snap.state!==FERRY_STATES.travelling||snap.skipping;
+}
+function showFerry(from){
+  if(manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||!ferryTransport?.open(from))return;
+  showModal(ferryMarkup(from));
+  for(const button of $('modal-content').querySelectorAll('[data-ferry-go]'))button.onclick=()=>travelFerry(from.id,button.dataset.ferryGo);
+}
+// Land candidates of a route's arrival, tested like the subway exits: walkable, loaded, with a ground height.
+function ferryLanding(route){
+  const a=route.arrival,ok=([x,z])=>stats.canWalk(x,z,character.collisionRadius)&&streaming().sectorReady(sectorId(x,z))&&Number.isFinite(stats.standAt?.(x,z)??stats.terrain?.at(x,z));
+  const point=[a.spawn,...a.candidates].find(ok);
+  if(!point){console.warn('Ferry landing rejected',[a.spawn,...a.candidates.slice(0,6)].map(([x,z])=>({x:+x.toFixed(1),z:+z.toFixed(1),walk:stats.canWalk(x,z,character.collisionRadius),ready:streaming().sectorReady(sectorId(x,z)),h:stats.standAt?.(x,z)??stats.terrain?.at(x,z)})));return null;}
+  const [x,z]=point;return {x,z,y:stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,yaw:a.yaw};
+}
+const streaming=()=>stats.streaming;
+function setupFerry(){
+  const service=stats.streaming?.ferry;
+  if(!service?.terminals?.length){ferryTransport=null;return;}
+  let target=null,origin=null;
+  const fadeText=t=>{$('transition-stage').textContent=t;};
+  ferryTransport=createFerryTransport({seconds:FERRY_TRAVEL_SECONDS,effects:{
+    async board(route){
+      await manager.fade(true,'Ferry · '+route.name);
+      fadeText('Boarding');
+      origin=ferryTerminalById(ferryTerminals,route.from);
+      // The boat lies at the origin berth (the service moves her there if she was left at the other end).
+      service.dock(route.from===ISLAND_DOCK?'island':'mainland');
+      avatar.resetMotion();
+      const deck=rideDeckPoint();
+      if(!deck)throw new Error('No boat at this dock.');
+      avatar.root.position.set(deck.x,deck.y,deck.z);
+      const heading=stats.streaming?.ferry.vessel.root.rotation.y;
+      avatar.root.rotation.y=heading;current.yaw=view.yaw=heading;coupledRig.reset(heading);
+      Object.assign(view,current);cameraClearance=null;
+      ferryBusy=true;
+      $('ferry-ride-label').textContent=route.name;$('ferry-ride').classList.remove('hidden');
+      await manager.fade(false,'Ferry');
+    },
+    pose({x,z,yaw}){service.pose({x,z,yaw});},
+    async preload(route){
+      target=route.arrival;
+      await streaming().primeSurroundings?.(target.spawn,{report:()=>{}});
+    },
+    async dock(route){
+      await manager.fade(true,'Arriving · '+route.name);
+      fadeText('Docking');
+      service.dock(route.to===ISLAND_DOCK?'island':'mainland');
+      $('ferry-ride').classList.add('hidden');
+    },
+    async disembark(route){
+      await streaming().primeSurroundings?.(route.arrival.spawn,{report:({done,total})=>{if(total)fadeText(`Preparing the dock · ${done} of ${total} sections`);}});
+      const spot=ferryLanding(route);
+      if(!spot)throw new Error('No safe landing at '+route.id);
+      avatar.root.position.set(spot.x,spot.y,spot.z);
+      avatar.root.rotation.y=current.yaw=view.yaw=spot.yaw;avatar.resetMotion();
+      Object.assign(view,current);recentering.reset();coupledRig.reset(spot.yaw);cameraClearance=null;
+      streaming().update?.([spot.x,spot.z],[0,0]);
+      ferryBusy=false;
+      gameState.save();
+      await manager.fade(false,'Ferry');
+    },
+    done(route){showToast('Arrived at '+route.name+'.',4000);ferryTransport.acknowledge();},
+    async recover({terminal}){
+      // Back to the terminal's own landing, validated; the fade always ends.
+      try{
+        const t=terminal??origin??ferryTerminals[0];
+        const fall=[...(t.routes[0]?.arrival?.candidates??[]),t.anchor].find(([x,z])=>stats.canWalk(x,z,character.collisionRadius));
+        if(fall){avatar.root.position.set(fall[0],stats.standAt?.(...fall)??stats.terrain?.at(...fall)??0,fall[1]);avatar.resetMotion();}
+        service.dock(t.side==='island'?'island':'mainland');
+      }catch(e){console.error('Ferry landing fallback failed:',e);}
+      ferryBusy=false;$('ferry-ride').classList.add('hidden');
+      try{await manager.fade(false,'Ferry');}catch{}
+      showToast('The ferry trip is not available right now. Try again.',4000);
+    },
+    visibility(hidden){previous=performance.now();void hidden;},
+  }});
+  $('ferry-skip').onclick=()=>ferryTransport.skip();
+  document.addEventListener('visibilitychange',()=>ferryTransport?.setHidden(document.hidden));
+}
+async function travelFerry(terminalId,destinationId){
+  const terminal=ferryTerminalById(ferryTerminals,terminalId);
+  const trip=ferryTrip(terminal,destinationId,{loaded:()=>true});
+  if(!trip.ok){showToast(trip.reason,3000);return;}
+  if(ferryTransport.isBusy())return;
+  closeModal();controls.reset();hideToast();$('action-wrap').classList.add('hidden');nearFerry=null;
+  ferryBusy=true;
+  const result=await ferryTransport.start(trip.route);
+  if(!result.ok&&ferryTransport.state==='idle')ferryBusy=false;
+}
 // Spec 0019: the metro, from a station's portal to another station already reached on foot.
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
@@ -657,13 +763,13 @@ manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward 
 manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,
   play:()=>{const on=avatar.toggleHoldRun();showToast(on?'Running in place · open Actions and tap again to stop':'Running stopped',3500);return true;}});
 const gestureActions=character.actions==='clips'?manButtons:approvedActions;
-const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy;
+const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy;
 function updateGestureActions(){
   if(!modalOpen)return;
   for(const {id,available} of gestureActions){
     const button=$(id);
     if(!button)continue;
-    const disabled=manager.loading||metroBusy||!available();
+    const disabled=manager.loading||metroBusy||ferryBusy||!available();
     if(button.disabled!==disabled)button.disabled=disabled;
   }
 }
@@ -887,7 +993,9 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
     throw new Error('Review is outside the station arrival area');
   showMetro(station);
 };
-if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null});
+if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
+if(reviewCapture)window.ferryTravel=async(terminalId,destinationId)=>travelFerry(terminalId,destinationId);
+if(reviewCapture)window.ferryOpen=id=>{const t=ferryTerminalById(ferryTerminals,id);if(t)showFerry(t);};
 if(reviewCapture)window.metroReview=()=>({stations:metroStations.map(s=>({id:s.id,ready:s.ready,destination:s.destination,portal:portalAura(s).center})),near:nearMetro?.id??null,busy:metroBusy});
 if(reviewCapture)window.inspectStationCorridor=()=>{
   const line=world?.city?corridorPolyline(world):null,position=[avatar.root.position.x,avatar.root.position.z];
@@ -923,7 +1031,7 @@ let previous=performance.now(),reviewFrame=0;
 function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
   if(!manager.active)return;
-  const blocked=manager.loading||modalOpen||mapOpen||metroBusy;
+  const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy;
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
   const [inputRight,inputForward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
@@ -957,6 +1065,7 @@ function animate(now){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
   }
+  if(ferryBusy)rideFerry(dt);
   if(turn?.planar){
     avatar.root.rotation.y=turn.locomotionHeading=coupledRig.faceKeyboardMotion(motion.heading,dt,turn.diagonal);
   }else if(turn)avatar.root.rotation.y=turn.locomotionHeading;
@@ -1031,9 +1140,9 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);
   nearPortal=manager.nearbyPortal([avatar.root.position.x,avatar.root.position.z]);
-  nearMetro=!blocked&&!nearPortal&&!metroBusy&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
+  nearMetro=!blocked&&!nearPortal&&!metroBusy&&!ferryBusy&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
   nearFerry=!blocked&&!nearPortal&&!nearMetro&&ferryTerminals.length?ferryTerminalAt(ferryTerminals,[avatar.root.position.x,avatar.root.position.z]):null;
-  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry)||manager.loading||modalOpen||mapOpen||metroBusy);
+  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry)||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy);
   if(nearPortal||nearMetro||nearFerry||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?'Ferry · '+nearFerry.name:nearMemory.memory.shortTitle);
   $('compass').textContent=(((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))<Math.PI/4||((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))>Math.PI*1.75)?'N':Math.sin(cameraYaw)>0?'O':'L';
   accum+=timing.real;frameCounter++;

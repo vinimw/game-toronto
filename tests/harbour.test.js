@@ -152,12 +152,12 @@ test('the harbour places are discoveries on the way, never an objective',()=>{
 });
 
 test('ferry foundation: one terminal, stable ids, three island destinations, all of them disabled',()=>{
-  const terminals=ferryRegistry({waterfront:data});
+  const terminals=ferryRegistry({waterfront:data},{regions:[]}); // V7 foundation: no region loaded
   assert.equal(terminals.length,1);
   const t=terminals[0];
   assert.equal(t.id,'jack-layton-ferry-terminal');
   assert.deepEqual(t.routes.map(r=>r.id).sort(),['centre-island','hanlans-point','wards-island']);
-  assert.deepEqual(Object.keys(FERRY_DESTINATIONS).sort(),['centre-island','hanlans-point','wards-island']);
+  assert.deepEqual(Object.keys(FERRY_DESTINATIONS).sort(),['centre-island','hanlans-point','toronto','wards-island']); // V8 added the way back
   for(const r of t.routes){assert.equal(r.enabled,false,r.id);assert.equal(r.region,null);assert.match(r.reason,/not running/);}
   assert.ok(t.berths.length>=3&&t.berths.every(b=>b.gate&&b.queue&&b.stop),'boarding and arrival points');
   for(const id of ['centre-island','wards-island','hanlans-point']){
@@ -165,14 +165,14 @@ test('ferry foundation: one terminal, stable ids, three island destinations, all
   }
   assert.equal(ferryTrip(t,'nowhere').ok,false);
   // With a region that exists and is loaded the very same terminal would allow it (future versions).
-  const future=ferryRegistry({waterfront:data},{regions:['centre-island']})[0];
+  const future=ferryRegistry({waterfront:data,ground:{water}},{regions:['centre-island']})[0];
   assert.equal(ferryTrip(future,'centre-island',{loaded:()=>false}).ok,false,'still loading');
   assert.equal(ferryTrip(future,'centre-island',{loaded:()=>true}).ok,true);
   assert.equal(ferryTrip(future,'wards-island',{loaded:()=>true}).ok,false);
 });
 
 test('the ferry interaction anchor is the ticket machine, reached on foot; the prompt says not running',()=>{
-  const [t]=ferryRegistry({waterfront:data});
+  const [t]=ferryRegistry({waterfront:data},{regions:[]});
   assert.equal(ferryTerminalAt([t],t.anchor)?.id,t.id);
   assert.equal(ferryTerminalAt([t],[t.anchor[0]+30,t.anchor[1]]),null);
   const html=ferryMarkup(t);

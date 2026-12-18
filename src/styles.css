@@ -127,3 +127,11 @@ button{touch-action:manipulation}
 }
 .config-action-options button:hover:not(:disabled) { background:#efe6d8; }
 .config-action-options button:disabled { opacity:.55; cursor:default; }
+
+/* Spec 0074: the ferry crossing readout and skip button */
+.ferry-ride{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:14px;background:rgba(37,60,54,.88);color:#f4f2ec;font-size:13px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.ferry-ride.hidden{display:none}
+.ferry-ride-bar{width:120px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.ferry-ride-bar span{display:block;height:100%;width:0;background:#8fd0e8}
+.ferry-ride button{border:0;border-radius:9px;padding:6px 11px;font:inherit;background:#f1e8da;color:#2f453a;cursor:pointer}
+.ferry-ride button:disabled{opacity:.5;cursor:default}
