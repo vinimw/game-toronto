@@ -34,6 +34,7 @@ export class ThirdPersonRig {
   reset(heading){
     this.heading=heading;
     this.planar=false;
+    this.touchFacing=null;
     this.endKeyboardGesture();
     this.keyboardOverride=0;
     this.keyboardAim=false;
@@ -74,6 +75,7 @@ export class ThirdPersonRig {
     const throttle=Math.hypot(steer,drive);
     if(keyboard||throttle>0)this.planar=keyboard;
     if(this.planar){
+      this.touchFacing=null;
       if(dragging||this.pendingManual)this.keyboardOverride=cameraSettings.manualOverrideDelay;
       const manual=this.keyboardOverride>0;
       this.keyboardOverride=Math.max(0,this.keyboardOverride-dt);
@@ -127,15 +129,33 @@ export class ThirdPersonRig {
       return {move:{right:steer*scale,forward:drive*scale,yaw:moveYaw},cameraYaw,targetYaw,
         locomotionHeading:this.heading,manual,planar:true,diagonal,steeringYaw:curveHeading,following};
     }
+    const manual=dragging||this.pendingManual||this.manual&&throttle===0;
+    const resumeFromView=this.manual&&throttle>0;
+    this.pendingManual=false;
+    this.manual=manual;
+    if(drive<0||manual&&throttle>0){
+      const targetYaw=manual?manualYaw:yaw;
+      const cameraYaw=advanceCameraYaw(yaw,targetYaw,dt,{rate:cameraSettings.orbit});
+      const heading=angleDelta(0,cameraYaw-Math.atan2(steer,drive));
+      this.touchFacing=advanceCameraYaw(this.touchFacing??this.heading,heading,dt,{rate:9});
+      // Keep the camera's bearing independent of the body turning to walk back.
+      this.heading=cameraYaw;
+      return {move:{right:steer,forward:drive,yaw:cameraYaw},cameraYaw,targetYaw,
+        locomotionHeading:this.touchFacing,manual};
+    }
+
+    if(resumeFromView)this.heading=yaw;
     const turn=-steerResponse(steer,this.steerResponse)*this.turnRate*dt;
     const midHeading=this.heading+turn/2;
     this.heading=angleDelta(0,this.heading+turn);
-    const move={right:0,forward:(drive<0?-1:1)*Math.min(1,throttle)*chordScale(turn),yaw:midHeading};
-    const manual=dragging||this.pendingManual||this.manual&&throttle===0;
-    this.pendingManual=false;
+    const move={right:0,forward:throttle*chordScale(turn),yaw:midHeading};
+    if(this.touchFacing!==null&&throttle>0){
+      this.touchFacing=advanceCameraYaw(this.touchFacing,this.heading,dt,{rate:9});
+      if(Math.abs(angleDelta(this.touchFacing,this.heading))<.005)this.touchFacing=null;
+    }
     if(!manual)this.align();
     const targetYaw=manual?manualYaw:this.heading;
     const cameraYaw=advanceCameraYaw(yaw,targetYaw,dt,{rate:manual?cameraSettings.orbit:this.cameraRate});
-    return {move,cameraYaw,targetYaw,locomotionHeading:this.heading,manual};
+    return {move,cameraYaw,targetYaw,locomotionHeading:this.touchFacing??this.heading,manual};
   }
 }

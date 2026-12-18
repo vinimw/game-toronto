@@ -52,18 +52,34 @@ for(const fps of [30,60,120]){
     }
   });
 
-  test(`manual orbit leaves the driven path unchanged at ${fps} Hz`,()=>{
-    const manual=sim(fps,3.12), automatic=sim(fps,3.12);
-    for(let i=0;i<fps;i++){
-      const a=automatic(-1,1),b=manual(-1,1,{dragging:true,manualYaw:-1});
-      assert.deepEqual(b.position,a.position);
-      close(b.locomotionHeading,a.locomotionHeading);
-      assert.equal(b.manual,true);
-      assert.equal(b.targetYaw,-1);
-    }
-    const resumed=manual(0,1);
+  test(`touch orbit steers advance and keeps its direction after release at ${fps} Hz`,()=>{
+    const step=sim(fps,3.12);
+    let result;
+    for(let i=0;i<fps;i++)result=step(0,.7,{dragging:true,manualYaw:-1});
+    assert.equal(result.manual,true);
+    close(angleDelta(result.cameraYaw,result.move.yaw),0);
+    close(angleDelta(result.locomotionHeading,result.cameraYaw),0,.06);
+    const resumed=step(0,.7);
     assert.equal(resumed.manual,false);
-    assert.equal(resumed.targetYaw,resumed.locomotionHeading);
+    close(angleDelta(result.cameraYaw,resumed.move.yaw),0);
+    close(angleDelta(resumed.cameraYaw,result.cameraYaw),0);
+  });
+
+  test(`touch reverse turns the body and keeps the orbit steady at ${fps} Hz`,()=>{
+    const step=sim(fps);
+    const first=step(0,-1);
+    assert.ok(Math.abs(first.locomotionHeading)<.4*Math.PI,'first frame turns gradually');
+    let result;
+    for(let i=0;i<fps;i++)result=step(0,-1);
+    close(result.position[0],0);
+    assert.ok(result.position[1]>WALK_SPEED);
+    close(result.cameraYaw,0);
+    close(Math.abs(result.locomotionHeading),Math.PI,.002);
+    const idle=step(0,0);
+    close(idle.locomotionHeading,result.locomotionHeading);
+    const resumed=step(0,1);
+    close(resumed.move.yaw,0);
+    assert.ok(Math.abs(angleDelta(idle.locomotionHeading,resumed.locomotionHeading))<.4*Math.PI);
   });
 }
 
@@ -135,9 +151,9 @@ test('a short orbit gesture holds the view at rest until travel resumes',()=>{
   const idle=step(0,drag.cameraYaw);
   assert.equal(idle.targetYaw,1);
   const resumed=step(1,idle.cameraYaw);
-  assert.equal(resumed.targetYaw,0);
+  close(resumed.targetYaw,idle.cameraYaw);
   assert.equal(resumed.manual,false);
-  assert.ok(resumed.cameraYaw<idle.cameraYaw);
+  close(resumed.cameraYaw,idle.cameraYaw);
 });
 
 for(const fps of [30,60,120]){

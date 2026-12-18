@@ -72,5 +72,6 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0066](0066-proporcao-e-profundidade-na-selecao.md) | Proporção, profundidade e caminhada na seleção; andar e correr do personagem masculino | implementada | personagem, ui, camera, animação | 0065, 0064; `characters/`, avatares |
 | [0067](0067-jogo-todo-em-ingles.md) | Jogo todo em inglês | implementada | ui, processo | 0065; `index.html`, `src/`, `.claude/rules/` |
 | [0068](0068-chegada-segura-metro.md) | Chegadas do metrô e movimento do cabelo | implementada | mapa-dados, controles, camera, personagem, processo | 0002, 0019, 0063 |
+| [0071](0071-direcao-do-joystick-mobile.md) | Direção do joystick e câmera touch | implementada | controles, camera, personagem | 0001, 0008 |
 
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.
