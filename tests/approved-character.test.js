@@ -93,3 +93,41 @@ test('all repeating gaits start at zero without the exported one-frame hold',asy
     assert.ok(Math.abs(track.times.at(-1)-clip.duration)<1e-7);
   }
 });
+
+test('hair responds to head motion without lag from horizontal world travel',async()=>{
+  const {Bone,Group}=await import('three');
+  const {Springs}=await import('../src/approved-character/springs.js');
+  function rig(){
+    const root=new Group(),head=new Bone(),bones=new Map();
+    root.add(head);
+    for(const chain of physics.hair.chains){
+      let parent=head;
+      for(const name of chain){
+        const bone=new Bone();
+        bone.position.y=.11;
+        if(parent===head)bone.rotation.x=Math.PI-.22;
+        parent.add(bone);bones.set(name,bone);parent=bone;
+      }
+    }
+    const springs=new Springs(bones,{...physics,cloth:{chains:[]},colliders:[]},1);
+    return {root,head,springs};
+  }
+  const fixed=rig(),moving=rig();
+  let peak=0;
+  for(let i=0;i<120;i++){
+    moving.root.position.z=i*.18;
+    for(const {root,head,springs} of [fixed,moving]){
+      head.rotation.y=.26*Math.sin(i*.13);
+      springs.update(1/60,i/60,'balanced',root.position);
+    }
+    for(const [index,node] of moving.springs.groups[0].entries()){
+      const angle=node.bone.quaternion.angleTo(node.rest);
+      peak=Math.max(peak,angle);
+      assert.ok(angle<=node.limit+1e-6);
+      assert.ok(node.bone.quaternion.angleTo(fixed.springs.groups[0][index].bone.quaternion)<1e-6);
+    }
+  }
+  assert.ok(peak>.015,'head movement still bends the hair');
+  moving.springs.reset();
+  for(const {bone,rest} of moving.springs.groups[0])assert.ok(bone.quaternion.angleTo(rest)<1e-6);
+});

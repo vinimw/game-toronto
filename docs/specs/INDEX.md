@@ -73,3 +73,4 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0067](0067-jogo-todo-em-ingles.md) | Jogo todo em inglês | implementada | ui, processo | 0065; `index.html`, `src/`, `.claude/rules/` |
 | [0068](0068-chegada-segura-metro.md) | Teleporte para uma saída segura do metrô | implementada | mapa-dados, controles, camera | 0019, streaming de Toronto |
 | [0069](0069-vista-saidas-bloor.md) | Vista nas saídas de High Park, Keele e Dundas West | implementada | camera, controles | 0068 |
+| [0070](0070-movimento-natural-do-cabelo.md) | Movimento secundário do cabelo | implementada | personagem | 0063, molas do avatar feminino |
