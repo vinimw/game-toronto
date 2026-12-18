@@ -18,15 +18,17 @@ const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx
 
 export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
-export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null}={}){
+export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null,roads=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
-  if(underpasses.length||cutWalls.length||water)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
+  if(underpasses.length||cutWalls.length||water||roads.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
   const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:800000});
   // Spec 0043 (revisão 10): retaining walls squared into vertical cuts, then the underpasses
   // carved (their walls are trenches too); the retaining walls next to an underpass are its own.
   const near=(x,z)=>underpasses.some(w=>w.points.some((q,i)=>i&&segmentDistance([x,z],w.points[i-1],q)<(w.half??4)+14));
   const lake=water?createWater(water,data.zeroMeters??0):null;
   if(lake)shoreGround(terrain,data,lake);
+  // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
+  if(roads.length)regradeStreets(terrain,data,roads,lake);
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
@@ -73,6 +75,55 @@ export function shoreGround(terrain,data,water){
     values.set(k,best?Math.max(data.heightsCm[best.n],floor):bed);
   }
   for(const [k,v] of values)data.heightsCm[k]=v;
+}
+
+// Spec 0072: street regrade. The 8 m grid cannot hold a street's profile: its vertices sit on
+// the carriageway, the median and the verge at once, and the HRDEM's small cross relief (1 to
+// 2 m, trees' and walls' leftovers included) turned medians into mounds and lanes into
+// trenches. Along each vehicular street the ground within the road, its walks and a short
+// verge takes the street's own profile, the terrain under the centreline smoothed over
+// `window` metres, so a street has no cross slope and no bump; the verge fades back into the
+// terrain. Two streets side by side (a median) each level their own half. The lake's edge
+// (shore walls) and everything under 12 m from it is left to `shoreGround`.
+export const STREET_CLASSES={primary:9,trunk:9,secondary:8,tertiary:7,residential:5.5,unclassified:5.5,living_street:5};
+export function regradeStreets(terrain,data,roads,water=null,{step=4,window=28,verge=7,walks=4}={}){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
+  const best=new Float32Array(width*height).fill(Infinity),target=new Float32Array(width*height),reach=new Float32Array(width*height);
+  const x0=xAt(0),z0=zAt(0);
+  for(const road of roads){
+    const half=STREET_CLASSES[road.highway];if(!half||road.tunnel||road.bridge||road.points?.length<2)continue;
+    const flat=half+walks,outer=flat+verge;
+    // Resample every `step` metres and read the terrain under the centreline.
+    const pts=[];let carried=0;
+    for(let i=1;i<road.points.length;i++){
+      const [ax,az]=road.points[i-1],[bx,bz]=road.points[i],len=Math.hypot(bx-ax,bz-az);
+      for(let d=carried;d<len;d+=step)pts.push([ax+(bx-ax)*d/len,az+(bz-az)*d/len]);
+      carried=((carried-len)%step+step)%step;
+    }
+    pts.push(road.points.at(-1));
+    if(pts.length<2)continue;
+    const raw=pts.map(([x,z])=>terrain.at(x,z)),span=Math.max(1,Math.round(window/step));
+    const smooth=raw.map((_,i)=>{let sum=0,n=0;for(let j=Math.max(0,i-span);j<=Math.min(raw.length-1,i+span);j++){sum+=raw[j];n++;}return sum/n;});
+    for(let i=0;i<pts.length;i++){
+      const [x,z]=pts[i],c0=Math.max(0,Math.ceil((x-outer-x0)/dx)),c1=Math.min(width-1,Math.floor((x+outer-x0)/dx));
+      const r0=Math.max(0,Math.ceil((z-outer-z0)/dz)),r1=Math.min(height-1,Math.floor((z+outer-z0)/dz));
+      for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
+        const d=Math.hypot(xAt(c)-x,zAt(r)-z);if(d>outer)continue;
+        const k=r*width+c;if(d>=best[k])continue;
+        best[k]=d;target[k]=smooth[i];reach[k]=flat;
+      }
+    }
+  }
+  const changed=[];
+  for(let k=0;k<best.length;k++){
+    if(best[k]===Infinity)continue;
+    const c=k%width,r=(k-c)/width,x=xAt(c),z=zAt(r);
+    if(water&&(water.contains(x,z)||water.shoreDistance(x,z,12)<12))continue;
+    const fade=best[k]<=reach[k]?1:Math.max(0,1-(best[k]-reach[k])/verge);
+    const now=data.heightsCm[k]/100-zero;
+    changed.push([k,Math.round((now+(target[k]-now)*fade+zero)*100)]);
+  }
+  for(const [k,v] of changed)data.heightsCm[k]=Math.max(0,Math.min(40000,v));
 }
 
 // Spec 0043 (revisão 8): street underpasses. The HRDEM keeps the rail corridor's surface over an

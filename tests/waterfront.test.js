@@ -7,7 +7,7 @@ import {createWater,createSurfaces,waveLift} from '../src/waterfront-geo.js';
 import {deckProfiles,extendOpenEnds,deckSurface,deckWalker,ENTRY,DECK_HEIGHT,isElevatedRoad} from '../src/toronto-gardiner.js';
 import {quayTrafficPlan,createTraffic} from '../src/toronto-traffic.js';
 import {kerbsOffTracks} from '../src/toronto-corridor.js';
-import {torontoGround} from '../src/toronto-ground.js';
+import {torontoGround,regradeStreets} from '../src/toronto-ground.js';
 import {TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
 
 const json=path=>JSON.parse(readFileSync(new URL('../public/data/'+path,import.meta.url),'utf8'));
@@ -148,4 +148,19 @@ test('she climbs a ramp from the ground, is held between its parapets and walks 
   // A jump (a teleport) never lands her on the deck from the air.
   walker.stand(.2,0,0);walker.stand(60,50,0);
   assert.ok(!walker.on);
+});
+
+test('a street has no cross slope: its median and verges take the street\'s own level',()=>{
+  // A 9 × 9 grid of 8 m cells; a mound (1.5 m) lies on the east-west street at z = 32.
+  const width=9,height=9,zero=0,heightsCm=Array.from({length:width*height},(_,k)=>{const c=k%width,r=(k-c)/width;return 10000+(r===4?150:0)+(r===3||r===5?60:0)+c*2;});
+  const data={heightsCm,zeroMeters:zero};
+  const terrain={width,height,xAt:c=>c*8,zAt:r=>r*8,at:(x,z)=>{const c=Math.min(width-2,Math.floor(x/8)),r=Math.min(height-2,Math.floor(z/8));const g=(i,j)=>heightsCm[j*width+i]/100;const u=x/8-c,v=z/8-r;return g(c,r)*(1-u)*(1-v)+g(c+1,r)*u*(1-v)+g(c,r+1)*(1-u)*v+g(c+1,r+1)*u*v;}};
+  regradeStreets(terrain,data,[{highway:'secondary',points:[[0,32],[64,32]]},{highway:'footway',points:[[0,0],[64,0]]},{highway:'secondary',bridge:true,points:[[0,64],[64,64]]}]);
+  const row=r=>heightsCm.slice(r*width,r*width+width);
+  const along=row(4),spread=Math.max(...along)-Math.min(...along);
+  assert.ok(spread<40,'the street\'s row is level along its length');
+  for(const r of [3,5])assert.ok(Math.abs(row(r)[4]-along[4])<=1,'the verge takes the street level');
+  assert.ok(row(0).every((v,c)=>v===10000+c*2),'a footway is left alone');
+  assert.ok(row(8).every((v,c)=>v===10000+c*2),'a bridge is left alone');
+  assert.ok(row(1)[4]>=10000&&row(1)[4]<=heightsCm[1*width+4]+1,'beyond the verge the terrain stays');
 });

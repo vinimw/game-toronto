@@ -69,7 +69,7 @@ export async function loadTorontoCity(onProgress=()=>{}){
   // Spec 0072: the waterfront (shore, decks, parks). Without it the scene has no lake.
   const waterfront=data.waterfront?.file?await readGeography(data.waterfront.file,report).catch(error=>{console.warn('Toronto: waterfront unavailable.',error);return null;}):null;
   const valid=waterfront?.origin?.lat===world.origin.lat&&waterfront.origin.lon===world.origin.lon&&waterfront.water?.length>3;
-  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[],water:valid?waterfront:null});}
+  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[],water:valid?waterfront:null,roads:data.overview?.file?(overview?.roads??[]).filter(r=>!r.walk):[]});}
   catch(error){console.warn('Toronto: invalid terrain, flat ground.',error);world.city.ground=null;}
   if(valid&&world.city.ground){
     world.city.waterfront=waterfront;
