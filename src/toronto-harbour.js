@@ -227,7 +227,11 @@ export function harbourBuilders({data,plan,at,flat,water,kit,lake,level,own}){
     }
     // Boarding gates and fence: closed swing gates in a steel fence (visible barriers, spec 0073).
     const line=plan.gateLine;
-    for(let i=1;i<line.length;i++)for(const p of densify([line[i-1],line[i]],1.6))fenceBay(b,p);
+    for(let i=1;i<line.length;i++){
+      const a=line[i-1],q=line[i];
+      for(const p of densify([a,q],1.6))fenceBay(b,p);
+      for(const h of [1.15,.55])bar(b.solid,[a[0],at(...a)+h,a[1]],[q[0],at(...q)+h,q[1]],.03,colour.steel);
+    }
     for(const g of plan.gates)gate(b,g);
     // Waiting area: benches under the canopy, along the ticket side.
     if(canopy){

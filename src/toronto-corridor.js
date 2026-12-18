@@ -233,6 +233,9 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   if(homes){root.add(homes.root);disposers.push(()=>homes.dispose());}
   for(const f of [...buildings,...(unionFeature?[unionFeature]:[]),...data.buildings.filter(b=>stationBuildings.has(b.osmId))]){
     const ring=normalizeRing(f.points);if(!ring||ring.length<3||elevated.has(f.osmId))continue; // she walks under a skywalk
+    // Spec 0073: a roof (`building=roof`, a canopy on posts) is walked under: its posts are solid, its footprint is not.
+    if(f.tags?.building==='roof'){const walks=sector.features.filter(w=>w.kind==='path'&&w.points?.length>1);
+      ring.forEach(([x,z],i)=>!walks.some(w=>w.points.some((q,k)=>k&&nearSegment([x,z],w.points[k-1],q)<1.3))&&obstacles.push({id:`corridor:${id}:canopy:${f.osmId}:${i}`,sector:id,kind:'furniture',x,z,radius:.14,height:3.3}));continue;}
     obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
   }
   for(const plan of built.plans)cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:plan.minY?(plan.base??0)+plan.minY:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});

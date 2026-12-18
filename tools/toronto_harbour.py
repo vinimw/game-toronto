@@ -21,6 +21,9 @@ TERMINAL_OUTER, TERMINAL_INNER = 168876339, 168876341
 TERMINAL_BUILDINGS = {894051291: 'ticket-hall', 894051293: 'queue-shelter', 894051292: 'toll-canopy'}
 TERMINAL_STOPS = (89162451, 124499329, 388511945, 3526355346)
 TERMINAL_GATES = (8309595750, 8309595747, 8309595748, 8309595749)
+# The boarding fence carries on east from the canopy's corner to the water, closing the berths (ESTIMATED line:
+# OSM maps the gates and a short fence, not the rest of the barrier).
+FENCE_EAST = ((7276.0, 1331.5), (7298.0, 1331.0))
 # The three island ferries of the terminal, from their OSM route relations (way ids 10427160,
 # 13538984, 33910090): the destination ids the runtime's ferry module keeps.
 ROUTES = (
@@ -172,7 +175,7 @@ def layer(raw, project, water):
     start = [p for p in start if ordered and p[1] > ordered[0][1] + 1]  # the leg south of the first gate
     tail = [p for p in outer if ordered and math.hypot(p[0] - ordered[-1][0], p[1] - ordered[-1][1]) > 4]
     end = min(tail, key=lambda p: math.hypot(p[0] - ordered[-1][0], p[1] - ordered[-1][1])) if tail else None
-    fence = start + ordered + ([end] if end else [])
+    fence = start + ordered + ([end] if end else []) + [list(p) for p in FENCE_EAST]
     stops = [{'osmId': n, 'ref': nodes[n]['tags'].get('ref'), 'point': at(n)} for n in TERMINAL_STOPS if n in nodes]
     ticket = at(6766650049) if 6766650049 in nodes else None  # the public-transport ticket machine, under the canopy
     clock = at(9920786711) if 9920786711 in nodes else None
