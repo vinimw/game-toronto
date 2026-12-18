@@ -1,4 +1,4 @@
-// Spec 0068: the waterfront's geometry rules, free of rendering: where the lake is, which decks
+// Spec 0072: the waterfront's geometry rules, free of rendering: where the lake is, which decks
 // and knolls are walked on, and how high they stand. Local metres (x east, z south).
 import {nearSegment,pointInPolygon} from './geo.js';
 

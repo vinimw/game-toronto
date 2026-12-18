@@ -66,7 +66,7 @@ export async function loadTorontoCity(onProgress=()=>{}){
   if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads}:{roads:[]};
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
   // Spec 0019: the crop covers the whole V4 corridor (`terrainBox`), not only the 0018 context.
-  // Spec 0068: the waterfront (shore, decks, parks). Without it the scene has no lake.
+  // Spec 0072: the waterfront (shore, decks, parks). Without it the scene has no lake.
   const waterfront=data.waterfront?.file?await readGeography(data.waterfront.file,report).catch(error=>{console.warn('Toronto: waterfront unavailable.',error);return null;}):null;
   const valid=waterfront?.origin?.lat===world.origin.lat&&waterfront.origin.lon===world.origin.lon&&waterfront.water?.length>3;
   try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[],water:valid?waterfront:null});}

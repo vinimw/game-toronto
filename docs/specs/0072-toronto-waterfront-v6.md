@@ -1,10 +1,10 @@
-# 0068 · Waterfront de Toronto: Queens Quay, Harbourfront, HTO Park e Music Garden (City Expansion V6)
+# 0072 · Waterfront de Toronto: Queens Quay, Harbourfront, HTO Park e Music Garden (City Expansion V6)
 
 - **Status:** implementada
 - **Data:** 2026-12-17
 - **Área:** mapa-dados, render, ui, performance, assets, build-tooling
 - **Depende de:** 0015 (cena Toronto), 0017 (ruas e prédios), 0018 (grade de 200 m, HRDEM), 0019 (corredor, metrô), 0041/0042 (pintura viária), 0043 (distrito da CN Tower), 0065 (início no portão do High Park), 0067 (jogo em inglês)
-- **Afeta:** importador (`import_toronto_city.py`), `toronto-terrain.json` (cresce para o sul), setores das linhas 7–8 (refeitos), Gardiner nos setores aprovados (deixa de ser desenhada no chão), `toronto-ground.js`, `toronto-scene.js`, `toronto-corridor.js`, `toronto-objectives.js`, `local-map.js`
+- **Afeta:** 0065 (Decisão 5, personagem salvo), importador (`import_toronto_city.py`), `toronto-terrain.json` (cresce para o sul), setores das linhas 7–8 (refeitos), Gardiner nos setores aprovados (deixa de ser desenhada no chão), `toronto-ground.js`, `toronto-scene.js`, `toronto-corridor.js`, `toronto-objectives.js`, `local-map.js`
 - **Specs lidas antes de começar:** INDEX, 0015, 0017, 0018, 0019, 0041, 0042, 0043, 0065, 0067
 
 ## Contexto
@@ -95,6 +95,9 @@ Verificado: captura do ponto do buraco antes e depois, captura da Queens Quay, c
 
 ## Degrau na entrada das pontes (usuário, 2026-12-18)
 Problema: na cabeceira da ponte da Blue Jays Way o chão pulava do relevo para a altura do tabuleiro de uma vez, e o asfalto virava uma cunha inclinada ("buraco no solo"). Decisão: nos primeiros e últimos 16 m (APPROACH) o chão sob o tabuleiro sobe do relevo até o nível do tabuleiro (`toronto-spans.js`), e a laje e os parapetos só começam onde o tabuleiro já está nivelado. Verificado por captura do local e travessia a pé da Spadina (2 sentidos) e da Blue Jays Way. O morro do canteiro central da Spadina com a Front (o relevo HRDEM tem a pista até 2 m abaixo do canteiro) não foi alterado.
+
+## Personagem salvo (usuário, 2026-12-17)
+Incorporada aqui (uma spec por PR; antes era a 0069). Com uma escolha salva (gravada em "Start Journey"), o jogo abre direto com ela, sem a tela de seleção; isso substitui, só neste ponto, a Decisão 5 da 0065. Sem escolha salva, ou com o armazenamento indisponível, a tela aparece como antes. `?select=1` mostra a tela de novo (até existir a troca dentro do jogo); `?character=<id>` vale só para aquela abertura. Arquivos: `selection-store.js` (`savedCharacterChoice`), `boot.js`, `main.js` e o teste da seleção. Chromium headless: primeira visita mostra a tela, a segunda entra direto, `?select=1` mostra a tela. A troca de personagem dentro do jogo fica para uma PR futura.
 
 ## Notas posteriores
 *(append-only)*

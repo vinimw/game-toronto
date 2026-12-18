@@ -3,7 +3,7 @@ import {DEFAULT_CHARACTER_ID,isCharacterId} from './registry.js';
 
 export const CHARACTER_KEY='toronto-live-character-v1';
 
-// The confirmed choice, or null on a first visit (spec 0069: with one, the screen is skipped).
+// The confirmed choice, or null on a first visit (spec 0072: with one, the screen is skipped).
 export function savedCharacterChoice(storage){
   try{
     const id=storage?.getItem(CHARACTER_KEY);

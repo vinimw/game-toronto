@@ -1,4 +1,4 @@
-// Spec 0068: street bridges over the rail corridor. The HRDEM is bare earth, so a bridge way
+// Spec 0072: street bridges over the rail corridor. The HRDEM is bare earth, so a bridge way
 // followed the ground down into the cutting. Each crossing (the OSM bridge ways of one bridge)
 // becomes one deck: ground height over its footprint, a slab, parapets and piers. Alignment is from
 // OSM; widths, the straight grade between the abutments, slab and piers are ESTIMATED.

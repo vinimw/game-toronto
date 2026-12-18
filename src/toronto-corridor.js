@@ -97,7 +97,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Streets: kerbs and crosswalks, surfaces and paint, then furniture at mapped nodes.
   sector.city.points=[...sector.city.points,...lampPoints(sector,sector.city.points)];
   const plan=streetPlan(sector,data.bounds);
-  // Spec 0068: on the waterfront no kerb crosses the streetcar tracks (corner returns of the
+  // Spec 0072: on the waterfront no kerb crosses the streetcar tracks (corner returns of the
   // split carriageways ran over them).
   const tracks=data.waterfront?world.city?.waterfront?.tracks??[]:[];
   if(tracks.length)plan.kerbs=kerbsOffTracks(plan.kerbs,tracks);
@@ -156,7 +156,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     if(rail.bridge&&rail.bridge!=='no')continue;
     if(rail.railway==='tram'){for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.035,steel);continue;}
     for(const seg of pieces(rail.points)){
-      // Spec 0068: under a bridge deck the track is out of sight (draping would lift it onto it).
+      // Spec 0072: under a bridge deck the track is out of sight (draping would lift it onto it).
       if(ground?.spans?.contains((seg[0][0]+seg[1][0])/2,(seg[0][1]+seg[1][1])/2))continue;
       const over=overRoad(seg);
       if(over){onDeck.push({seg,bed:over.bed,c:over.c});continue;}

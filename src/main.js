@@ -1,7 +1,8 @@
-import {createWalkTest} from './movement.js';
+import {sectorId} from './toronto-sectors.js';
+import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
-import {metroRegistry,metroPortalAt,metroMarkup,portalAura} from './metro.js';
+import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
 import {FLAGS,createSettings} from './settings.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
@@ -78,7 +79,7 @@ $('game').appendChild(renderer.domElement);
 // counted here and awaited before the first scene so it never swaps in later.
 const progress=new LoadingProgress();
 // Spec 0065: the character chosen on the selection screen, or ?character=<id> on a direct entry.
-// Spec 0069: otherwise the saved choice.
+// Spec 0072: otherwise the saved choice.
 const requested=handoff?.id??flags.get('character');
 let chosen=null;try{chosen=savedCharacterChoice(localStorage);}catch{/* storage blocked */}
 const character=getCharacter(isCharacterId(requested)?requested:chosen);
@@ -541,26 +542,39 @@ async function travelMetro(fromId,toId){
   if(!to||metroBusy||manager.loading)return;
   metroBusy=true;closeModal();controls.reset();hideToast();
   $('action-wrap').classList.add('hidden');nearMetro=null;
+  let message;
   const streaming=stats.streaming;
   try{
     await manager.fade(true,'Subway · '+to.name);
     $('transition-stage').textContent='Preparing the station exit';
     // The sectors around the exit are built before she stands there (no pop-in, no void).
     await streaming?.primeSurroundings?.(to.destination,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparing the exit · ${done} of ${total} sections`;}});
-    // A safe spot: the arrival point, else the nearest free one around it (never inside a wall).
-    let [x,z]=to.destination;
-    if(!stats.canWalk(x,z)){
-      search:for(let r=.5;r<=6;r+=.5)for(let a=0;a<16;a++){const px=x+Math.cos(a/16*Math.PI*2)*r,pz=z+Math.sin(a/16*Math.PI*2)*r;if(stats.canWalk(px,pz)){x=px;z=pz;break search;}}
-    }
-    avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
-    avatar.root.rotation.y=current.yaw=to.heading;avatar.resetMotion();
-    Object.assign(view,current);recentering.reset();coupledRig.reset(to.heading);cameraClearance=null;
-    streaming?.update?.([x,z],null);
+    const bloorExit=to.source==='0018';
+    const arrivalYaw=bloorExit?to.heading+Math.PI/2:to.heading;
+    const canopy=to.id==='high-park-station'&&world.features.find(f=>f.stationPart==='canopy');
+    const arrival=findMetroExit(to,{
+      canWalk:(x,z,r)=>stats.canWalk(x,z,r)&&(!canopy||!overlapsPolygon([x,z],canopy.points,2)),
+      height:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z),
+      visible:(x,y,z)=>{
+        const camera=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],
+          {...current,yaw:arrivalYaw},stats,null,0,cameraSettings);
+        return !camera.diagnostics.excessiveProximity&&(!bloorExit||
+          (camera.pitch<=current.pitch+.05&&camera.distance>=current.distance*.9));
+      },
+      sectorReady:(x,z)=>streaming.sectorReady(sectorId(x,z)),
+    });
+    if(!arrival)throw new Error('No safe subway exit at '+to.id);
+    const [x,y,z]=arrival;
+    avatar.root.position.set(x,y,z);
+    avatar.root.rotation.y=current.yaw=arrivalYaw;avatar.resetMotion();
+    Object.assign(view,current);recentering.reset();coupledRig.reset(arrivalYaw);cameraClearance=null;
+    streaming?.update?.([x,z],[0,0]);
     gameState.save();
-  }catch(error){console.error('Metro travel failed:',error);showToast('The subway trip is not available right now. Try again.',5000);}
+    message=`Arrived at ${to.name}.`;
+  }catch(error){console.error('Metro travel failed:',error);message='The subway trip is not available right now. Try again.';}
   finally{
     try{await manager.fade(false,'Subway');}finally{metroBusy=false;}
-    showToast(`${to.name} · you came out on the sidewalk, in front of the station entrance.`,4000);
+    showToast(message,4000);
   }
 }
 // Spec 0064: "Correr sozinho" holds forward + run so the run can be inspected and photographed
@@ -771,7 +785,7 @@ if(reviewCapture){
     return {waterId:174225267};
   };
   window.groundingReviewHeight=(x,z)=>stats.terrain?.at(x,z)??0;
-  window.inspectAvatarPosition=()=>avatar.root.position.toArray(); // spec 0068: where she stands, height included
+  window.inspectAvatarPosition=()=>avatar.root.position.toArray(); // spec 0072: where she stands, height included
   window.planExplorationReview=id=>{
     const connection=explorationConnections.find(route=>route.id===id);
     if(!connection||world?.dataset!=='high-park-expanded')throw new Error('Invalid review route.');
@@ -822,7 +836,7 @@ if(reviewCapture)window.planBloorWalk=async(from,to)=>{
 if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity,clearance=.35}={})=>{
   const {walkGraph,clearRoute,stitchWalks}=await import('./toronto-walk-graph.js');
   const walks=(world.city.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',osmId:'overview',tags:{highway:r.highway,layer:r.layer},points:r.points}));
-  // Spec 0068: the mapped waterfront walkways and public piers' paths.
+  // Spec 0072: the mapped waterfront walkways and public piers' paths.
   const shore=(world.city.waterfront?.paths??[]).filter(p=>!p.area).map(p=>({kind:'path',osmId:p.osmId??'waterfront',tags:{highway:p.highway},points:p.points}));
   const features=[...world.features.filter(f=>f.kind==='path'),...walks,...shore];
   // A walk node inside something solid that is built now (a subway entrance node at the top of
@@ -863,6 +877,13 @@ if(reviewCapture)window.planCorridorWalk=async(from,to,{horizon=Infinity,clearan
   return {from,to,length:route?.length??null,ways:[],waypoints,joins:route?.joins??null,complete,cleared:Boolean(line)};
 };
 // Spec 0019 review: where a station's metro portal is (its aura's centre).
+// Exercise the production station menu from its arrival sidewalk in browser reviews.
+if(reviewCapture)window.openMetroArrivalReview=id=>{
+  const station=metroStations.find(s=>s.id===id);
+  if(!station||Math.hypot(avatar.root.position.x-station.destination[0],avatar.root.position.z-station.destination[1])>12)
+    throw new Error('Review is outside the station arrival area');
+  showMetro(station);
+};
 if(reviewCapture)window.metroReview=()=>({stations:metroStations.map(s=>({id:s.id,ready:s.ready,destination:s.destination,portal:portalAura(s).center})),near:nearMetro?.id??null,busy:metroBusy});
 if(reviewCapture)window.inspectStationCorridor=()=>{
   const line=world?.city?corridorPolyline(world):null,position=[avatar.root.position.x,avatar.root.position.z];
@@ -1017,7 +1038,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   }
   stats.setDetailFocus?.(camera.position.x,camera.position.z);
   camera.getWorldDirection(viewDirection);
-  if(!world.streamingEager)stats.streaming?.update([avatar.root.position.x,avatar.root.position.z],
+  if(!metroBusy&&!world.streamingEager)stats.streaming?.update([avatar.root.position.x,avatar.root.position.z],
     dt>0?[(avatar.root.position.x-previousPosition[0])/dt,(avatar.root.position.z-previousPosition[1])/dt]:[0,0],
     [viewDirection.x,viewDirection.z],{renderer,camera,position:[camera.position.x,camera.position.z],
       cosHalfFov:1/Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*camera.aspect)});

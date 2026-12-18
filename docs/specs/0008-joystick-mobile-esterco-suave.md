@@ -39,3 +39,5 @@ Constantes nomeadas e expostas em `coupledRigSettings` (`turnRate`, `steerDeadZo
 
 ## Notas posteriores
 *(append-only)*
+
+- [0071](0071-direcao-do-joystick-mobile.md) ajusta a caminhada para trás e o rumo durante a órbita touch.

@@ -69,7 +69,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     if(!sector.context)return emptyContext;
     const {assets}=await import('./asset-fetch.js');
     const data=JSON.parse(new TextDecoder().decode(await assets.load(sector.context)));
-    // Spec 0068: motorway ways are the Gardiner module's (deck and ground ramps).
+    // Spec 0072: motorway ways are the Gardiner module's (deck and ground ramps).
     if(world.city?.waterfront)for(const key of ['roads','edge'])if(data[key])data[key]=data[key].filter(road=>!isElevatedRoad(road));
     return data;
   };
@@ -165,7 +165,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   obstacles.push(...landmarkObstacles(world.city?.landmarks),...crossingObstacles(world.city?.landmarks));
   // Spec 0043 (revisão 10): the vertical cuts (retaining walls, the Lower Simcoe underpass).
   const deckAbove=deckCeiling(world.city?.landmarks,ground?(x,z)=>ground.at(x,z):null);
-  // Spec 0068: the cutting's walls open where a bridge deck crosses them.
+  // Spec 0072: the cutting's walls open where a bridge deck crosses them.
   const landmarkDeck=underBridge(world.city?.landmarks?.landmarks,1);
   const openWall=(x,z)=>Boolean(landmarkDeck?.(x,z))||Boolean(ground?.spans?.contains(x,z,.5));
   // ...and stop under its surface (the wall stays below it, as the abutment).
@@ -173,10 +173,10 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const bridges=ground?.spans?.decks.length?buildSpans(ground.spans,ground.land):null;
   const trenches=ground?.trenches?.length?buildTrenches(ground.trenches,{groundMaterial:world.city?.groundMaterial,ceiling:wallCeiling,open:openWall}):null;
   if(trenches){scene.add(trenches.root);obstacles.push(...trenches.obstacles);}
-  // Spec 0068: the lake and the waterfront, and the Gardiner lifted off the ground.
+  // Spec 0072: the lake and the waterfront, and the Gardiner lifted off the ground.
   const waterfront=world.city?.waterfront&&ground?.water?createWaterfront(world.city.waterfront,{ground,water:ground.water,surfaces:world.city.waterSurfaces}):null;
   const gardiner=world.city?.waterfront&&ground?buildGardiner(world.city.waterfront,{ground,roads:world.city.overview?.roads??[]}):null;
-  // Spec 0068: cars on Queens Quay West, moved and drawn only while she is at the waterfront.
+  // Spec 0072: cars on Queens Quay West, moved and drawn only while she is at the waterfront.
   const quayPlan=waterfront&&world.city.waterfront.drives?.length?quayTrafficPlan(world.city.waterfront.drives):null;
   let quay=null;
   const buildQuay=level=>{
@@ -187,7 +187,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   buildQuay(quality);
   const atQuay=([x,z])=>x>5100&&x<7500&&z>1000&&z<2200;
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
-  if(gardiner){scene.add(gardiner.root);obstacles.push(...gardiner.obstacles);world.city.gardinerWalker=gardiner.walker;} // spec 0068: walkable deck
+  if(gardiner){scene.add(gardiner.root);obstacles.push(...gardiner.obstacles);world.city.gardinerWalker=gardiner.walker;} // spec 0072: walkable deck
   if(bridges){scene.add(bridges.root);obstacles.push(...bridges.obstacles);}
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];

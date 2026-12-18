@@ -54,7 +54,7 @@ HOUSES = {'house', 'detached', 'semidetached_house', 'terrace', 'bungalow'}
 CONTEXT_ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street'}
 CONTEXT_WALKS = {'footway', 'path', 'pedestrian', 'cycleway', 'steps'}
 OUTPUT = ROOT / 'public' / 'data' / 'toronto-city.osm.json'
-# Spec 0068 (V6): the waterfront's own archives, read only for its sectors and its data file.
+# Spec 0072 (V6): the waterfront's own archives, read only for its sectors and its data file.
 WATERFRONT = {key: ROOT / 'tools' / 'data' / f'toronto-waterfront{suffix}.json.gz' for key, suffix in
               (('osm', '.osm-source'), ('trees', '-trees'), ('sidewalks', '-sidewalks'), ('massing', '-massing'))}
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
@@ -778,7 +778,7 @@ def skyline_layer(raw, extent_sectors, scene_bounds, heights, landmark_ids):
 
 
 def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark_ids, local):
-    """Spec 0068: rebuild the waterfront sectors from the V4 sources plus the waterfront archives
+    """Spec 0072: rebuild the waterfront sectors from the V4 sources plus the waterfront archives
     (which win), and write data/toronto-waterfront.json. Returns the sector ids."""
     import toronto_corridor as tc
     import toronto_waterfront as tw
@@ -928,7 +928,7 @@ def main(argv=None):
                 if not body.get(key) or not district and not (key == 'plazas' and sid in waterfront_sectors):
                     body.pop(key, None)  # only the CN Tower district has paved areas and walls (spec 0043)
             if sid in waterfront_sectors:
-                body['waterfront'] = True  # spec 0068: its paving stays even outside the district box
+                body['waterfront'] = True  # spec 0072: its paving stays even outside the district box
                 for key in ('plazas',):
                     if not body.get(key):
                         body.pop(key, None)

@@ -304,7 +304,7 @@ def main():
         (fetch_massing if args.kind == 'massing' else fetch_centreline)(tuple(float(v) for v in args.bbox.split(',')), args.cached, args.output)
     elif args.kind == 'osm-corridor':
         fetch_osm_corridor(tuple(float(v) for v in args.bbox.split(',')), args.output)
-    elif args.kind == 'osm-area':  # spec 0068: every tile of the box (S,W,N,E)
+    elif args.kind == 'osm-area':  # spec 0072: every tile of the box (S,W,N,E)
         fetch_osm_corridor(tuple(float(v) for v in args.bbox.split(',')), args.output, reach=math.inf)
     elif args.kind == 'osm':
         fetch_osm(args.bbox, args.output)

@@ -1,4 +1,4 @@
-// Spec 0068: the Central Waterfront — Lake Ontario, the quay wall, the WaveDecks, Harbourfront
+// Spec 0072: the Central Waterfront — Lake Ontario, the quay wall, the WaveDecks, Harbourfront
 // Centre, HTO Park and the Toronto Music Garden. Geometry comes from OSM (data/toronto-waterfront.json);
 // heights, furniture, planting and colours are ESTIMATED or illustrative.
 //

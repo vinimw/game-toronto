@@ -1,4 +1,4 @@
-// Spec 0068: the elevated Gardiner Expressway and its ramps (OSM `highway=motorway*` + `bridge=yes`)
+// Spec 0072: the elevated Gardiner Expressway and its ramps (OSM `highway=motorway*` + `bridge=yes`)
 // as a deck on columns, so it is no longer painted on the ground. Deck height, slab, parapets and
 // column spacing are ESTIMATED; alignment, lanes and which ways are elevated come from OSM.
 import * as THREE from 'three';
@@ -62,7 +62,7 @@ export function extendOpenEnds(ways,ramps=[]){
   });
 }
 
-// Spec 0068: she walks on the deck. `segments` are the deck's straight pieces ({a, u, len, half,
+// Spec 0072: she walks on the deck. `segments` are the deck's straight pieces ({a, u, len, half,
 // ya, yb, la, lb}: start, unit direction, length, half width, top height and height above the ground
 // at both ends). The deck top over (x, z) is found on a grid; `walker` keeps the one bit of state
 // that tells "on the deck" from "under it" (the world's surface is a function of x and z only).

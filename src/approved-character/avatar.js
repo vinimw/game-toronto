@@ -301,7 +301,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       turnSteps.update(dt,root,terrain,footwork&&!sit.active&&(greeting.active||Boolean(manualGesture))&&speed<.1,root.rotation.y+bodyTurn);
       if(sitPoseReady)sit.apply(root,terrain);
       for(const skin of wristSupport)skin.update(sit.skinSupportWeight,thumbsUp?.wristWeight??0);
-      springs.update(dt,time,quality);
+      springs.update(dt,time,quality,root.position);
       const nextShadow = castShadow && quality!=='low';
       if (nextShadow!==shadows) {
         shadows=nextShadow;

@@ -170,7 +170,7 @@ def layer(raw, project):
 
 
 def places(out):
-    """Discovery points (spec 0068): a mapped footway point on dry land nearest each place."""
+    """Discovery points (spec 0072): a mapped footway point on dry land nearest each place."""
     water = out['water']
     candidates = [p for path in out['paths'] if path['highway'] != 'steps' for p in path['points'] if not point_in(p, water)]
     nearest = lambda q: min(candidates, key=lambda p: math.hypot(p[0] - q[0], p[1] - q[1]))

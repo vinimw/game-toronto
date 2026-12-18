@@ -32,6 +32,25 @@ export function metroRegistry(city){
   return out;
 }
 
+// Search nearest first, on the entrance's exterior side. Require room for a step
+// in every direction so that a nominally free point in a narrow gap is rejected.
+export function findMetroExit(station,{sectorReady,canWalk,height,visible}){
+  const [dx,dz]=station.destination,[ex,ez]=station.entrance;
+  const aura=portalAura(station);
+  for(let radius=0;radius<=8;radius+=.5){
+    const samples=Math.max(1,Math.ceil(2*Math.PI*radius/.6));
+    for(let i=0;i<samples;i++){
+      const angle=2*Math.PI*i/samples;
+      const x=dx+radius*Math.cos(angle),z=dz+radius*Math.sin(angle);
+      if((x-ex)*(dx-ex)+(z-ez)*(dz-ez)<0||insideAura([x,z],aura))continue;
+      if(!sectorReady(x,z)||!canWalk(x,z,1.35))continue;
+      const y=height(x,z);
+      if(Number.isFinite(y)&&visible(x,y,z))return [x,y,z];
+    }
+  }
+  return null;
+}
+
 // The aura box on the walk in front of a main entrance (between it and the arrival point).
 export function portalAura(station){
   const [ex,ez]=station.entrance,[dx,dz]=station.destination;

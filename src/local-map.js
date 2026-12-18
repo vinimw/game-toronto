@@ -13,7 +13,7 @@ const DISTRICTS=[
   {name:'Annex · Bathurst–St George',stations:['bathurst-station','spadina-station','st-george-station']},
   {name:"Queen's Park · University Ave · Union",stations:['museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
   {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
-  {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden']}, // spec 0068
+  {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden']}, // spec 0072
 ];
 export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local'}={}){
   const {width,height}=canvas.getBoundingClientRect();
@@ -57,7 +57,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       }
     }
     const roadScale=corridor&&zoom==='corridor'?.6:1;
-    // Spec 0068: Lake Ontario, the parks and the waterside decks, under the streets.
+    // Spec 0072: Lake Ontario, the parks and the waterside decks, under the streets.
     const waterfront=world.city.waterfront;
     const shape=(points,fill)=>{ctx.beginPath();points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));ctx.closePath();ctx.fillStyle=fill;ctx.fill();};
     if(waterfront){
@@ -162,7 +162,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     for(const arrival of arrivals){
       const [sx,sy]=xy(arrival.entrance);
       if(arrival.place){
-        // Spec 0068: a place of the waterfront, a teal dot.
+        // Spec 0072: a place of the waterfront, a teal dot.
         ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fillStyle=arrival.reached?'#7a8f7e':'#2f7d86';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
         if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true});
         continue;

@@ -357,10 +357,10 @@ export function buildWorld(scene,world,portals=[],evidence){
   }
   // Spec 0043 (revisão 9): she walks on the Rod Robbie Bridge deck.
   const baseStand=ground?standingSurface(world.city?.landmarks,(x,z)=>ground.at(x,z),ground.trenches??[]):null;
-  // Spec 0068: and on the WaveDecks, the public piers and HTO's knolls.
+  // Spec 0072: and on the WaveDecks, the public piers and HTO's knolls.
   const decks=ground?world.city?.waterSurfaces:null;
   const ground0=decks?(x,z)=>decks.height(x,z)??baseStand(x,z):baseStand;
-  // Spec 0068: and on the Gardiner's decks, held between their parapets.
+  // Spec 0072: and on the Gardiner's decks, held between their parapets.
   const deck=world.city?.gardinerWalker;
   const standAt=deck?(x,z)=>deck.stand(x,z,ground0(x,z)):ground0;
   const walkOn=deck?Object.assign((x,z,radius=.35,current=null)=>deck.walk(x,z,radius,()=>canWalk(x,z,radius,current),(px,pz,r)=>canWalk.inspect(px,pz,r).reason!=='region-boundary'),{inspect:canWalk.inspect}):canWalk;

@@ -35,7 +35,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   // Revisão 11: the caps behind the trench walls are ground. at() includes them, so walks,
   // furniture, buildings and she follow them (the tiles keep the 8 m grid, under the caps).
   const land=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
-  // Spec 0068: bridge decks are ground too; `land` is what lies under them.
+  // Spec 0072: bridge decks are ground too; `land` is what lies under them.
   const spans=spanDecks(water?.spans,land);
   const at=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
   const surface={...terrain,at};
@@ -46,7 +46,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   };
 }
 
-// Spec 0068: the lake's edge. The 8 m grid averages quay and water into a slope, so the land
+// Spec 0072: the lake's edge. The 8 m grid averages quay and water into a slope, so the land
 // within 10 m of the shore stands at least `freeboard` over the lake and the water vertices next to
 // it take the nearest land height; the tiles are cut at the shore and a quay wall closes the step.
 // Farther out the vertices are the lake bed, never drawn.
@@ -141,7 +141,7 @@ export function groundTile(ground,[w,n,e,s]){
   for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){
     const a=row*cols+col,b=a+1,c=a+cols,d=c+1;
     const x0=ground.xAt(c0+col),z0=ground.zAt(r0+row);
-    // Spec 0068: cells on the shore are cut into 1 m pieces and only the land ones are drawn.
+    // Spec 0072: cells on the shore are cut into 1 m pieces and only the land ones are drawn.
     const near=water&&z0+dz>water.north&&water.shoreDistance(x0+dx/2,z0+dz/2,8)<8;
     if(!near){if(!water?.contains(x0+dx/2,z0+dz/2))index.push(a,c,b,d,b,c);continue;}
     const n=8,ids=[];
@@ -174,7 +174,7 @@ export function coarseGroundGeometry(ground,step=4){
     let low=Infinity;
     for(let i=Math.max(0,c-step);i<=Math.min(ground.width-1,c+step);i++)for(let j=Math.max(0,r-step);j<=Math.min(ground.height-1,r+step);j++)low=Math.min(low,ground.get(i,j));
     const k=row*cols+col,x=ground.xAt(c),z=ground.zAt(r);
-    // Spec 0068: the far shore stays just over the lake, the far lake bed under it.
+    // Spec 0072: the far shore stays just over the lake, the far lake bed under it.
     let y=low-.4;const water=ground.water;
     if(water&&z>water.north-80){
       if(water.contains(x,z))y=water.level-1.5;

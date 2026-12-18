@@ -7,7 +7,7 @@ export const pondId=174225267;
 export const pondDetailId='high-park:grenadier-pond';
 export const pondBounds=[-376,752,-222,994];
 
-// Spec 0068: Lake Ontario reuses it; `origin` keeps the noise precise far from the scene's origin.
+// Spec 0072: Lake Ontario reuses it; `origin` keeps the noise precise far from the scene's origin.
 export function pondWater(base,{origin=[0,0],deep=[[.07,.21,.17],[.04,.17,.24]]}={}){
   const time={value:0},detail={value:1};
   const material=new THREE.MeshStandardMaterial({color:base.color,side:base.side,roughness:.28});

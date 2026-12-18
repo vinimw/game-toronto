@@ -81,7 +81,7 @@ export function trafficPlan(world){
   return {routes,sources,parked:parkedCars(world,chains)};
 }
 
-// Spec 0068: cars on Queens Quay West. `drives` are its OSM ways: one-way carriageways keep their
+// Spec 0072: cars on Queens Quay West. `drives` are its OSM ways: one-way carriageways keep their
 // direction, two-way ways are driven both ways, on the right. One route per direction, the
 // shortest way along them from one end of the street to the other.
 export function quayTrafficPlan(drives,{lane=1.7}={}){

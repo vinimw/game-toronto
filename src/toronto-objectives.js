@@ -23,7 +23,7 @@ export const TORONTO_ARRIVALS=[
   // 768961090), the objective after Union. Exterior only: no elevator, no observation deck.
   {id:'cn-tower',name:'CN Tower',full:'CN Tower',objective:'Get to the CN Tower',landmark:'cn-tower',address:'290 Bremner Blvd',
     reached:'You reached the CN Tower, at 290 Bremner Blvd: 553.33 m of concrete since 1976. Ripley\'s Aquarium is next door, the Rogers Centre is to the west and the Roundhouse to the south.'},
-  // Spec 0068: the waterfront's places, discoveries on the way (never an objective of their own).
+  // Spec 0072: the waterfront's places, discoveries on the way (never an objective of their own).
   {id:'harbourfront-centre',name:'Harbourfront Centre',full:'Harbourfront Centre',discovery:true,place:true,address:'235 Queens Quay W',
     reached:'Harbourfront Centre discovered, at 235 Queens Quay W. The Power Plant gallery and the WaveDecks are along the water.'},
   {id:'hto-park',name:'HTO Park',full:'HTO Park',discovery:true,place:true,address:'339 Queens Quay W',

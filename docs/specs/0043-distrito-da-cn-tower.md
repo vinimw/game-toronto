@@ -306,6 +306,6 @@ Esses prédios são marcados com `source: toronto-3d-massing` e `osmId` 9e12 + �
 **Dado inconsistente.** Algumas peças da Massing têm AVG_HEIGHT > 0 e MAX_HEIGHT = 0 (uma delas, na Bathurst, viraria uma torre falsa de 58 m). As peças novas exigem as duas alturas > 0; nenhuma peça do conjunto tem as duas iguais a zero. O uso de `massingHeight` nos prédios do OSM não muda.
 
 - 2026-12-12, [0065](0065-tela-de-selecao-de-personagem.md): a pedido do usuário, o jogo volta a começar no portão do High Park; o início na CN Tower e a câmera de abertura saíram.
-- 2026-12-17 — Spec 0068: a Gardiner (`motorway*` + `bridge`) deixou de ser desenhada no chão também no distrito; agora é um tabuleiro elevado (`toronto-gardiner.js`).
+- 2026-12-17 — Spec 0072: a Gardiner (`motorway*` + `bridge`) deixou de ser desenhada no chão também no distrito; agora é um tabuleiro elevado (`toronto-gardiner.js`).
 
-- 2026-12-17 (spec 0068, revisão das pontes): os muros do fosso param sob os tabuleiros da Spadina e da Blue Jays Way (`src/toronto-spans.js`).
+- 2026-12-17 (spec 0072, revisão das pontes): os muros do fosso param sob os tabuleiros da Spadina e da Blue Jays Way (`src/toronto-spans.js`).
