@@ -84,6 +84,15 @@ Decisão: (a) todas as vias `motorway*` do mapa são do módulo do Gardiner: `br
 
 Verificado: capturas das 9 junções rampa/chão e das pontes mapeadas, travessia a pé da Spadina (2 sentidos) e Blue Jays Way, 4 rotas da orla, testes e build. Não verificado: celular. Sem mudança: passarelas e a Puente de Luz (ponte curva sobre os trilhos, continua acompanhando o relevo).
 
+## Buraco no asfalto, ruas da orla e rampa caminhável (usuário, 2026-12-18)
+Problemas: (1) manchas de grama atravessavam o asfalto da Spadina com a Front (cantos do relevo de 8 m acima da pista, porque só o distrito da CN Tower tinha a pavimentação exata); (2) na Queens Quay a faixa de leito (cor da calçada) brigava com o asfalto e dava manchas bege serrilhadas; (3) o usuário queria andar sobre a rampa do Gardiner.
+
+Decisão: (a) `toronto-corridor.js` usa `drapeExact` em todos os setores do corredor (antes só o distrito da CN Tower); (b) o leito da rua (`b.street` em `toronto-waterfront.js`) também é assentado com `drapeExact`, com alturas relativas ao chão, pistas em asfalto (+1 cm) e leito dos trilhos em pedra (+1,4 cm), sem camadas na mesma altura; (c) o tabuleiro do Gardiner é caminhável: `deckSurface`/`deckWalker` em `toronto-gardiner.js` (a altura em x,z é função só de x e z, então o `deckWalker` guarda um bit, "em cima/embaixo", e `world.js` o usa em `standAt` e `canWalk`). Ela sobe onde o tabuleiro está a até 0,45 m do chão (o toque no chão das rampas), fica presa entre os parapeitos (0,4 m) e desce pelo mesmo lugar; passando por baixo continua no chão. Os sólidos de baixo do tabuleiro só começam depois dessa entrada. Segmentos do tabuleiro a cada 6 m (antes 12).
+
+Alternativas descartadas: tabuleiro sempre caminhável (ela seria puxada para cima ao passar por baixo); encher o espaço sob as rampas (bloquearia ruas que passam por baixo).
+
+Verificado: captura do ponto do buraco antes e depois, captura da Queens Quay, caminhada de teclado pela rampa (5765,1521 → rampa → pista principal, altura de -35 a -23 m), lateral parada pelo parapeito, volta ao chão; testes. Perfil de celular não testado em aparelho.
+
 ## Notas posteriores
 *(append-only)*
 

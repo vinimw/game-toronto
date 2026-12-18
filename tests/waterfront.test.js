@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createWater,createSurfaces,waveLift} from '../src/waterfront-geo.js';
-import {deckProfiles,extendOpenEnds,DECK_HEIGHT,isElevatedRoad} from '../src/toronto-gardiner.js';
+import {deckProfiles,extendOpenEnds,deckSurface,deckWalker,ENTRY,DECK_HEIGHT,isElevatedRoad} from '../src/toronto-gardiner.js';
 import {quayTrafficPlan,createTraffic} from '../src/toronto-traffic.js';
 import {kerbsOffTracks} from '../src/toronto-corridor.js';
 import {torontoGround} from '../src/toronto-ground.js';
@@ -123,4 +123,29 @@ test('waterfront sectors are listed once and playable, and discoveries never cha
     const arrival=TORONTO_ARRIVALS.find(a=>a.id===id);
     assert.equal(arrival.discovery,true);assert.ok(data.places[id]);
   }
+});
+
+test('she climbs a ramp from the ground, is held between its parapets and walks back down',()=>{
+  // A 100 m ramp going east, 3.6 m wide each side, rising 7% from the ground.
+  const segments=Array.from({length:10},(_,i)=>({a:[i*10,0],u:[1,0],len:10,half:3.6,ya:i*.7,yb:(i+1)*.7,la:i*.7,lb:(i+1)*.7}));
+  const walker=deckWalker(deckSurface(segments));
+  const free=()=>true,inside=()=>true;
+  assert.equal(walker.stand(-2,0,0),0,'off the deck she stands on the ground');
+  assert.ok(Math.abs(walker.stand(.2,0,0)-.014)<1e-9,'she steps on where the deck meets the ground');
+  assert.ok(walker.on);
+  for(let x=1;x<=95;x+=1)walker.stand(x,0,0);
+  assert.ok(Math.abs(walker.stand(96,0,0)-96*.07)<.02,'the deck climbs at 7%');
+  assert.equal(walker.walk(96,2.8,.35,free,inside),true,'inside the parapets');
+  assert.equal(walker.walk(96,3.0,.35,free,inside),false,'the parapet holds her in');
+  for(let x=95;x>=1;x-=1)walker.stand(x,0,0);
+  assert.ok(walker.stand(.3,0,0)<=ENTRY);
+  assert.equal(walker.stand(-3,0,0),0,'and she steps off at the ground');
+  assert.ok(!walker.on);
+  // Under a high part of the deck she keeps walking on the ground.
+  assert.equal(walker.stand(80,0,0),0);
+  assert.ok(!walker.on);
+  assert.equal(walker.walk(80,2,.35,free,inside),true);
+  // A jump (a teleport) never lands her on the deck from the air.
+  walker.stand(.2,0,0);walker.stand(60,50,0);
+  assert.ok(!walker.on);
 });

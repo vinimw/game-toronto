@@ -62,6 +62,59 @@ export function extendOpenEnds(ways,ramps=[]){
   });
 }
 
+// Spec 0068: she walks on the deck. `segments` are the deck's straight pieces ({a, u, len, half,
+// ya, yb, la, lb}: start, unit direction, length, half width, top height and height above the ground
+// at both ends). The deck top over (x, z) is found on a grid; `walker` keeps the one bit of state
+// that tells "on the deck" from "under it" (the world's surface is a function of x and z only).
+export const ENTRY=.45,RAIL=.4;
+export function deckSurface(segments,cell=24){
+  const grid=new Map(),key=(i,j)=>i+','+j;
+  segments.forEach((s,k)=>{
+    const b=[s.a[0],s.a[0]+s.u[0]*s.len,s.a[1],s.a[1]+s.u[1]*s.len],reach=s.half+3;
+    for(let i=Math.floor((Math.min(b[0],b[1])-reach)/cell);i<=Math.floor((Math.max(b[0],b[1])+reach)/cell);i++)
+      for(let j=Math.floor((Math.min(b[2],b[3])-reach)/cell);j<=Math.floor((Math.max(b[2],b[3])+reach)/cell);j++){
+        const id=key(i,j);if(!grid.has(id))grid.set(id,[]);grid.get(id).push(k);
+      }
+  });
+  // The deck top at (x, z): {y, lift, off, half}, within `margin` metres of its sides and ends;
+  // where pieces overlap, the one closest to `near` (or the highest).
+  return (x,z,margin=0,near=null)=>{
+    let best=null;
+    for(const k of grid.get(key(Math.floor(x/cell),Math.floor(z/cell)))??[]){
+      const s=segments[k],dx=x-s.a[0],dz=z-s.a[1],along=dx*s.u[0]+dz*s.u[1],off=-dx*s.u[1]+dz*s.u[0];
+      if(along<-margin-1||along>s.len+margin+1||Math.abs(off)>s.half+margin)continue;
+      const t=Math.max(0,Math.min(1,along/s.len)),y=s.ya+(s.yb-s.ya)*t,lift=s.la+(s.lb-s.la)*t;
+      if(!best||(near===null?y>best.y:Math.abs(y-near)<Math.abs(best.y-near)))best={y,lift,off,half:s.half};
+    }
+    return best;
+  };
+}
+
+export function deckWalker(top){
+  let on=false,last=null,y=0;
+  return {
+    get on(){return on;},
+    // The height she stands at: the deck once she steps onto it where it is within `ENTRY` of the
+    // ground, and while she stays over it; the ground under it.
+    stand(x,z,ground){
+      if(last&&Math.hypot(x-last[0],z-last[1])>4)on=false;
+      last=[x,z];
+      const d=top(x,z,0,on?y:null);
+      if(!d){on=false;return ground;}
+      if(on||d.lift<=ENTRY){on=true;y=d.y;return d.y;}
+      return ground;
+    },
+    // On the deck she is held between the parapets, except where it meets the ground.
+    walk(x,z,radius,onGround,inside){
+      if(!on)return onGround();
+      const d=top(x,z,0,y);
+      if(d&&Math.abs(d.off)<=d.half-RAIL-radius)return inside(x,z,radius);
+      const e=top(x,z,radius+2,y);
+      return Boolean(e&&e.lift<=ENTRY&&onGround());
+    },
+  };
+}
+
 export function buildGardiner(data,{ground,roads=[]}){
   const ramps=data.ramps??[],ways=extendOpenEnds(data.gardiner??[],ramps);
   const root=new THREE.Group();root.name='toronto:gardiner';
@@ -72,11 +125,11 @@ export function buildGardiner(data,{ground,roads=[]}){
   const level=(points,i)=>{let sum=0,n=0;for(let k=Math.max(0,i-4);k<=Math.min(points.length-1,i+4);k++){sum+=ground.at(...points[k]);n++;}return sum/n;};
   const streets=roads.filter(r=>!r.walk&&!isElevatedRoad(r));
   const onStreet=(x,z,margin)=>streets.some(r=>r.points.some((q,i)=>i&&nearSegment([x,z],r.points[i-1],q)<margin));
-  const columns=[];
+  const columns=[],segments=[];
   ways.forEach((way,k)=>{
     const points=[way.points[0]],lift=[profiles[k][0]];
     for(let i=1;i<way.points.length;i++){
-      const a=way.points[i-1],b=way.points[i],n=Math.max(1,Math.ceil(length(a,b)/12));
+      const a=way.points[i-1],b=way.points[i],n=Math.max(1,Math.ceil(length(a,b)/6));
       for(let j=1;j<=n;j++){points.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);lift.push(profiles[k][i-1]+(profiles[k][i]-profiles[k][i-1])*j/n);}
     }
     const half=way.lanes*1.8+1;
@@ -100,7 +153,8 @@ export function buildGardiner(data,{ground,roads=[]}){
       if(i%2)batch.quad(o(a,-.08,.02),o(b,-.08,.02),o(b,.08,.02),o(a,.08,.02),line,[0,1,0]);
       // Where the deck is too low to walk under, it is solid.
       const mid=[(a.p[0]+b.p[0])/2,(a.p[1]+b.p[1])/2],gap=(a.lift+b.lift)/2-SLAB,run=length(a.p,b.p);
-      if(gap<2.4&&run>.2)obstacles.push({id:`gardiner:${k}:low:${i}`,sector:'toronto-gardiner',kind:'bridge',x:mid[0],z:mid[1],halfX:run/2+.1,halfZ:half,yaw:Math.atan2(-b.u[1],b.u[0]),height:gap+SLAB});
+      if(gap<2.4&&run>.2&&Math.min(a.lift,b.lift)>ENTRY)obstacles.push({id:`gardiner:${k}:low:${i}`,sector:'toronto-gardiner',kind:'bridge',x:mid[0],z:mid[1],halfX:run/2+.1,halfZ:half,yaw:Math.atan2(-b.u[1],b.u[0]),height:gap+SLAB});
+      if(run>.05)segments.push({a:a.p,u:[(b.p[0]-a.p[0])/run,(b.p[1]-a.p[1])/run],len:run,half,ya:a.y,yb:b.y,la:a.lift,lb:b.lift});
       since+=run;
       if(since>=30&&gap>2.4){
         since=0;
@@ -134,5 +188,6 @@ export function buildGardiner(data,{ground,roads=[]}){
   const geometry=batch.geometry(),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
   const mesh=new THREE.Mesh(geometry,material);mesh.name='toronto:gardiner-deck';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
   box.dispose();
-  return {root,obstacles,columns,triangles:batch.triangles,dispose(){root.removeFromParent();geometry.dispose();material.dispose();}};
+  const walker=deckWalker(deckSurface(segments));
+  return {root,obstacles,columns,walker,triangles:batch.triangles,dispose(){root.removeFromParent();geometry.dispose();material.dispose();}};
 }

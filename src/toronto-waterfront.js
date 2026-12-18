@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
 import {pondWater} from './grenadier-pond.js';
 import {pointInPolygon,seeded} from './geo.js';
+import {drapeExact} from './toronto-ground.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {deckRing,edgeDistance,knollLift,waveLift} from './waterfront-geo.js';
 
@@ -99,6 +100,8 @@ function signTexture(text,background,ink){
 export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   const root=new THREE.Group();root.name='toronto:waterfront';
   const at=ground.at,flat=offset=>(x,z)=>at(x,z)+offset;
+  // Heights above the ground for a layer that drapeExact() then lays on the ground's own triangles.
+  const above=offset=>()=>offset;
   const solid=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,metalness:0});
   const sheet=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,side:THREE.DoubleSide});
   const planks=plankTexture();
@@ -112,10 +115,11 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   const materials={solid,ground:paved,street,sheet,timber,glass},textures=planks?[planks]:[];
   let level=quality;
 
+  const laid=flat=>{const draped=drapeExact(flat,ground);flat.dispose();return draped;};
   const meshes=(batches,group,owned)=>{
     for(const [name,batch] of Object.entries(batches)){
       if(batch.empty)continue;
-      const geometry=batch.geometry(),mesh=new THREE.Mesh(geometry,materials[name]);
+      const geometry=name==='street'?laid(batch.geometry()):batch.geometry(),mesh=new THREE.Mesh(geometry,materials[name]);
       mesh.name=group.name+':'+name;mesh.receiveShadow=true;mesh.castShadow=name!=='sheet'&&name!=='glass'&&name!=='ground';
       group.add(mesh);owned.push(geometry);
     }
@@ -360,14 +364,14 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   const openGround=(x,z)=>!water.contains(x,z)&&!keepGround.some(ring=>pointInPolygon([x,z],ring));
   function streetBed(zone,b){
     const mine=item=>zoneOf(item.points[0][0]).id===zone.id;
-    for(const [ways,half] of [[data.drives??[],9],[data.tracks??[],4.5]])for(const way of ways.filter(mine))
-      for(let offset=-half+1.5;offset<half;offset+=3)ribbon(b.street,way.points,3.02,flat(.01),C.promenade,{offset,keep:openGround});
+    for(const [ways,half,color,lift] of [[data.drives??[],9,C.asphalt,.01],[data.tracks??[],4.5,C.promenade,.014]])for(const way of ways.filter(mine))
+      for(let offset=-half+1.5;offset<half;offset+=3)ribbon(b.street,way.points,3.02,above(lift),color,{offset,keep:openGround});
     const junctions=(data.junctions??[]).filter(([x])=>zoneOf(x).id===zone.id);
     for(const [i,a] of junctions.entries()){
       const circle=(x,z)=>Array.from({length:20},(_,k)=>[x+Math.cos(k/20*Math.PI*2)*8,z+Math.sin(k/20*Math.PI*2)*8]);
-      fill(b.street,circle(...a),flat(.018),C.asphalt,3);
+      fill(b.street,circle(...a),above(.018),C.asphalt,3);
       // The two carriageways of one crossing: fill between them too.
-      for(const c of junctions.slice(i+1))if(Math.hypot(c[0]-a[0],c[1]-a[1])<30)ribbon(b.street,[a,c],15,flat(.019),C.asphalt);
+      for(const c of junctions.slice(i+1))if(Math.hypot(c[0]-a[0],c[1]-a[1])<30)ribbon(b.street,[a,c],15,above(.019),C.asphalt);
     }
   }
   function promenade(zone,b){

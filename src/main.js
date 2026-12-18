@@ -771,6 +771,7 @@ if(reviewCapture){
     return {waterId:174225267};
   };
   window.groundingReviewHeight=(x,z)=>stats.terrain?.at(x,z)??0;
+  window.inspectAvatarPosition=()=>avatar.root.position.toArray(); // spec 0068: where she stands, height included
   window.planExplorationReview=id=>{
     const connection=explorationConnections.find(route=>route.id===id);
     if(!connection||world?.dataset!=='high-park-expanded')throw new Error('Invalid review route.');

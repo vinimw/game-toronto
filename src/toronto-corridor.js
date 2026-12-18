@@ -102,7 +102,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const tracks=data.waterfront?world.city?.waterfront?.tracks??[]:[];
   if(tracks.length)plan.kerbs=kerbsOffTracks(plan.kerbs,tracks);
   const streets=buildStreets(sector,plan,quality,{furniture:false,kerbTop:.13});root.add(streets.root);disposers.push(()=>streets.dispose());
-  const exact=data.district==='cn-tower'; // spec 0043: exact drape in the CN Tower district
+  const exact=true; // spec 0043 (CN Tower district) and 0068: every corridor sector drapes its streets on the ground's own triangles
   const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
   const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
   const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());

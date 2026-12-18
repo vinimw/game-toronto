@@ -187,7 +187,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   buildQuay(quality);
   const atQuay=([x,z])=>x>5100&&x<7500&&z>1000&&z<2200;
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
-  if(gardiner){scene.add(gardiner.root);obstacles.push(...gardiner.obstacles);}
+  if(gardiner){scene.add(gardiner.root);obstacles.push(...gardiner.obstacles);world.city.gardinerWalker=gardiner.walker;} // spec 0068: walkable deck
   if(bridges){scene.add(bridges.root);obstacles.push(...bridges.obstacles);}
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
