@@ -1,16 +1,16 @@
 # Specs · Como funciona
 
-Cada mudança relevante no projeto gera uma **spec**: um registro curto de *o que* foi feito, *por que* foi feito, *quais alternativas foram descartadas* e *o que isso pode afetar*. As specs são a memória de decisões do projeto.
+Cada pull request tem **uma única spec**, um registro curto de *o que* foi feito, *por que* foi feito, *quais alternativas foram descartadas* e *o que isso pode afetar*. As specs são a memória de decisões do projeto.
 
 ## Regras (obrigatórias para humanos e agentes)
 
-1. **Antes de começar qualquer task**, ler `INDEX.md` e abrir as specs cujas áreas (`Área`) ou impactos (`Afeta`) tocam o que será mexido. Citar na nova spec quais foram lidas.
-2. **Toda task gera uma spec**, criada *antes* de implementar (status `proposta`) e atualizada ao final (status `implementada`). Não vale "registrar depois de memória".
-3. **Nunca editar a decisão de uma spec antiga.** Se a decisão muda, criar uma nova spec e marcar a antiga como `substituída por NNNN`. O histórico é parte do valor.
+1. **Antes de começar qualquer task**, ler `INDEX.md` e abrir as specs cujas áreas (`Área`) ou impactos (`Afeta`) tocam o que será mexido. Citar na spec da PR quais foram lidas.
+2. **Uma spec por PR.** Criar a spec antes de implementar (status `proposta`). Registrar nela todas as mudanças da PR, incluindo correções de revisão. Ao finalizar, atualizar para `implementada`.
+3. **Preservar as decisões já integradas à main.** Se uma decisão muda, documentar a substituição na spec da nova PR e marcar a antiga como `substituída por NNNN`. Enquanto a PR estiver aberta, atualizar sua própria spec.
 4. **Registrar impactos nos dois sentidos**: a nova spec lista `Afeta` (o que ela pode quebrar/mudar) e `Depende de` (o que precisa continuar verdadeiro). Se ela afeta uma spec existente, adicionar uma linha em *Notas posteriores* naquela spec apontando para a nova.
 5. **Conflito com uma spec existente** deve ser dito ao usuário antes de implementar, não resolvido em silêncio.
 6. **Atualizar o `INDEX.md`** na mesma task (uma linha por spec).
-7. Tasks triviais (typo, ajuste de texto sem efeito em comportamento) podem usar a forma curta: uma linha no `INDEX.md` com status `trivial`, sem arquivo próprio.
+7. **Antes de abrir ou atualizar a PR**, conferir que o diff introduz exatamente um arquivo de spec e vincular esse documento na descrição. Uma mudança trivial também cabe na spec da PR.
 8. As regras do `AGENTS.md` (OSM, sem Google Maps, mobile, sem dependências arbitrárias) valem para toda spec; se uma spec precisar quebrá-las, isso deve ser explícito e aprovado pelo usuário.
 
 ## Nomeação
@@ -27,10 +27,10 @@ Cada mudança relevante no projeto gera uma **spec**: um registro curto de *o qu
 
 Isso permite encontrar rapidamente o que uma mudança toca: ex. uma mudança em `render` quase sempre deve ler as specs de `performance`.
 
-## Fluxo de uma task
+## Fluxo de uma PR
 
 1. Ler `INDEX.md` e as specs relacionadas.
-2. Copiar `_template.md` para `NNNN-slug.md`, preencher contexto, decisão, alternativas e impactos (status `proposta`).
+2. Copiar `_template.md` para `NNNN-slug.md` ao iniciar a PR, ou usar a spec que já está na branch. Preencher contexto, decisão, alternativas e impactos (status `proposta`).
 3. Implementar.
 4. Atualizar a spec: status `implementada`, seção *Resultado* (o que de fato mudou, arquivos tocados, como foi verificado, o que ficou de fora).
 5. Atualizar `INDEX.md` e as *Notas posteriores* das specs afetadas.
