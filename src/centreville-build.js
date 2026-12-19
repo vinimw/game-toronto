@@ -3,7 +3,6 @@
 // `obstacle` (a post) and `wall` (a box along a fence line). Every size is ESTIMATED; places come from centreville.js.
 import * as THREE from 'three';
 import {flagKind,flagMesh} from './flag-art.js';
-import {addFlower,flowerKind,drawSoil} from './flower-art.js';
 import {clock,startClock} from './animation-clock.js';
 import {planBeachFurniture} from './centreville.js';
 
@@ -254,10 +253,9 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
   function gardens(b,plan){
     for(const g of plan.gardens){
       const ring=open(g.points);
-      drawSoil(b,ring,(x,z)=>at(x,z),{top:.06,random:(()=>{let q=Math.abs(Math.round(g.centre[0]*7+g.centre[1]*13))+1;return()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296;};})()});
+      // Spec 0076: the soil and the flowers are the 3D flower bed of flower-bed.js (a carpet plus the tiles near her); only the edging is drawn here.
       const pts=closeRing(ring);
       for(let i=1;i<pts.length;i++)bar(b.solid,[pts[i-1][0],at(...pts[i-1])+.12,pts[i-1][1]],[pts[i][0],at(...pts[i])+.12,pts[i][1]],.07,rgb(0xb9b5ac));
-      for(const f of g.flowers)addFlower(b.solid,f.x,at(f.x,f.z)+.08,f.z,{height:f.height*1.5,colour:f.colour,turn:(f.x*7.3+f.z*3.1)%6.28,size:1.15,kind:flowerKind(f.x,f.z)});
     }
   }
   function fences(b,plan){

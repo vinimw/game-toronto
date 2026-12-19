@@ -5,6 +5,7 @@
 // The lake and the quay edge are light and always on the scene. Everything else is built by zone
 // when she comes near and released when she leaves; collision is registered once and does not
 // depend on what is drawn.
+import {createFlowerField,CELL} from './flower-bed.js';
 import * as THREE from 'three';
 import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
 import {pondWater} from './grenadier-pond.js';
@@ -254,6 +255,11 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   for(const d of destinations)for(const t of d.plan.trees)plant(t.kind,t.x,t.z,t.scale,true);
   // Spec 0075 (V9): Centreville, the gardens and the beach. Planned once from the OSM data of the island.
   const centrePlan=data.island?planCentreville(data.island):null;
+  // Spec 0076: the 3D flower beds (assets/mini-garden) of every garden of the islands, one field for the scene.
+  const flowerBeds=[...(centrePlan?.gardens??[]),...destinations.flatMap(d=>d.region?.gardens??[])].map(g=>({id:g.id,ring:open(g.points),seed:Math.abs(Math.round(g.centre[0]*7+g.centre[1]*13))+1}));
+  const flowerField=flowerBeds.length?createFlowerField({beds:flowerBeds,at,parent:root,carpetGeometry:ring=>{
+    const carpet=new Batch();fill(carpet,ring,(x,z)=>at(x,z)+.09,new THREE.Color(0xffffff),2.5,(x,z)=>[x/CELL,z/CELL]);
+    return carpet.empty?null:carpet.geometry();}}):null;
   // One region of the islands (a plan from centreville.js) drawn for one zone: only the pieces whose centre lies in it.
   const drawRegion=(cb,b,group,zone,plan,{lighthouses=[]}={})=>{
     const mine=p=>!zone||zoneOf(p[0],p[1]).id===zone.id;
@@ -580,6 +586,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   const distance=([x,z],zone)=>Math.hypot(Math.max(zone.west-x,0,x-zone.east),Math.max((zone.north??1350)-z,0,z-(zone.south??1900)));
   function update(position,time){
     lake.update(time);
+    flowerField?.update(position);
     if(!position)return;
     for(const zone of ZONES){
       const d=distance(position,zone),built=zones.get(zone.id);
@@ -597,7 +604,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
     islandTrees,harbour:plan,island:islandPlan,mainlandDock:mainDock,
     stats:()=>({zones:[...zones.keys()],umbrellas:umbrellas.length,gardenBeds:gardens.length,gardenTrees:trees.length,shelters:shelters.length}),
     dispose(){
-      root.removeFromParent();
+      flowerField?.dispose();root.removeFromParent();
       for(const zone of zones.values())zone.dispose();zones.clear();
       for(const item of [...owned,...textures,...Object.values(materials)])item.dispose();
     },

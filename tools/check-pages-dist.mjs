@@ -12,6 +12,8 @@ const approved=new Set([
   'assets/north-entrance/sakura-19-low.glb','assets/north-entrance/sakura-61-low.glb',
   ...['maple-43','maple-79','oak-31','oak-67','sakura-19','sakura-61']
     .flatMap(name=>['high','balanced'].map(lod=>'assets/north-entrance/'+name+'-'+lod+'.glb')),
+  // Spec 0076: the flower bed of the islands (assets/mini-garden of the user, cropped and decimated: 6.6k triangles) and its top-down texture.
+  'assets/mini-garden/flower-bed.glb','assets/mini-garden/flower-bed-top.jpg',
   'assets/characters/character_deformacao.glb',
   // Spec 0065: background of the selection screen (images sent by the user).
   'assets/selection/background-landscape.webp','assets/selection/background-portrait.webp',
