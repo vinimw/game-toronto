@@ -27,7 +27,7 @@ export function createFerryService({scene,city,ground,groundY,standY,waterY,qual
       obstacle:{id:'ferry:gate-barrier:'+t.id,sector:'toronto-waterfront',kind:'furniture',x:b.x,z:b.z,halfX:b.halfX,halfZ:b.halfZ,yaw:b.yaw,height:b.height}};
   });
   let vessel=null,docked=docks?'mainland':null,time=0,sailing=false,lastPose=null;
-  const dockPose=side=>{const b=docks[side==='mainland'?'mainland':'island'].berth;return {x:b.centre[0],z:b.centre[1],yaw:headingYaw(b.heading[0],b.heading[1])};};
+  const dockPose=side=>{const b=(side==='mainland'?docks.mainland:docks.islands?.[side]??docks.island).berth;return {x:b.centre[0],z:b.centre[1],yaw:headingYaw(b.heading[0],b.heading[1])};};
   if(docks){
     vessel=createFerryVessel({quality});scene.add(vessel.root,vessel.wake);
     vessel.setPose({...dockPose('mainland'),y:waterY},0);

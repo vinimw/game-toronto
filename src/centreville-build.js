@@ -2,6 +2,9 @@
 // shared batches (the same kit as centre-island-build.js); collision is registered once by the caller through
 // `obstacle` (a post) and `wall` (a box along a fence line). Every size is ESTIMATED; places come from centreville.js.
 import * as THREE from 'three';
+import {sweepHedge} from './hedge-art.js';
+import {flagKind,flagMesh} from './flag-art.js';
+import {clock,startClock} from './animation-clock.js';
 import {planBeachFurniture} from './centreville.js';
 
 const rgb=hex=>new THREE.Color(hex);
@@ -17,6 +20,25 @@ function densify(points,step){
     for(let k=1;k<=n;k++)out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);
   }
   return out;
+}
+
+
+// Spec 0076: a fence leaves a gap wherever a mapped path or street crosses it (the walk's half width plus a metre either side), so the
+// player can pass where the ground is drawn as a path; each piece between two gaps is its own fence (rods, rails and collision).
+const GAP={footway:1.9,pedestrian:2.6,path:1.9,steps:1.9,cycleway:2.2,track:2.2,service:3.2,living_street:3.4,residential:3.6,unclassified:3.6};
+function fenceRuns(points,walks){
+  if(!walks.length)return [points];
+  const dense=densify(points,.75),near=p=>walks.some(w=>{
+    const half=GAP[w.highway]??2;
+    for(let i=1;i<w.points.length;i++){
+      const a=w.points[i-1],q=w.points[i],dx=q[0]-a[0],dz=q[1]-a[1],l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l2));
+      if(Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz)<half)return true;
+    }
+    return false;});
+  const runs=[];let run=[];
+  for(const p of dense){if(near(p)){if(run.length>1)runs.push(run);run=[];}else run.push(p);}
+  if(run.length>1)runs.push(run);
+  return runs;
 }
 
 export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false}){
@@ -55,12 +77,9 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
       wall(`${id}:${i}`,(a[0]+c[0])/2,(a[1]+c[1])/2,l/2+.1,.14,yawOf(a,c),height);
     }
   }
+  // Spec 0076: a hedge is one swept, trimmed shape with leafy noise and a leaf picture (hedge-art.js), on its own batch when there is one.
   function hedgeLine(b,id,points,{height=1.3,width=.9}={}){
-    const pts=densify(points,1.2);
-    for(let i=1;i<pts.length;i++){
-      const a=pts[i-1],c=pts[i],y=Math.min(at(...a),at(...c));
-      box(b.solid,(a[0]+c[0])/2,y+height/2,(a[1]+c[1])/2,Math.hypot(c[0]-a[0],c[1]-a[1])+.15,height,width,i%2?hedge:hedge2,yawOf(a,c));
-    }
+    sweepHedge(b.hedge??b.solid,points,{height,width,ground:(x,z)=>at(x,z)});
     for(let i=1;i<points.length;i++){
       const a=points[i-1],c=points[i],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.3)continue;
       wall(`${id}:${i}`,(a[0]+c[0])/2,(a[1]+c[1])/2,l/2+.1,width/2,yawOf(a,c),height);
@@ -232,16 +251,15 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
   function gardens(b,plan){
     for(const g of plan.gardens){
       const ring=open(g.points);
-      fill(b.ground,ring,flat(.07),soil,2.5);
+      // Spec 0076: the soil and the flowers are the 3D flower bed of flower-bed.js (a carpet plus the tiles near her); only the edging is drawn here.
       const pts=closeRing(ring);
       for(let i=1;i<pts.length;i++)bar(b.solid,[pts[i-1][0],at(...pts[i-1])+.12,pts[i-1][1]],[pts[i][0],at(...pts[i])+.12,pts[i][1]],.07,rgb(0xb9b5ac));
-      for(const f of g.flowers){const y=at(f.x,f.z)+.08;rod(b.solid,f.x,y,f.z,.02,f.height,rgb(0x4d7a3c));b.solid.add(petal,place(f.x,y+f.height,f.z,0,[.13,.1,.13]),rgb(f.colour));}
     }
   }
   function fences(b,plan){
     for(const f of plan.fences){
       if(f.kind==='hedge')hedgeLine(b,'centreville:'+f.id,f.points);
-      else fenceLine(b,'centreville:'+f.id,f.points,{through:f.kind==='gate'});
+      else for(const [i,run] of fenceRuns(f.points,plan.walks??[]).entries())fenceLine(b,'centreville:'+f.id+':'+i,run,{through:f.kind==='gate'});
     }
   }
   function beach(b,group,plan){
@@ -262,5 +280,74 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
       }
     }
   }
-  return {rides,gardens,fences,beach,sign,fenceLine};
+  // Spec 0076 (V10): a lighthouse (Gibraltar Point's is the tallest building of the islands, 25 m, whitewashed): a tapered tower,
+  // a gallery and a lantern under a red cap. Its mapped footprint is removed from the sector buildings; height and tones are ESTIMATED.
+  function lighthouse(b,group,landmark){
+    const [x,z]=landmark.point,y=at(x,z),h=22;
+    b.solid.add(unit.cylinder,place(x,y+h*.25,z,0,[3.9,h*.5,3.9]),white);
+    b.solid.add(unit.cylinder,place(x,y+h*.75,z,0,[3.0,h*.5,3.0]),white);
+    b.solid.add(unit.cylinder,place(x,y+h+.15,z,0,[3.9,.3,3.9]),rgb(0x3a3f45));
+    b.solid.add(unit.cylinder,place(x,y+h+1.5,z,0,[1.9,2.4,1.9]),rgb(0x9fd0e0));
+    b.solid.add(unit.cone,place(x,y+h+3.7,z,0,[2.5,2.2,2.5]),red);
+    rod(b.solid,x,y+h+.3,z,.05,1.1,steel);
+    obstacle('centreville:lighthouse:'+Math.round(x),x,z,3.9,h+4);
+  }
+  // Spec 0076 (V10): the OSM decorative fountains: a stone basin, water, a two-tier pedestal and jets of droplets that rise and fall
+  // in the vertex shader (shared clock). Sizes ESTIMATED; the basin is smaller than the mapped lawn (the path circles it).
+  function fountains(b,group,plan){
+    for(const f of plan.fountains??[]){
+      const [cx,cz]=f.centre,R=Math.min(f.radius*.7,6.5),y=at(cx,cz),stone=rgb(0xb9b5ac),segs=28;
+      for(let i=0;i<segs;i++){
+        const a=i/segs*Math.PI*2,w=2*Math.PI*R/segs+.12;
+        box(b.solid,cx+Math.cos(a)*R,y+.3,cz+Math.sin(a)*R,w,.6,.55,stone,-a+Math.PI/2);
+      }
+      b.solid.add(new THREE.CylinderGeometry(1.3,1.5,.9,14),place(cx,y+.45,cz,0,[1,1,1]),stone);
+      b.solid.add(new THREE.CylinderGeometry(.55,.7,1.7,12),place(cx,y+1.35,cz,0,[1,1,1]),stone);
+      b.solid.add(new THREE.CylinderGeometry(1.1,.5,.35,14),place(cx,y+2.35,cz,0,[1,1,1]),stone);
+      obstacle('centreville:fountain:'+f.osmId,cx,cz,R+.3,.6);
+      const water=new THREE.Mesh(new THREE.CircleGeometry(R-.25,40).rotateX(-Math.PI/2),
+        new THREE.MeshStandardMaterial({color:0x6fb0cf,roughness:.15,metalness:.1,transparent:true,opacity:.88}));
+      water.position.set(cx,y+.42,cz);water.name='toronto:fountain-water';group.add(water);own.push(water.geometry,water.material);
+      // Droplets: [horizontal speed, vertical speed, count] per ring (a central high jet and two rings that arc outwards).
+      const rings=[[0,8.6,18],[2.1,6.4,40],[3.3,5.4,56]],g=9.8,pos=[],jet=[];
+      let n=0;
+      for(const [vh,vv,count] of rings)for(let i=0;i<count;i++){
+        const angle=i/count*Math.PI*2+(vh?.2:0),seed=(i*0.6180339)%1,size=.11;
+        for(const k of [[size,0,0],[-size,0,0],[0,size*1.4,0],[0,0,size],[0,0,-size]].slice(0,4))pos.push(...k),jet.push(angle,vh,vv,seed);
+        n++;
+      }
+      // Each droplet is a small tetra: 4 vertices, 4 faces.
+      const index=[];for(let i=0;i<n;i++){const o=i*4;index.push(o,o+1,o+2,o,o+2,o+3,o,o+3,o+1,o+1,o+3,o+2);}
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('aJet',new THREE.Float32BufferAttribute(jet,4));
+      geometry.setIndex(index);geometry.computeVertexNormals();
+      startClock();
+      const material=new THREE.MeshBasicMaterial({color:0xd6efff,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false});
+      material.onBeforeCompile=shader=>{
+        shader.uniforms.fountainTime=clock;
+        shader.vertexShader=shader.vertexShader
+          .replace('#include <common>','#include <common>\nuniform float fountainTime;attribute vec4 aJet;')
+          .replace('#include <begin_vertex>',`#include <begin_vertex>
+            float life=2.*aJet.z/9.8;
+            float t=fract(fountainTime/life+aJet.w)*life;
+            transformed+=vec3(cos(aJet.x)*aJet.y*t,aJet.z*t-4.9*t*t,sin(aJet.x)*aJet.y*t);`);
+      };
+      const spray=new THREE.Mesh(geometry,material);
+      spray.position.set(cx,y+2.5,cz);spray.frustumCulled=false;spray.name='toronto:fountain-spray';group.add(spray);own.push(geometry,material);
+    }
+  }
+  // Spec 0076 (V10): the mapped flagpoles of the islands, each with its flag (Canada, Toronto, Ontario, Progress Pride; Canada when
+  // the pole does not say). A 9 m pole of steel and a cloth that hangs downwind (east), seeded per pole.
+  function flags(b,group,plan){
+    for(const f of plan.flags??[]){
+      const [x,z]=f.point,y=at(x,z),kind=flagKind(f.tags),h=9;
+      rod(b.solid,x,y,z,.07,h,white);b.solid.add(unit.blob,place(x,y+h+.1,z,0,[.14,.14,.14]),rgb(0xd9b44a));
+      obstacle('centreville:flagpole:'+f.osmId,x,z,.1,h);
+      const cloth=flagMesh(kind,f.osmId);if(!cloth)continue;
+      const {geometry,material}=cloth,mesh=new THREE.Mesh(geometry,material);
+      mesh.position.set(x+.12,y+h-.7,z);mesh.rotation.y=Math.sin(f.osmId%97)*.25;
+      mesh.name='toronto:island-flag:'+kind;group.add(mesh);own.push(geometry,material);
+    }
+  }
+  return {rides,gardens,fences,beach,sign,fenceLine,lighthouse,flags,fountains};
 }

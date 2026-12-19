@@ -1,3 +1,4 @@
+import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf} from './toronto-street-art.js';
@@ -109,6 +110,9 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));
   lap('streets');
   // Greens (parks, lawns) and rail land, flat and draped on the ground.
+  // Spec 0076: lawns are drawn with the ground's own material (same picture, colour and grass), so a mapped lawn and the open ground
+  // beside it read as one lawn with no seam; plazas and rail land stay on the vertex-coloured batch.
+  const lawn=new Batch(),lawnMaterial=material?addGrassDetail(Object.assign(material.clone(),{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),{worldMap:true}):null;
   const flat=new Batch(),meadow=new THREE.Color(0x6f8f4e),gravel=new THREE.Color(0x8a8378);
   // Spec 0043: paved ground of the CN Tower district (pedestrian areas, squares, surface parking),
   // over the greens: a plaza mapped inside a park (Roundhouse Park) is paved there, and the small
@@ -124,7 +128,8 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   for(const [items,color,y] of [...plazas,[data.greens??[],meadow,.015],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
-    for(const [i,j,k] of tri)flat.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);
+    const into=color===meadow&&lawnMaterial?lawn:flat;
+    for(const [i,j,k] of tri)into.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);
   }
   // Rail: ballast and two rails on the surface lines (streetcar rails are on the asphalt).
   const rails=new Batch(),steel=new THREE.Color(0x5b5753),ballast=new THREE.Color(0x766d62);
@@ -189,6 +194,10 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     const mesh=new THREE.Mesh(g,m);mesh.name='toronto:rail-underpass';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
     disposers.push(()=>{g.dispose();m.dispose();});box.dispose();
   }
+  if(!lawn.empty){
+    const geometry=drapeOnGround(lawn.geometry(),3,{exact}),mesh=new THREE.Mesh(geometry,lawnMaterial);
+    mesh.name='toronto:corridor-lawns';mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();lawnMaterial.dispose();});
+  }else lawnMaterial?.dispose();
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;
     const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});

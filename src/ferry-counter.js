@@ -2,8 +2,8 @@
 // Pure geometry from the mapped terminal (OSM ticket point, gates, fence). The counter stands in the open
 // on the plaza in front of the gates (the mapped ticket point is against the terminal's wall); the gates
 // that are opened (a gap in the fence, a blue portal) are three of the four mapped ones, west to east.
-// V9: only Centre Island is running; the other gates stay closed until V10 builds their islands (one switch).
-export const OPEN_ROUTES=Object.freeze(['centre-island']);
+// V10 (spec 0076): all three routes run. A route is listed here only once its island is built (one switch).
+export const OPEN_ROUTES=Object.freeze(['centre-island','wards-island','hanlans-point']);
 export const GATE_DESTINATIONS=Object.freeze(['hanlans-point','centre-island','wards-island']);
 export const COUNTER_FROM_TICKET=Object.freeze([11,6.5]);
 

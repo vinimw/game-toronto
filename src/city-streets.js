@@ -109,8 +109,8 @@ export function streetPlan(world,area=cityArea){
   const lamps=(world.city?.points??[]).filter(p=>p.type==='street_lamp'&&inside([p.x,p.z],area)&&!onRoad([p.x,p.z]))
     .map(p=>({id:'city-lamp:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:roadYaw([p.x,p.z],roads,true)}));
   const docks=(world.city?.points??[]).filter(p=>p.type==='bicycle_rental'&&inside([p.x,p.z],area)).map(p=>{
-    const yaw=roadYaw([p.x,p.z],roads),count=Math.min(24,Number.parseInt(p.tags.capacity,10)||8);
-    return {id:'city-bikeshare:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw,count,name:p.tags.name??''};
+    const count=Math.min(24,Number.parseInt(p.tags.capacity,10)||8);
+    return {id:'city-bikeshare:'+p.osmId,osmId:p.osmId,name:p.tags.name??'',...dockLayout(p,world,roadYaw([p.x,p.z],roads),count)};
   });
   return {kerbs,corners:returns,paint,poles,lamps,docks};
 }
@@ -122,6 +122,38 @@ function pointIn([x,z],polygon){
     if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;
   }
   return hit;
+}
+
+
+// Spec 0076 (V10): a Bike Share row (up to 24 docks, 17 m) lies along the nearest walk or street, beside it and never across any: it is
+// pushed off a walk that it stands on and cut where another walk would cross it (the Centre Island station used to span a path).
+function dockLayout(p,world,fallbackYaw,count){
+  const walks=world.features.filter(f=>f.kind==='path'&&f.points?.length>1).map(f=>({points:f.points,half:realPathAppearance(f).width/2+.5}));
+  let best=Infinity,hit=null;
+  for(const w of walks)for(let i=1;i<w.points.length;i++){
+    const a=w.points[i-1],b=w.points[i],vx=b[0]-a[0],vz=b[1]-a[1],n=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((p.x-a[0])*vx+(p.z-a[1])*vz)/n));
+    const qx=a[0]+vx*t,qz=a[1]+vz*t,d=Math.hypot(p.x-qx,p.z-qz);
+    if(d-w.half<best){best=d-w.half;const l=Math.sqrt(n);hit={ux:vx/l,uz:vz/l,qx,qz,d,half:w.half};}
+  }
+  if(!hit||best>12)return {x:p.x,z:p.z,yaw:fallbackYaw,count};
+  const yaw=Math.atan2(-hit.uz,hit.ux);
+  let x=p.x,z=p.z;
+  if(best<.3){ // on the walk: slide off it, to the side the point is on
+    const nx=hit.d>.05?(p.x-hit.qx)/hit.d:-hit.uz,nz=hit.d>.05?(p.z-hit.qz)/hit.d:hit.ux,out=hit.half+.5;
+    x=hit.qx+nx*out;z=hit.qz+nz*out;
+  }
+  // The usable stretch along the row (local x = (cos yaw, -sin yaw)), cut at the first walk that crosses it either way.
+  const ux=Math.cos(yaw),uz=-Math.sin(yaw),span=count*.72+.5,free=dir=>{
+    let run=0;
+    for(let s=.5;s<=span/2+.4;s+=.5){
+      const qx=x+ux*dir*s,qz=z+uz*dir*s;
+      if(walks.some(w=>w.points.some((c,i)=>i&&nearSegment([qx,qz],w.points[i-1],c)<w.half)))break;
+      run=s;
+    }
+    return run;
+  };
+  const lo=free(-1),hi=free(1),len=lo+hi,fit=Math.max(2,Math.min(count,Math.floor((len-.5)/.72)));
+  return {x:x+ux*(hi-lo)/2,z:z+uz*(hi-lo)/2,yaw,count:fit};
 }
 
 // Direction of the nearest road, so lamp arms and docks line up with it.

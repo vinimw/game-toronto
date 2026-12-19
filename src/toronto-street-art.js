@@ -509,6 +509,34 @@ function roadFrame(point,world){
   return frame;
 }
 
+
+// Spec 0076 (V10): trees planted elsewhere (the islands) that a bench must also keep its back to.
+let extraTrees=[];
+export const setBenchTrees=list=>{extraTrees=list;};
+// A bench faces the nearest walk or street (within 14 m); if a tree stands in front of it (within 5 m, ahead) it turns round, and
+// with no walk about it faces away from the nearest tree (within 4.5 m), so the seat never looks at a trunk. Otherwise the nearest road.
+function benchYaw(p,world,trees,yawToward){
+  const walks=world.features.filter(f=>f.kind==='path'&&f.points?.length>1);
+  let best=Infinity,toward=null;
+  for(const w of walks)for(let i=1;i<w.points.length;i++){
+    const a=w.points[i-1],b=w.points[i],vx=b[0]-a[0],vz=b[1]-a[1],n=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((p.x-a[0])*vx+(p.z-a[1])*vz)/n));
+    const qx=a[0]+vx*t,qz=a[1]+vz*t,d=Math.hypot(qx-p.x,qz-p.z);
+    if(d<best&&d>.2){best=d;toward=[(qx-p.x)/d,(qz-p.z)/d];}
+  }
+  let near=null,nearD=Infinity;
+  for(const t of trees){const d=Math.hypot(t.x-p.x,t.z-p.z);if(d<nearD&&d>.05){nearD=d;near=t;}}
+  if(toward&&best<=14){
+    let yaw=yawToward(toward);
+    for(const t of trees){
+      const dx=t.x-p.x,dz=t.z-p.z,d=Math.hypot(dx,dz);
+      if(d<5&&d>.05&&(dx*Math.sin(yaw)+dz*Math.cos(yaw))/d>.5){yaw+=Math.PI;break;}
+    }
+    return yaw;
+  }
+  if(near&&nearD<=4.5)return yawToward([(p.x-near.x)/nearD,(p.z-near.z)/nearD]);
+  return yawToward(roadFrame([p.x,p.z],world).toward);
+}
+
 // `keepClear`: the gate → station walk; a mapped shelter that would stand on it is left out.
 export function furniturePlan(world,streetPlan,canopies=[],keepClear=null){
   const yawToward=([tx,tz])=>Math.atan2(tx,tz); // local +Z toward the vector
@@ -523,8 +551,24 @@ export function furniturePlan(world,streetPlan,canopies=[],keepClear=null){
     return {shelterMapped:stop.tags.shelter==='yes',id:'city-ttc-stop:'+stop.osmId,osmId:stop.osmId,x:stop.x,z:stop.z,yaw:yawToward(frame.toward),along:Math.atan2(-frame.dz,frame.dx),
       routes:(stop.tags.route_ref??'').split(';').filter(r=>/^\d+$/.test(r)),shelter};
   });
-  const racks=near(world,'bicycle_parking').map(p=>({id:'city-rack:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:Math.atan2(-roadFrame([p.x,p.z],world).dz,roadFrame([p.x,p.z],world).dx)}));
-  const benches=near(world,'bench').map(p=>({id:'city-bench:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:yawToward(roadFrame([p.x,p.z],world).toward)}));
+  // Spec 0076: a rack is turned along the nearest walk or street, and one that would stand on the walk's surface is left out (a mapped row
+  // of racks used to run across a path).
+  const walkLines=world.features.filter(f=>f.kind==='path'&&f.points?.length>1);
+  const racks=near(world,'bicycle_parking').flatMap(p=>{
+    let best=Infinity,dir=[1,0];
+    for(const w of walkLines){
+      const half=isCarRoad(w)?roadHalf(w):walkHalf(w);
+      for(let i=1;i<w.points.length;i++){
+        const a=w.points[i-1],q=w.points[i],vx=q[0]-a[0],vz=q[1]-a[1],n=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((p.x-a[0])*vx+(p.z-a[1])*vz)/n));
+        const d=Math.hypot(a[0]+vx*t-p.x,a[1]+vz*t-p.z)-half;
+        if(d<best){best=d;const l=Math.sqrt(n);dir=[vx/l,vz/l];}
+      }
+    }
+    if(best<.7)return [];
+    return [{id:'city-rack:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:Math.atan2(-dir[1],dir[0])}];
+  });
+  const benchTrees=[...near(world,'tree'),...woodTrees(world),...extraTrees];
+  const benches=near(world,'bench').map(p=>({id:'city-bench:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:benchYaw(p,world,benchTrees,yawToward)}));
   const bins=near(world,'bin').map(p=>({id:'city-bin:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:yawToward(roadFrame([p.x,p.z],world).toward)}));
   const postBoxes=near(world,'post_box').map(p=>({id:'city-post-box:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:yawToward(roadFrame([p.x,p.z],world).toward)}));
   // Vehicle signal poles carry a mast arm over the road toward its centreline.

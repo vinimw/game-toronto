@@ -61,7 +61,8 @@ ISLANDS_SOURCE = ROOT / 'tools' / 'data' / 'toronto-islands.osm-source.json.gz' 
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
 TERRAIN_SOUTH_V6 = 43.633761992619924
-TERRAIN_SOUTH_V8 = 43.61275092250922  # spec 0074 + 0075 (V9): 880 rows, down to Centre Island Beach (tools/extend_terrain_islands.py)
+TERRAIN_SOUTH_V8 = 43.611311808118074  # spec 0074 + 0075 + 0076 (V10): 900 rows, down to Gibraltar Point (tools/extend_terrain_islands.py)
+TERRAIN_EAST_V10 = -79.33396105160662   # spec 0076: 1411 columns, east to Ward's Island and the Eastern Gap
 # Same origin as the High Park snapshots: one coordinate system for both scenes.
 ORIGIN = {'lat': 43.65235, 'lon': -79.465}
 # South: the gate's pedestrian opening, just inside the park (unchanged since 0015). West: Quebec Ave.
@@ -795,6 +796,8 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
         data['islands'], data['island'] = island['rings'], island['info']
         sectors |= ti.land_sectors(island['rings'])
         data['places'].update(ti.island_places(island['info']))  # spec 0075: the island's places for the map
+        data['destinations'] = island['destinations']  # spec 0076: Hanlan's Point and Ward's Island
+        data['places'].update(ti.destination_places(island['destinations'], island['rings'][1]))
     trees = dict(trees_body)
     seen = {t['id'] for t in trees_body['trees']}
     trees['trees'] = trees_body['trees'] + [t for t in load(WATERFRONT['trees'])['trees'] if t['id'] not in seen]
@@ -818,6 +821,7 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
     # Spec 0075: a ride that OSM also maps as a building (the wheel's base, the carousel pavilion, a station) is drawn by its own builder.
     ride_kinds = ('big_wheel', 'carousel', 'train', 'log_flume', 'roller_coaster', 'teacup', 'scrambler', 'jet', 'water_ride', 'drop_tower', 'car_ride', 'bumper_car')
     ride_roofs = {r['osmId'] for r in data.get('island', {}).get('rides', []) if r['kind'] in ride_kinds}
+    ride_roofs |= {l['osmWay'] for d in data.get('destinations', {}).values() for l in d.get('landmarks', {}).values() if l.get('osmWay')}  # spec 0076: lighthouses are drawn by their own builder
     for body in fresh.values():
         body['buildings'] = [b for b in body.get('buildings', []) if b.get('osmId') not in ride_roofs]
         body['greens'] = [g for g in body['greens'] if g['tags'].get('natural') != 'water' and not g['tags'].get('water')]
@@ -985,7 +989,7 @@ def main(argv=None):
         (args.output.parent / OVERVIEW_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-overview', **overview(context, corridor=layer)},
                                               ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         output['overview'] = {'file': 'data/toronto-overview.json'}
-        terrain_box = (TERRAIN_SOUTH_V8,) + TERRAIN_BBOX[1:]
+        terrain_box = (TERRAIN_SOUTH_V8, TERRAIN_BBOX[1], TERRAIN_BBOX[2], TERRAIN_EAST_V10)
         output['terrainBox'] = {'bbox': [round(v, 2) for v in project_bbox(terrain_box)], 'bboxWgs84': list(terrain_box)}
         if waterfront_sectors:
             output['waterfront'] = {'file': 'data/toronto-waterfront.json'}

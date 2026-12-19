@@ -14,6 +14,11 @@ import {portalGates,ticketCounter} from './ferry-counter.js';
 
 export const FERRY_TERMINAL_ID='jack-layton-ferry-terminal';
 export const ISLAND_DOCK_ID='centre-island-ferry-dock';
+// Spec 0076 (V10): one dock per island. Centre Island keeps its V8 id; the others are '<destination>-ferry-dock'.
+export const dockIdFor=destination=>destination==='centre-island'?ISLAND_DOCK_ID:destination+'-ferry-dock';
+export const ISLAND_DESTINATIONS=Object.freeze(['centre-island','wards-island','hanlans-point']);
+export const isIslandDock=id=>ISLAND_DESTINATIONS.some(d=>dockIdFor(d)===id);
+export const destinationOfDock=id=>ISLAND_DESTINATIONS.find(d=>dockIdFor(d)===id)??null;
 // Stable ids of the destinations (OSM route relations "Toronto - Centre Island" and the like).
 export const FERRY_DESTINATIONS=Object.freeze({
   'centre-island':{id:'centre-island',name:'Centre Island'},
@@ -32,25 +37,37 @@ export const FERRY_TRAVEL_SECONDS=60;
 
 const unavailable='Ferries to this island are not running yet.';
 
-// Regions this world holds: Centre Island when the waterfront file carries it.
-export const ferryRegions=city=>city?.waterfront?.island?.id?[city.waterfront.island.id]:[];
-export const islandPlan=city=>{
+// Regions this world holds: Centre Island when the waterfront file carries it, and (V10) Hanlan's Point and Ward's Island.
+export const ferryRegions=city=>{
+  const w=city?.waterfront;if(!w?.island?.id)return [];
+  return [w.island.id,...ISLAND_DESTINATIONS.filter(id=>id!==w.island.id&&w.destinations?.[id])];
+};
+const planCache=new WeakMap();
+export const islandPlan=(city,id='centre-island')=>{
   const w=city?.waterfront;
   if(!w?.island||!w.islands?.[0])return null;
-  return planIsland(w.island,w.islands[0],{contains:(x,z)=>city.ground?.water?.contains(x,z)??false});
+  const contains=(x,z)=>city.ground?.water?.contains(x,z)??false;
+  if(id==='centre-island')return planIsland(w.island,w.islands[0],{contains});
+  const dest=w.destinations?.[id];if(!dest||!w.islands[1])return null;
+  const key=city.ground?.water??w;let plans=planCache.get(key);if(!plans)planCache.set(key,plans={});
+  return plans[id]??=planIsland(dest,w.islands[1],{contains});
 };
+export const islandPlans=city=>Object.fromEntries(ferryRegions(city).map(id=>[id,islandPlan(city,id)]).filter(([,p])=>p));
 
-// The two docks of the one route: where the boat lies at each end. Null when the island is not loaded.
+// The docks: the mainland berth where the boat lies at the terminal, and each island's berth. `island` is Centre Island's (V8),
+// `islands` has all of them by destination id. Null when the island is not loaded.
 export function ferryDocks(city,plan=islandPlan(city)){
   const route=city?.waterfront?.island?.route?.points;
   if(!plan||!route||route.length<2)return null;
   const contains=(x,z)=>city.ground?.water?.contains(x,z)??false;
-  return {mainland:mainlandDock(route,contains),island:plan};
+  const islands={'centre-island':plan};
+  for(const id of ferryRegions(city))if(id!=='centre-island'){const p=islandPlan(city,id);if(p)islands[id]=p;}
+  return {mainland:mainlandDock(route,contains),island:plan,islands};
 }
 // The crossing as the boat sails it: out of the mainland berth, the mapped route, into the island berth.
 const farFrom=(p,points,d)=>points.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1])>d);
-export function crossingPath(route,docks){
-  const a=docks.mainland.berth,b=docks.island.berth;
+export function crossingPath(route,docks,destination='centre-island'){
+  const a=docks.mainland.berth,b=(docks.islands?.[destination]??docks.island).berth;
   const core=route.filter(p=>farFrom(p,[a.centre,a.approach,b.centre,b.approach],110));
   return [a.centre,a.approach,...core,b.approach,b.centre];
 }
@@ -68,8 +85,8 @@ export const interactionLabel=t=>`${KIND_LABEL[t.kind]??'Ferry'} · ${t.name}`;
 // V9: only Centre Island exists as a place; Ward's Island and Hanlan's Point keep their gate and portal but cannot
 // be boarded until V10 builds them (OPEN_ROUTES is the one switch).
 function arrivalFor(id,plan){
-  if(id==='centre-island')return {candidates:plan.arrival.candidates,yaw:plan.arrival.yaw,spawn:plan.arrival.candidates[0]};
-  return null;
+  if(!plan)return null;
+  return {candidates:plan.arrival.candidates,yaw:plan.arrival.yaw,spawn:plan.arrival.candidates[0]};
 }
 
 export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(city)}={}){
@@ -78,12 +95,15 @@ export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(c
   const island=city.waterfront.island,journey=island?.route?.points;
   const stand=terminalStandpoint(ferry.ticket);
   const docks=regions.includes('centre-island')?ferryDocks(city,plan):null,onward=Boolean(docks);
-  const sail=docks?crossingPath(journey,docks):null;
+  // The mapped sailing line of each island (OSM route ways), mainland first.
+  const lineOf=id=>id==='centre-island'?journey:city.waterfront.destinations?.[id]?.route?.points;
+  const sails={};
+  if(onward)for(const id of regions){const line=lineOf(id),dock=docks.islands[id];if(line&&dock)sails[id]=crossingPath(line,docks,id);}
   const routes=(ferry.routes??[]).map(r=>{
-    const destination=FERRY_DESTINATIONS[r.id],arrival=onward&&destination?arrivalFor(r.id,plan):null;
+    const destination=FERRY_DESTINATIONS[r.id],sail=sails[r.id],arrival=onward&&destination&&sail?arrivalFor(r.id,docks.islands[r.id]):null;
     const ready=Boolean(destination)&&onward&&Boolean(arrival)&&OPEN_ROUTES.includes(r.id);
-    return {id:r.id,name:destination?.name??r.name,from:FERRY_TERMINAL_ID,to:ready?ISLAND_DOCK_ID:null,durationMin:r.durationMin,season:r.season,osmRoute:r.osmRoute,
-      region:ready?'centre-island':null,enabled:ready,reason:ready?'':unavailable,needsTicket:true,
+    return {id:r.id,name:destination?.name??r.name,from:FERRY_TERMINAL_ID,to:ready?dockIdFor(r.id):null,durationMin:r.durationMin,season:r.season,osmRoute:r.osmRoute,
+      region:ready?r.id:null,enabled:ready,reason:ready?'':unavailable,needsTicket:true,
       path:ready?sail:null,seconds:FERRY_TRAVEL_SECONDS,arrival:ready?arrival:null};
   });
   const mainland={id:ferry.id,name:ferry.name,address:ferry.address,side:'mainland',kind:'carrier',interact:false,
@@ -101,13 +121,17 @@ export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(c
   }
   if(!onward)return out;
   const [mx,mz]=stand,[tx,tz]=ferry.stops?.[0]?.point??[mx,mz];
-  const back={id:'toronto',name:FERRY_DESTINATIONS.toronto.name,from:ISLAND_DOCK_ID,to:FERRY_TERMINAL_ID,durationMin:island.route.durationMin,
-    osmRoute:island.route.osmWay,region:'toronto',enabled:true,reason:'',needsTicket:false,path:reversePath(sail),seconds:FERRY_TRAVEL_SECONDS,
-    // Back on the mainland: on the open deck by the gates, facing the terminal.
-    arrival:{candidates:[[mx+2,mz+2],[mx+3,mz-1],[mx+4,mz+4],[mx+2,mz+6],[mx+6,mz+1],[mx+1,mz+8],[mx+8,mz-2]],yaw:Math.atan2(-(tx-mx),-(tz-mz)),spawn:[mx+2,mz+2]}};
-  const dock={id:ISLAND_DOCK_ID,name:island.dock.name,address:'Centre Island, Toronto Islands',side:'island',kind:'dock',anchor:plan.anchor,radius:INTERACTION_RADIUS,
-    aura:plan.aura,docks,berths:[{id:plan.berth.id,centre:plan.berth.centre,heading:plan.berth.heading}],routes:[back],ready:true};
-  out.push(dock);
+  // Back on the mainland: on the open deck by the gates, facing the terminal.
+  const home={candidates:[[mx+2,mz+2],[mx+3,mz-1],[mx+4,mz+4],[mx+2,mz+6],[mx+6,mz+1],[mx+1,mz+8],[mx+8,mz-2]],yaw:Math.atan2(-(tx-mx),-(tz-mz)),spawn:[mx+2,mz+2]};
+  // One dock per island; each is the way back (no ticket: the return is part of the ticket), by that island's own sailing line.
+  for(const id of regions){
+    const dp=docks.islands[id],sail=sails[id];if(!dp||!sail)continue;
+    const dest=id==='centre-island'?island:city.waterfront.destinations[id];
+    const back={id:'toronto',name:FERRY_DESTINATIONS.toronto.name,from:dockIdFor(id),to:FERRY_TERMINAL_ID,durationMin:dest.route?.durationMin??island.route.durationMin,
+      osmRoute:dest.route?.osmWay??island.route.osmWay,region:'toronto',enabled:true,reason:'',needsTicket:false,path:reversePath(sail),seconds:FERRY_TRAVEL_SECONDS,arrival:home};
+    out.push({id:dockIdFor(id),name:dest.dock.name??FERRY_DESTINATIONS[id].name+' Ferry Dock',address:FERRY_DESTINATIONS[id].name+', Toronto Islands',side:'island',destination:id,kind:'dock',
+      anchor:dp.anchor,radius:INTERACTION_RADIUS,aura:dp.aura,docks,berths:[{id:dp.berth.id,centre:dp.berth.centre,heading:dp.berth.heading}],routes:[back],ready:true});
+  }
   return out;
 }
 

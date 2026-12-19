@@ -29,9 +29,9 @@ function describe(r){
 }
 
 export function planCentreville(island){
-  if(!island?.rides)return null;
+  if(!island?.rides&&!island?.beaches)return null;
   const box=island.box,random=mulberry(75);
-  const rides=island.rides.filter(r=>r.points?.length>1&&inBox(box,describe(r).centre)&&RIDE_TYPES[r.kind])
+  const rides=(island.rides??[]).filter(r=>r.points?.length>1&&inBox(box,describe(r).centre)&&RIDE_TYPES[r.kind])
     .map(r=>({id:'ride:'+r.osmId,osmId:r.osmId,name:r.name,kind:r.kind,type:RIDE_TYPES[r.kind],closed:r.closed,points:r.points,...describe(r)}));
   const gardens=(island.gardens??[]).filter(g=>g.points?.length>3&&inBox(box,describe(g).centre))
     .map(g=>({id:'garden:'+g.osmId,name:g.name,points:g.points,...describe(g)}));
@@ -39,8 +39,8 @@ export function planCentreville(island){
     // Flowers on a jittered grid inside the bed, one of a few colours per bed.
     const ring=open(g.points),palette=[0xd9546e,0xf0c53b,0x8a67c4,0xe58a3a,0xf2eee4,0xc4637f][Math.floor(random()*6)],second=[0xf0c53b,0xf2eee4,0xd9546e][Math.floor(random()*3)];
     g.flowers=[];
-    for(let x=g.box[0]+.8;x<g.box[2];x+=2.1)for(let z=g.box[1]+.8;z<g.box[3];z+=2.1){
-      const p=[x+random()*.9-.45,z+random()*.9-.45];
+    for(let x=g.box[0]+.6;x<g.box[2];x+=.95)for(let z=g.box[1]+.6;z<g.box[3];z+=.95){
+      const p=[x+random()*.6-.3,z+random()*.6-.3];
       if(pointInPolygon(p,ring))g.flowers.push({x:p[0],z:p[1],colour:random()<.7?palette:second,height:.25+random()*.2});
     }
   }
@@ -48,7 +48,10 @@ export function planCentreville(island){
   const fences=(island.fences??[]).filter(f=>f.points?.length>1&&f.points.some(p=>inBox(box,p))).map(f=>({id:'fence:'+f.osmId,kind:f.kind,points:f.points}));
   const places=(island.places??[]).filter(p=>inBox(box,p.point));
   const bridges=island.bridges??[];
-  return {rides,gardens,beaches,fences,places,bridges,seed:75};
+  const flags=(island.flags??[]).filter(f=>inBox(box,f.point));
+  const fountains=(island.fountains??[]).filter(f=>inBox(box,f.centre));
+  const walks=(island.walks??[]).filter(w=>w.points.some(p=>inBox([box[0]-10,box[1]-10,box[2]+10,box[3]+10],p)));
+  return {rides,gardens,beaches,fences,places,bridges,flags,fountains,walks,seed:75};
 }
 
 // The named places the map and the minimap list for the island (spec 0075: "landmarks registered").
@@ -63,6 +66,7 @@ export function islandLandmarks(island){
 
 // Umbrellas, chairs and lifeguard stands along the beach: seeded points on the sand, a little way from its edge.
 export function planBeachFurniture(beach,contains){
+  if(/nude|clothing/i.test(beach.name??''))return []; // sand only: nothing is staged there
   const random=mulberry(7500+Math.round(beach.centre[0])),ring=open(beach.points),items=[];
   const [x0,z0,x1,z1]=beach.box;
   for(let x=x0+6;x<x1-6;x+=9)for(let z=z0+6;z<z1-6;z+=9){
