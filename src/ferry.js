@@ -19,6 +19,11 @@ export const FERRY_DESTINATIONS=Object.freeze({
   'toronto':{id:'toronto',name:'Jack Layton Ferry Terminal'},
 });
 export const INTERACTION_RADIUS=4.5;
+// The OSM ticket point sits against the terminal's wall, under its canopy: the camera has no room there
+// (the boom collapses onto her, the roof hides her). The interaction point is the open deck beside it,
+// found with the camera probe (distance 7 m, pitch .23, every yaw tried) and kept within reach of the ticket.
+export const TICKET_STANDOFF=Object.freeze([5.5,3.5]);
+export const terminalStandpoint=ticket=>[ticket[0]+TICKET_STANDOFF[0],ticket[1]+TICKET_STANDOFF[1]];
 // Gameplay crossing time (the real one is 15 minutes): configurable, not tied to the clock.
 export const FERRY_TRAVEL_SECONDS=60;
 
@@ -52,6 +57,7 @@ export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(c
   const ferry=city?.waterfront?.harbour?.ferry;
   if(!ferry||ferry.id!==FERRY_TERMINAL_ID||!ferry.ticket)return [];
   const island=city.waterfront.island,journey=island?.route?.points;
+  const stand=terminalStandpoint(ferry.ticket);
   const docks=regions.includes('centre-island')?ferryDocks(city,plan):null,onward=Boolean(docks);
   const sail=docks?crossingPath(journey,docks):null;
   const routes=(ferry.routes??[]).map(r=>{
@@ -63,16 +69,16 @@ export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(c
       arrival:ready?{candidates:plan.arrival.candidates,yaw:plan.arrival.yaw,spawn:plan.arrival.candidates[0]}:null};
   });
   const mainland={id:ferry.id,name:ferry.name,address:ferry.address,side:'mainland',
-    anchor:ferry.ticket,radius:INTERACTION_RADIUS,
-    aura:{center:ferry.ticket,yaw:0,halfAlong:1.5,halfAcross:1,height:2.6},docks,
+    anchor:stand,radius:INTERACTION_RADIUS,
+    aura:{center:stand,yaw:0,halfAlong:1.5,halfAcross:1,height:2.6},docks,
     berths:(ferry.berths??[]).map(b=>({id:b.id,ref:b.ref,stop:b.stop,gate:b.gate,queue:b.queue})),
     routes,ready:routes.some(r=>r.enabled)};
   if(!onward)return [mainland];
-  const [mx,mz]=ferry.ticket,[tx,tz]=ferry.stops?.[0]?.point??[mx,mz];
+  const [mx,mz]=stand,[tx,tz]=ferry.stops?.[0]?.point??[mx,mz];
   const back={id:'toronto',name:FERRY_DESTINATIONS.toronto.name,from:ISLAND_DOCK_ID,to:FERRY_TERMINAL_ID,durationMin:island.route.durationMin,
     osmRoute:island.route.osmWay,region:'toronto',enabled:true,reason:'',path:reversePath(sail),seconds:FERRY_TRAVEL_SECONDS,
     // Back on the mainland: beside the ticket machine, facing the terminal's gates.
-    arrival:{candidates:[[mx+6,mz+3],[mx+6,mz-3],[mx+8,mz],[mx-6,mz+3],[mx-6,mz-3],[mx,mz+7],[mx+4,mz+8]],yaw:Math.atan2(-(tx-mx),-(tz-mz)),spawn:[mx+6,mz+3]}};
+    arrival:{candidates:[[mx+2,mz+2],[mx+3,mz-1],[mx+4,mz+4],[mx+2,mz+6],[mx+6,mz+1],[mx+1,mz+8],[mx+8,mz-2]],yaw:Math.atan2(-(tx-mx),-(tz-mz)),spawn:[mx+2,mz+2]}};
   const dock={id:ISLAND_DOCK_ID,name:island.dock.name,address:'Centre Island, Toronto Islands',side:'island',anchor:plan.anchor,radius:INTERACTION_RADIUS,
     aura:plan.aura,docks,berths:[{id:plan.berth.id,centre:plan.berth.centre,heading:plan.berth.heading}],routes:[back],ready:true};
   return [mainland,dock];

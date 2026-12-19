@@ -181,6 +181,13 @@ test('the ferry interaction anchor is the ticket machine, reached on foot; the p
   assert.deepEqual(ferryRegistry({waterfront:{harbour:{}}}),[],'no terminal without the data');
 });
 
+test('the terminal interaction point is the open deck beside the ticket, not under the wall and canopy',()=>{
+  const [t]=ferryRegistry({waterfront:data},{regions:[]});
+  const d=Math.hypot(t.anchor[0]-data.harbour.ferry.ticket[0],t.anchor[1]-data.harbour.ferry.ticket[1]);
+  assert.ok(d>5&&d<8,'off the wall, still the ticket\'s side');
+  assert.deepEqual(t.aura.center,t.anchor);
+});
+
 test('the V6 waterfront stays: its landmarks, the places and the quay are still there',()=>{
   for(const id of ['harbourfront-centre','hto-park','toronto-music-garden'])assert.ok(data.places[id],id);
   assert.equal(data.buildings.length,2);assert.equal(data.decks.length,3);assert.equal(data.beaches.length,1);

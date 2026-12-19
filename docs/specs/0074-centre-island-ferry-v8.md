@@ -49,3 +49,10 @@ O V7 deixou o terminal e os destinos desligados ("not running yet"). O V8 liga o
 
 ## Notas posteriores
 *(append-only)*
+
+### Revisão após teste manual (mesma PR, mesma spec)
+Dois defeitos relatados pelo usuário e corrigidos:
+1. **Terminal: câmera sem espaço.** O ponto OSM do bilhete (7194,5; 1326,5) fica colado à parede do edifício e sob o toldo: a sonda de câmera (`window.cameraProbe`, só em review) mostrou o braço da câmera colapsando a 0 m com pitch 1,56 (personagem escondido). Decisão: o ponto de interação e a aura passam para o deque aberto ao lado (`terminalStandpoint`, deslocamento fixo `TICKET_STANDOFF` = [5,5; 3,5], dentro do alcance do bilhete; câmera a 7 m, pitch 0,23). A chegada da volta usa pontos em torno desse ponto. URL de teste: `?city=7200,1330,0`.
+   - Defesa geral: (a) `resolveCamera` não deixa mais um volume em que a âncora já está dentro segurar a câmera (a região colapsada caiu de ~40 pontos para 3 encostados na parede); (b) o pouso de balsa só escolhe pontos em que a câmera tem espaço (`excessiveProximity` falso), como as saídas do metrô.
+2. **Viagem: câmera dentro da cabine.** Ela fica na proa (11,6 m à frente do centro) e a câmera orbitava 7 m atrás, dentro da cabine (paredes internas cinzas). Agora: a câmera olha de um dos lados do casco (flanco sul, de frente para o skyline), distância de 11 m durante a viagem (restaurada ao desembarcar ou recuperar), acompanha a proa quando o barco vira, e, se o jogador orbitar para dentro do casco, é elevada acima do teto (`keepCameraOutOfBoat`).
+- Verificado no navegador: spawn visível com aura; viagem completa com personagem, barco e skyline; chegada na ilha; volta com skip pousando visível no deque. `npm test`: 384 passam (1 teste novo). Não verificado: toque real em celular.
