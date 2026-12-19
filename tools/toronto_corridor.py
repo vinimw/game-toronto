@@ -417,6 +417,11 @@ LANDMARKS = [
     # Broadway tower (south); both are solid. The footprints were mapped by OSM contributors; heights and facade come from
     # UrbanToronto (see the spec).
     {'id': 'line-5-condos', 'name': 'Line 5 Condos', 'outline': 1475933552, 'extra': [1475933553], 'entrances': [], 'address': '117 Broadway Ave'},
+    # Spec 0081 (V14): 6 Parkwood Ave, a 9-storey apartment building (OSM 106100836; its stepped parts are building:part ways inside
+    # the outline). Exterior only. The neighbouring houses stay in the sectors.
+    {'id': 'parkwood-6', 'name': '6 Parkwood Ave', 'outline': 106100836, 'extra': [], 'entrances': [], 'address': '6 Parkwood Ave',
+     # The neighbouring houses of Parkwood Ave stay in the sectors; the model dresses their fronts (porch, steps, hedge, lawn).
+     'refs': [797156392, 797156393, 663869182, 1524951199, 663869202, 663869203, 663869205]},
     # Spec 0080 (V13.1): the Eglinton West corridor. EC Toronto is on the 2nd floor of 124 Eglinton Ave W (a four-storey
     # office block of 1987, OSM 78288184); exterior only. Toronto Public Library Northern District (40 Orchard View Blvd)
     # is the two-storey podium (56476847) under the Stanley Knowles Co-op tower (part 167925820, levels 2–17); its main

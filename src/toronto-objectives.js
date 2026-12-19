@@ -1,5 +1,6 @@
 import {parkerEntrance} from './the-parker.js';
 import {line5Entrance} from './line-5-condos.js';
+import {parkwoodEntrance} from './parkwood.js';
 import {ecEntrance,kushiEntrance} from './eglinton-west.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
@@ -31,6 +32,9 @@ export const TORONTO_ARRIVALS=[
   // Spec 0079 (V13): Line 5 Condos, a landmark discovery at its lobby on Broadway Ave (exterior only).
   {id:'line-5-condos',name:'Line 5 Condos',full:'Line 5 Condos',discovery:true,landmark:'line-5-condos',address:'117 Broadway Ave',
     reached:'You reached Line 5 Condos, at 117 Broadway Ave: two glass towers of 38 and 39 storeys with zigzag balconies. The Parker is a short walk west along Broadway Ave, at Redpath Ave.'},
+  // Spec 0081 (V14): 6 Parkwood Ave, a landmark discovery at its front door on Parkwood Ave (exterior only).
+  {id:'parkwood-6',name:'6 Parkwood Ave',full:'6 Parkwood Ave',discovery:true,landmark:'parkwood-6',address:'6 Parkwood Ave',
+    reached:'You reached 6 Parkwood Ave: a nine-storey condominium of grey panels and copper-toned columns that steps down toward St Clair Ave W. The front door is on Parkwood Ave; the street runs north between the houses.'},
   // Spec 0080 (V13.1): the Eglinton West corridor, landmark discoveries at their doors (exterior only).
   {id:'ec-toronto',name:'EC Toronto',full:'EC Toronto',discovery:true,landmark:'ec-toronto',address:'124 Eglinton Ave W',
     reached:'You reached EC Toronto, on the second floor of 124 Eglinton Ave W, west of Yonge St. Eglinton Station is back east along Eglinton Ave W.'},
@@ -104,6 +108,8 @@ export function torontoArrivals(city){
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='the-parker').map(l=>{const e=parkerEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     // Spec 0079: Line 5 Condos has no mapped entrance node either: its lobby door comes from its outline (line-5-condos.js).
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='line-5-condos').map(l=>{const e=line5Entrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    // Spec 0081: 6 Parkwood Ave's front door comes from its outline too (parkwood.js).
+    ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='parkwood-6').map(l=>{const e=parkwoodEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     // Spec 0080: EC Toronto and Sake Bar Kushi have no mapped entrance nodes: their doors come from their outlines (eglinton-west.js).
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='ec-toronto'||l.id==='sake-bar-kushi').map(l=>{const e=(l.id==='ec-toronto'?ecEntrance:kushiEntrance)(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];

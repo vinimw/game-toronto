@@ -13,6 +13,7 @@ import {buildSkywalk,buildRodRobbieBridge} from './crossings.mjs';
 import {buildTheParker,buildRedpathParkette} from './the-parker.mjs';
 import {buildRedpathRoehampton} from './redpath-roehampton.mjs';
 import {buildLine5Condos} from './line-5-condos.mjs';
+import {buildParkwood6} from './parkwood-6.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
 import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
@@ -40,13 +41,15 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'line-5-condos':[buildLine5Condos,['near','far']],
   // Spec 0080 (V13.1): the Eglinton West corridor. The library's co-op tower reads from Yonge St (far).
   'ec-toronto':[buildEcToronto,['near']],'northern-district-library':[buildNorthernDistrictLibrary,['near','far']],
-  'sake-bar-kushi':[buildSakeBarKushi,['near']],'north-toronto-community-centre':[buildCommunityCentre,['near']]};
+  'sake-bar-kushi':[buildSakeBarKushi,['near']],'north-toronto-community-centre':[buildCommunityCentre,['near']],
+// Spec 0081 (V14): 6 Parkwood Ave and its street fronts (the block reads from St Clair, far is the plain massing).
+  'parkwood-6':[buildParkwood6,['near','far']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;
   for(const detail of details){
     const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
-    scene.add(build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0}));
+    scene.add(await build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0}));
     const bytes=await exportGlb(scene,`public/assets/landmarks/${id}-${detail}.glb`);
     console.log(id,detail,triangles(scene),'triangles',(bytes/1024).toFixed(0),'KB');
   }
