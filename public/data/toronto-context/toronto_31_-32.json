@@ -1,0 +1,1 @@
+{"version":1,"dataset":"toronto-context","sector":"toronto:31:-32","bounds":[6200,-6400,6400,-6200],"buildings":[],"roads":[],"walks":[{"osmId":1179807426,"highway":"footway","points":[[6201.91,-6300.02],[6200.0,-6299.37]],"footway":"sidewalk","surface":"concrete"}],"woods":[],"trees":[]}

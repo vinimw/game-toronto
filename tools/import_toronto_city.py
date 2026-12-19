@@ -58,6 +58,11 @@ OUTPUT = ROOT / 'public' / 'data' / 'toronto-city.osm.json'
 WATERFRONT = {key: ROOT / 'tools' / 'data' / f'toronto-waterfront{suffix}.json.gz' for key, suffix in
               (('osm', '.osm-source'), ('trees', '-trees'), ('sidewalks', '-sidewalks'), ('massing', '-massing'))}
 ISLANDS_SOURCE = ROOT / 'tools' / 'data' / 'toronto-islands.osm-source.json.gz'  # spec 0074 (V8)
+# Spec 0077 (V11): Midtown (Eglinton and St Clair West), OSM and street trees (tools/fetch_toronto_midtown.py).
+# Merged under the others, so the older archives win where they overlap and the approved areas do not change.
+MIDTOWN_SOURCE = ROOT / 'tools' / 'data' / 'toronto-midtown.osm-source.json.gz'
+MIDTOWN_TREES = ROOT / 'tools' / 'data' / 'toronto-midtown-trees.json.gz'
+TERRAIN_FILE = ROOT / 'public' / 'data' / 'toronto-terrain.json'
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
 TERRAIN_SOUTH_V6 = 43.633761992619924
@@ -328,17 +333,18 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
     }
 
 
-def merge_sources(paths):
-    """OSM responses merged by (type, id); a later file wins (it is the more recent download)."""
+def merge_sources(paths, under=()):
+    """OSM responses merged by (type, id); a later file wins (it is the more recent download).
+    `under` (spec 0077): files whose elements never replace those of `paths` (only add new ones)."""
     elements, urls, digest = {}, [], hashlib.sha256()
-    for path in paths:
+    for path in [*under, *paths]:
         data = gzip.decompress(path.read_bytes())
         digest.update(data)
         raw = json.loads(data)
         urls.append({'url': raw['sourceUrl'], 'extractedAt': raw['extractedAt'], 'sha256': hashlib.sha256(data).hexdigest()})
         for element in raw['elements']:
             elements[(element['type'], element['id'])] = element
-    first = json.loads(gzip.decompress(paths[0].read_bytes()))
+    first = json.loads(gzip.decompress(paths[0].read_bytes()))  # `under` files come first in the loop, never as the source URL
     merged = {'elements': list(elements.values()), 'sourceUrl': first['sourceUrl'],
               'extractedAt': max(u['extractedAt'] for u in urls)}
     return merged, digest.digest(), urls
@@ -881,8 +887,13 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[MIDTOWN_SOURCE] if MIDTOWN_SOURCE.exists() else []) if v4 else (raw, source_digest, sources)
     trees_body = json.loads(gzip.decompress(TREES_SOURCE.read_bytes()))
+    if MIDTOWN_TREES.exists():  # spec 0077: wards 08 and 12, inside the Midtown boxes
+        seen = {t['id'] for t in trees_body['trees']}
+        trees_body['trees'] += [t for t in json.loads(gzip.decompress(MIDTOWN_TREES.read_bytes()))['trees'] if t['id'] not in seen]
+    # Spec 0077: the terrain grid's own box (it grew north to Midtown); sectors are searched inside it.
+    terrain_wgs = tuple(json.loads(TERRAIN_FILE.read_text())['bboxWgs84']) if TERRAIN_FILE.exists() else None
     scene_ids = {f['osmId'] for f in output['features']}
     scene_trees = [p for p in output['points'] if p['type'] == 'tree']
     region = playable = reserved = None
@@ -898,6 +909,8 @@ def main(argv=None):
         heights.grid = grid  # spec 0043 (revisão 12): the Massing pieces themselves, for the CN district
         axes = tc.corridor_axes(wide, nodes, local)
         south, west, north, east = TERRAIN_BBOX
+        if terrain_wgs:
+            north = max(north, terrain_wgs[2])
         lo, hi = local(south, west), local(north, east)
         playable, corridor_context = tc.classify_sectors(axes, output['bbox'], [lo[0], hi[1], hi[0], lo[1]])
         old_context = set(cells(project_bbox(CONTEXT_BBOX)))
@@ -989,7 +1002,7 @@ def main(argv=None):
         (args.output.parent / OVERVIEW_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-overview', **overview(context, corridor=layer)},
                                               ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         output['overview'] = {'file': 'data/toronto-overview.json'}
-        terrain_box = (TERRAIN_SOUTH_V8, TERRAIN_BBOX[1], TERRAIN_BBOX[2], TERRAIN_EAST_V10)
+        terrain_box = terrain_wgs or (TERRAIN_SOUTH_V8, TERRAIN_BBOX[1], TERRAIN_BBOX[2], TERRAIN_EAST_V10)
         output['terrainBox'] = {'bbox': [round(v, 2) for v in project_bbox(terrain_box)], 'bboxWgs84': list(terrain_box)}
         if waterfront_sectors:
             output['waterfront'] = {'file': 'data/toronto-waterfront.json'}

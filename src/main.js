@@ -3,6 +3,7 @@ import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
+import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
 import {bagMarkup,FERRY_TICKET} from './inventory.js';
 import {ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
@@ -392,6 +393,8 @@ function renderObjective(){
   $('objective').title=last?`Last arrival: ${last.full}`:'';
 }
 const stationLabelPoint=new THREE.Vector3();
+// Spec 0077: the label names the station's own line(s) (it said Line 2 for every station).
+const ttcLineText=id=>{const lines=stationLines(id);return lines.length?'TTC · '+lines.map(l=>TTC_LINES[l].name).join(' · '):'';};
 function updateStationObjective(position){
   if(!stationObjective)return;
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
@@ -407,7 +410,7 @@ function updateStationObjective(position){
   const label=$('station-label');
   if(nearest&&label.dataset.station!==nearest.id){label.dataset.station=nearest.id;label.querySelector('strong').textContent=nearest.full;
     // Spec 0043: a landmark's label names its address, not a TTC line.
-    const small=label.querySelector('small');small.dataset.ttc??=small.textContent;small.textContent=nearest.landmark||nearest.place?nearest.address??'':small.dataset.ttc;}
+    const small=label.querySelector('small');small.dataset.ttc??=small.textContent;small.textContent=nearest.landmark||nearest.place?nearest.address??'':ttcLineText(nearest.id)||small.dataset.ttc;}
   const [ex,ez]=nearest?.entrance??[0,0];
   stationLabelPoint.set(ex,(stats.terrain?.at(ex,ez)??0)+5.9,ez).project(camera);
   const visible=Boolean(nearest)&&stationLabelPoint.z<1&&Math.abs(stationLabelPoint.x)<1.05&&Math.abs(stationLabelPoint.y)<1.05;

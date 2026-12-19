@@ -1,0 +1,1 @@
+{"version":1,"dataset":"toronto-context","sector":"toronto:31:-28","bounds":[6200,-5600,6400,-5400],"buildings":[],"roads":[{"osmId":11994878,"highway":"residential","points":[[6200.0,-5575.32],[6206.8,-5577.15],[6217.82,-5580.23]],"lanes":"2","surface":"asphalt","name":"Belsize Drive","sidewalk":"separate"}],"walks":[],"woods":[],"trees":[]}

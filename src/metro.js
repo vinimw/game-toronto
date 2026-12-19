@@ -13,6 +13,10 @@ import {insideAura} from './regions.js';
 // - Travel stays in the same scene: the sectors around the arrival are built first, then she is
 //   placed outside the destination's main entrance, facing it. No interiors, no other scene.
 
+// Spec 0077 (V11): the Midtown stations cannot be reached on foot from the rest of the world (the areas are islands of
+// playable sectors), so the "only stations reached on foot" setting never hides them.
+export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station']);
+
 export function metroRegistry(city){
   if(!city)return [];
   const v2=[...(city.station?.destination?[{id:'high-park-station',...city.station}]:[]),...(city.ttcStations??[])];
@@ -61,7 +65,7 @@ export const metroPortalAt=(stations,position)=>stations.find(s=>s.ready&&inside
 
 export function metroDestinations(stations,from,hasArrived,{requireDiscovery=false}={}){
   return stations.map(s=>({...s,current:s.id===from,discovered:hasArrived(s.id),
-    available:s.id!==from&&s.ready&&(!requireDiscovery||hasArrived(s.id))&&Boolean(ttcRoute(from,s.id))}));
+    available:s.id!==from&&s.ready&&(!requireDiscovery||hasArrived(s.id)||REMOTE_STATIONS.has(s.id))&&Boolean(ttcRoute(from,s.id))}));
 }
 
 export function routeText(from,to){
@@ -69,7 +73,8 @@ export function routeText(from,to){
   return legs.map(l=>`Line ${l.line} to ${TTC_NAMES[l.to]??l.to}`).join(' · ');
 }
 
-// Schematic map (not geographic): Line 2 west to east, then Line 1 south from St George to Union.
+// Schematic map (not geographic): Line 2 west to east, then Line 1 in its own order (spec 0077: the whole U, from St Clair
+// West down to Union and up Yonge to Eglinton; the interchanges appear on both lines).
 export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}){
   const list=metroDestinations(stations,from,hasArrived,{requireDiscovery}),byId=new Map(list.map(s=>[s.id,s]));
   const row=(id,line)=>{
@@ -80,7 +85,7 @@ export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}
     return `<li class="metro-stop${s.current?' current':''}${s.available?' available':''}" data-line="${line}">`+
       `<button type="button" ${s.available?`data-metro-go="${id}"`:'disabled'}><span class="metro-dot"></span><span class="metro-name">${name}</span>${transfer}<small>${state}</small></button></li>`;
   };
-  const line2=TTC_LINES[2].stations.map(id=>row(id,2)).join(''),line1=TTC_LINES[1].stations.filter(id=>id!=='st-george-station').map(id=>row(id,1)).join('');
+  const line2=TTC_LINES[2].stations.map(id=>row(id,2)).join(''),line1=TTC_LINES[1].stations.map(id=>row(id,1)).join('');
   return `<p class="eyebrow">TTC SUBWAY · SCHEMATIC MAP</p><h2 id="modal-title" class="memory-title">Where to?</h2>`+
     `<p class="memory-copy">${requireDiscovery?'Only stations you have already reached on foot are available.':'Every built station is available (Config).'} The trip is underground; you come out on the sidewalk, in front of the entrance.</p>`+
     `<div class="metro-map"><section><h3 class="metro-line l2">Line 2 · Bloor–Danforth</h3><ol>${line2}</ol></section>`+

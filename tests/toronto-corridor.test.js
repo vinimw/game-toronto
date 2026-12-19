@@ -27,11 +27,12 @@ async function load(){
 }
 const sectorFile=async(world,id)=>read('public/'+world.city.sectors.find(s=>s.id===id).context);
 
-test('the station registry: 13 V4 stations in line order, each arriving outside its main entrance',async()=>{
+test('the station registry: 13 V4 stations in line order, then the V11 Midtown stations, each arriving outside its main entrance',async()=>{
   const {data}=await load();
   const ids=data.corridorStations.map(s=>s.id);
   assert.deepEqual(ids,['lansdowne-station','dufferin-station','ossington-station','christie-station','bathurst-station','spadina-station',
-    'st-george-station','museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']);
+    'st-george-station','museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station',
+    'eglinton-station','st-clair-west-station']); // spec 0077
   for(const s of data.corridorStations){
     const main=s.entrances.find(e=>e.main);assert.ok(main,s.id);
     const d=Math.hypot(s.destination[0]-main.position[0],s.destination[1]-main.position[1]);
@@ -39,7 +40,7 @@ test('the station registry: 13 V4 stations in line order, each arriving outside 
     assert.equal(data.sectors.find(x=>x.id===`toronto:${Math.floor(s.destination[0]/200)}:${Math.floor(s.destination[1]/200)}`)?.status,'playable',s.id);
   }
   // Union's portal is a TTC subway stair on Front St, east of the terminal's west wing.
-  const union=data.corridorStations.at(-1);
+  const union=data.corridorStations.find(s=>s.id==='union-station');
   assert.equal(union.main,3694497652);
 });
 
@@ -92,13 +93,14 @@ test('metro: every built station by default, only those reached on foot with the
   const {metroRegistry,metroDestinations,metroPortalAt,portalAura,routeText}=await import('../src/metro.js');
   const {world}=await load();
   const stations=metroRegistry(world.city);
-  assert.equal(stations.length,16);
+  assert.equal(stations.length,18); // spec 0077: + Eglinton and St Clair West
   assert.ok(stations.every(s=>s.ready),'every station of this world is built');
   const reached=new Set(['st-george-station','union-station']);
   const gated=metroDestinations(stations,'st-george-station',id=>reached.has(id),{requireDiscovery:true});
-  assert.deepEqual(gated.filter(s=>s.available).map(s=>s.id),['union-station']);
+  // Spec 0077: the Midtown stations cannot be walked to, so the flag never hides them.
+  assert.deepEqual(gated.filter(s=>s.available).map(s=>s.id),['union-station','eglinton-station','st-clair-west-station']);
   const open=metroDestinations(stations,'st-george-station',id=>reached.has(id));
-  assert.equal(open.filter(s=>s.available).length,15,'all but the current one');
+  assert.equal(open.filter(s=>s.available).length,17,'all but the current one');
   assert.equal(routeText('dufferin-station','union-station'),'Line 2 to St George · Line 1 to Union');
   const union=stations.find(s=>s.id==='union-station');
   assert.equal(metroPortalAt(stations,portalAura(union).center)?.id,'union-station');

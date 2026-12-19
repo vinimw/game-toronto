@@ -1,0 +1,1 @@
+{"version":1,"dataset":"toronto-context","sector":"toronto:31:-31","bounds":[6200,-6200,6400,-6000],"buildings":[],"roads":[{"osmId":44522484,"highway":"tertiary","points":[[6200.0,-6011.0],[6205.91,-6012.65]],"lanes":"2","surface":"asphalt","name":"Soudan Avenue","sidewalk":"separate"}],"walks":[],"woods":[],"trees":[]}
