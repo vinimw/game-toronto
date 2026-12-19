@@ -21,17 +21,21 @@ import {centrevilleBuilders} from './centreville-build.js';
 // Spec 0075 (V9): the island is three zones (the dock and north shore, Centreville, the gardens and the beach), each built
 // only while she is within reach, so the park's geometry is never all in the scene at once.
 const ISLAND_ZONES=[{id:'island',west:6600,east:7400,north:3100,south:3720},{id:'centreville',west:7200,east:7750,north:3400,south:3720},
-  {id:'island-south',west:6900,east:7750,north:3720,south:4350}];
+  {id:'island-south',west:6900,east:7750,north:3720,south:4350},
+  // Spec 0076 (V10): Hanlan's Point and Gibraltar Point to the west, Ward's Island and Algonquin to the east; two zones each.
+  {id:'hanlans',west:4800,east:6650,north:2450,south:3560},{id:'gibraltar',west:4800,east:6900,north:3560,south:4600},
+  {id:'wards',west:7750,east:9900,north:2000,south:3350},{id:'wards-south',west:7750,east:9900,north:3350,south:4560}];
 const MAINLAND_ZONES=[{id:'garden',west:5300,east:5950},{id:'hto',west:5950,east:6380},{id:'harbourfront',west:6380,east:6780},
   // Spec 0073 (V7): Love Park, Harbour Square and the ferry terminal.
   {id:'harbour',west:6780,east:7700}];
 const ZONES=[...MAINLAND_ZONES,...ISLAND_ZONES];
 const isIslandZone=zone=>ISLAND_ZONES.includes(zone);
+const [Z_ISLAND,Z_CENTREVILLE,Z_SOUTH,Z_HANLANS,Z_GIBRALTAR,Z_WARDS,Z_WARDS_SOUTH]=ISLAND_ZONES;
 // Queens Quay West, sampled from its OSM centreline (local metres).
 const QUAY_LINE=[[5850,1645],[5900,1620],[6000,1596],[6100,1569],[6200,1527],[6300,1498],[6400,1474],[6500,1451],[6600,1423],[6720,1398]];
 // Spec 0074: the island is far south of the mainland zones, so a point's zone depends on z as well.
-const islandZoneOf=(x,z)=>z>3720?ISLAND_ZONES[2]:x>=7200&&z>=3400?ISLAND_ZONES[1]:ISLAND_ZONES[0];
-const zoneOf=(x,z=0)=>z>2400?islandZoneOf(x,z):MAINLAND_ZONES.find(zone=>x<zone.east)??MAINLAND_ZONES.at(-1);
+const islandZoneOf=(x,z)=>x<6650?(z<3560?Z_HANLANS:Z_GIBRALTAR):x>=7750?(z<3350?Z_WARDS:Z_WARDS_SOUTH):z>3720?Z_SOUTH:x>=7200&&z>=3400?Z_CENTREVILLE:Z_ISLAND;
+const zoneOf=(x,z=0)=>z>2400||(x>=7750&&z>2000)?islandZoneOf(x,z):MAINLAND_ZONES.find(zone=>x<zone.east)??MAINLAND_ZONES.at(-1);
 const LOAD=480,RELEASE=640;
 
 const color=hex=>new THREE.Color(hex);
@@ -234,23 +238,44 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   if(maypole)post('maypole',maypole.x,maypole.z,.16,6);
 
   // ---- Spec 0074 (V8): Centre Island and the two ferry docks. Planned once; drawn with the zones. ----
-  const islandPlan=data.island&&data.islands?.[0]?planIsland(data.island,data.islands[0],{contains:(x,z)=>water.contains(x,z)}):null;
-  const mainDock=islandPlan&&data.island.route?.points?.length>1?mainlandDock(data.island.route.points,(x,z)=>water.contains(x,z)):null;
+  const contains=(x,z)=>water.contains(x,z);
+  const islandPlan=data.island&&data.islands?.[0]?planIsland(data.island,data.islands[0],{contains}):null;
+  const mainDock=islandPlan&&data.island.route?.points?.length>1?mainlandDock(data.island.route.points,contains):null;
   if(islandPlan)for(const t of islandPlan.trees)plant(t.kind,t.x,t.z,t.scale);
   const islandKit={box,rod,bar,fill,ribbon,C,unit,place,signTexture};
   const DOCK_LABEL='CENTRE ISLAND FERRY DOCK';
+  // Spec 0076 (V10): Hanlan's Point and Ward's Island, each with its dock plan and its own plan of beaches, gardens, fences and landmarks.
+  const DEST_LABEL={'hanlans-point':"HANLAN'S POINT FERRY DOCK",'wards-island':"WARD'S ISLAND FERRY DOCK"};
+  const destinations=Object.entries(data.destinations??{}).map(([id,dest])=>{
+    const plan=data.islands?.[1]?planIsland(dest,data.islands[1],{contains}):null;
+    return plan?{id,dest,plan,region:planCentreville(dest)}:null;
+  }).filter(Boolean);
+  for(const d of destinations)for(const t of d.plan.trees)plant(t.kind,t.x,t.z,t.scale);
   // Spec 0075 (V9): Centreville, the gardens and the beach. Planned once from the OSM data of the island.
   const centrePlan=data.island?planCentreville(data.island):null;
+  // One region of the islands (a plan from centreville.js) drawn for one zone: only the pieces whose centre lies in it.
+  const drawRegion=(cb,b,group,zone,plan,{lighthouses=[]}={})=>{
+    const mine=p=>!zone||zoneOf(p[0],p[1]).id===zone.id;
+    const part={...plan,rides:plan.rides.filter(r=>mine(r.centre)),gardens:plan.gardens.filter(g=>mine(g.centre)),
+      fences:plan.fences.filter(f=>mine(f.points[0])),beaches:plan.beaches.filter(x=>mine(x.centre))};
+    cb.rides(b,part);cb.gardens(b,part);cb.fences(b,part);cb.beach(b,group,part);
+    for(const l of lighthouses)if(mine(l.point)&&!contains(...l.point))cb.lighthouse(b,group,l);
+  };
   const drawCentreville=(cb,b,group,zone=null)=>{
     if(!centrePlan)return;
     const mine=p=>!zone||zoneOf(p[0],p[1]).id===zone.id;
-    const part={...centrePlan,rides:centrePlan.rides.filter(r=>mine(r.centre)),gardens:centrePlan.gardens.filter(g=>mine(g.centre)),
-      fences:centrePlan.fences.filter(f=>mine(f.points[0])),beaches:centrePlan.beaches.filter(x=>mine(x.centre))};
-    cb.rides(b,part);cb.gardens(b,part);cb.fences(b,part);cb.beach(b,group,part);
+    drawRegion(cb,b,group,zone,centrePlan);
     const [rx,rz]=centrePlan.rides.find(r=>r.type==='wheel')?.centre??[7288,3538];
     if(mine([rx-62,rz+10]))cb.sign(b,group,'CENTREVILLE AMUSEMENT PARK',[rx-62,rz+10],[1,0],4.4,9);
     const beach=centrePlan.beaches.find(x=>x.name==='Manitou Beach');
     if(beach&&mine([beach.centre[0],beach.box[1]-6]))cb.sign(b,group,'CENTRE ISLAND BEACH',[beach.centre[0],beach.box[1]-6],[0,-1],3.6,7);
+  };
+  const drawDestinations=(ib,cb,b,group,zone=null)=>{
+    for(const d of destinations){
+      const mine=p=>!zone||zoneOf(p[0],p[1]).id===zone.id;
+      if(mine(d.plan.anchor))ib.dock(b,group,d.plan,{name:d.id+'-dock',label:DEST_LABEL[d.id]??null});
+      if(d.region)drawRegion(cb,b,group,zone,d.region,{lighthouses:Object.values(d.dest.landmarks??{})});
+    }
   };
   const drawIslandFurniture=(ib,b,group,only=null)=>{
     if(islandPlan){ib.dock(b,group,islandPlan,{name:'island-dock',label:DOCK_LABEL});ib.viewpoint(b,group,islandPlan.viewpoint);}
@@ -259,7 +284,9 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   if(islandPlan){ // collision is registered once, here: the zones only draw
     const scratch=[],group=new THREE.Group();
     drawIslandFurniture(islandBuilders({at,kit:islandKit,own:scratch,obstacle:post}),batches(),group);
-    drawCentreville(centrevilleBuilders({at,kit:islandKit,own:scratch,obstacle:post,wall:solidBox,contains:(x,z)=>water.contains(x,z)}),batches(),group);
+    const cb=centrevilleBuilders({at,kit:islandKit,own:scratch,obstacle:post,wall:solidBox,contains});
+    drawCentreville(cb,batches(),group);
+    drawDestinations(islandBuilders({at,kit:islandKit,own:scratch,obstacle:post}),cb,batches(),group);
     for(const item of scratch)item?.dispose?.();
   }
 
@@ -531,7 +558,9 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
     if(isIslandZone(zone)){
       if(zone.id==='island')drawIslandFurniture(islandBuilders({at,kit:islandKit,own,obstacle:()=>{}}),b,group,'island');
       decks(zone,b);bridges(zone,b);
-      drawCentreville(centrevilleBuilders({at,kit:islandKit,own,obstacle:()=>{},wall:()=>{},contains:(x,z)=>water.contains(x,z)}),b,group,zone);}
+      const cb=centrevilleBuilders({at,kit:islandKit,own,obstacle:()=>{},wall:()=>{},contains});
+      drawCentreville(cb,b,group,zone);
+      drawDestinations(islandBuilders({at,kit:islandKit,own,obstacle:()=>{}}),cb,b,group,zone);}
     else{
       if(zone.id==='harbour'&&mainDock)islandBuilders({at,kit:islandKit,own,obstacle:()=>{}}).dock(b,group,mainDock,{name:'mainland-berth',label:null});
       streetBed(zone,b);promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);boardwalk(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);

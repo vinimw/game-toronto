@@ -1,0 +1,1 @@
+{"version":1,"dataset":"toronto-corridor","sector":"toronto:25:15","bounds":[5000,3000,5200,3200],"playable":true,"buildings":[],"parts":[],"roads":[],"walks":[],"edge":[{"osmId":891758614,"highway":"service","access":"no","points":[[5230.0,3002.38],[5197.77,2970.0]]}],"greens":[],"rails":[],"railLand":[],"points":[],"trees":[],"mappedTrees":0,"waterfront":true}

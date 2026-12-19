@@ -7,7 +7,9 @@ import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,co
 import {bagMarkup,FERRY_TICKET} from './inventory.js';
 import {ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
-import {ISLAND_DOCK_ID as ISLAND_DOCK,FERRY_TRAVEL_SECONDS} from './ferry.js';
+import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
+// Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
+const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {FLAGS,createSettings} from './settings.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
@@ -634,7 +636,7 @@ function setupFerry(){
       fadeText('Boarding');
       origin=ferryTerminalById(ferryTerminals,route.from);
       // The boat lies at the origin berth (the service moves her there if she was left at the other end).
-      service.dock(route.from===ISLAND_DOCK?'island':'mainland');
+      service.dock(boatSide(route.from));
       avatar.resetMotion();
       const deck=rideDeckPoint();
       if(!deck)throw new Error('No boat at this dock.');
@@ -658,7 +660,7 @@ function setupFerry(){
     async dock(route){
       await manager.fade(true,'Arriving · '+route.name);
       fadeText('Docking');
-      service.dock(route.to===ISLAND_DOCK?'island':'mainland');
+      service.dock(boatSide(route.to));
       $('ferry-ride').classList.add('hidden');
     },
     async disembark(route){
@@ -672,7 +674,7 @@ function setupFerry(){
       streaming().update?.([spot.x,spot.z],[0,0]);
       ferryBusy=false;
       // Back on the mainland: the ticket and its return entitlement expire together.
-      if(route.from===ISLAND_DOCK&&completeReturn(gameState)){renderBagCount();syncGateBarriers();}
+      if(isIslandDock(route.from)&&completeReturn(gameState)){renderBagCount();syncGateBarriers();}
       gameState.save();
       await manager.fade(false,'Ferry');
     },
@@ -683,7 +685,7 @@ function setupFerry(){
         const t=terminal??origin??ferryTerminals[0];
         const fall=[...(t.routes[0]?.arrival?.candidates??[]),t.anchor].find(([x,z])=>stats.canWalk(x,z,character.collisionRadius));
         if(fall){avatar.root.position.set(fall[0],stats.standAt?.(...fall)??stats.terrain?.at(...fall)??0,fall[1]);avatar.resetMotion();}
-        service.dock(t.side==='island'?'island':'mainland');
+        service.dock(t.side==='island'?(t.destination??'centre-island'):'mainland');
       }catch(e){console.error('Ferry landing fallback failed:',e);}
       endRideCamera();ferryBusy=false;$('ferry-ride').classList.add('hidden');
       try{await manager.fade(false,'Ferry');}catch{}

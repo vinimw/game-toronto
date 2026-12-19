@@ -109,7 +109,7 @@ export function createSurfaces(data,ground,water){
     const land=pier.root??ring.reduce((a,b)=>b[1]<a[1]?b:a),top=ground(...land)+.05;
     list.push({kind:'pier',id:'pier:'+pier.osmId,name:pier.name,ring,top,height:()=>top});
   }
-  for(const path of [...data.paths??[],...data.cycleways??[],...data.island?.bridges??[]]) // spec 0075: the island's footbridges too
+  for(const path of [...data.paths??[],...data.cycleways??[],...data.island?.bridges??[],...Object.values(data.destinations??{}).flatMap(d=>d.bridges??[])]) // spec 0075/0076: the islands' footbridges too
     if(path.bridge&&overWater(path.points,water))list.push(bridge(path,ground));
   for(const lawn of data.lawns??[]){
     const ring=lawn.points.slice(0,-1);

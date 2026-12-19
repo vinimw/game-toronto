@@ -21,7 +21,7 @@ export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null,roads=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
   if(underpasses.length||cutWalls.length||water||roads.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
-  const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:1000000});
+  const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:1400000});
   // Spec 0043 (revisão 10): retaining walls squared into vertical cuts, then the underpasses
   // carved (their walls are trenches too); the retaining walls next to an underpass are its own.
   const near=(x,z)=>underpasses.some(w=>w.points.some((q,i)=>i&&segmentDistance([x,z],w.points[i-1],q)<(w.half??4)+14));

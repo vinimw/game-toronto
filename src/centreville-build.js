@@ -262,5 +262,17 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
       }
     }
   }
-  return {rides,gardens,fences,beach,sign,fenceLine};
+  // Spec 0076 (V10): a lighthouse (Gibraltar Point's is the tallest building of the islands, 25 m, whitewashed): a tapered tower,
+  // a gallery and a lantern under a red cap. Its mapped footprint is removed from the sector buildings; height and tones are ESTIMATED.
+  function lighthouse(b,group,landmark){
+    const [x,z]=landmark.point,y=at(x,z),h=22;
+    b.solid.add(unit.cylinder,place(x,y+h*.25,z,0,[3.9,h*.5,3.9]),white);
+    b.solid.add(unit.cylinder,place(x,y+h*.75,z,0,[3.0,h*.5,3.0]),white);
+    b.solid.add(unit.cylinder,place(x,y+h+.15,z,0,[3.9,.3,3.9]),rgb(0x3a3f45));
+    b.solid.add(unit.cylinder,place(x,y+h+1.5,z,0,[1.9,2.4,1.9]),rgb(0x9fd0e0));
+    b.solid.add(unit.cone,place(x,y+h+3.7,z,0,[2.5,2.2,2.5]),red);
+    rod(b.solid,x,y+h+.3,z,.05,1.1,steel);
+    obstacle('centreville:lighthouse:'+Math.round(x),x,z,3.9,h+4);
+  }
+  return {rides,gardens,fences,beach,sign,fenceLine,lighthouse};
 }

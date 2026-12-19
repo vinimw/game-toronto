@@ -42,7 +42,7 @@ test('the island is a hole in the lake: land is not water, the shore is a bounda
   assert.equal(water.contains(...inside),false,'land');
   assert.equal(water.contains(...lake),true,'lake');
   assert.ok(water.shoreDistance(...lake)>0&&water.shoreDistance(...inside)>=0);
-  assert.equal(water.islands.length,2,'Middle Island and the land south of the lagoon');
+  assert.ok(water.islands.length>=2&&water.islands.length<=24,'Middle Island, the long land from Hanlan\'s Point to Ward\'s Island, and the islets');
   for(const [name,p] of Object.entries({garden:[7121,3968],franklin:[7191,3936],beach:[7139,4118]}))assert.equal(water.contains(...p),false,name+' is land');
   assert.equal(water.contains(7150,3700),true,'the lagoon between the two is water');
   assert.equal(water.contains(7139,4235),true,'the open lake south of the beach is water');
@@ -57,7 +57,7 @@ test('the island is a hole in the lake: land is not water, the shore is a bounda
 });
 
 test('terrain extends south over the islands on the same 8 m grid and datum',()=>{
-  assert.equal(terrain.islandExtension.spec,'0074+0075');
+  assert.equal(terrain.islandExtension.spec,'0074+0075+0076');
   assert.equal(terrain.height,terrain.islandExtension.fromRow+terrain.islandExtension.rows);
   assert.equal(terrain.heightsCm.length,terrain.width*terrain.height);
   assert.equal(terrain.sampleSizeMeters[0],8);
@@ -81,16 +81,17 @@ test('terminals: three islands are enabled (one gate each), both ends have an in
   assert.deepEqual([mainland.id,dock.id],[FERRY_TERMINAL_ID,ISLAND_DOCK_ID]);assert.equal(dock.routes[0].needsTicket,false,'the way back is included');
   const byId=Object.fromEntries(mainland.routes.map(r=>[r.id,r]));
   assert.equal(byId['centre-island'].enabled,true);
-  assert.equal(byId['wards-island'].enabled,false,'V9: only Centre Island runs; V10 opens the others');assert.equal(byId['hanlans-point'].enabled,false);
+  assert.equal(byId['wards-island'].enabled,true,'V10 opens Ward\'s Island');assert.equal(byId['hanlans-point'].enabled,true,'and Hanlan\'s Point');
   assert.ok(Object.values(byId).every(r=>r.needsTicket),'every way out needs a ticket');
   assert.ok(ferryTrip(mainland,'centre-island',{loaded:()=>true}).ok);
   assert.equal(ferryTrip(mainland,'centre-island',{loaded:()=>false}).ok,false,'not while the region is not loaded');
-  assert.equal(ferryTrip(mainland,'wards-island',{loaded:()=>true}).ok,false,'no travel into a region that is not built');
+  assert.ok(ferryTrip(mainland,'wards-island',{loaded:()=>true}).ok&&ferryTrip(mainland,'hanlans-point',{loaded:()=>true}).ok);
+  assert.equal(ferryTrip(mainland,'nowhere',{loaded:()=>true}).ok,false,'no travel into a region that is not built');
   assert.equal(ferryTerminalAt([mainland,dock],mainland.anchor),null,'the carrier is not an interaction point');
   assert.equal(ferryTerminalAt([mainland,dock],dock.anchor).id,ISLAND_DOCK_ID);
   assert.equal(ferryTerminalAt([mainland,dock],[dock.anchor[0]+30,dock.anchor[1]]),null);
   const html=ferryMarkup(mainland);
-  assert.match(html,/data-ferry-go="centre-island"/);assert.equal((html.match(/data-ferry-go/g)||[]).length,1);
+  assert.match(html,/data-ferry-go="centre-island"/);assert.equal((html.match(/data-ferry-go/g)||[]).length,3);
   assert.equal(dock.routes[0].id,'toronto');assert.ok(ferryTrip(dock,'toronto',{loaded:()=>true}).ok,'return trip');
 });
 
@@ -237,7 +238,7 @@ test('the terminal: a ticket counter, three gates west to east to the three isla
     assert.equal(g.routes[0].needsTicket,true);assert.ok(g.aura&&g.aura.height>2);assert.equal(g.carrier,FERRY_TERMINAL_ID);
     assert.equal(insideAura(g.anchor,g.aura),true,'standing in the portal');
     assert.ok(g.barrier&&g.barrier.halfX>1.2,'a barrier across the opening');
-    assert.equal(g.available,g.destination==='centre-island','only Centre Island runs in V9');
+    assert.equal(g.available,true,'V10: all three routes run');
     assert.ok(Math.hypot(g.anchor[0]-g.gatePoint[0],g.anchor[1]-g.gatePoint[1])>2,'the portal is beyond the gate, not in it');
     assert.equal(ferryTerminalAt(registry,g.anchor).id,g.id);
     assert.match(interactionLabel(g),/^Gate · /);
@@ -249,11 +250,15 @@ test('the terminal: a ticket counter, three gates west to east to the three isla
   assert.match(gateMarkup(gates[1]),/data-ferry-go="centre-island"/);
 });
 
-test('V9: Centre Island is the one running route; the corner landings stay in the plan for V10',()=>{
-  const dest=Object.fromEntries(mainland.routes.map(r=>[r.id,r.arrival]));
-  assert.ok(dest['centre-island']&&dest['centre-island'].candidates.length>=5);
-  for(const [x,z] of dest['centre-island'].candidates)assert.equal(water.contains(x,z),false,`land ${x},${z}`);
-  assert.equal(dest['wards-island'],null);assert.equal(dest['hanlans-point'],null);
+test('V10: three running routes; each arrival is on its own island, on land or on its pier, never in open water',()=>{
+  const dest=Object.fromEntries(mainland.routes.map(r=>[r.id,r.arrival])),docks=mainland.docks;
+  assert.deepEqual(Object.keys(docks.islands).sort(),['centre-island','hanlans-point','wards-island']);
+  for(const id of ['centre-island','wards-island','hanlans-point']){
+    assert.ok(dest[id]&&dest[id].candidates.length>=5,id);
+    const pier=docks.islands[id].pier.points;
+    for(const [x,z] of dest[id].candidates)assert.ok(!water.contains(x,z)||pointInPolygon([x,z],pier),`land or pier ${id} ${x},${z}`);
+  }
+  assert.ok(dest['hanlans-point'].spawn[0]<6650&&dest['wards-island'].spawn[0]>7750,'Hanlan\'s Point lies west of Centre Island and Ward\'s Island east of it');
   assert.ok(plan.corners.west&&plan.corners.east,'the plan still knows the island corners');
 });
 

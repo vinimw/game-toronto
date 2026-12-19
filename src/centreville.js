@@ -29,9 +29,9 @@ function describe(r){
 }
 
 export function planCentreville(island){
-  if(!island?.rides)return null;
+  if(!island?.rides&&!island?.beaches)return null;
   const box=island.box,random=mulberry(75);
-  const rides=island.rides.filter(r=>r.points?.length>1&&inBox(box,describe(r).centre)&&RIDE_TYPES[r.kind])
+  const rides=(island.rides??[]).filter(r=>r.points?.length>1&&inBox(box,describe(r).centre)&&RIDE_TYPES[r.kind])
     .map(r=>({id:'ride:'+r.osmId,osmId:r.osmId,name:r.name,kind:r.kind,type:RIDE_TYPES[r.kind],closed:r.closed,points:r.points,...describe(r)}));
   const gardens=(island.gardens??[]).filter(g=>g.points?.length>3&&inBox(box,describe(g).centre))
     .map(g=>({id:'garden:'+g.osmId,name:g.name,points:g.points,...describe(g)}));
@@ -63,6 +63,7 @@ export function islandLandmarks(island){
 
 // Umbrellas, chairs and lifeguard stands along the beach: seeded points on the sand, a little way from its edge.
 export function planBeachFurniture(beach,contains){
+  if(/nude|clothing/i.test(beach.name??''))return []; // sand only: nothing is staged there
   const random=mulberry(7500+Math.round(beach.centre[0])),ring=open(beach.points),items=[];
   const [x0,z0,x1,z1]=beach.box;
   for(let x=x0+6;x<x1-6;x+=9)for(let z=z0+6;z<z1-6;z+=9){

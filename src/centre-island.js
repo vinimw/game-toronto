@@ -69,29 +69,54 @@ function computeCorner(island,ring,side,contains){
   return {spawn:best,candidates:around.filter(p=>pointInPolygon(p,outline)&&!contains(...p)),yaw};
 }
 
+// Spec 0076 (V10): the mapped docks of Hanlan's Point and Ward's Island stand among finger piers that the OSM outline holds as
+// land (a comb a few metres wide). The berth is not the nearest bit of that comb: the open water is found from the dock point
+// (the mean direction of the water around it, then the first stretch of clear water along it). Not used for Centre Island,
+// whose dock is on the plain shore.
+export function openWater(point,contains,{reach=50,clear=26,limit=140}={}){
+  let vx=0,vz=0;
+  for(let k=0;k<32;k++){const a=k*Math.PI/16,dx=Math.cos(a),dz=Math.sin(a);if(contains(point[0]+dx*reach,point[1]+dz*reach)&&contains(point[0]+dx*reach*1.6,point[1]+dz*reach*1.6)){vx+=dx;vz+=dz;}}
+  const l=Math.hypot(vx,vz);if(l<1e-6)return null;
+  const n=[vx/l,vz/l],t=[-n[1],n[0]];
+  for(let d=0;d<=limit;d+=1){
+    let ok=true;
+    for(let e=0;e<=clear&&ok;e+=3)for(const s of [-4,0,4])if(!contains(point[0]+n[0]*(d+e)+t[0]*s,point[1]+n[1]*(d+e)+t[1]*s))ok=false;
+    if(ok)return {point:add(point,n,d),normal:n,distance:d};
+  }
+  return null;
+}
+
 export function planIsland(island,ring,{contains=()=>false}={}){
   if(!island||!ring?.length)return null;
-  const outline=open(ring),shore=shoreAt(island.dock.point,ring);
-  const dock=dockPlan(shore.point,shore.normal,{contains,back:4,id:'centre-island',name:'Centre Island Ferry Dock'});
+  const outline=open(ring),centre=!island.id||island.id==='centre-island';
+  let shore,back=4;
+  if(centre)shore=shoreAt(island.dock.point,ring);
+  else{
+    const found=openWater(island.dock.point,contains);
+    if(!found)return null;
+    shore={point:found.point,normal:found.normal};back=4+found.distance;
+  }
+  const dock=dockPlan(shore.point,shore.normal,{contains,back,id:island.id??'centre-island',name:island.dock.name??'Centre Island Ferry Dock'});
   const {normal:n,tangent:t,shore:q}=dock;
-  const arrival={candidates:[-5,-7,-9,-11].flatMap(a=>[0,-2,2,-4,4].map(s=>add(add(q,n,a),t,s))),yaw:Math.atan2(-n[0],-n[1])};
+  // Landings: on land or on the pier (V10: the docks of Hanlan's Point and Ward's Island stand over water, so wide offsets fall off the pier).
+  const arrival={candidates:[-5,-7,-9,-11].flatMap(a=>[0,-2,2,-4,4].map(s=>add(add(q,n,a),t,s))).filter(p=>!contains(...p)||pointInPolygon(p,dock.pier.points)),yaw:Math.atan2(-n[0],-n[1])};
   // A viewing platform on the north shore 36 m along the shore, looking at the skyline.
   const view=shoreAt(add(add(q,t,36),n,-2),ring);
   const viewpoint=view?{centre:add(view.point,view.normal,-3),normal:view.normal,half:[4,2.6]}:null;
   return {id:island.id,name:island.name,...dock,root:dock.pier.root,tip:add(q,n,ISLAND_PIER_LENGTH),arrival,viewpoint,deckClearance:1.05,
-    trees:plantIsland(island,outline,{contains,pier:dock.pier,box:island.box}),
+    trees:plantIsland(island,outline,{contains,pier:dock.pier,box:island.box,spacing:centre?1:2.3}),
     corners:{get west(){return cornerArrival(island,ring,'west',{contains});},get east(){return cornerArrival(island,ring,'east',{contains});}}};
 }
 
 // Trees where OSM maps woods and tree rows, and a light scatter on the lawns: seeded, so the island is the same every visit.
-export function plantIsland(island,ring,{contains,pier,box}){
+export function plantIsland(island,ring,{contains,pier,box,spacing=1}){
   const trees=[],random=mulberry(74),[w,n,e,s]=box,inBox=([x,z])=>x>=w&&x<=e&&z>=n&&z<=s;
   const ok=p=>inBox(p)&&pointInPolygon(p,ring)&&!contains(...p)&&!(pier&&pointInPolygon(p,open(pier.points)));
   const kinds=['broadleaf','broadleaf','birch','conifer'];
   const bounds=r=>r.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);
   for(const wood of island.woods??[]){
     const r=open(wood.points),[x0,z0,x1,z1]=bounds(r);
-    for(let x=x0;x<x1;x+=7)for(let z=z0;z<z1;z+=7){const p=[x+random()*6-3,z+random()*6-3];if(pointInPolygon(p,r)&&ok(p))trees.push({kind:kinds[Math.floor(random()*kinds.length)],x:p[0],z:p[1],scale:.85+random()*.5});}
+    for(let x=x0;x<x1;x+=7*spacing)for(let z=z0;z<z1;z+=7*spacing){const p=[x+random()*6-3,z+random()*6-3];if(pointInPolygon(p,r)&&ok(p))trees.push({kind:kinds[Math.floor(random()*kinds.length)],x:p[0],z:p[1],scale:.85+random()*.5});}
   }
   for(const row of island.treeRows??[])for(let i=1;i<row.points.length;i++){
     const a=row.points[i-1],b=row.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -100,17 +125,18 @@ export function plantIsland(island,ring,{contains,pier,box}){
   for(const lawn of island.lawns??[]){
     const r=open(lawn.points),[x0,z0,x1,z1]=bounds(r);
     if((x1-x0)*(z1-z0)<2500)continue; // big lawns only: the park's open green keeps its shade trees
-    for(let x=x0+6;x<x1-6;x+=22)for(let z=z0+6;z<z1-6;z+=22){const p=[x+random()*10-5,z+random()*10-5];if(pointInPolygon(p,r)&&ok(p)&&random()<.55)trees.push({kind:random()<.2?'conifer':'broadleaf',x:p[0],z:p[1],scale:1.05+random()*.4});}
+    for(let x=x0+6;x<x1-6;x+=22*spacing)for(let z=z0+6;z<z1-6;z+=22*spacing){const p=[x+random()*10-5,z+random()*10-5];if(pointInPolygon(p,r)&&ok(p)&&random()<.55)trees.push({kind:random()<.2?'conifer':'broadleaf',x:p[0],z:p[1],scale:1.05+random()*.4});}
   }
   return trees;
 }
 
 
-// The two docks' piers, as walkable surfaces for waterfront-geo (island and mainland berth).
+// The docks' piers, as walkable surfaces for waterfront-geo (the three island docks and the mainland berth).
 export function dockPiers(data,contains){
   if(!data?.island||!data.islands?.[0])return [];
   const island=planIsland(data.island,data.islands[0],{contains}),route=data.island.route?.points;
   const piers=[island.pier];
+  for(const dest of Object.values(data.destinations??{}))if(data.islands[1]){const plan=planIsland(dest,data.islands[1],{contains});if(plan)piers.push(plan.pier);}
   if(route?.length>1)piers.push(mainlandDock(route,contains).pier);
   return piers;
 }
