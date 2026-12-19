@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import {LANDMARK_MODELS,landmarkObstacles} from '../src/toronto-landmarks.js';
-import {siteLayout,frontageLayout,cornerLayout,redpathRoehamptonAnchors,inPoly} from '../src/redpath-roehampton.js';
+import {siteLayout,frontageLayout,cornerLayout,parkingLayout,parkedCars,redpathRoehamptonAnchors,inPoly} from '../src/redpath-roehampton.js';
 
 const root=new URL('../',import.meta.url);
 const read=async path=>JSON.parse(await readFile(new URL(path,root)));
@@ -33,7 +33,7 @@ test('150 Redpath stands over an open plaza; the corner of 177 Redpath is paved'
   assert.equal(parts.length,2);for(const p of parts)assert.equal(p.minHeight,7);
   const F=frontageLayout(site);assert.ok(F.columns.length>=6&&F.sculptures.length===2&&F.planters.length===2);
   for(const s of F.sculptures)assert.ok(inPoly(s.at,F.plaza),'sculpture on the plaza');
-  const C=cornerLayout(site);assert.ok(C.steps.length===6&&C.trees.length===2);
+  const C=cornerLayout(site);assert.equal(C.steps.length,6);
   const court=C.court;for(const p of C.plaza)assert.ok(!inPoly(p,court),'corner plaza clear of Acadian Court');
 });
 
@@ -54,13 +54,32 @@ test('LODs, collision and anchors',async()=>{
   const {landmarks,site}=await load();
   const size=async p=>(await stat(new URL('public/'+p,root))).size;
   const model=LANDMARK_MODELS['redpath-roehampton'];
-  assert.ok(await size(model.near)<800e3&&await size(model.far)<20e3);
+  assert.ok(await size(model.near)<900e3&&await size(model.far)<20e3);
   const obstacles=landmarkObstacles(landmarks).filter(o=>o.landmark==='redpath-roehampton');
   assert.ok(obstacles.some(o=>o.id==='landmark:redpath-roehampton'),'the hoarding is solid');
+  assert.ok(obstacles.filter(o=>o.id.includes(':parked-car-')).length===parkedCars().length,'parked cars are solid');
   assert.ok(obstacles.filter(o=>o.id.includes(':column-')).length>=6);
   const anchors=redpathRoehamptonAnchors(site);
   assert.deepEqual(anchors.map(a=>a.id),['redpath-roehampton:site-gate','redpath-roehampton:150-redpath-plaza','redpath-roehampton:177-redpath-corner']);
   const all=landmarkObstacles(landmarks);
   for(const a of anchors){assert.equal(a.content,'pending');
     assert.ok(all.every(o=>!inPoly(a.position,o.points)),a.id+' stands outside every obstacle');}
+});
+
+test('revisão 5: parking with stalls and cars, real trees only, Untitled Toronto built',async()=>{
+  const {data,site,body}=await load();
+  const court=(await body([5730,-6238])).plazas.find(p=>p.osmId===-78001);
+  const lots=[...(await body([5710,-6205])).plazas,...(await body([5710,-6195])).plazas].filter(p=>p.osmId===122453377);
+  assert.ok(court&&lots.length===2,'the Eglinton lot spans two sectors');assert.ok(!inPoly([5695,-6235],court.points),'the lawn south of The Radley is not paved');
+  const K=parkingLayout();assert.equal(parkedCars().length,K.stalls.filter(s=>s.car).length);assert.ok(K.stalls.length>=20&&K.stalls.filter(s=>s.car).length>=12&&K.lines.length>=K.stalls.length);
+  for(const s of K.stalls)assert.ok([court,...lots].some(p=>inPoly(s.c,p.points)),'stall on a parking: '+s.c);
+  const S=siteLayout(site),near=(t,r)=>r.some((p,i)=>{const q=r[(i+1)%r.length],dx=q[0]-p[0],dz=q[1]-p[1],k=Math.max(0,Math.min(1,((t.x-p[0])*dx+(t.z-p[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p[0]+dx*k-t.x,p[1]+dz*k-t.z)<2.5;});
+  const trees=(await body([5740,-6330])).trees;
+  assert.ok(trees.every(t=>t.source!=='toronto'||!(inPoly([t.x,t.z],S.ring)||near(t,S.ring))),'no street tree on the hoarding line');
+  assert.ok(trees.some(t=>t.id==='owner-0')&&trees.some(t=>t.id==='owner-1'),'the corner trees are sector trees');
+  const north=await body([5790,-6560]);
+  assert.ok(!north.plazas.some(p=>p.osmId===1422572229),'no construction dirt at Untitled Toronto');
+  assert.ok(north.buildings.some(b=>b.osmId===-78002));
+  const parts=(await body([5800,-6540])).parts.concat(north.parts).filter(p=>[-78003,-78004].includes(p.osmId));
+  assert.deepEqual([...new Set(parts.map(p=>p.levels))].sort((a,b)=>a-b),[26,37]);
 });

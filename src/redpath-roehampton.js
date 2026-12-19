@@ -74,12 +74,36 @@ export function cornerLayout(l){
   const planting=[at(2.3,2.3),...arc(6.2)];
   const steps=[0,1,2].map(k=>({a:at(6.5,7.2+k*.95),b:at(13.5,7.2+k*.95),h:.42*(k+1),depth:.95}));
   const sideSteps=[0,1,2].map(k=>({a:at(5.6+k*.95,8.2),b:at(5.6+k*.95,13.6),h:.42*(k+1),depth:.95}));
-  const trees=[at(12.8,3.6),at(3.4,12.6)];
-  return {plaza,planting,steps:[...steps,...sideSteps],trees,corner:c,u,w,court};
+  // Revisão 5: the corner's two trees are estimated trees of the sector layer (the game's own 3D trees).
+  return {plaza,planting,steps:[...steps,...sideSteps],corner:c,u,w,court};
 }
 
+// Spec 0078 (revisão 5): stalls and parked cars on the parking behind 150 Redpath and on the Eglinton lot
+// (OSM 122453377), along the parking aisle 208295496 (world coordinates; satellite looked at for where
+// cars stand). `d` points into the stall from the aisle; the cars are illustrative.
+const AISLE_COURT=[[5732,-6239],[5790,-6254]],AISLE_LOT=[[5726,-6207],[5693,-6198]];
+export function parkingLayout(){
+  const stalls=[],lines=[],W=2.7,L=5.2,gap=3;
+  const row=([a,b],side,from,to,seed)=>{
+    const d=unit([b[0]-a[0],b[1]-a[1]]),n=[-d[1]*side,d[0]*side];
+    for(let s=from,k=0;s+W<=to+.01;s+=W,k++){
+      const mid=s+W/2,c=[a[0]+d[0]*mid+n[0]*(gap+L/2),a[1]+d[1]*mid+n[1]*(gap+L/2)];
+      const r=Math.abs(Math.sin((k+1)*12.9898+seed*78.233)*43758.5453)%1;
+      stalls.push({c,d:n,across:d,w:W,len:L,car:r<.72?{shape:Math.floor(r*97)%3,tone:Math.floor(r*1013)%6,flip:r*7%1<.3}:null});
+    }
+    for(let s=from;s<=to+.01;s+=W){const p=[a[0]+d[0]*s+n[0]*gap,a[1]+d[1]*s+n[1]*gap];lines.push([p,[p[0]+n[0]*L,p[1]+n[1]*L]]);}
+  };
+  row(AISLE_COURT,1,2,2+7*W,1);      // south of the court's aisle, west of 60 Redpath's annex
+  row(AISLE_LOT,-1,3,3+10*W,2);      // the Eglinton lot, north of its aisle
+  row(AISLE_LOT,1,3,3+10*W,3);       // and south of it
+  return {stalls,lines};
+}
+// The parked cars for src/toronto-traffic.js parkedCarGroup: tone indexes the traffic paints.
+export const parkedCars=()=>parkingLayout().stalls.filter(s=>s.car).map(s=>{const d=s.car.flip?[-s.d[0],-s.d[1]]:s.d;
+  return {x:s.c[0],z:s.c[1],heading:Math.atan2(d[0],d[1]),model:s.car.shape,tone:[0,1,2,3,5,4][s.car.tone]};});
+
 // Solid parts: the hoarding (the whole outline: nobody walks into the site), the plaza columns, the
-// sculptures' footprints, the planters, the seat steps and the corner trees.
+// sculptures' footprints, the planters, the seat steps and (revisão 5) the parked cars.
 export function redpathRoehamptonObstacles(l){
   const out=[],hex=(c,r,n=6)=>Array.from({length:n},(_,k)=>[c[0]+Math.cos(k*Math.PI*2/n)*r,c[1]+Math.sin(k*Math.PI*2/n)*r]);
   const box=(a,b,depth)=>{const d=unit([b[0]-a[0],b[1]-a[1]]),n=[-d[1]*depth/2,d[0]*depth/2];return [add(a,n),add(b,n),add(b,n,-1),add(a,n,-1)];};
@@ -93,8 +117,10 @@ export function redpathRoehamptonObstacles(l){
   const c=cornerLayout(l);
   if(c){
     c.steps.forEach((s,i)=>out.push(polygonObstacle(`landmark:${l.id}:seat-step-${i}`,box(s.a,s.b,s.depth),{kind:'furniture',landmark:l.id,height:s.h})));
-    c.trees.forEach((t,i)=>out.push(polygonObstacle(`landmark:${l.id}:corner-tree-${i}`,hex(t,.35),{kind:'tree',landmark:l.id})));
   }
+  // Revisão 5: parked cars are solid.
+  parkingLayout().stalls.forEach((s,i)=>{if(!s.car)return;const h=[s.d[0]*2.3,s.d[1]*2.3],w=[s.across[0]*.95,s.across[1]*.95];
+    out.push(polygonObstacle(`landmark:${l.id}:parked-car-${i}`,[[s.c[0]+h[0]+w[0],s.c[1]+h[1]+w[1]],[s.c[0]+h[0]-w[0],s.c[1]+h[1]-w[1]],[s.c[0]-h[0]-w[0],s.c[1]-h[1]-w[1]],[s.c[0]-h[0]+w[0],s.c[1]-h[1]+w[1]]],{kind:'car',landmark:l.id,height:1.5}));});
   return out;
 }
 

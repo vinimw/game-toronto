@@ -13,7 +13,8 @@ import {landmarkOrigin,landmarkBaseY,toLandmark} from './landmark-frame.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {disposeScene} from './scene-resources.js';
 import {parkObstacles,parkerAnchors} from './the-parker.js';
-import {redpathRoehamptonObstacles,redpathRoehamptonAnchors} from './redpath-roehampton.js';
+import {redpathRoehamptonObstacles,redpathRoehamptonAnchors,parkedCars} from './redpath-roehampton.js';
+import {parkedCarGroup} from './toronto-traffic.js';
 
 export const LANDMARK_MODELS={
   'cn-tower':{far:'assets/landmarks/cn-tower-far.glb',near:'assets/landmarks/cn-tower-near.glb',nearRadius:900,skyline:true},
@@ -121,9 +122,11 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
         item.loadingNear=loadModel(item.model.near).then(scene=>{
           item.loadingNear=null;if(disposed){disposeScene(scene);return;}
           item.near=prepare(scene,true);item.group.add(item.near);sync(item);
+          if(item.id==='redpath-roehampton'){item.cars=parkedCarGroup(parkedCars(),{ground:groundY,name:'landmark:redpath-roehampton:cars'});root.add(item.cars);} // revisão 5
         }).catch(error=>{item.loadingNear=null;item.error=String(error);});
       }else if(d>item.model.nearRadius+MARGIN&&item.near){
         item.near.removeFromParent();disposeScene(item.near);item.near=null;sync(item);
+        if(item.cars){item.cars.removeFromParent();item.cars.userData.dispose();item.cars=null;}
       }
     }
   }
@@ -134,6 +137,6 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},
     stats,
-    dispose(){disposed=true;root.removeFromParent();for(const i of items)for(const s of [i.far,i.near])if(s)disposeScene(s);}};
+    dispose(){disposed=true;root.removeFromParent();for(const i of items){for(const s of [i.far,i.near])if(s)disposeScene(s);i.cars?.userData.dispose();}}};
 }
 export {toLandmark};

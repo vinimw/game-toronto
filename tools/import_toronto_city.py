@@ -794,10 +794,12 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     for sid, body in out.items():
         mapped = [(p['x'], p['z']) for p in body['points'] if p['type'] == 'tree']
         body['mappedTrees'] = len(mapped)
+    from toronto_corridor import midtown_tree_edits
+    cleared, owner_trees = midtown_tree_edits(raw, ORIGIN, None)  # spec 0078 (revisão 5)
     for tree in trees_body['trees']:
         x, z = project(tree['lat'], tree['lon'], ORIGIN, rounded=False)
         sid = sector_of(x, z)
-        if sid not in out or in_scene(x, z):
+        if sid not in out or in_scene(x, z) or cleared(x, z):
             continue
         if any((p['x'] - x) ** 2 + (p['z'] - z) ** 2 < 9 for p in out[sid]['points'] if p['type'] == 'tree'):
             continue
@@ -820,6 +822,10 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             walks.append(pts)
         elif ids[0] == ids[-1] and (tags.get('leisure') in ('playground', 'pitch') or tags.get('building') not in (None, 'no') or tags.get('amenity') == 'parking'):
             avoid.append(pts)
+    for tree_id, x, z in owner_trees:
+        sid = sector_of(x, z)
+        if sid in out and not in_scene(x, z):
+            out[sid]['trees'].append({'source': 'estimate', 'id': tree_id, 'x': x, 'z': z, 'leaf': None, 'species': '', 'dbh': None})
     for osm_id, k, x, z in estimate_park_trees(sorted(parks), walks, avoid):
         sid = sector_of(x, z)
         if sid in out and not in_scene(x, z):

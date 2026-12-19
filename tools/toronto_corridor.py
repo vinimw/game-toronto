@@ -127,12 +127,32 @@ def estimate_park_trees(parks, walks, avoid):
 #   add: that parking (the lawn between the lane, the Radley and the shops: cars in the imagery);
 #   tags: 150 Redpath's two 7-storey east wings stand over an open plaza (columns, recessed ground floor).
 MIDTOWN_EDITS = {
-    'drop': {122453292},
+    # Revisão 5: 1422572229 (landuse=construction around The Corner on Broadway) is finished: Untitled Toronto.
+    'drop': {122453292, 1422572229},
     'extend': {208293365: [(5719.4, -6252.0), (5722.6, -6241.0), (5724.0, -6236.0)]},
     'tags': {208293365: {'width': '3.2', 'lanes': '1'}, 1024100993: {'min_height': '7'}, 1024100994: {'min_height': '7'}},
-    'add': [{'id': -78001, 'tags': {'amenity': 'parking', 'parking': 'surface', 'access': 'private', 'note': 'owner-reported'},
-             'ring': [(5686, -6234), (5694, -6242), (5718, -6249), (5725, -6247), (5739, -6251), (5741, -6244), (5758, -6249),
-                      (5766, -6251), (5769, -6243), (5732, -6230), (5721, -6227), (5702, -6222), (5688, -6220)]}],
+    'add': [
+        # Revisão 5: the paved court behind 150 Redpath down to the buildings on Eglinton and the Eglinton lot
+        # (satellite); the lawn with big trees south of The Radley stays green.
+        {'id': -78001, 'tags': {'amenity': 'parking', 'parking': 'surface', 'access': 'private', 'note': 'owner-reported'},
+         'ring': [(5712, -6246), (5718, -6249), (5725, -6247), (5739, -6251), (5741, -6244), (5758, -6249), (5766, -6251),
+                  (5769, -6243), (5762, -6237.8), (5754.3, -6235.6), (5755.2, -6226.4), (5734.4, -6220.4), (5729.8, -6228.2),
+                  (5724, -6226.6), (5720.6, -6226), (5715.9, -6225.2), (5712, -6225.2)]},
+        # Revisão 5: Untitled Toronto (two towers, 37 and 26 storeys, on a shared 7-storey podium; UrbanToronto,
+        # Aug 2025). Footprints are estimates inside the old construction outline, clear of The Corner on Broadway.
+        {'id': -78002, 'tags': {'building': 'apartments', 'building:levels': '7', 'building:material': 'glass',
+                                'name': 'Untitled Toronto', 'note': 'owner-reported; footprint estimated'},
+         'ring': [(5772.9, -6511.6), (5825.7, -6526.9), (5802.6, -6606.6), (5747.3, -6592.6), (5742.3, -6609.9),
+                  (5712.6, -6601.3), (5723.1, -6564.8), (5754.8, -6574.0)]},
+        {'id': -78003, 'tags': {'building:part': 'yes', 'building:levels': '37'},
+         'ring': [(5784.9, -6520.3), (5815.6, -6529.2), (5808.4, -6554.2), (5777.7, -6545.3)]},
+        {'id': -78004, 'tags': {'building:part': 'yes', 'building:levels': '26'},
+         'ring': [(5773.2, -6567.9), (5802.0, -6576.2), (5794.8, -6601.2), (5766.0, -6592.9)]},
+    ],
+    # Revisão 5: street trees of the city inventory standing on the hoarding line went with the works.
+    'clear_trees': [(1422571402, 2.5)],
+    # Revisão 5: estimated trees: 177 Redpath's corner (Street View) and the lawn south of The Radley (satellite).
+    'trees': [(5793.9, -6330.5), (5781.9, -6337.4), (5689.0, -6229.0), (5697.5, -6238.5), (5706.0, -6230.0), (5690.0, -6241.5)],
 }
 
 
@@ -154,10 +174,40 @@ def midtown_owner_edits(raw, origin):
             e['nodes'] = [node(*p) for p in reversed(MIDTOWN_EDITS['extend'][e['id']])] + e['nodes']  # its first node is the south end
         if e['id'] in MIDTOWN_EDITS['tags']:
             e['tags'] = {**e.get('tags', {}), **MIDTOWN_EDITS['tags'][e['id']]}
-    for item in MIDTOWN_EDITS['add']:
+    for item in MIDTOWN_EDITS['add']:  # revisão 5: buildings and parts too
         ids = [node(*p) for p in item['ring']]
         raw['elements'].append({'type': 'way', 'id': item['id'], 'nodes': ids + [ids[0]], 'tags': dict(item['tags'])})
     return raw
+
+
+def midtown_tree_edits(raw, origin, x_z):
+    """Spec 0078 (revisão 5): (drop, extra) for the tree layer. drop(x, z) is True for a tree inside or within
+    the margin of a cleared outline; extra lists the estimated trees as (id, x, z)."""
+    lat0, lon0 = origin['lat'], origin['lon']
+    k = 111_320 * math.cos(math.radians(lat0))
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    ways = {e['id']: e for e in raw['elements'] if e['type'] == 'way'}
+    rings = []
+    for way_id, margin in MIDTOWN_EDITS['clear_trees']:
+        if way_id in ways:
+            rings.append(([((nodes[n]['lon'] - lon0) * k, -(nodes[n]['lat'] - lat0) * 111_320) for n in ways[way_id]['nodes'] if n in nodes], margin))
+
+    def inside(p, r):
+        c = False
+        for a, b in zip(r, r[1:] + r[:1]):
+            if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+                c = not c
+        return c
+
+    def near(p, r, m):
+        for a, b in zip(r, r[1:]):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ((dx * dx + dz * dz) or 1)))
+            if math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]) < m:
+                return True
+        return False
+    drop = lambda x, z: any(inside((x, z), r) or near((x, z), r, m) for r, m in rings)
+    return drop, [(f'owner-{i}', x, z) for i, (x, z) in enumerate(MIDTOWN_EDITS['trees'])]
 
 
 def driveway_link(line, sidewalks, reach=9.0, back=3.5):

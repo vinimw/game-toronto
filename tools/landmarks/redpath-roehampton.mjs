@@ -6,11 +6,13 @@
 // planters, a mural wall and large public sculptures, and 177 Redpath's corner with stepped stone seats
 // and a planting bed. ESTIMATED / ORIGINAL: the tower's size and frame, the crane, the hoarding, the
 // sculptures (stand-ins in the spirit of what is there, not replicas), the mural's pattern. No signage
-// text, no logos, no people.
+// text, no logos, no people. Revisão 5: the mural is a flowing composition (no grid); smoother
+// sculptures on plinths; stall lines (parked cars: runtime) on the parking behind 150 Redpath
+// and the Eglinton lot (satellite looked at); the corner trees moved to the sector layer (3D trees).
 import * as THREE from 'three';
 import {Batch,mat,faces,prism} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
-import {siteLayout,frontageLayout,cornerLayout} from '../../src/redpath-roehampton.js';
+import {siteLayout,frontageLayout,cornerLayout,parkingLayout} from '../../src/redpath-roehampton.js';
 
 const M={
   hoarding:mat('hoarding',0xe6e2d6,{roughness:.9}),
@@ -44,8 +46,8 @@ const M={
   granite:mat('granite-steps',0x9c978e,{roughness:.85}),
   bed:mat('planting-bed',0x6b5640,{roughness:1}),
   tuft:mat('grass-tuft',0x7c9a4c,{roughness:1}),
-  bark:mat('bark',0x5e4a3a,{roughness:1}),
-  leaves:mat('leaves',0x6d8f48,{roughness:1}),
+  stall:mat('stall-paint',0xe8e4d6,{roughness:.8}),
+  plinth:mat('sculpture-plinth',0x8f8b84,{roughness:.85}),
 };
 const MURAL=[0x2a3f8f,0xd8452f,0xf0c33c,0x2f9a8a,0x8a3c8f,0xe98b2f,0x1f1f24,0x5fb0d8].map((c,i)=>mat(`mural-${i}`,c,{roughness:.8}));
 const BOX=new THREE.BoxGeometry(1,1,1);
@@ -161,30 +163,69 @@ function frontage(B,F,P,ground){
   const lift=.07,face=F.face.map(P),kerb=F.plaza.slice(F.face.length).reverse().map(P);
   for(let i=1;i<face.length;i++){const q=[face[i-1],face[i],kerb[i],kerb[i-1]];B.add(M.paver,faces([down(q).map(([x,z])=>[x,ground(x,z)+lift,z])]));}
   for(const c of F.columns.map(P))B.add(M.column,BOX,new THREE.Matrix4().makeTranslation(c[0],ground(...c)+3.5,c[1]).multiply(new THREE.Matrix4().makeScale(.6,7,.6)));
-  // The mural: a field of colour bands on the wall between the wings.
-  const a=P(F.mural.a),b=P(F.mural.b),L=Math.hypot(b[0]-a[0],b[1]-a[1]),cols=Math.max(4,Math.round(L/1.1)),rows=5,g=ground(...a);
-  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){const s=[a[0]+(b[0]-a[0])*i/cols,a[1]+(b[1]-a[1])*i/cols],e=[a[0]+(b[0]-a[0])*(i+1)/cols,a[1]+(b[1]-a[1])*(i+1)/cols];
-    const h=(F.mural.y1-F.mural.y0)/rows;beam(B,MURAL[Math.floor(hash(i*7+j*13)*MURAL.length)],s,e,g+F.mural.y0+j*h,h,.06);}
+  mural(B,F,P,ground);
   // Planters along the sidewalk, shrubs in them.
   for(const p of F.planters){const s=P(p.from),e=P(p.to),gp=Math.min(ground(...s),ground(...e));
     beam(B,M.planter,s,e,gp,.5,1.3);beam(B,M.soil,s,e,gp+.5,.02,1.1);
     const L2=Math.hypot(e[0]-s[0],e[1]-s[1]);for(let k=.6;k<L2-.4;k+=1.25){const q=[s[0]+(e[0]-s[0])*k/L2,s[1]+(e[1]-s[1])*k/L2];B.add(M.shrub,new THREE.IcosahedronGeometry(.48+hash(k*3)*.12,1),new THREE.Matrix4().makeTranslation(q[0],gp+.85,q[1]).multiply(new THREE.Matrix4().makeScale(1,.8,1)));}}
   for(const s of F.sculptures){const c=P(s.at),gs=ground(...c);
-    if(s.kind==='walker'){
-      // A tall yellow figure on four long splayed legs (original stand-in).
-      B.add(M.yellow,new THREE.IcosahedronGeometry(1,1),new THREE.Matrix4().makeTranslation(c[0],gs+5.2,c[1]).multiply(new THREE.Matrix4().makeScale(1.1,.85,1)));
-      B.add(M.yellow,new THREE.IcosahedronGeometry(.55,1),new THREE.Matrix4().makeTranslation(c[0]+.3,gs+6.25,c[1]));
-      for(let k=0;k<4;k++){const ang=Math.PI/4+k*Math.PI/2,foot=[c[0]+Math.cos(ang)*2.3,gs,c[1]+Math.sin(ang)*2.3],knee=[c[0]+Math.cos(ang)*1.6,gs+3.3,c[1]+Math.sin(ang)*1.6];
-        strut(B,M.yellow,[c[0]+Math.cos(ang)*.5,gs+4.8,c[1]+Math.sin(ang)*.5],knee,.22);strut(B,M.yellow,knee,foot,.18);
-        B.add(M.yellow,BOX,new THREE.Matrix4().makeTranslation(foot[0],gs+.06,foot[2]).multiply(new THREE.Matrix4().makeScale(.5,.12,.5)));}
-    }else{
-      // A low white creature with red, blue and black spikes (original stand-in).
-      B.add(M.white,new THREE.IcosahedronGeometry(.95,1),new THREE.Matrix4().makeTranslation(c[0],gs+1.35,c[1]).multiply(new THREE.Matrix4().makeScale(1,.85,1.2)));
-      for(let k=0;k<11;k++){const th=k*2.4,ph=.4+hash(k)*1.1,dir=new THREE.Vector3(Math.cos(th)*Math.sin(ph),Math.cos(ph),Math.sin(th)*Math.sin(ph)),base=new THREE.Vector3(c[0],gs+1.35,c[1]).addScaledVector(dir,.8);
-        const quat=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
-        B.add([M.red,M.blue,M.black][k%3],new THREE.ConeGeometry(.16,.9,6),new THREE.Matrix4().compose(base.addScaledVector(dir,.4),quat,new THREE.Vector3(1,1,1)));}
-      for(let k=0;k<3;k++){const ang=k*Math.PI*2/3;strut(B,M.black,[c[0]+Math.cos(ang)*.4,gs+.9,c[1]+Math.sin(ang)*.4],[c[0]+Math.cos(ang)*.9,gs,c[1]+Math.sin(ang)*.9],.12);}
-    }}
+    if(s.kind==='walker')walker(B,c,gs);else creature(B,c,gs);}
+}
+
+// Revisão 5: the mural is a painted composition, not a grid: a deep blue ground crossed by four flowing
+// ribbons and three discs (an original pattern; the real mural is not copied).
+function mural(B,F,P,ground){
+  const a=P(F.mural.a),b=P(F.mural.b),L=Math.hypot(b[0]-a[0],b[1]-a[1]),g=ground(...a),H=F.mural.y1-F.mural.y0;
+  const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),dir=[(b[0]-a[0])/L,(b[1]-a[1])/L];
+  const onWall=(s,y)=>[a[0]+dir[0]*s,g+F.mural.y0+y,a[1]+dir[1]*s];
+  const piece=(material,s,y,len,thick,depth,tilt=0)=>{const q=onWall(s,y);
+    B.add(material,BOX,new THREE.Matrix4().makeTranslation(...q).multiply(new THREE.Matrix4().makeRotationY(-ang)).multiply(new THREE.Matrix4().makeRotationZ(tilt)).multiply(new THREE.Matrix4().makeScale(len,thick,depth)));};
+  piece(MURAL[0],L/2,H/2,L,H,.06);
+  const ribbons=[[5,.22,.62,.55,1.1,.3],[2,.42,.5,.75,.8,1.9],[3,.62,.42,.6,1.3,3.7],[1,.8,.36,.5,.9,5.1]];
+  ribbons.forEach(([colour,base,thick,amp,wave,phase],i)=>{
+    const y=s=>H*base+amp*Math.sin(s/(L*wave)*Math.PI*2+phase),step=.3;
+    for(let s=0;s<L-.01;s+=step){const e=Math.min(L,s+step),y0=y(s),y1=y(e);
+      piece(MURAL[colour],(s+e)/2,(y0+y1)/2,Math.hypot(e-s,y1-y0)+.04,thick*(.75+.25*Math.sin(s*1.7+i)),.08+.012*i,Math.atan2(y1-y0,e-s));}
+  });
+  const disc=new THREE.CylinderGeometry(1,1,1,28);
+  for(const [colour,s,y,r] of [[7,.18,.72,.55],[4,.55,.3,.42],[2,.84,.66,.7]]){const q=onWall(L*s,H*y);
+    B.add(MURAL[colour],disc,new THREE.Matrix4().makeTranslation(...q).multiply(new THREE.Matrix4().makeRotationY(-ang)).multiply(new THREE.Matrix4().makeRotationX(Math.PI/2)).multiply(new THREE.Matrix4().makeScale(r,.16,r)));}
+}
+// A round tapered tube from p (radius r0) to q (radius r1).
+function tube(B,material,p,q,r0,r1,seg=12){
+  const v=new THREE.Vector3(q[0]-p[0],q[1]-p[1],q[2]-p[2]),L=v.length();if(L<.01)return;
+  const quat=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.clone().normalize());
+  B.add(material,new THREE.CylinderGeometry(r1,r0,L,seg),new THREE.Matrix4().compose(new THREE.Vector3((p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2),quat,new THREE.Vector3(1,1,1)));
+}
+const ball=(B,material,p,r,scale=[1,1,1])=>B.add(material,new THREE.SphereGeometry(r,18,12),new THREE.Matrix4().makeTranslation(...p).multiply(new THREE.Matrix4().makeScale(...scale)));
+function plinth(B,c,gs,r){B.add(M.plinth,new THREE.CylinderGeometry(r,r+.06,.28,32),new THREE.Matrix4().makeTranslation(c[0],gs+.14,c[1]));}
+// A tall yellow figure on four long jointed legs (original stand-in): smooth body, neck and head.
+function walker(B,c,gs){
+  plinth(B,c,gs,2.7);const top=gs+.28,body=[c[0],top+5,c[1]];
+  ball(B,M.yellow,body,1,[1.2,.78,1.05]);
+  tube(B,M.yellow,[body[0]+.5,body[1]+.4,body[2]],[body[0]+.85,body[1]+1.25,body[2]],.32,.22);
+  ball(B,M.yellow,[body[0]+.95,body[1]+1.55,body[2]],.48,[1.1,.95,.95]);
+  for(let k=0;k<4;k++){const ang=Math.PI/4+k*Math.PI/2,cx=Math.cos(ang),cz=Math.sin(ang);
+    const hip=[c[0]+cx*.6,top+4.7,c[1]+cz*.6],knee=[c[0]+cx*1.9,top+3.4,c[1]+cz*1.9],foot=[c[0]+cx*2.3,top+.05,c[1]+cz*2.3];
+    tube(B,M.yellow,hip,knee,.2,.15);ball(B,M.yellow,knee,.19);tube(B,M.yellow,knee,foot,.15,.08);
+    B.add(M.yellow,new THREE.CylinderGeometry(.26,.3,.08,16),new THREE.Matrix4().makeTranslation(foot[0],top+.04,foot[2]));}
+}
+// A low white creature with red, blue and black spikes on short dark legs (original stand-in).
+function creature(B,c,gs){
+  plinth(B,c,gs,1.6);const top=gs+.28,body=[c[0],top+1.3,c[1]];
+  ball(B,M.white,body,1,[1,.82,1.2]);
+  for(let k=0;k<16;k++){const th=k*2.39996,ph=.35+((k*.618)%1)*1.15,dir=new THREE.Vector3(Math.cos(th)*Math.sin(ph),Math.cos(ph),Math.sin(th)*Math.sin(ph));
+    const base=new THREE.Vector3(...body).addScaledVector(new THREE.Vector3(dir.x,dir.y*.82,dir.z*1.2),.92);
+    const quat=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    B.add([M.red,M.blue,M.black][k%3],new THREE.ConeGeometry(.13,.75+.25*((k*.37)%1),12),new THREE.Matrix4().compose(base.addScaledVector(dir,.3),quat,new THREE.Vector3(1,1,1)));}
+  for(let k=0;k<4;k++){const ang=Math.PI/4+k*Math.PI/2;tube(B,M.black,[c[0]+Math.cos(ang)*.45,top+.75,c[1]+Math.sin(ang)*.55],[c[0]+Math.cos(ang)*.8,top,c[1]+Math.sin(ang)*.95],.12,.08);}
+  for(const side of [-1,1])ball(B,M.black,[body[0]+side*.32,body[1]+.25,body[2]+1.12],.1);
+}
+
+// Revisão 5: stall lines (the parked cars are instanced at runtime: src/toronto-landmarks.js).
+function parking(B,P,ground){
+  const K=parkingLayout();
+  for(const [a,b] of K.lines){const p=P(a),q=P(b);beam(B,M.stall,p,q,ground(...p)+.07,.012,.11);}
 }
 
 function corner(B,C,P,ground){
@@ -195,8 +236,6 @@ function corner(B,C,P,ground){
   for(let k=0;k<14;k++){const i=1+Math.floor(hash(k)*(bed.length-2)),f=.2+hash(k+5)*.6,p=[bed[0][0]+(bed[i][0]-bed[0][0])*f,bed[0][1]+(bed[i][1]-bed[0][1])*f];
     B.add(M.tuft,new THREE.ConeGeometry(.18,.3,5),new THREE.Matrix4().makeTranslation(p[0],ground(...p)+lift+.15,p[1]));}
   for(const s of C.steps){const a=P(s.a),b=P(s.b);beam(B,M.granite,a,b,ground(...a)-.1,s.h+.1,s.depth);}
-  for(const t of C.trees.map(P)){const g=ground(...t);B.add(M.bark,new THREE.CylinderGeometry(.14,.2,3.4,7),new THREE.Matrix4().makeTranslation(t[0],g+1.7,t[1]));
-    B.add(M.leaves,new THREE.IcosahedronGeometry(2.1,1),new THREE.Matrix4().makeTranslation(t[0],g+4.6,t[1]).multiply(new THREE.Matrix4().makeScale(1,.85,1)));}
 }
 
 export function buildRedpathRoehampton(l,detail='near',{ground=()=>0}={}){
@@ -208,6 +247,7 @@ export function buildRedpathRoehampton(l,detail='near',{ground=()=>0}={}){
       // Soffits under 150 Redpath's raised wings (the importer starts them at 7 m).
       for(const id of [1024100993,1024100994]){const r=l.refs.find(x=>x.osmId===id)?.points;if(r){const q=r.slice(0,-1).map(P),g=q.reduce((s,p)=>s+ground(...p),0)/q.length;B.add(M.soffit,prism(q,g+6.75,g+7,{top:false,bottom:true}));}}}
     const C=cornerLayout(l);if(C)corner(B,C,P,ground);
+    parking(B,P,ground);
   }
   const root=new THREE.Group();root.name=`landmark:redpath-roehampton:${detail}`;
   for(const mesh of B.meshes('redpath-roehampton'))root.add(mesh);
