@@ -1071,7 +1071,7 @@ function animate(now){
   if(turn){
     view.yaw=turn.cameraYaw;
     if(!turn.manual&&(!turn.planar||turn.following))current.yaw=view.yaw;
-  }else if(!coupled)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit});
+  }else if(!coupled||blocked)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit}); // blocked (a ride, a modal): the drag still turns the view
   view.pitch+=(current.pitch-view.pitch)*blend;
   // Spec 0043: look up at the CN Tower. The drag's tilt (current.lookUp) plus a gentle automatic
   // lift (at most .22 rad) while the tower is within 900 m and ahead of the camera, so its shaft
