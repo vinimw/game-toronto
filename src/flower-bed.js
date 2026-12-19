@@ -17,7 +17,10 @@ export function bedTiles(ring,seed=1){
   const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),tiles=[];
   let s=seed>>>0||1;const rand=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
   for(let x=Math.min(...xs)+CELL/2;x<Math.max(...xs);x+=CELL)for(let z=Math.min(...zs)+CELL/2;z<Math.max(...zs);z+=CELL)
-    if(inside([x,z],ring))tiles.push({x,z,turn:Math.floor(rand()*4)*Math.PI/2});
+    // A tile is placed only when its whole square (a hand inside its edge) lies in the bed, so no flower spills over the edging;
+    // the edge strip that is left is the flat carpet.
+    if([[0,0],[-1,-1],[1,-1],[1,1],[-1,1],[0,-1],[0,1],[-1,0],[1,0]].every(([i,j])=>inside([x+i*(CELL/2+.04),z+j*(CELL/2+.04)],ring)))
+      tiles.push({x,z,turn:Math.floor(rand()*4)*Math.PI/2});
   return tiles;
 }
 
