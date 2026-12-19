@@ -1,4 +1,5 @@
 import {parkerEntrance} from './the-parker.js';
+import {line5Entrance} from './line-5-condos.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
 // discovery in `progress.arrivals` (never in the album); the objective points at the first one
@@ -26,6 +27,9 @@ export const TORONTO_ARRIVALS=[
   // Spec 0078 (V12): The Parker, a landmark discovery at its lobby on Redpath Ave (exterior only).
   {id:'the-parker',name:'The Parker',full:'The Parker',discovery:true,landmark:'the-parker',address:'200 Redpath Ave',
     reached:'You reached The Parker, at 200 Redpath Ave: 39 storeys of pale precast and glass, finished in 2022. Redpath Avenue Parkette is north along Redpath Ave, at Erskine Ave.'},
+  // Spec 0079 (V13): Line 5 Condos, a landmark discovery at its lobby on Broadway Ave (exterior only).
+  {id:'line-5-condos',name:'Line 5 Condos',full:'Line 5 Condos',discovery:true,landmark:'line-5-condos',address:'117 Broadway Ave',
+    reached:'You reached Line 5 Condos, at 117 Broadway Ave: two glass towers of 38 and 39 storeys with zigzag balconies. The Parker is a short walk west along Broadway Ave, at Redpath Ave.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node
@@ -88,6 +92,8 @@ export function torontoArrivals(city){
     // Spec 0043: a landmark's arrival is its mapped entrance (reached within 7 m, from outside).
     // Spec 0078: The Parker has no mapped entrance node: its lobby door comes from its outline (the-parker.js).
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='the-parker').map(l=>{const e=parkerEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    // Spec 0079: Line 5 Condos has no mapped entrance node either: its lobby door comes from its outline (line-5-condos.js).
+    ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='line-5-condos').map(l=>{const e=line5Entrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};
