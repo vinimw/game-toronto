@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import {LANDMARK_MODELS,landmarkObstacles} from '../src/toronto-landmarks.js';
-import {eglintonWestAnchors,ecEntrance,kushiEntrance,ecLayout,libraryLayout,kushiLayout,LANDMARK_IDS,inPoly} from '../src/eglinton-west.js';
+import {eglintonWestAnchors,ecEntrance,kushiEntrance,ecLayout,libraryLayout,kushiLayout,ccLayout,LANDMARK_IDS,KUSHI_POINT,inPoly} from '../src/eglinton-west.js';
 import {line5Anchors} from '../src/line-5-condos.js';
 import {parkerAnchors} from '../src/the-parker.js';
 import {torontoArrivals} from '../src/toronto-objectives.js';
@@ -30,7 +30,17 @@ test('the three corridor landmarks come from their verified OSM outlines and add
   assert.ok(kushi.points[0][0]<ec.points[0][0]&&ec.points[0][0]<lib.points[0][0]);
   assert.ok(lib.points[0][1]<ec.points[0][1]-150,'the library is north of Eglinton Ave W');
   // Kushi is the storefront under its OSM point, between its neighbours.
-  const K=kushiLayout(kushi);assert.equal(K.units,3);assert.equal(K.index,1);
+  const K=kushiLayout(kushi),[t0,t1]=K.kushi;assert.ok(t1-t0>=9.5,'Kushi is a front of about 10 m');
+  assert.ok(K.west[1]-K.west[0]>=4,'the light-grey neighbour (257) to the west');
+  const along=(KUSHI_POINT[0]-K.front.a[0])*K.front.d[0]+(KUSHI_POINT[1]-K.front.a[1])*K.front.d[1];assert.ok(along>t0&&along<t1,'the OSM point is on the Kushi front');
+});
+
+test('revisão 1: the gym (North Toronto Memorial Community Centre) with its rooftop pool, fronting Eglinton',async()=>{
+  const {landmarks}=await load(),cc=landmarks.landmarks.find(l=>l.id==='north-toronto-community-centre');
+  assert.equal(cc.osmId,42474462);assert.equal(cc.address,'200 Eglinton Ave W');
+  assert.deepEqual(cc.extras.map(e=>e.osmId),[121510308]);assert.deepEqual(cc.entrances.map(e=>e.osmId),[2065748023]);
+  const C=ccLayout(cc);assert.ok(C.front.normal[1]>.9,'its long front faces Eglinton (south)');assert.ok(C.pool.every(p=>inPoly(p,cc.points.slice(0,-1))),'the pool is on its roof');
+  const ground=await readFile(new URL('src/toronto-ground.js',root),'utf8');assert.ok(ground.includes('SMOOTH_ZONES'),'Eglinton West gets the smoother street profile');
 });
 
 test('the generic sectors no longer draw the landmark buildings; their neighbours stay',async()=>{
@@ -62,7 +72,7 @@ test('anchors: stable ids, pending content, safe points outside every landmark; 
   const {landmarks,ec,kushi,data}=await load();
   const anchors=eglintonWestAnchors(landmarks.landmarks);
   assert.deepEqual(anchors.map(a=>a.id),['ec-toronto:entrance','ec-toronto:eglinton-view','northern-district-library:entrance',
-    'northern-district-library:orchard-view','sake-bar-kushi:entrance','sake-bar-kushi:eglinton-view']);
+    'northern-district-library:orchard-view','sake-bar-kushi:entrance','sake-bar-kushi:eglinton-view','north-toronto-community-centre:entrance','north-toronto-community-centre:eglinton-front']);
   const obstacles=landmarkObstacles(landmarks);
   for(const a of anchors){
     assert.equal(a.content,'pending',a.id);assert.ok(Number.isFinite(a.yaw));

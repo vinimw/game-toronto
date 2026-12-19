@@ -421,6 +421,10 @@ LANDMARKS = [
     {'id': 'northern-district-library', 'name': 'Northern District Library', 'outline': 56476847, 'extra': [], 'entrances': [1300861036],
      'address': '40 Orchard View Blvd'},
     {'id': 'sake-bar-kushi', 'name': 'Sake Bar Kushi', 'outline': 104938638, 'extra': [], 'entrances': [], 'address': '257 Eglinton Ave W'},
+    # Revisão 1 (owner): the gym of the area, North Toronto Memorial Community Centre (200 Eglinton Ave W), with its rooftop
+    # pool (121510308, `location=roof`) and its mapped entrance (node 2065748023).
+    {'id': 'north-toronto-community-centre', 'name': 'North Toronto Memorial Community Centre', 'outline': 42474462, 'extra': [121510308],
+     'entrances': [2065748023], 'address': '200 Eglinton Ave W'},
 ]
 
 

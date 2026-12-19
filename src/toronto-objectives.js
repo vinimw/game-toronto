@@ -38,6 +38,8 @@ export const TORONTO_ARRIVALS=[
     reached:'You reached the Northern District Library, at 40 Orchard View Blvd: a concrete library from 1975 under a residential tower, a block north of Eglinton Ave W.'},
   {id:'sake-bar-kushi',name:'Sake Bar Kushi',full:'Sake Bar Kushi',discovery:true,landmark:'sake-bar-kushi',address:'257 Eglinton Ave W',
     reached:'You reached Sake Bar Kushi, at 257 Eglinton Ave W, just west of Oriole Pkwy. EC Toronto is back east along Eglinton Ave W.'},
+  {id:'north-toronto-community-centre',name:'North Toronto Memorial Community Centre',full:'North Toronto Memorial Community Centre',discovery:true,landmark:'north-toronto-community-centre',address:'200 Eglinton Ave W',
+    reached:'You reached the North Toronto Memorial Community Centre, at 200 Eglinton Ave W: the City gym, with a pool on its roof and Eglinton Park behind it.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node

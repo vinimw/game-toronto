@@ -26,7 +26,7 @@ const round=p=>p.map(v=>Math.round(v*100)/100);
 const yawTo=(from,to)=>Math.atan2(-(to[0]-from[0]),-(to[1]-from[1])); // the game's yaw: 0 faces north (-z)
 // Eglinton Ave W runs east-south-east here (about 16° off the x axis): its two frontages.
 export const SOUTH=[.27,.963],NORTH=[-.27,-.963],EAST=[.963,-.27];
-export const LANDMARK_IDS=['ec-toronto','northern-district-library','sake-bar-kushi'];
+export const LANDMARK_IDS=['ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre'];
 
 // The edge whose outward normal points most along `dir` (among edges at least `min` m long).
 export const facing=(points,dir,min=8)=>edges(points).filter(e=>e.length>=min).reduce((best,e)=>
@@ -35,7 +35,7 @@ export const facing=(points,dir,min=8)=>edges(points).filter(e=>e.length>=min).r
 // ESTIMATED: storey heights (office 3.9 m, library podium 4.2 m, co-op 2.8 m, retail row 4.6 m).
 export const EC={levels:4,storey:3.9,ground:4.4};
 export const LIBRARY={podium:8.4,storey:2.8,levels:15};
-export const KUSHI={height:4.6,parapet:.7,unit:6.6};
+export const KUSHI={height:7.4,ground:4.1,parapet:.6,width:10,recess:1.3};
 
 // EC Toronto: the Eglinton front (south side of the block) with the building entrance at its middle.
 export function ecLayout(l){
@@ -50,14 +50,32 @@ export function libraryLayout(l){
   const tower=l.parts?.find(p=>p.osmId===167925820);
   return {front,entrance,normal:side.normal,side,tower:tower?{ring:tower.points.slice(0,-1),base:LIBRARY.podium,top:LIBRARY.podium+LIBRARY.levels*LIBRARY.storey}:null};
 }
-// Sake Bar Kushi: the row's Eglinton front (north), split in three storefronts of about 6.6 m. Kushi is the
-// unit under the OSM point of 257 Eglinton Ave W (node 6358860983, 43.70478 N 79.40690 W).
+// Sake Bar Kushi: the row's Eglinton front (north). Revisão 1 (owner's street-level reference): Kushi is a two-storey
+// dark-brick front of about 10 m centred on the OSM point of 257 Eglinton Ave W (node 6358860983, 43.70478 N
+// 79.40690 W); west of it (on the viewer's right) a light-grey modern front with a black door and a large window;
+// east of it the rest of the row. `t` runs along the front from its east end (front.a) to its west end.
 export const KUSHI_POINT=[4679.9,-5836.7];
 export function kushiLayout(l){
-  const front=facing(l.points,NORTH,15),units=Math.max(1,Math.round(front.length/KUSHI.unit)),w=front.length/units;
-  const t=Math.max(0,Math.min(front.length,(KUSHI_POINT[0]-front.a[0])*front.d[0]+(KUSHI_POINT[1]-front.a[1])*front.d[1]));
-  const index=Math.min(units-1,Math.floor(t/w)),door=add(front.a,front.d,(index+.5)*w);
-  return {front,units,unitWidth:w,index,door,normal:front.normal,along:front.d};
+  const front=facing(l.points,NORTH,15),L=front.length;
+  const at=Math.max(0,Math.min(L,(KUSHI_POINT[0]-front.a[0])*front.d[0]+(KUSHI_POINT[1]-front.a[1])*front.d[1]));
+  const t0=Math.max(1.5,at-KUSHI.width/2),t1=Math.min(L-4.5,t0+KUSHI.width);
+  const mid=(t0+t1)/2,door=add(front.a,front.d,mid);
+  return {front,door,normal:front.normal,along:front.d,kushi:[t0,t1],west:[t1,L],east:[0,t0],mid};
+}
+
+// North Toronto Memorial Community Centre (200 Eglinton Ave W, OSM 42474462): the City's community centre with the
+// gymnasium and the rooftop pool (OSM 121510308, `location=roof`), set into the slope of Eglinton Park. Its long
+// front faces Eglinton Ave W (south); the mapped entrance (OSM node 2065748023) opens on the east side.
+export const CC={height:9.2,poolDeck:9.2};
+export function ccLayout(l){
+  const front=facing(l.points,SOUTH,30),pool=l.extras?.find(e=>e.osmId===121510308)?.points?.slice(0,-1)??null;
+  const entrance=l.entrances?.[0]?.point??front.mid;
+  const side=edges(l.points).filter(e=>e.length>=2).reduce((best,e)=>
+    Math.hypot(e.mid[0]-entrance[0],e.mid[1]-entrance[1])<Math.hypot(best.mid[0]-entrance[0],best.mid[1]-entrance[1])?e:best);
+  // A mapped entrance in an inside corner: stand 3.4 m out where the ground is clear of the outline (most clearance wins).
+  const ring=l.points.slice(0,-1),clear=p=>inPoly(p,ring)?-1:Math.min(...edges(l.points).map(e=>{const vx=e.b[0]-e.a[0],vz=e.b[1]-e.a[1],t=Math.max(0,Math.min(1,((p[0]-e.a[0])*vx+(p[1]-e.a[1])*vz)/(vx*vx+vz*vz||1)));return Math.hypot(p[0]-e.a[0]-vx*t,p[1]-e.a[1]-vz*t);}));
+  const standing=Array.from({length:24},(_,i)=>add(entrance,[Math.cos(i*Math.PI/12),Math.sin(i*Math.PI/12)],3.4)).reduce((best,p)=>clear(p)>clear(best)?p:best);
+  return {front,pool,entrance,side,standing,normal:front.normal};
 }
 
 // Stable ids for future memory interactions (V17 engine, V19 owner content). `content: 'pending'`: nothing is
@@ -77,6 +95,10 @@ export function eglintonWestAnchors(landmarks){
   if(k){const K=kushiLayout(k);
     anchor('sake-bar-kushi','sake-bar-kushi:entrance','Sake Bar Kushi · 257 Eglinton Ave W',add(K.door,K.normal,2.6),K.door);
     anchor('sake-bar-kushi','sake-bar-kushi:eglinton-view','Sake Bar Kushi from across Eglinton Ave W',add(K.door,K.normal,21),K.door);}
+  const cc=by('north-toronto-community-centre');
+  if(cc){const C=ccLayout(cc);
+    anchor('north-toronto-community-centre','north-toronto-community-centre:entrance','North Toronto Memorial Community Centre entrance',C.standing,C.entrance);
+    anchor('north-toronto-community-centre','north-toronto-community-centre:eglinton-front','North Toronto Memorial Community Centre from Eglinton Ave W',add(C.front.mid,C.front.normal,12),C.front.mid);}
   return out;
 }
 // The discovery points just outside the doors (reached within 7 m, from outside). The library uses its mapped

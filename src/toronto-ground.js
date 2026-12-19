@@ -122,12 +122,19 @@ export function shoreGround(terrain,data,water){
 // terrain. Two streets side by side (a median) each level their own half. The lake's edge
 // (shore walls) and everything under 12 m from it is left to `shoreGround`.
 export const STREET_CLASSES={primary:9,trunk:9,secondary:8,tertiary:7,residential:5.5,unclassified:5.5,living_street:5};
-export function regradeStreets(terrain,data,roads,water=null,{step=4,window=28,verge=7,walks=4}={}){
+// Spec 0080 (V13.1): on the Eglinton West corridor (Yonge St to Avenue Rd, a band along Eglinton Ave only, so
+// The Parker and Broadway keep their ground) the 8 m grid showed as facets and kerb-high steps: Eglinton's sidewalks and cycle tracks are
+// wider than the 4 m band, and its rolling grade wants a longer window. There the flat band takes in sidewalks and
+// cycle tracks (8 m), the profile is smoothed over 64 m and the verge fades over 16 m. Elsewhere nothing changes.
+export const SMOOTH_ZONES=[{box:[4470,-6110,5400,-5780],window:64,verge:16,walks:8}];
+const zoneOf=(road,zones)=>{const p=road.points[Math.floor(road.points.length/2)];return zones.find(({box:[w,n,e,s]})=>p[0]>=w&&p[0]<=e&&p[1]>=n&&p[1]<=s);};
+export function regradeStreets(terrain,data,roads,water=null,{step=4,window:baseWindow=28,verge:baseVerge=7,walks:baseWalks=4,zones=SMOOTH_ZONES}={}){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
-  const best=new Float32Array(width*height).fill(Infinity),target=new Float32Array(width*height),reach=new Float32Array(width*height);
+  const best=new Float32Array(width*height).fill(Infinity),target=new Float32Array(width*height),reach=new Float32Array(width*height),fades=new Float32Array(width*height);
   const x0=xAt(0),z0=zAt(0);
   for(const road of roads){
     const half=STREET_CLASSES[road.highway];if(!half||road.tunnel||road.bridge||road.points?.length<2)continue;
+    const zone=zoneOf(road,zones),window=zone?.window??baseWindow,verge=zone?.verge??baseVerge,walks=zone?.walks??baseWalks;
     const flat=half+walks,outer=flat+verge;
     // Resample every `step` metres and read the terrain under the centreline.
     const pts=[];let carried=0;
@@ -146,7 +153,7 @@ export function regradeStreets(terrain,data,roads,water=null,{step=4,window=28,v
       for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
         const d=Math.hypot(xAt(c)-x,zAt(r)-z);if(d>outer)continue;
         const k=r*width+c;if(d>=best[k])continue;
-        best[k]=d;target[k]=smooth[i];reach[k]=flat;
+        best[k]=d;target[k]=smooth[i];reach[k]=flat;fades[k]=verge;
       }
     }
   }
@@ -155,7 +162,7 @@ export function regradeStreets(terrain,data,roads,water=null,{step=4,window=28,v
     if(best[k]===Infinity)continue;
     const c=k%width,r=(k-c)/width,x=xAt(c),z=zAt(r);
     if(water&&(water.contains(x,z)||water.shoreDistance(x,z,12)<12))continue;
-    const fade=best[k]<=reach[k]?1:Math.max(0,1-(best[k]-reach[k])/verge);
+    const fade=best[k]<=reach[k]?1:Math.max(0,1-(best[k]-reach[k])/fades[k]);
     const now=data.heightsCm[k]/100-zero;
     changed.push([k,Math.round((now+(target[k]-now)*fade+zero)*100)]);
   }

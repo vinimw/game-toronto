@@ -36,6 +36,7 @@ export const LANDMARK_MODELS={
   'ec-toronto':{near:'assets/landmarks/ec-toronto-near.glb',nearRadius:350},
   'northern-district-library':{far:'assets/landmarks/northern-district-library-far.glb',near:'assets/landmarks/northern-district-library-near.glb',nearRadius:400},
   'sake-bar-kushi':{near:'assets/landmarks/sake-bar-kushi-near.glb',nearRadius:300},
+  'north-toronto-community-centre':{near:'assets/landmarks/north-toronto-community-centre-near.glb',nearRadius:400}, // revisão 1
 };
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its

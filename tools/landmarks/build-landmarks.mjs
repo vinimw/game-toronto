@@ -13,7 +13,7 @@ import {buildSkywalk,buildRodRobbieBridge} from './crossings.mjs';
 import {buildTheParker,buildRedpathParkette} from './the-parker.mjs';
 import {buildRedpathRoehampton} from './redpath-roehampton.mjs';
 import {buildLine5Condos} from './line-5-condos.mjs';
-import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi} from './eglinton-west.mjs';
+import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
 import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
 
@@ -23,6 +23,10 @@ const city=JSON.parse(await readFile('public/data/toronto-city.osm.json','utf8')
 // Spec 0043 (revisão 11): the very ground the game uses (underpasses carved, retaining walls cut,
 // caps), so each model meets the ground it is placed on.
 const world=torontoGround(JSON.parse(await readFile('public/data/toronto-terrain.json','utf8')),city.terrainBox,{underpasses:city.underpasses??[],cutWalls:city.cutWalls??[]});
+// Spec 0080: the Eglinton West models meet the runtime ground, streets regraded (map-loader.js passes the same roads).
+const overview=city.overview?.file?JSON.parse(await readFile('public/'+city.overview.file,'utf8')):null;
+const streetWorld=overview?torontoGround(JSON.parse(await readFile('public/data/toronto-terrain.json','utf8')),city.terrainBox,{underpasses:city.underpasses??[],cutWalls:city.cutWalls??[],roads:(overview.roads??[]).filter(r=>!r.walk)}):world;
+const REGRADED=new Set(['ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre']);
 const byId=Object.fromEntries(data.landmarks.map(l=>[l.id,l]));
 // Far models only where the landmark reads from far away (the tower, the stadium roof).
 const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildRogersCentre,['near','far']],
@@ -36,13 +40,13 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'line-5-condos':[buildLine5Condos,['near','far']],
   // Spec 0080 (V13.1): the Eglinton West corridor. The library's co-op tower reads from Yonge St (far).
   'ec-toronto':[buildEcToronto,['near']],'northern-district-library':[buildNorthernDistrictLibrary,['near','far']],
-  'sake-bar-kushi':[buildSakeBarKushi,['near']]};
+  'sake-bar-kushi':[buildSakeBarKushi,['near']],'north-toronto-community-centre':[buildCommunityCentre,['near']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;
   for(const detail of details){
-    const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const [ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>world.at(x,z));
-    scene.add(build(byId[id],detail,{ground:(x,z)=>world.at(x+ox,z+oz)-y0}));
+    const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
+    scene.add(build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0}));
     const bytes=await exportGlb(scene,`public/assets/landmarks/${id}-${detail}.glb`);
     console.log(id,detail,triangles(scene),'triangles',(bytes/1024).toFixed(0),'KB');
   }
