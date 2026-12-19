@@ -22,7 +22,7 @@ const M={
   lit:mat('lobby-glow',0xe0cf9f,{roughness:.6,emissive:0x5a4a2c}),
   warm:mat('warm-glass',0x4a3626,{roughness:.15,metalness:.1,emissive:0x2e1c0e}),
   roof:mat('roof',0x7d7b76,{roughness:.95}),
-  plant:mat('roof-plant',0x6f7478,{roughness:.8}),
+  roofPlant:mat('roof-plant',0x6f7478,{roughness:.8}),
   concrete:mat('concrete',0xa9a59c,{roughness:.95}),
   brick:mat('brick',0x7f5444,{roughness:.95}),
   sign:mat('sign-panel',0x2f3336,{roughness:.6}),
@@ -52,6 +52,16 @@ const M={
   timber2:mat('timber-fins',0x9a6b43,{roughness:.8}),
   deck:mat('pool-deck',0xc9c4ba,{roughness:.9}),
   water:mat('pool-water',0x3f9fc2,{roughness:.1,metalness:.1,emissive:0x0a2a36}),
+  sandBrick:mat('sand-brick',0xd2bf9a,{roughness:.95}),
+  redBrick:mat('red-brick',0x8e3b2c,{roughness:.95}),
+  curtain:mat('curtain-glass',0x3d5873,{roughness:.12,metalness:.25}),
+  mullion:mat('mullion',0x0f1318,{roughness:.5,metalness:.2}),
+  signBlue:mat('sign-blue',0x1f3f8f,{roughness:.6}),
+  magenta:mat('sign-magenta',0xb02a7a,{roughness:.6}),
+  green:mat('green-fascia',0x2f5a3a,{roughness:.7}),
+  redPanel:mat('red-panel',0xb8282c,{roughness:.6}),
+  redFruit:mat('red-fruit',0xa8312a,{roughness:.8}),
+  greenFruit:mat('green-fruit',0x6f9a3a,{roughness:.8}),
   guardGlass:mat('guard-glass',0xa9c3cc,{roughness:.08,transparent:true,opacity:.45,side:THREE.DoubleSide}),
 };
 const BOX=new THREE.BoxGeometry(1,1,1);
@@ -70,30 +80,92 @@ const plinth=(B,ring)=>B.add(M.concrete,prism(solid(ring),-3,0,{top:false})); //
 const finish=(B,l,id,detail)=>{const root=new THREE.Group();root.name=`landmark:${id}:${detail}`;for(const mesh of B.meshes(id))root.add(mesh);
   root.userData={landmark:id,osmId:l.osmId,detail,spec:'0080'};return root;};
 
-// 124 Eglinton Ave W (EC Toronto on the 2nd floor): a 1980s four-storey office block. Glazed ground floor between
-// precast piers, three upper floors of precast panels with a ribbon window on each, a parapet and a roof plant;
-// the building entrance at the middle of the Eglinton front, under a canopy with a blank sign band.
-export function buildEcToronto(l,detail='near'){
-  const B=new Batch(),ring=l.points.slice(0,-1).map(p=>toLandmark(l,p)),E=ecLayout(l),top=E.height;
-  plinth(B,ring);B.add(M.precast,prism(solid(ring),0,top+.9,{top:false}));B.add(M.roof,prism(solid(ring),top+.5,top+.55));
+// 124 Eglinton Ave W (EC Toronto on the 2nd floor), revisão 2 from the owner's street-level reference: a four-storey
+// block of two volumes. West: a dark blue-black glass curtain wall on a grid of dark mullions, a blue and magenta band
+// at its top (no lettering). East: sand-coloured brick with rows of dark-framed windows. Between them the deep entrance
+// under a brick portico with red-brick piers and corners, a glass door and the number 124 over it. Shops on the ground
+// floor between brick piers: a grocery with fruit and flower stands (west end), a dark storefront, then an art-supply
+// shop with a round red emblem and a shop with red-and-white windows (no brand names or logos). On the sidewalk: steps
+// to the entrance, a bench, a parked bicycle, a sign post and the green cycle lane along the kerb.
+export function buildEcToronto(l,detail='near',{ground=()=>0}={}){
+  const B=new Batch(),ring=l.points.slice(0,-1).map(p=>toLandmark(l,p)),E=ecLayout(l),top=E.height,G=EC.ground;
+  const front=local(l,E.front),n=front.normal,L=front.length;
+  // `t` runs along the front from its west end, whichever way the edge was drawn.
+  const west=front.d[0]>0,d=west?front.d:[-front.d[0],-front.d[1]],o=west?front.a:front.b;
+  const P=(t,out=0)=>[o[0]+d[0]*t+n[0]*out,o[1]+d[1]*t+n[1]*out];
+  const F={...front,a:o,d};
+  const wall=(m,t,w,y,h,out=.05,depth=.12)=>onWall(B,m,F,t,w,y,h,out,depth);
+  const text=(str,t,y,height,material,out=.1,stroke=.15)=>{const q=P(t,out),place=new THREE.Matrix4().makeTranslation(q[0],y,q[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(n[0],n[1])));
+    for(const {geometry,matrix} of textBoxes(str,{height,stroke,depth:.05}))B.add(material,geometry,place.clone().multiply(matrix));};
+  const face=(m,t,y,r,out)=>{const q=P(t,out);B.add(m,new THREE.CircleGeometry(r,28),new THREE.Matrix4().makeTranslation(q[0],y,q[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(n[0],n[1]))));};
+  const glassW=L*.41,door0=L/2-3,door1=L/2+3; // west volume 0..glassW; entrance door0..door1
+  plinth(B,ring);B.add(M.sandBrick,prism(solid(ring),0,top+.9,{top:false}));B.add(M.roof,prism(solid(ring),top+.5,top+.55));
+  // The other sides: the glass volume's west side, brick with windows elsewhere.
   for(const e of edges(l.points).map(e=>local(l,e))){
-    if(e.length<1)continue;
-    onWall(B,M.glass,e,e.length/2,Math.max(.1,e.length-.8),.2,EC.ground-.8,.04,.06);
-    const piers=Math.max(1,Math.round(e.length/6));
-    for(let i=0;i<=piers;i++)onWall(B,M.precast,e,i*e.length/piers,.7,0,EC.ground,.18,.36);
-    onWall(B,M.band,e,e.length/2,e.length,EC.ground-.6,.6,.2,.3);
-    for(let f=1;f<EC.levels;f++){const y=EC.ground+(f-1)*EC.storey;
-      onWall(B,M.glass,e,e.length/2,Math.max(.1,e.length-1.2),y+.9,1.7,.04,.06);
-      onWall(B,M.band,e,e.length/2,e.length,y+.78,.12,.12,.2);}
-    onWall(B,M.band,e,e.length/2,e.length,top+.3,.6,.12,.24); // parapet coping
+    if(e.length<3||Math.hypot(e.mid[0]-front.mid[0],e.mid[1]-front.mid[1])<.5)continue;
+    const glassSide=e.normal[0]<-.7;
+    if(glassSide){onWall(B,M.curtain,e,e.length/2,e.length,G-.4,top-G+1.6,.08,.1);
+      for(let x=0;x<=e.length;x+=1.6)onWall(B,M.mullion,e,x,.12,G-.4,top-G+1.6,.14,.08);
+      for(let f=0;f<EC.levels-1;f++)onWall(B,M.mullion,e,e.length/2,e.length,G+f*EC.storey-.25,.5,.14,.08);
+      onWall(B,M.signBlue,e,e.length/2,e.length,top+.55,.6,.16,.06);onWall(B,M.magenta,e,e.length/2,e.length,top+.35,.16,.17,.06);
+      onWall(B,M.darkGlass,e,e.length/2,e.length-1,.4,G-1,.1,.06);continue;}
+    for(let f=0;f<EC.levels;f++){const y=f?G+(f-1)*EC.storey+1:1.1;
+      for(let x=1.4;x<e.length-1;x+=2.6){onWall(B,M.frame,e,x,1.5,y,1.9,.08,.08);onWall(B,M.glass,e,x,1.3,y+.1,1.7,.1,.04);}}
+    onWall(B,M.sill,e,e.length/2,e.length,top+.75,.15,.12,.22);
   }
-  const front=local(l,E.front),door=toLandmark(l,E.door),n=E.normal;
-  at(B,M.lit,[door[0]+n[0]*.08,door[1]+n[1]*.08],front,1.45,[3.4,2.9,.06]);
-  for(const s of [-1,1])at(B,M.frame,[door[0]+n[0]*.12+front.d[0]*s*1.75,door[1]+n[1]*.12+front.d[1]*s*1.75],front,1.5,[.12,3,.12]);
-  at(B,M.frame,[door[0]+n[0]*1.6,door[1]+n[1]*1.6],front,3.45,[5.6,.25,3.2]); // canopy
-  at(B,M.sign,[door[0]+n[0]*.25,door[1]+n[1]*.25],front,EC.ground-.3,[6.4,.9,.12]); // sign band (no lettering)
+  // West volume: the curtain wall from the shop fascia up, its mullion grid, the band at the top.
+  wall(M.curtain,glassW/2,glassW,G-.4,top-G+1.6,.3,.1);
+  for(let x=0;x<=glassW+.01;x+=glassW/Math.round(glassW/1.6))wall(M.mullion,x,.12,G-.4,top-G+1.6,.38,.08);
+  for(let f=0;f<EC.levels-1;f++){wall(M.mullion,glassW/2,glassW,G+f*EC.storey-.25,.5,.38,.08);wall(M.mullion,glassW/2,glassW,G+f*EC.storey+1.9,.07,.38,.06);}
+  wall(M.signBlue,glassW/2,glassW,top+.55,.6,.38,.06);wall(M.magenta,glassW/2,glassW,top+.35,.16,.39,.06);
+  // East volume: sand brick, four floors of dark-framed windows in a regular row, a sill line at each floor.
+  for(let f=1;f<EC.levels;f++){const y=G+(f-1)*EC.storey;
+    for(let x=door1+1.6;x<L-.9;x+=2.4){wall(M.frame,x,1.55,y+.9,2,.06,.08);wall(M.glass,x,1.3,y+1.02,1.76,.09,.04);wall(M.sill,x,1.75,y+.84,.12,.18,.16);}}
+  wall(M.sill,(door1+L)/2,L-door1,top+.75,.15,.14,.22);
+  // Over the entrance: the brick bay rises to the roof with a narrow window strip.
+  wall(M.sandBrick,L/2,door1-door0,G,top-G+.9,.36,.2);
+  for(let f=1;f<EC.levels;f++){const y=G+(f-1)*EC.storey;wall(M.frame,L/2,2.2,y+.9,2,.42,.08);wall(M.glass,L/2,1.95,y+1.02,1.76,.45,.04);}
+  // The portico: red-brick piers and corners, a sand-brick lintel, the number 124, a dark soffit and the glass door.
+  for(const t of [door0+.35,door1-.35]){
+    at(B,M.redBrick,P(t,.35),F,G/2+.2,[.7,G+.4,.9]);
+    for(let y=.6;y<G;y+=.9)at(B,M.sandBrick,P(t,.35),F,y,[.74,.18,.94]);}
+  at(B,M.sandBrick,P(L/2,.35),F,G+.6,[door1-door0,.9,.9]);
+  for(const t of [door0,door1])at(B,M.redBrick,P(t,.81),F,G+.6,[.3,.92,.06]);
+  text('124',L/2,G+.3,.5,M.white,.82,.13);
+  at(B,M.black,P(L/2,.35),F,G+.12,[door1-door0-1.4,.06,.8]); // soffit
+  wall(M.black,L/2,door1-door0-1.4,0,G+.1,.08,.06); // the dark recess
+  wall(M.frame,L/2,3,.15,2.9,.14,.08);wall(M.warm,L/2-.72,1.3,.2,2.7,.18,.04);wall(M.lit,L/2+.72,1.3,.2,2.7,.18,.04);
+  wall(M.frame,L/2,.08,.15,2.9,.2,.05);wall(M.frame,L/2,3,3.05,.12,.2,.05);
+  {const g=ground(...P(L/2,1));at(B,M.concrete,P(L/2,1.05),F,g+.07,[door1-door0+.4,.14,.5]);at(B,M.concrete,P(L/2,.6),F,g+.14,[door1-door0-1.2,.28,.45]);} // two steps
+  // Ground floor: brick piers between the shops, glazed fronts, a fascia over each.
+  const shops=[[0,glassW*.52,'grocery'],[glassW*.52,door0,'dark'],[door1,door1+(L-door1)*.52,'art'],[door1+(L-door1)*.52,L,'redwhite']];
+  for(const t of [0,glassW*.52,door0,door1,door1+(L-door1)*.52,L])at(B,M.sandBrick,P(Math.max(.3,Math.min(L-.3,t)),.32),F,G/2,[.6,G,.64]);
+  for(const [a,b,kind] of shops){const m=(a+b)/2,w=b-a-.9;
+    wall(M.frame,m,w+.1,.35,3,.2,.08);wall(kind==='dark'?M.darkGlass:M.warm,m,w-.1,.45,2.8,.24,.04);
+    for(let x=a+1.8;x<b-1.2;x+=2.2)wall(M.frame,x,.07,.45,2.8,.27,.03);
+    const fascia=kind==='grocery'?M.green:kind==='art'?M.white:kind==='redwhite'?M.redPanel:M.lightPanel;
+    wall(fascia,m,w+.3,3.45,.75,.3,.1);
+    if(kind==='grocery'){text('MARKET',m,3.6,.42,M.white,.36,.14);
+      // Fruit and flower stands on the sidewalk.
+      for(let x=a+1.1;x<b-1;x+=1.5){const q=P(x,1.1),g=ground(...q);at(B,M.timber,q,F,g+.42,[1.2,.84,.9]);
+        at(B,[M.orange,M.redFruit,M.greenFruit][Math.round(x*7)%3],P(x,1.12),F,g+.9,[1.05,.14,.75]);}
+      for(let x=b-.9;x>b-2.6;x-=.55){const q=P(x,.75),g=ground(...q);B.add(M.black,new THREE.CylinderGeometry(.17,.13,.38,8),new THREE.Matrix4().makeTranslation(q[0],g+.19,q[1]));
+        B.add(M.flowers,new THREE.IcosahedronGeometry(.24,0),new THREE.Matrix4().makeTranslation(q[0],g+.5,q[1]));}}
+    if(kind==='art')face(M.redPanel,a+1.3,3.82,.46,.37); // a plain round red emblem, no logo
+    if(kind==='redwhite')for(let x=a+.9,i=0;x<b-.6;x+=1.1,i++)wall(i%2?M.white:M.redPanel,x,1,.5,.5,.27,.03);
+  }
+  // Sidewalk: the green cycle lane at the kerb, a bench, a parked bicycle and a sign post.
+  const lane=[];for(let t=-8;t<L+8;t+=1){const q=[P(t,2.4),P(t+1,2.4),P(t+1,3.9),P(t,3.9)].map(([x,z])=>[x,ground(x,z)+.06,z]);lane.push(q.reverse());}
+  B.add(M.bikeLane,faces(lane));
+  {const t=door1+3.2,q=P(t,1.5),g=ground(...q);at(B,M.timber2,q,F,g+.45,[1.8,.06,.45]);at(B,M.timber2,P(t,1.7),F,g+.75,[1.8,.4,.06]);
+    for(const s of [-.75,.75])at(B,M.pole,P(t+s,1.55),F,g+.22,[.06,.44,.4]);}
+  {const t=door1+6.2,g=ground(...P(t,1.4));
+    for(const s of [-.5,.5]){const q=P(t+s,1.4);B.add(M.black,new THREE.TorusGeometry(.33,.035,6,20),new THREE.Matrix4().makeTranslation(q[0],g+.34,q[1]).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(d[1],d[0]))));}
+    at(B,M.redPanel,P(t,1.4),F,g+.62,[1,.05,.05]);at(B,M.redPanel,P(t+.1,1.4),F,g+.48,[.05,.5,.05]);at(B,M.black,P(t+.25,1.4),F,g+.85,[.25,.05,.12]);}
+  {const q=P(door0-4,4.4),g=ground(...q);B.add(M.pole,new THREE.CylinderGeometry(.05,.05,3,8),new THREE.Matrix4().makeTranslation(q[0],g+1.5,q[1]));
+    at(B,M.white,P(door0-4,4.44),F,g+2.6,[.45,.6,.03]);at(B,M.green,P(door0-4,4.46),F,g+2.6,[.38,.12,.02]);}
   const c=ring.reduce((m,q)=>[m[0]+q[0]/ring.length,m[1]+q[1]/ring.length],[0,0]);
-  B.add(M.plant,BOX,new THREE.Matrix4().makeTranslation(c[0],top+1.6,c[1]).multiply(new THREE.Matrix4().makeScale(8,2.2,6)));
+  B.add(M.roofPlant,BOX,new THREE.Matrix4().makeTranslation(c[0],top+1.6,c[1]).multiply(new THREE.Matrix4().makeScale(8,2.2,6)));
   return finish(B,l,'ec-toronto',detail);
 }
 

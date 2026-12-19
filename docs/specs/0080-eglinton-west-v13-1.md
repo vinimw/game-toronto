@@ -4,7 +4,7 @@
 - **Data:** 2026-12-19
 - **Área:** landmark, render, colisão, mapa-dados, ui, performance
 - **Depende de:** 0043 (pipeline de landmarks: quadro, near/far, colisão pela planta, mapa), 0077 (Midtown, estação Eglinton, caixas e eixos do corredor), 0078 (âncoras, travessias automáticas de Midtown), 0079 (padrão de landmark de Midtown)
-- **Afeta:** `tools/fetch_toronto_midtown.py` (modo `west`), `tools/data/toronto-midtown.osm-source.json.gz`, `tools/toronto_corridor.py` (`AXES`, `MIDTOWN_BOXES`, `LANDMARKS`), dados gerados (`toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, setores `toronto_20..26_-27..-32`), `public/assets/landmarks/{ec-toronto,northern-district-library,sake-bar-kushi}-*.glb`, `tools/landmarks/` (gerador novo, glifos K U H I), `src/eglinton-west.js` (novo), `src/spawn-link.js` (novo), `src/main.js` (`?spawn=`), `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `tools/check-pages-dist.mjs`; revisão 1: `src/toronto-ground.js` (`SMOOTH_ZONES`), `public/assets/landmarks/north-toronto-community-centre-near.glb`, glifos A B Y Z 2 5 7
+- **Afeta:** `tools/fetch_toronto_midtown.py` (modo `west`), `tools/data/toronto-midtown.osm-source.json.gz`, `tools/toronto_corridor.py` (`AXES`, `MIDTOWN_BOXES`, `LANDMARKS`), dados gerados (`toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, setores `toronto_20..26_-27..-32`), `public/assets/landmarks/{ec-toronto,northern-district-library,sake-bar-kushi}-*.glb`, `tools/landmarks/` (gerador novo, glifos K U H I), `src/eglinton-west.js` (novo), `src/spawn-link.js` (novo), `src/main.js` (`?spawn=`), `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `tools/check-pages-dist.mjs`; revisão 1: `src/toronto-ground.js` (`SMOOTH_ZONES`), `public/assets/landmarks/north-toronto-community-centre-near.glb`, glifos A B Y Z 2 5 7; revisão 2: `src/toronto-street-art.js` (marcas com as ruas de borda), glifos M 1 4, `MIDTOWN_REFERENCE` (236106304, 42474461)
 - **Specs lidas antes de começar:** INDEX, 0043, 0077, 0078, 0079
 
 ## Contexto
@@ -56,6 +56,22 @@ Task V13.1 do board (issue #58): recriar a EC Toronto (124 Eglinton Ave W, Suite
 - **Alternativas**: suavizar o mapa inteiro (descartado: mexe no chão de specs já fechadas); desenhar ciclovia verde em toda a Eglinton (fica para outra task: as ciclovias do OSM são `highway=cycleway` separadas e pedem mudança no renderizador de ruas).
 - **Validação**: `npm test`, `npm run build` e build do Pages com `check-pages-dist`; capturas do Kushi (frente e diagonal) e do centro (frente e aérea) no Chrome com GPU Metal, 60 FPS no HUD e sem erros; `tests/eglinton-west.test.js` com 8 testes (frente do Kushi ≥ 9,5 m, vizinho ≥ 4 m, ponto OSM dentro do vão do Kushi; identidade, frente sul e piscina dentro da planta do centro; `SMOOTH_ZONES`).
 - **Limitações**: entorno da EC sem mudança, por falta de referência verificada (pedir fotos ao dono); contornos de calçada serrilhados nas esquinas e a ciclovia verde contínua da Eglinton ficam de fora; fachada do centro é interpretação.
+
+## Revisão 2 (respostas do dono no PR #66)
+- **Ginásio**: o dono confirmou o North Toronto Memorial Community Centre; só o chão mudou (modelo refeito sobre o novo nivelamento).
+- **Ruas da Eglinton W junto ao Kushi** (pontos do dono: ~4620 E · 5836 N e o cruzamento com a Avenue Rd, 4557–4674 E). Diagnóstico com perfil medido no jogo: o OSM corta a Eglinton em ways de ~50 m e cada way era suavizada sozinha, então cada uma virava um patamar plano, com quedas de 2 a 2,6 m nas emendas (63,06 → 62,51 → 59,26 → 56,63 → 54,97 m). Era a "escada" e a "dobra" da pista e das calçadas. Além disso, a linha amarela dupla quebrava em x 4600, a borda entre setores: a Eglinton passa de 4 para 3 faixas logo ali, e cada setor fazia a transição sozinho.
+  - `regradeStreets`: dentro de `SMOOTH_ZONES`, as amostras do eixo de todas as ruas são suavizadas juntas (gaussiana de 64 m, sem olhar a qual way pertencem). Cada célula pega a média das amostras próximas, ponderada pela distância, e a transição usa a distância mais curta. O greide segue contínuo por emendas e cruzamentos. Medido depois: a queda máxima é de 0,33 m a cada 6 m (~5,5 %) e não há desnível na seção transversal da pista e das calçadas. Fora das zonas nada muda.
+  - `buildStreetSurfaces`: `markingPlan` passa a receber também as ruas de borda (as do setor vizinho), para a transição de faixas ser igual dos dois lados da borda; a pintura continua recortada no setor.
+  - Alternativas: juntar as ways por nome antes de suavizar (deixa degrau nos cruzamentos); aumentar a janela por way (não resolve ways curtas). Abaulamento da pista ("crown") e meio-fio com degrau não cabem na grade de 8 m: ficam de fora.
+- **EC Toronto** (foto de rua do dono, só como observação; nada copiado do Google). O prédio virou dois volumes:
+  - a oeste, cortina de vidro azul-escuro com grade de montantes e uma faixa azul e magenta no topo, sem letras;
+  - a leste, tijolo cor de areia com fileiras regulares de janelas de moldura escura;
+  - no centro, a entrada recuada sob um pórtico de tijolo com pilares e cantos de tijolo vermelho, porta de vidro, "124" em cima e dois degraus.
+  - O térreo tem pilares de tijolo e quatro lojas: mercearia com letreiro "MARKET" e bancas de frutas e flores; uma vitrine escura; uma loja de material de arte com um emblema redondo vermelho liso (sem logotipo nem marca); e uma loja de vitrines vermelhas e brancas.
+  - Na calçada: banco, bicicleta parada, placa e a faixa verde da ciclovia junto ao meio-fio.
+  - Vizinhos via `MIDTOWN_REFERENCE`, só onde o OSM não diz nada: o escritório atrás (236106304) ganha `building:material=glass` e o prédio de apartamentos a oeste (42474461), concreto claro.
+- **Validação**: `npm test` (JS + importador), `npm run build` e build do Pages com `check-pages-dist`. Capturas antes e depois na Eglinton W (x 4600–4650, cruzamento da Avenue Rd) e da EC, no Chrome com GPU Metal: 60 FPS no HUD, sem erros. Teste novo de continuidade do greide com ways curtas.
+- **Limitações**: sem carros estacionados (o avatar atravessaria os modelos); letreiros das lojas genéricos (só "MARKET"); proporções e cores estimadas; cruzamento da Avenue Rd ainda sem meio-fio em relevo.
 
 ## Notas posteriores
 *(append-only)*

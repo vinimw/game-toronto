@@ -369,6 +369,10 @@ MIDTOWN_REFERENCE = {
     210544441: {'building:material': 'glass'},    # 150 Redpath Ave
     662965214: {'building:material': 'glass'},    # 101 Erskine
     114719303: {'building:material': 'concrete', 'building:levels': '5'},  # Canada Square, 2190 Yonge St: the concrete block with the station entrance
+    # Spec 0080 (revisão 2, the owner's street-level reference of 124 Eglinton Ave W): the office behind EC Toronto
+    # reads as blue-tinted glass, the apartment block west of it as a light one.
+    236106304: {'building:material': 'glass'},
+    42474461: {'building:material': 'concrete', 'building:colour': '#e3dfd5'},
 }
 
 LANDMARKS = [

@@ -6,6 +6,7 @@ import {eglintonWestAnchors,ecEntrance,kushiEntrance,ecLayout,libraryLayout,kush
 import {line5Anchors} from '../src/line-5-condos.js';
 import {parkerAnchors} from '../src/the-parker.js';
 import {torontoArrivals} from '../src/toronto-objectives.js';
+import {regradeStreets} from '../src/toronto-ground.js';
 
 // Spec 0080 (V13.1): EC Toronto, the Northern District Library and Sake Bar Kushi on the Eglinton West corridor.
 const root=new URL('../',import.meta.url);
@@ -125,4 +126,18 @@ test('test links: ?spawn=<anchor id> resolves to a safe anchor (a bare landmark 
   assert.equal(spawnPoint(landmarks,'nowhere'),null);assert.equal(spawnPoint(landmarks,''),null);
   assert.ok(new Set(spawnAnchors(landmarks).map(a=>a.id)).size===spawnAnchors(landmarks).length,'anchor ids are unique');
   const main=await readFile(new URL('src/main.js',root),'utf8');assert.ok(main.includes("spawnPoint(world.city?.landmarks,flags.get('spawn'))"));
+});
+
+test('revisão 2: in a smooth zone a street split into short ways gets one continuous grade, no step at the joins',()=>{
+  // 41 × 9 cells of 8 m; the ground falls 5 m from west to east in two 2.5 m terraces (the HRDEM under Eglinton W).
+  const width=41,height=9,heightsCm=Array.from({length:width*height},(_,k)=>{const c=k%width;return 10000+(c<20?250:0)+(c<10?250:0);});
+  const data={heightsCm,zeroMeters:0};
+  const terrain={width,height,xAt:c=>c*8,zAt:r=>r*8,at:(x,z)=>{const c=Math.min(width-2,Math.floor(x/8)),r=Math.min(height-2,Math.floor(z/8));const g=(i,j)=>heightsCm[j*width+i]/100;const u=x/8-c,v=z/8-r;return g(c,r)*(1-u)*(1-v)+g(c+1,r)*u*(1-v)+g(c,r+1)*(1-u)*v+g(c+1,r+1)*u*v;}};
+  const ways=[[0,56],[56,104],[104,160],[160,216],[216,272],[272,320]].map(([a,b])=>({highway:'primary',points:[[a,32],[b,32]]}));
+  regradeStreets(terrain,data,ways,null,{zones:[{box:[-10,-10,330,80],window:64,verge:16,walks:8}]});
+  const row=heightsCm.slice(4*width,5*width),steps=row.slice(1).map((v,i)=>Math.abs(v-row[i]));
+  assert.ok(Math.max(...steps)<=40,`no step over 0.4 m between 8 m cells (max ${Math.max(...steps)} cm)`);
+  assert.ok(row[0]-row[width-1]>300,'the street still follows the ground down');
+  const across=[3,5].map(r=>heightsCm[r*width+20]);
+  assert.ok(across.every(v=>Math.abs(v-row[20])<=2),'no cross slope within the street and its walks');
 });
