@@ -21,7 +21,7 @@ import {seeded} from './geo.js';
 import {findLandmark} from './landmarks.js';
 import {buildDemoCafe} from './demo-cafe.js';
 import {plantPark} from './park-vegetation.js';
-import {addPathBatches,terrainTexture,worldUVs} from './park-surfaces.js';
+import {addPathBatches,terrainTexture,worldUVs,addGrassDetail} from './park-surfaces.js';
 import {pathWidth} from './visual-settings.js';
 import {entranceDressingObstacles,entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
@@ -137,6 +137,7 @@ export function buildWorld(scene,world,portals=[],evidence){
       const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground-far';mesh.receiveShadow=false;
       mesh.userData={system:'toronto-ground',source:'HRDEM 2 m DTM averaged to 8 m (Natural Resources Canada, OGL – Canada)'};
       scene.add(mesh);
+      addGrassDetail(plane.material); // spec 0076: open lawns get blades and patches
       world.city.groundMaterial=plane.material;
     }
   }

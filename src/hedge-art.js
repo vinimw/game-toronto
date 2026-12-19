@@ -26,7 +26,7 @@ export function hedgeProfile(width,height){
   // Outward normals from the neighbours of each point.
   return out.map((p,i)=>{
     const a=out[Math.max(0,i-1)],b=out[Math.min(out.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
-    return [p[0],p[1],dy/l,-dx/l];
+    return [p[0],p[1],-dy/l,dx/l];
   });
 }
 
@@ -78,32 +78,36 @@ export function sweepHedge(batch,points,{height=1.3,width=.9,ground,step=.35}={}
     const c=BASE.clone().lerp(TOP,Math.pow(v.h,1.6)*.8);c.lerp(FOOT,Math.max(0,.35-v.h)*1.6);
     return c.multiplyScalar(.9+v.shade*.12);
   };
-  const vtx=(i,k,flip)=>{
-    const v=grid[i][k],n=normal(i,k),c=colour(v);
-    batch.position.push(...v.p);batch.normal.push(...(flip?n.map(x=>-x):n));batch.color.push(c.r,c.g,c.b);batch.uv.push(...v.uv);
+  // Each triangle is wound so its face points outward (the profile's own outward direction at that spot), checked per triangle.
+  const out=(i,k)=>{const f=frames[i],[,,ns,nh]=profile[k];return [f.ux*ns,nh,f.uz*ns];};
+  const emit=(tri)=>{
+    const [A,B,C]=tri.map(([i,k])=>grid[i][k].p);
+    const e1=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],e2=[C[0]-A[0],C[1]-A[1],C[2]-A[2]];
+    const g=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+    const o=tri.map(([i,k])=>out(i,k)).reduce((s,v)=>[s[0]+v[0],s[1]+v[1],s[2]+v[2]],[0,0,0]);
+    const order=g[0]*o[0]+g[1]*o[1]+g[2]*o[2]<0?[tri[0],tri[2],tri[1]]:tri;
+    for(const [i,k] of order){
+      const v=grid[i][k],n=normal(i,k),o2=out(i,k),c=colour(v),sg=n[0]*o2[0]+n[1]*o2[1]+n[2]*o2[2]<0?-1:1;
+      batch.position.push(...v.p);batch.normal.push(n[0]*sg,n[1]*sg,n[2]*sg);batch.color.push(c.r,c.g,c.b);batch.uv.push(...v.uv);
+    }
   };
-  // Which winding faces out: test the first quad's normal against its outward profile direction.
-  const n0=normal(0,1),side=profile[1];
-  const flip=n0[0]*frames[0].ux*side[2]+n0[1]*side[3]+n0[2]*frames[0].uz*side[2]<0;
   let tris=0;
   for(let i=1;i<grid.length;i++)for(let k=1;k<K;k++){
-    const quad=[[i-1,k-1],[i,k-1],[i,k],[i-1,k]];
-    const order=flip?[0,2,1,0,3,2]:[0,1,2,0,2,3];
-    for(const o of order)vtx(...quad[o],flip);
-    tris+=2;
+    emit([[i-1,k-1],[i,k-1],[i,k]]);emit([[i-1,k-1],[i,k],[i-1,k]]);tris+=2;
   }
-  // End caps: a fan from the middle of the section.
+  // End caps: a fan from the middle of the section, wound to face away from the hedge, coloured like the sides.
   for(const [i,dir] of [[0,-1],[grid.length-1,1]]){
-    const f=frames[i],cx=f.x,cz=f.z,cy=f.y+height*.45,tx=f.uz*dir*-1,tz=-f.ux*dir*-1;
-    const n=[-f.nz*dir,0,f.nx*dir],l=Math.hypot(n[0],n[2])||1;n[0]/=l;n[2]/=l;
-    const cc=BASE.clone().multiplyScalar(.75);
-    for(let k=1;k<K;k++){
-      const a=grid[i][k-1].p,b=grid[i][k].p;
-      const tri=dir>0?[[cx,cy,cz],a,b]:[[cx,cy,cz],b,a];
-      for(const p of tri){batch.position.push(...p);batch.normal.push(...n);batch.color.push(cc.r,cc.g,cc.b);batch.uv.push(p[0]/.75,p[1]/.75);}
+    const f=frames[i],o=[f.uz*dir,0,-f.ux*dir];
+    const c0=grid[i].reduce((s,v)=>[s[0]+v.p[0]/K,s[1]+v.p[1]/K,s[2]+v.p[2]/K],[0,0,0]);
+    for(let k=1;k<=K;k++){
+      let tri=[c0,grid[i][k-1].p,grid[i][k%K].p]; // k===K closes the foot (last point back to the first)
+      const e1=tri[1].map((x,j)=>x-tri[0][j]),e2=tri[2].map((x,j)=>x-tri[0][j]);
+      const g=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+      if(g[0]*o[0]+g[2]*o[2]<0)tri=[tri[0],tri[2],tri[1]];
+      for(const p of tri){const h=Math.min(1,Math.max(0,(p[1]-f.y)/height)),c=colour({h,shade:0});
+        batch.position.push(...p);batch.normal.push(...o);batch.color.push(c.r,c.g,c.b);batch.uv.push((p[0]+p[2])/.75,(p[1]-f.y)/.75);}
       tris++;
     }
-    void tx;void tz;
   }
   return tris;
 }

@@ -221,3 +221,49 @@ export function contactTexture(){
   texture.magFilter=texture.minFilter=THREE.LinearFilter;texture.needsUpdate=true;
   return texture;
 }
+
+// Spec 0076: the Toronto ground's own grass. The base picture above only varies over tens of metres, so open lawns read as one flat
+// green; this adds two layers in world space, mixed in the material's shader: blades (a tiling picture every 1.6 m, faded out
+// with distance so it never shimmers) and a mottle every ~14 m (drier and lusher patches). Both multiply around 1, so the ground's
+// colour and everything drawn over it are unchanged on average. Null without a DOM (tests).
+export function grassDetailTexture(){
+  if(typeof document==='undefined')return null;
+  const N=256,canvas=document.createElement('canvas');canvas.width=canvas.height=N;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='rgb(128,128,128)';ctx.fillRect(0,0,N,N);
+  const rand=seeded(51137);
+  const blade=(x,y,len,ang,col,w)=>{for(const ox of [-N,0,N])for(const oy of [-N,0,N]){ctx.beginPath();ctx.moveTo(x+ox,y+oy);
+    ctx.quadraticCurveTo(x+ox+Math.cos(ang)*len*.5+2*(rand()-.5),y+oy+Math.sin(ang)*len*.5,x+ox+Math.cos(ang)*len,y+oy+Math.sin(ang)*len);
+    ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke();}};
+  ctx.lineCap='round';
+  for(let i=0;i<2600;i++){
+    const v=rand(),g=v<.45?Math.round(70+rand()*40):Math.round(140+rand()*60);
+    blade(rand()*N,rand()*N,4+rand()*9,-Math.PI/2+(rand()-.5)*1.6,`rgba(${g-6},${g+6},${g-14},${.35+rand()*.45})`,.8+rand()*1.1);
+  }
+  // A few small clover and dry flecks.
+  for(let i=0;i<70;i++){const x=rand()*N,y=rand()*N,c=rand()<.5?'rgba(165,160,110,.5)':'rgba(95,120,80,.5)';ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,1+rand()*1.6,0,Math.PI*2);ctx.fill();}
+  const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;
+  return t;
+}
+
+export function addGrassDetail(material){
+  const detail=grassDetailTexture();if(!detail)return material;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.grassDetail={value:detail};
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGrassWorld;')
+      .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvGrassWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGrassWorld;\nuniform sampler2D grassDetail;\nfloat gHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gHash(i),gHash(i+vec2(1,0)),f.x),mix(gHash(i+vec2(0,1)),gHash(i+vec2(1,1)),f.x),f.y)*2.0-1.0;}')
+      .replace('#include <map_fragment>',`#include <map_fragment>
+      {
+        float dist=length(vGrassWorld-cameraPosition);
+        float blades=texture2D(grassDetail,vGrassWorld.xz/1.6).r*2.0-1.0;
+        float mid=texture2D(grassDetail,vGrassWorld.xz/6.3+vec2(.37,.11)).r*2.0-1.0;
+        float mottle=gNoise(vGrassWorld.xz/14.0)*.65+gNoise(vGrassWorld.xz/4.5+7.3)*.35;
+        float near=1.0-smoothstep(18.0,70.0,dist);
+        float k=1.0+blades*.42*near+mid*.16*(1.0-smoothstep(60.0,200.0,dist))+mottle*.16;
+        diffuseColor.rgb*=k;
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.08,1.03,.86),clamp(mottle*1.6,0.0,1.0)*.7);
+      }`);
+  };
+  material.customProgramCacheKey=()=>'toronto-grass-detail';
+  return material;
+}

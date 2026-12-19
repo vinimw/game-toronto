@@ -1,3 +1,4 @@
+import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf} from './toronto-street-art.js';
@@ -192,6 +193,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;
     const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    if(batch===flat)addGrassDetail(mat); // spec 0076: the mapped greens get the same blades and patches as the open ground
     const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
   }
   // The railway is solid along its tracks (pieces of up to 4 m, 3.4 m wide), except where a street
