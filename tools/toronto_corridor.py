@@ -119,6 +119,45 @@ def estimate_park_trees(parks, walks, avoid):
     return out
 
 
+def driveway_link(line, sidewalks, reach=9.0, back=3.5):
+    """Spec 0078 (revisão 3): line[0] is a path's loose end on a driveway. The curve from that end to the
+    nearest sidewalk point within `reach` m: [end, ..., sidewalk point], or None. The curve is tangent to the
+    path (it starts along the path's last `back` m) and meets the sidewalk square."""
+    def nearest(p, l):
+        best = None
+        for a, b in zip(l, l[1:]):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ((dx * dx + dz * dz) or 1)))
+            q = (a[0] + dx * t, a[1] + dz * t)
+            d = math.hypot(p[0] - q[0], p[1] - q[1])
+            if best is None or d < best[0]:
+                best = (d, q)
+        return best
+    end = line[0]
+    hits = [h for h in (nearest(end, s) for s in sidewalks) if h and .8 < h[0] <= reach]
+    if not hits:
+        return None
+    _, target = min(hits)
+    # The path's direction at its end (pointing out of the path) and a control point ahead of it.
+    run, prev = 0.0, end
+    for q in line[1:]:
+        run += math.hypot(q[0] - prev[0], q[1] - prev[1])
+        prev = q
+        if run >= back:
+            break
+    d = (end[0] - prev[0], end[1] - prev[1])
+    L = math.hypot(*d) or 1
+    gap = math.hypot(target[0] - end[0], target[1] - end[1])
+    ctrl = (end[0] + d[0] / L * gap * .5, end[1] + d[1] / L * gap * .5)
+    steps = max(3, int(gap / .8))
+    curve = []
+    for k in range(steps + 1):
+        t = k / steps
+        curve.append(((1 - t) ** 2 * end[0] + 2 * (1 - t) * t * ctrl[0] + t * t * target[0],
+                      (1 - t) ** 2 * end[1] + 2 * (1 - t) * t * ctrl[1] + t * t * target[1]))
+    return curve
+
+
 MIDTOWN_REFERENCE = {
     804493285: {'building:material': 'glass'},    # eCondos, 8 Eglinton Ave E
     169013305: {'building:material': 'glass'},    # E2, 41 Roehampton Ave

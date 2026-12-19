@@ -124,3 +124,20 @@ test('the parkette anchors stand clear of its estimated trees (revisão 2)',asyn
     assert.ok(body.trees.every(t=>Math.hypot(t.x-a.position[0],t.z-a.position[1])>1.5),a.id+' clear of trees');
   }
 });
+
+test('at the 177 Redpath driveway the entrance path curves onto the sidewalk, which runs on straight (revisão 3)',async()=>{
+  const {data}=await load();
+  const body=await read('public/'+data.sectors.find(s=>s.id===sectorOf([5762,-6390])).context);
+  const sidewalk=body.walks.find(w=>w.osmId===1179807418),entrance=body.walks.find(w=>w.osmId===205572912);
+  assert.ok(sidewalk&&entrance);
+  const end=entrance.points.at(-1),onSidewalk=Math.min(...sidewalk.points.slice(1).map((q,i)=>segment(end,sidewalk.points[i],q)));
+  assert.ok(onSidewalk<.3,`the path meets the sidewalk (${onSidewalk.toFixed(2)} m)`);
+  // A curve, not a kink: consecutive headings turn by less than 35°.
+  const head=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]),pts=entrance.points;
+  for(let i=2;i<pts.length;i++){let t=Math.abs(head(pts[i-1],pts[i])-head(pts[i-2],pts[i-1]));if(t>Math.PI)t=Math.PI*2-t;assert.ok(t<.62,'smooth turn at '+i);}
+  // Both ways are clear: no tree or building on the curve or on the sidewalk past the driveway.
+  for(const p of [...pts,...sidewalk.points.slice(0,3)]){
+    assert.ok(body.trees.every(t=>Math.hypot(t.x-p[0],t.z-p[1])>1),'no tree on the way at '+p);
+    assert.ok(body.buildings.every(b=>!inPoly(p,b.points)),'no building on the way at '+p);
+  }
+});

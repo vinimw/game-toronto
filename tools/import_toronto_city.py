@@ -561,6 +561,36 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
     boxes = (V5_PAVING_BOX,) + tuple(paving or ()) + MIDTOWN_BOXES
     midtown_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in MIDTOWN_BOXES)
+    # Spec 0078 (revisão 3): in Midtown a footpath mapped to end on a driveway (a service road) a few metres from
+    # the street's sidewalk (OSM joins it to the driveway, not to the sidewalk) left a loose stub in the
+    # driveway mouth. It now runs on to the nearest sidewalk along a curve (quadratic, tangent to the path,
+    # its control point at the path's end), so the walker can turn from the sidewalk toward the entrance.
+    from toronto_corridor import driveway_link
+    sidewalk_lines, driveway_lines, path_ends = [], [], {}
+    for element in (e for e in raw['elements'] if e['type'] == 'way'):
+        t, ns = element.get('tags', {}), element.get('nodes', [])
+        if len(ns) < 2 or any(n not in nodes for n in ns):
+            continue
+        if t.get('highway') == 'footway' and t.get('footway') == 'sidewalk':
+            sidewalk_lines.append([proj(nodes[n]) for n in ns])
+        elif t.get('highway') == 'service':
+            driveway_lines.append((set(ns), [proj(nodes[n]) for n in ns]))
+        elif t.get('highway') in ('footway', 'path', 'pedestrian') and t.get('footway') not in ('sidewalk', 'crossing') and ns[0] != ns[-1]:
+            path_ends[element['id']] = (ns, [proj(nodes[n]) for n in ns])
+    shared = {}
+    for ns, _ in path_ends.values():
+        for n in (ns[0], ns[-1]):
+            shared[n] = shared.get(n, 0) + 1
+    driveway_links = {}
+    for wid, (ns, pts) in path_ends.items():
+        for head in (True, False):
+            n, line = (ns[0], pts) if head else (ns[-1], pts[::-1])
+            if shared[n] > 1 or not midtown_at(*line[0]) or not any(n in d for d, _ in driveway_lines):
+                continue
+            link = driveway_link(line, sidewalk_lines)
+            if link:
+                driveway_links[wid] = (head, link)
+    print('Driveway links (spec 0078):', sorted(driveway_links))
     paved_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in boxes)
     out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
                  'plazas': [], 'barriers': [], 'points': [], 'trees': []} for sid in sorted(playable)}
@@ -576,6 +606,9 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in landmark_ids:
             continue
         points = [proj(nodes[n]) for n in ids]
+        if element['id'] in driveway_links:  # spec 0078 (revisão 3): the path curves onto the sidewalk
+            head, link = driveway_links[element['id']]
+            points = (link[::-1] + points[1:]) if head else (points[:-1] + link)
         closed = len(ids) >= 4 and ids[0] == ids[-1]
         if closed and tags.get('building') not in (None, 'no'):
             cx, cz = centre(points)

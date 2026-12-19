@@ -68,3 +68,12 @@ Task V12 do board (issue #47): tornar The Parker reconhecível (de longe, da rua
   - **Mapa e texto:** sai o rótulo "100 Broadway Park"; o parkette usa o nome OSM. O texto de chegada da descoberta passa a apontar o parkette ao norte por Redpath.
   - **Validação:** `npm test` 416/416, unittest do importador OK, `npm run build` e build Pages + `check-pages-dist` OK. No parkette: 165 FPS, 170 draw calls, 1,12 M triângulos.
   - **Limitações:** a forma do prédio da esquina é o polígono do antigo parque, com a altura estimada. As posições das árvores e o design do playground são ilustrativos. A terra de construção 1422572229 em volta do 223 Redpath continua como no OSM.
+- 2026-12-19 — **Revisão 3**. Pedido do usuário: "o pedestre deve conseguir ir de dois jeito ali, pela entrada do predio e também seguindo reto. no caso se vc ver tem uns pedåços sobrando e nao faz a linha de curva para o sentido de entrar no predio" (entrada de carros do 177 Redpath Ave, em (5754,-6394)).
+  - **O que estava errado:** a calçada da Redpath (OSM 1179807418) já era contínua sobre a entrada de carros. O caminho de entrada do prédio (OSM 205572912) termina, no OSM, no nó da entrada de carros, ~5 m antes da calçada, e por isso ficava um toco solto no meio da entrada.
+  - **Correção:** nova regra do importador, só em Midtown (`driveway_link` em `tools/toronto_corridor.py`). Um caminho de pedestre que termina solto sobre uma via `service`, a até 9 m de uma calçada (`footway=sidewalk`), continua até ela por uma curva quadrática:
+    - a curva é tangente ao caminho e tem o ponto de controle no fim dele;
+    - ela é desenhada sobre o asfalto da entrada, como os caminhos pavimentados.
+    
+    A regra atingiu 5 caminhos em Midtown (128248025, 205572912, 205575720, 215344574, 228545661). A geometria do OSM não muda, só o desenho; mudaram 7 setores de Midtown e o overview.
+  - **Teste novo:** o caminho chega à calçada, curva sem quinas (menos de 35° entre segmentos), e nenhuma árvore ou prédio fica no caminho nem na calçada além da entrada de carros.
+  - **Validação:** `npm test` 417/417, unittest do importador, os dois builds e `check-pages-dist` OK.
