@@ -193,7 +193,7 @@ def v9_layers(ways, relations, nodes, xz, near, closed):
             x, z = xz(wid)
             if near([[x, z]]):
                 places.append({'osmId': wid, 'name': t.get('name'), 'kind': t.get('tourism') or 'place', 'point': [x, z]})
-    return {'beaches': beaches, 'gardens': gardens, 'rides': rides, 'fences': fences, 'places': places, 'bridges': bridges, 'flags': flagpoles(nodes, xz, CENTRE_BOX), 'fountains': fountains(ways, nodes, xz, CENTRE_BOX)}
+    return {'beaches': beaches, 'gardens': gardens, 'rides': rides, 'fences': fences, 'places': places, 'bridges': bridges, 'flags': flagpoles(nodes, xz, CENTRE_BOX), 'fountains': fountains(ways, nodes, xz, CENTRE_BOX), 'walks': walkways(ways, nodes, xz, CENTRE_BOX)}
 
 
 def _join(pieces):
@@ -297,6 +297,23 @@ def fountains(ways, nodes, xz, box):
     return out
 
 
+WALK_CLASSES = ('footway', 'pedestrian', 'path', 'service', 'cycleway', 'track', 'living_street', 'residential', 'unclassified', 'steps')
+
+
+def walkways(ways, nodes, xz, box):
+    """Spec 0076: the walkable lines (paths and streets) of a box, so a fence can leave a gap wherever one crosses it."""
+    w, n, e, s = box
+    out = []
+    for wid, way in sorted(ways.items()):
+        t = way.get('tags', {})
+        if t.get('highway') not in WALK_CLASSES:
+            continue
+        pts = [xz(k) for k in way['nodes'] if k in nodes]
+        if len(pts) >= 2 and any(w - 10 <= x <= e + 10 and n - 10 <= z <= s + 10 for x, z in pts):
+            out.append({'osmId': wid, 'highway': t['highway'], 'points': pts})
+    return out
+
+
 def flagpoles(nodes, xz, box):
     """Spec 0076: the OSM flagpoles (man_made=flagpole) inside a box, with the tags that say which flag they fly."""
     w, n, e, s = box
@@ -356,7 +373,7 @@ def region_layers(ways, relations, nodes, xz, box):
                 places.append({'osmId': nid, 'name': t['name'], 'kind': t.get('tourism') or t.get('historic') or t.get('man_made') or t.get('natural') or t.get('leisure'),
                                'point': [x, z]})
     return {'woods': woods, 'treeRows': rows, 'lawns': lawns, 'beaches': beaches, 'gardens': gardens, 'fences': fences, 'bridges': bridges,
-            'places': places, 'piers': piers, 'sports': sports, 'flags': flagpoles(nodes, xz, box), 'fountains': fountains(ways, nodes, xz, box)}
+            'places': places, 'piers': piers, 'sports': sports, 'flags': flagpoles(nodes, xz, box), 'fountains': fountains(ways, nodes, xz, box), 'walks': walkways(ways, nodes, xz, box)}
 
 
 def destination(spec, ways, relations, nodes, xz):

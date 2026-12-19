@@ -3,7 +3,7 @@
 //   (no rendering), so collision and layout are testable and independent of the visual models.
 // - `harbourBuilders`: the meshes of one zone, drawn with the waterfront module's own helpers.
 // The terminal's identity, anchors and routes live in ferry.js; nothing here moves anybody.
-import {addFlower} from './flower-art.js';
+import {addFlower,flowerKind,drawSoil} from './flower-art.js';
 import {portalGates,ticketCounter,OPEN_ROUTES} from './ferry-counter.js';
 import * as THREE from 'three';
 import {pointInPolygon,seeded} from './geo.js';
@@ -136,17 +136,17 @@ export function harbourBuilders({data,plan,at,flat,water,kit,lake,level,own}){
     const y0=Math.max(...plan.rim.map(p=>at(p[0],p[1])),...plan.pond.map(p=>at(p[0],p[1])));
     // Lawn and planting beds of the park (OSM), under the walks.
     for(const ring of love.lawns)fill(b.ground,ring,flat(.02),C.grassLight,4);
-    const random=seededRandom(7302),density=level==='low'?.1:level==='balanced'?.2:.32;
+    const random=seededRandom(7302),density=level==='low'?.2:level==='balanced'?.4:.65;
     const palette=[C.pink,C.white,C.orange,C.fern,C.leaf];
     for(const bed of love.flowerbeds){
-      const ring=open(bed);fill(b.ground,ring,flat(.034),C.soil,2.5);
+      const ring=open(bed);drawSoil(b,ring,(x,z)=>at(x,z),{top:.034,random});
       const [w,n,e,s]=ring.reduce((m,[x,z])=>[Math.min(m[0],x),Math.min(m[1],z),Math.max(m[2],x),Math.max(m[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);
       const count=Math.ceil((e-w)*(s-n)*density);
       for(let i=0;i<count;i++){
         const x=w+random()*(e-w),z=n+random()*(s-n);if(!pointInPolygon([x,z],ring))continue;
         const y=at(x,z),c=palette[Math.floor(random()*palette.length)],h=.3+random()*.45;
         if(c===C.fern||c===C.leaf)b.solid.add(unit.blob,place(x,y+h*.35,z,random()*6,[.32+random()*.2,h*.55,.32+random()*.2]),c);
-        else addFlower(b.solid,x,y,z,{height:h,colour:c,turn:random()*6,size:1.15});
+        else addFlower(b.solid,x,y,z,{height:h,colour:c,turn:random()*6,size:1.15,kind:flowerKind(x,z)});
       }
     }
     // The pond: a stone rim, the basin wall and a still sheet of water, a little under the rim.

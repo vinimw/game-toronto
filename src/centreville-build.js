@@ -3,7 +3,7 @@
 // `obstacle` (a post) and `wall` (a box along a fence line). Every size is ESTIMATED; places come from centreville.js.
 import * as THREE from 'three';
 import {flagKind,flagMesh} from './flag-art.js';
-import {addFlower} from './flower-art.js';
+import {addFlower,flowerKind,drawSoil} from './flower-art.js';
 import {clock,startClock} from './animation-clock.js';
 import {planBeachFurniture} from './centreville.js';
 
@@ -20,6 +20,25 @@ function densify(points,step){
     for(let k=1;k<=n;k++)out.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);
   }
   return out;
+}
+
+
+// Spec 0076: a fence leaves a gap wherever a mapped path or street crosses it (the walk's half width plus a metre either side), so the
+// player can pass where the ground is drawn as a path; each piece between two gaps is its own fence (rods, rails and collision).
+const GAP={footway:1.9,pedestrian:2.6,path:1.9,steps:1.9,cycleway:2.2,track:2.2,service:3.2,living_street:3.4,residential:3.6,unclassified:3.6};
+function fenceRuns(points,walks){
+  if(!walks.length)return [points];
+  const dense=densify(points,.75),near=p=>walks.some(w=>{
+    const half=GAP[w.highway]??2;
+    for(let i=1;i<w.points.length;i++){
+      const a=w.points[i-1],q=w.points[i],dx=q[0]-a[0],dz=q[1]-a[1],l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l2));
+      if(Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz)<half)return true;
+    }
+    return false;});
+  const runs=[];let run=[];
+  for(const p of dense){if(near(p)){if(run.length>1)runs.push(run);run=[];}else run.push(p);}
+  if(run.length>1)runs.push(run);
+  return runs;
 }
 
 export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false}){
@@ -235,16 +254,16 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
   function gardens(b,plan){
     for(const g of plan.gardens){
       const ring=open(g.points);
-      fill(b.ground,ring,flat(.07),soil,2.5);
+      drawSoil(b,ring,(x,z)=>at(x,z),{top:.06,random:(()=>{let q=Math.abs(Math.round(g.centre[0]*7+g.centre[1]*13))+1;return()=>{q=(q*1664525+1013904223)>>>0;return q/4294967296;};})()});
       const pts=closeRing(ring);
       for(let i=1;i<pts.length;i++)bar(b.solid,[pts[i-1][0],at(...pts[i-1])+.12,pts[i-1][1]],[pts[i][0],at(...pts[i])+.12,pts[i][1]],.07,rgb(0xb9b5ac));
-      for(const f of g.flowers)addFlower(b.solid,f.x,at(f.x,f.z)+.08,f.z,{height:f.height*1.5,colour:f.colour,turn:(f.x*7.3+f.z*3.1)%6.28,size:1.1});
+      for(const f of g.flowers)addFlower(b.solid,f.x,at(f.x,f.z)+.08,f.z,{height:f.height*1.5,colour:f.colour,turn:(f.x*7.3+f.z*3.1)%6.28,size:1.15,kind:flowerKind(f.x,f.z)});
     }
   }
   function fences(b,plan){
     for(const f of plan.fences){
       if(f.kind==='hedge')hedgeLine(b,'centreville:'+f.id,f.points);
-      else fenceLine(b,'centreville:'+f.id,f.points,{through:true}); // Spec 0076: OSM fences are drawn but walked through (they closed the paths in many places)
+      else for(const [i,run] of fenceRuns(f.points,plan.walks??[]).entries())fenceLine(b,'centreville:'+f.id+':'+i,run,{through:f.kind==='gate'});
     }
   }
   function beach(b,group,plan){

@@ -39,8 +39,8 @@ export function planCentreville(island){
     // Flowers on a jittered grid inside the bed, one of a few colours per bed.
     const ring=open(g.points),palette=[0xd9546e,0xf0c53b,0x8a67c4,0xe58a3a,0xf2eee4,0xc4637f][Math.floor(random()*6)],second=[0xf0c53b,0xf2eee4,0xd9546e][Math.floor(random()*3)];
     g.flowers=[];
-    for(let x=g.box[0]+.8;x<g.box[2];x+=2.1)for(let z=g.box[1]+.8;z<g.box[3];z+=2.1){
-      const p=[x+random()*.9-.45,z+random()*.9-.45];
+    for(let x=g.box[0]+.6;x<g.box[2];x+=.95)for(let z=g.box[1]+.6;z<g.box[3];z+=.95){
+      const p=[x+random()*.6-.3,z+random()*.6-.3];
       if(pointInPolygon(p,ring))g.flowers.push({x:p[0],z:p[1],colour:random()<.7?palette:second,height:.25+random()*.2});
     }
   }
@@ -50,7 +50,8 @@ export function planCentreville(island){
   const bridges=island.bridges??[];
   const flags=(island.flags??[]).filter(f=>inBox(box,f.point));
   const fountains=(island.fountains??[]).filter(f=>inBox(box,f.centre));
-  return {rides,gardens,beaches,fences,places,bridges,flags,fountains,seed:75};
+  const walks=(island.walks??[]).filter(w=>w.points.some(p=>inBox([box[0]-10,box[1]-10,box[2]+10,box[3]+10],p)));
+  return {rides,gardens,beaches,fences,places,bridges,flags,fountains,walks,seed:75};
 }
 
 // The named places the map and the minimap list for the island (spec 0075: "landmarks registered").
