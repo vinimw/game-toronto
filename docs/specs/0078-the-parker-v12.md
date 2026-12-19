@@ -130,3 +130,5 @@ Task V12 do board (issue #47): tornar The Parker reconhecível (de longe, da rua
   - **Limitações:** o plano é estimado. O trecho ao sul (z −6382 a −6350) tinha uma depressão rasa de uns 3 m, que também foi nivelada. Se outras escavações do lidar aparecerem, entram em `GROUND_FILLS`.
 
 - 2026-12-19 — A V13 (spec 0079) reaproveita `src/the-parker.js` (`edges`) e liga o Line 5 Condos, em 117 Broadway Ave, a The Parker por caminhos a pé; nenhuma decisão desta spec muda.
+
+- 2026-12-19 — [0080](0080-eglinton-west-v13-1.md): as âncoras de The Parker e da obra de Redpath & Roehampton também servem aos links de teste `?spawn=`; `edges()` daqui não é usada para plantas com reentrâncias (ver 0080).

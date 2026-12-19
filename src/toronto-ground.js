@@ -122,40 +122,78 @@ export function shoreGround(terrain,data,water){
 // terrain. Two streets side by side (a median) each level their own half. The lake's edge
 // (shore walls) and everything under 12 m from it is left to `shoreGround`.
 export const STREET_CLASSES={primary:9,trunk:9,secondary:8,tertiary:7,residential:5.5,unclassified:5.5,living_street:5};
-export function regradeStreets(terrain,data,roads,water=null,{step=4,window=28,verge=7,walks=4}={}){
+// Spec 0080 (V13.1): on the Eglinton West corridor (Yonge St to Avenue Rd, a band along Eglinton Ave only, so
+// The Parker and Broadway keep their ground) the 8 m grid showed as facets and kerb-high steps: Eglinton's sidewalks and cycle tracks are
+// wider than the 4 m band, and its rolling grade wants a longer window. There the flat band takes in sidewalks and
+// cycle tracks (8 m) and the verge fades over 16 m. Revisão 2: OSM splits Eglinton into 50 m ways, and smoothing each
+// way on its own left a plateau per way with a 2 m drop at every join (a staircase). In a zone the centreline samples
+// of every street are smoothed together (Gaussian over `window` metres, whatever way they belong to) and a cell takes a
+// distance-weighted blend of the nearby samples, so the grade runs on through joins and junctions. Elsewhere nothing changes.
+export const SMOOTH_ZONES=[{box:[4470,-6110,5400,-5780],window:64,verge:16,walks:8}];
+const zoneOf=(road,zones)=>{const p=road.points[Math.floor(road.points.length/2)];return zones.find(({box:[w,n,e,s]})=>p[0]>=w&&p[0]<=e&&p[1]>=n&&p[1]<=s);};
+const resample=(points,step)=>{
+  const pts=[];let carried=0;
+  for(let i=1;i<points.length;i++){
+    const [ax,az]=points[i-1],[bx,bz]=points[i],len=Math.hypot(bx-ax,bz-az);
+    for(let d=carried;d<len;d+=step)pts.push([ax+(bx-ax)*d/len,az+(bz-az)*d/len]);
+    carried=((carried-len)%step+step)%step;
+  }
+  pts.push(points.at(-1));
+  return pts;
+};
+export function regradeStreets(terrain,data,roads,water=null,{step=4,window:baseWindow=28,verge:baseVerge=7,walks:baseWalks=4,zones=SMOOTH_ZONES}={}){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
-  const best=new Float32Array(width*height).fill(Infinity),target=new Float32Array(width*height),reach=new Float32Array(width*height);
+  const best=new Float32Array(width*height).fill(Infinity),target=new Float32Array(width*height),reach=new Float32Array(width*height),fades=new Float32Array(width*height);
   const x0=xAt(0),z0=zAt(0);
+  const cells=(x,z,outer,visit)=>{
+    const c0=Math.max(0,Math.ceil((x-outer-x0)/dx)),c1=Math.min(width-1,Math.floor((x+outer-x0)/dx));
+    const r0=Math.max(0,Math.ceil((z-outer-z0)/dz)),r1=Math.min(height-1,Math.floor((z+outer-z0)/dz));
+    for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const d=Math.hypot(xAt(c)-x,zAt(r)-z);if(d<=outer)visit(r*width+c,d);}
+  };
+  const zoned=new Map(zones.map(zone=>[zone,[]]));
   for(const road of roads){
     const half=STREET_CLASSES[road.highway];if(!half||road.tunnel||road.bridge||road.points?.length<2)continue;
-    const flat=half+walks,outer=flat+verge;
-    // Resample every `step` metres and read the terrain under the centreline.
-    const pts=[];let carried=0;
-    for(let i=1;i<road.points.length;i++){
-      const [ax,az]=road.points[i-1],[bx,bz]=road.points[i],len=Math.hypot(bx-ax,bz-az);
-      for(let d=carried;d<len;d+=step)pts.push([ax+(bx-ax)*d/len,az+(bz-az)*d/len]);
-      carried=((carried-len)%step+step)%step;
-    }
-    pts.push(road.points.at(-1));
+    const zone=zoneOf(road,zones);
+    const pts=resample(road.points,step);
     if(pts.length<2)continue;
-    const raw=pts.map(([x,z])=>terrain.at(x,z)),span=Math.max(1,Math.round(window/step));
+    if(zone){for(const [x,z] of pts)zoned.get(zone).push({x,z,raw:terrain.at(x,z),flat:half+zone.walks});continue;}
+    const flat=half+baseWalks,outer=flat+baseVerge;
+    // Resample every `step` metres and read the terrain under the centreline.
+    const raw=pts.map(([x,z])=>terrain.at(x,z)),span=Math.max(1,Math.round(baseWindow/step));
     const smooth=raw.map((_,i)=>{let sum=0,n=0;for(let j=Math.max(0,i-span);j<=Math.min(raw.length-1,i+span);j++){sum+=raw[j];n++;}return sum/n;});
     for(let i=0;i<pts.length;i++){
-      const [x,z]=pts[i],c0=Math.max(0,Math.ceil((x-outer-x0)/dx)),c1=Math.min(width-1,Math.floor((x+outer-x0)/dx));
-      const r0=Math.max(0,Math.ceil((z-outer-z0)/dz)),r1=Math.min(height-1,Math.floor((z+outer-z0)/dz));
-      for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
-        const d=Math.hypot(xAt(c)-x,zAt(r)-z);if(d>outer)continue;
-        const k=r*width+c;if(d>=best[k])continue;
-        best[k]=d;target[k]=smooth[i];reach[k]=flat;
-      }
+      const [x,z]=pts[i];
+      cells(x,z,outer,(k,d)=>{if(d>=best[k])return;best[k]=d;target[k]=smooth[i];reach[k]=flat;fades[k]=baseVerge;});
     }
+  }
+  for(const [zone,samples] of zoned){
+    if(!samples.length)continue;
+    const sigma=zone.window/2,cut=zone.window,bucket=new Map(),key=(i,j)=>i*100003+j;
+    for(const s of samples){const k=key(Math.floor(s.x/cut),Math.floor(s.z/cut));if(!bucket.has(k))bucket.set(k,[]);bucket.get(k).push(s);}
+    const around=(x,z,visit)=>{const i=Math.floor(x/cut),j=Math.floor(z/cut);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)for(const s of bucket.get(key(a,b))??[])visit(s);};
+    for(const s of samples){
+      let sum=0,n=0;
+      around(s.x,s.z,o=>{const d=Math.hypot(o.x-s.x,o.z-s.z);if(d>cut)return;const w=Math.exp(-(d*d)/(2*sigma*sigma));sum+=o.raw*w;n+=w;});
+      s.smooth=sum/n;
+    }
+    // Per cell: nearest distance for the fade, inverse-distance blend of the samples for the height.
+    const near=new Map();
+    for(const s of samples){
+      const outer=s.flat+zone.verge;
+      cells(s.x,s.z,outer,(k,d)=>{
+        const w=1/(d*d+4);let e=near.get(k);
+        if(!e){e={d:Infinity,sum:0,n:0,flat:s.flat};near.set(k,e);}
+        e.sum+=s.smooth*w;e.n+=w;if(d<e.d){e.d=d;e.flat=s.flat;}
+      });
+    }
+    for(const [k,e] of near){if(e.d>=best[k])continue;best[k]=e.d;target[k]=e.sum/e.n;reach[k]=e.flat;fades[k]=zone.verge;}
   }
   const changed=[];
   for(let k=0;k<best.length;k++){
     if(best[k]===Infinity)continue;
     const c=k%width,r=(k-c)/width,x=xAt(c),z=zAt(r);
     if(water&&(water.contains(x,z)||water.shoreDistance(x,z,12)<12))continue;
-    const fade=best[k]<=reach[k]?1:Math.max(0,1-(best[k]-reach[k])/verge);
+    const fade=best[k]<=reach[k]?1:Math.max(0,1-(best[k]-reach[k])/fades[k]);
     const now=data.heightsCm[k]/100-zero;
     changed.push([k,Math.round((now+(target[k]-now)*fade+zero)*100)]);
   }

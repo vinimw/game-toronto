@@ -80,3 +80,5 @@ Fachadas detalhadas de The Parker, 122 Broadway, EC Toronto e Parkwood (V12, V13
 - 2026-12-19 — [0078](0078-the-parker-v12.md): a The Parker (1024709999) saiu dos setores genéricos e virou landmark com modelo próprio; o teste de fachada de `midtown.test.js` foi ajustado.
 
 - 2026-12-19 — O "122 Broadway Ave" desta spec é o Line 5 Condos, 117 Broadway Ave, confirmado pelo dono na spec 0079.
+
+- 2026-12-19 — [0080](0080-eglinton-west-v13-1.md): o eixo da Eglinton Ave W foi até −79,4072 e `MIDTOWN_BOXES` ganhou a faixa oeste até a Avenue Rd; o arquivo OSM de Midtown recebeu essa faixa sem trocar elementos já arquivados. A EC Toronto (124 Eglinton Ave W) virou landmark.
