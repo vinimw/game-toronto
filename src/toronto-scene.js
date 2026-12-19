@@ -6,7 +6,7 @@ import {buildParkSign,parkSign} from './toronto-park-sign.js';
 import {activeGround,groundY,setActiveGround} from './toronto-ground.js';
 import {buildGateAura} from './gate-aura.js';
 import {GATE_AURA,insideAura} from './regions.js';
-import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees} from './toronto-street-art.js';
+import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees,setBenchTrees} from './toronto-street-art.js';
 import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
 import {buildTraffic,trafficPlan,quayTrafficPlan,parkedObstacles} from './toronto-traffic.js';
@@ -176,6 +176,16 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   if(trenches){scene.add(trenches.root);obstacles.push(...trenches.obstacles);}
   // Spec 0072: the lake and the waterfront, and the Gardiner lifted off the ground.
   const waterfront=world.city?.waterfront&&ground?.water?createWaterfront(world.city.waterfront,{ground,water:ground.water,surfaces:world.city.waterSurfaces}):null;
+  // Spec 0076 (V10): the planted trees of the islands use the same species models as every other tree (oak, maple, birch-like, spruce, pine).
+  if(waterfront?.islandTrees?.length){
+    const SPECIES={broadleaf:['oak','maple','oak','honey locust sp'],birch:['serviceberry'],conifer:['spruce','white pine'],willow:['elm']};
+    const extra=bySector(waterfront.islandTrees.map((t,i)=>{
+      const options=SPECIES[t.kind]??SPECIES.broadleaf,species=options[i%options.length];
+      return {id:'island-tree:'+i,x:t.x,z:t.z,species,leaf:t.kind==='conifer'?'needleleaved':'broadleaved',dbh:Math.round(18+t.scale*16),inScene:true,source:'osm'};
+    }),t=>[t.x,t.z]);
+    for(const [id,list] of extra)mappedTrees.set(id,[...(mappedTrees.get(id)??[]),...list]);
+    setBenchTrees(waterfront.islandTrees);
+  }
   // Spec 0074 (V8): the ferry: the vessel, the terminals' auras, where the boat lies.
   const standY=(x,z)=>world.city?.waterSurfaces?.height(x,z)??groundY(x,z);
   const ferry=world.city?.waterfront?.island&&ground?.water?createFerryService({scene,city:world.city,ground,groundY,standY,waterY:ground.water.level,quality}):null;

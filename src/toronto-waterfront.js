@@ -225,7 +225,8 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   const pathLines=data.paths.map(p=>p.points);
   const nearPath=(x,z,d)=>pathLines.some(line=>line.some((q,i)=>i&&edgeDistance([x,z],[line[i-1],q])<d));
   const trees=[];
-  const plant=(kind,x,z,scale=1)=>{if(water.contains(x,z)||nearPath(x,z,1.4))return;trees.push({kind,x,z,scale});post('tree:'+trees.length,x,z,.22,5);};
+  const islandTrees=[]; // Spec 0076: the trees of the islands are drawn with the species models of toronto-scene (see islandTrees below)
+  const plant=(kind,x,z,scale=1,island=false)=>{if(water.contains(x,z)||nearPath(x,z,1.4))return;trees.push({kind,x,z,scale,island});if(island)islandTrees.push({kind,x,z,scale});post('tree:'+trees.length,x,z,.22,5);};
   if(boards.length===6){
     const around=(n,kind,count,radius,scale)=>{const c=board(n),random=seeded(680+n);
       for(let i=0,made=0;i<count*5&&made<count;i++){const a=random()*Math.PI*2,r=3+random()*radius,x=c.x+Math.cos(a)*r,z=c.z+Math.sin(a)*r;
@@ -241,7 +242,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   const contains=(x,z)=>water.contains(x,z);
   const islandPlan=data.island&&data.islands?.[0]?planIsland(data.island,data.islands[0],{contains}):null;
   const mainDock=islandPlan&&data.island.route?.points?.length>1?mainlandDock(data.island.route.points,contains):null;
-  if(islandPlan)for(const t of islandPlan.trees)plant(t.kind,t.x,t.z,t.scale);
+  if(islandPlan)for(const t of islandPlan.trees)plant(t.kind,t.x,t.z,t.scale,true);
   const islandKit={box,rod,bar,fill,ribbon,C,unit,place,signTexture};
   const DOCK_LABEL='CENTRE ISLAND FERRY DOCK';
   // Spec 0076 (V10): Hanlan's Point and Ward's Island, each with its dock plan and its own plan of beaches, gardens, fences and landmarks.
@@ -250,7 +251,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
     const plan=data.islands?.[1]?planIsland(dest,data.islands[1],{contains}):null;
     return plan?{id,dest,plan,region:planCentreville(dest)}:null;
   }).filter(Boolean);
-  for(const d of destinations)for(const t of d.plan.trees)plant(t.kind,t.x,t.z,t.scale);
+  for(const d of destinations)for(const t of d.plan.trees)plant(t.kind,t.x,t.z,t.scale,true);
   // Spec 0075 (V9): Centreville, the gardens and the beach. Planned once from the OSM data of the island.
   const centrePlan=data.island?planCentreville(data.island):null;
   // One region of the islands (a plan from centreville.js) drawn for one zone: only the pieces whose centre lies in it.
@@ -572,7 +573,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       const h=harbourBuilders({data,plan,at,flat,water,kit:{box,rod,bar,fill,ribbon,C,unit,place,densify,signTexture,seeded},lake,level,own});
       h.lovePark(b,group);h.terminal(b,group);h.square(b);
     }
-    for(const t of trees)if(zoneOf(t.x,t.z).id===zone.id)tree(b,t);
+    for(const t of trees)if(!t.island&&zoneOf(t.x,t.z).id===zone.id)tree(b,t);
     meshes(b,group,own);root.add(group);
     return {group,dispose(){group.removeFromParent();for(const item of own)item.dispose();}};
   }
@@ -593,7 +594,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       if(profile===level)return;level=profile;lake.setQuality(profile);
       for(const zone of zones.values())zone.dispose();zones.clear();
     },
-    harbour:plan,island:islandPlan,mainlandDock:mainDock,
+    islandTrees,harbour:plan,island:islandPlan,mainlandDock:mainDock,
     stats:()=>({zones:[...zones.keys()],umbrellas:umbrellas.length,gardenBeds:gardens.length,gardenTrees:trees.length,shelters:shelters.length}),
     dispose(){
       root.removeFromParent();
