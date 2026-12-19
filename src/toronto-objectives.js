@@ -1,4 +1,5 @@
 import {parkerEntrance} from './the-parker.js';
+import {broadwayEntrance} from './broadway-117.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
 // discovery in `progress.arrivals` (never in the album); the objective points at the first one
@@ -26,6 +27,9 @@ export const TORONTO_ARRIVALS=[
   // Spec 0078 (V12): The Parker, a landmark discovery at its lobby on Redpath Ave (exterior only).
   {id:'the-parker',name:'The Parker',full:'The Parker',discovery:true,landmark:'the-parker',address:'200 Redpath Ave',
     reached:'You reached The Parker, at 200 Redpath Ave: 39 storeys of pale precast and glass, finished in 2022. Redpath Avenue Parkette is north along Redpath Ave, at Erskine Ave.'},
+  // Spec 0079 (V13): 117 Broadway Ave, Line 5 Condos' north tower, a landmark discovery at its lobby (exterior only).
+  {id:'117-broadway',name:'117 Broadway',full:'117 Broadway Ave',discovery:true,landmark:'117-broadway',address:'117 Broadway Ave',
+    reached:'You reached 117 Broadway Ave, the north tower of Line 5 Condos: dark glass and zigzag balconies over a podium with townhouses on Broadway. Its twin stands behind at 127 Broadway Ave. The Parker is west along Broadway Ave, at Redpath Ave; Eglinton station is beyond, at Yonge St.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node
@@ -88,6 +92,8 @@ export function torontoArrivals(city){
     // Spec 0043: a landmark's arrival is its mapped entrance (reached within 7 m, from outside).
     // Spec 0078: The Parker has no mapped entrance node: its lobby door comes from its outline (the-parker.js).
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='the-parker').map(l=>{const e=parkerEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    // Spec 0079: nor does 117 Broadway Ave: its lobby comes from the outline (broadway-117.js).
+    ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='117-broadway').map(l=>{const e=broadwayEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};

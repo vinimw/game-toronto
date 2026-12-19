@@ -153,9 +153,15 @@ MIDTOWN_EDITS = {
          'ring': [(5773.2, -6567.9), (5802.0, -6576.2), (5794.8, -6601.2), (5766.0, -6592.9)]},
     ],
     # Revisão 5: street trees of the city inventory standing on the hoarding line went with the works.
-    'clear_trees': [(1422571402, 2.5)],
+    'clear_trees': [(1422571402, 2.5),
+                    # Spec 0079 (V13): inventory trees inside Line 5's two towers (planted before the build).
+                    (1475933552, 0.5), (1475933553, 0.5)],
     # Revisão 5: estimated trees: 177 Redpath's corner (Street View) and the lawn south of The Radley (satellite).
-    'trees': [(5793.9, -6330.5), (5781.9, -6337.4), (5689.0, -6229.0), (5697.5, -6238.5), (5706.0, -6230.0), (5690.0, -6241.5)],
+    'trees': [(5793.9, -6330.5), (5781.9, -6337.4), (5689.0, -6229.0), (5697.5, -6238.5), (5706.0, -6230.0), (5690.0, -6241.5),
+              # Spec 0079 (V13): Line 5's side yard (the finished site 208292981), shade trees on an 8 m grid, clear of the
+              # service lane, the towers and CityLights (estimate; drawn with the game's 3D trees).
+              (5806.44, -6493.26), (5807.07, -6485.7), (5808.11, -6478.43), (5806.23, -6453.11), (5807.32, -6445.88),
+              (5814.04, -6468.98), (5815.58, -6462.06), (5813.99, -6444.95)],
 }
 
 
@@ -406,6 +412,14 @@ LANDMARKS = [
     {'id': 'redpath-roehampton', 'name': 'Construction site', 'outline': 1422571402, 'extra': [], 'entrances': [],
      'address': 'Redpath Ave & Roehampton Ave', 'keepGround': True,
      'refs': [1024100992, 1024100993, 1024100994, 1464993564, 1464993560, 1179807418, 56495110]},
+    # Spec 0079 (V13): Line 5 Condos' north tower at 117 Broadway Ave (outline 1475933552, the owner's building), with
+    # its twin, the south tower at 127 Broadway Ave (1475933553), the grade townhouses OSM maps inside the north
+    # podium on Broadway (119–125: 1475933554–7) and the old Bing-traced building site on their west side
+    # (landuse=construction 208292981, finished with the towers): one generator draws them all, so the pair reads
+    # as one project. `refs`: the Broadway sidewalk and the east driveway, for the forecourt and the curb cut.
+    {'id': '117-broadway', 'name': 'Line 5 Condos', 'outline': 1475933552,
+     'extra': [1475933553, 1475933554, 1475933555, 1475933556, 1475933557, 208292981], 'entrances': [], 'address': '117 Broadway Ave',
+     'refs': [42965244, 1426292741, 1472146322]},
 ]
 
 

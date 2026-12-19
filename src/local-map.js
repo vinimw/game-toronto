@@ -153,7 +153,9 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       ctx.beginPath();l.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
       if(l.id==='skywalk'){ctx.setLineDash([2,2]);ctx.strokeStyle='#7f8f99';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);continue;}
       ctx.closePath();ctx.fillStyle=l.walkable?'#b9d3a4':l.id==='rod-robbie-bridge'?'#c9ccc0':'#cbc6b8';ctx.fill();ctx.strokeStyle='#8f8a7c';ctx.lineWidth=1;ctx.stroke();
-      if(l.id==='cn-tower'||l.id==='rod-robbie-bridge'||l.id==='the-parker')continue; // spec 0078: The Parker is named by its discovery marker
+      // Spec 0079: 117 Broadway Ave carries its twin tower and townhouses as extras, out of the generic buildings.
+      if(l.id==='117-broadway')for(const e of l.extras)if(e.tags?.building){ctx.beginPath();e.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));ctx.closePath();ctx.fill();ctx.stroke();}
+      if(l.id==='cn-tower'||l.id==='rod-robbie-bridge'||l.id==='the-parker'||l.id==='117-broadway')continue; // spec 0078/0079: named by their discovery markers
       const c=l.points.slice(0,-1).reduce((m,p,_,r)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]);
       label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor});
     }

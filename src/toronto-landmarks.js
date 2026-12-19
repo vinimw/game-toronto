@@ -15,6 +15,7 @@ import {disposeScene} from './scene-resources.js';
 import {parkObstacles,parkerAnchors} from './the-parker.js';
 import {redpathRoehamptonObstacles,redpathRoehamptonAnchors,parkedCars} from './redpath-roehampton.js';
 import {parkedCarGroup} from './toronto-traffic.js';
+import {broadwayObstacles,broadwayAnchors} from './broadway-117.js';
 
 export const LANDMARK_MODELS={
   'cn-tower':{far:'assets/landmarks/cn-tower-far.glb',near:'assets/landmarks/cn-tower-near.glb',nearRadius:900,skyline:true},
@@ -28,6 +29,8 @@ export const LANDMARK_MODELS={
   'redpath-parkette':{near:'assets/landmarks/redpath-parkette-near.glb',nearRadius:400}, // revisão 2
   // Revisão 4: the building site at Redpath & Roehampton (crane and frame far), with the two corner plazas near.
   'redpath-roehampton':{far:'assets/landmarks/redpath-roehampton-far.glb',near:'assets/landmarks/redpath-roehampton-near.glb',nearRadius:450},
+  // Spec 0079 (V13): Line 5 Condos at 117 Broadway Ave (both towers far, from Yonge–Eglinton; street level near).
+  '117-broadway':{far:'assets/landmarks/117-broadway-far.glb',near:'assets/landmarks/117-broadway-near.glb',nearRadius:600},
 };
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
@@ -60,6 +63,7 @@ export function landmarkObstacles(data){
     if(l.id==='redpath-roehampton'){out.push(...redpathRoehamptonObstacles(l));continue;} // spec 0078 (revisão 4): hoarding, columns, furniture
     if(l.walkable){if(l.id==='redpath-parkette')out.push(...parkObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
+    if(l.id==='117-broadway')out.push(...broadwayObstacles(l)); // spec 0079: planters and stoops
     for(const e of l.extras??[])if(e.tags?.building)out.push(polygonObstacle(`landmark:${l.id}:${e.osmId}`,e.points.slice(0,-1),{kind:'building',osmId:e.osmId,landmark:l.id}));
   }
   return out;
@@ -68,7 +72,7 @@ export function landmarkObstacles(data){
 // GLTFLoader sanitizes node names (PropertyBinding.sanitizeNodeName drops ':'), so the exported
 // `lighting:cn-tower` arrives as `lightingcn-tower`: match both spellings.
 const isLighting=o=>/^lighting:?/.test(o.name);
-const GROUND_MATERIALS=new Set(['pavers','paver-border','gravel','play-surface']);
+const GROUND_MATERIALS=new Set(['pavers','paver-border','gravel','play-surface','lawn']); // 'lawn': spec 0079
 export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const root=new THREE.Group();root.name='toronto:landmarks';
   const items=[];let disposed=false;
@@ -132,7 +136,8 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   }
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
-  const anchors=[...parkerAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton'))];
+  const anchors=[...parkerAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton')),
+    ...broadwayAnchors(data?.landmarks?.find(l=>l.id==='117-broadway'))]; // spec 0079
   if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},
