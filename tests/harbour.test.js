@@ -165,27 +165,26 @@ test('ferry foundation: one terminal, stable ids, three island destinations, all
   }
   assert.equal(ferryTrip(t,'nowhere').ok,false);
   // With a region that exists and is loaded the very same terminal would allow it (future versions).
-  const future=ferryRegistry({waterfront:data,ground:{water}},{regions:['centre-island']})[0];
+  const future=ferryRegistry({waterfront:data,ground:{water}},{regions:['centre-island']}).find(t=>t.kind==='carrier');
   assert.equal(ferryTrip(future,'centre-island',{loaded:()=>false}).ok,false,'still loading');
   assert.equal(ferryTrip(future,'centre-island',{loaded:()=>true}).ok,true);
-  assert.equal(ferryTrip(future,'wards-island',{loaded:()=>true}).ok,false);
+  assert.equal(ferryTrip(future,'wards-island',{loaded:()=>true}).ok,true,'V8 (ticket gates): every island has its gate');
 });
 
-test('the ferry interaction anchor is the ticket machine, reached on foot; the prompt says not running',()=>{
-  const [t]=ferryRegistry({waterfront:data},{regions:[]});
-  assert.equal(ferryTerminalAt([t],t.anchor)?.id,t.id);
-  assert.equal(ferryTerminalAt([t],[t.anchor[0]+30,t.anchor[1]]),null);
+test('with no island loaded the terminal has nothing to interact with; its markup says not running',()=>{
+  const terminals=ferryRegistry({waterfront:data},{regions:[]});
+  assert.equal(terminals.length,1);const [t]=terminals;
+  assert.equal(ferryTerminalAt(terminals,t.anchor),null,'no counter, no gates, no dock until the island exists');
   const html=ferryMarkup(t);
   assert.match(html,/Centre Island/);assert.match(html,/Ward&#39;?s Island|Ward's Island/);assert.match(html,/not running yet/);
   assert.ok(!/<button[^>]*data-/.test(html),'no button starts a trip');
   assert.deepEqual(ferryRegistry({waterfront:{harbour:{}}}),[],'no terminal without the data');
 });
 
-test('the terminal interaction point is the open deck beside the ticket, not under the wall and canopy',()=>{
+test('the terminal standpoint (return landing) is the open deck beside the ticket, not under the wall and canopy',()=>{
   const [t]=ferryRegistry({waterfront:data},{regions:[]});
   const d=Math.hypot(t.anchor[0]-data.harbour.ferry.ticket[0],t.anchor[1]-data.harbour.ferry.ticket[1]);
   assert.ok(d>5&&d<8,'off the wall, still the ticket\'s side');
-  assert.deepEqual(t.aura.center,t.anchor);
 });
 
 test('the V6 waterfront stays: its landmarks, the places and the quay are still there',()=>{

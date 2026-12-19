@@ -3,6 +3,7 @@
 //   (no rendering), so collision and layout are testable and independent of the visual models.
 // - `harbourBuilders`: the meshes of one zone, drawn with the waterfront module's own helpers.
 // The terminal's identity, anchors and routes live in ferry.js; nothing here moves anybody.
+import {portalGates,ticketCounter} from './ferry-counter.js';
 import * as THREE from 'three';
 import {pointInPolygon,seeded} from './geo.js';
 import {edgeDistance} from './waterfront-geo.js';
@@ -64,10 +65,16 @@ export function planHarbour(harbour,{water,paths=[],shore=[],level='high'}={}){
   // The terminal: the boarding fence runs through its mapped gates; each gate is a closed swing
   // gate (a visible barrier, since no boat is running), the stretches between are steel fence.
   const gateLine=ferry.fence?.length>1?ferry.fence:[...ferry.gates].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-  const gates=ferry.gates.map(g=>{
+  // Spec 0074: three gates are open (a gap in the fence and a blue portal, each to one island); the rest stay closed.
+  const portals=portalGates(ferry),counter=ticketCounter(ferry);
+  const gates=ferry.gates.map((g,index)=>{
     const i=gateLine.findIndex(p=>Math.hypot(p[0]-g[0],p[1]-g[1])<.05),a=gateLine[Math.max(0,i-1)],b=gateLine[Math.min(gateLine.length-1,i+1)];
-    return {x:g[0],z:g[1],yaw:-Math.atan2(b[1]-a[1],b[0]-a[0]),u:(()=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];})()};
+    const portal=portals.find(q=>q.index===index);
+    return {x:g[0],z:g[1],yaw:-Math.atan2(b[1]-a[1],b[0]-a[0]),u:(()=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];})(),
+      open:Boolean(portal),destination:portal?.destination??null};
   });
+  const OPENING=1.5;
+  const inOpening=(x,z)=>gates.some(g=>g.open&&Math.hypot(g.x-x,g.z-z)<OPENING);
   const canopy=ferry.canopy?{outer:open(ferry.canopy.outer),inner:open(ferry.canopy.inner)}:null;
   const posts=[];
   if(canopy)for(const ringPts of [canopy.outer,canopy.inner])for(const p of along(ringPts,6)){
@@ -106,9 +113,14 @@ export function planHarbour(harbour,{water,paths=[],shore=[],level='high'}={}){
   for(let i=1;i<gateLine.length;i++){
     const a=gateLine[i-1],b=gateLine[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.5)continue;
     const u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
-    obstacles.push({id:'harbour:fence:'+i,sector:'toronto-waterfront',kind:'furniture',x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,halfX:l/2,halfZ:.1,yaw:-Math.atan2(u[1],u[0]),height:1.2});
+    // Pulled back from an open gate so there is a walkable gap there.
+    const t0=gates.some(g=>g.open&&Math.hypot(g.x-a[0],g.z-a[1])<.05)?OPENING:0,t1=gates.some(g=>g.open&&Math.hypot(g.x-b[0],g.z-b[1])<.05)?OPENING:0;
+    const len=l-t0-t1;if(len<.3)continue;
+    const cx=a[0]+u[0]*(t0+len/2),cz=a[1]+u[1]*(t0+len/2);
+    obstacles.push({id:'harbour:fence:'+i,sector:'toronto-waterfront',kind:'furniture',x:cx,z:cz,halfX:len/2,halfZ:.1,yaw:-Math.atan2(u[1],u[0]),height:1.2});
   }
-  return {pond,rim,centre,seats,lamps,trees,benches,gates,gateLine,canopy,posts,front,obstacles};
+  if(counter)obstacles.push({id:'harbour:ticket-counter',sector:'toronto-waterfront',kind:'furniture',x:counter.x,z:counter.z,halfX:counter.halfX,halfZ:counter.halfZ,yaw:counter.yaw,height:counter.height});
+  return {pond,rim,centre,seats,lamps,trees,benches,gates,gateLine,canopy,posts,front,obstacles,counter,inOpening};
 }
 
 // ---- Drawing. `kit` is the waterfront module's own toolbox (batches, colours, primitives). ----
@@ -229,10 +241,16 @@ export function harbourBuilders({data,plan,at,flat,water,kit,lake,level,own}){
     const line=plan.gateLine;
     for(let i=1;i<line.length;i++){
       const a=line[i-1],q=line[i];
-      for(const p of densify([a,q],1.6))fenceBay(b,p);
-      for(const h of [1.15,.55])bar(b.solid,[a[0],at(...a)+h,a[1]],[q[0],at(...q)+h,q[1]],.03,colour.steel);
+      for(const p of densify([a,q],1.6))if(!plan.inOpening(p[0],p[1]))fenceBay(b,p);
+      // The rails stop short of an open gate.
+      const l=Math.hypot(q[0]-a[0],q[1]-a[1])||1,ux=(q[0]-a[0])/l,uz=(q[1]-a[1])/l;
+      const cut=p=>plan.gates.some(g=>g.open&&Math.hypot(g.x-p[0],g.z-p[1])<.05)?1.5:0;
+      const a2=[a[0]+ux*cut(a),a[1]+uz*cut(a)],q2=[q[0]-ux*cut(q),q[1]-uz*cut(q)];
+      if(l-cut(a)-cut(q)>.3)for(const h of [1.15,.55])bar(b.solid,[a2[0],at(...a2)+h,a2[1]],[q2[0],at(...q2)+h,q2[1]],.03,colour.steel);
     }
     for(const g of plan.gates)gate(b,g);
+    if(plan.counter)ticketCounterArt(b,group);
+    gateSigns(group);
     // Waiting area: benches under the canopy, along the ticket side.
     if(canopy){
       const c=centroid(canopy.inner);
@@ -249,12 +267,43 @@ export function harbourBuilders({data,plan,at,flat,water,kit,lake,level,own}){
       ribbon(b.timber,[berth.gate,p],2.6,()=>water.level+.75,C.wood,{keep:(x,z)=>!water.contains(x,z)});
     }
   }
+  // The ticket counter: a booth with a glass screen and an awning, and a sign over each open gate.
+  function ticketCounterArt(b,group){
+    const c=plan.counter,y=at(c.x,c.z);
+    box(b.solid,c.x,y,c.z,c.halfX*2,c.height-.08,c.halfZ*2,colour.plinth,0);
+    box(b.solid,c.x,y+c.height-.08,c.z,c.halfX*2+.2,.08,c.halfZ*2+.3,colour.slat,0);
+    for(const sx of [-1,1])rod(b.solid,c.x+sx*(c.halfX-.1),y+c.height,c.z-c.halfZ+.1,.05,1.5,colour.steel);
+    box(b.solid,c.x,y+c.height+1.5,c.z-.1,c.halfX*2+.4,.1,c.halfZ*2+1.2,colour.roof,0);
+    bar(b.solid,[c.x-c.halfX,y+c.height+.6,c.z-c.halfZ+.1],[c.x+c.halfX,y+c.height+.6,c.z-c.halfZ+.1],.03,colour.steel);
+    const texture=signTexture('FERRY TICKETS','#1d3a4f','#f4f2ec');
+    if(texture){
+      const geometry=new THREE.PlaneGeometry(2.8,.6),material=new THREE.MeshStandardMaterial({map:texture,roughness:.7});
+      const sign=new THREE.Mesh(geometry,material);sign.position.set(c.x,y+c.height+1.0,c.z+c.halfZ+.52);group.add(sign);own.push(geometry,material,texture);
+    }
+  }
+  function gateSigns(group){
+    const names={'hanlans-point':"HANLAN'S POINT",'centre-island':'CENTRE ISLAND','wards-island':"WARD'S ISLAND"};
+    for(const g of plan.gates.filter(q=>q.open)){
+      const texture=signTexture(names[g.destination]??'ISLAND FERRY','#1d3a4f','#f4f2ec');if(!texture)continue;
+      const y=at(g.x,g.z),geometry=new THREE.PlaneGeometry(2.8,.55),material=new THREE.MeshStandardMaterial({map:texture,roughness:.7});
+      // Facing the plaza (the side of the counter), upright between the posts.
+      let n=[-g.u[1],g.u[0]];const to=plan.counter?[plan.counter.x-g.x,plan.counter.z-g.z]:[-1,-1];if(n[0]*to[0]+n[1]*to[1]<0)n=[-n[0],-n[1]];
+      const sign=new THREE.Mesh(geometry,material);sign.position.set(g.x+n[0]*.1,y+2.5,g.z+n[1]*.1);sign.rotation.y=Math.atan2(n[0],n[1]);group.add(sign);own.push(geometry,material,texture);
+    }
+  }
   function fenceBay(b,[x,z]){
     const y=at(x,z);rod(b.solid,x,y,z,.04,1.2,colour.steel);
   }
   function gate(b,g){
     const y=at(g.x,g.z);
     const [ux,uz]=g.u;
+    if(g.open){
+      // An open gate: two tall posts and a lintel, the red bar swung back against the post.
+      for(const side of [-1.5,1.5])rod(b.solid,g.x+ux*side,y,g.z+uz*side,.09,2.9,colour.steel);
+      bar(b.solid,[g.x-ux*1.5,y+2.9,g.z-uz*1.5],[g.x+ux*1.5,y+2.9,g.z+uz*1.5],.07,colour.gateRed);
+      bar(b.solid,[g.x-ux*1.5,y+1.0,g.z-uz*1.5],[g.x-ux*1.5+uz*1.1,y+1.0,g.z-uz*1.5-ux*1.1],.04,colour.gateRed);
+      return;
+    }
     for(const side of [-1.1,1.1])rod(b.solid,g.x+ux*side,y,g.z+uz*side,.07,1.5,colour.steel);
     bar(b.solid,[g.x-ux*1.1,y+1.0,g.z-uz*1.1],[g.x+ux*1.1,y+1.0,g.z+uz*1.1],.05,colour.gateRed);
     bar(b.solid,[g.x-ux*1.1,y+.6,g.z-uz*1.1],[g.x+ux*1.1,y+.6,g.z+uz*1.1],.05,colour.steel);

@@ -135,3 +135,5 @@ button{touch-action:manipulation}
 .ferry-ride-bar span{display:block;height:100%;width:0;background:#8fd0e8}
 .ferry-ride button{border:0;border-radius:9px;padding:6px 11px;font:inherit;background:#f1e8da;color:#2f453a;cursor:pointer}
 .ferry-ride button:disabled{opacity:.5;cursor:default}
+
+.bag-button{color:#43584b}.bag-button span:last-child{color:#806f6e;font-size:10px;margin-left:5px}.bag-button.has-items span:last-child{color:#b75d70}

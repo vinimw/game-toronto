@@ -11,7 +11,7 @@ export function createFerryService({scene,city,ground,groundY,standY,waterY,qual
   // The registry sees the same water as the waterfront module, so the berth is on the same side in both.
   const terminals=ferryRegistry({...city,ground});
   const docks=terminals.find(t=>t.docks)?.docks??null;
-  const auras=terminals.filter(t=>t.ready).map(t=>{
+  const auras=terminals.filter(t=>t.ready&&t.aura).map(t=>{
     const aura=buildGateAura(t.aura);aura.root.position.y+=standY(...t.aura.center);aura.root.name='toronto:ferry-aura:'+t.id;scene.add(aura.root);
     return {id:t.id,box:t.aura,aura};
   });

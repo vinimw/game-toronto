@@ -49,6 +49,26 @@ export function mainlandDock(route,contains,id='jack-layton'){
   return {...dockPlan(add(a,n,d),n,{contains,back:Math.min(d,60)+1,id,name:'Jack Layton Ferry Terminal berth'}),from:a};
 }
 
+// A landing in a far corner of the playable island: the westernmost ('west') or easternmost ('east') land
+// well inside the shore, with a handful of fall-back points around it, facing the middle of the island.
+const cornerCache=new WeakMap();
+export function cornerArrival(island,ring,side,{contains=()=>false}={}){
+  const key=cornerCache.get(ring)??{};cornerCache.set(ring,key);
+  return key[side]??=computeCorner(island,ring,side,contains);
+}
+function computeCorner(island,ring,side,contains){
+  const outline=open(ring),[w,n,e,s]=island.box,dist=p=>Math.min(...outline.map((q,i)=>nearSegment(p,outline[(i+outline.length-1)%outline.length],q)));
+  let best=null;
+  for(let x=w+30;x<=e-30;x+=5)for(let z=n+30;z<=s-30;z+=5){
+    const p=[x,z];if(!pointInPolygon(p,outline)||contains(x,z)||dist(p)<12)continue;
+    const better=!best||(side==='west'?x<best[0]:x>best[0]);if(better)best=p;
+  }
+  if(!best)return null;
+  const mid=[(w+e)/2,(n+s)/2],yaw=Math.atan2(-(mid[0]-best[0]),-(mid[1]-best[1]));
+  const around=[[0,0],[3,0],[-3,0],[0,3],[0,-3],[3,3],[-3,-3],[6,0],[-6,0],[0,6],[0,-6]].map(([dx,dz])=>[best[0]+dx,best[1]+dz]);
+  return {spawn:best,candidates:around.filter(p=>pointInPolygon(p,outline)&&!contains(...p)),yaw};
+}
+
 export function planIsland(island,ring,{contains=()=>false}={}){
   if(!island||!ring?.length)return null;
   const outline=open(ring),shore=shoreAt(island.dock.point,ring);
@@ -59,7 +79,8 @@ export function planIsland(island,ring,{contains=()=>false}={}){
   const view=shoreAt(add(add(q,t,36),n,-2),ring);
   const viewpoint=view?{centre:add(view.point,view.normal,-3),normal:view.normal,half:[4,2.6]}:null;
   return {id:island.id,name:island.name,...dock,root:dock.pier.root,tip:add(q,n,ISLAND_PIER_LENGTH),arrival,viewpoint,deckClearance:1.05,
-    trees:plantIsland(island,outline,{contains,pier:dock.pier,box:island.box})};
+    trees:plantIsland(island,outline,{contains,pier:dock.pier,box:island.box}),
+    corners:{get west(){return cornerArrival(island,ring,'west',{contains});},get east(){return cornerArrival(island,ring,'east',{contains});}}};
 }
 
 // Trees where OSM maps woods and tree rows, and a light scatter on the lawns: seeded, so the island is the same every visit.

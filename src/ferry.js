@@ -8,6 +8,7 @@
 // on by giving it a `region` that exists (V8: Centre Island); never by editing a terminal.
 import {mainlandDock,planIsland} from './centre-island.js';
 import {reversePath} from './ferry-route.js';
+import {portalGates,ticketCounter} from './ferry-counter.js';
 
 export const FERRY_TERMINAL_ID='jack-layton-ferry-terminal';
 export const ISLAND_DOCK_ID='centre-island-ferry-dock';
@@ -52,7 +53,22 @@ export function crossingPath(route,docks){
   return [a.centre,a.approach,...core,b.approach,b.centre];
 }
 
-// Terminals of this world: the mainland one and, with the island loaded, the island dock.
+// The mainland terminal is several things in the world: one carrier (id FERRY_TERMINAL_ID: the berth, the
+// routes and the boat's home; nobody interacts with it), the ticket counter, and three gates, each a blue
+// portal to one island. The island dock is the way back (no ticket: the return is part of the ticket).
+export const COUNTER_ID='jack-layton-ticket-counter';
+export const gateId=destination=>'jack-layton-gate-'+destination;
+const KIND_LABEL={counter:'Tickets',gate:'Gate',dock:'Ferry'};
+export const interactionLabel=t=>`${KIND_LABEL[t.kind]??'Ferry'} · ${t.name}`;
+
+// Where she stands on arrival for each destination: Centre Island at its dock, the other two in the far
+// west and east corners of the playable island (the real Hanlan's Point and Ward's Island lie beyond it).
+function arrivalFor(id,plan){
+  if(id==='centre-island')return {candidates:plan.arrival.candidates,yaw:plan.arrival.yaw,spawn:plan.arrival.candidates[0]};
+  const c=id==='hanlans-point'?plan.corners?.west:id==='wards-island'?plan.corners?.east:null;
+  return c?{candidates:c.candidates,yaw:c.yaw,spawn:c.spawn}:null;
+}
+
 export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(city)}={}){
   const ferry=city?.waterfront?.harbour?.ferry;
   if(!ferry||ferry.id!==FERRY_TERMINAL_ID||!ferry.ticket)return [];
@@ -61,30 +77,36 @@ export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(c
   const docks=regions.includes('centre-island')?ferryDocks(city,plan):null,onward=Boolean(docks);
   const sail=docks?crossingPath(journey,docks):null;
   const routes=(ferry.routes??[]).map(r=>{
-    const destination=FERRY_DESTINATIONS[r.id],ready=Boolean(destination)&&regions.includes(r.id)&&r.id==='centre-island'&&Boolean(onward);
+    const destination=FERRY_DESTINATIONS[r.id],arrival=onward&&destination?arrivalFor(r.id,plan):null;
+    const ready=Boolean(destination)&&onward&&Boolean(arrival);
     return {id:r.id,name:destination?.name??r.name,from:FERRY_TERMINAL_ID,to:ready?ISLAND_DOCK_ID:null,durationMin:r.durationMin,season:r.season,osmRoute:r.osmRoute,
-      region:ready?r.id:null,enabled:ready,reason:ready?'':unavailable,
-      path:ready?sail:null,seconds:FERRY_TRAVEL_SECONDS,
-      // Where she stands on arrival (candidates, validated against the ground) and which way she faces.
-      arrival:ready?{candidates:plan.arrival.candidates,yaw:plan.arrival.yaw,spawn:plan.arrival.candidates[0]}:null};
+      region:ready?'centre-island':null,enabled:ready,reason:ready?'':unavailable,needsTicket:true,
+      path:ready?sail:null,seconds:FERRY_TRAVEL_SECONDS,arrival:ready?arrival:null};
   });
-  const mainland={id:ferry.id,name:ferry.name,address:ferry.address,side:'mainland',
-    anchor:stand,radius:INTERACTION_RADIUS,
-    aura:{center:stand,yaw:0,halfAlong:1.5,halfAcross:1,height:2.6},docks,
+  const mainland={id:ferry.id,name:ferry.name,address:ferry.address,side:'mainland',kind:'carrier',interact:false,
+    anchor:stand,radius:INTERACTION_RADIUS,aura:null,docks,
     berths:(ferry.berths??[]).map(b=>({id:b.id,ref:b.ref,stop:b.stop,gate:b.gate,queue:b.queue})),
     routes,ready:routes.some(r=>r.enabled)};
-  if(!onward)return [mainland];
+  const out=[mainland];
+  const counter=ticketCounter(ferry);
+  if(counter&&onward)out.push({id:COUNTER_ID,name:'Ferry ticket counter',kind:'counter',side:'mainland',carrier:ferry.id,anchor:counter.stand,radius:2.6,aura:counter.aura,routes:[],ready:true});
+  if(onward)for(const g of portalGates(ferry)){
+    const route=routes.find(r=>r.id===g.destination);if(!route?.enabled)continue;
+    out.push({id:gateId(g.destination),name:route.name,kind:'gate',side:'mainland',carrier:ferry.id,destination:g.destination,anchor:[g.x,g.z],radius:2,aura:g.aura,routes:[route],ready:true});
+  }
+  if(!onward)return out;
   const [mx,mz]=stand,[tx,tz]=ferry.stops?.[0]?.point??[mx,mz];
   const back={id:'toronto',name:FERRY_DESTINATIONS.toronto.name,from:ISLAND_DOCK_ID,to:FERRY_TERMINAL_ID,durationMin:island.route.durationMin,
-    osmRoute:island.route.osmWay,region:'toronto',enabled:true,reason:'',path:reversePath(sail),seconds:FERRY_TRAVEL_SECONDS,
-    // Back on the mainland: beside the ticket machine, facing the terminal's gates.
+    osmRoute:island.route.osmWay,region:'toronto',enabled:true,reason:'',needsTicket:false,path:reversePath(sail),seconds:FERRY_TRAVEL_SECONDS,
+    // Back on the mainland: on the open deck by the gates, facing the terminal.
     arrival:{candidates:[[mx+2,mz+2],[mx+3,mz-1],[mx+4,mz+4],[mx+2,mz+6],[mx+6,mz+1],[mx+1,mz+8],[mx+8,mz-2]],yaw:Math.atan2(-(tx-mx),-(tz-mz)),spawn:[mx+2,mz+2]}};
-  const dock={id:ISLAND_DOCK_ID,name:island.dock.name,address:'Centre Island, Toronto Islands',side:'island',anchor:plan.anchor,radius:INTERACTION_RADIUS,
+  const dock={id:ISLAND_DOCK_ID,name:island.dock.name,address:'Centre Island, Toronto Islands',side:'island',kind:'dock',anchor:plan.anchor,radius:INTERACTION_RADIUS,
     aura:plan.aura,docks,berths:[{id:plan.berth.id,centre:plan.berth.centre,heading:plan.berth.heading}],routes:[back],ready:true};
-  return [mainland,dock];
+  out.push(dock);
+  return out;
 }
 
-export const ferryTerminalAt=(terminals,[x,z])=>terminals.find(t=>Math.hypot(t.anchor[0]-x,t.anchor[1]-z)<=t.radius)??null;
+export const ferryTerminalAt=(terminals,[x,z])=>terminals.find(t=>t.interact!==false&&Math.hypot(t.anchor[0]-x,t.anchor[1]-z)<=t.radius)??null;
 export const ferryTerminalById=(terminals,id)=>terminals.find(t=>t.id===id)??null;
 
 // A trip may only start toward a destination whose region is loaded: this never moves her into the
@@ -105,4 +127,22 @@ export function ferryMarkup(terminal){
     `<p class="memory-copy">${lead}</p>`+
     `<div class="metro-map"><section><ol>${rows}</ol></section></div>`+
     `<p class="map-note">Routes: OpenStreetMap route relations of the City of Toronto's island ferries.</p>`;
+}
+
+// The ticket counter: free in this prototype (there is no money in the game yet); one ticket is one round trip.
+export function counterMarkup(count,{max=5,price='free'}={}){
+  const full=count>=max;
+  return `<p class="eyebrow">TORONTO ISLAND FERRY</p><h2 id="modal-title" class="memory-title">Ferry ticket counter</h2>`+
+    `<p class="memory-copy">A ticket is one round trip to the Toronto Islands. Show it at a boarding gate: Hanlan's Point, Centre Island or Ward's Island.</p>`+
+    `<div class="metro-map"><section><ol><li class="metro-stop${full?'':' available'}"><button type="button" ${full?'disabled':'data-ticket-buy="ferry-ticket"'}><span class="metro-dot"></span>`+
+    `<span class="metro-name">Island ferry ticket</span><small>${full?`you already hold ${max}`:price}</small></button></li></ol></section></div>`+
+    `<p class="map-note">In your bag: ${count} ticket${count===1?'':'s'}. Press B to open the bag.</p>`;
+}
+// A boarding gate: spends one ticket for this island.
+export function gateMarkup(gate,count){
+  const route=gate.routes[0];
+  return `<p class="eyebrow">BOARDING GATE</p><h2 id="modal-title" class="memory-title">${route.name}</h2>`+
+    `<p class="memory-copy">Boarding uses one ticket. The crossing takes about a minute here (fifteen in real life), and the way back is included.</p>`+
+    `<div class="metro-map"><section><ol><li class="metro-stop available"><button type="button" data-ferry-go="${route.id}"><span class="metro-dot"></span>`+
+    `<span class="metro-name">Board · use 1 ticket</span><small>${count} in your bag</small></button></li></ol></section></div>`;
 }

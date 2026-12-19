@@ -15,7 +15,8 @@ const json=path=>JSON.parse(readFileSync(new URL('../public/data/'+path,import.m
 const data=json('toronto-waterfront.json'),terrain=json('toronto-terrain.json');
 const water=createWater(data,terrain.zeroMeters);
 const city={waterfront:data,ground:{water}};
-const [mainland,dock]=ferryRegistry(city);
+const registry=ferryRegistry(city);
+const mainland=registry.find(t=>t.kind==='carrier'),dock=registry.find(t=>t.kind==='dock');
 const island=data.island,ring=data.islands[0];
 const plan=planIsland(island,ring,{contains:(x,z)=>water.contains(x,z)});
 const settle=()=>new Promise(r=>setImmediate(r));
@@ -73,26 +74,25 @@ test('docks: two berths, boat alongside open water, anchors on the pier, gangway
   assert.ok(Math.hypot(plan.berth.centre[0]-island.dock.point[0],plan.berth.centre[1]-island.dock.point[1])<60,'berth at the OSM dock');
 });
 
-test('terminals: Centre Island is enabled, the others stay disabled, both ends have an interaction anchor',()=>{
-  assert.deepEqual([mainland.id,dock.id],[FERRY_TERMINAL_ID,ISLAND_DOCK_ID]);
+test('terminals: three islands are enabled (one gate each), both ends have an interaction anchor, the carrier is not interactive',()=>{
+  assert.deepEqual([mainland.id,dock.id],[FERRY_TERMINAL_ID,ISLAND_DOCK_ID]);assert.equal(dock.routes[0].needsTicket,false,'the way back is included');
   const byId=Object.fromEntries(mainland.routes.map(r=>[r.id,r]));
   assert.equal(byId['centre-island'].enabled,true);
-  assert.equal(byId['wards-island'].enabled,false);assert.equal(byId['hanlans-point'].enabled,false);
-  assert.match(byId['wards-island'].reason,/not running/);
+  assert.equal(byId['wards-island'].enabled,true);assert.equal(byId['hanlans-point'].enabled,true);
+  assert.ok(Object.values(byId).every(r=>r.needsTicket),'every way out needs a ticket');
   assert.ok(ferryTrip(mainland,'centre-island',{loaded:()=>true}).ok);
   assert.equal(ferryTrip(mainland,'centre-island',{loaded:()=>false}).ok,false,'not while the region is not loaded');
-  assert.equal(ferryTrip(mainland,'wards-island',{loaded:()=>true}).ok,false);
-  assert.equal(ferryTerminalAt([mainland,dock],mainland.anchor).id,FERRY_TERMINAL_ID);
+  assert.equal(ferryTrip(mainland,'wards-island',{loaded:()=>true}).ok,true);
+  assert.equal(ferryTerminalAt([mainland,dock],mainland.anchor),null,'the carrier is not an interaction point');
   assert.equal(ferryTerminalAt([mainland,dock],dock.anchor).id,ISLAND_DOCK_ID);
   assert.equal(ferryTerminalAt([mainland,dock],[dock.anchor[0]+30,dock.anchor[1]]),null);
   const html=ferryMarkup(mainland);
-  assert.match(html,/data-ferry-go="centre-island"/);assert.equal((html.match(/data-ferry-go/g)||[]).length,1,'only Centre Island starts a trip');
-  assert.match(html,/not running yet/);
+  assert.match(html,/data-ferry-go="centre-island"/);assert.equal((html.match(/data-ferry-go/g)||[]).length,3);
   assert.equal(dock.routes[0].id,'toronto');assert.ok(ferryTrip(dock,'toronto',{loaded:()=>true}).ok,'return trip');
 });
 
 test('route config: one path from mainland berth to island berth, the way back is its reverse, no code per route',()=>{
-  const out=mainland.routes[0],back=dock.routes[0];
+  const out=mainland.routes.find(r=>r.id==='centre-island'),back=dock.routes[0];
   assert.deepEqual(out.path[0],mainland.docks.mainland.berth.centre);assert.deepEqual(out.path.at(-1),plan.berth.centre);
   assert.deepEqual(back.path,reversePath(out.path));
   assert.ok(pathLength(out.path)>1500&&pathLength(out.path)<3000,'about two kilometres across the bay');
@@ -109,7 +109,7 @@ test('island spawn points: every arrival candidate is land, loaded-able and clea
   const a=out().arrival;assert.ok(a.candidates.length>=10);
   assert.ok(Math.hypot(a.spawn[0]-plan.shore[0],a.spawn[1]-plan.shore[1])<15,'close to the dock');
   const b=dock.routes[0].arrival;for(const [x,z] of b.candidates)assert.equal(water.contains(x,z),false,'mainland spawn is land');
-  function out(){return mainland.routes[0];}
+  function out(){return mainland.routes.find(r=>r.id==='centre-island');}
 });
 
 test('island content: trees on land only, none on the pier, viewing platform on the shore',()=>{
@@ -196,4 +196,74 @@ test('repeated trips do not accumulate: three round trips leave the same state',
     for(let i=0;i<5;i++)await settle();t.acknowledge();assert.equal(t.state,'idle');
   }
   assert.equal(log.filter(x=>x==='board').length,6);assert.equal(log.filter(x=>x==='done').length,6);
+});
+
+// ---- Bag, ticket counter and the three gates (spec 0074, ticket revision) ----
+import {ITEMS,FERRY_TICKET,addItem,removeItem,countOf,canAdd,bagRows,bagMarkup} from '../src/inventory.js';
+import {createGameState} from '../src/game-state.js';
+import {counterMarkup,gateMarkup,COUNTER_ID,gateId,interactionLabel} from '../src/ferry.js';
+import {portalGates,ticketCounter,GATE_DESTINATIONS} from '../src/ferry-counter.js';
+import {planHarbour} from '../src/toronto-harbour.js';
+import {insideAura} from '../src/regions.js';
+
+test('inventory: counts by id, a limit per item, nothing unknown, and the bag screen lists what she holds',()=>{
+  const bag=[];
+  assert.equal(addItem(bag,'unknown-thing'),false);
+  for(let i=0;i<ITEMS[FERRY_TICKET].max;i++)assert.equal(addItem(bag,FERRY_TICKET),true);
+  assert.equal(canAdd(bag,FERRY_TICKET),false);assert.equal(addItem(bag,FERRY_TICKET),false);
+  assert.equal(countOf(bag,FERRY_TICKET),5);assert.equal(removeItem(bag,FERRY_TICKET,2),true);assert.equal(countOf(bag,FERRY_TICKET),3);
+  assert.equal(removeItem(bag,FERRY_TICKET,9),false,'cannot spend what she does not have');assert.equal(countOf(bag,FERRY_TICKET),3);
+  assert.deepEqual(bagRows(bag).map(r=>[r.item.id,r.count]),[[FERRY_TICKET,3]]);
+  assert.match(bagMarkup(bag),/Island ferry ticket × 3/);assert.match(bagMarkup([]),/Nothing here yet/);
+});
+
+test('inventory is saved with the game and survives a reload',()=>{
+  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+  const a=createGameState(storage);assert.equal(a.addItem(FERRY_TICKET),true);assert.equal(a.addItem(FERRY_TICKET),true);assert.equal(a.removeItem(FERRY_TICKET),true);
+  const b=createGameState(storage);assert.equal(b.itemCount(FERRY_TICKET),1);assert.equal(b.removeItem(FERRY_TICKET),true);assert.equal(b.removeItem(FERRY_TICKET),false);
+});
+
+test('the terminal: a ticket counter, three gates west to east to the three islands, each with an aura and a route that needs a ticket',()=>{
+  const counter=registry.find(t=>t.id===COUNTER_ID),gates=registry.filter(t=>t.kind==='gate');
+  assert.ok(counter&&counter.kind==='counter');assert.equal(gates.length,3);
+  assert.deepEqual(gates.map(g=>g.destination),[...GATE_DESTINATIONS]);
+  const xs=gates.map(g=>g.anchor[0]);assert.deepEqual(xs,[...xs].sort((a,b)=>a-b),'west to east');
+  for(const g of gates){
+    assert.equal(g.id,gateId(g.destination));assert.equal(g.routes.length,1);assert.equal(g.routes[0].id,g.destination);
+    assert.equal(g.routes[0].needsTicket,true);assert.ok(g.aura&&g.aura.height>2);assert.equal(g.carrier,FERRY_TERMINAL_ID);
+    assert.equal(insideAura(g.anchor,g.aura),true,'standing in the opening is standing in the portal');
+    assert.equal(ferryTerminalAt(registry,g.anchor).id,g.id);
+    assert.match(interactionLabel(g),/^Gate · /);
+  }
+  assert.equal(ferryTerminalAt(registry,counter.anchor).id,COUNTER_ID);assert.match(interactionLabel(counter),/^Tickets · /);
+  const ids=new Set(registry.map(t=>t.id));assert.equal(ids.size,registry.length,'unique ids');
+  assert.match(counterMarkup(0),/data-ticket-buy="ferry-ticket"/);assert.ok(!/data-ticket-buy/.test(counterMarkup(5)),'a full bag takes no more');
+  assert.match(gateMarkup(gates[1],2),/data-ferry-go="centre-island"/);assert.match(gateMarkup(gates[1],2),/use 1 ticket/);
+});
+
+test('the three corners: each island has its own landing on land, and they are far apart',()=>{
+  const dest=Object.fromEntries(mainland.routes.map(r=>[r.id,r.arrival]));
+  for(const id of ['centre-island','wards-island','hanlans-point']){
+    assert.ok(dest[id]&&dest[id].candidates.length>=5,id);
+    for(const [x,z] of dest[id].candidates)assert.equal(water.contains(x,z),false,`${id} land ${x},${z}`);
+    assert.ok(pointInPolygon(dest[id].spawn,ring),id+' inside the island outline');
+  }
+  const d=(a,b)=>Math.hypot(a.spawn[0]-b.spawn[0],a.spawn[1]-b.spawn[1]);
+  assert.ok(d(dest['hanlans-point'],dest['wards-island'])>350,'west and east corners');
+  assert.ok(dest['hanlans-point'].spawn[0]<dest['centre-island'].spawn[0]&&dest['centre-island'].spawn[0]<dest['wards-island'].spawn[0],'west < centre < east');
+  const [w,n,e,s]=island.box;for(const a of Object.values(dest))assert.ok(a.spawn[0]>w&&a.spawn[0]<e&&a.spawn[1]>n&&a.spawn[1]<s,'inside the built box');
+});
+
+test('the harbour: the gates are open gaps in the fence (walkable) and the counter is solid',()=>{
+  const plan2=planHarbour(data.harbour,{water,paths:data.paths,shore:data.shore,level:'balanced'});
+  const portals=portalGates(data.harbour.ferry);
+  const solid=plan2.obstacles.filter(o=>o.id.startsWith('harbour:fence')||o.id==='harbour:ticket-counter');
+  for(const p of portals){
+    assert.ok(!solid.some(o=>o.id.startsWith('harbour:fence')&&Math.hypot(o.x-p.x,o.z-p.z)<o.halfX+.05&&hitsAt(o,p.x,p.z)),'no fence at the open gate '+p.destination);
+  }
+  const c=ticketCounter(data.harbour.ferry),counter=solid.find(o=>o.id==='harbour:ticket-counter');
+  assert.ok(counter&&Math.abs(counter.x-c.x)<1e-6);
+  assert.ok(Math.hypot(c.stand[0]-c.x,c.stand[1]-c.z)<4&&!hitsAt(counter,c.stand[0],c.stand[1]),'the customer side is free');
+  assert.equal(plan2.gates.filter(g=>g.open).length,3);
+  function hitsAt(o,x,z){const dx=x-o.x,dz=z-o.z,cs=Math.cos(o.yaw),sn=Math.sin(o.yaw);return Math.abs(dx*cs-dz*sn)<=o.halfX&&Math.abs(dx*sn+dz*cs)<=o.halfZ;}
 });
