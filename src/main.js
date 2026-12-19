@@ -545,7 +545,13 @@ $('action-btn').addEventListener('click',interact);
 // Camera yaw of a ride: from the boat's side, on the south flank (looking north at the skyline), so it is
 // never inside the cabin the way a behind-her camera would be (she stands on the bow deck).
 let rideHeading=0,rideSavedDistance=null;
-const endRideCamera=()=>{if(rideSavedDistance!==null){current.distance=view.distance=rideSavedDistance;rideSavedDistance=null;}};
+const RIDE_DISTANCE=30,RIDE_MAX_DISTANCE=55;
+let rideSavedMax=null,rideSavedPitch=null;
+const endRideCamera=()=>{
+  if(rideSavedDistance!==null){current.distance=view.distance=rideSavedDistance;rideSavedDistance=null;}
+  if(rideSavedMax!==null){cameraSettings.maxDistance=rideSavedMax;rideSavedMax=null;}
+  if(rideSavedPitch!==null){current.pitch=view.pitch=rideSavedPitch;rideSavedPitch=null;}
+};
 const rideYaw=heading=>{const a=heading+Math.PI/2,b=heading-Math.PI/2;return Math.cos(a)>=Math.cos(b)?a:b;};
 const _boat=new THREE.Vector3();
 // A camera that ended up inside the hull or cabin (she can still orbit it) is lifted over the roof.
@@ -623,7 +629,9 @@ function setupFerry(){
       const heading=stats.streaming?.ferry.vessel.root.rotation.y;
       avatar.root.rotation.y=heading;rideHeading=heading;current.yaw=view.yaw=rideYaw(heading);coupledRig.reset(current.yaw);
       // A wider view of the boat while she is carried; her own camera distance comes back when she steps off.
-      rideSavedDistance??=current.distance;current.distance=Math.max(current.distance,11);
+      rideSavedDistance??=current.distance;current.distance=Math.max(current.distance,RIDE_DISTANCE);
+      rideSavedMax??=cameraSettings.maxDistance;cameraSettings.maxDistance=RIDE_MAX_DISTANCE;
+      rideSavedPitch??=current.pitch;current.pitch=Math.max(current.pitch,.3);
       Object.assign(view,current);cameraClearance=null;
       ferryBusy=true;
       $('ferry-ride-label').textContent=route.name;$('ferry-ride').classList.remove('hidden');
@@ -1147,6 +1155,8 @@ function animate(now){
   // Translate the whole orbit with the avatar. Smoothing its world position
   // would temporarily rotate the view after sideways motion.
   target.set(avatar.root.position.x,avatar.root.position.y+character.cameraTargetHeight,avatar.root.position.z);
+  // On the crossing the camera frames the whole boat, from afar (she is aboard, in the frame).
+  if(ferryBusy&&['travelling','arriving'].includes(ferryTransport?.state)){const boat=stats.streaming?.ferry?.vessel?.root;if(boat)target.set(boat.position.x,boat.position.y+3.4,boat.position.z);}
   cameraClearance=resolveGameplayCamera(target.toArray(),view,stats,cameraClearance,dt,cameraSettings);
   camera.position.fromArray(cameraClearance.position);
   keepCameraOutOfBoat();
