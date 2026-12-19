@@ -2,6 +2,7 @@
 // shared batches (the same kit as centre-island-build.js); collision is registered once by the caller through
 // `obstacle` (a post) and `wall` (a box along a fence line). Every size is ESTIMATED; places come from centreville.js.
 import * as THREE from 'three';
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {flagKind,flagMesh} from './flag-art.js';
 import {clock,startClock} from './animation-clock.js';
 import {planBeachFurniture} from './centreville.js';
@@ -76,11 +77,23 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
       wall(`${id}:${i}`,(a[0]+c[0])/2,(a[1]+c[1])/2,l/2+.1,.14,yawOf(a,c),height);
     }
   }
+  // Spec 0076: a hedge is a row of leafy clumps, not a box: along the line every 0.8 m one big rounded body (an ellipsoid, clipped flat on top
+  // like a trimmed hedge) with a few small leaf clumps and a lighter or darker green each, so the outline is bumpy and the colour mottled.
+  const GREENS=[0x3f6b34,0x4d7a3c,0x35602e,0x5a8a42,0x45733a].map(rgb);
+  const smooth=g=>{g.deleteAttribute("uv");g.deleteAttribute("normal");const m=mergeVertices(g);m.computeVertexNormals();return m;};
+  const body=smooth(new THREE.IcosahedronGeometry(1,1)),clump=smooth(new THREE.IcosahedronGeometry(1,1));
   function hedgeLine(b,id,points,{height=1.3,width=.9}={}){
-    const pts=densify(points,1.2);
+    const pts=densify(points,.95);let seed=0;for(const ch of String(id))seed=(seed*31+ch.charCodeAt(0))>>>0;
+    const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
     for(let i=1;i<pts.length;i++){
-      const a=pts[i-1],c=pts[i],y=Math.min(at(...a),at(...c));
-      box(b.solid,(a[0]+c[0])/2,y+height/2,(a[1]+c[1])/2,Math.hypot(c[0]-a[0],c[1]-a[1])+.15,height,width,i%2?hedge:hedge2,yawOf(a,c));
+      const a=pts[i-1],c=pts[i],mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2,y=Math.min(at(...a),at(...c)),yaw=yawOf(a,c);
+      const dx=c[0]-a[0],dz=c[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;
+      const tone=()=>GREENS[Math.floor(rand()*GREENS.length)].clone().multiplyScalar(.9+rand()*.2);
+      b.solid.add(body,place(mx,y+height*.5,mz,yaw+rand()*.3,[.62,height*.5,width*.56]),tone());
+      for(let k=0;k<4;k++){
+        const side=(rand()-.5)*width*.9,along=(rand()-.5)*.9,up=height*(.55+rand()*.5),r=.2+rand()*.17;
+        b.solid.add(clump,place(mx+nx*side+dx/l*along,y+up,mz+nz*side+dz/l*along,rand()*6,[r*1.2,r*.9,r*1.2]),tone());
+      }
     }
     for(let i=1;i<points.length;i++){
       const a=points[i-1],c=points[i],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.3)continue;
