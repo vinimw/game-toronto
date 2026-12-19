@@ -1,0 +1,573 @@
+{
+ "spec": "0074",
+ "name": "Centre Island and the ferry (V8)",
+ "sources": [
+  {
+   "what": "Toronto Islands OSM (island outline relation 11005098, Centre Island Ferry Dock node 89162403 and building 1175136270, route way 10427160, route relations 12855107/12855108, stop 89162451)",
+   "url": "https://www.openstreetmap.org",
+   "license": "ODbL",
+   "fetched": "2026-12-18",
+   "file": "tools/data/toronto-islands.osm-source.json.gz",
+   "bbox": "-79.3890,43.6150,-79.3690,43.6270"
+  },
+  {
+   "what": "Terrain extension: HRDEM 2 m mosaic (same source as V1 terrain), averaged to the 8 m grid",
+   "url": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-2m/8_2-mosaic-2m-dtm.tif",
+   "license": "Open Government Licence \u2013 Canada"
+  }
+ ],
+ "box": {
+  "local": [
+   6650,
+   3150,
+   7350,
+   3700
+  ],
+  "origin": {
+   "lat": 43.65235,
+   "lon": -79.465
+  },
+  "axes": "X east, Z south"
+ },
+ "estimated": [
+  "pier length (30 m) and width (5.2 m)",
+  "berth side and boat position",
+  "viewing platform (position and size)",
+  "tree positions on the island lawns (seeded) and canopy sizes",
+  "ferry vessel dimensions and colours (32 m x 9.2 m)",
+  "mainland berth pier (east of the terminal along the route)",
+  "crossing duration (60 s, real 15 min)"
+ ],
+ "measurements": {
+  "capture": "Chrome (Metal ANGLE), headless GPU of this Mac, vsync capped at 60 FPS; desktop-balanced 1280x720, mobile-low 390x844 with 4x CPU throttle",
+  "v8_desktop": {
+   "base": "http://127.0.0.1:5191",
+   "profile": "desktop-balanced",
+   "views": {
+    "love-park": {
+     "readyMs": 4901,
+     "frames": 301,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 279,
+     "triangles": 1671342,
+     "geometries": 455,
+     "textures": 36,
+     "heapMB": 454,
+     "errors": 0
+    },
+    "harbour-square": {
+     "readyMs": 4556,
+     "frames": 301,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 295,
+     "triangles": 1588382,
+     "geometries": 471,
+     "textures": 42,
+     "heapMB": 437,
+     "errors": 0
+    },
+    "ferry-terminal": {
+     "readyMs": 4570,
+     "frames": 301,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 272,
+     "triangles": 1364696,
+     "geometries": 453,
+     "textures": 43,
+     "heapMB": 829,
+     "errors": 0
+    },
+    "queens-quay": {
+     "readyMs": 4616,
+     "frames": 301,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 375,
+     "triangles": 1951000,
+     "geometries": 540,
+     "textures": 34,
+     "heapMB": 467,
+     "errors": 0
+    },
+    "island-dock": {
+     "readyMs": 4439,
+     "frames": 301,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 180,
+     "triangles": 830774,
+     "geometries": 372,
+     "textures": 33,
+     "heapMB": 788,
+     "errors": 0
+    },
+    "island-avenue": {
+     "readyMs": 4488,
+     "frames": 301,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 174,
+     "triangles": 846511,
+     "geometries": 371,
+     "textures": 31,
+     "heapMB": 576,
+     "errors": 0
+    }
+   },
+   "roundTrips": [
+    {
+     "round": 1,
+     "leg": "centre-island",
+     "totalMsWithSkip": 8359,
+     "calls": 161,
+     "triangles": 823232,
+     "geometries": 452,
+     "textures": 34,
+     "heapMB": 506,
+     "errors": 0
+    },
+    {
+     "round": 1,
+     "leg": "toronto",
+     "totalMsWithSkip": 10592,
+     "calls": 63,
+     "triangles": 1119972,
+     "geometries": 468,
+     "textures": 34,
+     "heapMB": 529,
+     "errors": 0
+    },
+    {
+     "round": 2,
+     "leg": "centre-island",
+     "totalMsWithSkip": 8281,
+     "calls": 161,
+     "triangles": 823232,
+     "geometries": 452,
+     "textures": 34,
+     "heapMB": 586,
+     "errors": 0
+    },
+    {
+     "round": 2,
+     "leg": "toronto",
+     "totalMsWithSkip": 10855,
+     "calls": 63,
+     "triangles": 1119876,
+     "geometries": 468,
+     "textures": 34,
+     "heapMB": 794,
+     "errors": 0
+    },
+    {
+     "round": 3,
+     "leg": "centre-island",
+     "totalMsWithSkip": 8310,
+     "calls": 161,
+     "triangles": 823136,
+     "geometries": 452,
+     "textures": 34,
+     "heapMB": 862,
+     "errors": 0
+    },
+    {
+     "round": 3,
+     "leg": "toronto",
+     "totalMsWithSkip": 10803,
+     "calls": 63,
+     "triangles": 1115412,
+     "geometries": 468,
+     "textures": 34,
+     "heapMB": 718,
+     "errors": 0
+    }
+   ],
+   "errors": []
+  },
+  "v8_mobile": {
+   "base": "http://127.0.0.1:5191",
+   "profile": "mobile-low",
+   "views": {
+    "love-park": {
+     "readyMs": 22157,
+     "frames": 301,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 117,
+     "triangles": 696479,
+     "geometries": 273,
+     "textures": 31,
+     "heapMB": 845,
+     "errors": 0
+    },
+    "harbour-square": {
+     "readyMs": 21352,
+     "frames": 302,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 135,
+     "triangles": 659432,
+     "geometries": 286,
+     "textures": 36,
+     "heapMB": 708,
+     "errors": 0
+    },
+    "ferry-terminal": {
+     "readyMs": 21365,
+     "frames": 301,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 114,
+     "triangles": 639885,
+     "geometries": 268,
+     "textures": 39,
+     "heapMB": 701,
+     "errors": 0
+    },
+    "queens-quay": {
+     "readyMs": 22010,
+     "frames": 300,
+     "fps": 60,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 33.3,
+     "calls": 172,
+     "triangles": 776152,
+     "geometries": 321,
+     "textures": 34,
+     "heapMB": 368,
+     "errors": 0
+    },
+    "island-dock": {
+     "readyMs": 20113,
+     "frames": 301,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 116,
+     "triangles": 468736,
+     "geometries": 265,
+     "textures": 31,
+     "heapMB": 359,
+     "errors": 0
+    },
+    "island-avenue": {
+     "readyMs": 19986,
+     "frames": 301,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 117,
+     "triangles": 476867,
+     "geometries": 266,
+     "textures": 28,
+     "heapMB": 303,
+     "errors": 0
+    }
+   },
+   "roundTrips": [
+    {
+     "round": 1,
+     "leg": "centre-island",
+     "totalMsWithSkip": 9283,
+     "calls": 38,
+     "triangles": 439369,
+     "geometries": 378,
+     "textures": 33,
+     "heapMB": 742,
+     "errors": 0
+    },
+    {
+     "round": 1,
+     "leg": "toronto",
+     "totalMsWithSkip": 19052,
+     "calls": 45,
+     "triangles": 560151,
+     "geometries": 388,
+     "textures": 32,
+     "heapMB": 532,
+     "errors": 0
+    },
+    {
+     "round": 2,
+     "leg": "centre-island",
+     "totalMsWithSkip": 9892,
+     "calls": 38,
+     "triangles": 439369,
+     "geometries": 378,
+     "textures": 33,
+     "heapMB": 301,
+     "errors": 0
+    },
+    {
+     "round": 2,
+     "leg": "toronto",
+     "totalMsWithSkip": 20387,
+     "calls": 45,
+     "triangles": 560127,
+     "geometries": 388,
+     "textures": 32,
+     "heapMB": 459,
+     "errors": 0
+    },
+    {
+     "round": 3,
+     "leg": "centre-island",
+     "totalMsWithSkip": 9912,
+     "calls": 38,
+     "triangles": 439369,
+     "geometries": 378,
+     "textures": 33,
+     "heapMB": 505,
+     "errors": 0
+    },
+    {
+     "round": 3,
+     "leg": "toronto",
+     "totalMsWithSkip": 20377,
+     "calls": 45,
+     "triangles": 559047,
+     "geometries": 388,
+     "textures": 32,
+     "heapMB": 532,
+     "errors": 0
+    }
+   ],
+   "errors": []
+  },
+  "v7_desktop": {
+   "base": "http://127.0.0.1:5191",
+   "profile": "desktop-balanced",
+   "views": {
+    "love-park": {
+     "readyMs": 4438,
+     "frames": 301,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 278,
+     "triangles": 1633293,
+     "geometries": 455,
+     "textures": 37,
+     "heapMB": 453,
+     "errors": 0
+    },
+    "harbour-square": {
+     "readyMs": 4113,
+     "frames": 301,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 294,
+     "triangles": 1550413,
+     "geometries": 469,
+     "textures": 41,
+     "heapMB": 429,
+     "errors": 0
+    },
+    "ferry-terminal": {
+     "readyMs": 4072,
+     "frames": 301,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 269,
+     "triangles": 1323443,
+     "geometries": 449,
+     "textures": 42,
+     "heapMB": 406,
+     "errors": 0
+    },
+    "queens-quay": {
+     "readyMs": 4102,
+     "frames": 301,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 374,
+     "triangles": 1917095,
+     "geometries": 539,
+     "textures": 34,
+     "heapMB": 486,
+     "errors": 0
+    }
+   }
+  },
+  "v7_mobile": {
+   "base": "http://127.0.0.1:5191",
+   "profile": "mobile-low",
+   "views": {
+    "love-park": {
+     "readyMs": 19864,
+     "frames": 301,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 116,
+     "triangles": 662898,
+     "geometries": 272,
+     "textures": 31,
+     "heapMB": 787,
+     "errors": 0
+    },
+    "harbour-square": {
+     "readyMs": 19197,
+     "frames": 301,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8,
+     "calls": 134,
+     "triangles": 625875,
+     "geometries": 286,
+     "textures": 37,
+     "heapMB": 419,
+     "errors": 0
+    },
+    "ferry-terminal": {
+     "readyMs": 19237,
+     "frames": 300,
+     "fps": 60,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 33.3,
+     "calls": 110,
+     "triangles": 606334,
+     "geometries": 265,
+     "textures": 40,
+     "heapMB": 411,
+     "errors": 0
+    },
+    "queens-quay": {
+     "readyMs": 19940,
+     "frames": 300,
+     "fps": 60,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 33.3,
+     "calls": 171,
+     "triangles": 746781,
+     "geometries": 320,
+     "textures": 34,
+     "heapMB": 791,
+     "errors": 0
+    }
+   }
+  },
+  "ferry_views": {
+   "profile": "desktop-balanced",
+   "trips": [],
+   "samples": {
+    "terminal": {
+     "frames": 241,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    "terminalRenderer": {
+     "calls": 272,
+     "triangles": 1364696,
+     "geometries": 453,
+     "textures": 43
+    },
+    "crossing": {
+     "frames": 240,
+     "fps": 59.9,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 33.3
+    },
+    "crossingRenderer": {
+     "calls": 203,
+     "triangles": 841516,
+     "geometries": 424,
+     "textures": 31
+    },
+    "arrival": {
+     "frames": 241,
+     "fps": 60.2,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    "arrivalRenderer": {
+     "calls": 161,
+     "triangles": 823184,
+     "geometries": 444,
+     "textures": 34
+    },
+    "viewpoint": {
+     "frames": 241,
+     "fps": 60.1,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    "viewpointRenderer": {
+     "calls": 183,
+     "triangles": 869847,
+     "geometries": 466,
+     "textures": 37
+    }
+   },
+   "boardMs": 83,
+   "crossMs": 62728,
+   "heapMB": 565,
+   "errors": [],
+   "failed": []
+  }
+ }
+}

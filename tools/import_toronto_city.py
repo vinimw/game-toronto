@@ -57,9 +57,11 @@ OUTPUT = ROOT / 'public' / 'data' / 'toronto-city.osm.json'
 # Spec 0072 (V6): the waterfront's own archives, read only for its sectors and its data file.
 WATERFRONT = {key: ROOT / 'tools' / 'data' / f'toronto-waterfront{suffix}.json.gz' for key, suffix in
               (('osm', '.osm-source'), ('trees', '-trees'), ('sidewalks', '-sidewalks'), ('massing', '-massing'))}
+ISLANDS_SOURCE = ROOT / 'tools' / 'data' / 'toronto-islands.osm-source.json.gz'  # spec 0074 (V8)
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
 TERRAIN_SOUTH_V6 = 43.633761992619924
+TERRAIN_SOUTH_V8 = 43.61764391143911  # spec 0074: 812 rows, down to Centre Island (tools/extend_terrain_islands.py)
 # Same origin as the High Park snapshots: one coordinate system for both scenes.
 ORIGIN = {'lat': 43.65235, 'lon': -79.465}
 # South: the gate's pedestrian opening, just inside the park (unchanged since 0015). West: Quebec Ave.
@@ -782,11 +784,16 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
     (which win), and write data/toronto-waterfront.json. Returns the sector ids."""
     import toronto_corridor as tc
     import toronto_waterfront as tw
+    import toronto_islands as ti
     load = lambda path: json.loads(gzip.decompress(path.read_bytes()))
-    paths = [SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE, WATERFRONT['osm']]
+    paths = [SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE, WATERFRONT['osm']] + ([ISLANDS_SOURCE] if ISLANDS_SOURCE.exists() else [])
     raw, _, sources = merge_sources(paths)
     data = tw.layer(raw, local)
     sectors = tw.land_sectors(data['water'])
+    if ISLANDS_SOURCE.exists():  # spec 0074: Centre Island, a hole in the lake with its own sectors
+        island = ti.layer(raw, local)
+        data['islands'], data['island'] = island['rings'], island['info']
+        sectors |= ti.land_sectors(island['rings'][0])
     trees = dict(trees_body)
     seen = {t['id'] for t in trees_body['trees']}
     trees['trees'] = trees_body['trees'] + [t for t in load(WATERFRONT['trees'])['trees'] if t['id'] not in seen]
@@ -795,7 +802,7 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
     grid = tc.massing_index({'shapes': massing['shapes'] + extra}, local)
     heights = lambda ring: tc.massing_height(ring, grid)
     heights.grid = grid
-    fresh, stats = corridor_layer(raw, sectors, output['bbox'], trees, heights, landmark_ids | set(tw.LANDMARK_BUILDINGS), paving=tw.BOXES)
+    fresh, stats = corridor_layer(raw, sectors, output['bbox'], trees, heights, landmark_ids | set(tw.LANDMARK_BUILDINGS), paving=tw.BOXES + (ti.BOX,))
     inventory = load(SIDEWALK_SOURCE)
     known = {s['geoId'] for s in inventory['segments']}
     inventory['segments'] += [s for s in load(WATERFRONT['sidewalks'])['segments'] if s['geoId'] not in known]
@@ -805,14 +812,16 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
         if massed:
             building['height'] = massed['height']
     water = data['water']
+    holes = data.get('islands', [])
+    wet = lambda p: tc.point_in(p, water) and not any(tc.point_in(p, ring) for ring in holes)  # spec 0074: the island is dry
     for body in fresh.values():
         body['greens'] = [g for g in body['greens'] if g['tags'].get('natural') != 'water' and not g['tags'].get('water')]
         body['walks'] = [w for w in body['walks'] if w['osmId'] not in tw.DECK_WAYS]
         body['edge'] = [w for w in body['edge'] if w['osmId'] not in tw.DECK_WAYS]
-        body['points'] = [p for p in body['points'] if not tc.point_in((p['x'], p['z']), water)]
-        body['trees'] = [t for t in body['trees'] if not tc.point_in((t['x'], t['z']), water)]
+        body['points'] = [p for p in body['points'] if not wet((p['x'], p['z']))]
+        body['trees'] = [t for t in body['trees'] if not wet((t['x'], t['z']))]
     layer.update(fresh)
-    data.update(version=1, dataset='toronto-waterfront', origin=ORIGIN, spec='0073', sources=sources,
+    data.update(version=1, dataset='toronto-waterfront', origin=ORIGIN, spec='0074', sources=sources,
                 source='© OpenStreetMap contributors (ODbL)')
     WATERFRONT_OUTPUT.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('Waterfront:', len(sectors), 'sectors', stats, {k: len(v) for k, v in data.items() if isinstance(v, list)}, data['places'])
@@ -971,7 +980,7 @@ def main(argv=None):
         (args.output.parent / OVERVIEW_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-overview', **overview(context, corridor=layer)},
                                               ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         output['overview'] = {'file': 'data/toronto-overview.json'}
-        terrain_box = (TERRAIN_SOUTH_V6,) + TERRAIN_BBOX[1:]
+        terrain_box = (TERRAIN_SOUTH_V8,) + TERRAIN_BBOX[1:]
         output['terrainBox'] = {'bbox': [round(v, 2) for v in project_bbox(terrain_box)], 'bboxWgs84': list(terrain_box)}
         if waterfront_sectors:
             output['waterfront'] = {'file': 'data/toronto-waterfront.json'}

@@ -44,3 +44,4 @@ O V6 termina em x≈6780 (York St). O V7 leva o mundo contínuo para leste até 
 *(append-only)*
 
 - 2026-12-18 (teste do usuário): o chão da Harbour Square aparecia marrom liso com só alguns trechos de tábua. Agora todo o solo aberto a até 42 m da margem (fora de parques, jardins e gramados) é deque de madeira com a textura de tábuas (`boardwalk` em `toronto-waterfront.js`, lote `walkBoards` assentado no relevo, abaixo das ruas e dos caminhos de pedra). As praças de madeira do setor (cor chapada) passam a ser ignoradas nessa caixa (`toronto-corridor.js`). Extensão ESTIMADA.
+- 2026-12-18 (V8, spec 0074): os destinos deixaram de estar todos desligados. Centre Island está ativo (ida e volta); Ward's Island e Hanlan's Point seguem desabilitados. `ferryRegistry(city,{regions:[]})` reproduz a fundação do V7 (os testes do V7 passam a usar esse modo) e `FERRY_DESTINATIONS` ganhou `toronto` (a volta).

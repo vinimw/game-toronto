@@ -118,6 +118,11 @@ export function resolveCamera(anchor, desired, buildings, radius = .22, trace, t
     return minX-radius<=Math.max(anchor[0],desired[0])&&maxX+radius>=Math.min(anchor[0],desired[0])&&
       minZ-radius<=Math.max(anchor[2],desired[2])&&maxZ+radius>=Math.min(anchor[2],desired[2]);
   });
+  // A volume the anchor already stands in (an arcade, a walkway under a roof) cannot hold the camera
+  // back: the boom would collapse onto her. Only volumes she is outside of limit it.
+  const around=f=>anchor[1]<=f.height+radius&&anchor[1]>=(f.minHeight??0)-radius&&overlapsPolygon([anchor[0],anchor[2]],f.points,0);
+  const outside=candidates.filter(f=>!around(f));
+  candidates.length=0;candidates.push(...outside);
   if(!terrain&&!candidates.length&&Math.min(anchor[1],desired[1])>=radius)return desired;
   let safe = [...anchor];
   for (let i = 1; i <= steps; i++) {

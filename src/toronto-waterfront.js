@@ -13,13 +13,17 @@ import {drapeExact} from './toronto-ground.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {deckRing,edgeDistance,knollLift,waveLift} from './waterfront-geo.js';
 import {planHarbour,harbourBuilders} from './toronto-harbour.js';
+import {mainlandDock,planIsland} from './centre-island.js';
+import {islandBuilders} from './centre-island-build.js';
 
+const ISLAND_ZONE={id:'island',west:6600,east:7400,north:3100,south:3750};
 const ZONES=[{id:'garden',west:5300,east:5950},{id:'hto',west:5950,east:6380},{id:'harbourfront',west:6380,east:6780},
   // Spec 0073 (V7): Love Park, Harbour Square and the ferry terminal.
-  {id:'harbour',west:6780,east:7700}];
+  {id:'harbour',west:6780,east:7700},ISLAND_ZONE];
 // Queens Quay West, sampled from its OSM centreline (local metres).
 const QUAY_LINE=[[5850,1645],[5900,1620],[6000,1596],[6100,1569],[6200,1527],[6300,1498],[6400,1474],[6500,1451],[6600,1423],[6720,1398]];
-const zoneOf=x=>ZONES.find(z=>x<z.east)??ZONES.at(-1);
+// Spec 0074: the island is far south of the mainland zones, so a point's zone depends on z as well.
+const zoneOf=(x,z=0)=>z>2400?ISLAND_ZONE:ZONES.find(zone=>zone!==ISLAND_ZONE&&x<zone.east)??ZONES.at(-2);
 const LOAD=480,RELEASE=640;
 
 const color=hex=>new THREE.Color(hex);
@@ -132,11 +136,11 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
 
   // ---- Lake Ontario: one mesh from the mapped shore to beyond the far plane. ----
   const owned=[];
-  const lakeRing=open(data.water);
+  const lakeRing=open(data.water),lakeHoles=(data.islands??[]).map(open),lakePoints=[lakeRing,...lakeHoles].flat(); // spec 0074: islands are holes
   const lakeGeometry=new THREE.BufferGeometry();
-  lakeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(lakeRing.flatMap(([x,z])=>[x,water.level,z]),3));
-  lakeGeometry.setAttribute('normal',new THREE.Float32BufferAttribute(lakeRing.flatMap(()=>[0,1,0]),3));
-  lakeGeometry.setIndex(THREE.ShapeUtils.triangulateShape(lakeRing.map(([x,z])=>new THREE.Vector2(x,z)),[]).flatMap(([i,j,k])=>[i,k,j]));
+  lakeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(lakePoints.flatMap(([x,z])=>[x,water.level,z]),3));
+  lakeGeometry.setAttribute('normal',new THREE.Float32BufferAttribute(lakePoints.flatMap(()=>[0,1,0]),3));
+  lakeGeometry.setIndex(THREE.ShapeUtils.triangulateShape(lakeRing.map(([x,z])=>new THREE.Vector2(x,z)),lakeHoles.map(h=>h.map(([x,z])=>new THREE.Vector2(x,z)))).flatMap(([i,j,k])=>[i,k,j]));
   lakeGeometry.computeBoundingSphere();
   const lake=pondWater(new THREE.MeshStandardMaterial({color:0x2b6276,side:THREE.DoubleSide}),
     {origin:[6200,1800],deep:[[.028,.115,.165],[.022,.14,.22]]});
@@ -221,9 +225,25 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   const maypole=board(3)?{x:5662,z:1717}:null; // the mapped artwork node at the Courante spiral
   if(maypole)post('maypole',maypole.x,maypole.z,.16,6);
 
+  // ---- Spec 0074 (V8): Centre Island and the two ferry docks. Planned once; drawn with the zones. ----
+  const islandPlan=data.island&&data.islands?.[0]?planIsland(data.island,data.islands[0],{contains:(x,z)=>water.contains(x,z)}):null;
+  const mainDock=islandPlan&&data.island.route?.points?.length>1?mainlandDock(data.island.route.points,(x,z)=>water.contains(x,z)):null;
+  if(islandPlan)for(const t of islandPlan.trees)plant(t.kind,t.x,t.z,t.scale);
+  const islandKit={box,rod,bar,fill,ribbon,C,unit,place,signTexture};
+  const DOCK_LABEL='CENTRE ISLAND FERRY DOCK';
+  const drawIslandFurniture=(ib,b,group,only=null)=>{
+    if(islandPlan){ib.dock(b,group,islandPlan,{name:'island-dock',label:DOCK_LABEL});ib.viewpoint(b,group,islandPlan.viewpoint);}
+    if(mainDock&&only!=='island')ib.dock(b,group,mainDock,{name:'mainland-berth',label:null});
+  };
+  if(islandPlan){ // collision is registered once, here: the zones only draw
+    const scratch=[],group=new THREE.Group();
+    drawIslandFurniture(islandBuilders({at,kit:islandKit,own:scratch,obstacle:post}),batches(),group);
+    for(const item of scratch)item?.dispose?.();
+  }
+
   // ---- Zone builders. ----
   function platformsAndWays(zone,b){
-    const mine=item=>zoneOf(item.points[0][0]).id===zone.id;
+    const mine=item=>zoneOf(...item.points[0]).id===zone.id;
     for(const path of data.paths.filter(mine)){
       if(path.highway==='steps'||path.crossing)continue;
       const c=path.surface==='wood'?C.wood:path.surface==='paving_stones'?C.promenade:C.path;
@@ -235,7 +255,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       const line=densify(way.points,1.5);
       for(let i=1;i<line.length;i+=3)ribbon(b.ground,[line[i-1],line[i]],.12,flat(.06),C.lineYellow);
     }
-    for(const s of shelters.filter(s=>zoneOf(s.x).id===zone.id)){
+    for(const s of shelters.filter(s=>zoneOf(s.x,s.z).id===zone.id)){
       fill(b.ground,s.platform.points,flat(.2),C.coping,3);
       const y=at(s.x,s.z)+.2,[ux,uz]=s.u,w=(along,across)=>[s.x+ux*along-uz*across,s.z+uz*along+ux*across];
       for(const along of [-s.length/2,0,s.length/2])for(const across of [-.55,.55]){const [x,z]=w(along,across);rod(b.solid,x,y,z,.05,2.4,C.steel);}
@@ -247,7 +267,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   function marinas(zone,b){
     const random=seeded(6800+zone.west);
     const boats=[];
-    for(const pier of data.piers.filter(p=>!p.walkable&&zoneOf(p.points[0][0]).id===zone.id)){
+    for(const pier of data.piers.filter(p=>!p.walkable&&zoneOf(...p.points[0]).id===zone.id)){
       const y=water.level+(pier.floating?.32:.7);
       if(pier.closed)fill(b.timber,pier.points,()=>y,C.wood,4);
       else{
@@ -272,7 +292,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
     }
   }
   function decks(zone,b){
-    for(const surface of surfaces.list.filter(s=>(s.kind==='deck'||s.kind==='pier')&&zoneOf(s.ring[0][0]).id===zone.id)){
+    for(const surface of surfaces.list.filter(s=>(s.kind==='deck'||s.kind==='pier')&&zoneOf(...s.ring[0]).id===zone.id)){
       const ring=open(surface.ring),height=(x,z)=>surface.height(x,z)+(surface.kind==='deck'?.05:0);
       const uv=surface.frame?(x,z)=>{const [s,t]=surface.frame.st(x,z);return [s*surface.frame.length/4,t*surface.frame.width/4];}:null;
       fill(b.timber,ring,height,C.wood,surface.kind==='deck'?1.1:3,uv);
@@ -370,10 +390,10 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   // edges, and asphalt closing the middle of each junction (under the streets' own asphalt).
   const openGround=(x,z)=>!water.contains(x,z)&&!keepGround.some(ring=>pointInPolygon([x,z],ring));
   function streetBed(zone,b){
-    const mine=item=>zoneOf(item.points[0][0]).id===zone.id;
+    const mine=item=>zoneOf(...item.points[0]).id===zone.id;
     for(const [ways,half,color,lift] of [[data.drives??[],9,C.asphalt,.01],[data.tracks??[],4.5,C.promenade,.014]])for(const way of ways.filter(mine))
       for(let offset=-half+1.5;offset<half;offset+=3)ribbon(b.street,way.points,3.02,above(lift),color,{offset,keep:openGround});
-    const junctions=(data.junctions??[]).filter(([x])=>zoneOf(x).id===zone.id);
+    const junctions=(data.junctions??[]).filter(([x,z])=>zoneOf(x,z).id===zone.id);
     for(const [i,a] of junctions.entries()){
       const circle=(x,z)=>Array.from({length:20},(_,k)=>[x+Math.cos(k/20*Math.PI*2)*8,z+Math.sin(k/20*Math.PI*2)*8]);
       fill(b.street,circle(...a),above(.018),C.asphalt,3);
@@ -407,7 +427,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
     }
   }
   function bridges(zone,b){
-    for(const s of surfaces.list.filter(s=>s.kind==='bridge'&&zoneOf(s.ring[0][0]).id===zone.id)){
+    for(const s of surfaces.list.filter(s=>s.kind==='bridge'&&zoneOf(...s.ring[0]).id===zone.id)){
       fill(b.ground,s.ring,(x,z)=>s.height(x,z)+.02,C.promenade,3);
       for(const side of [s.left,s.right])for(let i=1;i<side.length;i++){
         const a=side[i-1],c=side[i],n=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/2));
@@ -422,13 +442,13 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   }
   // The streetcar's right of way on Queens Quay, redrawn over the promenade paving.
   function tracks(zone,b){
-    for(const way of (data.tracks??[]).filter(t=>zoneOf(t.points[0][0]).id===zone.id)){
+    for(const way of (data.tracks??[]).filter(t=>zoneOf(...t.points[0]).id===zone.id)){
       ribbon(b.ground,way.points,2.4,flat(.05),C.stone);
       for(const offset of [-.72,.72])ribbon(b.ground,way.points,.09,flat(.068),C.dark,{offset});
     }
   }
   function parkingLot(zone,b){
-    for(const lot of data.lots.filter(l=>zoneOf(l.points[0][0]).id===zone.id))fill(b.ground,lot.points,flat(.043),C.asphalt,5);
+    for(const lot of data.lots.filter(l=>zoneOf(...l.points[0]).id===zone.id))fill(b.ground,lot.points,flat(.043),C.asphalt,5);
   }
   function harbourfront(b,group,own){
     for(const building of data.buildings){
@@ -486,7 +506,11 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   function buildZone(zone){
     const group=new THREE.Group();group.name='toronto:waterfront:'+zone.id;
     const own=[],b=batches();
-    streetBed(zone,b);promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);boardwalk(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);
+    if(zone.id==='island'){drawIslandFurniture(islandBuilders({at,kit:islandKit,own,obstacle:()=>{}}),b,group,'island');decks(zone,b);}
+    else{
+      if(zone.id==='harbour'&&mainDock)islandBuilders({at,kit:islandKit,own,obstacle:()=>{}}).dock(b,group,mainDock,{name:'mainland-berth',label:null});
+      streetBed(zone,b);promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);boardwalk(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);
+    }
     if(zone.id==='garden')musicGarden(b);
     if(zone.id==='hto')hto(b);
     if(zone.id==='harbourfront')harbourfront(b,group,own);
@@ -494,11 +518,11 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       const h=harbourBuilders({data,plan,at,flat,water,kit:{box,rod,bar,fill,ribbon,C,unit,place,densify,signTexture,seeded},lake,level,own});
       h.lovePark(b,group);h.terminal(b,group);h.square(b);
     }
-    for(const t of trees)if(zoneOf(t.x).id===zone.id)tree(b,t);
+    for(const t of trees)if(zoneOf(t.x,t.z).id===zone.id)tree(b,t);
     meshes(b,group,own);root.add(group);
     return {group,dispose(){group.removeFromParent();for(const item of own)item.dispose();}};
   }
-  const distance=([x,z],zone)=>Math.hypot(Math.max(zone.west-x,0,x-zone.east),Math.max(1350-z,0,z-1900));
+  const distance=([x,z],zone)=>Math.hypot(Math.max(zone.west-x,0,x-zone.east),Math.max((zone.north??1350)-z,0,z-(zone.south??1900)));
   function update(position,time){
     lake.update(time);
     if(!position)return;
@@ -515,7 +539,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       if(profile===level)return;level=profile;lake.setQuality(profile);
       for(const zone of zones.values())zone.dispose();zones.clear();
     },
-    harbour:plan,
+    harbour:plan,island:islandPlan,mainlandDock:mainDock,
     stats:()=>({zones:[...zones.keys()],umbrellas:umbrellas.length,gardenBeds:gardens.length,gardenTrees:trees.length,shelters:shelters.length}),
     dispose(){
       root.removeFromParent();

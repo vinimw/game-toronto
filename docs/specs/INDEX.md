@@ -76,5 +76,6 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0072](0072-toronto-waterfront-v6.md) | Waterfront: Queens Quay, Harbourfront, HTO Park e Music Garden (Toronto V6) | implementada | mapa-dados, render, ui, performance, assets, build-tooling | 0019, 0043; 0065 (personagem salvo); importador, relevo, `toronto-scene.js`, `toronto-ground.js`, `toronto-corridor.js`, objetivos, mapa |
 | [0073](0073-toronto-waterfront-v7-harbour-ferry.md) | Waterfront leste: Harbour Square, Love Park e Jack Layton Ferry Terminal (Toronto V7) | implementada | mapa-dados, render, colisão, ui, performance, ferry | 0072 (V6), 0019, 0043; importador, `toronto-waterfront.js`, `toronto-harbour.js`, `ferry.js`, `toronto-corridor.js` |
 | [0074](0074-agentes-por-tarefa.md) | Subagentes com modelo por tarefa (git-pr, spec-writer) | implementada | processo | todas as tasks futuras |
+| [0074](0074-centre-island-ferry-v8.md) | Balsa jogável e Centre Island (Toronto V8) | implementada | mapa-dados, render, colisão, ui, performance, streaming, transporte | 0073 (V7), 0072, 0019, 0018; importador, `ferry*.js`, `centre-island*.js`, `toronto-waterfront.js`, `main.js` |
 
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.

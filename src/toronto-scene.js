@@ -22,6 +22,7 @@ import {buildSpans} from './toronto-spans.js';
 import {crossingObstacles,deckCeiling,underBridge} from './landmark-crossings.js';
 import {buildTrenches} from './trenches.js';
 import {buildMetroPortals,metroRegistry} from './metro.js';
+import {createFerryService} from './ferry-service.js';
 import {groundTile} from './toronto-ground.js';
 import {createWaterfront} from './toronto-waterfront.js';
 import {buildGardiner,isElevatedRoad} from './toronto-gardiner.js';
@@ -175,6 +176,9 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   if(trenches){scene.add(trenches.root);obstacles.push(...trenches.obstacles);}
   // Spec 0072: the lake and the waterfront, and the Gardiner lifted off the ground.
   const waterfront=world.city?.waterfront&&ground?.water?createWaterfront(world.city.waterfront,{ground,water:ground.water,surfaces:world.city.waterSurfaces}):null;
+  // Spec 0074 (V8): the ferry: the vessel, the terminals' auras, where the boat lies.
+  const standY=(x,z)=>world.city?.waterSurfaces?.height(x,z)??groundY(x,z);
+  const ferry=world.city?.waterfront?.island&&ground?.water?createFerryService({scene,city:world.city,ground,groundY,standY,waterY:ground.water.level,quality}):null;
   const gardiner=world.city?.waterfront&&ground?buildGardiner(world.city.waterfront,{ground,roads:world.city.overview?.roads??[]}):null;
   // Spec 0072: cars on Queens Quay West, moved and drawn only while she is at the waterfront.
   const quayPlan=waterfront&&world.city.waterfront.drives?.length?quayTrafficPlan(world.city.waterfront.drives):null;
@@ -235,10 +239,12 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       }
       if(position)streaming.update(position,velocity);
       waterfront?.update(position??null,now/1000);
+      ferry?.update(dt,position??null);
       landmarks?.update(position);
       if(frame?.camera)landmarks?.skyline(frame.camera.position.toArray(),scene.fog?.color??null);
       if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);}
     },
+    ferry,
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
       // Spec 0018: every sector within the load radius of the spawn is built before the screen opens.
@@ -267,7 +273,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       disposed=true;if(activeGround()===ground)setActiveGround(null);
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
+      gate?.removeFromParent();ferry?.dispose();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
       surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },

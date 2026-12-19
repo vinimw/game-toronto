@@ -1,5 +1,6 @@
 export {MEMORY_ID} from './memories.js';
 import {MEMORY_ID} from './memories.js';
+import {addItem as bagAdd,removeItem as bagRemove,countOf} from './inventory.js';
 
 const SAVE_KEY='toronto-live-progress-v1';
 const SAVE_VERSION=2;
@@ -25,7 +26,7 @@ export function createGameState(storage) {
   const state={
     discoveredMemories:cleanIds(saved?.discoveredMemories),
     unlockedMemories:cleanIds(saved?.unlockedMemories),
-    inventory:Array.isArray(saved?.inventory)?saved.inventory.filter(v=>typeof v==='string'):[],
+    inventory:Array.isArray(saved?.inventory)?saved.inventory.filter(v=>typeof v==='string'&&v):[],
     progress:saved?.progress && typeof saved.progress==='object' && !Array.isArray(saved.progress)?saved.progress:{},
   };
   try {
@@ -63,5 +64,9 @@ export function createGameState(storage) {
     return true;
   }
   const hasArrived=id=>Boolean(state.progress.arrivals?.[id]);
-  return {state,save,discoverMemory,unlockMemory,markArrival,hasArrived};
+  // The bag (spec 0074): one id per piece; every change is saved.
+  const addItem=(id,n=1)=>{const ok=bagAdd(state.inventory,id,n);if(ok)save();return ok;};
+  const removeItem=(id,n=1)=>{const ok=bagRemove(state.inventory,id,n);if(ok)save();return ok;};
+  const itemCount=id=>countOf(state.inventory,id);
+  return {state,save,discoverMemory,unlockMemory,markArrival,hasArrived,addItem,removeItem,itemCount};
 }
