@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
 import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
+import {MALL,isYongeFrontage,yongeUnits,dressYongeWall} from './yonge-frontages.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
@@ -342,14 +343,24 @@ const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new TH
 const SLAB=new THREE.Color(0xe9ebe9),CONCRETE_GREY=new THREE.Color(0xc4bfb5),DARK_GLASS=new THREE.Color(0x9aa6ab),SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
 
 function signAtlas(shops,size){
-  const rows=Math.max(1,shops.length),h=Math.round(size/8);
+  const rows=Math.max(1,shops.length),h=Math.min(Math.round(size/8),Math.floor(4096/rows));
   const [element,ctx]=canvas(size,h*rows);
   shops.forEach((shop,i)=>{
     const y=i*h,name=shop.tags?.name??'';
     ctx.fillStyle=shop.color;ctx.fillRect(0,y,size,h);
     ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(0,y,size,h*.12);
     ctx.font=`600 ${Math.round(h*.52)}px "Helvetica Neue", Arial, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='#f4efe2';ctx.fillText(name.toUpperCase(),size/2,y+h*.54,size*.92);
+    if(shop.script)ctx.font=`italic 700 ${Math.round(h*.77)}px "Brush Script MT", "Apple Chancery", cursive`;
+    ctx.fillStyle=shop.ink??'#f4efe2';
+    const label=shop.script?name:name.toUpperCase();
+    if(shop.at){
+      const scale=size*.84/Math.max(1,ctx.measureText(label).width);
+      ctx.save();
+      ctx.translate(size/2,y+h*.54);
+      ctx.scale(scale,1);
+      ctx.fillText(label,0,0);
+      ctx.restore();
+    }else ctx.fillText(label,size/2,y+h*.54,size*.92);
   });
   return {texture:canvasTexture(element,{repeat:false}),rows};
 }
@@ -365,7 +376,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const plans=kept.filter(v=>!v.phantom).map(v=>{if(v.y0>(v.plan.minY??0)+.01)v.plan.minY=v.y0;return v.plan;});
   const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch(),condo=new Batch(),precast=new Batch();
   const outlines=plans.map(p=>p.ring);
-  const allShops=[];
+  const allShops=[], customSigns=[];
   const box=new THREE.BoxGeometry(1,1,1);
   // A wall quad from a to b between y0 and y1, UVs in tiles.
   const wall=(batch,a,b,y0,y1,normal,color,tileW,tileH,v0=0)=>{
@@ -386,6 +397,46 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const n=[dz/length,-dx/length];
     trim.add(box,place((a[0]+b[0])/2+n[0]*out/2,y,(a[1]+b[1])/2+n[1]*out/2,-Math.atan2(dz,dx),[length+out*2,thick,out]),color);
   };
+  const frontageTools=(plan,edge)=>{
+    const {a,b,length,normal}=edge;
+    const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const at=(t,y,out)=>[a[0]+(b[0]-a[0])*t/length+normal[0]*out,y,a[1]+(b[1]-a[1])*t/length+normal[1]*out];
+    return {
+      panel(start,end,bottom,top,out,depth,color){
+        if(end<=start)return;
+        trim.add(box,place(...at((start+end)/2,(bottom+top)/2,out),yaw,[end-start,top-bottom,depth]),color);
+      },
+      sign(label){customSigns.push({...label,at,plan,normal,tags:{name:label.name}});},
+    };
+  };
+  const shopUnits=(y,units,panel,sign)=>{
+    for(const unit of units){
+      const {start,end,door,pier,color}=unit;
+      const width=end-start,centre=(start+end)/2;
+      panel(start,end,y+.04,y+4.2,.08,.13,0x242627);
+      const columns=Math.max(1,Math.round(width/1.8));
+      const pitch=width/columns;
+      const entrance=Math.floor(columns*(door ? .43 : .5));
+      for(let i=0;i<columns;i++){
+        const left=start+i*pitch,right=left+pitch;
+        const isDoor=i===entrance;
+        panel(left+.055,right-.055,y+(isDoor?.1:.58),y+3.28,.17,.08,isDoor?door??0x383638:0x2b3334);
+        if(isDoor){
+          panel(left+.15,right-.15,y+.35,y+2.63,.23,.05,0x475150);
+          panel(left+pitch*.53,left+pitch*.60,y+1.06,y+1.55,.29,.055,0xb7b4ac);
+          if(door)panel(left+pitch*.47,left+pitch*.53,y+.23,y+2.71,.29,.07,door);
+        }else{
+          panel(left+.13,right-.13,y+.74,y+2.78,.23,.05,i%3===0?0x45565a:0x36474c);
+          panel(left+.1,right-.1,y+1.01,y+1.07,.28,.05,0x555b57);
+        }
+      }
+      const cap=Math.min(.55,width*.1);
+      panel(start,start+cap,y+.04,y+3.45,.21,.22,pier??0x605953);
+      panel(end-cap,end,y+.04,y+3.45,.21,.22,pier??0x605953);
+      panel(start,end,y+3.36,y+4.16,.2,.18,color);
+      sign({...unit,centre,width:Math.min(width*.94,Math.max(3,unit.name.length*(door ? .65 : .45))),y:y+3.41,height:.7,depth:.31});
+    }
+  };
   // Extruded prism for a ring between y0 and y1 in the given style.
   const prism=(plan,ring,y0,y1,style,rand,{parapet=true,cornice=false}={})=>{
     const tint=style==='tower'?plan.concrete:plan.tint;
@@ -393,10 +444,26 @@ export function buildTorontoBuildings(world,features,quality='high'){
       const a=ring[i],b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       if(length<.05)continue;
       const normal=[(b[1]-a[1])/length,-(b[0]-a[0])/length];
+      const edge=ring===plan.ring?plan.edges[i]:null;
+      if(edge&&y0===0){
+        const {panel,sign}=frontageTools(plan,edge);
+        dressYongeWall(plan,edge,y0,y1-y0,panel,sign);
+        if(isYongeFrontage(edge)&&plan.osmId!==MALL&&plan.osmId!==804493285){
+          const units=yongeUnits(plan,edge,nearSegment);
+          if(units.length){
+            shopUnits(y0,units,panel,sign);
+            if(style==='brick'&&y1>=4.2){
+              wall(brick,a,b,4.2,y1+(parapet?.75:0),normal,tint,6,plan.storey*2);
+              windowTrim(a,b,normal,4.2,y1,plan.storey);
+              continue;
+            }
+          }
+        }
+      }
       if(style==='concrete'){
         // Spec 0077 (revisão 1): 1970s precast concrete office block (Canada Square, 2190 Yonge): deep vertical
         // fins and dark recessed windows; a glazed, darker ground floor.
-        wall(precast,a,b,y0,y1,normal,CONCRETE_GREY,6,STOREY.civic*2,0);
+        wall(precast,a,b,y0,y1,normal,CONCRETE_GREY,6,(plan.osmId===MALL?STOREY.tower:STOREY.civic)*2,0);
         if(y0===0)wall(curtain,[a[0]+normal[0]*.03,a[1]+normal[1]*.03],[b[0]+normal[0]*.03,b[1]+normal[1]*.03],0,Math.min(4,y1),normal,DARK_GLASS,6,6,0);
         if(parapet)ledge(a,b,y1+.4,.08,.8,CONCRETE_GREY);
         continue;
@@ -542,7 +609,8 @@ export function buildTorontoBuildings(world,features,quality='high'){
         if(!part.levels)continue;
         const ring=normalizeRing(part.points);if(!ring)continue;
         const y0=part.minLevel*storey;
-        if(part.part==='elevator'||(own&&part.minLevel>=own))volumes.push({ring,y0,y1:part.levels*storey,draw:'bare'});
+        if(part.part==='elevator'||(own&&part.minLevel>=own))volumes.push({ring,y0,y1:part.levels*storey,draw:plan.osmId===MALL?'concrete':'bare'});
+        else if(plan.osmId===MALL&&part.levels>=7)volumes.push({ring,y0,y1:part.levels*storey,draw:'concrete'});
         else if(part.material==='concrete')volumes.push({ring,y0,y1:part.levels*STOREY.civic,draw:'concrete'}); // spec 0077 (revisão 1)
         else if(part.levels<=4)volumes.push({ring,y0,y1:part.levels*STOREY.walkup,draw:'brick'});
         else volumes.push({ring,y0,y1:part.levels*storey,draw:'tower'});
@@ -560,7 +628,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.minY){if(plan.height-plan.minY>.3)prism(plan,plan.ring,plan.minY,plan.height,plan.face,rand,{cornice:plan.face==='brick'});continue;}
     if(plan.face!=='brick'){prism(plan,plan.ring,0,plan.height,plan.face,rand);continue;}
     prism(plan,plan.ring,0,plan.height,'brick',rand,{cornice:true});
-    if(plan.type==='walkup')porches(plan,rand);
+    if(plan.type==='walkup'&&plan.osmId!==56522543)porches(plan,rand);
     // Rooftop details: a hatch box on larger roofs.
     if(plan.ring.length&&plan.height>6){
       const [cx,cz]=centroid(plan.ring);
@@ -576,9 +644,18 @@ export function buildTorontoBuildings(world,features,quality='high'){
   }
   Batch.lift=0;
   // Shop signs: one atlas, one quad per named shop on its storefront.
-  const named=allShops.filter(s=>s.shop?.tags?.name).map(s=>({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()}));
+  const named=[...allShops.filter(s=>s.shop?.tags?.name).map(s=>({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()})),...customSigns];
   const atlas=named.length?signAtlas(named,quality==='low'?512:1024):null;
   named.forEach((s,i)=>{
+    if(s.at){
+      const {centre,width,y,height,depth}=s;
+      const u0=centre+width/2,u1=centre-width/2;
+      const v0=1-(i+1)/atlas.rows,v1=1-i/atlas.rows;
+      Batch.lift=s.plan.base??0;
+      signs.quad(s.at(u0,y,depth),s.at(u1,y,depth),s.at(u1,y+height,depth),s.at(u0,y+height,depth),
+        0xffffff,[s.normal[0],0,s.normal[1]],[[0,v0],[1,v0],[1,v1],[0,v1]]);
+      return;
+    }
     // Text runs to the right of someone facing the storefront (looking along -normal).
     const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz),d=[s.normal[1],-s.normal[0]];
     const w=Math.min(length*.8,Math.max(3,s.tags.name.length*.42)),mid=[s.a[0]+dx/2,s.a[1]+dz/2];

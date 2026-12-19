@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {planBuilding} from '../src/toronto-buildings.js';
+import {nearSegment} from '../src/geo.js';
+import {dressYongeWall,isYongeFrontage,yongeUnits} from '../src/yonge-frontages.js';
+
+async function loadPlans(sector) {
+  const file = new URL(`../public/data/toronto-context/toronto_${sector}.json`, import.meta.url);
+  const data = JSON.parse(await readFile(file, 'utf8'));
+  const features = [...data.roads,...data.edge].map(road => ({kind:'path',tags:road,points:road.points}));
+  const world = {features,city:{points:data.points,buildingParts:data.parts}};
+  return data.buildings.map(building => planBuilding(building,world)).filter(Boolean);
+}
+
+test('the Broadway Tim Hortons occupies the corner unit on Yonge', async () => {
+  const plan = (await loadPlans('26_-32')).find(building => building.osmId === 56522543);
+  const edge = plan.edges.find(isYongeFrontage);
+  const units = yongeUnits(plan,edge,nearSegment);
+  assert.deepEqual(units.map(unit => unit.name), ['Grazie Ristorante','Mizzica','Tim Hortons']);
+  assert.equal(units[1].end,units[2].start);
+  assert.equal(units[2].end,edge.length);
+  assert.ok(edge.b[1] < edge.a[1], 'the corner unit is at the Broadway end of the wall');
+});
+
+test('the Centre and TD signs fit the Midtown footprint edges', async () => {
+  const plans = await loadPlans('26_-31');
+  const labels = [];
+  for (const plan of plans.filter(building => [34228019,804493285].includes(building.osmId))) {
+    for (const edge of plan.edges) {
+      dressYongeWall(plan,edge,0,plan.height,()=>{},label => {
+        assert.ok(label.centre-label.width/2 >= 0);
+        assert.ok(label.centre+label.width/2 <= edge.length+1e-8);
+        labels.push(label.name);
+      });
+    }
+  }
+  for (const name of ['CINEPLEX CINEMAS','YONGE EGLINTON CENTRE','WINNERS','PICKLE BARREL','SEPHORA','LCBO','TD']) {
+    assert.ok(labels.includes(name), name);
+  }
+});
