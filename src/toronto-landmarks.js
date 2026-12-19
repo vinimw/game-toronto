@@ -13,6 +13,7 @@ import {landmarkOrigin,landmarkBaseY,toLandmark} from './landmark-frame.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {disposeScene} from './scene-resources.js';
 import {parkObstacles,parkerAnchors} from './the-parker.js';
+import {redpathRoehamptonObstacles,redpathRoehamptonAnchors} from './redpath-roehampton.js';
 
 export const LANDMARK_MODELS={
   'cn-tower':{far:'assets/landmarks/cn-tower-far.glb',near:'assets/landmarks/cn-tower-near.glb',nearRadius:900,skyline:true},
@@ -24,6 +25,8 @@ export const LANDMARK_MODELS={
   // Spec 0078 (V12): The Parker (far silhouette from Yonge–Eglinton) and the park at 100 Broadway Ave.
   'the-parker':{far:'assets/landmarks/the-parker-far.glb',near:'assets/landmarks/the-parker-near.glb',nearRadius:700},
   'redpath-parkette':{near:'assets/landmarks/redpath-parkette-near.glb',nearRadius:400}, // revisão 2
+  // Revisão 4: the building site at Redpath & Roehampton (crane and frame far), with the two corner plazas near.
+  'redpath-roehampton':{far:'assets/landmarks/redpath-roehampton-far.glb',near:'assets/landmarks/redpath-roehampton-near.glb',nearRadius:450},
 };
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
@@ -53,6 +56,7 @@ export function landmarkObstacles(data){
   const out=[];
   for(const l of data?.landmarks??[]){
     if(l.id==='skywalk'||l.id==='rod-robbie-bridge')continue; // elevated: piers come from src/landmark-crossings.js
+    if(l.id==='redpath-roehampton'){out.push(...redpathRoehamptonObstacles(l));continue;} // spec 0078 (revisão 4): hoarding, columns, furniture
     if(l.walkable){if(l.id==='redpath-parkette')out.push(...parkObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
     for(const e of l.extras??[])if(e.tags?.building)out.push(polygonObstacle(`landmark:${l.id}:${e.osmId}`,e.points.slice(0,-1),{kind:'building',osmId:e.osmId,landmark:l.id}));
@@ -125,7 +129,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   }
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
-  const anchors=parkerAnchors(data?.landmarks);
+  const anchors=[...parkerAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton'))];
   if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},

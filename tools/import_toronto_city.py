@@ -957,6 +957,9 @@ def main(argv=None):
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
     wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[MIDTOWN_SOURCE] if MIDTOWN_SOURCE.exists() else []) if v4 else (raw, source_digest, sources)
+    if v4 and MIDTOWN_SOURCE.exists():
+        from toronto_corridor import midtown_owner_edits
+        midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)
     trees_body = json.loads(gzip.decompress(TREES_SOURCE.read_bytes()))
     if MIDTOWN_TREES.exists():  # spec 0077: wards 08 and 12, inside the Midtown boxes
         seen = {t['id'] for t in trees_body['trees']}

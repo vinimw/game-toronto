@@ -77,3 +77,25 @@ Task V12 do board (issue #47): tornar The Parker reconhecível (de longe, da rua
     A regra atingiu 5 caminhos em Midtown (128248025, 205572912, 205575720, 215344574, 228545661). A geometria do OSM não muda, só o desenho; mudaram 7 setores de Midtown e o overview.
   - **Teste novo:** o caminho chega à calçada, curva sem quinas (menos de 35° entre segmentos), e nenhuma árvore ou prédio fica no caminho nem na calçada além da entrada de carros.
   - **Validação:** `npm test` 417/417, unittest do importador, os dois builds e `check-pages-dist` OK.
+- 2026-12-19 — **Revisão 4**. Pedido do usuário: a esquina de Redpath & Roehampton, com 7 prints, incluindo um Street View de 2026. Pontos: a obra ("um predio em contrucao… colocar um guincho e algumas partes de predio endo contruidas, bem real"), o estacionamento, as artes na frente do 150 Redpath, a passagem estreita, a segunda passagem que não existe e a esquina como no Maps.
+  - **Obra:** novo landmark `redpath-roehampton` (outline `landuse=construction` 1422571402, `keepGround`, sólido). Modelo `tools/landmarks/redpath-roehampton.mjs` (near: 13 361 triângulos / 668 KB; far: 76 triângulos / 9 KB), layout compartilhado em `src/redpath-roehampton.js`. Itens:
+    - tapume de 2,75 m com faixa azul e portão de tela na Roehampton;
+    - torre de 32 × 20 m com núcleo de concreto, 5 andares fechados com vidro, 4 lajes abertas e 3 andares de estrutura com telas de proteção, fôrmas e arranques de ferragem no topo;
+    - guindaste de torre de 58 m com lança de 46 m, contralança e contrapesos, cabine, carrinho e carga de vergalhões no gancho;
+    - escritório de obra em dois contêineres, banheiro químico e pilhas de material.
+    
+    O far mostra o guindaste e a torre de longe. Tamanhos e desenho são estimativa ilustrativa.
+  - **Frente do 150 Redpath:** a observação do Street View (só olhado, não copiado): praça sob as alas leste, canteiros, mural e esculturas. As partes 1024100993 e 1024100994 passam a começar a 7 m (`min_height`; a 1024100994 já tinha `building:min_level=4` no OSM), e o térreo fica aberto. O modelo adiciona:
+    - colunas, forro sob as alas e piso da praça até a calçada;
+    - dois canteiros com arbustos;
+    - um mural de faixas coloridas;
+    - duas esculturas originais "no espírito" do que existe ali, não réplicas: uma figura amarela alta sobre quatro pernas e uma criatura branca com espinhos coloridos.
+  - **Esquina NE (177 Redpath, em frente ao Acadian Court):** piso pavimentado, canteiro de terra com borda de granito na curva da calçada, degraus-assento de pedra em L e duas árvores.
+  - **Correções do dono, com conferência na imagem aérea** (`MIDTOWN_EDITS` em `tools/toronto_corridor.py`, aplicado ao OSM mesclado):
+    - removida a segunda rampa para a garagem do Minto Roehampton (122453292, traço Bing de 2011 paralelo à 1571502618);
+    - a passagem a oeste do 150 Redpath (208293365) agora segue até o estacionamento dos fundos, com uma faixa e 3,2 m;
+    - novo estacionamento (way sintética −78001) no gramado entre essa passagem, o Radley e as lojas.
+  - **Colisão:** tapume, colunas, canteiros, esculturas, degraus e árvores da esquina. **Âncoras `pending`:** `redpath-roehampton:site-gate`, `:150-redpath-plaza` e `:177-redpath-corner`, todas fora de qualquer obstáculo.
+  - **Testes:** novo `tests/redpath-roehampton.test.js` (4 testes); o teste do importador foi atualizado.
+  - **Validação:** `npm test` 421/421, unittest do importador, os dois builds e `check-pages-dist` OK. Na esquina: 165 FPS, 185 draw calls, 1,31 M triângulos.
+  - **Limitações:** o projeto real da obra (altura, forma, guindaste) não está em dado aberto. As esculturas e o mural são substitutos originais. O estacionamento não tem faixas pintadas.

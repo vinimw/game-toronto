@@ -119,6 +119,47 @@ def estimate_park_trees(parks, walks, avoid):
     return out
 
 
+# Spec 0078 (revisão 4): what the owner reports at Redpath & Roehampton, checked against the aerial imagery
+# (looked at, not copied) where it shows it. Local metres; applied to the merged OSM before anything is read.
+#   drop: the second driveway to the Minto Roehampton garage (122453292, a 2011 Bing trace beside 1571502618:
+#         one ramp in reality);
+#   extend/tags: the lane west of 150 Redpath (208293365) runs on, one narrow lane, to the parking behind the tower;
+#   add: that parking (the lawn between the lane, the Radley and the shops: cars in the imagery);
+#   tags: 150 Redpath's two 7-storey east wings stand over an open plaza (columns, recessed ground floor).
+MIDTOWN_EDITS = {
+    'drop': {122453292},
+    'extend': {208293365: [(5719.4, -6252.0), (5722.6, -6241.0), (5724.0, -6236.0)]},
+    'tags': {208293365: {'width': '3.2', 'lanes': '1'}, 1024100993: {'min_height': '7'}, 1024100994: {'min_height': '7'}},
+    'add': [{'id': -78001, 'tags': {'amenity': 'parking', 'parking': 'surface', 'access': 'private', 'note': 'owner-reported'},
+             'ring': [(5686, -6234), (5694, -6242), (5718, -6249), (5725, -6247), (5739, -6251), (5741, -6244), (5758, -6249),
+                      (5766, -6251), (5769, -6243), (5732, -6230), (5721, -6227), (5702, -6222), (5688, -6220)]}],
+}
+
+
+def midtown_owner_edits(raw, origin):
+    """Spec 0078 (revisão 4): applies MIDTOWN_EDITS to a merged OSM body in place."""
+    lat0, lon0 = origin['lat'], origin['lon']
+    k = 111_320 * math.cos(math.radians(lat0))
+    serial = [-78100]
+
+    def node(x, z):
+        serial[0] -= 1
+        raw['elements'].append({'type': 'node', 'id': serial[0], 'lat': lat0 - z / 111_320, 'lon': lon0 + x / k})
+        return serial[0]
+    raw['elements'] = [e for e in raw['elements'] if not (e['type'] == 'way' and e['id'] in MIDTOWN_EDITS['drop'])]
+    for e in raw['elements']:
+        if e['type'] != 'way':
+            continue
+        if e['id'] in MIDTOWN_EDITS['extend']:
+            e['nodes'] = [node(*p) for p in reversed(MIDTOWN_EDITS['extend'][e['id']])] + e['nodes']  # its first node is the south end
+        if e['id'] in MIDTOWN_EDITS['tags']:
+            e['tags'] = {**e.get('tags', {}), **MIDTOWN_EDITS['tags'][e['id']]}
+    for item in MIDTOWN_EDITS['add']:
+        ids = [node(*p) for p in item['ring']]
+        raw['elements'].append({'type': 'way', 'id': item['id'], 'nodes': ids + [ids[0]], 'tags': dict(item['tags'])})
+    return raw
+
+
 def driveway_link(line, sidewalks, reach=9.0, back=3.5):
     """Spec 0078 (revisão 3): line[0] is a path's loose end on a driveway. The curve from that end to the
     nearest sidewalk point within `reach` m: [end, ..., sidewalk point], or None. The curve is tangent to the
@@ -202,6 +243,14 @@ LANDMARKS = [
     # (way 105782064, structure node 9102642276) and the furniture (bench, drinking water, bins).
     {'id': 'redpath-parkette', 'name': 'Redpath Avenue Parkette', 'outline': 115224384, 'extra': [105782064], 'entrances': [], 'address': '130 Erskine Ave',
      'nodes': [9102642276, 8441855496, 3049652628, 3049652626, 3049652627], 'walkable': True, 'keepGround': True},
+    # Revisão 4: the building site at the north-west corner of Redpath & Roehampton (landuse=construction 1422571402; a
+    # tower under construction for years, owner) as a fenced site with a tower crane and the frame going up; its model
+    # also carries the street furniture of two neighbouring corners, placed from reference ways that stay in the sectors
+    # (`refs`): the plaza under 150 Redpath's east wings (Street View 2026, looked at: paving, planters, a mural wall,
+    # two sculptures; drawn as original stand-ins) and the paved corner of 177 Redpath (seat steps, a planting bed).
+    {'id': 'redpath-roehampton', 'name': 'Construction site', 'outline': 1422571402, 'extra': [], 'entrances': [],
+     'address': 'Redpath Ave & Roehampton Ave', 'keepGround': True,
+     'refs': [1024100992, 1024100993, 1024100994, 1464993564, 1464993560, 1179807418, 56495110]},
 ]
 
 
@@ -259,12 +308,14 @@ def landmark_layer(raw, nodes, project):
         paths = [{'osmId': w['id'], 'points': pts(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
                  if spec.get('walkable') and w.get('tags', {}).get('highway') in ('footway', 'path', 'pedestrian') and all(n in nodes for n in w['nodes'])
                  and any(point_in(q, ring) for q in pts(w))]
+        refs = [{'osmId': w['id'], 'tags': {k: v for k, v in w.get('tags', {}).items() if k in ('building', 'building:part', 'building:levels', 'highway', 'footway')},
+                 'points': pts(w)} for w in (ways.get(r) for r in spec.get('refs', [])) if w and all(n in nodes for n in w['nodes'])]
         t = outline.get('tags', {})
         out.append({'id': spec['id'], 'name': spec['name'], **({'altName': spec['altName']} if 'altName' in spec else {}),
                     **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
                     'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
                     'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features,
-                    **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True, 'paths': paths} if spec.get('walkable') else {})})
+                    **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True, 'paths': paths} if spec.get('walkable') else {}), **({'refs': refs} if refs else {})})
     return out, excluded
 
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.

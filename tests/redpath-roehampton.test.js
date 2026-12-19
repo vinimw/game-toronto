@@ -1,0 +1,66 @@
+// Spec 0078 (revisão 4): Redpath Ave & Roehampton Ave — the building site, 150 Redpath's plaza, 177 Redpath's
+// corner, and the owner-reported fixes to the driveways and the parking behind 150 Redpath.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,stat} from 'node:fs/promises';
+import {LANDMARK_MODELS,landmarkObstacles} from '../src/toronto-landmarks.js';
+import {siteLayout,frontageLayout,cornerLayout,redpathRoehamptonAnchors,inPoly} from '../src/redpath-roehampton.js';
+
+const root=new URL('../',import.meta.url);
+const read=async path=>JSON.parse(await readFile(new URL(path,root)));
+const sectorOf=([x,z])=>`toronto:${Math.floor(x/200)}:${Math.floor(z/200)}`;
+let cached;
+const load=async()=>cached??=(async()=>{const landmarks=await read('public/data/toronto-landmarks.json'),data=await read('public/data/toronto-city.osm.json');
+  const site=landmarks.landmarks.find(l=>l.id==='redpath-roehampton');
+  const body=async p=>read('public/'+data.sectors.find(s=>s.id===sectorOf(p)).context);
+  return {landmarks,data,site,body};})();
+
+test('the building site is a fenced landmark from its OSM outline, keeping its ground and the neighbours',async()=>{
+  const {site,body}=await load();
+  assert.equal(site.osmId,1422571402);assert.ok(!site.walkable);
+  assert.deepEqual(site.refs.map(r=>r.osmId).sort(),[1024100992,1024100993,1024100994,1179807418,1464993560,1464993564,56495110].sort());
+  const sector=await body([5740,-6330]);
+  assert.ok(sector.plazas.some(p=>p.osmId===1422571402&&p.surface==='dirt'),'the site keeps its dirt');
+  const tower=await body([5760,-6280]);
+  assert.ok(tower.buildings.some(b=>b.osmId===210544441),'150 Redpath stays a sector building');
+  const S=siteLayout(site);
+  for(const p of [...S.tower.corners,S.crane.base,...S.office])assert.ok(inPoly(p,S.ring),'inside the site: '+p);
+});
+
+test('150 Redpath stands over an open plaza; the corner of 177 Redpath is paved',async()=>{
+  const {site,body}=await load();
+  const parts=(await body([5776,-6280])).parts.filter(p=>[1024100993,1024100994].includes(p.osmId));
+  assert.equal(parts.length,2);for(const p of parts)assert.equal(p.minHeight,7);
+  const F=frontageLayout(site);assert.ok(F.columns.length>=6&&F.sculptures.length===2&&F.planters.length===2);
+  for(const s of F.sculptures)assert.ok(inPoly(s.at,F.plaza),'sculpture on the plaza');
+  const C=cornerLayout(site);assert.ok(C.steps.length===6&&C.trees.length===2);
+  const court=C.court;for(const p of C.plaza)assert.ok(!inPoly(p,court),'corner plaza clear of Acadian Court');
+});
+
+test('owner-reported fixes: one garage ramp, a narrow lane to the parking, the parking behind 150 Redpath',async()=>{
+  const {body}=await load();
+  const north=await body([5675,-6300]);
+  assert.ok(!north.roads.some(r=>r.osmId===122453292),'the second ramp is gone');
+  assert.ok(north.roads.some(r=>r.osmId===1571502618),'one ramp stays');
+  const lane=(await body([5715,-6260])).roads.filter(r=>r.osmId===208293365);
+  assert.ok(lane.length&&lane.every(r=>Number(r.width)<=3.5&&r.lanes==='1'));
+  const end=lane.flatMap(r=>r.points).reduce((m,p)=>p[1]>m[1]?p:m);
+  assert.ok(Math.hypot(end[0]-5724,end[1]+6236)<1,'the lane reaches the parking aisle');
+  const lot=(await body([5730,-6238])).plazas.find(p=>p.osmId===-78001);
+  assert.ok(lot&&lot.surface==='asphalt','the parking behind 150 Redpath');
+});
+
+test('LODs, collision and anchors',async()=>{
+  const {landmarks,site}=await load();
+  const size=async p=>(await stat(new URL('public/'+p,root))).size;
+  const model=LANDMARK_MODELS['redpath-roehampton'];
+  assert.ok(await size(model.near)<800e3&&await size(model.far)<20e3);
+  const obstacles=landmarkObstacles(landmarks).filter(o=>o.landmark==='redpath-roehampton');
+  assert.ok(obstacles.some(o=>o.id==='landmark:redpath-roehampton'),'the hoarding is solid');
+  assert.ok(obstacles.filter(o=>o.id.includes(':column-')).length>=6);
+  const anchors=redpathRoehamptonAnchors(site);
+  assert.deepEqual(anchors.map(a=>a.id),['redpath-roehampton:site-gate','redpath-roehampton:150-redpath-plaza','redpath-roehampton:177-redpath-corner']);
+  const all=landmarkObstacles(landmarks);
+  for(const a of anchors){assert.equal(a.content,'pending');
+    assert.ok(all.every(o=>!inPoly(a.position,o.points)),a.id+' stands outside every obstacle');}
+});
