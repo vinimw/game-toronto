@@ -1067,6 +1067,13 @@ if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerr
 if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,obstacle:c.diagnostics.obstacle,walk:stats.canWalk(x,z,character.collisionRadius)};};
 if(reviewCapture)window.inspectCameraObstacles=ids=>stats.cameraObstacles.filter(f=>ids.includes(String(f.id)||'')||ids.includes(f.id)).map(f=>({id:f.id,kind:f.kind,min:f.minHeight,h:f.height,pts:f.points}));
 if(reviewCapture)window.bagReview=()=>({items:[...gameState.state.inventory],tickets:ferryTickets(),near:nearFerry?{id:nearFerry.id,kind:nearFerry.kind}:null,gates:ferryTerminals.filter(t=>t.kind==='gate').map(t=>({id:t.id,anchor:t.anchor})),counter:ferryTerminals.find(t=>t.kind==='counter')?.anchor});
+if(reviewCapture)window.reviewGoto=async(x,z,yaw=0)=>{ // review only: stand at a point (streams its sectors first)
+  await stats.streaming?.primeSurroundings?.([x,z],{report:()=>{}});
+  const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
+  avatar.root.position.set(x,y,z);avatar.root.rotation.y=current.yaw=view.yaw=yaw;avatar.resetMotion();
+  Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;stats.streaming?.update?.([x,z],[0,0]);
+  await new Promise(r=>setTimeout(r,1500));return [x,y,z];
+};
 if(reviewCapture)window.bagGive=(id,n=1)=>{const ok=gameState.addItem(id,n);renderBagCount();syncGateBarriers();return ok;};
 if(reviewCapture)window.ferryTravel=async(terminalId,destinationId)=>travelFerry(terminalId,destinationId);
 if(reviewCapture)window.ferryOpen=id=>{const t=ferryTerminalById(ferryTerminals,id);if(t)showFerry(t);};

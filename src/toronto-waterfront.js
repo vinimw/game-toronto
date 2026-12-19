@@ -15,15 +15,23 @@ import {deckRing,edgeDistance,knollLift,waveLift} from './waterfront-geo.js';
 import {planHarbour,harbourBuilders} from './toronto-harbour.js';
 import {mainlandDock,planIsland} from './centre-island.js';
 import {islandBuilders} from './centre-island-build.js';
+import {planCentreville} from './centreville.js';
+import {centrevilleBuilders} from './centreville-build.js';
 
-const ISLAND_ZONE={id:'island',west:6600,east:7400,north:3100,south:3750};
-const ZONES=[{id:'garden',west:5300,east:5950},{id:'hto',west:5950,east:6380},{id:'harbourfront',west:6380,east:6780},
+// Spec 0075 (V9): the island is three zones (the dock and north shore, Centreville, the gardens and the beach), each built
+// only while she is within reach, so the park's geometry is never all in the scene at once.
+const ISLAND_ZONES=[{id:'island',west:6600,east:7400,north:3100,south:3720},{id:'centreville',west:7200,east:7750,north:3400,south:3720},
+  {id:'island-south',west:6900,east:7750,north:3720,south:4350}];
+const MAINLAND_ZONES=[{id:'garden',west:5300,east:5950},{id:'hto',west:5950,east:6380},{id:'harbourfront',west:6380,east:6780},
   // Spec 0073 (V7): Love Park, Harbour Square and the ferry terminal.
-  {id:'harbour',west:6780,east:7700},ISLAND_ZONE];
+  {id:'harbour',west:6780,east:7700}];
+const ZONES=[...MAINLAND_ZONES,...ISLAND_ZONES];
+const isIslandZone=zone=>ISLAND_ZONES.includes(zone);
 // Queens Quay West, sampled from its OSM centreline (local metres).
 const QUAY_LINE=[[5850,1645],[5900,1620],[6000,1596],[6100,1569],[6200,1527],[6300,1498],[6400,1474],[6500,1451],[6600,1423],[6720,1398]];
 // Spec 0074: the island is far south of the mainland zones, so a point's zone depends on z as well.
-const zoneOf=(x,z=0)=>z>2400?ISLAND_ZONE:ZONES.find(zone=>zone!==ISLAND_ZONE&&x<zone.east)??ZONES.at(-2);
+const islandZoneOf=(x,z)=>z>3720?ISLAND_ZONES[2]:x>=7200&&z>=3400?ISLAND_ZONES[1]:ISLAND_ZONES[0];
+const zoneOf=(x,z=0)=>z>2400?islandZoneOf(x,z):MAINLAND_ZONES.find(zone=>x<zone.east)??MAINLAND_ZONES.at(-1);
 const LOAD=480,RELEASE=640;
 
 const color=hex=>new THREE.Color(hex);
@@ -231,6 +239,19 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   if(islandPlan)for(const t of islandPlan.trees)plant(t.kind,t.x,t.z,t.scale);
   const islandKit={box,rod,bar,fill,ribbon,C,unit,place,signTexture};
   const DOCK_LABEL='CENTRE ISLAND FERRY DOCK';
+  // Spec 0075 (V9): Centreville, the gardens and the beach. Planned once from the OSM data of the island.
+  const centrePlan=data.island?planCentreville(data.island):null;
+  const drawCentreville=(cb,b,group,zone=null)=>{
+    if(!centrePlan)return;
+    const mine=p=>!zone||zoneOf(p[0],p[1]).id===zone.id;
+    const part={...centrePlan,rides:centrePlan.rides.filter(r=>mine(r.centre)),gardens:centrePlan.gardens.filter(g=>mine(g.centre)),
+      fences:centrePlan.fences.filter(f=>mine(f.points[0])),beaches:centrePlan.beaches.filter(x=>mine(x.centre))};
+    cb.rides(b,part);cb.gardens(b,part);cb.fences(b,part);cb.beach(b,group,part);
+    const [rx,rz]=centrePlan.rides.find(r=>r.type==='wheel')?.centre??[7288,3538];
+    if(mine([rx-62,rz+10]))cb.sign(b,group,'CENTREVILLE AMUSEMENT PARK',[rx-62,rz+10],[1,0],4.4,9);
+    const beach=centrePlan.beaches.find(x=>x.name==='Manitou Beach');
+    if(beach&&mine([beach.centre[0],beach.box[1]-6]))cb.sign(b,group,'CENTRE ISLAND BEACH',[beach.centre[0],beach.box[1]-6],[0,-1],3.6,7);
+  };
   const drawIslandFurniture=(ib,b,group,only=null)=>{
     if(islandPlan){ib.dock(b,group,islandPlan,{name:'island-dock',label:DOCK_LABEL});ib.viewpoint(b,group,islandPlan.viewpoint);}
     if(mainDock&&only!=='island')ib.dock(b,group,mainDock,{name:'mainland-berth',label:null});
@@ -238,6 +259,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   if(islandPlan){ // collision is registered once, here: the zones only draw
     const scratch=[],group=new THREE.Group();
     drawIslandFurniture(islandBuilders({at,kit:islandKit,own:scratch,obstacle:post}),batches(),group);
+    drawCentreville(centrevilleBuilders({at,kit:islandKit,own:scratch,obstacle:post,wall:solidBox,contains:(x,z)=>water.contains(x,z)}),batches(),group);
     for(const item of scratch)item?.dispose?.();
   }
 
@@ -506,7 +528,10 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   function buildZone(zone){
     const group=new THREE.Group();group.name='toronto:waterfront:'+zone.id;
     const own=[],b=batches();
-    if(zone.id==='island'){drawIslandFurniture(islandBuilders({at,kit:islandKit,own,obstacle:()=>{}}),b,group,'island');decks(zone,b);}
+    if(isIslandZone(zone)){
+      if(zone.id==='island')drawIslandFurniture(islandBuilders({at,kit:islandKit,own,obstacle:()=>{}}),b,group,'island');
+      decks(zone,b);bridges(zone,b);
+      drawCentreville(centrevilleBuilders({at,kit:islandKit,own,obstacle:()=>{},wall:()=>{},contains:(x,z)=>water.contains(x,z)}),b,group,zone);}
     else{
       if(zone.id==='harbour'&&mainDock)islandBuilders({at,kit:islandKit,own,obstacle:()=>{}}).dock(b,group,mainDock,{name:'mainland-berth',label:null});
       streetBed(zone,b);promenade(zone,b);platformsAndWays(zone,b);marinas(zone,b);decks(zone,b);boardwalk(zone,b);bridges(zone,b);tracks(zone,b);parkingLot(zone,b);

@@ -24,7 +24,7 @@ const settle=()=>new Promise(r=>setImmediate(r));
 test('Toronto Islands foundation: WGS84 origin, documented box, X east / Z south',()=>{
   assert.deepEqual(data.origin,{lat:43.65235,lon:-79.465});
   const [x0,z0,x1,z1]=island.box;
-  assert.deepEqual([x0,z0,x1,z1],[6650,3150,7350,3700],'documented bounding box');
+  assert.deepEqual([x0,z0,x1,z1],[6650,3150,7700,4260],'documented bounding box (V9: Centreville to the east, the beach to the south)');
   // The island lies south-east of the Union area: X grows east, Z grows south.
   assert.ok(island.dock.point[0]>data.harbour.ferry.ticket[0]-400&&island.dock.point[1]>data.harbour.ferry.ticket[1]+1500);
   const wgs=localToLatLon(island.dock.point,data.origin);
@@ -42,7 +42,10 @@ test('the island is a hole in the lake: land is not water, the shore is a bounda
   assert.equal(water.contains(...inside),false,'land');
   assert.equal(water.contains(...lake),true,'lake');
   assert.ok(water.shoreDistance(...lake)>0&&water.shoreDistance(...inside)>=0);
-  assert.equal(water.islands.length,1);
+  assert.equal(water.islands.length,2,'Middle Island and the land south of the lagoon');
+  for(const [name,p] of Object.entries({garden:[7121,3968],franklin:[7191,3936],beach:[7139,4118]}))assert.equal(water.contains(...p),false,name+' is land');
+  assert.equal(water.contains(7150,3700),true,'the lagoon between the two is water');
+  assert.equal(water.contains(7139,4235),true,'the open lake south of the beach is water');
   // Shoreline collision: walking off the island edge is blocked unless a pier carries the walker.
   const surfaces=createSurfaces(data,()=>0,water);
   const s=shoreAt(island.dock.point,ring);
@@ -54,7 +57,7 @@ test('the island is a hole in the lake: land is not water, the shore is a bounda
 });
 
 test('terrain extends south over the islands on the same 8 m grid and datum',()=>{
-  assert.equal(terrain.islandExtension.spec,'0074');
+  assert.equal(terrain.islandExtension.spec,'0074+0075');
   assert.equal(terrain.height,terrain.islandExtension.fromRow+terrain.islandExtension.rows);
   assert.equal(terrain.heightsCm.length,terrain.width*terrain.height);
   assert.equal(terrain.sampleSizeMeters[0],8);
