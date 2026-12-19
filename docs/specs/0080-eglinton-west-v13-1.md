@@ -1,6 +1,6 @@
 # 0080 · EC Toronto, Northern District Library e Sake Bar Kushi no corredor Eglinton West (Toronto V13.1)
 
-- **Status:** implementada (validação manual do dono pendente)
+- **Status:** implementada, com pendências abertas até o ok do Vinicius (ver *Pendências abertas*); não dar como fechada antes disso
 - **Data:** 2026-12-19
 - **Área:** landmark, render, colisão, mapa-dados, ui, performance
 - **Depende de:** 0043 (pipeline de landmarks: quadro, near/far, colisão pela planta, mapa), 0077 (Midtown, estação Eglinton, caixas e eixos do corredor), 0078 (âncoras, travessias automáticas de Midtown), 0079 (padrão de landmark de Midtown)
@@ -72,6 +72,17 @@ Task V13.1 do board (issue #58): recriar a EC Toronto (124 Eglinton Ave W, Suite
   - Vizinhos via `MIDTOWN_REFERENCE`, só onde o OSM não diz nada: o escritório atrás (236106304) ganha `building:material=glass` e o prédio de apartamentos a oeste (42474461), concreto claro.
 - **Validação**: `npm test` (JS + importador), `npm run build` e build do Pages com `check-pages-dist`. Capturas antes e depois na Eglinton W (x 4600–4650, cruzamento da Avenue Rd) e da EC, no Chrome com GPU Metal: 60 FPS no HUD, sem erros. Teste novo de continuidade do greide com ways curtas.
 - **Limitações**: sem carros estacionados (o avatar atravessaria os modelos); letreiros das lojas genéricos (só "MARKET"); proporções e cores estimadas; cruzamento da Avenue Rd ainda sem meio-fio em relevo.
+
+## Pendências abertas até o ok do Vinicius
+O dono aprovou a V13.1 por ora (revisões 1 e 2), mas esta spec só fecha quando ele der o ok destes itens. Cada item vai para uma task própria, com spec própria, quando for detalhado.
+- **Parkwood (6 Parkwood Ave):** ajustes pendentes, inclusive no próprio prédio, a detalhar com o dono (ele mandou referência de rua). Fica aberto até ele dar o ok de Parkwood.
+- **Região de The Parker e da Eglinton:** itens pendentes, a detalhar. Os resíduos conhecidos desta PR:
+  - carros estacionados não colocados (a personagem atravessaria os modelos);
+  - meio-fio em relevo e abaulamento da pista, que não cabem na grade de 8 m do terreno;
+  - contornos serrilhados de calçada nas esquinas;
+  - a ciclovia verde contínua da Eglinton só aparece em frente ao Kushi e à EC;
+  - as fachadas são interpretações; a faixa do topo e as lojas da EC não têm texto, fora "MARKET" e "124";
+  - a frente real do Kushi não foi conferida no local (só pela foto do dono).
 
 ## Notas posteriores
 *(append-only)*
