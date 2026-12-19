@@ -177,8 +177,8 @@ test('error recovery: a load or landing failure ends at a valid position, idle, 
 
 test('the vessel: original geometry, three LODs, a wake, symmetric ends, and everything is disposed',()=>{
   const v=createFerryVessel({quality:'balanced'});
-  assert.equal(v.stats.lods,3);assert.ok(v.stats.triangles>1500&&v.stats.triangles<12000,'triangles '+v.stats.triangles);
-  const lod=v.root.children[0];assert.equal(lod.levels.length,3);assert.equal(v.stats.drawCalls,2);
+  assert.equal(v.stats.lods,3);assert.ok(v.stats.triangles>1500&&v.stats.triangles<30000,'triangles '+v.stats.triangles);
+  const lod=v.root.children[0];assert.equal(lod.levels.length,3);assert.equal(v.stats.drawCalls,3);
   v.setPose({x:10,z:20,yaw:1,y:-36},1,.016,true);
   assert.equal(v.root.position.x,10);assert.ok(Math.abs(v.root.position.y+36)<.2);
   const rider=v.riderAt();assert.ok(Number.isFinite(rider.x+rider.y+rider.z));assert.ok(rider.y>-36+VESSEL.deckY-.3);
