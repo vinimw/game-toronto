@@ -113,3 +113,13 @@ Task V12 do board (issue #47): tornar The Parker reconhecível (de longe, da rua
   - **Modelo:** near com 19 381 triângulos / 841 KB; far sem mudança.
   - **Testes:** novo teste "revisão 5" em `tests/redpath-roehampton.test.js` e orçamento do near ajustado para 900 KB. `npm test` 422/422, unittest do importador, os dois builds e `check-pages-dist` passaram.
   - **Limitações:** o desenho das vagas e a escolha dos carros são ilustrativos. As fachadas do Untitled usam o vidro genérico de condomínio do jogo, sem o pódio preto nem as varandas onduladas.
+- 2026-12-19 — **Revisão 6**. Pedido do usuário, com 4 prints: "preciso de ajustes de modo geral da calçada com rua, tem que ser faixa de pedestre e nao algo que vai continuo"; na segunda e na terceira imagem "devem ser predios ou casas colados, nao tem esse buraco que da para chegar no estacionamento"; a passagem da última imagem é a única que existe.
+  - **Faixas de pedestre (geral, Midtown):** `midtown_crossings` em `tools/toronto_corridor.py`, aplicado depois das edições do dono. Dois casos:
+    - Um calçadão ou calçada que cruza uma via de carros sem travessia mapeada a menos de 7 m é cortado nas bordas da via e o trecho sobre o asfalto vira travessia marcada (ladder).
+    - Um calçadão que o OSM termina no meio da rua, no nó da própria rua (era o toco do print 1, na rua perto do Broadway), segue até o outro lado como faixa. Só vale em ruas residenciais, terciárias, secundárias, primárias ou não classificadas.
+    - Resultado: 13 faixas novas. As travessias já mapeadas ficam como estão.
+  - **Segunda imagem** (5673,−6274): o laço de serviço 167925771 era um traço do Bing e o satélite mostra gramado e árvores ali. Removido; o gramado voltou.
+  - **Terceira imagem** (5731,−6220): saíram a passagem de pedestres 798778855, que ia do estacionamento da Eglinton, ao longo do 60185759, até a Eglinton, e a ligação de asfalto entre o pátio de trás do 150 Redpath e esse estacionamento: o corredor 208295496 agora termina no pátio (4 nós), e o pátio não toca mais o estacionamento. Estacionamento da Eglinton e pátio ficam separados.
+  - **Mantida:** a passagem da última imagem (oeste do Montgomery Place, extremo do corredor 208295496).
+  - **Limitações:** o OSM não tem parede entre o pátio e o estacionamento, e os muros do OSM (`barrier=wall`) não são desenhados em Midtown. O fechamento é feito só por retirar os caminhos e o asfalto, sem inventar prédio. Na terceira imagem ainda sobra um beiral claro (calçamento) colado ao 60185759.
+  - **Validação:** novo teste de revisão 6 em `tests/redpath-roehampton.test.js`; `npm test` 423/423, unittest do importador, os dois builds e `check-pages-dist` OK. Conferido no jogo: faixa na rua do print 1; laço da gramado removido.

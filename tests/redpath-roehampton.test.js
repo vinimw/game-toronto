@@ -83,3 +83,20 @@ test('revisão 5: parking with stalls and cars, real trees only, Untitled Toront
   const parts=(await body([5800,-6540])).parts.concat(north.parts).filter(p=>[-78003,-78004].includes(p.osmId));
   assert.deepEqual([...new Set(parts.map(p=>p.levels))].sort((a,b)=>a-b),[26,37]);
 });
+
+test('revisão 6: crossings instead of continuous sidewalks, and the passages that do not exist are gone',async()=>{
+  const {body}=await load();
+  const ids=async(p,k)=>(await body(p))[k].map(w=>w.osmId);
+  assert.ok(!(await ids([5675,-6275],'roads')).includes(167925771),'the Bing loop on the lawn north of Roehampton');
+  assert.ok(!(await ids([5740,-6200],'walks')).includes(798778855),'the footpath between the Eglinton lot and Eglinton');
+  const aisle=(await body([5730,-6238])).roads.filter(r=>r.osmId===208295496);
+  assert.ok(aisle.length&&aisle.every(r=>r.points.every(p=>p[1]<-6234)),'the aisle stops at the court');
+  const crossings=(await body([5845,-6518])).walks.filter(w=>w.footway==='crossing'&&w.osmId<0);
+  assert.ok(crossings.length&&crossings.every(c=>c['crossing:markings']==='ladder'),'the footway that ended mid-street is a marked crossing');
+  const stub=(await body([5845,-6518])).walks.find(w=>w.osmId===215344194);
+  const road=(await body([5845,-6518])).roads.find(r=>r.osmId===42965244);
+  assert.ok(stub&&road,'the footway and the street exist');
+  const end=stub.points.at(-1);
+  const d=Math.min(...road.points.slice(1).map((q,i)=>{const p=road.points[i],dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((end[0]-p[0])*dx+(end[1]-p[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(p[0]+dx*t-end[0],p[1]+dz*t-end[1]);}));
+  assert.ok(d>3,'the walk stops at the kerb, not on the street centre line: '+d);
+});
