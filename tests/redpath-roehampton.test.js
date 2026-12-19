@@ -100,3 +100,14 @@ test('revisão 6: crossings instead of continuous sidewalks, and the passages th
   const d=Math.min(...road.points.slice(1).map((q,i)=>{const p=road.points[i],dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((end[0]-p[0])*dx+(end[1]-p[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(p[0]+dx*t-end[0],p[1]+dz*t-end[1]);}));
   assert.ok(d>3,'the walk stops at the kerb, not on the street centre line: '+d);
 });
+
+test('revisão 7: the lidar excavation west of Redpath is filled to the street level',async()=>{
+  const {GROUND_FILLS,fillPits}=await import('../src/toronto-ground.js');
+  const w=20,h=20,data={zeroMeters:0,heightsCm:new Array(w*h).fill(5000)};
+  for(let r=8;r<12;r++)for(let c=8;c<12;c++)data.heightsCm[r*w+c]=3700;
+  const terrain={width:w,height:h,xAt:c=>5560+c*8,zAt:r=>-6460+r*8};
+  fillPits(terrain,data,[{box:[5600,-6410,5660,-6370],plane:[5600,-6400,50,0,0]}]);
+  assert.ok(data.heightsCm.every(v=>v>=4900),'no vertex stays 13 m under the rim');
+  assert.ok(data.heightsCm[0]===5000,'ground outside the box is untouched');
+  assert.ok(GROUND_FILLS.length>=1);
+});
