@@ -134,3 +134,16 @@ test('a walk from the Centre Island dock reaches Hanlan\'s Point and Ward\'s Isl
   assert.deepEqual(missed,[],'not reachable on foot from the Centre Island dock');
   assert.ok(seen.reduce((a,v)=>a+v,0)>150000,'a continuous land, not a few islets');
 });
+
+test('flags: every mapped flagpole of the islands flies its flag (Canada, Toronto, Ontario, Progress Pride), none in the water',async()=>{
+  const {flagKind,FLAG_KINDS}=await import('../src/flag-art.js');
+  const {planCentreville}=await import('../src/centreville.js');
+  const poles=[...planCentreville(data.island).flags,...Object.values(data.destinations).flatMap(d=>planCentreville(d).flags)];
+  assert.ok(poles.length>=20,'OSM man_made=flagpole nodes of the three islands: '+poles.length);
+  assert.ok(poles.some(f=>Math.hypot(f.point[0]-6095,f.point[1]-2731)<3),'the three poles at the Hanlan\'s Point dock');
+  const kinds=new Set(poles.map(f=>flagKind(f.tags)));
+  for(const k of ['canada','toronto','ontario'])assert.ok(kinds.has(k),k);
+  assert.ok([...kinds].every(k=>FLAG_KINDS.includes(k)));
+  assert.equal(flagKind({'flag:name':'Progress Pride'}),'pride');assert.equal(flagKind({}),'canada');
+  for(const f of poles)assert.equal(water.contains(...f.point),false,'pole '+f.osmId+' stands on land');
+});

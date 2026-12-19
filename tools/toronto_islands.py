@@ -193,7 +193,7 @@ def v9_layers(ways, relations, nodes, xz, near, closed):
             x, z = xz(wid)
             if near([[x, z]]):
                 places.append({'osmId': wid, 'name': t.get('name'), 'kind': t.get('tourism') or 'place', 'point': [x, z]})
-    return {'beaches': beaches, 'gardens': gardens, 'rides': rides, 'fences': fences, 'places': places, 'bridges': bridges}
+    return {'beaches': beaches, 'gardens': gardens, 'rides': rides, 'fences': fences, 'places': places, 'bridges': bridges, 'flags': flagpoles(nodes, xz, CENTRE_BOX)}
 
 
 def _join(pieces):
@@ -279,6 +279,20 @@ def _bounds(pts):
     return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
 
 
+def flagpoles(nodes, xz, box):
+    """Spec 0076: the OSM flagpoles (man_made=flagpole) inside a box, with the tags that say which flag they fly."""
+    w, n, e, s = box
+    out = []
+    for nid, node in sorted(nodes.items()):
+        t = node.get('tags', {})
+        if t.get('man_made') != 'flagpole':
+            continue
+        x, z = xz(nid)
+        if w <= x <= e and n <= z <= s:
+            out.append({'osmId': nid, 'point': [x, z], 'tags': {k: t[k] for k in ('flag:name', 'flag:type', 'subject', 'description') if k in t}})
+    return out
+
+
 def region_layers(ways, relations, nodes, xz, box):
     """What OSM maps inside a destination's box: woods, tree rows, lawns, beaches, gardens, fences, bridges and named places."""
     w, n, e, s = box
@@ -324,7 +338,7 @@ def region_layers(ways, relations, nodes, xz, box):
                 places.append({'osmId': nid, 'name': t['name'], 'kind': t.get('tourism') or t.get('historic') or t.get('man_made') or t.get('natural') or t.get('leisure'),
                                'point': [x, z]})
     return {'woods': woods, 'treeRows': rows, 'lawns': lawns, 'beaches': beaches, 'gardens': gardens, 'fences': fences, 'bridges': bridges,
-            'places': places, 'piers': piers, 'sports': sports}
+            'places': places, 'piers': piers, 'sports': sports, 'flags': flagpoles(nodes, xz, box)}
 
 
 def destination(spec, ways, relations, nodes, xz):

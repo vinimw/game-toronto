@@ -54,5 +54,10 @@ Task V10 do board (issue #45): abrir Ward's Island e Hanlan's Point como destino
 - Capturas verificadas no navegador: doca de Hanlan's Point com placa e píer, farol de Gibraltar Point, doca de Ward's Island, árvores e chalés de Ward's.
 - **Limitações:** o berço do barco e o píer das docas de Hanlan's/Ward's são estimados (o OSM mapeia um pente de dedos de 3 m); farol com tamanho e cores estimados; píeres e clubes de iate do OSM não são desenhados; Algonquin tem pontes mas poucas faixas de acesso detalhadas; a margem do Port Lands (água do porto a norte de Ward's) é a aproximação do V6; o ponto mais a sudeste de Ward's (Toronto Harbour Light, Vicki Keith Point) está fora do contorno da terra e não é um lugar do mapa; sem medida de memória formal em 3 ciclos por rota; sem teste em celular real.
 
+## Revisão 1 (teste manual do usuário)
+- **Bandeiras:** os `man_made=flagpole` do OSM (Hanlan's, Gibraltar, Centre, Ward's: 31 postes) viram mastros de 9 m com a bandeira do `flag:name`/`subject` (Canadá, Toronto, Ontário, Progress Pride; Canadá quando o poste não diz). Desenho em canvas (`src/flag-art.js`), design simplificado ESTIMADO; o importador passa a gravar `flags` por ilha. Teste novo em `tests/islands.test.js`.
+- **Telhados (`building=roof`):** o telhado de 3,6 m ficava na altura da câmera em terceira pessoa e sumia (só os postes apareciam); subiu para 4,8 m (postes de 4,5 m).
+- Nota: o Vite do dev guarda um hash dos dados no início; depois de mudar `public/data` é preciso reiniciá-lo, senão o jogo carrega o JSON antigo.
+
 ## Notas posteriores
 *(append-only)*

@@ -48,7 +48,8 @@ export function planCentreville(island){
   const fences=(island.fences??[]).filter(f=>f.points?.length>1&&f.points.some(p=>inBox(box,p))).map(f=>({id:'fence:'+f.osmId,kind:f.kind,points:f.points}));
   const places=(island.places??[]).filter(p=>inBox(box,p.point));
   const bridges=island.bridges??[];
-  return {rides,gardens,beaches,fences,places,bridges,seed:75};
+  const flags=(island.flags??[]).filter(f=>inBox(box,f.point));
+  return {rides,gardens,beaches,fences,places,bridges,flags,seed:75};
 }
 
 // The named places the map and the minimap list for the island (spec 0075: "landmarks registered").

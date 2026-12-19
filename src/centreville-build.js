@@ -2,6 +2,7 @@
 // shared batches (the same kit as centre-island-build.js); collision is registered once by the caller through
 // `obstacle` (a post) and `wall` (a box along a fence line). Every size is ESTIMATED; places come from centreville.js.
 import * as THREE from 'three';
+import {flagKind,flagTexture} from './flag-art.js';
 import {planBeachFurniture} from './centreville.js';
 
 const rgb=hex=>new THREE.Color(hex);
@@ -274,5 +275,18 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
     rod(b.solid,x,y+h+.3,z,.05,1.1,steel);
     obstacle('centreville:lighthouse:'+Math.round(x),x,z,3.9,h+4);
   }
-  return {rides,gardens,fences,beach,sign,fenceLine,lighthouse};
+  // Spec 0076 (V10): the mapped flagpoles of the islands, each with its flag (Canada, Toronto, Ontario, Progress Pride; Canada when
+  // the pole does not say). A 9 m pole of steel and a cloth that hangs downwind (east), seeded per pole.
+  function flags(b,group,plan){
+    for(const f of plan.flags??[]){
+      const [x,z]=f.point,y=at(x,z),kind=flagKind(f.tags),h=9;
+      rod(b.solid,x,y,z,.07,h,white);b.solid.add(unit.blob,place(x,y+h+.1,z,0,[.14,.14,.14]),rgb(0xd9b44a));
+      obstacle('centreville:flagpole:'+f.osmId,x,z,.1,h);
+      const texture=flagTexture(kind);if(!texture)continue;
+      const geometry=new THREE.PlaneGeometry(2.4,1.2),material=new THREE.MeshStandardMaterial({map:texture,roughness:.8,side:THREE.DoubleSide});
+      const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x+1.28,y+h-.7,z);mesh.rotation.y=Math.sin(f.osmId%97)*.25;
+      mesh.name='toronto:island-flag:'+kind;group.add(mesh);own.push(geometry,material);
+    }
+  }
+  return {rides,gardens,fences,beach,sign,fenceLine,lighthouse,flags};
 }
