@@ -108,6 +108,11 @@ LANDMARKS = [
     # do not open the railway beneath (spec 0043: the route crosses through Lower Simcoe St).
     {'id': 'rod-robbie-bridge', 'name': 'Rod Robbie Bridge', 'outline': 1385897212, 'extra': [], 'entrances': [], 'altName': 'John Street Bridge',
      'overhead': [22689361, 34773419]},
+    # Spec 0078 (V12): The Parker, 200 Redpath Ave (outline and its three parts: podium, tower, crown), and the
+    # City's park at 100 Broadway Ave across the intersection. The park's outline is ground (`walkable`), not a wall.
+    {'id': 'the-parker', 'name': 'The Parker', 'outline': 1024709999, 'extra': [], 'entrances': [], 'address': '200 Redpath Ave'},
+    {'id': 'broadway-park', 'name': 'Dawn Redwood Park', 'outline': 1555870758, 'extra': [], 'entrances': [], 'address': '100 Broadway Ave',
+     'walkable': True},
 ]
 
 
@@ -128,7 +133,7 @@ def landmark_layer(raw, nodes, project):
         excluded.add(outline['id'])
         member_parts = {m['ref'] for m in relations.get(spec.get('relation'), {}).get('members', []) if m['type'] == 'way' and m['role'] == 'part'}
         mine = []
-        for w in parts:
+        for w in (parts if not spec.get('walkable') else []):
             p = pts(w)
             c = (sum(q[0] for q in p[:-1]) / max(len(p) - 1, 1), sum(q[1] for q in p[:-1]) / max(len(p) - 1, 1))
             near = spec.get('near', 0) and min(segment_point(c, a, b) for a, b in zip(ring, ring[1:])) <= spec['near']
@@ -165,7 +170,7 @@ def landmark_layer(raw, nodes, project):
                     **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
                     'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
                     'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features,
-                    **({'overhead': spec['overhead']} if spec.get('overhead') else {})})
+                    **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True} if spec.get('walkable') else {})})
     return out, excluded
 
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.

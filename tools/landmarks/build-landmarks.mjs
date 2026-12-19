@@ -10,6 +10,7 @@ import {buildRogersCentre} from './rogers-centre.mjs';
 import {buildRipleysAquarium} from './ripleys-aquarium.mjs';
 import {buildRoundhouse} from './roundhouse.mjs';
 import {buildSkywalk,buildRodRobbieBridge} from './crossings.mjs';
+import {buildTheParker,buildBroadwayPark} from './the-parker.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
 import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
 
@@ -23,7 +24,9 @@ const byId=Object.fromEntries(data.landmarks.map(l=>[l.id,l]));
 // Far models only where the landmark reads from far away (the tower, the stadium roof).
 const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildRogersCentre,['near','far']],
   'ripleys-aquarium':[buildRipleysAquarium,['near']],'roundhouse':[buildRoundhouse,['near']],
-  'skywalk':[buildSkywalk,['near']],'rod-robbie-bridge':[buildRodRobbieBridge,['near']]};
+  'skywalk':[buildSkywalk,['near']],'rod-robbie-bridge':[buildRodRobbieBridge,['near']],
+  // Spec 0078 (V12): The Parker reads from Yonge–Eglinton (far), the park only near.
+  'the-parker':[buildTheParker,['near','far']],'broadway-park':[buildBroadwayPark,['near']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;

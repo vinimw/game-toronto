@@ -12,6 +12,7 @@ import {assets} from './asset-fetch.js';
 import {landmarkOrigin,landmarkBaseY,toLandmark} from './landmark-frame.js';
 import {polygonObstacle} from './world-obstacles.js';
 import {disposeScene} from './scene-resources.js';
+import {parkObstacles,parkerAnchors} from './the-parker.js';
 
 export const LANDMARK_MODELS={
   'cn-tower':{far:'assets/landmarks/cn-tower-far.glb',near:'assets/landmarks/cn-tower-near.glb',nearRadius:900,skyline:true},
@@ -20,6 +21,9 @@ export const LANDMARK_MODELS={
   'roundhouse':{near:'assets/landmarks/roundhouse-near.glb',nearRadius:600},
   'skywalk':{near:'assets/landmarks/skywalk-near.glb',nearRadius:600},
   'rod-robbie-bridge':{near:'assets/landmarks/rod-robbie-bridge-near.glb',nearRadius:600},
+  // Spec 0078 (V12): The Parker (far silhouette from Yonge–Eglinton) and the park at 100 Broadway Ave.
+  'the-parker':{far:'assets/landmarks/the-parker-far.glb',near:'assets/landmarks/the-parker-near.glb',nearRadius:700},
+  'broadway-park':{near:'assets/landmarks/broadway-park-near.glb',nearRadius:400},
 };
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
@@ -49,6 +53,7 @@ export function landmarkObstacles(data){
   const out=[];
   for(const l of data?.landmarks??[]){
     if(l.id==='skywalk'||l.id==='rod-robbie-bridge')continue; // elevated: piers come from src/landmark-crossings.js
+    if(l.walkable){if(l.id==='broadway-park')out.push(...parkObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
     for(const e of l.extras??[])if(e.tags?.building)out.push(polygonObstacle(`landmark:${l.id}:${e.osmId}`,e.points.slice(0,-1),{kind:'building',osmId:e.osmId,landmark:l.id}));
   }
@@ -58,6 +63,7 @@ export function landmarkObstacles(data){
 // GLTFLoader sanitizes node names (PropertyBinding.sanitizeNodeName drops ':'), so the exported
 // `lighting:cn-tower` arrives as `lightingcn-tower`: match both spellings.
 const isLighting=o=>/^lighting:?/.test(o.name);
+const GROUND_MATERIALS=new Set(['pavers','paver-border','water-pad','gravel','planting']);
 export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const root=new THREE.Group();root.name='toronto:landmarks';
   const items=[];let disposed=false;
@@ -73,7 +79,10 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   function prepare(scene,near){
     scene.traverse(o=>{
       if(isLighting(o))o.visible=evening;
-      if(o.isMesh){o.castShadow=near;o.receiveShadow=near;o.matrixAutoUpdate=false;o.updateMatrix();}
+      if(o.isMesh){o.castShadow=near;o.receiveShadow=near;o.matrixAutoUpdate=false;o.updateMatrix();
+        // Spec 0078: a landmark's own paving lies a few cm over the sectors' land cover, which is drawn with
+        // polygonOffset −1 (it won at grazing angles and hid the park's pavers): a stronger offset here.
+        for(const m of Array.isArray(o.material)?o.material:[o.material])if(GROUND_MATERIALS.has(m.name))Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});}
     });
     return scene;
   }
@@ -115,8 +124,10 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
     }
   }
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
-  if(import.meta.env?.DEV)globalThis.inspectLandmarks=stats; // review hook, dev only
-  return {root,update,skyline,
+  // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
+  const anchors=parkerAnchors(data?.landmarks);
+  if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
+  return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},
     stats,
     dispose(){disposed=true;root.removeFromParent();for(const i of items)for(const s of [i.far,i.near])if(s)disposeScene(s);}};

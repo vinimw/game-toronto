@@ -152,10 +152,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     for(const l of world.city.landmarks?.landmarks??[]){
       ctx.beginPath();l.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
       if(l.id==='skywalk'){ctx.setLineDash([2,2]);ctx.strokeStyle='#7f8f99';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);continue;}
-      ctx.closePath();ctx.fillStyle=l.id==='rod-robbie-bridge'?'#c9ccc0':'#cbc6b8';ctx.fill();ctx.strokeStyle='#8f8a7c';ctx.lineWidth=1;ctx.stroke();
-      if(l.id==='cn-tower'||l.id==='rod-robbie-bridge')continue;
+      ctx.closePath();ctx.fillStyle=l.walkable?'#b9d3a4':l.id==='rod-robbie-bridge'?'#c9ccc0':'#cbc6b8';ctx.fill();ctx.strokeStyle='#8f8a7c';ctx.lineWidth=1;ctx.stroke();
+      if(l.id==='cn-tower'||l.id==='rod-robbie-bridge'||l.id==='the-parker')continue; // spec 0078: The Parker is named by its discovery marker
       const c=l.points.slice(0,-1).reduce((m,p,_,r)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]);
-      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:'#6d6658',size:9,anywhere:corridor});
+      if(l.id==='broadway-park')c[1]-=45; // spec 0078: above the park, clear of The Parker's marker label
+      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.id==='broadway-park'?'100 Broadway Park':l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor});
     }
     if(world.city.waterfront){
       label('Lake Ontario',[position[0],2050],{color:'#2d6076',size:11,anywhere:true});
@@ -189,7 +190,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
     // Key of the three states, bottom left.
-    const key=[['#dce2cd','Playable area'],['#eceee2','Visual context'],...(world.city.landmarks?[['#cbc6b8','Landmarks (CN Tower and neighbours)']]:[]),[null,'Not built yet']];
+    const key=[['#dce2cd','Playable area'],['#eceee2','Visual context'],...(world.city.landmarks?[['#cbc6b8','Landmarks']]:[]),[null,'Not built yet']];
     ctx.font='600 9px system-ui';ctx.textAlign='left';
     key.forEach(([fill,text],i)=>{
       const x=8,y=height-10-(key.length-1-i)*13;

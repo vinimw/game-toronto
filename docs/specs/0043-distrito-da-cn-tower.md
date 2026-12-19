@@ -309,3 +309,4 @@ Esses prédios são marcados com `source: toronto-3d-massing` e `osmId` 9e12 + �
 - 2026-12-17 — Spec 0072: a Gardiner (`motorway*` + `bridge`) deixou de ser desenhada no chão também no distrito; agora é um tabuleiro elevado (`toronto-gardiner.js`).
 
 - 2026-12-17 (spec 0072, revisão das pontes): os muros do fosso param sob os tabuleiros da Spadina e da Blue Jays Way (`src/toronto-spans.js`).
+- 2026-12-19 — [0078](0078-the-parker-v12.md): o pipeline de landmarks passa a ter landmarks fora do distrito (The Parker, Midtown) e um landmark `walkable` (o parque de 100 Broadway Ave: o contorno não é parede); pisos de landmark com `polygonOffset` −2 em `toronto-landmarks.js`.

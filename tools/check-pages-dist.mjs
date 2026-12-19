@@ -20,8 +20,8 @@ const approved=new Set([
   // Spec 0065: the second character of the selection screen (spec 0064).
   'assets/characters/man.glb',
   // Spec 0043: the CN Tower district's landmarks (tools/landmarks/build-landmarks.mjs).
-  ...['cn-tower','rogers-centre'].map(id=>'assets/landmarks/'+id+'-far.glb'),
-  ...['cn-tower','rogers-centre','ripleys-aquarium','roundhouse','skywalk','rod-robbie-bridge'].map(id=>'assets/landmarks/'+id+'-near.glb'),
+  ...['cn-tower','rogers-centre','the-parker'].map(id=>'assets/landmarks/'+id+'-far.glb'),
+  ...['cn-tower','rogers-centre','ripleys-aquarium','roundhouse','skywalk','rod-robbie-bridge','the-parker','broadway-park'].map(id=>'assets/landmarks/'+id+'-near.glb'), // spec 0078: The Parker and its park
 ]);
 // Spec 0018: the Toronto surroundings, one file per sector, approved through the scene's own manifest.
 const toronto=JSON.parse(await readFile('public/data/toronto-city.osm.json','utf8'));

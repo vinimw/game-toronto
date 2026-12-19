@@ -47,7 +47,7 @@ class TorontoCityImporterTests(unittest.TestCase):
         self.assertEqual(skyline['placeholders'], [])
         landmarks = json.loads((FILE.parents[1] / 'public/data/toronto-landmarks.json').read_text())
         ids = {l['id']: l for l in landmarks['landmarks']}
-        self.assertEqual(set(ids), {'cn-tower', 'rogers-centre', 'ripleys-aquarium', 'roundhouse', 'skywalk', 'rod-robbie-bridge'})
+        self.assertEqual(set(ids), {'cn-tower', 'rogers-centre', 'ripleys-aquarium', 'roundhouse', 'skywalk', 'rod-robbie-bridge', 'the-parker', 'broadway-park'})  # + spec 0078
         self.assertEqual(ids['cn-tower']['osmId'], 32742038)
         self.assertEqual(max(p['height'] for p in ids['cn-tower']['parts']), 553)
         # A landmark's own ways never reach the generic buildings of its sector.
