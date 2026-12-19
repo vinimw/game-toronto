@@ -1,6 +1,6 @@
 # 0081 · 6 Parkwood Ave e o bairro de Parkwood (Toronto V14)
 
-- **Status:** implementada (validação manual do usuário pendente)
+- **Status:** implementada; **Parkwood segue pendente de ajustes visuais até o OK explícito do dono** (ver Pendências)
 - **Data:** 2026-12-19
 - **Área:** landmark, render, colisão, mapa-dados, ui, performance
 - **Depende de:** 0043 (pipeline de landmarks), 0077 (Midtown: St Clair West e o caminho a pé até Parkwood), 0078 e 0079 (padrão de landmark com âncoras e descoberta; `edges` de `src/the-parker.js` é reaproveitado)
@@ -47,5 +47,10 @@ Task V14 do board (issue #49): bairro residencial em volta de 6 Parkwood Ave com
 - **Checklist manual**: ir de metrô até St Clair West e andar até 6 Parkwood Ave; comparar a entrada e a vizinhança com as referências aprovadas; andar pelas ruas ao redor e testar colisão; conferir que não há cena de casa nem mudança do ponto inicial.
 - **Teste direto (dev)**: `npm run dev` e abrir `/?city=4467.85,-3660.01,1.849` (porta), `/?city=4480.4,-3662.66,1.849` (do outro lado da rua) ou `/?city=4448.97,-3638.55,0.299` (lado da St Clair).
 
+## Pendências (aberto até o OK do dono sobre Parkwood)
+- O dono aprovou abrir a PR, mas pediu **ajustes visuais adicionais em Parkwood**, principalmente no prédio de 6 Parkwood Ave (proporções, janelas, varandas, cores e a região em volta devem ficar bem fiéis ao real). Esta spec e a V14 **não estão fechadas**: Parkwood fica pendente até o dono dar o OK. Novos ajustes entram nesta mesma spec/PR.
+- O dono também registrou itens pendentes nas regiões de **The Parker** (V12) e **Eglinton** (V11); não fazem parte desta PR e serão tratados à parte.
+
 ## Notas posteriores
 *(append-only)*
+- 2026-12-19: PR aberta com a revisão 1 da fachada; Parkwood segue pendente de ajustes até o OK do dono. Não fazer merge antes disso.
