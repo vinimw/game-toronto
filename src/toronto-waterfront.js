@@ -257,8 +257,8 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   const drawRegion=(cb,b,group,zone,plan,{lighthouses=[]}={})=>{
     const mine=p=>!zone||zoneOf(p[0],p[1]).id===zone.id;
     const part={...plan,rides:plan.rides.filter(r=>mine(r.centre)),gardens:plan.gardens.filter(g=>mine(g.centre)),
-      fences:plan.fences.filter(f=>mine(f.points[0])),beaches:plan.beaches.filter(x=>mine(x.centre)),flags:(plan.flags??[]).filter(f=>mine(f.point))};
-    cb.rides(b,part);cb.gardens(b,part);cb.fences(b,part);cb.beach(b,group,part);cb.flags(b,group,part);
+      fences:plan.fences.filter(f=>mine(f.points[0])),beaches:plan.beaches.filter(x=>mine(x.centre)),flags:(plan.flags??[]).filter(f=>mine(f.point)),fountains:(plan.fountains??[]).filter(f=>mine(f.centre))};
+    cb.rides(b,part);cb.gardens(b,part);cb.fences(b,part);cb.beach(b,group,part);cb.flags(b,group,part);cb.fountains(b,group,part);
     for(const l of lighthouses)if(mine(l.point)&&!contains(...l.point))cb.lighthouse(b,group,l);
   };
   const drawCentreville=(cb,b,group,zone=null)=>{

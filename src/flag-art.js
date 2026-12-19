@@ -2,6 +2,7 @@
 // Pure drawing to a canvas (no DOM outside `document`): Canada, Toronto, Ontario and the Progress Pride flag. The simplified
 // designs are ESTIMATED from the flags' public descriptions; anything else flies the Canadian flag.
 import * as THREE from 'three';
+import {clock as wind,startClock as startWind} from './animation-clock.js';
 
 export const FLAG_KINDS=Object.freeze(['canada','toronto','ontario','pride']);
 // A flag's design from the OSM tags of its pole.
@@ -56,14 +57,6 @@ export function flagTexture(kind){
 
 // Wind: one shared clock drives every flag cloth in the vertex shader (a travelling wave that grows from the pole to the free end),
 // so a flag costs no per-frame JavaScript beyond one uniform write for all of them.
-const wind={value:0};
-let started=false;
-function startWind(){
-  if(started||typeof requestAnimationFrame==='undefined')return;
-  started=true;
-  const tick=now=>{wind.value=now/1000;requestAnimationFrame(tick);};
-  requestAnimationFrame(tick);
-}
 // A flag cloth: a 2.4 x 1.2 m plane with its pole edge at x=0 (the geometry is shifted so the hoist stays put).
 export function flagMesh(kind,seed=0){
   const texture=flagTexture(kind);if(!texture)return null;
