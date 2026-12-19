@@ -18,6 +18,26 @@ const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx
 
 export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
+// Spec 0078 (revisão 7): excavations the HRDEM caught open. A building site west of Redpath Ave (north of
+// Roehampton, about 5575..5635 E, 6385..6434 N) is a 13 m deep pit in the 2016-18 lidar; the building built on it
+// (and the streets around) sank with it. Each pit is filled to a plane through the ground around it: `plane`
+// is [x0, z0, height at (x0, z0) in metres, slope per m in x, slope per m in z]; only lower vertices are raised.
+export const GROUND_FILLS=[
+  {name:'Redpath excavation',box:[5572,-6438,5640,-6366],plane:[5580,-6400,50.6,-.026,0]},
+];
+export function fillPits(terrain,data,fills=GROUND_FILLS){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;
+  for(const {box:[w,n,e,s],plane:[x0,z0,h0,sx,sz]} of fills){
+    const col0=Math.max(0,Math.floor((w-xAt(0))/(xAt(1)-xAt(0)))),col1=Math.min(width-1,Math.ceil((e-xAt(0))/(xAt(1)-xAt(0))));
+    const row0=Math.max(0,Math.floor((n-zAt(0))/(zAt(1)-zAt(0)))),row1=Math.min(height-1,Math.ceil((s-zAt(0))/(zAt(1)-zAt(0))));
+    for(let row=row0;row<=row1;row++)for(let col=col0;col<=col1;col++){
+      const x=xAt(col),z=zAt(row);if(x<w||x>e||z<n||z>s)continue;
+      const k=row*width+col,target=Math.round((h0+sx*(x-x0)+sz*(z-z0)+zero)*100);
+      if(data.heightsCm[k]<target)data.heightsCm[k]=target;
+    }
+  }
+}
+
 // Spec 0077 (V11): the rows north of the V10 grid (Midtown) are stored compactly in `northRows` (unsigned 16-bit centimetres,
 // little-endian, base64, row-major from the north edge); they go in front of `heightsCm`. `height` and `bboxWgs84` already
 // describe the whole grid. Returns the data unchanged when there is nothing to expand.
@@ -35,13 +55,14 @@ export function expandTerrain(data){
 export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null,roads=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
   data=expandTerrain(data);
-  if(underpasses.length||cutWalls.length||water||roads.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
+  if(underpasses.length||cutWalls.length||water||roads.length||GROUND_FILLS.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
   const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:2300000});
   // Spec 0043 (revisão 10): retaining walls squared into vertical cuts, then the underpasses
   // carved (their walls are trenches too); the retaining walls next to an underpass are its own.
   const near=(x,z)=>underpasses.some(w=>w.points.some((q,i)=>i&&segmentDistance([x,z],w.points[i-1],q)<(w.half??4)+14));
   const lake=water?createWater(water,data.zeroMeters??0):null;
   if(lake)shoreGround(terrain,data,lake);
+  fillPits(terrain,data); // spec 0078 (revisão 7)
   // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
   if(roads.length)regradeStreets(terrain,data,roads,lake);
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));

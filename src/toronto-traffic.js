@@ -243,13 +243,13 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
 // roof and pillars, tyres with hubs, lamps, grille, mirrors and plates. Vertices flagged
 // `paint` take the instance's body colour; the rest keep their own.
 // Profiles in metres from the car's centre: z forward, y up.
-const SHAPES=[
+export const SHAPES=[
   {name:'sedan',L:4.72,W:1.84,deck:.95,hood:.92,cowl:.95,shield:.15,roof:1.45,roofEnd:-1.0,rear:-1.55,tail:.98,wheels:[1.42,-1.36]},
   {name:'hatchback',L:4.18,W:1.78,deck:.98,hood:.94,cowl:.85,shield:.05,roof:1.5,roofEnd:-1.55,rear:-2.0,tail:1.05,wheels:[1.3,-1.25]},
   {name:'suv',L:4.78,W:1.92,deck:1.12,hood:1.1,cowl:1.0,shield:.25,roof:1.76,roofEnd:-2.1,rear:-2.3,tail:1.2,wheels:[1.45,-1.4],tall:true},
   {name:'taxi',L:4.72,W:1.84,deck:.95,hood:.92,cowl:.95,shield:.15,roof:1.45,roofEnd:-1.0,rear:-1.55,tail:.98,wheels:[1.42,-1.36],sign:true},
 ];
-const PAINTS=[0xe9e7e2,0x1d1f22,0x9ba1a6,0x5f6468,0x8b1e24,0x23344f,0xc8c3b6,0x2f4a3a,0x6b1d2a,0xd9d6cf,0x3d5f82,0x7d7466];
+export const PAINTS=[0xe9e7e2,0x1d1f22,0x9ba1a6,0x5f6468,0x8b1e24,0x23344f,0xc8c3b6,0x2f4a3a,0x6b1d2a,0xd9d6cf,0x3d5f82,0x7d7466];
 const TAXI=0xe6a417;
 const GLASS=0x3f4f5c,TRIM=0x232528,TYRE=0x161718,HUB=0xa9adb1;
 // Extrudes a profile (points [z,y]) across `width`, centred, with a rounded bevel.
@@ -272,7 +272,7 @@ function lowerProfile(c){
   }
   return [...pts,...bottom]; // front → roofline → rear → underside with arches → front
 }
-function carGeometry(c){
+export function carGeometry(c){
   const paint=new Batch(),fixed=new Batch(),box=new THREE.BoxGeometry(1,1,1);
   const h=c.L/2,W=c.W;
   // Painted lower body.
@@ -329,15 +329,33 @@ function carGeometry(c){
   return g;
 }
 
-export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:most=14,warm=30,prefix='toronto-car:',name='toronto:traffic'}={}){
-  const maxCars=quality==='low'?Math.ceil(most/2):most;
-  const traffic=createTraffic(plan,{maxCars});
+function carMaterial(){
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.15});
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float paint;')
       .replace('#include <color_vertex>','vColor=vec4(1.0);\n#ifdef USE_COLOR\nvColor.rgb*=color;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb*=mix(vec3(1.0),instanceColor.rgb,paint);\n#endif');
   };
   material.customProgramCacheKey=()=>'toronto-car';
+  return material;
+}
+// Spec 0078 (revisão 5): a static group of parked cars ({x, z, heading, model, tone}) for a landmark's
+// parking lot: one instanced mesh per car shape, the instance colour on the painted vertices.
+export function parkedCarGroup(cars,{ground=groundY,name='toronto:parked-cars'}={}){
+  const root=new THREE.Group();root.name=name;const material=carMaterial(),colour=new THREE.Color();
+  SHAPES.forEach((shape,k)=>{
+    const list=cars.filter(c=>c.model===k);if(!list.length)return;
+    const mesh=new THREE.InstancedMesh(carGeometry(shape),material,list.length);mesh.name=name+':'+shape.name;mesh.castShadow=true;mesh.receiveShadow=true;
+    list.forEach((car,i)=>{mesh.setMatrixAt(i,place(car.x,.05+ground(car.x,car.z),car.z,car.heading));mesh.setColorAt(i,colour.setHex(PAINTS[car.tone%PAINTS.length]));});
+    mesh.computeBoundingSphere();root.add(mesh);
+  });
+  root.userData.dispose=()=>{root.traverse(o=>{if(o.isMesh)o.geometry.dispose();});material.dispose();};
+  return root;
+}
+
+export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:most=14,warm=30,prefix='toronto-car:',name='toronto:traffic'}={}){
+  const maxCars=quality==='low'?Math.ceil(most/2):most;
+  const traffic=createTraffic(plan,{maxCars});
+  const material=carMaterial();
   const root=new THREE.Group();root.name=name;
   const capacity=maxCars+plan.parked.length;
   const meshes=SHAPES.map(shape=>{

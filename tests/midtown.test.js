@@ -101,8 +101,10 @@ test('Midtown looks like today: glass condos, the concrete station block, paved 
   const dir=new URL('../public/data/toronto-context/',import.meta.url),files=await readdir(dir);
   const all=[];for(const f of files)all.push(JSON.parse(await readFile(new URL(f,dir),'utf8')));
   const building=id=>{for(const d of all){const b=d.buildings?.find(b=>b.osmId===id);if(b)return {b,d};}return {};};
-  // The Parker and CityLights: glass (checked reference); their parts make them towers.
-  for(const id of [1024709999,466948368,804493285]){
+  // CityLights: glass (checked reference); their parts make them towers. The Parker (1024709999) is a
+  // landmark since spec 0078 (tests/the-parker.test.js): it is no longer in the generic sectors.
+  assert.ok(!building(1024709999).b,'The Parker is drawn by its landmark model');
+  for(const id of [466948368,804493285]){
     const {b,d}=building(id);assert.equal(b?.tags['building:material'],'glass',`${id} glass`);
     const plan=planBuilding({...b,kind:'building'},{features:[],city:{buildingParts:d.parts}});
     assert.equal(plan.type,'tower',`${id} is a tower`);

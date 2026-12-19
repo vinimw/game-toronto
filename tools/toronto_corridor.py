@@ -72,6 +72,288 @@ MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
 # Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
 # against satellite and Street View reference (2024 imagery). Fills only keys OSM does not have.
+# Spec 0078 (revisão 2): what stands today where OSM maps something else, as observed by the owner (December 2026):
+# the north-east corner of Redpath and Broadway is built (OSM maps the City's planned Dawn Redwood Park there). Drawn as
+# the 4-storey glass base of 223 Redpath Ave (the height of its OSM podium part 1556452445); footprint = the OSM park's.
+MIDTOWN_OWNER = {1555870758: {'building': 'apartments', 'building:levels': '4', 'building:material': 'glass', 'note': 'owner-observed 2026-12'}}
+# Spec 0078 (revisão 2): Midtown's small parks (300–10 000 m²) are drawn with trees. Neither OSM nor the City's
+# street-tree inventory holds park trees, so they are an estimate: a jittered 7 m grid inside the park, kept 2.8 m off
+# the mapped walks, 2 m off playgrounds/pitches and buildings and out of the open lawns seen in the aerial imagery;
+# `density` is the share of grid points that get a tree (the parkette's canopy is dense).
+PARK_TREES = {'min_area': 300, 'max_area': 10000, 'step': 7.0, 'density': .55,
+              'dense': {115224384: .95}, 'lawns': {115224384: ((5702, -6684, 9), (5703, -6662, 5.5))}}
+
+
+def estimate_park_trees(parks, walks, avoid):
+    """Spec 0078 (revisão 2): deterministic estimated trees for small parks. parks: [(osmId, ring)], walks: [line],
+    avoid: [ring]. Returns [(osmId, k, x, z)]."""
+    def seg(p, a, b):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ((dx * dx + dz * dz) or 1)))
+        return math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t)
+    near_line = lambda p, line, d: any(seg(p, a, b) < d for a, b in zip(line, line[1:]))
+    rnd = lambda i: (math.sin(i * 127.1 + 11.7) * 43758.5453) % 1
+    out = []
+    for osm_id, ring in parks:
+        ring = ring[:-1] if ring[0] == ring[-1] else ring
+        area = abs(sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(len(ring)))) / 2
+        if not PARK_TREES['min_area'] <= area <= PARK_TREES['max_area']:
+            continue
+        density = PARK_TREES['dense'].get(osm_id, PARK_TREES['density'])
+        xs, zs = [p[0] for p in ring], [p[1] for p in ring]
+        k, step = 0, PARK_TREES['step']
+        x = min(xs) + step / 2
+        while x < max(xs):
+            z = min(zs) + step / 2
+            while z < max(zs):
+                k += 1
+                seed = osm_id % 100003 + k * 31
+                p = (x + (rnd(seed) - .5) * 3.4, z + (rnd(seed + 91) - .5) * 3.4)
+                if rnd(seed + 7) < density and point_in(p, ring + [ring[0]]) and not near_line(p, ring + [ring[0]], 1.2) \
+                        and not any(near_line(p, w, 2.8) for w in walks) \
+                        and not any(point_in(p, a) or near_line(p, a, 2.0) for a in avoid) \
+                        and not any(math.hypot(p[0] - cx, p[1] - cz) < r for cx, cz, r in PARK_TREES['lawns'].get(osm_id, ())):
+                    out.append((osm_id, k, round(p[0], 2), round(p[1], 2)))
+                z += step
+            x += step
+    return out
+
+
+# Spec 0078 (revisão 4): what the owner reports at Redpath & Roehampton, checked against the aerial imagery
+# (looked at, not copied) where it shows it. Local metres; applied to the merged OSM before anything is read.
+#   drop: the second driveway to the Minto Roehampton garage (122453292, a 2011 Bing trace beside 1571502618:
+#         one ramp in reality);
+#   extend/tags: the lane west of 150 Redpath (208293365) runs on, one narrow lane, to the parking behind the tower;
+#   add: that parking (the lawn between the lane, the Radley and the shops: cars in the imagery);
+#   tags: 150 Redpath's two 7-storey east wings stand over an open plaza (columns, recessed ground floor).
+MIDTOWN_EDITS = {
+    # Revisão 5: 1422572229 (landuse=construction around The Corner on Broadway) is finished: Untitled Toronto.
+    # Revisão 6: 167925771 is a Bing-traced loop through the lawn north of Roehampton (satellite: grass and trees).
+    # 798778855: the footpath from the Eglinton lot along 60185759 to Eglinton (the buildings stand side by side).
+    'drop': {122453292, 1422572229, 167925771, 798778855},
+    # Revisão 6: the aisle 208295496 stops at the court behind 150 Redpath (way id → nodes kept).
+    'truncate': {208295496: 4},
+    'extend': {208293365: [(5719.4, -6252.0), (5722.6, -6241.0), (5724.0, -6236.0)]},
+    'tags': {208293365: {'width': '3.2', 'lanes': '1'}, 1024100993: {'min_height': '7'}, 1024100994: {'min_height': '7'}},
+    'add': [
+        # Revisão 5: the paved court behind 150 Redpath down to the buildings on Eglinton and the Eglinton lot
+        # (satellite); the lawn with big trees south of The Radley stays green.
+        {'id': -78001, 'tags': {'amenity': 'parking', 'parking': 'surface', 'access': 'private', 'note': 'owner-reported'},
+         'ring': [(5712, -6246), (5718, -6249), (5725, -6247), (5739, -6251), (5741, -6244), (5758, -6249), (5766, -6251),
+                  (5769, -6243), (5762, -6239.5), (5754, -6237), (5732, -6231), (5721, -6228), (5712, -6226.5)]},
+        # Revisão 5: Untitled Toronto (two towers, 37 and 26 storeys, on a shared 7-storey podium; UrbanToronto,
+        # Aug 2025). Footprints are estimates inside the old construction outline, clear of The Corner on Broadway.
+        {'id': -78002, 'tags': {'building': 'apartments', 'building:levels': '7', 'building:material': 'glass',
+                                'name': 'Untitled Toronto', 'note': 'owner-reported; footprint estimated'},
+         'ring': [(5772.9, -6511.6), (5825.7, -6526.9), (5802.6, -6606.6), (5747.3, -6592.6), (5742.3, -6609.9),
+                  (5712.6, -6601.3), (5723.1, -6564.8), (5754.8, -6574.0)]},
+        {'id': -78003, 'tags': {'building:part': 'yes', 'building:levels': '37'},
+         'ring': [(5784.9, -6520.3), (5815.6, -6529.2), (5808.4, -6554.2), (5777.7, -6545.3)]},
+        {'id': -78004, 'tags': {'building:part': 'yes', 'building:levels': '26'},
+         'ring': [(5773.2, -6567.9), (5802.0, -6576.2), (5794.8, -6601.2), (5766.0, -6592.9)]},
+    ],
+    # Revisão 5: street trees of the city inventory standing on the hoarding line went with the works.
+    'clear_trees': [(1422571402, 2.5)],
+    # Revisão 5: estimated trees: 177 Redpath's corner (Street View) and the lawn south of The Radley (satellite).
+    'trees': [(5793.9, -6330.5), (5781.9, -6337.4), (5689.0, -6229.0), (5697.5, -6238.5), (5706.0, -6230.0), (5690.0, -6241.5)],
+}
+
+
+def midtown_owner_edits(raw, origin):
+    """Spec 0078 (revisão 4): applies MIDTOWN_EDITS to a merged OSM body in place."""
+    lat0, lon0 = origin['lat'], origin['lon']
+    k = 111_320 * math.cos(math.radians(lat0))
+    serial = [-78100]
+
+    def node(x, z):
+        serial[0] -= 1
+        raw['elements'].append({'type': 'node', 'id': serial[0], 'lat': lat0 - z / 111_320, 'lon': lon0 + x / k})
+        return serial[0]
+    raw['elements'] = [e for e in raw['elements'] if not (e['type'] == 'way' and e['id'] in MIDTOWN_EDITS['drop'])]
+    for e in raw['elements']:
+        if e['type'] != 'way':
+            continue
+        if e['id'] in MIDTOWN_EDITS['extend']:
+            e['nodes'] = [node(*p) for p in reversed(MIDTOWN_EDITS['extend'][e['id']])] + e['nodes']  # its first node is the south end
+        if e['id'] in MIDTOWN_EDITS['truncate']:
+            e['nodes'] = e['nodes'][:MIDTOWN_EDITS['truncate'][e['id']]]
+        if e['id'] in MIDTOWN_EDITS['tags']:
+            e['tags'] = {**e.get('tags', {}), **MIDTOWN_EDITS['tags'][e['id']]}
+    for item in MIDTOWN_EDITS['add']:  # revisão 5: buildings and parts too
+        ids = [node(*p) for p in item['ring']]
+        raw['elements'].append({'type': 'way', 'id': item['id'], 'nodes': ids if item.get('closed') is False else ids + [ids[0]], 'tags': dict(item['tags'])})
+    midtown_crossings(raw, origin, node)
+    return raw
+
+
+CROSS_WIDTH = {'primary': 12, 'secondary': 10, 'tertiary': 9, 'residential': 7, 'unclassified': 4.5, 'living_street': 5, 'service': 4}
+
+
+def midtown_crossings(raw, origin, new_node):
+    """Spec 0078 (revisão 6): where a footway or sidewalk crosses a car road in Midtown with no mapped crossing
+    within 7 m, the stretch over the carriageway becomes a marked (ladder) crossing and the walk stops at the
+    kerb on either side. Returns the number of crossings made."""
+    lat0, lon0 = origin['lat'], origin['lon']
+    k = 111_320 * math.cos(math.radians(lat0))
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    P = lambda n: ((nodes[n]['lon'] - lon0) * k, -(nodes[n]['lat'] - lat0) * 111_320)
+    in_midtown = lambda p: any(w <= p[0] <= e and n <= p[1] <= s for w, n, e, s in MIDTOWN_BOXES)
+    ways = [e for e in raw['elements'] if e['type'] == 'way' and all(n in nodes for n in e.get('nodes', []))]
+    roads = [(w, [P(n) for n in w['nodes']]) for w in ways if w.get('tags', {}).get('highway') in CROSS_WIDTH and 'tunnel' not in w['tags'] and w['tags'].get('layer', '0') in ('0', '1')]
+    crossings = [[P(n) for n in w['nodes']] for w in ways if w.get('tags', {}).get('footway') == 'crossing']
+    walks = [w for w in ways if w.get('tags', {}).get('highway') in ('footway', 'path', 'pedestrian') and w['tags'].get('footway') != 'crossing' and len(w['nodes']) >= 2
+             and w['tags'].get('layer', '0') == '0' and not w['tags'].get('tunnel') and not w['tags'].get('indoor')]
+
+    def hit(a, b, c, d):
+        r = (b[0] - a[0], b[1] - a[1]); q = (d[0] - c[0], d[1] - c[1]); den = r[0] * q[1] - r[1] * q[0]
+        if abs(den) < 1e-9:
+            return None
+        t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den; u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den
+        return (t, u) if 0.02 < t < 0.98 and 0.0 < u < 1.0 else None
+    made = []
+    serial = [-79000]
+    for walk in walks:
+        pts = [P(n) for n in walk['nodes']]
+        if not in_midtown(pts[0]):
+            continue
+        pieces, current, cut_after = [], [walk['nodes'][0]], None
+        i = 0
+        out_ways = []
+        keep = [walk['nodes'][0]]
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]
+            seg = math.hypot(b[0] - a[0], b[1] - a[1])
+            found = []
+            for road, line in roads:
+                if set(road['nodes']) & set(walk['nodes'][i:i + 2]):
+                    continue
+                for j in range(len(line) - 1):
+                    h = hit(a, b, line[j], line[j + 1])
+                    if h:
+                        found.append((h[0], CROSS_WIDTH[road['tags']['highway']] if not road['tags'].get('width', '').replace('.', '').isdigit() else float(road['tags']['width'])))
+            if not found or seg < 1:
+                keep.append(walk['nodes'][i + 1])
+                continue
+            t, width = min(found)
+            x = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+            if any(math.hypot(x[0] - q[0], x[1] - q[1]) < 7 for c in crossings for q in c):
+                keep.append(walk['nodes'][i + 1])
+                continue
+            reach = width / 2 + 0.5
+            ta, tb = max(0.0, t - reach / seg), min(1.0, t + reach / seg)
+            pa = (a[0] + (b[0] - a[0]) * ta, a[1] + (b[1] - a[1]) * ta); pb = (a[0] + (b[0] - a[0]) * tb, a[1] + (b[1] - a[1]) * tb)
+            na, nb = new_node(*pa), new_node(*pb)
+            out_ways.append(keep + [na])
+            made.append({'type': 'way', 'id': serial[0], 'nodes': [na, nb], 'tags': {'highway': 'footway', 'footway': 'crossing', 'crossing': 'uncontrolled', 'crossing:markings': 'ladder', 'surface': 'asphalt'}})
+            serial[0] -= 1
+            keep = [nb, walk['nodes'][i + 1]]
+        out_ways.append(keep)
+        if len(out_ways) > 1:
+            walk['nodes'] = out_ways[0]
+            for extra in out_ways[1:]:
+                if len(extra) >= 2:
+                    made.append({'type': 'way', 'id': serial[0], 'nodes': extra, 'tags': dict(walk['tags'])})
+                    serial[0] -= 1
+    # A footway that ends on the middle of a street (OSM joins it to the street's own node: a crossing drawn
+    # as a half-way stub) is carried across to the far kerb as a marked crossing.
+    through = {}
+    for road, line in roads:
+        if road['tags']['highway'] in ('residential', 'tertiary', 'secondary', 'primary', 'unclassified'):
+            for n in road['nodes'][1:-1]:
+                through[n] = road
+    for walk in walks:
+        for head in (True, False):
+            ns = walk['nodes'] if head else walk['nodes'][::-1]
+            end = ns[-1]
+            if end not in through or not in_midtown(P(end)) or len(ns) < 2:
+                continue
+            road = through[end]; e = P(end); b = P(ns[-2])
+            if any(math.hypot(e[0] - q[0], e[1] - q[1]) < 7 for c in crossings for q in c):
+                continue
+            width = float(road['tags']['width']) if road['tags'].get('width', '').replace('.', '').isdigit() else CROSS_WIDTH[road['tags']['highway']]
+            L = math.hypot(e[0] - b[0], e[1] - b[1])
+            if L < width / 2 + 1:
+                continue
+            d = ((e[0] - b[0]) / L, (e[1] - b[1]) / L); reach = width / 2 + 0.5
+            na = new_node(e[0] - d[0] * reach, e[1] - d[1] * reach); nf = new_node(e[0] + d[0] * reach, e[1] + d[1] * reach)
+            ns[-1:] = [na]
+            walk['nodes'] = ns if head else ns[::-1]
+            made.append({'type': 'way', 'id': serial[0], 'nodes': [na, end, nf], 'tags': {'highway': 'footway', 'footway': 'crossing', 'crossing': 'uncontrolled', 'crossing:markings': 'ladder', 'surface': 'asphalt'}})
+            serial[0] -= 1
+    raw['elements'].extend(made)
+    print('Midtown crossings (spec 0078 rev. 6):', sum(1 for m in made if m['tags'].get('footway') == 'crossing'))
+    return made
+
+
+def midtown_tree_edits(raw, origin, x_z):
+    """Spec 0078 (revisão 5): (drop, extra) for the tree layer. drop(x, z) is True for a tree inside or within
+    the margin of a cleared outline; extra lists the estimated trees as (id, x, z)."""
+    lat0, lon0 = origin['lat'], origin['lon']
+    k = 111_320 * math.cos(math.radians(lat0))
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    ways = {e['id']: e for e in raw['elements'] if e['type'] == 'way'}
+    rings = []
+    for way_id, margin in MIDTOWN_EDITS['clear_trees']:
+        if way_id in ways:
+            rings.append(([((nodes[n]['lon'] - lon0) * k, -(nodes[n]['lat'] - lat0) * 111_320) for n in ways[way_id]['nodes'] if n in nodes], margin))
+
+    def inside(p, r):
+        c = False
+        for a, b in zip(r, r[1:] + r[:1]):
+            if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+                c = not c
+        return c
+
+    def near(p, r, m):
+        for a, b in zip(r, r[1:]):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ((dx * dx + dz * dz) or 1)))
+            if math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]) < m:
+                return True
+        return False
+    drop = lambda x, z: any(inside((x, z), r) or near((x, z), r, m) for r, m in rings)
+    return drop, [(f'owner-{i}', x, z) for i, (x, z) in enumerate(MIDTOWN_EDITS['trees'])]
+
+
+def driveway_link(line, sidewalks, reach=9.0, back=3.5):
+    """Spec 0078 (revisão 3): line[0] is a path's loose end on a driveway. The curve from that end to the
+    nearest sidewalk point within `reach` m: [end, ..., sidewalk point], or None. The curve is tangent to the
+    path (it starts along the path's last `back` m) and meets the sidewalk square."""
+    def nearest(p, l):
+        best = None
+        for a, b in zip(l, l[1:]):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ((dx * dx + dz * dz) or 1)))
+            q = (a[0] + dx * t, a[1] + dz * t)
+            d = math.hypot(p[0] - q[0], p[1] - q[1])
+            if best is None or d < best[0]:
+                best = (d, q)
+        return best
+    end = line[0]
+    hits = [h for h in (nearest(end, s) for s in sidewalks) if h and .8 < h[0] <= reach]
+    if not hits:
+        return None
+    _, target = min(hits)
+    # The path's direction at its end (pointing out of the path) and a control point ahead of it.
+    run, prev = 0.0, end
+    for q in line[1:]:
+        run += math.hypot(q[0] - prev[0], q[1] - prev[1])
+        prev = q
+        if run >= back:
+            break
+    d = (end[0] - prev[0], end[1] - prev[1])
+    L = math.hypot(*d) or 1
+    gap = math.hypot(target[0] - end[0], target[1] - end[1])
+    ctrl = (end[0] + d[0] / L * gap * .5, end[1] + d[1] / L * gap * .5)
+    steps = max(3, int(gap / .8))
+    curve = []
+    for k in range(steps + 1):
+        t = k / steps
+        curve.append(((1 - t) ** 2 * end[0] + 2 * (1 - t) * t * ctrl[0] + t * t * target[0],
+                      (1 - t) ** 2 * end[1] + 2 * (1 - t) * t * ctrl[1] + t * t * target[1]))
+    return curve
+
+
 MIDTOWN_REFERENCE = {
     804493285: {'building:material': 'glass'},    # eCondos, 8 Eglinton Ave E
     169013305: {'building:material': 'glass'},    # E2, 41 Roehampton Ave
@@ -108,6 +390,22 @@ LANDMARKS = [
     # do not open the railway beneath (spec 0043: the route crosses through Lower Simcoe St).
     {'id': 'rod-robbie-bridge', 'name': 'Rod Robbie Bridge', 'outline': 1385897212, 'extra': [], 'entrances': [], 'altName': 'John Street Bridge',
      'overhead': [22689361, 34773419]},
+    # Spec 0078 (V12): The Parker, 200 Redpath Ave (outline and its three parts: podium, tower, crown), and the
+    # City's park at 100 Broadway Ave across the intersection. The park's outline is ground (`walkable`), not a wall.
+    {'id': 'the-parker', 'name': 'The Parker', 'outline': 1024709999, 'extra': [], 'entrances': [], 'address': '200 Redpath Ave'},
+    # Revisão 2: the park The Parker's residents use is Redpath Avenue Parkette (130 Erskine Ave), at the north end of
+    # Redpath Ave; its lawn and mapped paths stay in the sectors (`keepGround`), the model adds trees, the playground
+    # (way 105782064, structure node 9102642276) and the furniture (bench, drinking water, bins).
+    {'id': 'redpath-parkette', 'name': 'Redpath Avenue Parkette', 'outline': 115224384, 'extra': [105782064], 'entrances': [], 'address': '130 Erskine Ave',
+     'nodes': [9102642276, 8441855496, 3049652628, 3049652626, 3049652627], 'walkable': True, 'keepGround': True},
+    # Revisão 4: the building site at the north-west corner of Redpath & Roehampton (landuse=construction 1422571402; a
+    # tower under construction for years, owner) as a fenced site with a tower crane and the frame going up; its model
+    # also carries the street furniture of two neighbouring corners, placed from reference ways that stay in the sectors
+    # (`refs`): the plaza under 150 Redpath's east wings (Street View 2026, looked at: paving, planters, a mural wall,
+    # two sculptures; drawn as original stand-ins) and the paved corner of 177 Redpath (seat steps, a planting bed).
+    {'id': 'redpath-roehampton', 'name': 'Construction site', 'outline': 1422571402, 'extra': [], 'entrances': [],
+     'address': 'Redpath Ave & Roehampton Ave', 'keepGround': True,
+     'refs': [1024100992, 1024100993, 1024100994, 1464993564, 1464993560, 1179807418, 56495110]},
 ]
 
 
@@ -125,10 +423,11 @@ def landmark_layer(raw, nodes, project):
         if not outline or any(n not in nodes for n in outline['nodes']):
             continue
         ring = pts(outline)
-        excluded.add(outline['id'])
+        if not spec.get('keepGround'):
+            excluded.add(outline['id'])
         member_parts = {m['ref'] for m in relations.get(spec.get('relation'), {}).get('members', []) if m['type'] == 'way' and m['role'] == 'part'}
         mine = []
-        for w in parts:
+        for w in (parts if not spec.get('walkable') else []):
             p = pts(w)
             c = (sum(q[0] for q in p[:-1]) / max(len(p) - 1, 1), sum(q[1] for q in p[:-1]) / max(len(p) - 1, 1))
             near = spec.get('near', 0) and min(segment_point(c, a, b) for a, b in zip(ring, ring[1:])) <= spec['near']
@@ -142,7 +441,7 @@ def landmark_layer(raw, nodes, project):
             w = ways.get(wid)
             if w and all(n in nodes for n in w['nodes']):
                 t = w.get('tags', {})
-                extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'building:part', 'railway', 'man_made', 'name', 'height', 'building:levels', 'layer',
+                extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'building:part', 'railway', 'man_made', 'name', 'height', 'leisure', 'building:levels', 'layer',
                                                                          'roof:shape', 'building:colour', 'roof:colour', 'building:material', 'building:min_level') if k in t}, 'points': pts(w)})
                 excluded.add(wid)
         if spec.get('railsNear') and spec['railsNear'][0] in ways:
@@ -158,14 +457,20 @@ def landmark_layer(raw, nodes, project):
         entrances = [{'osmId': n, 'name': nodes[n].get('tags', {}).get('name') or nodes[n].get('tags', {}).get('ref'),
                       'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]}
                      for n in spec['entrances'] if n in nodes]
-        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref')},
+        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref', 'amenity', 'playground', 'leisure')},
                      'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]} for n in spec.get('nodes', []) if n in nodes]
+        # Spec 0078 (revisão 2): a walkable landmark keeps the mapped paths that cross it (the model plants around them).
+        paths = [{'osmId': w['id'], 'points': pts(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
+                 if spec.get('walkable') and w.get('tags', {}).get('highway') in ('footway', 'path', 'pedestrian') and all(n in nodes for n in w['nodes'])
+                 and any(point_in(q, ring) for q in pts(w))]
+        refs = [{'osmId': w['id'], 'tags': {k: v for k, v in w.get('tags', {}).items() if k in ('building', 'building:part', 'building:levels', 'highway', 'footway')},
+                 'points': pts(w)} for w in (ways.get(r) for r in spec.get('refs', [])) if w and all(n in nodes for n in w['nodes'])]
         t = outline.get('tags', {})
         out.append({'id': spec['id'], 'name': spec['name'], **({'altName': spec['altName']} if 'altName' in spec else {}),
                     **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
                     'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
                     'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features,
-                    **({'overhead': spec['overhead']} if spec.get('overhead') else {})})
+                    **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True, 'paths': paths} if spec.get('walkable') else {}), **({'refs': refs} if refs else {})})
     return out, excluded
 
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.

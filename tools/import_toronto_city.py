@@ -553,7 +553,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     the 30 m around it (`edge`) so corners and kerbs at the border see their neighbours; mapped
     points, greens, rail and the railway land the walk must not cross; City and OSM trees.
     Nothing inside the 0018 box (that stays the scene file's)."""
-    from toronto_corridor import BUILDING_TAGS, CAR, MARGIN, MIDTOWN_BOXES, MIDTOWN_GROUND, MIDTOWN_REFERENCE, ROAD_TAGS, WALKS
+    from toronto_corridor import BUILDING_TAGS, CAR, MARGIN, MIDTOWN_BOXES, MIDTOWN_GROUND, MIDTOWN_OWNER, MIDTOWN_REFERENCE, ROAD_TAGS, WALKS
     nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
     proj = lambda n: project(n['lat'], n['lon'], ORIGIN, rounded=False)
     r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
@@ -561,6 +561,36 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
     boxes = (V5_PAVING_BOX,) + tuple(paving or ()) + MIDTOWN_BOXES
     midtown_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in MIDTOWN_BOXES)
+    # Spec 0078 (revisão 3): in Midtown a footpath mapped to end on a driveway (a service road) a few metres from
+    # the street's sidewalk (OSM joins it to the driveway, not to the sidewalk) left a loose stub in the
+    # driveway mouth. It now runs on to the nearest sidewalk along a curve (quadratic, tangent to the path,
+    # its control point at the path's end), so the walker can turn from the sidewalk toward the entrance.
+    from toronto_corridor import driveway_link
+    sidewalk_lines, driveway_lines, path_ends = [], [], {}
+    for element in (e for e in raw['elements'] if e['type'] == 'way'):
+        t, ns = element.get('tags', {}), element.get('nodes', [])
+        if len(ns) < 2 or any(n not in nodes for n in ns):
+            continue
+        if t.get('highway') == 'footway' and t.get('footway') == 'sidewalk':
+            sidewalk_lines.append([proj(nodes[n]) for n in ns])
+        elif t.get('highway') == 'service':
+            driveway_lines.append((set(ns), [proj(nodes[n]) for n in ns]))
+        elif t.get('highway') in ('footway', 'path', 'pedestrian') and t.get('footway') not in ('sidewalk', 'crossing') and ns[0] != ns[-1]:
+            path_ends[element['id']] = (ns, [proj(nodes[n]) for n in ns])
+    shared = {}
+    for ns, _ in path_ends.values():
+        for n in (ns[0], ns[-1]):
+            shared[n] = shared.get(n, 0) + 1
+    driveway_links = {}
+    for wid, (ns, pts) in path_ends.items():
+        for head in (True, False):
+            n, line = (ns[0], pts) if head else (ns[-1], pts[::-1])
+            if shared[n] > 1 or not midtown_at(*line[0]) or not any(n in d for d, _ in driveway_lines):
+                continue
+            link = driveway_link(line, sidewalk_lines)
+            if link:
+                driveway_links[wid] = (head, link)
+    print('Driveway links (spec 0078):', sorted(driveway_links))
     paved_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in boxes)
     out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
                  'plazas': [], 'barriers': [], 'points': [], 'trees': []} for sid in sorted(playable)}
@@ -571,9 +601,14 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         tags, ids = element.get('tags', {}), element.get('nodes', [])
         if element['id'] in OPEN_UNDERPASSES:
             tags = {**{k: v for k, v in tags.items() if k not in ('tunnel', 'layer')}, 'covered': 'yes'}
+        if element['id'] in MIDTOWN_OWNER:
+            tags = dict(MIDTOWN_OWNER[element['id']])  # spec 0078 (revisão 2): what stands there today
         if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in landmark_ids:
             continue
         points = [proj(nodes[n]) for n in ids]
+        if element['id'] in driveway_links:  # spec 0078 (revisão 3): the path curves onto the sidewalk
+            head, link = driveway_links[element['id']]
+            points = (link[::-1] + points[1:]) if head else (points[:-1] + link)
         closed = len(ids) >= 4 and ids[0] == ids[-1]
         if closed and tags.get('building') not in (None, 'no'):
             cx, cz = centre(points)
@@ -636,6 +671,11 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             if tags.get('area') == 'yes' or highway == 'proposed':
                 continue
             item = {'osmId': element['id'], 'highway': highway, **{k: tags[k] for k in ROAD_TAGS if k in tags}}
+            # Spec 0078 (revisão 2): in Midtown a footway with no surface is paved (park and courtyard walks: concrete/asphalt in
+            # the aerial imagery); unpaved ones are tagged. Elsewhere the approved look stays.
+            if highway in ('footway', 'pedestrian') and 'surface' not in tags and tags.get('footway') != 'crossing' and \
+                    midtown_at(sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)):
+                item['surface'] = 'paved'
             if highway == 'steps':
                 xs, zs = [p[0] for p in points], [p[1] for p in points]
                 pw, pn, pe, ps = V5_PAVING_BOX
@@ -754,15 +794,42 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     for sid, body in out.items():
         mapped = [(p['x'], p['z']) for p in body['points'] if p['type'] == 'tree']
         body['mappedTrees'] = len(mapped)
+    from toronto_corridor import midtown_tree_edits
+    cleared, owner_trees = midtown_tree_edits(raw, ORIGIN, None)  # spec 0078 (revisão 5)
     for tree in trees_body['trees']:
         x, z = project(tree['lat'], tree['lon'], ORIGIN, rounded=False)
         sid = sector_of(x, z)
-        if sid not in out or in_scene(x, z):
+        if sid not in out or in_scene(x, z) or cleared(x, z):
             continue
         if any((p['x'] - x) ** 2 + (p['z'] - z) ** 2 < 9 for p in out[sid]['points'] if p['type'] == 'tree'):
             continue
         out[sid]['trees'].append({'source': 'toronto', 'id': tree['id'], 'x': round(x, 2), 'z': round(z, 2), 'leaf': None,
                                   'species': tree['species'], 'dbh': number(tree['dbh'])})
+    # Spec 0078 (revisão 2): estimated trees in Midtown's small parks (no open dataset maps park trees).
+    from toronto_corridor import estimate_park_trees
+    parks, walks, avoid = [], [], []
+    for element in (e for e in raw['elements'] if e['type'] == 'way'):
+        tags, ids = element.get('tags', {}), element.get('nodes', [])
+        if len(ids) < 2 or any(n not in nodes for n in ids) or element['id'] in MIDTOWN_OWNER:
+            continue
+        pts = [proj(nodes[n]) for n in ids]
+        cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        if not midtown_at(cx, cz):
+            continue
+        if tags.get('leisure') == 'park' and ids[0] == ids[-1]:
+            parks.append((element['id'], pts))
+        elif tags.get('highway') in ('footway', 'path', 'pedestrian', 'service', 'cycleway') or tags.get('highway') in CAR:
+            walks.append(pts)
+        elif ids[0] == ids[-1] and (tags.get('leisure') in ('playground', 'pitch') or tags.get('building') not in (None, 'no') or tags.get('amenity') == 'parking'):
+            avoid.append(pts)
+    for tree_id, x, z in owner_trees:
+        sid = sector_of(x, z)
+        if sid in out and not in_scene(x, z):
+            out[sid]['trees'].append({'source': 'estimate', 'id': tree_id, 'x': x, 'z': z, 'leaf': None, 'species': '', 'dbh': None})
+    for osm_id, k, x, z in estimate_park_trees(sorted(parks), walks, avoid):
+        sid = sector_of(x, z)
+        if sid in out and not in_scene(x, z):
+            out[sid]['trees'].append({'source': 'estimate', 'id': f'park-{osm_id}-{k}', 'x': x, 'z': z, 'leaf': None, 'species': '', 'dbh': None})
     return out, stats
 
 
@@ -896,6 +963,9 @@ def main(argv=None):
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
     wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[MIDTOWN_SOURCE] if MIDTOWN_SOURCE.exists() else []) if v4 else (raw, source_digest, sources)
+    if v4 and MIDTOWN_SOURCE.exists():
+        from toronto_corridor import midtown_owner_edits
+        midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)
     trees_body = json.loads(gzip.decompress(TREES_SOURCE.read_bytes()))
     if MIDTOWN_TREES.exists():  # spec 0077: wards 08 and 12, inside the Midtown boxes
         seen = {t['id'] for t in trees_body['trees']}
