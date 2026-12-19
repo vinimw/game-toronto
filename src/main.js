@@ -1,6 +1,7 @@
 import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
+import {spawnPoint} from './spawn-link.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
@@ -199,6 +200,16 @@ async function startGame(){
         // Her sectors are still being built: without this the edge notice shows on arrival.
         stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
       }
+    }
+    // Spec 0080: ?spawn=<anchor id> starts at a landmark's safe standing point, in every build (owner test links).
+    const spawn=flags.has('spawn')&&!flags.has('city')&&!flags.has('at')?spawnPoint(world.city?.landmarks,flags.get('spawn')):null;
+    if(spawn){
+      const [x,z]=spawn.position,yaw=spawn.yaw;
+      avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+      avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
+      Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+      stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
+      showToast(`Test link: you start at ${spawn.label}.`);
     }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
     if(import.meta.env.DEV&&flags.has('at')){

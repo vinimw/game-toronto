@@ -42,7 +42,8 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r'^John Street$', -79.3920, -79.3880),
         # Spec 0077 (V11), Midtown: (name, west lon, east lon, south lat, north lat). Eglinton Station to
         # 124 Eglinton Ave W (EC Toronto) and to Redpath Ave / Broadway Ave (The Parker, 122 Broadway Ave).
-        (r'^Eglinton Avenue West$', -79.4040, -79.3980, 43.7040, 43.7080),
+        # Spec 0080 (V13.1): on west past Oriole Pkwy to Sake Bar Kushi (257 Eglinton Ave W).
+        (r'^Eglinton Avenue West$', -79.4072, -79.3980, 43.7040, 43.7080),
         (r'^Eglinton Avenue East$', -79.3990, -79.3935, 43.7040, 43.7090),
         (r'^Yonge Street$', -79.4000, -79.3970, 43.7040, 43.7120),
         (r'^Redpath Avenue$', -79.3950, -79.3910, 43.7060, 43.7122),
@@ -67,7 +68,8 @@ PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones':
 # Spec 0077 (revisão 1): the Midtown areas (local x west, z north, x east, z south; the boxes of
 # tools/fetch_toronto_midtown.py). There the OSM paved areas count, commercial and retail land is paved
 # and construction land is bare earth.
-MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189))
+MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
+                 (4470, -5960, 4712, -5700))  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
 # Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
@@ -411,6 +413,14 @@ LANDMARKS = [
     # Broadway tower (south); both are solid. The footprints were mapped by OSM contributors; heights and facade come from
     # UrbanToronto (see the spec).
     {'id': 'line-5-condos', 'name': 'Line 5 Condos', 'outline': 1475933552, 'extra': [1475933553], 'entrances': [], 'address': '117 Broadway Ave'},
+    # Spec 0080 (V13.1): the Eglinton West corridor. EC Toronto is on the 2nd floor of 124 Eglinton Ave W (a four-storey
+    # office block of 1987, OSM 78288184); exterior only. Toronto Public Library Northern District (40 Orchard View Blvd)
+    # is the two-storey podium (56476847) under the Stanley Knowles Co-op tower (part 167925820, levels 2–17); its main
+    # entrance is OSM node 1300861036. Sake Bar Kushi (257 Eglinton Ave W) is a unit of the one-storey retail row 104938638.
+    {'id': 'ec-toronto', 'name': 'EC Toronto', 'outline': 78288184, 'extra': [], 'entrances': [], 'address': '124 Eglinton Ave W'},
+    {'id': 'northern-district-library', 'name': 'Northern District Library', 'outline': 56476847, 'extra': [], 'entrances': [1300861036],
+     'address': '40 Orchard View Blvd'},
+    {'id': 'sake-bar-kushi', 'name': 'Sake Bar Kushi', 'outline': 104938638, 'extra': [], 'entrances': [], 'address': '257 Eglinton Ave W'},
 ]
 
 
