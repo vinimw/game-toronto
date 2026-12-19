@@ -406,6 +406,11 @@ LANDMARKS = [
     {'id': 'redpath-roehampton', 'name': 'Construction site', 'outline': 1422571402, 'extra': [], 'entrances': [],
      'address': 'Redpath Ave & Roehampton Ave', 'keepGround': True,
      'refs': [1024100992, 1024100993, 1024100994, 1464993564, 1464993560, 1179807418, 56495110]},
+    # Spec 0079 (V13): Line 5 Condos, 117 and 127 Broadway Ave (the owner's "122 Broadway Ave": two completed towers, 114 m
+    # and 106 m, by IBI Group for Reserve and Westdale). The outline is the 117 Broadway tower (north), the extra the 127
+    # Broadway tower (south); both are solid. The footprints were mapped by OSM contributors; heights and facade come from
+    # UrbanToronto (see the spec).
+    {'id': 'line-5-condos', 'name': 'Line 5 Condos', 'outline': 1475933552, 'extra': [1475933553], 'entrances': [], 'address': '117 Broadway Ave'},
 ]
 
 

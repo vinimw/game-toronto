@@ -128,3 +128,5 @@ Task V12 do board (issue #47): tornar The Parker reconhecível (de longe, da rua
   - **Correção:** `GROUND_FILLS` e `fillPits` em `src/toronto-ground.js` elevam os vértices do buraco até um plano inclinado, ligado ao terreno de fora (50,6 m em x 5580, descendo 2,6 cm por metro para leste). Só sobem vértices; fora da caixa nada muda. Roda antes de `regradeStreets`, então as ruas seguem o terreno novo.
   - **Validação:** conferido no jogo, com o prédio e as ruas no nível da rua. Novo teste em `tests/redpath-roehampton.test.js`; `npm test` 424/424, unittest do importador, os dois builds e `check-pages-dist` OK.
   - **Limitações:** o plano é estimado. O trecho ao sul (z −6382 a −6350) tinha uma depressão rasa de uns 3 m, que também foi nivelada. Se outras escavações do lidar aparecerem, entram em `GROUND_FILLS`.
+
+- 2026-12-19 — A V13 (spec 0079) reaproveita `src/the-parker.js` (`edges`) e liga o Line 5 Condos, em 117 Broadway Ave, a The Parker por caminhos a pé; nenhuma decisão desta spec muda.

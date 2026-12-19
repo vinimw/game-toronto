@@ -12,6 +12,7 @@ import {buildRoundhouse} from './roundhouse.mjs';
 import {buildSkywalk,buildRodRobbieBridge} from './crossings.mjs';
 import {buildTheParker,buildRedpathParkette} from './the-parker.mjs';
 import {buildRedpathRoehampton} from './redpath-roehampton.mjs';
+import {buildLine5Condos} from './line-5-condos.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
 import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
 
@@ -29,7 +30,9 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   // Spec 0078 (V12): The Parker reads from Yonge–Eglinton (far), the park only near.
   'the-parker':[buildTheParker,['near','far']],'redpath-parkette':[buildRedpathParkette,['near']],
   // Revisão 4: the crane and the frame read from afar; hoarding, plazas and furniture only near.
-  'redpath-roehampton':[buildRedpathRoehampton,['near','far']]};
+  'redpath-roehampton':[buildRedpathRoehampton,['near','far']],
+  // Spec 0079 (V13): Line 5 Condos reads from Yonge–Eglinton (far), the details only near.
+  'line-5-condos':[buildLine5Condos,['near','far']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;
