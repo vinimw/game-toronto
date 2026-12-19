@@ -6,6 +6,8 @@
 // Same shape as the subway (metro.js): a registry built from the world, an interaction anchor on the
 // ground, destinations that are `enabled` only when the world holds them. A destination is turned
 // on by giving it a `region` that exists (V8: Centre Island); never by editing a terminal.
+import {OPEN_ROUTES} from './ferry-counter.js';
+export {OPEN_ROUTES};
 import {mainlandDock,planIsland} from './centre-island.js';
 import {reversePath} from './ferry-route.js';
 import {portalGates,ticketCounter} from './ferry-counter.js';
@@ -63,10 +65,11 @@ export const interactionLabel=t=>`${KIND_LABEL[t.kind]??'Ferry'} · ${t.name}`;
 
 // Where she stands on arrival for each destination: Centre Island at its dock, the other two in the far
 // west and east corners of the playable island (the real Hanlan's Point and Ward's Island lie beyond it).
+// V9: only Centre Island exists as a place; Ward's Island and Hanlan's Point keep their gate and portal but cannot
+// be boarded until V10 builds them (OPEN_ROUTES is the one switch).
 function arrivalFor(id,plan){
   if(id==='centre-island')return {candidates:plan.arrival.candidates,yaw:plan.arrival.yaw,spawn:plan.arrival.candidates[0]};
-  const c=id==='hanlans-point'?plan.corners?.west:id==='wards-island'?plan.corners?.east:null;
-  return c?{candidates:c.candidates,yaw:c.yaw,spawn:c.spawn}:null;
+  return null;
 }
 
 export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(city)}={}){
@@ -78,7 +81,7 @@ export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(c
   const sail=docks?crossingPath(journey,docks):null;
   const routes=(ferry.routes??[]).map(r=>{
     const destination=FERRY_DESTINATIONS[r.id],arrival=onward&&destination?arrivalFor(r.id,plan):null;
-    const ready=Boolean(destination)&&onward&&Boolean(arrival);
+    const ready=Boolean(destination)&&onward&&Boolean(arrival)&&OPEN_ROUTES.includes(r.id);
     return {id:r.id,name:destination?.name??r.name,from:FERRY_TERMINAL_ID,to:ready?ISLAND_DOCK_ID:null,durationMin:r.durationMin,season:r.season,osmRoute:r.osmRoute,
       region:ready?'centre-island':null,enabled:ready,reason:ready?'':unavailable,needsTicket:true,
       path:ready?sail:null,seconds:FERRY_TRAVEL_SECONDS,arrival:ready?arrival:null};
@@ -91,8 +94,10 @@ export function ferryRegistry(city,{regions=ferryRegions(city),plan=islandPlan(c
   const counter=ticketCounter(ferry);
   if(counter&&onward)out.push({id:COUNTER_ID,name:'Ferry ticket counter',kind:'counter',side:'mainland',carrier:ferry.id,anchor:counter.stand,radius:2.6,aura:counter.aura,routes:[],ready:true});
   if(onward)for(const g of portalGates(ferry)){
-    const route=routes.find(r=>r.id===g.destination);if(!route?.enabled)continue;
-    out.push({id:gateId(g.destination),name:route.name,kind:'gate',side:'mainland',carrier:ferry.id,destination:g.destination,anchor:[g.x,g.z],radius:2,aura:g.aura,routes:[route],ready:true});
+    const route=routes.find(r=>r.id===g.destination);if(!route)continue;
+    // The gate (a barrier) is in the fence line; the blue portal is on the boarding side, beyond it.
+    out.push({id:gateId(g.destination),name:route.name,kind:'gate',side:'mainland',carrier:ferry.id,destination:g.destination,
+      anchor:g.portal,radius:1.9,aura:{...g.aura,center:g.portal},barrier:g.barrier,gatePoint:[g.x,g.z],routes:[route],ready:route.enabled,available:route.enabled});
   }
   if(!onward)return out;
   const [mx,mz]=stand,[tx,tz]=ferry.stops?.[0]?.point??[mx,mz];
@@ -129,20 +134,24 @@ export function ferryMarkup(terminal){
     `<p class="map-note">Routes: OpenStreetMap route relations of the City of Toronto's island ferries.</p>`;
 }
 
-// The ticket counter: free in this prototype (there is no money in the game yet); one ticket is one round trip.
-export function counterMarkup(count,{max=5,price='free'}={}){
-  const full=count>=max;
+// The ticket counter: free in this prototype (there is no money in the game yet). One ticket is one round trip
+// and she holds at most one: no second purchase while one is held, outbound or not.
+export function counterMarkup(status){
+  const none=status==='none';
+  const note=none?'You have no ferry ticket.':status==='valid'?'You hold a ferry ticket: take it to a boarding gate.':'Your ticket is in use: it brings you back from the islands.';
   return `<p class="eyebrow">TORONTO ISLAND FERRY</p><h2 id="modal-title" class="memory-title">Ferry ticket counter</h2>`+
-    `<p class="memory-copy">A ticket is one round trip to the Toronto Islands. Show it at a boarding gate: Hanlan's Point, Centre Island or Ward's Island.</p>`+
-    `<div class="metro-map"><section><ol><li class="metro-stop${full?'':' available'}"><button type="button" ${full?'disabled':'data-ticket-buy="ferry-ticket"'}><span class="metro-dot"></span>`+
-    `<span class="metro-name">Island ferry ticket</span><small>${full?`you already hold ${max}`:price}</small></button></li></ol></section></div>`+
-    `<p class="map-note">In your bag: ${count} ticket${count===1?'':'s'}. Press B to open the bag.</p>`;
+    `<p class="memory-copy">One ticket is one round trip to the Toronto Islands: you board at a gate, and the same ticket brings you back. You can hold one at a time.</p>`+
+    `<div class="metro-map"><section><ol><li class="metro-stop${none?' available':''}"><button type="button" ${none?'data-ticket-buy="ferry-ticket"':'disabled'}><span class="metro-dot"></span>`+
+    `<span class="metro-name">Island ferry ticket</span><small>${none?'free':status==='valid'?'already in your bag':'in use'}</small></button></li></ol></section></div>`+
+    `<p class="map-note">${note} Press B to open the bag.</p>`;
 }
-// A boarding gate: spends one ticket for this island.
-export function gateMarkup(gate,count){
+// A route's portal, beyond its gate: the confirmation for this one island.
+export function gateMarkup(gate){
   const route=gate.routes[0];
-  return `<p class="eyebrow">BOARDING GATE</p><h2 id="modal-title" class="memory-title">${route.name}</h2>`+
-    `<p class="memory-copy">Boarding uses one ticket. The crossing takes about a minute here (fifteen in real life), and the way back is included.</p>`+
+  return `<p class="eyebrow">BOARDING</p><h2 id="modal-title" class="memory-title">${route.name}</h2>`+
+    `<p class="memory-copy">The crossing takes about a minute here (fifteen in real life). Your ticket stays with you: it is the way back.</p>`+
     `<div class="metro-map"><section><ol><li class="metro-stop available"><button type="button" data-ferry-go="${route.id}"><span class="metro-dot"></span>`+
-    `<span class="metro-name">Board · use 1 ticket</span><small>${count} in your bag</small></button></li></ol></section></div>`;
+    `<span class="metro-name">Board the ferry</span><small>${route.durationMin} min</small></button></li></ol></section></div>`;
 }
+export const GATE_CLOSED_NO_TICKET='The gate is closed. You need a ferry ticket: get one at the ticket counter.';
+export const GATE_ROUTE_CLOSED=route=>`${route} ferries are not running yet.`;

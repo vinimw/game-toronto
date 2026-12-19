@@ -11,8 +11,11 @@ import fetch_toronto_sources as f
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'tools' / 'data' / 'toronto-islands.osm-source.json.gz'
-# (west, south, east, north) in WGS84: Centre Island's ferry dock, Main Avenue and the lake shore around them.
-TILES = ['-79.3890,43.6150,-79.3790,43.6270', '-79.3790,43.6150,-79.3690,43.6270']
+# (west, south, east, north) in WGS84. V8: Centre Island's ferry dock, Main Avenue and the lake shore around them.
+# V9 (spec 0075): the tiles continue south (Centre Island Beach, the lake shore) and east (all of Centreville).
+TILES = ['-79.3890,43.6150,-79.3790,43.6270', '-79.3790,43.6150,-79.3690,43.6270',
+         '-79.3890,43.6090,-79.3790,43.6150', '-79.3790,43.6090,-79.3690,43.6150',
+         '-79.3690,43.6090,-79.3590,43.6150', '-79.3690,43.6150,-79.3590,43.6270']
 
 
 def main():

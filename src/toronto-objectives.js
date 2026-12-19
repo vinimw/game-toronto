@@ -36,7 +36,24 @@ export const TORONTO_ARRIVALS=[
   {id:'harbour-square',name:'Harbour Square',full:'Harbour Square Park',discovery:true,place:true,address:'1 Harbour Square',
     reached:'Harbour Square discovered: the park and promenade between Bay St and the ferry docks.'},
   {id:'jack-layton-ferry-terminal',name:'Ferry Terminal',full:'Jack Layton Ferry Terminal',discovery:true,place:true,address:'9 Queens Quay W',
-    reached:'Jack Layton Ferry Terminal discovered, at 9 Queens Quay W. The boats to the Toronto Islands are not running in this version.'},
+    reached:'Jack Layton Ferry Terminal discovered, at 9 Queens Quay W. Buy a ticket at the counter, pass the gate and board the boat to Centre Island.'},
+  // Spec 0075 (V9): Centre Island, reached by ferry. Discoveries on the way, never objectives.
+  {id:'centre-island-dock',name:'Centre Island Dock',full:'Centre Island Ferry Dock',discovery:true,place:true,address:'Centre Island, Toronto Islands',
+    reached:'Centre Island Ferry Dock discovered. Centreville is to the east and the beach is to the south, over the lagoon bridge.'},
+  {id:'centreville-ferris-wheel',name:'Ferris Wheel',full:'Centreville Ferris Wheel',discovery:true,place:true,address:'Centreville Amusement Park',
+    reached:'The Centreville Ferris Wheel discovered, at the heart of the amusement park.'},
+  {id:'centreville-carousel',name:'Antique Carousel',full:'Antique Carousel',discovery:true,place:true,address:'Centreville Amusement Park',
+    reached:'The Antique Carousel discovered, with its painted horses under a red roof.'},
+  {id:'centreville-coaster',name:'Mine Coaster',full:'Toronto Island Mine Coaster',discovery:true,place:true,address:'Centreville Amusement Park',
+    reached:'The Toronto Island Mine Coaster discovered, a red track winding over the park.'},
+  {id:'centreville-maze',name:'Hedge Maze',full:'William Meany Maze',discovery:true,place:true,address:'Centre Island',
+    reached:'The William Meany Maze discovered: green hedges and a single way in.'},
+  {id:'far-enough-farm',name:'Far Enough Farm',full:'Far Enough Farm',discovery:true,place:true,address:'Centreville Amusement Park',
+    reached:'Far Enough Farm discovered, the barnyard at the east end of Centreville.'},
+  {id:'franklin-garden',name:'Franklin Garden',full:"Franklin Children's Garden",discovery:true,place:true,address:'Centre Island',
+    reached:"Franklin Children's Garden discovered, a children's garden between the lagoon and the beach."},
+  {id:'centre-island-beach',name:'Centre Island Beach',full:'Centre Island Beach',discovery:true,place:true,address:'Centre Island, Toronto Islands',
+    reached:'Centre Island Beach discovered: sand, umbrellas and Lake Ontario to the horizon.'},
 ];
 
 // The arrivals with their places in this world, in order; those without a place are left out.

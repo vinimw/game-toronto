@@ -3,8 +3,9 @@ import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
-import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel} from './ferry.js';
+import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
 import {bagMarkup,FERRY_TICKET} from './inventory.js';
+import {ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
 import {ISLAND_DOCK_ID as ISLAND_DOCK,FERRY_TRAVEL_SECONDS} from './ferry.js';
 import {FLAGS,createSettings} from './settings.js';
@@ -372,7 +373,7 @@ function showStationObjective(city,scene=null){
     marker.setVisited(hasArrived(a.id));scene.add(marker.root);return {id:a.id,marker};});
   metroStations=metroRegistry(city);
   ferryTerminals=stats.streaming?.ferry?.terminals??ferryRegistry(city); // specs 0073/0074: terminals, anchors and routes (same water as the scene)
-  setupFerry();
+  reconcileOnLoad(gameState);setupFerry();syncGateBarriers(true);renderBagCount();
   stationObjective=arrivalList.length?city:null;
   $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
@@ -582,20 +583,32 @@ function renderBagCount(){const n=gameState.state.inventory.length;$('bag-count'
 function showBag(){showModal(bagMarkup(gameState.state.inventory));}
 // The ticket counter: tickets go into the bag (free here; the game has no money yet).
 function showCounter(){
-  showModal(counterMarkup(ferryTickets()));
+  showModal(counterMarkup(ticketStatus(gameState)));
   for(const button of $('modal-content').querySelectorAll('[data-ticket-buy]'))button.onclick=()=>{
-    if(gameState.addItem(button.dataset.ticketBuy)){renderBagCount();showToast('Ticket added to your bag.',2500);}
+    if(buyTicket(gameState)){renderBagCount();syncGateBarriers();showToast('Ticket added to your bag.',2500);}
     showCounter();
   };
+}
+// The barrier of each gate is solid unless she holds a ticket not yet used outbound (and the route runs).
+let barriersOpen=null;
+function syncGateBarriers(force=false){
+  const service=stats.streaming?.ferry;if(!service?.barriers)return;
+  const open=canBoard(gameState);
+  if(!force&&open===barriersOpen)return;
+  barriersOpen=open;service.setGatesOpen(open);
+  for(const b of service.barriers){if(open&&b.available)stats.physicalObstacles.remove(b.obstacle.id);else stats.physicalObstacles.add(b.obstacle);}
 }
 function showFerry(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy)return;
   if(from.kind==='counter'){showCounter();return;}
-  // A gate needs a ticket (the way back from the island does not).
-  if(from.kind==='gate'&&ferryTickets()<1){showToast('You need a ferry ticket first. Get one at the ticket counter.',4500);return;}
+  // A gate lets her through only with a valid ticket, and only to an island that is running.
+  if(from.kind==='gate'){
+    if(!from.available){showToast(GATE_ROUTE_CLOSED(from.name),4000);return;}
+    if(!canBoard(gameState)){showToast(ticketStatus(gameState)==='none'?GATE_CLOSED_NO_TICKET:'Your ticket is already in use: it brings you back from the island.',4500);return;}
+  }
   const carrier=from.kind==='gate'?ferryTerminalById(ferryTerminals,from.carrier):from;
   if(!carrier||!ferryTransport?.open(carrier))return;
-  showModal(from.kind==='gate'?gateMarkup(from,ferryTickets()):ferryMarkup(from));
+  showModal(from.kind==='gate'?gateMarkup(from):ferryMarkup(from));
   for(const button of $('modal-content').querySelectorAll('[data-ferry-go]'))button.onclick=()=>travelFerry(carrier.id,button.dataset.ferryGo);
 }
 // Land candidates of a route's arrival, tested like the subway exits: walkable, loaded, with a ground height.
@@ -658,6 +671,8 @@ function setupFerry(){
       endRideCamera();Object.assign(view,current);
       streaming().update?.([spot.x,spot.z],[0,0]);
       ferryBusy=false;
+      // Back on the mainland: the ticket and its return entitlement expire together.
+      if(route.from===ISLAND_DOCK&&completeReturn(gameState)){renderBagCount();syncGateBarriers();}
       gameState.save();
       await manager.fade(false,'Ferry');
     },
@@ -684,15 +699,16 @@ async function travelFerry(terminalId,destinationId){
   const trip=ferryTrip(terminal,destinationId,{loaded:()=>true});
   if(!trip.ok){showToast(trip.reason,3000);return;}
   if(ferryTransport.isBusy())return;
-  // The ticket is taken at the gate and given back if the trip does not happen.
-  const ticket=Boolean(trip.route.needsTicket);
-  if(ticket&&!gameState.removeItem(FERRY_TICKET)){showToast('You need a ferry ticket first. Get one at the ticket counter.',4500);return;}
-  renderBagCount();
+  // Outbound: the ticket is kept as the way back (spec 0075); it only expires once she is back on the mainland.
+  const outbound=Boolean(trip.route.needsTicket);
+  if(outbound&&!boardTicket(gameState)){showToast(GATE_CLOSED_NO_TICKET,4500);return;}
+  renderBagCount();syncGateBarriers();
   closeModal();controls.reset();hideToast();$('action-wrap').classList.add('hidden');nearFerry=null;
   ferryBusy=true;
   const result=await ferryTransport.start(trip.route);
   if(!result.ok&&ferryTransport.state==='idle')ferryBusy=false;
-  if(!result.ok&&ticket){gameState.addItem(FERRY_TICKET);renderBagCount();}
+  // A trip that did not happen leaves the ticket as it was.
+  if(!result.ok&&outbound){undoBoard(gameState);renderBagCount();syncGateBarriers();}
 }
 // Spec 0019: the metro, from a station's portal to another station already reached on foot.
 function showMetro(from){
@@ -1047,11 +1063,18 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
     throw new Error('Review is outside the station arrival area');
   showMetro(station);
 };
-if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
+if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,barriers:(stats?.streaming?.ferry?.barriers??[]).map(b=>({id:b.id,visible:b.arm.visible,solid:Boolean(stats.physicalObstacles.list().find(o=>o.id===b.obstacle.id))})),boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
 if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,obstacle:c.diagnostics.obstacle,walk:stats.canWalk(x,z,character.collisionRadius)};};
 if(reviewCapture)window.inspectCameraObstacles=ids=>stats.cameraObstacles.filter(f=>ids.includes(String(f.id)||'')||ids.includes(f.id)).map(f=>({id:f.id,kind:f.kind,min:f.minHeight,h:f.height,pts:f.points}));
 if(reviewCapture)window.bagReview=()=>({items:[...gameState.state.inventory],tickets:ferryTickets(),near:nearFerry?{id:nearFerry.id,kind:nearFerry.kind}:null,gates:ferryTerminals.filter(t=>t.kind==='gate').map(t=>({id:t.id,anchor:t.anchor})),counter:ferryTerminals.find(t=>t.kind==='counter')?.anchor});
-if(reviewCapture)window.bagGive=(id,n=1)=>{const ok=gameState.addItem(id,n);renderBagCount();return ok;};
+if(reviewCapture)window.reviewGoto=async(x,z,yaw=0)=>{ // review only: stand at a point (streams its sectors first)
+  await stats.streaming?.primeSurroundings?.([x,z],{report:()=>{}});
+  const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
+  avatar.root.position.set(x,y,z);avatar.root.rotation.y=current.yaw=view.yaw=yaw;avatar.resetMotion();
+  Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;stats.streaming?.update?.([x,z],[0,0]);
+  await new Promise(r=>setTimeout(r,1500));return [x,y,z];
+};
+if(reviewCapture)window.bagGive=(id,n=1)=>{const ok=gameState.addItem(id,n);renderBagCount();syncGateBarriers();return ok;};
 if(reviewCapture)window.ferryTravel=async(terminalId,destinationId)=>travelFerry(terminalId,destinationId);
 if(reviewCapture)window.ferryOpen=id=>{const t=ferryTerminalById(ferryTerminals,id);if(t)showFerry(t);};
 if(reviewCapture)window.metroReview=()=>({stations:metroStations.map(s=>({id:s.id,ready:s.ready,destination:s.destination,portal:portalAura(s).center})),near:nearMetro?.id??null,busy:metroBusy});

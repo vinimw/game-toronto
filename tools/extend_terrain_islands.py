@@ -28,7 +28,7 @@ V6_ROWS = 588
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--rows', type=int, default=812)
+    parser.add_argument('--rows', type=int, default=880)
     rows_total = parser.parse_args().rows
     body = json.loads(TERRAIN.read_text())
     south, west, north, east = body['bboxWgs84']
@@ -55,8 +55,8 @@ def main():
     land = int((~water).sum())
     body.update(bboxWgs84=[new_south, west, north, east], height=rows_total, minimumMeters=round(float(heights.min()) / 100, 2),
                 maximumMeters=round(float(heights.max()) / 100, 2), heightsCm=heights.ravel().tolist())
-    body['islandExtension'] = {'spec': '0074', 'rows': extra_rows, 'fromRow': V6_ROWS, 'landCells': land, 'lakeMeters': LAKE_METERS,
-                               'source': SOURCE, 'extracted': '2026-12-18'}
+    body['islandExtension'] = {'spec': '0074+0075', 'rows': extra_rows, 'fromRow': V6_ROWS, 'landCells': land, 'lakeMeters': LAKE_METERS,
+                               'source': SOURCE, 'extracted': '2026-12-19'}
     TERRAIN.write_text(json.dumps(body, separators=(',', ':')) + '\n')
     print('rows', old_rows, '->', rows_total, 'south', new_south, 'land cells in extension', land, 'of', dst.size,
           'range', body['minimumMeters'], body['maximumMeters'])

@@ -61,7 +61,7 @@ ISLANDS_SOURCE = ROOT / 'tools' / 'data' / 'toronto-islands.osm-source.json.gz' 
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
 TERRAIN_SOUTH_V6 = 43.633761992619924
-TERRAIN_SOUTH_V8 = 43.61764391143911  # spec 0074: 812 rows, down to Centre Island (tools/extend_terrain_islands.py)
+TERRAIN_SOUTH_V8 = 43.61275092250922  # spec 0074 + 0075 (V9): 880 rows, down to Centre Island Beach (tools/extend_terrain_islands.py)
 # Same origin as the High Park snapshots: one coordinate system for both scenes.
 ORIGIN = {'lat': 43.65235, 'lon': -79.465}
 # South: the gate's pedestrian opening, just inside the park (unchanged since 0015). West: Quebec Ave.
@@ -793,7 +793,8 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
     if ISLANDS_SOURCE.exists():  # spec 0074: Centre Island, a hole in the lake with its own sectors
         island = ti.layer(raw, local)
         data['islands'], data['island'] = island['rings'], island['info']
-        sectors |= ti.land_sectors(island['rings'][0])
+        sectors |= ti.land_sectors(island['rings'])
+        data['places'].update(ti.island_places(island['info']))  # spec 0075: the island's places for the map
     trees = dict(trees_body)
     seen = {t['id'] for t in trees_body['trees']}
     trees['trees'] = trees_body['trees'] + [t for t in load(WATERFRONT['trees'])['trees'] if t['id'] not in seen]
@@ -814,7 +815,11 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
     water = data['water']
     holes = data.get('islands', [])
     wet = lambda p: tc.point_in(p, water) and not any(tc.point_in(p, ring) for ring in holes)  # spec 0074: the island is dry
+    # Spec 0075: a ride that OSM also maps as a building (the wheel's base, the carousel pavilion, a station) is drawn by its own builder.
+    ride_kinds = ('big_wheel', 'carousel', 'train', 'log_flume', 'roller_coaster', 'teacup', 'scrambler', 'jet', 'water_ride', 'drop_tower', 'car_ride', 'bumper_car')
+    ride_roofs = {r['osmId'] for r in data.get('island', {}).get('rides', []) if r['kind'] in ride_kinds}
     for body in fresh.values():
+        body['buildings'] = [b for b in body.get('buildings', []) if b.get('osmId') not in ride_roofs]
         body['greens'] = [g for g in body['greens'] if g['tags'].get('natural') != 'water' and not g['tags'].get('water')]
         body['walks'] = [w for w in body['walks'] if w['osmId'] not in tw.DECK_WAYS]
         body['edge'] = [w for w in body['edge'] if w['osmId'] not in tw.DECK_WAYS]

@@ -3,7 +3,7 @@
 //   (no rendering), so collision and layout are testable and independent of the visual models.
 // - `harbourBuilders`: the meshes of one zone, drawn with the waterfront module's own helpers.
 // The terminal's identity, anchors and routes live in ferry.js; nothing here moves anybody.
-import {portalGates,ticketCounter} from './ferry-counter.js';
+import {portalGates,ticketCounter,OPEN_ROUTES} from './ferry-counter.js';
 import * as THREE from 'three';
 import {pointInPolygon,seeded} from './geo.js';
 import {edgeDistance} from './waterfront-geo.js';
@@ -284,7 +284,8 @@ export function harbourBuilders({data,plan,at,flat,water,kit,lake,level,own}){
   function gateSigns(group){
     const names={'hanlans-point':"HANLAN'S POINT",'centre-island':'CENTRE ISLAND','wards-island':"WARD'S ISLAND"};
     for(const g of plan.gates.filter(q=>q.open)){
-      const texture=signTexture(names[g.destination]??'ISLAND FERRY','#1d3a4f','#f4f2ec');if(!texture)continue;
+      const running=OPEN_ROUTES.includes(g.destination);
+      const texture=signTexture((names[g.destination]??'ISLAND FERRY')+(running?'':' · CLOSED'),running?'#1d3a4f':'#5d6166','#f4f2ec');if(!texture)continue;
       const y=at(g.x,g.z),geometry=new THREE.PlaneGeometry(2.8,.55),material=new THREE.MeshStandardMaterial({map:texture,roughness:.7});
       // Facing the plaza (the side of the counter), upright between the posts.
       let n=[-g.u[1],g.u[0]];const to=plan.counter?[plan.counter.x-g.x,plan.counter.z-g.z]:[-1,-1];if(n[0]*to[0]+n[1]*to[1]<0)n=[-n[0],-n[1]];

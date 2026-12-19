@@ -2,8 +2,8 @@
 // one id per piece in `gameState.state.inventory` (already part of the save file), so counts are
 // the number of times an id appears. Pure functions: no DOM, no storage.
 export const ITEMS=Object.freeze({
-  'ferry-ticket':{id:'ferry-ticket',name:'Island ferry ticket',icon:'🎫',max:5,
-    description:'A round trip to the Toronto Islands. Show it at a boarding gate; the way back is included.'},
+  'ferry-ticket':{id:'ferry-ticket',name:'Island ferry ticket',icon:'🎫',max:1,
+    description:'One round trip to the Toronto Islands. It stays with you while you are away: you spend it when you are back on the mainland.'},
 });
 export const FERRY_TICKET='ferry-ticket';
 
