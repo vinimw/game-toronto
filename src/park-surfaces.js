@@ -245,14 +245,19 @@ export function grassDetailTexture(){
   return t;
 }
 
-export function addGrassDetail(material){
+// worldMap: the base picture is sampled from the world position (the ground's own rotated 79 m mapping), so any mesh drawn with
+// this material matches the ground exactly, whatever its own uvs.
+export function addGrassDetail(material,{worldMap=false}={}){
   const detail=grassDetailTexture();if(!detail)return material;
   material.onBeforeCompile=shader=>{
     shader.uniforms.grassDetail={value:detail};
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGrassWorld;')
       .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvGrassWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGrassWorld;\nuniform sampler2D grassDetail;\nfloat gHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gHash(i),gHash(i+vec2(1,0)),f.x),mix(gHash(i+vec2(0,1)),gHash(i+vec2(1,1)),f.x),f.y)*2.0-1.0;}')
-      .replace('#include <map_fragment>',`#include <map_fragment>
+      .replace('#include <map_fragment>',(worldMap?`#ifdef USE_MAP
+        vec2 gUv=vec2(vGrassWorld.x*.96-vGrassWorld.z*.28,vGrassWorld.x*.28+vGrassWorld.z*.96)/79.0;
+        diffuseColor*=texture2D(map,gUv);
+      #endif`:'#include <map_fragment>')+`
       {
         float dist=length(vGrassWorld-cameraPosition);
         float blades=texture2D(grassDetail,vGrassWorld.xz/1.6).r*2.0-1.0;
@@ -264,6 +269,6 @@ export function addGrassDetail(material){
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.08,1.03,.86),clamp(mottle*1.6,0.0,1.0)*.7);
       }`);
   };
-  material.customProgramCacheKey=()=>'toronto-grass-detail';
+  material.customProgramCacheKey=()=>'toronto-grass-detail'+(worldMap?'-world':'');
   return material;
 }

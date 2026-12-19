@@ -137,7 +137,7 @@ export function buildWorld(scene,world,portals=[],evidence){
       const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground-far';mesh.receiveShadow=false;
       mesh.userData={system:'toronto-ground',source:'HRDEM 2 m DTM averaged to 8 m (Natural Resources Canada, OGL – Canada)'};
       scene.add(mesh);
-      addGrassDetail(plane.material); // spec 0076: open lawns get blades and patches
+      addGrassDetail(plane.material,{worldMap:true}); // spec 0076: open lawns get blades and patches
       world.city.groundMaterial=plane.material;
     }
   }
