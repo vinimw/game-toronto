@@ -36,6 +36,7 @@ const pointIn=([x,z],ring)=>{
 // read as pale stone; offices as glass towers. Both are illustrative, by OSM building type.
 const CIVIC=new Set(['university','college','government','civic','public','museum','church','cathedral','school','hospital','library','train_station','transportation']);
 const OFFICE=new Set(['office','commercial','hotel','retail']);
+const HOMES=new Set(['apartments','residential']);
 const levelsOf=tags=>{const value=Number.parseFloat(tags?.['building:levels']);return value>0?value:null;};
 
 // Spec 0043 (revisão 2026-12-10): coplanar walls flicker. OSM often maps the same volume twice
@@ -253,6 +254,54 @@ function curtainTexture(size){
   return maskedTexture(paint,maskCanvas);
 }
 
+// Spec 0077 (revisão 1): residential glass tower, 2 bays (3 m) x 2 storeys (2.85 m): pale blue-green
+// glass from floor to ceiling with mullions, a white slab edge at each floor and a glass balcony rail
+// on alternate bays (illustrative, after Yonge–Eglinton condos of the 2010s–2020s).
+// Spec 0077 (revisão 1): precast concrete, 2 bays (3 m) x 2 storeys (4.2 m): wide fins between
+// deep-set dark windows, a spandrel band at each floor.
+function precastTexture(size){
+  const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(8383);
+  const sx=size/6,sy=size/8.4;
+  ctx.fillStyle='#d8d4cb';ctx.fillRect(0,0,size,size);mask.fillStyle='#fff';mask.fillRect(0,0,size,size);
+  for(let storey=0;storey<2;storey++){
+    const top=size-(storey+1)*4.2*sy;
+    for(let bay=0;bay<4;bay++){
+      const x=bay*1.5*sx+.42*sx,w=.66*sx,y=top+1.0*sy,h=2.3*sy;
+      ctx.fillStyle='#8a867e';ctx.fillRect(x-4,y-4,w+8,h+8); // reveal shadow
+      const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#5d6a70');g.addColorStop(.6,'#2c3539');g.addColorStop(1,'#46535a');
+      ctx.fillStyle=g;ctx.fillRect(x,y,w,h);mask.fillStyle='#000';mask.fillRect(x,y,w,h);
+      if(rand()<.2){ctx.fillStyle='rgba(222,214,196,.5)';ctx.fillRect(x+2,y+2,w*.5,h*.6);}
+    }
+    // Fin shading and the floor band.
+    for(let bay=0;bay<=4;bay++){ctx.fillStyle='rgba(0,0,0,.10)';ctx.fillRect(bay*1.5*sx+.32*sx,top,.1*sx,4.2*sy);}
+    ctx.fillStyle='#e2ded6';ctx.fillRect(0,top+3.6*sy,size,.6*sy);
+  }
+  return maskedTexture(paint,maskCanvas);
+}
+
+function condoTexture(size){
+  const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(7373);
+  const sx=size/6,sy=size/5.7;
+  mask.fillStyle='#000';mask.fillRect(0,0,size,size);
+  for(let storey=0;storey<2;storey++){
+    const top=size-(storey+1)*2.85*sy;
+    for(let bay=0;bay<2;bay++){
+      const x=bay*3*sx,g=ctx.createLinearGradient(x,top,x+3*sx,top+2.85*sy),lit=rand()<.05;
+      g.addColorStop(0,lit?'#b9a985':'#b4cbd1');g.addColorStop(.5,lit?'#7d6c4e':'#6f8c96');g.addColorStop(1,'#8ea8b0');
+      ctx.fillStyle=g;ctx.fillRect(x,top,3*sx,2.85*sy);
+      if(rand()<.25){ctx.fillStyle='rgba(232,228,216,.3)';ctx.fillRect(x+sx*(.2+rand()*1.4),top+.35*sy,sx*(.5+rand()*.6),2.1*sy);}
+      ctx.fillStyle='rgba(255,255,255,.13)';ctx.fillRect(x+.15*sx,top+.2*sy,.7*sx,1.4*sy);
+      // Mullions.
+      ctx.fillStyle='#c9d0d2';for(const m of [0,1,2])ctx.fillRect(x+m*sx-1,top,3,2.85*sy);
+      // Glass balcony rail on alternate bays.
+      if((bay+storey)%2===0){ctx.fillStyle='rgba(214,232,236,.5)';ctx.fillRect(x,top+1.75*sy,3*sx,.85*sy);ctx.fillStyle='#e6eaea';ctx.fillRect(x,top+1.72*sy,3*sx,3);}
+    }
+    // White slab edge at the floor.
+    ctx.fillStyle='#f2f3f1';ctx.fillRect(0,top+2.55*sy,size,.3*sy);
+  }
+  return maskedTexture(paint,maskCanvas);
+}
+
 function towerTexture(size){
   const [paint,ctx]=canvas(size,size),[maskCanvas,mask]=canvas(size,size),rand=seeded(4141);
   const sx=size/6.8,sy=size/5.7;
@@ -290,7 +339,7 @@ const LIMESTONE=[[1.18,1.12,1.0],[1.1,1.06,.98],[1.22,1.15,1.02]];
 const SIGNS=[0x2b3a46,0x23412f,0x5a2125,0x1f1f22,0x3b2c4a,0x1d3f4f];
 const AWNINGS=[0x2f5d46,0x7a2a2c,0x1f3550,0x3a3a3a,0x9a6a2a];
 const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new THREE.Color(0x3b3833),ROOF=new THREE.Color(0x8b8984);
-const SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
+const SLAB=new THREE.Color(0xe9ebe9),CONCRETE_GREY=new THREE.Color(0xc4bfb5),DARK_GLASS=new THREE.Color(0x9aa6ab),SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
 
 function signAtlas(shops,size){
   const rows=Math.max(1,shops.length),h=Math.round(size/8);
@@ -314,7 +363,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const phantoms=(world.containers??[]).map(f=>planBuilding(f,world)).filter(Boolean);
   const kept=trimNested([...phantoms,...planned].map(plan=>({ring:plan.ring,y0:plan.minY??0,y1:plan.totalHeight,plan,phantom:phantoms.includes(plan)})));
   const plans=kept.filter(v=>!v.phantom).map(v=>{if(v.y0>(v.plan.minY??0)+.01)v.plan.minY=v.y0;return v.plan;});
-  const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch();
+  const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch(),condo=new Batch(),precast=new Batch();
   const outlines=plans.map(p=>p.ring);
   const allShops=[];
   const box=new THREE.BoxGeometry(1,1,1);
@@ -344,6 +393,25 @@ export function buildTorontoBuildings(world,features,quality='high'){
       const a=ring[i],b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       if(length<.05)continue;
       const normal=[(b[1]-a[1])/length,-(b[0]-a[0])/length];
+      if(style==='concrete'){
+        // Spec 0077 (revisão 1): 1970s precast concrete office block (Canada Square, 2190 Yonge): deep vertical
+        // fins and dark recessed windows; a glazed, darker ground floor.
+        wall(precast,a,b,y0,y1,normal,CONCRETE_GREY,6,STOREY.civic*2,0);
+        if(y0===0)wall(curtain,[a[0]+normal[0]*.03,a[1]+normal[1]*.03],[b[0]+normal[0]*.03,b[1]+normal[1]*.03],0,Math.min(4,y1),normal,DARK_GLASS,6,6,0);
+        if(parapet)ledge(a,b,y1+.4,.08,.8,CONCRETE_GREY);
+        continue;
+      }
+      if(style==='condo'){
+        // Spec 0077 (revisão 1): residential glass tower (Yonge–Eglinton, Redpath): glass from floor to
+        // ceiling, a white slab edge at every floor and thin balcony slabs on the long faces.
+        wall(condo,a,b,y0,y1,normal,plan.glassTint,6,5.7,y0/5.7);
+        if(parapet&&length>=10&&y1-y0>14){
+          const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),w=length*.7,mid=[(a[0]+b[0])/2+normal[0]*.75,(a[1]+b[1])/2+normal[1]*.75];
+          for(let y=y0+2*STOREY.tower;y<y1-1;y+=STOREY.tower)trim.add(box,place(mid[0],y,mid[1],yaw,[w,.16,1.5]),SLAB);
+        }
+        if(parapet)ledge(a,b,y1+.45,.06,.9,SLAB);
+        continue;
+      }
       if(style==='glass'){
         wall(curtain,a,b,y0,y1,normal,plan.glassTint,6,6,y0/6);
         if(parapet)ledge(a,b,y1+.3,.06,.6,plan.glassTint.clone().multiplyScalar(.55));
@@ -466,7 +534,8 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.type==='house')continue; // houses keep the shared generator (gabled roofs)
     if(plan.type==='tower'){
       const own=levelsOf(plan.feature.tags);
-      const storey=STOREY.tower,style=plan.glass||plan.face==='glass'?'glass':'tower';
+      // Spec 0077 (revisão 1): a residential tower of glass is a condo, not an office curtain wall.
+      const storey=STOREY.tower,style=plan.glass||plan.face==='glass'?(HOMES.has(plan.feature.tags?.building)?'condo':'glass'):'tower';
       const volumes=[];
       if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
       for(const part of plan.parts){
@@ -474,6 +543,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
         const ring=normalizeRing(part.points);if(!ring)continue;
         const y0=part.minLevel*storey;
         if(part.part==='elevator'||(own&&part.minLevel>=own))volumes.push({ring,y0,y1:part.levels*storey,draw:'bare'});
+        else if(part.material==='concrete')volumes.push({ring,y0,y1:part.levels*STOREY.civic,draw:'concrete'}); // spec 0077 (revisão 1)
         else if(part.levels<=4)volumes.push({ring,y0,y1:part.levels*STOREY.walkup,draw:'brick'});
         else volumes.push({ring,y0,y1:part.levels*storey,draw:'tower'});
       }
@@ -482,6 +552,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
         if(v.y1-v.y0<.3)continue;
         if(v.draw==='bare')prism(plan,v.ring,v.y0,v.y1,style,rand,{parapet:false});
         else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,'brick',rand,{cornice:true});
+        else if(v.draw==='concrete')prism(plan,v.ring,v.y0,v.y1,'concrete',rand);
         else prism(plan,v.ring,v.y0,v.y1,style,rand);
       }
       continue;
@@ -532,12 +603,14 @@ export function buildTorontoBuildings(world,features,quality='high'){
   if(!plain.empty)mesh(plain,tintedMaterial(sharedTex('brick-plain',Math.min(512,size),brickPlainTexture)),'toronto:party-walls');
   if(!shopfront.empty)mesh(shopfront,tintedMaterial(sharedTex('storefront',size,storefrontTexture),{roughness:.6}),'toronto:storefronts');
   if(!tower.empty)mesh(tower,tintedMaterial(sharedTex('tower',size,towerTexture),{roughness:.7}),'toronto:towers');
+  if(!precast.empty)mesh(precast,tintedMaterial(sharedTex('precast',Math.min(512,size),precastTexture),{roughness:.85}),'toronto:precast');
+  if(!condo.empty)mesh(condo,tintedMaterial(sharedTex('condo-glass',Math.min(512,size),condoTexture),{roughness:.35,metalness:.12}),'toronto:condo-glass');
   if(!curtain.empty)mesh(curtain,tintedMaterial(sharedTex('curtain-wall',Math.min(512,size),curtainTexture),{roughness:.25,metalness:.3}),'toronto:curtain-walls');
   mesh(trim,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),'toronto:trim');
   if(atlas)mesh(signs,new THREE.MeshStandardMaterial({map:tex(atlas.texture),roughness:.5,emissive:0xffffff,emissiveMap:atlas.texture,emissiveIntensity:.12}),'toronto:signs');
   root.userData={system:'toronto-buildings',representation:'OSM footprints, levels and parts; facades, porches, awnings and colours are illustrative inferences from street-level reference'};
   const counts={};for(const plan of plans)counts[plan.type]=(counts[plan.type]??0)+1;
   return {root,plans,stats:{buildings:plans.length,types:counts,signs:named.length,
-    triangles:[brick,plain,shopfront,tower,trim,signs,curtain].reduce((n,b)=>n+b.triangles,0),drawCalls:root.children.length},
+    triangles:[brick,plain,shopfront,tower,trim,signs,curtain,condo,precast].reduce((n,b)=>n+b.triangles,0),drawCalls:root.children.length},
   dispose(){root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();for(const l of leases)l.release();}};
 }

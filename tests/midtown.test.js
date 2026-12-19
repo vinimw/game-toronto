@@ -94,3 +94,28 @@ test('each station arrives in a playable sector and reaches its landmark areas b
     }
   }
 });
+
+test('Midtown looks like today: glass condos, the concrete station block, paved and bare ground (spec 0077 rev. 1)',async()=>{
+  const {readdir}=await import('node:fs/promises');
+  const {planBuilding}=await import('../src/toronto-buildings.js');
+  const dir=new URL('../public/data/toronto-context/',import.meta.url),files=await readdir(dir);
+  const all=[];for(const f of files)all.push(JSON.parse(await readFile(new URL(f,dir),'utf8')));
+  const building=id=>{for(const d of all){const b=d.buildings?.find(b=>b.osmId===id);if(b)return {b,d};}return {};};
+  // The Parker and CityLights: glass (checked reference); their parts make them towers.
+  for(const id of [1024709999,466948368,804493285]){
+    const {b,d}=building(id);assert.equal(b?.tags['building:material'],'glass',`${id} glass`);
+    const plan=planBuilding({...b,kind:'building'},{features:[],city:{buildingParts:d.parts}});
+    assert.equal(plan.type,'tower',`${id} is a tower`);
+  }
+  // Canada Square: the block with the station entrance is 5 storeys of concrete.
+  const part=all.flatMap(d=>d.parts??[]).find(p=>p.osmId===114719303);
+  assert.equal(part.levels,5);assert.equal(part.material,'concrete');
+  // Midtown: bare construction land and paved commercial land, under the lawns; nowhere else.
+  const midtown=all.filter(d=>d.midtown);
+  assert.ok(midtown.length>=40,'Midtown sectors are marked');
+  assert.ok(all.every(d=>!d.midtown||d.bounds[1]<-3000),'only Midtown is marked');
+  const plazas=midtown.flatMap(d=>d.plazas??[]);
+  assert.ok(plazas.some(p=>p.surface==='dirt'&&p.under),'construction land is bare earth');
+  assert.ok(plazas.some(p=>p.surface==='concrete'&&p.under),'commercial land is paved');
+  assert.ok(all.filter(d=>!d.midtown).every(d=>(d.plazas??[]).every(p=>!p.under)),'the older areas are unchanged');
+});

@@ -64,6 +64,29 @@ OPEN_UNDERPASSES = {37838053, 39162399, 39162535, 45476265}
 V5_PAVING_BOX = (5800, 950, 7000, 1600)
 PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones': 'stone', 'sett': 'stone', 'wood': 'wood'}
 
+# Spec 0077 (revisão 1): the Midtown areas (local x west, z north, x east, z south; the boxes of
+# tools/fetch_toronto_midtown.py). There the OSM paved areas count, commercial and retail land is paved
+# and construction land is bare earth.
+MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189))
+MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
+                  ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
+# Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
+# against satellite and Street View reference (2024 imagery). Fills only keys OSM does not have.
+MIDTOWN_REFERENCE = {
+    804493285: {'building:material': 'glass'},    # eCondos, 8 Eglinton Ave E
+    169013305: {'building:material': 'glass'},    # E2, 41 Roehampton Ave
+    881673601: {'building:material': 'glass'},    # eCentral, 15 Roehampton Ave
+    813275079: {'building:material': 'glass'},    # 2221 Yonge St
+    34227667: {'building:material': 'glass'},     # Minto Midtown - Quantum
+    34227668: {'building:material': 'glass'},     # Quantum 2
+    466948368: {'building:material': 'glass'},    # CityLights on Broadway
+    1024709999: {'building:material': 'glass'},   # The Parker, Redpath Ave & Broadway Ave
+    1555870757: {'building:material': 'glass'},   # 223 Redpath Ave
+    210544441: {'building:material': 'glass'},    # 150 Redpath Ave
+    662965214: {'building:material': 'glass'},    # 101 Erskine
+    114719303: {'building:material': 'concrete', 'building:levels': '5'},  # Canada Square, 2190 Yonge St: the concrete block with the station entrance
+}
+
 LANDMARKS = [
     {'id': 'cn-tower', 'name': 'CN Tower', 'outline': 32742038, 'relation': 14629176, 'extra': [237587647, 237587646, 931239825],
      'entrances': [768961090], 'address': '290 Bremner Blvd'},

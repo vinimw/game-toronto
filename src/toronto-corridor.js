@@ -117,14 +117,39 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Spec 0043: paved ground of the CN Tower district (pedestrian areas, squares, surface parking),
   // over the greens: a plaza mapped inside a park (Roundhouse Park) is paved there, and the small
   // planting beds are drawn raised by cn-district-details.js. Under the walks (0.056).
-  const paving={stone:new THREE.Color(0xa9a397),concrete:new THREE.Color(0xb8b4ab),asphalt:new THREE.Color(0x5e5f5d),wood:new THREE.Color(0x8b6b4b)};
+  const paving={stone:new THREE.Color(0xa9a397),concrete:new THREE.Color(0xb8b4ab),asphalt:new THREE.Color(0x5e5f5d),wood:new THREE.Color(0x8b6b4b),dirt:new THREE.Color(0x7a6c5c)};
   // Spec 0073: Harbour Square's wooden plazas are drawn by the waterfront as planked boardwalk (a flat brown tint hid the planks).
   const harbourBoards=p=>p.surface==='wood'&&p.points?.length&&p.points[0][0]>=6780&&p.points[0][1]>=1100&&p.points[0][1]<=1600;
-  const plazas=(data.plazas??[]).filter(p=>!harbourBoards(p)).map(p=>[[p],paving[p.surface]??paving.stone,.04]);
+  // Spec 0077 (revisão 1): Midtown land cover (`under`: commercial land paved, construction land bare) lies under the mapped lawns.
+  const plazas=(data.plazas??[]).filter(p=>!harbourBoards(p)).map(p=>[[p],paving[p.surface]??paving.stone,p.under?.008:.04]);
   // In the district the layers are 1–2 cm apart (greens .015, rail land .028, plazas .04, walks
   // .056): at 2–3 mm the draped triangles of overlapping layers crossed on slopes (green shards in
   // the Roundhouse's track beds). Elsewhere the approved 0019 order stays.
   const railY=data.district==='cn-tower'?.028:.012;
+  // Spec 0077 (revisão 1): in Midtown the ground in front of shops and offices is paved (Yonge St, Eglinton
+  // Ave): a 6 m forecourt along every wall of a commercial, retail, office or station building, under the lawns.
+  if(data.midtown)for(const b of data.buildings??[]){
+    if(!['commercial','retail','office','train_station','hotel'].includes(b.tags?.building))continue;
+    const ring=normalizeRing(b.points);if(!ring)continue;
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i],c=ring[(i+1)%ring.length],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.5)continue;
+      const n=[(c[1]-a[1])/l,-(c[0]-a[0])/l],o=6,e=[(c[0]-a[0])/l*o,(c[1]-a[1])/l*o];
+      // Both outward normals are tried (ring winding is not fixed); the inner one lies under the building.
+      for(const s of [1,-1]){const p=[[a[0]-e[0],a[1]-e[1]],[c[0]+e[0],c[1]+e[1]],[c[0]+e[0]+n[0]*o*s,c[1]+e[1]+n[1]*o*s],[a[0]-e[0]+n[0]*o*s,a[1]-e[1]+n[1]*o*s]];
+        plazas.push([[{points:p}],paving.concrete,.006]);}
+    }
+  }
+  // Spec 0077 (revisão 1): along Midtown's main streets (Yonge St, Eglinton Ave) the boulevard is concrete from
+  // the kerb to the building line (12 m from the centreline), under the sidewalks and lawns.
+  if(data.midtown)for(const r of data.roads??[]){
+    if(!['primary','secondary'].includes(r.highway))continue;
+    const half=12;
+    for(let i=1;i<r.points.length;i++){
+      const a=r.points[i-1],c=r.points[i],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.3)continue;
+      const n=[-(c[1]-a[1])/l*half,(c[0]-a[0])/l*half],e=[(c[0]-a[0])/l*2,(c[1]-a[1])/l*2];
+      plazas.push([[{points:[[a[0]-n[0]-e[0],a[1]-n[1]-e[1]],[c[0]-n[0]+e[0],c[1]-n[1]+e[1]],[c[0]+n[0]+e[0],c[1]+n[1]+e[1]],[a[0]+n[0]-e[0],a[1]+n[1]-e[1]]]}],paving.concrete,.006]);
+    }
+  }
   for(const [items,color,y] of [...plazas,[data.greens??[],meadow,.015],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
