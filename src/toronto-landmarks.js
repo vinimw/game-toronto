@@ -16,6 +16,7 @@ import {parkObstacles,parkerAnchors} from './the-parker.js';
 import {redpathRoehamptonObstacles,redpathRoehamptonAnchors,parkedCars} from './redpath-roehampton.js';
 import {line5Anchors} from './line-5-condos.js';
 import {parkwoodAnchors} from './parkwood.js';
+import {eglintonWestAnchors} from './eglinton-west.js';
 import {parkedCarGroup} from './toronto-traffic.js';
 
 export const LANDMARK_MODELS={
@@ -34,6 +35,11 @@ export const LANDMARK_MODELS={
   'line-5-condos':{far:'assets/landmarks/line-5-condos-far.glb',near:'assets/landmarks/line-5-condos-near.glb',nearRadius:600},
   // Spec 0081 (V14): 6 Parkwood Ave and the fronts of Parkwood Ave.
   'parkwood-6':{far:'assets/landmarks/parkwood-6-far.glb',near:'assets/landmarks/parkwood-6-near.glb',nearRadius:500},
+  // Spec 0080 (V13.1): the Eglinton West corridor (EC Toronto, the Northern District Library and Sake Bar Kushi).
+  'ec-toronto':{near:'assets/landmarks/ec-toronto-near.glb',nearRadius:350},
+  'northern-district-library':{far:'assets/landmarks/northern-district-library-far.glb',near:'assets/landmarks/northern-district-library-near.glb',nearRadius:400},
+  'sake-bar-kushi':{near:'assets/landmarks/sake-bar-kushi-near.glb',nearRadius:300},
+  'north-toronto-community-centre':{near:'assets/landmarks/north-toronto-community-centre-near.glb',nearRadius:400}, // revisão 1
 };
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
@@ -138,7 +144,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   }
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
-  const anchors=[...parkerAnchors(data?.landmarks),...line5Anchors(data?.landmarks),...parkwoodAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton'))];
+  const anchors=[...parkerAnchors(data?.landmarks),...line5Anchors(data?.landmarks),...parkwoodAnchors(data?.landmarks),...eglintonWestAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton'))];
   if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},

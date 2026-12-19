@@ -46,3 +46,4 @@ Task V13 do board (issue #48, "122 Broadway Avenue Landmark & Streetscape"): rec
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-19 — [0080](0080-eglinton-west-v13-1.md): as âncoras do Line 5 Condos também servem aos links de teste `?spawn=` (`src/spawn-link.js`).

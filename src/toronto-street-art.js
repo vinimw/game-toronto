@@ -430,7 +430,9 @@ export function buildStreetSurfaces(world,quality='high',crosswalks=[],{exact=fa
     ribbon(walks,walk.points,half,Y.walk,grey,v=>[v[3]/1.5,(v[4]+half)/(2*half)]);
     for(const end of [walk.points[0],walk.points.at(-1)])disc(walks,end,half,Y.walk-.002,grey,()=>[.4,.5],10);
   }
-  const plan=markingPlan(world.features.some(f=>f.edge)?{...world,features:world.features.filter(f=>!f.edge)}:world);
+  // Spec 0080 (revisão 2): the neighbour's edge streets join the chains, so a lane taper that straddles a sector
+  // border (Eglinton W at x 4600) is the same on both sides; paint is still clipped to this sector's box.
+  const plan=markingPlan(world);
   for(const patch of plan.green)ribbon(paint,simplifyPaint(patch.points),patch.width/2,Y.green,green,worldUV);
   for(const line of plan.lines)ribbon(paint,simplifyPaint(line.points),line.width/2,Y.paint,line.color==='yellow'?yellow:white,worldUV);
   for(const bar of plan.bars)ribbon(paint,bar.points,bar.width/2,Y.paint,white,worldUV);
