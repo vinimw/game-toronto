@@ -17,6 +17,11 @@ export const TORONTO_ARRIVALS=[
     ['queens-park-station',"Queen's Park",'on University Ave'],['st-patrick-station','St Patrick','on University Ave'],
     ['osgoode-station','Osgoode','on Queen St W'],['st-andrew-station','St Andrew','on King St W']]
     .map(([id,name,where])=>({id,name,full:name+' Station',discovery:true,reached:`${name} station discovered, ${where}. It is now available on the subway.`})),
+  // Spec 0077 (V11): the Midtown stations, reached by subway (discoveries, never objectives).
+  {id:'eglinton-station',name:'Eglinton',full:'Eglinton Station',discovery:true,
+    reached:'Eglinton station discovered, at Yonge and Eglinton. Redpath Ave and Broadway Ave are to the northeast; 124 Eglinton Ave W is a short walk west.'},
+  {id:'st-clair-west-station',name:'St Clair West',full:'St Clair West Station',discovery:true,
+    reached:'St Clair West station discovered, on St Clair Ave W. Parkwood Ave is east along St Clair, past Spadina Rd.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node

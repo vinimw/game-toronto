@@ -18,10 +18,25 @@ const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx
 
 export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 
+// Spec 0077 (V11): the rows north of the V10 grid (Midtown) are stored compactly in `northRows` (unsigned 16-bit centimetres,
+// little-endian, base64, row-major from the north edge); they go in front of `heightsCm`. `height` and `bboxWgs84` already
+// describe the whole grid. Returns the data unchanged when there is nothing to expand.
+export function expandTerrain(data){
+  const extra=data?.northRows;
+  if(!extra||data.heightsCm?.length===data.width*data.height)return data;
+  if(extra.encoding!=='uint16-le-base64')throw new Error('Terrain: unknown northRows encoding.');
+  const bin=typeof atob==='function'?atob(extra.data):Buffer.from(extra.data,'base64').toString('binary');
+  const n=bin.length>>1,north=new Array(n);
+  for(let i=0;i<n;i++)north[i]=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;
+  const {northRows,...rest}=data;
+  return {...rest,heightsCm:north.concat(data.heightsCm),northRowsExpanded:extra.rows};
+}
+
 export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null,roads=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
+  data=expandTerrain(data);
   if(underpasses.length||cutWalls.length||water||roads.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
-  const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:1400000});
+  const terrain=createTerrain(data,context.bbox,context.bboxWgs84,{maxCells:2300000});
   // Spec 0043 (revisão 10): retaining walls squared into vertical cuts, then the underpasses
   // carved (their walls are trenches too); the retaining walls next to an underpass are its own.
   const near=(x,z)=>underpasses.some(w=>w.points.some((q,i)=>i&&segmentDistance([x,z],w.points[i-1],q)<(w.half??4)+14));

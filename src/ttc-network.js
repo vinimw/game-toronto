@@ -9,16 +9,24 @@
 export const TTC_LINES={
   2:{id:2,name:'Line 2 Bloor–Danforth',short:'Line 2',color:'#00923f',
     stations:['high-park-station','keele-station','dundas-west-station','lansdowne-station','dufferin-station','ossington-station',
-      'christie-station','bathurst-station','spadina-station','st-george-station']},
+      'christie-station','bathurst-station','spadina-station','st-george-station','bay-station','bloor-yonge-station']},
+  // Spec 0077 (V11): Line 1 is the real "U": up the Spadina branch to St Clair West, down University to Union and
+  // up Yonge to Eglinton (OSM route relations). Only stations with a playable arrival area are destinations.
   1:{id:1,name:'Line 1 Yonge–University',short:'Line 1',color:'#ffc41e',
-    stations:['st-george-station','museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
+    stations:['st-clair-west-station','dupont-station','spadina-station','st-george-station','museum-station','queens-park-station',
+      'st-patrick-station','osgoode-station','st-andrew-station','union-station','king-station','queen-station','dundas-station',
+      'college-station','wellesley-station','bloor-yonge-station','rosedale-station','summerhill-station','st-clair-station',
+      'davisville-station','eglinton-station']},
 };
 
-// Interchanges of the real network inside or at the edge of the implemented corridor.
+// Interchanges of the real network inside or at the edge of the implemented world.
 export const TTC_INTERCHANGES={
   'st-george-station':{lines:[1,2],active:true},
-  // Spadina: Line 1's Spadina platforms are north of Bloor, outside this corridor (future).
+  // Spadina is a real interchange too, but it stays off: St George is the one transfer used west of Yonge (St Clair
+  // West is on Line 1 past St George, so it needs no other), and routes keep the approved St George transfer.
   'spadina-station':{lines:[1,2],active:false},
+  // Spec 0077: Bloor–Yonge, the transfer to Line 1 north on Yonge (Eglinton).
+  'bloor-yonge-station':{lines:[1,2],active:true},
 };
 
 export const TTC_NAMES={
@@ -26,6 +34,10 @@ export const TTC_NAMES={
   'dufferin-station':'Dufferin','ossington-station':'Ossington','christie-station':'Christie','bathurst-station':'Bathurst',
   'spadina-station':'Spadina','st-george-station':'St George','museum-station':'Museum','queens-park-station':"Queen's Park",
   'st-patrick-station':'St Patrick','osgoode-station':'Osgoode','st-andrew-station':'St Andrew','union-station':'Union',
+  'bay-station':'Bay','bloor-yonge-station':'Bloor–Yonge','dupont-station':'Dupont','st-clair-west-station':'St Clair West',
+  'king-station':'King','queen-station':'Queen','dundas-station':'Dundas','college-station':'College','wellesley-station':'Wellesley',
+  'rosedale-station':'Rosedale','summerhill-station':'Summerhill','st-clair-station':'St Clair','davisville-station':'Davisville',
+  'eglinton-station':'Eglinton',
 };
 
 export const stationLines=id=>Object.values(TTC_LINES).filter(line=>line.stations.includes(id)).map(line=>line.id);

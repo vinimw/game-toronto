@@ -58,8 +58,9 @@ test('the island is a hole in the lake: land is not water, the shore is a bounda
 
 test('terrain extends south over the islands on the same 8 m grid and datum',()=>{
   assert.equal(terrain.islandExtension.spec,'0074+0075+0076');
-  assert.equal(terrain.height,terrain.islandExtension.fromRow+terrain.islandExtension.rows);
-  assert.equal(terrain.heightsCm.length,terrain.width*terrain.height);
+  // Spec 0077: Midtown's rows sit north of the V10 grid (northRows), in front of heightsCm.
+  assert.equal(terrain.height,terrain.islandExtension.fromRow+terrain.islandExtension.rows+(terrain.northRows?.rows??0));
+  assert.equal(terrain.heightsCm.length,terrain.width*(terrain.height-(terrain.northRows?.rows??0)));
   assert.equal(terrain.sampleSizeMeters[0],8);
   const land=terrain.islandExtension.landCells;assert.ok(land>100000,'real island and Toronto Islands land cells');
   assert.ok(city.waterfront.island.id==='centre-island');

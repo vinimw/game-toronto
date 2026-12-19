@@ -58,6 +58,11 @@ OUTPUT = ROOT / 'public' / 'data' / 'toronto-city.osm.json'
 WATERFRONT = {key: ROOT / 'tools' / 'data' / f'toronto-waterfront{suffix}.json.gz' for key, suffix in
               (('osm', '.osm-source'), ('trees', '-trees'), ('sidewalks', '-sidewalks'), ('massing', '-massing'))}
 ISLANDS_SOURCE = ROOT / 'tools' / 'data' / 'toronto-islands.osm-source.json.gz'  # spec 0074 (V8)
+# Spec 0077 (V11): Midtown (Eglinton and St Clair West), OSM and street trees (tools/fetch_toronto_midtown.py).
+# Merged under the others, so the older archives win where they overlap and the approved areas do not change.
+MIDTOWN_SOURCE = ROOT / 'tools' / 'data' / 'toronto-midtown.osm-source.json.gz'
+MIDTOWN_TREES = ROOT / 'tools' / 'data' / 'toronto-midtown-trees.json.gz'
+TERRAIN_FILE = ROOT / 'public' / 'data' / 'toronto-terrain.json'
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
 TERRAIN_SOUTH_V6 = 43.633761992619924
@@ -111,7 +116,7 @@ def building_parts(raw, nodes, inside):
     return parts
 
 
-from toronto_corridor import OPEN_UNDERPASSES, V5_PAVING_BOX, PAVED_SURFACES  # noqa: E402  (spec 0043)
+from toronto_corridor import MIDTOWN_BOXES, OPEN_UNDERPASSES, V5_PAVING_BOX, PAVED_SURFACES  # noqa: E402  (spec 0043, 0077)
 
 
 def underground(tags):
@@ -328,17 +333,18 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
     }
 
 
-def merge_sources(paths):
-    """OSM responses merged by (type, id); a later file wins (it is the more recent download)."""
+def merge_sources(paths, under=()):
+    """OSM responses merged by (type, id); a later file wins (it is the more recent download).
+    `under` (spec 0077): files whose elements never replace those of `paths` (only add new ones)."""
     elements, urls, digest = {}, [], hashlib.sha256()
-    for path in paths:
+    for path in [*under, *paths]:
         data = gzip.decompress(path.read_bytes())
         digest.update(data)
         raw = json.loads(data)
         urls.append({'url': raw['sourceUrl'], 'extractedAt': raw['extractedAt'], 'sha256': hashlib.sha256(data).hexdigest()})
         for element in raw['elements']:
             elements[(element['type'], element['id'])] = element
-    first = json.loads(gzip.decompress(paths[0].read_bytes()))
+    first = json.loads(gzip.decompress(paths[0].read_bytes()))  # `under` files come first in the loop, never as the source URL
     merged = {'elements': list(elements.values()), 'sourceUrl': first['sourceUrl'],
               'extractedAt': max(u['extractedAt'] for u in urls)}
     return merged, digest.digest(), urls
@@ -547,13 +553,14 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     the 30 m around it (`edge`) so corners and kerbs at the border see their neighbours; mapped
     points, greens, rail and the railway land the walk must not cross; City and OSM trees.
     Nothing inside the 0018 box (that stays the scene file's)."""
-    from toronto_corridor import BUILDING_TAGS, CAR, MARGIN, ROAD_TAGS, WALKS
+    from toronto_corridor import BUILDING_TAGS, CAR, MARGIN, MIDTOWN_BOXES, MIDTOWN_GROUND, MIDTOWN_REFERENCE, ROAD_TAGS, WALKS
     nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
     proj = lambda n: project(n['lat'], n['lon'], ORIGIN, rounded=False)
     r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
     sw, sn, se, ss = scene_bounds
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
-    boxes = (V5_PAVING_BOX,) + tuple(paving or ())
+    boxes = (V5_PAVING_BOX,) + tuple(paving or ()) + MIDTOWN_BOXES
+    midtown_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in MIDTOWN_BOXES)
     paved_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in boxes)
     out = {sid: {'buildings': [], 'parts': [], 'roads': [], 'walks': [], 'edge': [], 'greens': [], 'rails': [], 'railLand': [],
                  'plazas': [], 'barriers': [], 'points': [], 'trees': []} for sid in sorted(playable)}
@@ -575,6 +582,8 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
                 continue
             massing = heights(points[:-1])
             item = {'osmId': element['id'], 'tags': {k: tags[k] for k in BUILDING_TAGS if k in tags}, 'points': r2(points)}
+            for key, value in MIDTOWN_REFERENCE.get(element['id'], {}).items():
+                item['tags'].setdefault(key, value)  # spec 0077 (revisão 1): checked reference, only where OSM is silent
             if massing:
                 item['massingHeight'] = massing['height']
                 stats['massingHeights'] += 1
@@ -588,9 +597,12 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         if closed and tags.get('building:part') not in (None, 'no'):
             cx, cz = centre(points)
             if not in_scene(cx, cz):
+                reference = MIDTOWN_REFERENCE.get(element['id'], {})
+                tags = {**reference, **tags}  # spec 0077 (revisão 1): only where OSM is silent
                 num = lambda key: number(tags.get(key))
                 pending_parts.append(((cx, cz), {'osmId': element['id'], 'part': tags['building:part'], 'levels': num('building:levels'),
                                                  'minLevel': num('building:min_level') or 0, 'height': num('height'), 'minHeight': num('min_height'),
+                                                 **({'material': reference['building:material']} if 'building:material' in reference else {}),
                                                  'points': r2(points)}))
             continue
         highway, railway = tags.get('highway'), tags.get('railway')
@@ -607,15 +619,17 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
                                                              **({'height': number(tags['height'])} if number(tags.get('height')) else {}),
                                                              'points': r2(piece)})
             continue
-        if closed and paved_area(tags) and tags.get('layer', '0') == '0':
+        land = next((MIDTOWN_GROUND[(k, tags.get(k))] for k in ('landuse',) if (k, tags.get(k)) in MIDTOWN_GROUND), None) if closed else None
+        if closed and (paved_area(tags) or land) and tags.get('layer', '0') == '0':
             xs, zs = [p[0] for p in points], [p[1] for p in points]
-            if paved_at(sum(xs) / len(xs), sum(zs) / len(zs)):
-                surface = 'asphalt' if tags.get('amenity') == 'parking' and 'surface' not in tags else PAVED_SURFACES.get(tags.get('surface'), 'stone')
+            if paved_at(sum(xs) / len(xs), sum(zs) / len(zs)) and (not land or midtown_at(sum(xs) / len(xs), sum(zs) / len(zs))):
+                surface = land or ('asphalt' if tags.get('amenity') == 'parking' and 'surface' not in tags else PAVED_SURFACES.get(tags.get('surface'), 'stone'))
                 for sid in cells([min(xs), min(zs), max(xs), max(zs)]):
                     if sid in out:
                         for ring in clip_polygon(points, sector_bounds(sid)):
                             if len(ring) >= 3 and not all(in_scene(x, z) for x, z in ring):
-                                out[sid]['plazas'].append({'osmId': element['id'], 'surface': surface, 'points': r2(ring)})
+                                # Spec 0077 (revisão 1): land cover (`under`) lies below the mapped lawns; plazas over them.
+                                out[sid]['plazas'].append({'osmId': element['id'], 'surface': surface, 'points': r2(ring), **({'under': True} if land else {})})
             if highway is None:
                 continue
         if highway in CAR or highway in WALKS:
@@ -881,8 +895,13 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[MIDTOWN_SOURCE] if MIDTOWN_SOURCE.exists() else []) if v4 else (raw, source_digest, sources)
     trees_body = json.loads(gzip.decompress(TREES_SOURCE.read_bytes()))
+    if MIDTOWN_TREES.exists():  # spec 0077: wards 08 and 12, inside the Midtown boxes
+        seen = {t['id'] for t in trees_body['trees']}
+        trees_body['trees'] += [t for t in json.loads(gzip.decompress(MIDTOWN_TREES.read_bytes()))['trees'] if t['id'] not in seen]
+    # Spec 0077: the terrain grid's own box (it grew north to Midtown); sectors are searched inside it.
+    terrain_wgs = tuple(json.loads(TERRAIN_FILE.read_text())['bboxWgs84']) if TERRAIN_FILE.exists() else None
     scene_ids = {f['osmId'] for f in output['features']}
     scene_trees = [p for p in output['points'] if p['type'] == 'tree']
     region = playable = reserved = None
@@ -898,6 +917,8 @@ def main(argv=None):
         heights.grid = grid  # spec 0043 (revisão 12): the Massing pieces themselves, for the CN district
         axes = tc.corridor_axes(wide, nodes, local)
         south, west, north, east = TERRAIN_BBOX
+        if terrain_wgs:
+            north = max(north, terrain_wgs[2])
         lo, hi = local(south, west), local(north, east)
         playable, corridor_context = tc.classify_sectors(axes, output['bbox'], [lo[0], hi[1], hi[0], lo[1]])
         old_context = set(cells(project_bbox(CONTEXT_BBOX)))
@@ -942,14 +963,17 @@ def main(argv=None):
         for sid, body in sorted(layer.items()):
             b, (pw, pn, pe, ps) = sector_bounds(sid), V5_PAVING_BOX
             district = b[0] < pe and b[2] > pw and b[1] < ps and b[3] > pn
+            midtown = any(b[0] < e and b[2] > w and b[1] < s and b[3] > n for w, n, e, s in MIDTOWN_BOXES)
             for key in ('plazas', 'barriers'):
-                if not body.get(key) or not district and not (key == 'plazas' and sid in waterfront_sectors):
+                if not body.get(key) or not district and not (key == 'plazas' and (sid in waterfront_sectors or midtown)):
                     body.pop(key, None)  # only the CN Tower district has paved areas and walls (spec 0043)
             if sid in waterfront_sectors:
                 body['waterfront'] = True  # spec 0072: its paving stays even outside the district box
                 for key in ('plazas',):
                     if not body.get(key):
                         body.pop(key, None)
+            if midtown:
+                body['midtown'] = True  # spec 0077 (revisão 1): paved forecourts around commercial buildings
             if district:
                 body['district'] = 'cn-tower'  # spec 0043: steps, planters and food stands drawn here
             path = args.context_dir / (sid.replace(':', '_') + '.json')
@@ -989,7 +1013,7 @@ def main(argv=None):
         (args.output.parent / OVERVIEW_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-overview', **overview(context, corridor=layer)},
                                               ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         output['overview'] = {'file': 'data/toronto-overview.json'}
-        terrain_box = (TERRAIN_SOUTH_V8, TERRAIN_BBOX[1], TERRAIN_BBOX[2], TERRAIN_EAST_V10)
+        terrain_box = terrain_wgs or (TERRAIN_SOUTH_V8, TERRAIN_BBOX[1], TERRAIN_BBOX[2], TERRAIN_EAST_V10)
         output['terrainBox'] = {'bbox': [round(v, 2) for v in project_bbox(terrain_box)], 'bboxWgs84': list(terrain_box)}
         if waterfront_sectors:
             output['waterfront'] = {'file': 'data/toronto-waterfront.json'}

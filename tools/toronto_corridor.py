@@ -39,7 +39,17 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r'^Lower Simcoe Street$', -79.3880, -79.3820),
         (r'^Rees Street$', -79.3900, -79.3840),
         (r'^Navy Wharf Court$', -79.3950, -79.3880),
-        (r'^John Street$', -79.3920, -79.3880)]
+        (r'^John Street$', -79.3920, -79.3880),
+        # Spec 0077 (V11), Midtown: (name, west lon, east lon, south lat, north lat). Eglinton Station to
+        # 124 Eglinton Ave W (EC Toronto) and to Redpath Ave / Broadway Ave (The Parker, 122 Broadway Ave).
+        (r'^Eglinton Avenue West$', -79.4040, -79.3980, 43.7040, 43.7080),
+        (r'^Eglinton Avenue East$', -79.3990, -79.3935, 43.7040, 43.7090),
+        (r'^Yonge Street$', -79.4000, -79.3970, 43.7040, 43.7120),
+        (r'^Redpath Avenue$', -79.3950, -79.3910, 43.7060, 43.7122),
+        (r'^Broadway Avenue$', -79.3992, -79.3910, 43.7095, 43.7120),
+        # St Clair West Station to 6 Parkwood Ave.
+        (r'^St\. Clair Avenue West$', -79.4170, -79.4085, 43.6820, 43.6890),
+        (r'^Parkwood Avenue$', -79.4110, -79.4090, 43.6840, 43.6885)]
 # Spec 0043: landmarks built by their own generator (tools/landmarks/), not by the generic
 # building pipeline. Each: outline way, extra ways that belong to it, entrance nodes. Parts
 # (building:part) whose centre falls inside the outline go with it.
@@ -53,6 +63,29 @@ OPEN_UNDERPASSES = {37838053, 39162399, 39162535, 45476265}
 # approved V4 sectors keep their ground as it was.
 V5_PAVING_BOX = (5800, 950, 7000, 1600)
 PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones': 'stone', 'sett': 'stone', 'wood': 'wood'}
+
+# Spec 0077 (revisão 1): the Midtown areas (local x west, z north, x east, z south; the boxes of
+# tools/fetch_toronto_midtown.py). There the OSM paved areas count, commercial and retail land is paved
+# and construction land is bare earth.
+MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189))
+MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
+                  ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
+# Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
+# against satellite and Street View reference (2024 imagery). Fills only keys OSM does not have.
+MIDTOWN_REFERENCE = {
+    804493285: {'building:material': 'glass'},    # eCondos, 8 Eglinton Ave E
+    169013305: {'building:material': 'glass'},    # E2, 41 Roehampton Ave
+    881673601: {'building:material': 'glass'},    # eCentral, 15 Roehampton Ave
+    813275079: {'building:material': 'glass'},    # 2221 Yonge St
+    34227667: {'building:material': 'glass'},     # Minto Midtown - Quantum
+    34227668: {'building:material': 'glass'},     # Quantum 2
+    466948368: {'building:material': 'glass'},    # CityLights on Broadway
+    1024709999: {'building:material': 'glass'},   # The Parker, Redpath Ave & Broadway Ave
+    1555870757: {'building:material': 'glass'},   # 223 Redpath Ave
+    210544441: {'building:material': 'glass'},    # 150 Redpath Ave
+    662965214: {'building:material': 'glass'},    # 101 Erskine
+    114719303: {'building:material': 'concrete', 'building:levels': '5'},  # Canada Square, 2190 Yonge St: the concrete block with the station entrance
+}
 
 LANDMARKS = [
     {'id': 'cn-tower', 'name': 'CN Tower', 'outline': 32742038, 'relation': 14629176, 'extra': [237587647, 237587646, 931239825],
@@ -185,12 +218,14 @@ def corridor_axes(raw, nodes, project):
         if tags.get('highway') not in CAR or tags.get('tunnel') not in (None, 'no'):
             continue
         name = tags.get('name', '')
-        for pattern, west, east in AXES:
+        for pattern, west, east, *lat in AXES:
             if re.match(pattern, name):
+                south, north = lat or (-90, 90)  # spec 0077: north–south streets need a latitude range too
+                inside = lambda n, pad=0: west - pad <= nodes[n]['lon'] <= east + pad and south - pad <= nodes[n]['lat'] <= north + pad
                 ids = [n for n in element.get('nodes', []) if n in nodes]
-                if any(west <= nodes[n]['lon'] <= east for n in ids):
+                if any(inside(n) for n in ids):
                     axes.append({'osmId': element['id'], 'name': name, 'points': [project(nodes[n]['lat'], nodes[n]['lon']) for n in ids
-                                                                                  if west - .0005 <= nodes[n]['lon'] <= east + .0005]})
+                                                                                  if inside(n, .0005)]})
                 break
     return [a for a in axes if len(a['points']) >= 2]
 
@@ -313,8 +348,13 @@ def centreline_report(roads, body, project):
     grid = Grid(lines, lambda l: ring_bounds(l['points']))
     total = matched = 0.0
     names = {}
+    # Spec 0077: only roads inside the Centreline extract's own box are compared (Midtown is outside it).
+    s, w, n, e = body['source'].get('bbox', (-90, -180, 90, 180))
+    (x0, z1), (x1, z0) = project(s, w), project(n, e)
     for road in roads:
         pts = road['points']
+        if not all(x0 <= x <= x1 and z0 <= z <= z1 for x, z in pts):
+            continue
         for a, b in zip(pts, pts[1:]):
             length = math.hypot(b[0] - a[0], b[1] - a[1])
             if length < .5:
@@ -378,6 +418,12 @@ STATIONS = [
     {'id': 'st-andrew-station', 'name': 'St Andrew', 'line': 1, 'main': 354971997,
      'entrances': [354971997, 1974448567, 3590417325, 2401060259, 1974448570]},
     {'id': 'union-station', 'name': 'Union', 'line': 1, 'main': 3694497652, 'entrances': [3694497652, 11289050665, 505825062]},
+    # Spec 0077 (V11): OSM railway=subway_entrance nodes. Main: the accessible (wheelchair=yes) street entrance named
+    # after its street. Eglinton: the Yonge St entrance; the corner entrances of the Line 5 works are listed too.
+    {'id': 'eglinton-station', 'name': 'Eglinton', 'line': 1, 'main': 392509130,
+     'entrances': [392509130, 392509132, 6710383793, 8639114977, 13003549645, 13003549646]},
+    {'id': 'st-clair-west-station', 'name': 'St Clair West', 'line': 1, 'main': 209248121,
+     'entrances': [209248121, 209248120, 243633329]},
 ]
 UNION_BUILDING = 14744491
 
