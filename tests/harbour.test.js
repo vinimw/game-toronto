@@ -168,7 +168,7 @@ test('ferry foundation: one terminal, stable ids, three island destinations, all
   const future=ferryRegistry({waterfront:data,ground:{water}},{regions:['centre-island']}).find(t=>t.kind==='carrier');
   assert.equal(ferryTrip(future,'centre-island',{loaded:()=>false}).ok,false,'still loading');
   assert.equal(ferryTrip(future,'centre-island',{loaded:()=>true}).ok,true);
-  assert.equal(ferryTrip(future,'wards-island',{loaded:()=>true}).ok,true,'V8 (ticket gates): every island has its gate');
+  assert.equal(ferryTrip(future,'wards-island',{loaded:()=>true}).ok,false,'V9: the gate exists, the island is V10');
 });
 
 test('with no island loaded the terminal has nothing to interact with; its markup says not running',()=>{

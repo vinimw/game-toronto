@@ -78,16 +78,16 @@ test('terminals: three islands are enabled (one gate each), both ends have an in
   assert.deepEqual([mainland.id,dock.id],[FERRY_TERMINAL_ID,ISLAND_DOCK_ID]);assert.equal(dock.routes[0].needsTicket,false,'the way back is included');
   const byId=Object.fromEntries(mainland.routes.map(r=>[r.id,r]));
   assert.equal(byId['centre-island'].enabled,true);
-  assert.equal(byId['wards-island'].enabled,true);assert.equal(byId['hanlans-point'].enabled,true);
+  assert.equal(byId['wards-island'].enabled,false,'V9: only Centre Island runs; V10 opens the others');assert.equal(byId['hanlans-point'].enabled,false);
   assert.ok(Object.values(byId).every(r=>r.needsTicket),'every way out needs a ticket');
   assert.ok(ferryTrip(mainland,'centre-island',{loaded:()=>true}).ok);
   assert.equal(ferryTrip(mainland,'centre-island',{loaded:()=>false}).ok,false,'not while the region is not loaded');
-  assert.equal(ferryTrip(mainland,'wards-island',{loaded:()=>true}).ok,true);
+  assert.equal(ferryTrip(mainland,'wards-island',{loaded:()=>true}).ok,false,'no travel into a region that is not built');
   assert.equal(ferryTerminalAt([mainland,dock],mainland.anchor),null,'the carrier is not an interaction point');
   assert.equal(ferryTerminalAt([mainland,dock],dock.anchor).id,ISLAND_DOCK_ID);
   assert.equal(ferryTerminalAt([mainland,dock],[dock.anchor[0]+30,dock.anchor[1]]),null);
   const html=ferryMarkup(mainland);
-  assert.match(html,/data-ferry-go="centre-island"/);assert.equal((html.match(/data-ferry-go/g)||[]).length,3);
+  assert.match(html,/data-ferry-go="centre-island"/);assert.equal((html.match(/data-ferry-go/g)||[]).length,1);
   assert.equal(dock.routes[0].id,'toronto');assert.ok(ferryTrip(dock,'toronto',{loaded:()=>true}).ok,'return trip');
 });
 
@@ -211,15 +211,16 @@ test('inventory: counts by id, a limit per item, nothing unknown, and the bag sc
   assert.equal(addItem(bag,'unknown-thing'),false);
   for(let i=0;i<ITEMS[FERRY_TICKET].max;i++)assert.equal(addItem(bag,FERRY_TICKET),true);
   assert.equal(canAdd(bag,FERRY_TICKET),false);assert.equal(addItem(bag,FERRY_TICKET),false);
-  assert.equal(countOf(bag,FERRY_TICKET),5);assert.equal(removeItem(bag,FERRY_TICKET,2),true);assert.equal(countOf(bag,FERRY_TICKET),3);
-  assert.equal(removeItem(bag,FERRY_TICKET,9),false,'cannot spend what she does not have');assert.equal(countOf(bag,FERRY_TICKET),3);
-  assert.deepEqual(bagRows(bag).map(r=>[r.item.id,r.count]),[[FERRY_TICKET,3]]);
-  assert.match(bagMarkup(bag),/Island ferry ticket × 3/);assert.match(bagMarkup([]),/Nothing here yet/);
+  assert.equal(ITEMS[FERRY_TICKET].max,1,'one ticket at a time');
+  assert.equal(countOf(bag,FERRY_TICKET),1);
+  assert.equal(removeItem(bag,FERRY_TICKET,9),false,'cannot spend what she does not have');assert.equal(countOf(bag,FERRY_TICKET),1);
+  assert.deepEqual(bagRows(bag).map(r=>[r.item.id,r.count]),[[FERRY_TICKET,1]]);
+  assert.match(bagMarkup(bag),/Island ferry ticket/);assert.match(bagMarkup([]),/Nothing here yet/);
 });
 
 test('inventory is saved with the game and survives a reload',()=>{
   const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
-  const a=createGameState(storage);assert.equal(a.addItem(FERRY_TICKET),true);assert.equal(a.addItem(FERRY_TICKET),true);assert.equal(a.removeItem(FERRY_TICKET),true);
+  const a=createGameState(storage);assert.equal(a.addItem(FERRY_TICKET),true);assert.equal(a.addItem(FERRY_TICKET),false,'at most one');
   const b=createGameState(storage);assert.equal(b.itemCount(FERRY_TICKET),1);assert.equal(b.removeItem(FERRY_TICKET),true);assert.equal(b.removeItem(FERRY_TICKET),false);
 });
 
@@ -231,27 +232,26 @@ test('the terminal: a ticket counter, three gates west to east to the three isla
   for(const g of gates){
     assert.equal(g.id,gateId(g.destination));assert.equal(g.routes.length,1);assert.equal(g.routes[0].id,g.destination);
     assert.equal(g.routes[0].needsTicket,true);assert.ok(g.aura&&g.aura.height>2);assert.equal(g.carrier,FERRY_TERMINAL_ID);
-    assert.equal(insideAura(g.anchor,g.aura),true,'standing in the opening is standing in the portal');
+    assert.equal(insideAura(g.anchor,g.aura),true,'standing in the portal');
+    assert.ok(g.barrier&&g.barrier.halfX>1.2,'a barrier across the opening');
+    assert.equal(g.available,g.destination==='centre-island','only Centre Island runs in V9');
+    assert.ok(Math.hypot(g.anchor[0]-g.gatePoint[0],g.anchor[1]-g.gatePoint[1])>2,'the portal is beyond the gate, not in it');
     assert.equal(ferryTerminalAt(registry,g.anchor).id,g.id);
     assert.match(interactionLabel(g),/^Gate · /);
   }
   assert.equal(ferryTerminalAt(registry,counter.anchor).id,COUNTER_ID);assert.match(interactionLabel(counter),/^Tickets · /);
   const ids=new Set(registry.map(t=>t.id));assert.equal(ids.size,registry.length,'unique ids');
-  assert.match(counterMarkup(0),/data-ticket-buy="ferry-ticket"/);assert.ok(!/data-ticket-buy/.test(counterMarkup(5)),'a full bag takes no more');
-  assert.match(gateMarkup(gates[1],2),/data-ferry-go="centre-island"/);assert.match(gateMarkup(gates[1],2),/use 1 ticket/);
+  assert.match(counterMarkup('none'),/data-ticket-buy="ferry-ticket"/);
+  for(const st of ['valid','outbound'])assert.ok(!/data-ticket-buy/.test(counterMarkup(st)),'no second ticket while one is held: '+st);
+  assert.match(gateMarkup(gates[1]),/data-ferry-go="centre-island"/);
 });
 
-test('the three corners: each island has its own landing on land, and they are far apart',()=>{
+test('V9: Centre Island is the one running route; the corner landings stay in the plan for V10',()=>{
   const dest=Object.fromEntries(mainland.routes.map(r=>[r.id,r.arrival]));
-  for(const id of ['centre-island','wards-island','hanlans-point']){
-    assert.ok(dest[id]&&dest[id].candidates.length>=5,id);
-    for(const [x,z] of dest[id].candidates)assert.equal(water.contains(x,z),false,`${id} land ${x},${z}`);
-    assert.ok(pointInPolygon(dest[id].spawn,ring),id+' inside the island outline');
-  }
-  const d=(a,b)=>Math.hypot(a.spawn[0]-b.spawn[0],a.spawn[1]-b.spawn[1]);
-  assert.ok(d(dest['hanlans-point'],dest['wards-island'])>350,'west and east corners');
-  assert.ok(dest['hanlans-point'].spawn[0]<dest['centre-island'].spawn[0]&&dest['centre-island'].spawn[0]<dest['wards-island'].spawn[0],'west < centre < east');
-  const [w,n,e,s]=island.box;for(const a of Object.values(dest))assert.ok(a.spawn[0]>w&&a.spawn[0]<e&&a.spawn[1]>n&&a.spawn[1]<s,'inside the built box');
+  assert.ok(dest['centre-island']&&dest['centre-island'].candidates.length>=5);
+  for(const [x,z] of dest['centre-island'].candidates)assert.equal(water.contains(x,z),false,`land ${x},${z}`);
+  assert.equal(dest['wards-island'],null);assert.equal(dest['hanlans-point'],null);
+  assert.ok(plan.corners.west&&plan.corners.east,'the plan still knows the island corners');
 });
 
 test('the harbour: the gates are open gaps in the fence (walkable) and the counter is solid',()=>{
