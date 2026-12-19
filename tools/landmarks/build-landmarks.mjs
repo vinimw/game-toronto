@@ -10,7 +10,7 @@ import {buildRogersCentre} from './rogers-centre.mjs';
 import {buildRipleysAquarium} from './ripleys-aquarium.mjs';
 import {buildRoundhouse} from './roundhouse.mjs';
 import {buildSkywalk,buildRodRobbieBridge} from './crossings.mjs';
-import {buildTheParker,buildBroadwayPark} from './the-parker.mjs';
+import {buildTheParker,buildRedpathParkette} from './the-parker.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
 import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
 
@@ -26,7 +26,7 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'ripleys-aquarium':[buildRipleysAquarium,['near']],'roundhouse':[buildRoundhouse,['near']],
   'skywalk':[buildSkywalk,['near']],'rod-robbie-bridge':[buildRodRobbieBridge,['near']],
   // Spec 0078 (V12): The Parker reads from Yonge–Eglinton (far), the park only near.
-  'the-parker':[buildTheParker,['near','far']],'broadway-park':[buildBroadwayPark,['near']]};
+  'the-parker':[buildTheParker,['near','far']],'redpath-parkette':[buildRedpathParkette,['near']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;

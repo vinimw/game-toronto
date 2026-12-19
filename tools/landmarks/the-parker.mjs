@@ -7,14 +7,13 @@
 // level reference (Street View 2024/2026, looked at, not copied): cream precast grid with pilasters and
 // a band at every floor, two-storey frames, recessed balconies with glass rails, double-height black-framed
 // shopfronts, the "200" lobby on Redpath Ave and the café terrace on the Broadway corner.
-// Park: OSM 1555870758 (100 Broadway Ave) and the City's 2021 concept (paved plaza, planted mounds with
-// sculptural seat walls, water play, seating pebbles, bike racks, trees, bollard and pole lighting).
-// ESTIMATED: bay widths, band depths, the balcony pattern, podium height (9 m), the park's inner layout.
+// Park (revisão 2): Redpath Avenue Parkette, OSM 115224384 with its playground (way 105782064, node 9102642276).
+// ESTIMATED: bay widths, band depths, the balcony pattern, podium height (9 m), the play structure's design.
 // No signage text, no interior, no people.
 import * as THREE from 'three';
 import {Batch,mat,faces,prism,loft} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
-import {parkerFronts,parkLayout,moundRing} from '../../src/the-parker.js';
+import {parkerFronts,parketteLayout} from '../../src/the-parker.js';
 
 const M={
   precast:mat('precast',0xe4dccb,{roughness:.8}),
@@ -43,6 +42,12 @@ const M={
   needles:mat('redwood-needles',0x5f7f3e,{roughness:1}),
   leaves:mat('leaves',0x6d8f48,{roughness:1}),
   gravel:mat('gravel',0x9c988f,{roughness:1}),
+  rubber:mat('play-surface',0x8a6a55,{roughness:1}),
+  playPost:mat('play-post',0x2f6f8f,{roughness:.6}),
+  playDeck:mat('play-deck',0x9b6b43,{roughness:.8}),
+  playRoof:mat('play-roof',0xd9a23a,{roughness:.7}),
+  playSlide:mat('play-slide',0xc9c9c4,{roughness:.3,metalness:.15}),
+  playWall:mat('play-wall',0x6f9a48,{roughness:.8}),
 };
 const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;
 const local=(l,pts)=>open(pts).map(p=>toLandmark(l,p));
@@ -205,61 +210,40 @@ function tree(B,[x,z],ground,kind,height){
   }
 }
 
-export function buildBroadwayPark(l,detail='near',{ground=()=>0}={}){
-  const B=new Batch(),outline=local(l,l.points),L=parkLayout(l),lift=.07; // over the construction land the sectors still draw under it (.008, draped coarser)
-  const P=p=>toLandmark(l,p);
-  // No paving under the mounds and the water pad (their own surfaces; coplanar layers fought).
-  const holes=[...L.mounds.map(m=>moundRing(m,20,-.3).map(P)),Array.from({length:16},(_,i)=>{const a=i/16*Math.PI*2,c=P(L.water.centre);return [c[0]+Math.cos(a)*(L.water.radius-.3),c[1]+Math.sin(a)*(L.water.radius-.3)];})];
-  // Paving: 1 m cells draped on the ground, clipped to the outline (centres inside), a darker border band.
-  const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1]),cells=[],border=[];
-  const near=(p,r)=>outline.some((a,i)=>{const b=outline[(i+1)%outline.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)<r;});
-  for(let x=Math.floor(Math.min(...xs));x<Math.max(...xs);x++)for(let z=Math.floor(Math.min(...zs));z<Math.max(...zs);z++){
-    const c=[x+.5,z+.5];if(!inPoly(c,outline)||holes.some(h=>inPoly(c,h)))continue;
-    const q=[[x,z],[x+1,z],[x+1,z+1],[x,z+1]].map(([px,pz])=>[px,ground(px,pz)+lift,pz]);
-    (near(c,1.1)?border:cells).push(q.slice().reverse());
+// Redpath Avenue Parkette (spec 0078, revisão 2): the playground (a rubber surface on the OSM playground area and an
+// original play structure at the OSM structure node: deck on posts, roof, slide, climbing wall), two benches facing it
+// and lamps along the mapped paths. Lawn, paths and trees are the sectors'.
+export function buildRedpathParkette(l,detail='near',{ground=()=>0}={}){
+  const B=new Batch(),L=parketteLayout(l),P=p=>toLandmark(l,p),lift=.05;
+  if(L.playground.length){
+    const pg=L.playground.map(P),xs=pg.map(p=>p[0]),zs=pg.map(p=>p[1]),cells=[];
+    for(let x=Math.floor(Math.min(...xs));x<Math.max(...xs);x++)for(let z=Math.floor(Math.min(...zs));z<Math.max(...zs);z++){
+      if(!inPoly([x+.5,z+.5],pg))continue;
+      cells.push([[x,z],[x+1,z],[x+1,z+1],[x,z+1]].map(([px,pz])=>[px,ground(px,pz)+lift,pz]).reverse());}
+    B.add(M.rubber,faces(cells));
+    // A low timber edge around the play area.
+    for(let i=0;i<pg.length;i++){const a=pg[i],b=pg[(i+1)%pg.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      B.add(M.timber,BOX,new THREE.Matrix4().makeTranslation(m[0],ground(...m)+.12,m[1]).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(b[1]-a[1],b[0]-a[0]))).multiply(new THREE.Matrix4().makeScale(len+.1,.24,.18)));}
   }
-  B.add(M.paver,faces(cells));if(border.length)B.add(M.border,faces(border));
-  // Planted mounds with a curved seat wall on their plaza (south) rim.
-  for(const m of L.mounds){
-    const c=P(m.centre),g0=ground(...c),rings=[0,.45,.75,.92].map((f,k)=>({y:0,ring:moundRing(m,20,-f*Math.min(m.a,m.b)*.9).map(P),k}));
-    const slices=rings.map(({ring,k})=>({y:0,ring:ring.map(([x,z])=>[x,z]),h:[0,.55,.85,1][k]}));
-    // Loft with per-vertex heights over the ground.
-    const pos=[];for(let s=0;s<slices.length-1;s++)for(let i=0;i<20;i++){
-      const A=slices[s].ring[i],Bq=slices[s].ring[(i+1)%20],C=slices[s+1].ring[(i+1)%20],D=slices[s+1].ring[i];
-      const y=(p,h)=>Math.max(ground(p[0],p[1]),g0)+lift+h;
-      pos.push([[A[0],y(A,slices[s].h),A[1]],[Bq[0],y(Bq,slices[s].h),Bq[1]],[C[0],y(C,slices[s+1].h),C[1]],[D[0],y(D,slices[s+1].h),D[1]]]);
-    }
-    const top=slices.at(-1).ring,apex=[c[0],g0+lift+1.05,c[1]];
-    for(let i=0;i<20;i++){const A=top[i],Bq=top[(i+1)%20];pos.push([[Bq[0],g0+lift+1,Bq[1]],apex,[A[0],g0+lift+1,A[1]]]);}
-    B.add(M.planting,faces(pos));
-    // Seat wall: the southern half of the rim (angles π…2π in the mound's frame), 0.45 m high, timber cap.
-    const wall=Array.from({length:13},(_,i)=>{const t=Math.PI*(1.08+i/12*.84),cx=Math.cos(t)*(m.a+.25),cy=Math.sin(t)*(m.b+.25);
-      return P([m.centre[0]+m.u[0]*cx+m.v[0]*cy,m.centre[1]+m.u[1]*cx+m.v[1]*cy]);});
-    for(let i=1;i<wall.length;i++){const a=wall[i-1],b=wall[i],mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,len=Math.hypot(b[0]-a[0],b[1]-a[1]),yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),g=ground(mx,mz);
-      B.add(M.seat,BOX,new THREE.Matrix4().makeTranslation(mx,g+.21,mz).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeScale(len+.05,.42,.5)));
-      B.add(M.timber,BOX,new THREE.Matrix4().makeTranslation(mx,g+.45,mz).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeScale(len+.05,.06,.55)));}
+  if(L.structure){
+    const c=P(L.structure),g=ground(...c),put=(m,x,y,z,s,yaw=0)=>B.add(m,BOX,new THREE.Matrix4().makeTranslation(c[0]+x,g+y,c[1]+z).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeScale(...s)));
+    for(const [x,z] of [[-1.2,-1.2],[1.2,-1.2],[1.2,1.2],[-1.2,1.2]])put(M.playPost,x,1.6,z,[.14,3.2,.14]);
+    put(M.playDeck,0,1.3,0,[2.6,.12,2.6]);                       // deck
+    B.add(M.playRoof,new THREE.ConeGeometry(2.1,1.1,4,1),new THREE.Matrix4().makeTranslation(c[0],g+3.75,c[1]).multiply(new THREE.Matrix4().makeRotationY(Math.PI/4)));
+    for(const s of [-1,1])put(M.playPost,s*1.25,1.85,0,[.06,.9,2.4]); // side rails
+    put(M.playSlide,0,.68,2.35,[.7,.08,2.6],0);                   // slide (sloped below)
+    B.add(M.playSlide,BOX,new THREE.Matrix4().makeTranslation(c[0],g+.68,c[1]+2.35).multiply(new THREE.Matrix4().makeRotationX(.5)).multiply(new THREE.Matrix4().makeScale(.7,.06,2.6)));
+    put(M.playWall,0,.7,-1.35,[2.2,1.4,.12]);                     // climbing wall
+    for(let i=0;i<6;i++)put(M.playRoof,-.8+(i%3)*.8,.35+Math.floor(i/3)*.6,-1.43,[.16,.12,.08]);
+    for(let i=0;i<4;i++)put(M.playPost,-1.25,.25+i*.3,1.3,[.5,.05,.25]); // steps
   }
-  // Water play: a darker pad with a ring of jets.
-  {const c=P(L.water.centre),r=L.water.radius,g=ground(...c);
-    const disc=Array.from({length:24},(_,i)=>{const a=i/24*Math.PI*2;return [c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r];});
-    B.add(M.water,faces([disc.map(([x,z])=>[x,ground(x,z)+lift+.01,z]).reverse()]));
-    for(let i=0;i<8;i++){const a=i/8*Math.PI*2,x=c[0]+Math.cos(a)*r*.6,z=c[1]+Math.sin(a)*r*.6;
-      B.add(M.metal,new THREE.CylinderGeometry(.06,.06,.04,6),new THREE.Matrix4().makeTranslation(x,ground(x,z)+lift+.03,z));
-      B.add(M.jet,new THREE.ConeGeometry(.12,.9,6,1,true),new THREE.Matrix4().makeTranslation(x,ground(x,z)+lift+.5,z).multiply(new THREE.Matrix4().makeRotationX(Math.PI)));}
-    B.add(M.jet,new THREE.ConeGeometry(.18,1.5,6,1,true),new THREE.Matrix4().makeTranslation(c[0],g+lift+.8,c[1]).multiply(new THREE.Matrix4().makeRotationX(Math.PI)));}
-  // Seating pebbles, bike racks, bollards and pole lights.
-  for(const [i,p] of L.pebbles.entries()){const c=P(p.at);B.add(M.pebble,new THREE.IcosahedronGeometry(p.size,1),
-    new THREE.Matrix4().makeTranslation(c[0],ground(...c)+p.size*.35,c[1]).multiply(new THREE.Matrix4().makeRotationY(i)).multiply(new THREE.Matrix4().makeScale(1.4,.62,1)));}
-  for(const p of L.racks){const c=P(p),g=ground(...c),yaw=-Math.atan2(L.frame.v[1],L.frame.v[0]);
-    for(const s of [-.3,.3])B.add(M.metal,BOX,new THREE.Matrix4().makeTranslation(c[0]+L.frame.v[0]*s,g+.42,c[1]+L.frame.v[1]*s).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeScale(.06,.84,.06)));
-    B.add(M.metal,BOX,new THREE.Matrix4().makeTranslation(c[0],g+.84,c[1]).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeScale(.66,.06,.06)));}
-  for(const p of L.bollards){const c=P(p),g=ground(...c);B.add(M.metal,new THREE.CylinderGeometry(.1,.1,.9,8),new THREE.Matrix4().makeTranslation(c[0],g+.45,c[1]));
-    B.add(M.lit,new THREE.CylinderGeometry(.105,.105,.12,8),new THREE.Matrix4().makeTranslation(c[0],g+.78,c[1]));}
-  for(const p of L.poles){const c=P(p),g=ground(...c);B.add(M.metal,new THREE.CylinderGeometry(.07,.09,5.2,8),new THREE.Matrix4().makeTranslation(c[0],g+2.6,c[1]));
-    B.add(M.metal,BOX,new THREE.Matrix4().makeTranslation(c[0],g+5.25,c[1]).multiply(new THREE.Matrix4().makeScale(.5,.14,.28)));}
-  for(const t of L.trees)tree(B,P(t.at),ground,t.kind,t.height);
-  const root=new THREE.Group();root.name=`landmark:broadway-park:${detail}`;
-  for(const mesh of B.meshes('broadway-park'))root.add(mesh);
-  root.userData={landmark:'broadway-park',osmId:l.osmId,detail,spec:'0078'};
+  for(const b of L.benches){const c=P(b.at),g=ground(...c),yaw=-b.yaw;
+    const m=(dx,dy,dz,s,mat)=>B.add(mat,BOX,new THREE.Matrix4().makeTranslation(c[0],g,c[1]).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeTranslation(dx,dy,dz)).multiply(new THREE.Matrix4().makeScale(...s)));
+    m(0,.45,0,[1.8,.06,.45],M.timber);m(0,.75,.22,[1.8,.4,.05],M.timber);for(const s of [-.75,.75])m(s,.22,0,[.06,.45,.45],M.metal);}
+  for(const q of L.lamps){const c=P(q),g=ground(...c);B.add(M.metal,new THREE.CylinderGeometry(.06,.08,4.2,8),new THREE.Matrix4().makeTranslation(c[0],g+2.1,c[1]));
+    B.add(M.lit,new THREE.CylinderGeometry(.22,.16,.35,10),new THREE.Matrix4().makeTranslation(c[0],g+4.3,c[1]));}
+  const root=new THREE.Group();root.name=`landmark:redpath-parkette:${detail}`;
+  for(const mesh of B.meshes('redpath-parkette'))root.add(mesh);
+  root.userData={landmark:'redpath-parkette',osmId:l.osmId,detail,spec:'0078'};
   return root;
 }

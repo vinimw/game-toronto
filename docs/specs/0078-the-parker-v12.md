@@ -52,3 +52,19 @@ Task V12 do board (issue #47): tornar The Parker reconhecível (de longe, da rua
   - *Correções* (`tools/landmarks/the-parker.mjs`): face só é omitida se estiver sobre a parede da torre **e** dentro do seu comprimento; miolo opaco escuro (`core`) 20 cm atrás do vidro na torre e no pódio; postes de canto de pré-moldado (0,95 m) em todas as quinas, faixas no comprimento exato da parede; vértices quase colineares removidos; guarda-corpo mais escuro (0x50626a, opacidade .72); gradil de postes e barra.
   - *Resultado*: `the-parker-near` 15,6 mil triângulos / 777 KB (orçamento do teste < 900 KB). `npm test` 415/415, builds normal e Pages + `check-pages-dist` OK. Medido após a revisão (dev, 165 Hz): esquina Redpath/Broadway p95 6,5 ms / 202 draw calls / 1,16 M triângulos; Broadway a oeste p95 6,7 ms / 210 / 1,46 M (a contagem de draw calls subiu em relação à primeira medição, de outra orientação de câmera; o modelo ganhou só 1 material). O "muro solto" visto de dentro do quarteirão a oeste é o Manhattan Towers (OSM 56495096), prédio vizinho, não a Parker.
 
+- 2026-12-19 — **Revisão 2** (usuário: "essa parque nao é nessa esquina, nessa esquina hj tem um predio, tem um parque na regiao da segunda foto. inclusive quero deixar toda essa regiao bem completo e realista em relacao a mapa e predios e parques."). **Substitui** a parte "parque de 100 Broadway Ave" da Decisão:
+  - **Esquina NE de Redpath & Broadway:** o OSM mapeia ali o Dawn Redwood Park (way 1555870758, planejado pela City), mas o dono do jogo relata que hoje há um prédio. O landmark `broadway-park` e seu GLB foram removidos. `MIDTOWN_OWNER` (em `tools/toronto_corridor.py`) desenha essa área como a base de vidro de 4 andares do 223 Redpath Ave (mesma altura da parte OSM 1556452445). A altura é estimada; a fonte é a observação do dono (2026-12), não o OSM.
+  - **Parque de The Parker = Redpath Avenue Parkette** (OSM 115224384, 130 Erskine Ave), na ponta norte de Redpath: um novo landmark caminhável, `redpath-parkette`, com `keepGround` (o gramado e os caminhos continuam nos setores). O modelo (`buildRedpathParkette`, 1 230 triângulos / 57 KB) adiciona:
+    - o playground: piso emborrachado sobre o way OSM 105782064 e uma estrutura original no nó 9102642276 (deck, telhado, escorregador, parede de escalada) — design estimado;
+    - dois bancos voltados para ele;
+    - postes de luz ao longo dos caminhos mapeados.
+    
+    Colisão: só a estrutura do playground. Âncoras `pending`: `redpath-parkette:entrance` (pela Erskine), `:playground` e `:lawn`.
+  - **Região mais completa (só Midtown, 57 setores):**
+    - footways e pedestrian sem `surface` passam a ser desenhados como pavimentados (antes ficavam invisíveis nos parques);
+    - árvores estimadas nos parques pequenos de Midtown (300–10 000 m², `PARK_TREES`): grade de 7 m com jitter, longe dos caminhos, playgrounds, prédios e dos gramados abertos vistos na imagem aérea. Densidade 0,55 nos parques em geral e 0,95 no parkette (35 árvores). Nem o OSM nem o inventário de árvores de rua da City têm árvores de parque, por isso são estimativa.
+    
+    Setores fora de Midtown não mudaram.
+  - **Mapa e texto:** sai o rótulo "100 Broadway Park"; o parkette usa o nome OSM. O texto de chegada da descoberta passa a apontar o parkette ao norte por Redpath.
+  - **Validação:** `npm test` 416/416, unittest do importador OK, `npm run build` e build Pages + `check-pages-dist` OK. No parkette: 165 FPS, 170 draw calls, 1,12 M triângulos.
+  - **Limitações:** a forma do prédio da esquina é o polígono do antigo parque, com a altura estimada. As posições das árvores e o design do playground são ilustrativos. A terra de construção 1422572229 em volta do 223 Redpath continua como no OSM.

@@ -72,6 +72,53 @@ MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
 # Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
 # against satellite and Street View reference (2024 imagery). Fills only keys OSM does not have.
+# Spec 0078 (revisão 2): what stands today where OSM maps something else, as observed by the owner (December 2026):
+# the north-east corner of Redpath and Broadway is built (OSM maps the City's planned Dawn Redwood Park there). Drawn as
+# the 4-storey glass base of 223 Redpath Ave (the height of its OSM podium part 1556452445); footprint = the OSM park's.
+MIDTOWN_OWNER = {1555870758: {'building': 'apartments', 'building:levels': '4', 'building:material': 'glass', 'note': 'owner-observed 2026-12'}}
+# Spec 0078 (revisão 2): Midtown's small parks (300–10 000 m²) are drawn with trees. Neither OSM nor the City's
+# street-tree inventory holds park trees, so they are an estimate: a jittered 7 m grid inside the park, kept 2.8 m off
+# the mapped walks, 2 m off playgrounds/pitches and buildings and out of the open lawns seen in the aerial imagery;
+# `density` is the share of grid points that get a tree (the parkette's canopy is dense).
+PARK_TREES = {'min_area': 300, 'max_area': 10000, 'step': 7.0, 'density': .55,
+              'dense': {115224384: .95}, 'lawns': {115224384: ((5702, -6684, 9), (5703, -6662, 5.5))}}
+
+
+def estimate_park_trees(parks, walks, avoid):
+    """Spec 0078 (revisão 2): deterministic estimated trees for small parks. parks: [(osmId, ring)], walks: [line],
+    avoid: [ring]. Returns [(osmId, k, x, z)]."""
+    def seg(p, a, b):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ((dx * dx + dz * dz) or 1)))
+        return math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t)
+    near_line = lambda p, line, d: any(seg(p, a, b) < d for a, b in zip(line, line[1:]))
+    rnd = lambda i: (math.sin(i * 127.1 + 11.7) * 43758.5453) % 1
+    out = []
+    for osm_id, ring in parks:
+        ring = ring[:-1] if ring[0] == ring[-1] else ring
+        area = abs(sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(len(ring)))) / 2
+        if not PARK_TREES['min_area'] <= area <= PARK_TREES['max_area']:
+            continue
+        density = PARK_TREES['dense'].get(osm_id, PARK_TREES['density'])
+        xs, zs = [p[0] for p in ring], [p[1] for p in ring]
+        k, step = 0, PARK_TREES['step']
+        x = min(xs) + step / 2
+        while x < max(xs):
+            z = min(zs) + step / 2
+            while z < max(zs):
+                k += 1
+                seed = osm_id % 100003 + k * 31
+                p = (x + (rnd(seed) - .5) * 3.4, z + (rnd(seed + 91) - .5) * 3.4)
+                if rnd(seed + 7) < density and point_in(p, ring + [ring[0]]) and not near_line(p, ring + [ring[0]], 1.2) \
+                        and not any(near_line(p, w, 2.8) for w in walks) \
+                        and not any(point_in(p, a) or near_line(p, a, 2.0) for a in avoid) \
+                        and not any(math.hypot(p[0] - cx, p[1] - cz) < r for cx, cz, r in PARK_TREES['lawns'].get(osm_id, ())):
+                    out.append((osm_id, k, round(p[0], 2), round(p[1], 2)))
+                z += step
+            x += step
+    return out
+
+
 MIDTOWN_REFERENCE = {
     804493285: {'building:material': 'glass'},    # eCondos, 8 Eglinton Ave E
     169013305: {'building:material': 'glass'},    # E2, 41 Roehampton Ave
@@ -111,8 +158,11 @@ LANDMARKS = [
     # Spec 0078 (V12): The Parker, 200 Redpath Ave (outline and its three parts: podium, tower, crown), and the
     # City's park at 100 Broadway Ave across the intersection. The park's outline is ground (`walkable`), not a wall.
     {'id': 'the-parker', 'name': 'The Parker', 'outline': 1024709999, 'extra': [], 'entrances': [], 'address': '200 Redpath Ave'},
-    {'id': 'broadway-park', 'name': 'Dawn Redwood Park', 'outline': 1555870758, 'extra': [], 'entrances': [], 'address': '100 Broadway Ave',
-     'walkable': True},
+    # Revisão 2: the park The Parker's residents use is Redpath Avenue Parkette (130 Erskine Ave), at the north end of
+    # Redpath Ave; its lawn and mapped paths stay in the sectors (`keepGround`), the model adds trees, the playground
+    # (way 105782064, structure node 9102642276) and the furniture (bench, drinking water, bins).
+    {'id': 'redpath-parkette', 'name': 'Redpath Avenue Parkette', 'outline': 115224384, 'extra': [105782064], 'entrances': [], 'address': '130 Erskine Ave',
+     'nodes': [9102642276, 8441855496, 3049652628, 3049652626, 3049652627], 'walkable': True, 'keepGround': True},
 ]
 
 
@@ -130,7 +180,8 @@ def landmark_layer(raw, nodes, project):
         if not outline or any(n not in nodes for n in outline['nodes']):
             continue
         ring = pts(outline)
-        excluded.add(outline['id'])
+        if not spec.get('keepGround'):
+            excluded.add(outline['id'])
         member_parts = {m['ref'] for m in relations.get(spec.get('relation'), {}).get('members', []) if m['type'] == 'way' and m['role'] == 'part'}
         mine = []
         for w in (parts if not spec.get('walkable') else []):
@@ -147,7 +198,7 @@ def landmark_layer(raw, nodes, project):
             w = ways.get(wid)
             if w and all(n in nodes for n in w['nodes']):
                 t = w.get('tags', {})
-                extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'building:part', 'railway', 'man_made', 'name', 'height', 'building:levels', 'layer',
+                extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'building:part', 'railway', 'man_made', 'name', 'height', 'leisure', 'building:levels', 'layer',
                                                                          'roof:shape', 'building:colour', 'roof:colour', 'building:material', 'building:min_level') if k in t}, 'points': pts(w)})
                 excluded.add(wid)
         if spec.get('railsNear') and spec['railsNear'][0] in ways:
@@ -163,14 +214,18 @@ def landmark_layer(raw, nodes, project):
         entrances = [{'osmId': n, 'name': nodes[n].get('tags', {}).get('name') or nodes[n].get('tags', {}).get('ref'),
                       'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]}
                      for n in spec['entrances'] if n in nodes]
-        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref')},
+        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref', 'amenity', 'playground', 'leisure')},
                      'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]} for n in spec.get('nodes', []) if n in nodes]
+        # Spec 0078 (revisão 2): a walkable landmark keeps the mapped paths that cross it (the model plants around them).
+        paths = [{'osmId': w['id'], 'points': pts(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
+                 if spec.get('walkable') and w.get('tags', {}).get('highway') in ('footway', 'path', 'pedestrian') and all(n in nodes for n in w['nodes'])
+                 and any(point_in(q, ring) for q in pts(w))]
         t = outline.get('tags', {})
         out.append({'id': spec['id'], 'name': spec['name'], **({'altName': spec['altName']} if 'altName' in spec else {}),
                     **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
                     'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
                     'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features,
-                    **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True} if spec.get('walkable') else {})})
+                    **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True, 'paths': paths} if spec.get('walkable') else {})})
     return out, excluded
 
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.

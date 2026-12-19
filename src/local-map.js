@@ -155,8 +155,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       ctx.closePath();ctx.fillStyle=l.walkable?'#b9d3a4':l.id==='rod-robbie-bridge'?'#c9ccc0':'#cbc6b8';ctx.fill();ctx.strokeStyle='#8f8a7c';ctx.lineWidth=1;ctx.stroke();
       if(l.id==='cn-tower'||l.id==='rod-robbie-bridge'||l.id==='the-parker')continue; // spec 0078: The Parker is named by its discovery marker
       const c=l.points.slice(0,-1).reduce((m,p,_,r)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]);
-      if(l.id==='broadway-park')c[1]-=45; // spec 0078: above the park, clear of The Parker's marker label
-      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.id==='broadway-park'?'100 Broadway Park':l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor});
+      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor});
     }
     if(world.city.waterfront){
       label('Lake Ontario',[position[0],2050],{color:'#2d6076',size:11,anywhere:true});

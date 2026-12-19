@@ -23,7 +23,7 @@ export const LANDMARK_MODELS={
   'rod-robbie-bridge':{near:'assets/landmarks/rod-robbie-bridge-near.glb',nearRadius:600},
   // Spec 0078 (V12): The Parker (far silhouette from Yonge–Eglinton) and the park at 100 Broadway Ave.
   'the-parker':{far:'assets/landmarks/the-parker-far.glb',near:'assets/landmarks/the-parker-near.glb',nearRadius:700},
-  'broadway-park':{near:'assets/landmarks/broadway-park-near.glb',nearRadius:400},
+  'redpath-parkette':{near:'assets/landmarks/redpath-parkette-near.glb',nearRadius:400}, // revisão 2
 };
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
@@ -53,7 +53,7 @@ export function landmarkObstacles(data){
   const out=[];
   for(const l of data?.landmarks??[]){
     if(l.id==='skywalk'||l.id==='rod-robbie-bridge')continue; // elevated: piers come from src/landmark-crossings.js
-    if(l.walkable){if(l.id==='broadway-park')out.push(...parkObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
+    if(l.walkable){if(l.id==='redpath-parkette')out.push(...parkObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
     for(const e of l.extras??[])if(e.tags?.building)out.push(polygonObstacle(`landmark:${l.id}:${e.osmId}`,e.points.slice(0,-1),{kind:'building',osmId:e.osmId,landmark:l.id}));
   }
@@ -63,7 +63,7 @@ export function landmarkObstacles(data){
 // GLTFLoader sanitizes node names (PropertyBinding.sanitizeNodeName drops ':'), so the exported
 // `lighting:cn-tower` arrives as `lightingcn-tower`: match both spellings.
 const isLighting=o=>/^lighting:?/.test(o.name);
-const GROUND_MATERIALS=new Set(['pavers','paver-border','water-pad','gravel','planting']);
+const GROUND_MATERIALS=new Set(['pavers','paver-border','gravel','play-surface']);
 export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const root=new THREE.Group();root.name='toronto:landmarks';
   const items=[];let disposed=false;

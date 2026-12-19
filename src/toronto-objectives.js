@@ -25,7 +25,7 @@ export const TORONTO_ARRIVALS=[
     reached:'St Clair West station discovered, on St Clair Ave W. Parkwood Ave is east along St Clair, past Spadina Rd.'},
   // Spec 0078 (V12): The Parker, a landmark discovery at its lobby on Redpath Ave (exterior only).
   {id:'the-parker',name:'The Parker',full:'The Parker',discovery:true,landmark:'the-parker',address:'200 Redpath Ave',
-    reached:'You reached The Parker, at 200 Redpath Ave: 39 storeys of pale precast and glass, finished in 2022. The park at 100 Broadway Ave is across the corner.'},
+    reached:'You reached The Parker, at 200 Redpath Ave: 39 storeys of pale precast and glass, finished in 2022. Redpath Avenue Parkette is north along Redpath Ave, at Erskine Ave.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node

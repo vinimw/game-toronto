@@ -553,7 +553,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     the 30 m around it (`edge`) so corners and kerbs at the border see their neighbours; mapped
     points, greens, rail and the railway land the walk must not cross; City and OSM trees.
     Nothing inside the 0018 box (that stays the scene file's)."""
-    from toronto_corridor import BUILDING_TAGS, CAR, MARGIN, MIDTOWN_BOXES, MIDTOWN_GROUND, MIDTOWN_REFERENCE, ROAD_TAGS, WALKS
+    from toronto_corridor import BUILDING_TAGS, CAR, MARGIN, MIDTOWN_BOXES, MIDTOWN_GROUND, MIDTOWN_OWNER, MIDTOWN_REFERENCE, ROAD_TAGS, WALKS
     nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
     proj = lambda n: project(n['lat'], n['lon'], ORIGIN, rounded=False)
     r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
@@ -571,6 +571,8 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         tags, ids = element.get('tags', {}), element.get('nodes', [])
         if element['id'] in OPEN_UNDERPASSES:
             tags = {**{k: v for k, v in tags.items() if k not in ('tunnel', 'layer')}, 'covered': 'yes'}
+        if element['id'] in MIDTOWN_OWNER:
+            tags = dict(MIDTOWN_OWNER[element['id']])  # spec 0078 (revisão 2): what stands there today
         if len(ids) < 2 or any(n not in nodes for n in ids) or underground(tags) or element['id'] in landmark_ids:
             continue
         points = [proj(nodes[n]) for n in ids]
@@ -636,6 +638,11 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             if tags.get('area') == 'yes' or highway == 'proposed':
                 continue
             item = {'osmId': element['id'], 'highway': highway, **{k: tags[k] for k in ROAD_TAGS if k in tags}}
+            # Spec 0078 (revisão 2): in Midtown a footway with no surface is paved (park and courtyard walks: concrete/asphalt in
+            # the aerial imagery); unpaved ones are tagged. Elsewhere the approved look stays.
+            if highway in ('footway', 'pedestrian') and 'surface' not in tags and tags.get('footway') != 'crossing' and \
+                    midtown_at(sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)):
+                item['surface'] = 'paved'
             if highway == 'steps':
                 xs, zs = [p[0] for p in points], [p[1] for p in points]
                 pw, pn, pe, ps = V5_PAVING_BOX
@@ -763,6 +770,27 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         out[sid]['trees'].append({'source': 'toronto', 'id': tree['id'], 'x': round(x, 2), 'z': round(z, 2), 'leaf': None,
                                   'species': tree['species'], 'dbh': number(tree['dbh'])})
+    # Spec 0078 (revisão 2): estimated trees in Midtown's small parks (no open dataset maps park trees).
+    from toronto_corridor import estimate_park_trees
+    parks, walks, avoid = [], [], []
+    for element in (e for e in raw['elements'] if e['type'] == 'way'):
+        tags, ids = element.get('tags', {}), element.get('nodes', [])
+        if len(ids) < 2 or any(n not in nodes for n in ids) or element['id'] in MIDTOWN_OWNER:
+            continue
+        pts = [proj(nodes[n]) for n in ids]
+        cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        if not midtown_at(cx, cz):
+            continue
+        if tags.get('leisure') == 'park' and ids[0] == ids[-1]:
+            parks.append((element['id'], pts))
+        elif tags.get('highway') in ('footway', 'path', 'pedestrian', 'service', 'cycleway') or tags.get('highway') in CAR:
+            walks.append(pts)
+        elif ids[0] == ids[-1] and (tags.get('leisure') in ('playground', 'pitch') or tags.get('building') not in (None, 'no') or tags.get('amenity') == 'parking'):
+            avoid.append(pts)
+    for osm_id, k, x, z in estimate_park_trees(sorted(parks), walks, avoid):
+        sid = sector_of(x, z)
+        if sid in out and not in_scene(x, z):
+            out[sid]['trees'].append({'source': 'estimate', 'id': f'park-{osm_id}-{k}', 'x': x, 'z': z, 'leaf': None, 'species': '', 'dbh': None})
     return out, stats
 
 

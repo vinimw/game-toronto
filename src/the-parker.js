@@ -1,10 +1,8 @@
-// Spec 0078 (V12): The Parker (200 Redpath Ave) and the City's park at 100 Broadway Ave.
+// Spec 0078 (V12): The Parker (200 Redpath Ave) and Redpath Avenue Parkette (revisão 2).
 // Shared by the landmark generator (tools/landmarks/the-parker.mjs) and the runtime, so the model,
 // its obstacles, the discovery door and the interaction anchors come from the same numbers.
 // Everything is in world metres (x east, z south) and derived from the OSM outlines in
-// toronto-landmarks.json; the park's inner layout follows the City's 2021 concept (paved plaza,
-// planted mounds with sculptural seat walls, water play, seating pebbles, bike racks, trees,
-// bollard and pole lighting) and is illustrative.
+// toronto-landmarks.json; the parkette's trees and lamps are an illustrative estimate.
 import {polygonObstacle} from './world-obstacles.js';
 
 const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;
@@ -40,40 +38,30 @@ export function parkerFronts(parker){
   return {redpath,broadway,corner,door,cafe:along(broadway,corner,7)};
 }
 
-// The park's frame: origin at the outline vertex nearest the intersection (its south-west corner),
-// `u` along Broadway Ave (east), `v` into the park (north).
-export function parkFrame(park){
-  const r=open(park.points),edge=facing(park.points,[-NORTH[0],-NORTH[1]],20); // the Broadway (south) front
-  const u=edge.d[0]>0?edge.d:[-edge.d[0],-edge.d[1]],v=[-edge.normal[0],-edge.normal[1]];
-  const S=r.map(p=>p[0]*u[0]+p[1]*u[1]),T=r.map(p=>p[0]*v[0]+p[1]*v[1]),s0=Math.min(...S),t0=Math.min(...T);
-  const west=[u[0]*s0+v[0]*t0,u[1]*s0+v[1]*t0],length=Math.max(...S)-s0,depth=Math.max(...T)-t0; // the frame's south-west corner
-  return {origin:west,u,v,length,depth,at:(s,t)=>[west[0]+u[0]*s+v[0]*t,west[1]+u[1]*s+v[1]*t]};
-}
+const inPoly=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
+const segDist=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t);};
+const lineDist=(p,line)=>Math.min(Infinity,...line.slice(1).map((q,i)=>segDist(p,line[i],q)));
 
-// The park's layout (world metres). Mounds are ellipses (planted, with a curved seat wall on the plaza
-// side); the water pad is a circle of jets; pebbles are low seats; trees stand on the mounds and edges.
-export function parkLayout(park){
-  const f=parkFrame(park),L=f.length,D=f.depth;
-  const mound=(s,t,a,b)=>({centre:f.at(s,t),a,b,u:f.u,v:f.v});
-  const mounds=[mound(L*.5,D*.66,7.2,4.2),mound(L*.82,D*.42,5.6,4.6)];
-  const water={centre:f.at(L*.24,D*.55),radius:3.4};
-  const pebbles=[[.13,.3],[.17,.78],[.33,.32],[.36,.8],[.62,.22]].map(([s,t],i)=>({at:f.at(L*s,D*t),size:.55+(i%3)*.15}));
-  const trees=[...mounds.map(m=>m.centre),f.at(L*.56,D*.9),f.at(L*.93,D*.84),f.at(L*.08,D*.9),f.at(L*.7,D*.12)].map((at,i)=>({at,kind:i<2||i===3?'redwood':'shade',height:i<2?9.5:7.5}));
-  const racks=[f.at(L*.06,D*.18),f.at(L*.09,D*.18)];
-  const bollards=Array.from({length:8},(_,i)=>f.at(L*(.18+i*.1),D*.08));
-  const poles=[f.at(L*.04,D*.06),f.at(L*.45,D*.95),f.at(L*.97,D*.1)];
-  return {frame:f,mounds,water,pebbles,trees,racks,bollards,poles};
+// Spec 0078 (revisão 2): Redpath Avenue Parkette (OSM 115224384, 130 Erskine Ave), the park at the north end of
+// Redpath Ave. Its lawn, its mapped paths and its (estimated) trees are drawn by the sectors (PARK_TREES in
+// tools/toronto_corridor.py); the landmark adds the playground (way 105782064, structure node 9102642276), lamps
+// along the paths and two benches by the playground. Bench, drinking water and bins are OSM points the sectors draw.
+export function parketteLayout(park){
+  const ring=open(park.points),paths=(park.paths??[]).map(p=>p.points);
+  const playground=open(park.extras?.find(e=>e.tags?.leisure==='playground')?.points??[]);
+  const structure=park.features?.find(f=>f.tags?.playground==='structure')?.point??null;
+  // Lamps every ~22 m along the paths inside the park, 1.4 m off the walk.
+  const lamps=[];
+  for(const line of paths){let run=11;for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    for(;run<L;run+=22){const t=run/L,q=[a[0]+(b[0]-a[0])*t+(b[1]-a[1])/L*1.4,a[1]+(b[1]-a[1])*t-(b[0]-a[0])/L*1.4];if(inPoly(q,ring))lamps.push(q);}run-=L;}}
+  const benches=playground.length?[[0.2,1.6],[0.6,1.6]].map(([f,o])=>{const e=edges(playground).reduce((m,e)=>e.length>m.length?e:m);return {at:add(add(e.a,e.d,e.length*f),e.normal,o),yaw:Math.atan2(e.d[1],e.d[0])};}):[];
+  return {ring,paths,playground,structure,lamps,benches};
 }
-// Ellipse of a mound as a ring (world), `n` points.
-export function moundRing(m,n=20,grow=0){
-  return Array.from({length:n},(_,i)=>{const t=i/n*Math.PI*2,c=Math.cos(t)*(m.a+grow),s=Math.sin(t)*(m.b+grow);
-    return [m.centre[0]+m.u[0]*c+m.v[0]*s,m.centre[1]+m.u[1]*c+m.v[1]*s];});
-}
-// Solid parts of the park: the mounds (their seat walls are on their rims) and the tree trunks.
+const edgeDist=(p,ring)=>Math.min(...ring.map((a,i)=>segDist(p,a,ring[(i+1)%ring.length])));
+// Solid parts of the parkette: the play structure (the trees are the sectors' own obstacles).
 export function parkObstacles(park){
-  const {mounds,trees}=parkLayout(park),out=[];
-  mounds.forEach((m,i)=>out.push(polygonObstacle(`landmark:broadway-park:mound-${i}`,moundRing(m,16,.25),{kind:'planter',landmark:'broadway-park'})));
-  trees.forEach((t,i)=>{if(i>=2)out.push(polygonObstacle(`landmark:broadway-park:tree-${i}`,Array.from({length:6},(_,k)=>[t.at[0]+Math.cos(k*Math.PI/3)*.35,t.at[1]+Math.sin(k*Math.PI/3)*.35]),{kind:'tree',landmark:'broadway-park'}));});
+  const L=parketteLayout(park),out=[],hex=(c,r)=>Array.from({length:6},(_,k)=>[c[0]+Math.cos(k*Math.PI/3)*r,c[1]+Math.sin(k*Math.PI/3)*r]);
+  if(L.structure)out.push(polygonObstacle(`landmark:${park.id}:play-structure`,hex(L.structure,2.6),{kind:'furniture',landmark:park.id}));
   return out;
 }
 
@@ -81,7 +69,7 @@ export function parkObstacles(park){
 // owner's own memories go here later; nothing is invented. Each is a safe standing point outside
 // every obstacle, on the street side, facing its subject.
 export function parkerAnchors(landmarks){
-  const parker=landmarks?.find(l=>l.id==='the-parker'),park=landmarks?.find(l=>l.id==='broadway-park');
+  const parker=landmarks?.find(l=>l.id==='the-parker'),park=landmarks?.find(l=>l.id==='redpath-parkette');
   if(!parker)return [];
   const fr=parkerFronts(parker),out=[];
   const anchor=(id,label,position,look)=>out.push({id,label,landmark:id.split(':')[0],position:position.map(v=>Math.round(v*100)/100),yaw:Math.round(yawTo(position,look)*1000)/1000,content:'pending'});
@@ -89,9 +77,15 @@ export function parkerAnchors(landmarks){
   anchor('the-parker:cafe-corner','The Parker · Broadway corner',add(fr.cafe,fr.broadway.normal,3),fr.cafe);
   const mid=fr.broadway.mid;anchor('the-parker:broadway-view','The Parker from across Broadway Ave',add(mid,fr.broadway.normal,21),mid);
   if(park){
-    const L=parkLayout(park),f=L.frame,m=L.mounds[0];
-    const plaza=f.at(f.length*.12,f.depth*.55);anchor('broadway-park:plaza','Park at 100 Broadway Ave · plaza',plaza,fr.door);
-    const wall=add(m.centre,f.v,-(m.b+1.6));anchor('broadway-park:seat-wall','Park at 100 Broadway Ave · seat wall',wall,m.centre);
+    const L=parketteLayout(park),near=(pts,t)=>pts.reduce((m,q)=>Math.hypot(q[0]-t[0],q[1]-t[1])<Math.hypot(m[0]-t[0],m[1]-t[1])?q:m);
+    // The entrance from Erskine Ave at the head of Redpath Ave: the park corner nearest The Parker, then the first path point inside.
+    const gateCorner=near(L.ring,fr.door),entry=near(L.paths.flat().filter(q=>inPoly(q,L.ring)),gateCorner);
+    // On the entrance path from Erskine Ave, 6 m in, looking into the park; by the playground, facing the structure.
+    const line=L.paths.find(l=>l.includes(entry))??[entry],i=line.indexOf(entry),next=[line[i+1],line[i-1]].filter(Boolean).reduce((m,q)=>edgeDist(q,L.ring)>edgeDist(m,L.ring)?q:m),d=unit([next[0]-entry[0],next[1]-entry[1]]);
+    const gate=add(entry,d,Math.min(6,Math.hypot(next[0]-entry[0],next[1]-entry[1])*.6));anchor('redpath-parkette:entrance','Redpath Avenue Parkette · Erskine Ave entrance',gate,add(gate,d,10));
+    if(L.structure){const c=L.playground.reduce((m,p)=>[m[0]+p[0]/L.playground.length,m[1]+p[1]/L.playground.length],[0,0]),e=edges(L.playground).reduce((m,e)=>e.length>m.length?e:m);
+      const stand=add(e.mid,e.normal,2.2);anchor('redpath-parkette:playground','Redpath Avenue Parkette · playground',stand,c);}
+    anchor('redpath-parkette:lawn','Redpath Avenue Parkette · lawn',[5702,-6684],[5681,-6680]);
   }
   return out;
 }
