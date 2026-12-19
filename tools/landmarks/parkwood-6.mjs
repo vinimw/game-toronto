@@ -1,4 +1,8 @@
 // 6 Parkwood Ave and the fronts of its street (docs/specs/0081). Frame: src/landmark-frame.js (outline 106100836).
+// FACADE (observed by the owner in a reference photo, described here in our own words; no image is used or copied):
+// a modern condominium of grey metal-panel cladding with floor-to-ceiling glazing in pale frames, vertical columns of
+// warm copper/wood-tone panels between window bays, a dark brick plinth, a glazed ground floor between tan piers, and
+// recessed balconies with glass guards on the upper floors.
 // SOURCES: OSM outline 106100836 (apartments, 9 levels) and its building:part ways (stepped massing, 9/8/7/6/5/4/3/1 levels);
 // the neighbouring houses of Parkwood Ave (refs) for porches, hedges and lawns; the sectors' walks and roads to keep
 // every addition clear of the public way. ESTIMATED: the storey height (3 m), bay width (3.2 m), brick colour, window
@@ -13,10 +17,14 @@ import {massing,heightAt,entranceLayout,STOREY,BAY} from '../../src/parkwood.js'
 import {edges} from '../../src/the-parker.js';
 
 const M={
-  brick:mat('brick',0x946048,{roughness:.95}),
-  trim:mat('stone-trim',0xcfc8b8,{roughness:.85}),
-  glass:mat('window-glass',0x4b6070,{roughness:.1,metalness:.15,side:THREE.DoubleSide}),
-  frame:mat('window-frame',0xe4e0d4,{roughness:.6}),
+  panel:mat('metal-panel',0x8d959a,{roughness:.55,metalness:.15}),
+  brick:mat('dark-brick',0x4a4244,{roughness:.95}),
+  copper:mat('copper-panel',0xc4895a,{roughness:.5,metalness:.15}),
+  recess:mat('balcony-recess',0x4a545a,{roughness:.9}),
+  guard:mat('guard-glass',0xa9c3cc,{roughness:.08,transparent:true,opacity:.45,side:THREE.DoubleSide}),
+  trim:mat('stone-trim',0x6c757b,{roughness:.7}),
+  glass:mat('window-glass',0xa8c2cc,{roughness:.1,metalness:.15,side:THREE.DoubleSide}),
+  frame:mat('window-frame',0xcfd3d4,{roughness:.6}),
   door:mat('door',0x2f3a40,{roughness:.5}),
   lit:mat('lobby-glow',0xe0cf9f,{roughness:.6,emissive:0x5a4a2c}),
   roof:mat('roof',0x6f6c68,{roughness:.95}),
@@ -65,7 +73,7 @@ export async function buildParkwood6(l,detail='near',{ground=()=>0}={}){
   parts.forEach((m,i)=>{
     const c=m.ring.reduce((a,q)=>[a[0]+q[0]/m.ring.length,a[1]+q[1]/m.ring.length],[0,0]),k=1-i*.0004;
     const ring=m.ring.map(q=>[c[0]+(q[0]-c[0])*k,c[1]+(q[1]-c[1])*k]);
-    B.add(M.brick,prism(ring,-3,m.height,{top:false}));
+    B.add(M.panel,prism(ring,-3,m.height,{top:false}));
     B.add(M.roof,prism(ring,m.height,m.height+.12,{top:true}));
   });
   const top=Math.max(...parts.map(p=>p.height));
@@ -79,17 +87,25 @@ export async function buildParkwood6(l,detail='near',{ground=()=>0}={}){
       const t=(i+.5)*bw,w=[e.a[0]+d[0]*t,e.a[1]+d[1]*t],h=heightAt(l,[w[0]-n[0]*.4,w[1]-n[1]*.4]);
       if(h<=0)continue;
       const c=L(w);
-      B.add(M.trim,BOX,mtx(c[0]+n[0]*.06,.45,c[1]+n[1]*.06,yaw,[bw,.9,.14])); // stone course at the base
-      const floors=Math.round(h/STOREY);
-      for(let f=(h<=STOREY+.1?0:0);f<floors;f++){
-        if(f===0&&h>STOREY*2&&e.normal[0]>.6&&Math.abs(t-e.length*.45)<2.4)continue; // the door bay (below)
-        const y=f*STOREY+1.1+(f===0?.5:0);
-        B.add(M.frame,BOX,mtx(c[0]+n[0]*.05,y+.7,c[1]+n[1]*.05,yaw,[1.35,1.5,.1]));
-        B.add(M.glass,BOX,mtx(c[0]+n[0]*.11,y+.7,c[1]+n[1]*.11,yaw,[1.15,1.3,.04]));
-        B.add(M.trim,BOX,mtx(c[0]+n[0]*.1,y-.04,c[1]+n[1]*.1,yaw,[1.55,.1,.22])); // sill
+      const put=(material,o,y,size,k=0)=>B.add(material,BOX,mtx(c[0]+n[0]*o+d[0]*k,y,c[1]+n[1]*o+d[1]*k,yaw,size));
+      put(M.brick,.1,.55,[bw,1.1,.2]); // dark brick plinth
+      const floors=Math.round(h/STOREY),door=e.normal[0]>.6&&Math.abs(t-e.length*.45)<2.4;
+      // A copper column between every third bay, full height; the ground floor stands on tan piers.
+      if(i%3===0)put(M.copper,.09,h/2,[1,h,.18],-bw/2);
+      for(let f=0;f<floors;f++){
+        if(f===0&&door)continue;
+        const y0=f*STOREY;
+        if(f===0){ // ground floor: glazing between the piers
+          put(M.frame,.06,y0+1.6,[bw-1,2.6,.1]);put(M.glass,.11,y0+1.6,[bw-1.2,2.4,.04]);continue;}
+        // recessed balcony on some upper bays (never on the lowest two floors): dark recess and a glass guard
+        if(f>=3&&hash(i*7+f*3+Math.round(e.length))<.22){
+          put(M.recess,.04,y0+1.5,[bw-.8,2.5,.1]);put(M.guard,.2,y0+.95,[bw-.9,1.0,.04]);put(M.trim,.15,y0+.5,[bw-.7,.12,.3]);continue;}
+        // floor-to-ceiling window in a pale frame over a grey spandrel
+        put(M.frame,.06,y0+1.75,[bw-1.15,2.3,.1]);put(M.glass,.11,y0+1.8,[bw-1.4,2.1,.04]);
+        put(M.trim,.1,y0+.45,[bw-.1,.12,.2]);
       }
-      B.add(M.trim,BOX,mtx(c[0]+n[0]*.1,h-.35,c[1]+n[1]*.1,yaw,[bw,.28,.28]));   // cornice
-      B.add(M.brick,BOX,mtx(c[0]+n[0]*.02,h+.4,c[1]+n[1]*.02,yaw,[bw,.8,.25]));   // parapet
+      B.add(M.trim,BOX,mtx(c[0]+n[0]*.1,h-.3,c[1]+n[1]*.1,yaw,[bw,.3,.3]));   // cornice
+      B.add(M.panel,BOX,mtx(c[0]+n[0]*.02,h+.4,c[1]+n[1]*.02,yaw,[bw,.8,.25]));   // parapet
     }
   }
   // Rooftop: a stair/lift housing and a plant box on the 9-storey core.
@@ -99,9 +115,9 @@ export async function buildParkwood6(l,detail='near',{ground=()=>0}={}){
   // two planters. A step stays within 1.2 m of the wall: the public sidewalk is close.
   const En=entranceLayout(l),door=L(En.door),n=En.normal,al=En.along,yaw=yawOf(al);
   const put=(material,o,y,s,k=0)=>B.add(material,BOX,mtx(door[0]+n[0]*o+al[0]*k,y,door[1]+n[1]*o+al[1]*k,yaw,s));
-  put(M.lit,.1,1.4,[2.2,2.6,.08]);put(M.door,.14,1.4,[.06,2.6,.1],0);
-  for(const s of [-1.35,1.35])put(M.trim,.15,1.7,[.4,3.4,.3],s);
-  put(M.trim,.15,3.5,[3.2,.4,.3]);put(M.trim,.7,3.75,[3.8,.14,1.4]);
+  put(M.glass,.1,1.4,[2.4,2.6,.08]);put(M.lit,.12,1.3,[2.2,2.4,.05]);put(M.door,.14,1.4,[.06,2.6,.1],0);
+  for(const s of [-1.45,1.45])put(M.copper,.15,1.9,[.5,3.8,.3],s);
+  put(M.trim,.15,3.7,[3.4,.4,.3]);put(M.trim,.7,3.95,[3.8,.14,1.4]);
   for(let s=0;s<3;s++)put(M.steps,.55+s*.4,.1+(2-s)*.12,[3.2,.12*(3-s)+.1,.4]);
   for(const s of [-2.4,2.4]){put(M.porch,.8,.35,[.9,.7,.9],s);put(M.soil,.8,.72,[.8,.04,.8],s);}
   // The building's lawns and beds where the ground is free (away from the sidewalk and neighbours): trees, hedges, lamps.

@@ -33,7 +33,7 @@ export const TORONTO_ARRIVALS=[
     reached:'You reached Line 5 Condos, at 117 Broadway Ave: two glass towers of 38 and 39 storeys with zigzag balconies. The Parker is a short walk west along Broadway Ave, at Redpath Ave.'},
   // Spec 0081 (V14): 6 Parkwood Ave, a landmark discovery at its front door on Parkwood Ave (exterior only).
   {id:'parkwood-6',name:'6 Parkwood Ave',full:'6 Parkwood Ave',discovery:true,landmark:'parkwood-6',address:'6 Parkwood Ave',
-    reached:'You reached 6 Parkwood Ave: a nine-storey brick apartment building that steps down toward St Clair Ave W. The front door is on Parkwood Ave; the street runs north between the houses.'},
+    reached:'You reached 6 Parkwood Ave: a nine-storey condominium of grey panels and copper-toned columns that steps down toward St Clair Ave W. The front door is on Parkwood Ave; the street runs north between the houses.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node
