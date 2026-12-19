@@ -240,7 +240,10 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
       ring.forEach(([x,z],i)=>!walks.some(w=>w.points.some((q,k)=>k&&nearSegment([x,z],w.points[k-1],q)<1.3))&&obstacles.push({id:`corridor:${id}:canopy:${f.osmId}:${i}`,sector:id,kind:'furniture',x,z,radius:.14,height:3.3}));continue;}
     obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
   }
-  for(const plan of built.plans)cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:plan.minY?(plan.base??0)+plan.minY:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});
+  // A canopy on posts (`building=roof`) is walked under, so the camera passes through it too: as a solid
+  // box it pinned the camera to 0 m (pitch overhead) every time she stepped out from under it.
+  const roofIds=new Set(buildings.filter(f=>f.tags?.building==='roof').map(f=>f.osmId));
+  for(const plan of built.plans.filter(q=>!roofIds.has(q.osmId)))cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:plan.minY?(plan.base??0)+plan.minY:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});
   for(const f of houses){const ring=normalizeRing(f.points);if(!ring)continue;const g=ground?ground.grade(ring):{high:0,low:0};cameraObstacles.push({kind:'building',id:f.osmId,points:ring,minHeight:g.low-.3,height:g.high+(Number.parseFloat(f.tags?.['building:levels'])||2)*3+3});}
   lap('buildings');
   // Trees: OSM trees and City street trees, thinned to 5 m and kept off walks, roads and things.

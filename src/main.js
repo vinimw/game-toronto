@@ -1018,7 +1018,8 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
   showMetro(station);
 };
 if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
-if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,walk:stats.canWalk(x,z,character.collisionRadius)};};
+if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,obstacle:c.diagnostics.obstacle,walk:stats.canWalk(x,z,character.collisionRadius)};};
+if(reviewCapture)window.inspectCameraObstacles=ids=>stats.cameraObstacles.filter(f=>ids.includes(String(f.id)||'')||ids.includes(f.id)).map(f=>({id:f.id,kind:f.kind,min:f.minHeight,h:f.height,pts:f.points}));
 if(reviewCapture)window.ferryTravel=async(terminalId,destinationId)=>travelFerry(terminalId,destinationId);
 if(reviewCapture)window.ferryOpen=id=>{const t=ferryTerminalById(ferryTerminals,id);if(t)showFerry(t);};
 if(reviewCapture)window.metroReview=()=>({stations:metroStations.map(s=>({id:s.id,ready:s.ready,destination:s.destination,portal:portalAura(s).center})),near:nearMetro?.id??null,busy:metroBusy});
