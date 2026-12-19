@@ -5,6 +5,7 @@
 // The lake and the quay edge are light and always on the scene. Everything else is built by zone
 // when she comes near and released when she leaves; collision is registered once and does not
 // depend on what is drawn.
+import {hedgeTexture} from './hedge-art.js';
 import {createFlowerField,CELL} from './flower-bed.js';
 import * as THREE from 'three';
 import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
@@ -133,7 +134,9 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
   // The street's own ground sits between the greens and the streets' asphalt (.04).
   const street=paved.clone();street.polygonOffsetFactor=-1;street.polygonOffsetUnits=0;
   const walkBoards=timber.clone();walkBoards.polygonOffset=true;walkBoards.polygonOffsetFactor=-1;walkBoards.polygonOffsetUnits=0; // Spec 0073: boardwalk over the greens, under streets
-  const materials={solid,ground:paved,street,sheet,timber,walkBoards,glass},textures=planks?[planks]:[];
+  // Spec 0076: the hedges, with a tiling leaf picture.
+  const hedge=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,map:hedgeTexture()});
+  const materials={solid,ground:paved,street,sheet,timber,walkBoards,glass,hedge},textures=planks?[planks]:[];
   let level=quality;
 
   const laid=flat=>{const draped=drapeExact(flat,ground);flat.dispose();return draped;};
@@ -145,7 +148,7 @@ export function createWaterfront(data,{ground,water,surfaces,quality='high'}){
       group.add(mesh);owned.push(geometry);
     }
   };
-  const batches=()=>({solid:new Batch(),ground:new Batch(),street:new Batch(),sheet:new Batch(),timber:new Batch(),walkBoards:new Batch(),glass:new Batch()});
+  const batches=()=>({solid:new Batch(),ground:new Batch(),street:new Batch(),sheet:new Batch(),timber:new Batch(),walkBoards:new Batch(),glass:new Batch(),hedge:new Batch()});
 
   // ---- Lake Ontario: one mesh from the mapped shore to beyond the far plane. ----
   const owned=[];
