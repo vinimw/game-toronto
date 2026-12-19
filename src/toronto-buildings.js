@@ -328,9 +328,9 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const shared=(a,b,self)=>outlines.some(r=>r!==self&&r.some((p,i)=>{
     const q=r[(i+1)%r.length],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];return nearSegment(mid,p,q)<.8;
   }));
-  const flatRoof=(ring,y,color)=>{
+  const flatRoof=(ring,y,color,down=false)=>{
     const triangles=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
-    for(const [i,j,k] of triangles)trim.tri([ring[i][0],y,ring[i][1]],[ring[j][0],y,ring[j][1]],[ring[k][0],y,ring[k][1]],color,[0,1,0]);
+    for(const [a,b,c] of triangles){const [i,j,k]=down?[c,b,a]:[a,b,c];trim.tri([ring[i][0],y,ring[i][1]],[ring[j][0],y,ring[j][1]],[ring[k][0],y,ring[k][1]],color,[0,down?-1:1,0]);}
   };
   const ledge=(a,b,y,out,thick,color)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);if(length<.3)return;
@@ -459,7 +459,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.plinth>.05&&plan.type!=='canopy'&&!plan.minY)addPlinth((...q)=>trim.quad(...q),plan.ring,plan.plinth+.3,plan.type==='tower'?plan.concrete.clone().multiplyScalar(.8):new THREE.Color(0x8b8378));
     if(plan.type==='canopy'){
       // Spec 0076: 4.8 m (was 3.6), so the third-person camera sits under the roof and the slab stays in view.
-      flatRoof(plan.ring,4.8,DARK);flatRoof(plan.ring,4.5,DARK);
+      flatRoof(plan.ring,4.8,DARK);flatRoof(plan.ring,4.5,DARK);flatRoof(plan.ring,4.5,DARK,true);
       for(const [x,z] of plan.ring)trim.add(box,place(x,2.25,z,0,[.18,4.5,.18]),DARK);
       continue;
     }

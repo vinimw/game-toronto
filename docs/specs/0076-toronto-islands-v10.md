@@ -57,6 +57,7 @@ Task V10 do board (issue #45): abrir Ward's Island e Hanlan's Point como destino
 ## Revisão 1 (teste manual do usuário)
 - **Bandeiras:** os `man_made=flagpole` do OSM (Hanlan's, Gibraltar, Centre, Ward's: 31 postes) viram mastros de 9 m com a bandeira do `flag:name`/`subject` (Canadá, Toronto, Ontário, Progress Pride; Canadá quando o poste não diz). Desenho em canvas (`src/flag-art.js`), design simplificado ESTIMADO; o importador passa a gravar `flags` por ilha. Teste novo em `tests/islands.test.js`.
 - **Telhados (`building=roof`):** o telhado de 3,6 m ficava na altura da câmera em terceira pessoa e sumia (só os postes apareciam); subiu para 4,8 m (postes de 4,5 m).
+- **Revisão 1b:** (1) a face de baixo dos telhados deixou de ser invisível: o terminal da balsa ganhou forro (soffit) com os dois sentidos de enrolamento 3 cm abaixo do telhado, e as coberturas `building=roof` ganharam a face inferior; (2) as bandeiras agora ondulam ao vento: um relógio compartilhado alimenta um vertex shader (onda que cresce do mastro até a ponta), sem custo de JavaScript por bandeira (`flagMesh` em `src/flag-art.js`).
 - Nota: o Vite do dev guarda um hash dos dados no início; depois de mudar `public/data` é preciso reiniciá-lo, senão o jogo carrega o JSON antigo.
 
 ## Notas posteriores

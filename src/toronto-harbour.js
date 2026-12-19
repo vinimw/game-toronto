@@ -215,6 +215,8 @@ export function harbourBuilders({data,plan,at,flat,water,kit,lake,level,own}){
       const tris=THREE.ShapeUtils.triangulateShape(canopy.outer.map(([x,z])=>new THREE.Vector2(x,z)),[canopy.inner.map(([x,z])=>new THREE.Vector2(x,z))]);
       const all=[...canopy.outer,...canopy.inner];
       for(const [i,j,k] of tris)b.solid.tri([all[i][0],top,all[i][1]],[all[j][0],top,all[j][1]],[all[k][0],top,all[k][1]],colour.roof,[0,1,0]);
+      // Spec 0076: the soffit, both windings 3 cm under the roof so one of them always faces down (the roof was see-through from below).
+      for(const [i,j,k] of tris)for(const [u,v,w] of [[i,j,k],[k,j,i]])b.solid.tri([all[u][0],top-.03,all[u][1]],[all[v][0],top-.03,all[v][1]],[all[w][0],top-.03,all[w][1]],colour.fascia,[0,-1,0]);
       for(const ring of [canopy.outer,canopy.inner])for(let i=0;i<ring.length;i++){
         const a=ring[i],q=ring[(i+1)%ring.length];
         b.sheet.quad([a[0],top,a[1]],[q[0],top,q[1]],[q[0],top-.55,q[1]],[a[0],top-.55,a[1]],colour.fascia,null);

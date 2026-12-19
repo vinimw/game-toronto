@@ -2,7 +2,7 @@
 // shared batches (the same kit as centre-island-build.js); collision is registered once by the caller through
 // `obstacle` (a post) and `wall` (a box along a fence line). Every size is ESTIMATED; places come from centreville.js.
 import * as THREE from 'three';
-import {flagKind,flagTexture} from './flag-art.js';
+import {flagKind,flagMesh} from './flag-art.js';
 import {planBeachFurniture} from './centreville.js';
 
 const rgb=hex=>new THREE.Color(hex);
@@ -282,9 +282,9 @@ export function centrevilleBuilders({at,kit,own,obstacle,wall,contains=()=>false
       const [x,z]=f.point,y=at(x,z),kind=flagKind(f.tags),h=9;
       rod(b.solid,x,y,z,.07,h,white);b.solid.add(unit.blob,place(x,y+h+.1,z,0,[.14,.14,.14]),rgb(0xd9b44a));
       obstacle('centreville:flagpole:'+f.osmId,x,z,.1,h);
-      const texture=flagTexture(kind);if(!texture)continue;
-      const geometry=new THREE.PlaneGeometry(2.4,1.2),material=new THREE.MeshStandardMaterial({map:texture,roughness:.8,side:THREE.DoubleSide});
-      const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x+1.28,y+h-.7,z);mesh.rotation.y=Math.sin(f.osmId%97)*.25;
+      const cloth=flagMesh(kind,f.osmId);if(!cloth)continue;
+      const {geometry,material}=cloth,mesh=new THREE.Mesh(geometry,material);
+      mesh.position.set(x+.12,y+h-.7,z);mesh.rotation.y=Math.sin(f.osmId%97)*.25;
       mesh.name='toronto:island-flag:'+kind;group.add(mesh);own.push(geometry,material);
     }
   }

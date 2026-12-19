@@ -53,3 +53,33 @@ export function flagTexture(kind){
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
   textures.set(kind,texture);return texture;
 }
+
+// Wind: one shared clock drives every flag cloth in the vertex shader (a travelling wave that grows from the pole to the free end),
+// so a flag costs no per-frame JavaScript beyond one uniform write for all of them.
+const wind={value:0};
+let started=false;
+function startWind(){
+  if(started||typeof requestAnimationFrame==='undefined')return;
+  started=true;
+  const tick=now=>{wind.value=now/1000;requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+}
+// A flag cloth: a 2.4 x 1.2 m plane with its pole edge at x=0 (the geometry is shifted so the hoist stays put).
+export function flagMesh(kind,seed=0){
+  const texture=flagTexture(kind);if(!texture)return null;
+  startWind();
+  const geometry=new THREE.PlaneGeometry(2.4,1.2,16,6).translate(1.2,0,0);
+  const material=new THREE.MeshStandardMaterial({map:texture,roughness:.8,side:THREE.DoubleSide});
+  const phase=seed%97*.37;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.windTime=wind;shader.uniforms.windPhase={value:phase};
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nuniform float windTime;uniform float windPhase;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        float reach=clamp(position.x/2.4,0.,1.);
+        float wave=windTime*4.2+windPhase-position.x*2.6;
+        transformed.z+=sin(wave)*.22*reach+sin(wave*1.7+position.y*3.)*.07*reach;
+        transformed.y+=sin(wave*.8+1.3)*.05*reach-reach*reach*.12;`);
+  };
+  return {geometry,material};
+}
