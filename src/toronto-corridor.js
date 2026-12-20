@@ -1,7 +1,7 @@
 import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
-import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf} from './toronto-street-art.js';
+import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf,walkHalf} from './toronto-street-art.js';
 import {buildTorontoBuildings,planBuilding,insideShare} from './toronto-buildings.js';
 import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
@@ -15,7 +15,8 @@ import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {underBridge} from './landmark-crossings.js';
-import {buildChinatownDressing,facadeClearance} from './chinatown.js';
+import {buildChinatownDressing,onV15Walk} from './chinatown.js';
+import {facingEdges,setbackObstacles,shiftSidewalks} from './facade-setback.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
 // sector file holds that sector's OSM buildings (with City 3D Massing heights), streets, walks,
@@ -37,9 +38,13 @@ export function corridorWorld(world,data){
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
   const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds}).features;
   features.push(...extra);
+  // Spec 0082 (revisão 3): the sidewalks keep a setback from the street-facing facades (src/facade-setback.js).
+  const carRoads=roads.filter(r=>isCarRoad(r)).map(r=>({points:r.points,half:roadHalf(r)}));
+  const facing=facingEdges([...buildings,...(data.containers??[])].map(b=>b.points),carRoads);
+  shiftSidewalks(features.filter(f=>f.kind==='path'&&!f.edge&&f.tags?.footway==='sidewalk'),features.filter(f=>f.kind==='path'),facing,carRoads,walkHalf);
   // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
   const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
-  return {features,containers,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:facadeClearance(data)>0, // spec 0082 (v15: the St Patrick–Baldwin walk, revisão 2)
+  return {features,containers,facing,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0082 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
@@ -282,11 +287,11 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     // Spec 0073: a roof (`building=roof`, a canopy on posts) is walked under: its posts are solid, its footprint is not.
     if(f.tags?.building==='roof'){const walks=sector.features.filter(w=>w.kind==='path'&&w.points?.length>1);
       ring.forEach(([x,z],i)=>!walks.some(w=>w.points.some((q,k)=>k&&nearSegment([x,z],w.points[k-1],q)<1.3))&&obstacles.push({id:`corridor:${id}:canopy:${f.osmId}:${i}`,sector:id,kind:'furniture',x,z,radius:.14,height:3.3}));continue;}
-    // Spec 0082 (revisão 2): in the V15 sectors a facade keeps her FACADE_CLEARANCE away, so the camera behind
-    // her stays clear of the walls and awnings while she walks along a storefront.
-    const clearance=facadeClearance(data);
-    obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId,...(clearance?{clearance}:{})}));
+    obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
   }
+  // Spec 0082 (revisão 3): the setback strips along the street-facing facades (station doors kept free).
+  obstacles.push(...setbackObstacles(`corridor:${id}`,sector.facing,{sector:id,
+    entrances:(data.points??[]).filter(p=>p.type==='subway_entrance').map(p=>[p.x,p.z])}));
   // A canopy on posts (`building=roof`) is walked under, so the camera passes through it too: as a solid
   // box it pinned the camera to 0 m (pitch overhead) every time she stepped out from under it.
   const roofIds=new Set(buildings.filter(f=>f.tags?.building==='roof').map(f=>f.osmId));

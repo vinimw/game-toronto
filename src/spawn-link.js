@@ -1,7 +1,7 @@
 // Spec 0080 (V13.1): test links that start the game at a landmark. `?spawn=<anchor id>` (for example
 // `?spawn=sake-bar-kushi:entrance`) puts the character on that interaction anchor's safe standing point,
 // facing its subject, in any build (also GitHub Pages), so the owner can check a new place without walking
-// there. A bare landmark id (`?spawn=ec-toronto`) means its `:entrance` anchor. Unknown ids are ignored.
+// there. A bare landmark id (`?spawn=ec-toronto`) means its `:entrance` anchor; `?spawn=x,z,yaw` a spot. Unknown ids are ignored.
 import {parkerAnchors} from './the-parker.js';
 import {line5Anchors} from './line-5-condos.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
@@ -16,6 +16,11 @@ export function spawnAnchors(landmarks){
 }
 export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;
+  // Spec 0082 (revisão 3): `?spawn=x,z[,yaw]` starts at those Toronto coordinates (the HUD shows x E and -z N), so a
+  // spot from a screenshot can be checked; yaw 0 faces north.
+  const at=id.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(-?\d+(?:\.\d+)?))?$/);
+  if(at){const [x,z,yaw=0]=at.slice(1).filter(v=>v!==undefined).map(Number);
+    return {id:'coordinates',label:`${Math.round(x)} m E · ${Math.round(-z)} m N`,position:[x,z],yaw};}
   const anchors=spawnAnchors(landmarks);
   const a=anchors.find(a=>a.id===id)??anchors.find(a=>a.id===`${id}:entrance`)??anchors.find(a=>a.landmark===id);
   return a?{id:a.id,label:a.label,position:a.position,yaw:a.yaw}:null;

@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import {LANDMARK_MODELS,landmarkObstacles} from '../src/toronto-landmarks.js';
-import {FACADE_CLEARANCE,facadeClearance,ST_PATRICK_EXIT,CHINATOWN_BOUNDS,CHINATOWN_CORNERS,CHINATOWN_STOREFRONTS,shownStorefronts,chinatownAnchors,chinatownArrival,buildChinatownDressing,standOf} from '../src/chinatown.js';
+import {onV15Walk,ST_PATRICK_EXIT,CHINATOWN_BOUNDS,CHINATOWN_CORNERS,CHINATOWN_STOREFRONTS,shownStorefronts,chinatownAnchors,chinatownArrival,buildChinatownDressing,standOf} from '../src/chinatown.js';
 import {grillLayout,streetGrillAnchors,streetGrillEntrance,frontOf,STREET_GRILL_ID} from '../src/street-grill-bar.js';
 import {torontoArrivals,TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
 import {spawnPoint} from '../src/spawn-link.js';
 import {planBuilding} from '../src/toronto-buildings.js';
 import {PLAYER_RADIUS} from '../src/movement.js';
-import {createObstacleGrid,polygonObstacle} from '../src/world-obstacles.js';
+import {FACADE_CLEARANCE,SIDEWALK_LINE,facingEdges,setbackObstacles,shiftSidewalks} from '../src/facade-setback.js';
+import {isCarRoad,roadHalf,walkHalf} from '../src/toronto-street-art.js';
+import {spawnAnchors} from '../src/spawn-link.js';
 import {metroRegistry,stationPortals,portalAura,metroPortalAt} from '../src/metro.js';
 import {izakayaLayout,frontOf as izakayaFront} from '../src/baldwin-23.js';
 
@@ -78,13 +80,13 @@ test('collision: the building and its planters are solid; every anchor stands cl
   const anchors=chinatownAnchors(landmarks.landmarks);
   assert.deepEqual(anchors.map(a=>a.id),['chinatown:spadina-dundas','chinatown:spadina-baldwin','chinatown:baldwin-village','chinatown:dundas-mccaul',
     'chinatown:st-patrick','street-grill-bar:entrance','street-grill-bar:street-view','japanese-yakitori-izakaya:entrance','japanese-yakitori-izakaya:street-view']);
-  const buildings=[...sectors.entries()].flatMap(([id,b])=>(b.buildings??[]).map(x=>Object.assign(x.points.slice(0,-1),{reach:.35+facadeClearance({...b,sector:id})})));
+  const buildings=[...sectors.entries()].flatMap(([id,b])=>(b.buildings??[]).map(x=>x.points.slice(0,-1)));
   for(const a of anchors){
     assert.equal(a.content,'pending');assert.ok(Number.isFinite(a.yaw));
     for(const o of obstacles){if(o.points)assert.ok(!inPoly(a.position,o.points)&&edgeDistance(a.position,o.points)>.6,`${a.id} clear of ${o.id}`);
       else if(o.radius)assert.ok(Math.hypot(o.x-a.position[0],o.z-a.position[1])>o.radius+.4,`${a.id} clear of ${o.id}`);}
     for(const ring of buildings)if(Math.abs(ring[0][0]-a.position[0])<120&&Math.abs(ring[0][1]-a.position[1])<120)
-      assert.ok(!inPoly(a.position,ring)&&edgeDistance(a.position,ring)>Math.max(.6,ring.reach),`${a.id} clear of the sector buildings (and their setback)`);
+      assert.ok(!inPoly(a.position,ring)&&edgeDistance(a.position,ring)>.6,`${a.id} clear of the sector buildings`);
   }
   const G=grillLayout(l);
   assert.ok(!inPoly(G.easel,l.points.slice(0,-1)));
@@ -97,6 +99,8 @@ test('spawn links drop the character at the new places',async()=>{
   assert.equal(spawnPoint(landmarks,'street-grill-bar').id,'street-grill-bar:entrance');
   assert.equal(spawnPoint(landmarks,'chinatown').id,'chinatown:spadina-dundas');
   assert.equal(spawnPoint(landmarks,'chinatown-restaurant-a'),null,'an empty slot has no spawn');
+  assert.deepEqual(spawnPoint(landmarks,'5869,-388'),{id:'coordinates',label:'5869 m E · 388 m N',position:[5869,-388],yaw:0},'a spot by coordinates');
+  assert.equal(spawnPoint(landmarks,'5869,-388,1.57').yaw,1.57);assert.equal(spawnPoint(landmarks,'5869;-388'),null);
 });
 
 test('restaurant slots are data-driven and the empty ones expose nothing until the owner sends references',async()=>{
@@ -185,22 +189,62 @@ test('revisão 2: St Patrick has a metro portal at each of its four entrances; t
   const spawn=spawnPoint(landmarks,'chinatown:st-patrick');assert.deepEqual(spawn.position,station.destination);
 });
 
-test('revisão 2: facades keep the walker 1.2 m off in the V15 sectors, and the walk from St Patrick to Baldwin St stays open',async()=>{
+// Spec 0082 (revisão 3): the setback strips of one sector, as toronto-corridor.js builds them.
+const sectorSetback=(id,body)=>{
+  const roads=(body.roads??[]).map(r=>({kind:'path',tags:{...r},points:r.points})).filter(isCarRoad).map(r=>({points:r.points,half:roadHalf(r)}));
+  const edges=facingEdges([...(body.buildings??[]),...(body.containers??[])].map(b=>b.points),roads);
+  return {roads,edges,strips:setbackObstacles(id,edges,{entrances:(body.points??[]).filter(p=>p.type==='subway_entrance').map(p=>[p.x,p.z])})};
+};
+const touches=(p,o,r=PLAYER_RADIUS)=>inPoly(p,o.points)||edgeDistance(p,o.points)<=r;
+
+test('revisão 3: the facade setback (unit): street-facing walls only, the sidewalk moves out, never past the kerb',()=>{
+  // A 20 m shopfront along z = 0 facing a road at z = 8 (half 4: kerb at z = 4); its side walls face no road.
+  const shop=[[0,0],[20,0],[20,-12],[0,-12],[0,0]],road={points:[[-50,8],[70,8]],half:4};
+  const edges=facingEdges([shop],[road]);
+  assert.equal(edges.length,1,'only the front faces the road');assert.deepEqual(edges[0].n.map(v=>Math.round(v)+0),[0,1]);
+  const [strip]=setbackObstacles('t',edges);
+  assert.ok(touches([10,FACADE_CLEARANCE+PLAYER_RADIUS-.05],strip)&&!touches([10,FACADE_CLEARANCE+PLAYER_RADIUS+.05],strip),'she walks 1.95 m off the wall');
+  assert.ok(!touches([-1.5,-6],strip),'the gap beside the building stays open');
+  assert.equal(setbackObstacles('t',edges,{entrances:[[10,0]]}).length,0,'a station door keeps its facade free');
+  const walk={points:[[-10,.6],[10,.6],[30,.6]],tags:{footway:'sidewalk'}},crossing={points:[[10,.6],[10,15]]};
+  shiftSidewalks([walk],[walk,crossing],edges,[road],()=>.9);
+  assert.deepEqual(walk.points[1],[10,SIDEWALK_LINE],'the sidewalk moves out to her line');
+  assert.deepEqual(walk.points[0],[-10,.6],'beside the building it stays');assert.deepEqual(crossing.points[0],[10,SIDEWALK_LINE],'the crossing follows');
+  const tight={points:[[10,.6]],tags:{}};shiftSidewalks([tight],[tight],edges,[{points:road.points,half:6.5}],()=>.9);
+  assert.deepEqual(tight.points[0],[10,.6],'no room before the kerb: it stays where OSM drew it');
+  const room={points:[[10,.6]],tags:{}};shiftSidewalks([room],[room],edges,[{points:road.points,half:5.5}],()=>.9);
+  assert.ok(room.points[0][1]>.6&&8-5.5-room.points[0][1]>=.9+.25-1e-9,`part of the way, short of the kerb (${room.points[0][1]})`);
+});
+
+test('revisão 3: the setback is global and leaves every spawn, arrival and metro portal of the map free',async()=>{
+  const {data,landmarks}=await load();
+  const strips=[];
+  for(const s of data.sectors){if(s.status!=='playable'||!s.context||!s.corridor)continue;strips.push(...sectorSetback(s.id,await read('public/'+s.context)).strips);}
+  assert.ok(strips.length>10000,`${strips.length} facade strips across the corridor`);
+  const near=p=>strips.filter(o=>Math.abs(o.x-p[0])<o.reach+1&&Math.abs(o.z-p[1])<o.reach+1);
+  const blocked=p=>near(p).some(o=>touches(p,o));
+  for(const a of spawnAnchors(landmarks))assert.ok(!blocked(a.position),`spawn ${a.id} is free`);
+  for(const a of torontoArrivals({...data,landmarks}))if(a.destination)assert.ok(!blocked(a.destination),`arrival ${a.id} is free`);
+  for(const s of metroRegistry(data))for(const p of stationPortals(s)){
+    assert.ok(!blocked(p.destination),`${s.id} exit ${p.osmEntrance} is free`);assert.ok(!blocked(portalAura(p).center),`${s.id} aura ${p.osmEntrance} is reachable`);}
+});
+
+test('revisão 3: from St Patrick to Baldwin St with the setback; the spot of the owner\'s screenshot (McCaul St) keeps her off the wall',async()=>{
   const {data,landmarks,sectors}=await load();
-  assert.equal(facadeClearance({chinatown:true}),FACADE_CLEARANCE);assert.equal(facadeClearance({sector:'toronto:30:-2'}),FACADE_CLEARANCE);
-  assert.equal(facadeClearance({sector:'toronto:10:-2'}),0,'elsewhere unchanged');
-  const grid=createObstacleGrid();grid.add({...polygonObstacle('b',[[0,0],[10,0],[10,10],[0,10]]),clearance:FACADE_CLEARANCE});
-  assert.ok(grid.query(5,10+PLAYER_RADIUS+1.1,PLAYER_RADIUS)&&!grid.query(5,10+PLAYER_RADIUS+1.3,PLAYER_RADIUS),'the clearance pushes her back');
-  // A 0.5 m grid over the route with the sector buildings (inflated) and the landmark obstacles: St Patrick's exit
-  // reaches its other portals, the two restaurants' entrances and the corner views.
   const [x0,z0,x1,z1]=[5740,-480,6220,-170],step=.5,W=Math.round((x1-x0)/step),H=Math.round((z1-z0)/step),blocked=new Uint8Array(W*H);
   const mark=(ring,reach)=>{const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
     for(let i=Math.max(0,Math.floor((Math.min(...xs)-reach-x0)/step));i<=Math.min(W-1,Math.ceil((Math.max(...xs)+reach-x0)/step));i++)
       for(let j=Math.max(0,Math.floor((Math.min(...zs)-reach-z0)/step));j<=Math.min(H-1,Math.ceil((Math.max(...zs)+reach-z0)/step));j++){
         const p=[x0+i*step,z0+j*step];if(inPoly(p,ring)||edgeDistance(p,ring)<reach)blocked[j*W+i]=1;}};
+  const all=[];
   for(const [id,body] of sectors){const [,c,r]=id.split(':').map(Number);if(c<28||c>31||r<-3||r>-1)continue;
-    const reach=PLAYER_RADIUS+facadeClearance({...body,sector:id});for(const b of body.buildings??[])mark(b.points.slice(0,-1),reach);}
+    for(const b of body.buildings??[])mark(b.points.slice(0,-1),PLAYER_RADIUS);const {strips}=sectorSetback(id,body);all.push(...strips);for(const o of strips)mark(o.points,PLAYER_RADIUS);}
   for(const o of landmarkObstacles(landmarks))if(o.points)mark(o.points,PLAYER_RADIUS);
+  // The owner's screenshot: McCaul St at 5869 E · 388 N, 2.35 m from the wall of OSM way 109200476; now 1.95 m or more.
+  const wall=[...sectors.values()].flatMap(b=>b.buildings??[]).find(b=>b.osmId===109200476).points.slice(0,-1);
+  const spot=[5869,-388];assert.ok(all.some(o=>touches(spot,o,2)),'a setback strip runs along that wall');
+  for(let a=-8;a<=8;a++)for(let b=-8;b<=8;b++){const p=[spot[0]+a*.5,spot[1]+b*.5],[i,j]=[Math.round((p[0]-x0)/step),Math.round((p[1]-z0)/step)];
+    if(!blocked[j*W+i]&&edgeDistance(p,wall)<6)assert.ok(edgeDistance(p,wall)>=SIDEWALK_LINE-step,`free at ${p} only ${edgeDistance(p,wall).toFixed(2)} m from the wall`);}
   const cell=([x,z])=>[Math.round((x-x0)/step),Math.round((z-z0)/step)];
   const [si,sj]=cell(ST_PATRICK_EXIT.destination);assert.ok(!blocked[sj*W+si],'the exit is free');
   const seen=new Uint8Array(W*H),q=[sj*W+si];seen[q[0]]=1;
@@ -208,9 +252,9 @@ test('revisão 2: facades keep the walker 1.2 m off in the V15 sectors, and the 
   const station=metroRegistry(data).find(s=>s.id==='st-patrick-station');
   const goals=[...stationPortals(station).map(p=>[`portal ${p.osmEntrance}`,portalAura(p).center]),
     ...chinatownAnchors(landmarks.landmarks).filter(a=>a.position[0]>x0&&a.position[1]<z1).map(a=>[a.id,a.position]),
-    ['street-grill-bar:door',streetGrillEntrance(landmarks.landmarks.find(l=>l.id===STREET_GRILL_ID)).point]];
+    ['street-grill-bar:door',streetGrillEntrance(landmarks.landmarks.find(l=>l.id===STREET_GRILL_ID)).point],['screenshot spot',spot]];
   for(const [id,p] of goals){const [i,j]=cell(p);
-    // A goal may sit a step inside the setback (a door, an aura at a wall): any free cell within 1.5 m counts.
     let ok=false;for(let a=-3;a<=3&&!ok;a++)for(let b=-3;b<=3&&!ok;b++)ok=Boolean(seen[(j+b)*W+i+a]);
     assert.ok(ok,`${id} is reached on foot from St Patrick's exit`);}
+  assert.ok(onV15Walk({chinatown:true})&&onV15Walk({sector:'toronto:30:-2'})&&!onV15Walk({sector:'toronto:10:-2'}));
 });
