@@ -8,6 +8,8 @@ const TIM_HORTONS = 524113889;
 const MIZZICA = 11994615445;
 
 const shops = {
+  12770986189: {color:'#432654',ink:'#fff3cc',pier:0x796381,bays:3,canopy:0x4e2b60,display:'menu',preserveCase:true},
+  11146808599: {color:'#365d80',ink:'#f9eed1',pier:0xb8a98d,bays:3,canopy:0x446f90,sill:.45,display:'goods',preserveCase:true},
   RBC: {color:'#173c73', ink:'#f2cf54', pier:0xa0a6a9, bays:3},
   'BMV Books': {color:'#293849', pier:0x62676b, bays:2, sill:.45, display:'books', doorAt:.85},
   'L.A. Tan': {color:'#34484f', pier:0xb9a18e, bays:2, sill:1.45, glass:0x687b7d},
@@ -50,8 +52,11 @@ const cornerSigns = {
 
 export function isYongeFrontage(edge) {
   const [x,z] = edge.mid;
-  return edge.length >= 3 && edge.facing > .55 && edge.distance < 23
-    && Math.abs(edge.normal[0]) > .8 && edge.road?.tags?.name === 'Yonge Street' && x > 5280 && x < 5410 && z < -6060 && z > -6380;
+  const street=edge.road?.tags?.name;
+  const yonge=street==='Yonge Street'&&x>5280&&x<5545&&z<-5200&&z>-6380;
+  const manor=/^Manor Road (East|West)$/.test(street??'')&&x>5410&&x<5575&&z>-5630&&z<-5460;
+  return edge.length>=3&&edge.facing>.55&&edge.distance<23
+    &&((yonge&&Math.abs(edge.normal[0])>.8)||manor);
 }
 
 function shopCentre(shop, edge) {
@@ -97,8 +102,11 @@ export function yongeUnits(plan, edge, distance) {
   const unique=names.filter((shop,i)=>names.findIndex(other=>normalized(other)===normalized(shop))===i);
   const mapped = unique.filter(shop => {
     const point = [shop.x,shop.z];
-    const closest=frontage.reduce((best,other)=>
-      distance(point,other.a,other.b)<distance(point,best.a,best.b)?other:best,frontage[0]);
+    const addressStreet=shop.tags['addr:street']??(shop.osmId===11146808599?'Manor Road East':null);
+    const addressed=addressStreet?frontage.filter(e=>e.road.tags.name===addressStreet):[];
+    const eligible=addressed.length?addressed:frontage;
+    const closest=eligible.reduce((best,other)=>
+      distance(point,other.a,other.b)<distance(point,best.a,best.b)?other:best,eligible[0]);
     return closest===edge;
   }).map(shop=>({shop,centre:shopCentre(shop,edge)})).sort((a,b)=>a.centre-b.centre);
   const pitch=edge.length/Math.max(1,mapped.length);

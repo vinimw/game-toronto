@@ -292,7 +292,11 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||
     sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
     obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1);
-  const candidates=[...mapped,...(data.trees??[]).map(t=>({...t,inScene:true}))].filter(t=>!blocked(t));
+  const tdFrontageTrees=new Set([12069145634,12069145635,12069145636,659588]);
+  const candidates=[...mapped,...(data.trees??[]).map(t=>({...t,inScene:true}))].filter(t=>{
+    const atTd=t.x>5382&&t.x<5425&&t.z>-6091&&t.z<-6067;
+    return (!atTd||tdFrontageTrees.has(Number(t.id)))&&!blocked(t);
+  });
   const trees=thinTrees(candidates,quality==='low'?8:5).kept;
   const species=buildSpeciesTrees(trees,{quality,far:()=>quality==='low',chunk:()=>id});root.add(species.root);disposers.push(()=>species.dispose());
   obstacles.push(...treeObstacles(trees).map(o=>({...o,id:`corridor:${id}:${o.id}`,sector:id})));

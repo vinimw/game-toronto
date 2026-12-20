@@ -59,3 +59,19 @@ test('anchor shops use the named businesses on their mapped buildings', async ()
     assert.deepEqual(yongeUnits(plan,plan.edges[edgeIndex],nearSegment).map(unit=>unit.name),[name]);
   }
 });
+
+test('Yonge–Manor businesses face their actual streets in playable sectors', async () => {
+  const plans = await loadPlans('27_-28');
+  for(const [id,name,street] of [
+    [104060174,'Açai Brazil','Yonge Street'],
+    [104060184,'Padaria Toronto','Manor Road East'],
+  ]){
+    const plan=plans.find(building=>building.osmId===id);
+    const edge=plan.edges.find(edge=>yongeUnits(plan,edge,nearSegment).some(unit=>unit.name===name));
+    assert.equal(edge?.road.tags.name,street);
+  }
+  const city=JSON.parse(await readFile(new URL('../public/data/toronto-city.osm.json',import.meta.url),'utf8'));
+  for(const id of ['toronto:26:-28','toronto:27:-29','toronto:27:-28','toronto:27:-27']){
+    assert.equal(city.sectors.find(s=>s.id===id)?.status,'playable',id);
+  }
+});

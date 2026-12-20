@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {latLonToLocal} from '../src/geo.js';
 import {expandTerrain,torontoGround} from '../src/toronto-ground.js';
 import {ttcRoute,TTC_LINES} from '../src/ttc-network.js';
-import {metroRegistry,metroDestinations,REMOTE_STATIONS} from '../src/metro.js';
+import {metroRegistry,metroDestinations,metroPortalAt,portalAura,REMOTE_STATIONS} from '../src/metro.js';
 import {prepareTorontoCity} from '../src/toronto-city.js';
 
 // Spec 0077 (V11): Midtown, Eglinton and St Clair West, on the same world and grid as the rest of Toronto.
@@ -120,4 +120,18 @@ test('Midtown looks like today: glass condos, the concrete station block, paved 
   assert.ok(plazas.some(p=>p.surface==='dirt'&&p.under),'construction land is bare earth');
   assert.ok(plazas.some(p=>p.surface==='concrete'&&p.under),'commercial land is paved');
   assert.ok(all.filter(d=>!d.midtown).every(d=>(d.plazas??[]).every(p=>!p.under)),'the older areas are unchanged');
+});
+
+test('the two Eglinton doors activate the same subway destination',async()=>{
+  const {world}=await load();
+  const registry=metroRegistry(world.city);
+  const station=registry.find(item=>item.id==='eglinton-station');
+  assert.deepEqual(station.portals.map(site=>site.osmEntrance),[392509132,13003549645]);
+  for(const site of station.portals){
+    const centre=portalAura(site).center;
+    const portal=metroPortalAt(registry,centre);
+    assert.equal(portal?.id,'eglinton-station');
+    assert.equal(portal?.osmEntrance,site.osmEntrance);
+  }
+  assert.equal(registry.filter(item=>item.id==='eglinton-station').length,1);
 });

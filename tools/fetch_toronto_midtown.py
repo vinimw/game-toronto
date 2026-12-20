@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spec 0077 (V11): archive the OSM data of the two Midtown areas reached by the TTC.
 
-  python3 tools/fetch_toronto_midtown.py [osm|trees|west]
+  python3 tools/fetch_toronto_midtown.py [osm|trees|west|manor]
 
 - Eglinton: Eglinton Station (Line 1), Yonge St, Eglinton Ave W to 124 Eglinton Ave W (EC Toronto),
   Redpath Ave and Broadway Ave (The Parker, 122 Broadway Ave).
@@ -26,6 +26,7 @@ AREAS = {
 }
 # Spec 0080 (V13.1): west of the first box, Eglinton Ave W to Avenue Rd (both frontages).
 WEST = ('eglinton-west', (43.7025, -79.4095, 43.7075, -79.4065))
+MANOR = ('yonge-manor', (43.6989, -79.4010, 43.7030, -79.3935))
 OUTPUT = DATA / 'toronto-midtown.osm-source.json.gz'
 TREES = DATA / 'toronto-midtown-trees.json.gz'
 
@@ -50,9 +51,9 @@ def main():
                 'extractedAt': f.now(), 'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0077'}
         OUTPUT.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
         print('Midtown OSM', len(elements), 'elements ->', OUTPUT)
-    elif what == 'west':
+    elif what in ('west', 'manor'):
         import gzip, json
-        name, box = WEST
+        name, box = WEST if what == 'west' else MANOR
         out = DATA / f'.midtown-{name}.tmp.json.gz'
         f.fetch_osm_corridor(box, out, reach=math.inf)
         extra = json.loads(gzip.decompress(out.read_bytes()))
@@ -62,10 +63,10 @@ def main():
         added = [e for e in extra['elements'] if (e['type'], e['id']) not in have]
         body['elements'] = sorted(body['elements'] + added, key=lambda e: (e['type'], e['id']))
         body['areas'][name] = {'bboxWgs84': list(box), 'tiles': extra['tiles'], 'sourceUrl': extra['sourceUrl'], 'extractedAt': extra['extractedAt'],
-                               'spec': '0080', 'note': 'elements already archived were kept'}
+                               'spec': '0080' if what == 'west' else '0082', 'note': 'elements already archived were kept'}
         body['sourceUrl'] += ' + ' + extra['sourceUrl']
         OUTPUT.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
-        print('Midtown west', len(added), 'new elements ->', OUTPUT)
+        print('Midtown', name, len(added), 'new elements ->', OUTPUT)
     elif what == 'trees':
         s = min(b[0] for b in AREAS.values()); w = min(b[1] for b in AREAS.values())
         n = max(b[2] for b in AREAS.values()); e = max(b[3] for b in AREAS.values())

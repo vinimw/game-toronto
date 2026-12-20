@@ -647,6 +647,9 @@ export function buildTorontoBuildings(world,features,quality='high'){
       // Parts within the outline or within a bigger part start at its top (spec 0043: no coplanar walls).
       for(const v of trimNested(volumes)){
         if(v.y1-v.y0<.3)continue;
+        // Postal Station K: close the underside of the setback where the
+        // seventh-floor tower projects beyond the lower podium (spec 0082).
+        if(plan.osmId===96001323&&v.y0>0)flatRoof(v.ring,v.y0,ROOF,true);
         if(v.draw==='bare')prism(plan,v.ring,v.y0,v.y1,style,rand,{parapet:false});
         else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,'brick',rand,{cornice:true});
         else if(v.draw==='concrete')prism(plan,v.ring,v.y0,v.y1,'concrete',rand);
