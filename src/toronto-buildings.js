@@ -3,6 +3,7 @@ import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
 import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
 import {MALL,ECONDOS,EDISON,isYongeFrontage,yongeUnits,dressYongeWall} from './yonge-frontages.js';
+import {ART_SHOPPE,ART_PODIUM,CANADA_SQUARE,ST_LOUIS,canadaSquareWall,artShoppeWall,artShoppeBalconies,manorTimber} from './midtown-facades.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
@@ -127,7 +128,7 @@ export function planBuilding(feature,world){
     if(edge&&!shopEdges.get(edge.index))shopEdges.set(edge.index,shop);
   }
   const storey=STOREY[type==='canopy'?'mainstreet':type];
-  const ground=shopEdges.size?GROUND_SHOP:storey;
+  const ground=shopEdges.size||feature.osmId===ST_LOUIS?GROUND_SHOP:storey;
   const height=type==='canopy'?4.8:ground+(levels-1)*storey;
   // Spec 0019: office and commercial towers get a glass curtain wall (University Ave, Union);
   // residential towers keep the balcony slabs of the 0017 Bloor towers.
@@ -406,6 +407,10 @@ export function buildTorontoBuildings(world,features,quality='high'){
         if(end<=start)return;
         trim.add(box,place(...at((start+end)/2,(bottom+top)/2,out),yaw,[end-start,top-bottom,depth]),color);
       },
+      brace(start,bottom,end,top,out,width,depth,color){
+        trim.add(box,place(...at((start+end)/2,(bottom+top)/2,out),yaw,
+          [Math.hypot(end-start,top-bottom),width,depth],0,Math.atan2(top-bottom,end-start)),color);
+      },
       sign(label){customSigns.push({...label,at,plan,normal,tags:{name:label.name}});},
     };
   };
@@ -432,6 +437,18 @@ export function buildTorontoBuildings(world,features,quality='high'){
         }else{
           panel(left+.13,right-.13,y+sill,y+2.88,.23,.05,unit.glass??(i%3===0?0x45565a:0x36474c));
           panel(left+.08,right-.08,y+sill-.08,y+sill,.26,.15,pier??0x555b57);
+          if(unit.display==='counter'){
+            panel(left+.13,right-.13,y+sill+.07,y+sill+.52,.28,.105,0x9a7957);
+            panel(left+.16,right-.16,y+sill+.52,y+sill+.59,.34,.12,0xe2b983);
+            for(let j=0;j<3;j++){
+              const u=left+pitch*(.22+j*.22);
+              panel(u,u+pitch*.12,y+sill+.59,y+sill+.77,.32,.05,j%2?0xcc9e7c:0xe0bd87);
+            }
+          }
+          if(unit.display==='furniture'){
+            panel(left+pitch*.2,right-pitch*.13,y+sill+.21,y+1.18,.31,.08,i%2?0xa9987e:0x748f85);
+            panel(left+pitch*.2,right-pitch*.13,y+sill+.12,y+sill+.5,.37,.07,0x937663);
+          }
           if(unit.display==='menu'&&Math.abs(i-entrance)===1){
             panel(left+pitch*.31,left+pitch*.69,y+1.56,y+2.25,.28,.022,0x9e825e);
             panel(left+pitch*.35,left+pitch*.65,y+1.69,y+2.11,.3,.015,0xd8c7a2);
@@ -468,7 +485,15 @@ export function buildTorontoBuildings(world,features,quality='high'){
       const normal=[(b[1]-a[1])/length,-(b[0]-a[0])/length];
       const edge=ring===plan.ring?plan.edges[i]:null;
       if(edge&&y0===0){
-        const {panel,sign}=frontageTools(plan,edge);
+        const {panel,brace,sign}=frontageTools(plan,edge);
+        if(plan.osmId===CANADA_SQUARE){
+          canadaSquareWall(edge,y1,panel);
+          continue;
+        }
+        if(plan.osmId===ART_SHOPPE){
+          artShoppeWall(edge,panel,sign);
+          continue;
+        }
         dressYongeWall(plan,edge,y0,y1-y0,panel,sign);
         if(isYongeFrontage(edge)||plan.osmId===ECONDOS){
           const units=yongeUnits(plan,edge,nearSegment);
@@ -481,13 +506,31 @@ export function buildTorontoBuildings(world,features,quality='high'){
               return Math.max(-2,Math.min(0,groundY(x,z)+.15-plan.base));
             }:null;
             shopUnits(y0,units,panel,sign,sidewalkFloor);
+            if(plan.osmId===104060184&&edge.index===2)manorTimber(length,panel,brace);
+            if(plan.osmId===ST_LOUIS){
+              const centre=length*.19;
+              panel(centre-.42,centre+.42,.05,5.72,.6,.45,0x9c333c);
+              panel(centre-.92,centre+.92,5.17,5.89,.66,.51,0x502e35);
+              sign({name:'St. Louis',centre,width:1.79,y:5.22,height:.61,
+                color:'#47272e',ink:'#ffdad0',depth:.93});
+            }
             if(style==='brick'&&y1>=4.2){
+              if(plan.osmId===104060184&&edge.index===2){
+                const start=units[0].start/length;
+                wall(brick,a,[a[0]+(b[0]-a[0])*start,a[1]+(b[1]-a[1])*start],0,4.2,normal,tint,6,plan.storey*2);
+              }
               wall(brick,a,b,4.2,y1+(parapet?.75:0),normal,tint,6,plan.storey*2);
               windowTrim(a,b,normal,4.2,y1,plan.storey);
               continue;
             }
           }
         }
+      }
+      if(plan.osmId===ART_SHOPPE&&y0>=ART_PODIUM-.01){
+        const {panel}=frontageTools(plan,{a,b,length,normal});
+        wall(curtain,a,b,y0,y1,normal,new THREE.Color(0xa4acaf),6,6);
+        artShoppeBalconies(length,y0,y1,panel);
+        continue;
       }
       if(style==='concrete'){
         // Spec 0077 (revisão 1): 1970s precast concrete office block (Canada Square, 2190 Yonge): deep vertical
@@ -633,12 +676,17 @@ export function buildTorontoBuildings(world,features,quality='high'){
       // Spec 0077 (revisão 1): a residential tower of glass is a condo, not an office curtain wall.
       const storey=STOREY.tower,style=plan.glass||plan.face==='glass'?(HOMES.has(plan.feature.tags?.building)?'condo':'glass'):'tower';
       const volumes=[];
-      if(plan.osmId===EDISON)volumes.push({ring:plan.ring,y0:0,y1:GROUND_SHOP,draw:'brick'});
+      if(plan.osmId===ART_SHOPPE)volumes.push({ring:plan.ring,y0:0,y1:ART_PODIUM,draw:'brick'});
+      else if(plan.osmId===EDISON)volumes.push({ring:plan.ring,y0:0,y1:GROUND_SHOP,draw:'brick'});
       else if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
       for(const part of plan.parts){
         if(!part.levels)continue;
         const ring=normalizeRing(part.points);if(!ring)continue;
         const y0=part.minLevel*storey;
+        if(plan.osmId===MALL&&[1025705911,1025705913].includes(part.osmId)){
+          volumes.push({ring,y0,y1:part.levels*STOREY.walkup,draw:'glass'});
+          continue;
+        }
         if(part.part==='elevator'||(own&&part.minLevel>=own))volumes.push({ring,y0,y1:part.levels*storey,draw:plan.osmId===MALL?'concrete':'bare'});
         else if(plan.osmId===MALL&&part.levels>=7)volumes.push({ring,y0,y1:part.levels*storey,draw:'concrete'});
         else if(part.material==='concrete')volumes.push({ring,y0,y1:part.levels*STOREY.civic,draw:'concrete'}); // spec 0077 (revisão 1)
@@ -653,6 +701,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
         if(plan.osmId===96001323&&v.y0>0)flatRoof(v.ring,v.y0,ROOF,true);
         if(v.draw==='bare')prism(plan,v.ring,v.y0,v.y1,style,rand,{parapet:false});
         else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,'brick',rand,{cornice:true});
+        else if(v.draw==='glass')prism(plan,v.ring,v.y0,v.y1,'glass',rand,{parapet:false});
         else if(v.draw==='concrete')prism(plan,v.ring,v.y0,v.y1,'concrete',rand);
         else prism(plan,v.ring,v.y0,v.y1,style,rand);
       }
@@ -661,7 +710,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.minY){if(plan.height-plan.minY>.3)prism(plan,plan.ring,plan.minY,plan.height,plan.face,rand,{cornice:plan.face==='brick'});continue;}
     if(plan.face!=='brick'){prism(plan,plan.ring,0,plan.height,plan.face,rand);continue;}
     prism(plan,plan.ring,0,plan.height,'brick',rand,{cornice:true});
-    if(plan.type==='walkup'&&plan.osmId!==56522543)porches(plan,rand);
+    if(plan.type==='walkup'&&plan.osmId!==56522543&&plan.osmId!==ST_LOUIS)porches(plan,rand);
     // Rooftop details: a hatch box on larger roofs.
     if(plan.ring.length&&plan.height>6){
       const [cx,cz]=centroid(plan.ring);

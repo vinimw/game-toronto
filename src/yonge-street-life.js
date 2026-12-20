@@ -6,7 +6,8 @@ import {groundY} from './toronto-ground.js';
 export function buildYongeStreetLife(sector,quality){
   const plaza = sector === 'toronto:26:-31';
   const broadway = sector === 'toronto:26:-32';
-  if(!plaza&&!broadway)return null;
+  const manor = sector === 'toronto:27:-28';
+  if(!plaza&&!broadway&&!manor)return null;
   const batch=new Batch(),obstacles=[];
   const box=new THREE.BoxGeometry(1,1,1);
   const sphere=new THREE.SphereGeometry(1,quality==='low'?8:12,8);
@@ -43,6 +44,29 @@ export function buildYongeStreetLife(sector,quality){
       }
       obstacles.push({id:`yonge:east-seat:${i}`,x,z,yaw,halfX:1.025,halfZ:.255,height:.5,kind:'furniture'});
     }
+  }
+  if(manor){
+    // Compact patio along the St. Louis frontage, leaving the curbside walk clear.
+    const x=5439,z=-5474.1,angle=-.22,y=groundY(x,z)+.16;
+    const deck=(a,b,c,w,h,d,color)=>{
+      batch.add(box,place(x+a*Math.cos(angle)+c*Math.sin(angle),y+b,z-a*Math.sin(angle)+c*Math.cos(angle),
+        angle,[w,h,d]),color);
+    };
+    deck(0,.1,0,2.05,.19,6.6,0x725345);
+    for(const end of [-3.15,3.15]){
+      deck(0,.65,end,2,.10,.08,0x9f2934);
+      for(const u of [-.94,.93])deck(u,.42,end,.085,.68,.085,0xa63b43);
+    }
+    deck(.94,.72,0,.095,.085,6.4,0xa63b43);
+    for(const t of [-2.53,0,2.53])deck(.94,.45,t,.075,.66,.075,0xa63b43);
+    for(const t of [-1.85,.1,2.03]){
+      deck(0,.94,t,.82,.065,.69,0x4d504a);
+      deck(0,.58,t,.084,.68,.084,0x44433f);
+      for(const side of [-1,1])deck(0,.59,t+side*.61,.41,.07,.35,0xa13b42);
+    }
+    deck(.47,1.28,-2.8,.65,2.31,.31,0x9f3034);
+    deck(.47,2.51,-2.8,1.08,.37,.44,0x782530);
+    obstacles.push({id:'yonge:st-louis-patio',x,z,yaw:angle,halfX:1.03,halfZ:3.3,height:.91,kind:'furniture'});
   }
   if(broadway){
     const x=5332.9,z=-6352.5,y=groundY(x,z)+.14;

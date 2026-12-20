@@ -94,3 +94,20 @@ test('Yonge continues past the former map edge to the Davisville intersection', 
   }
   assert.ok(routes[2].some(p=>Math.hypot(p[0]-5508.41,p[1]+5115.61)<.05));
 });
+
+test('Art Shoppe shows its anchor shops on the mapped corner walls',async()=>{
+  const {artShoppeWall,ART_SHOPPE}=await import('../src/midtown-facades.js');
+  const plan=(await loadPlans('27_-29')).find(p=>p.osmId===ART_SHOPPE);
+  const names=[];
+  for(const edge of plan.edges)artShoppeWall(edge,()=>{},label=>{
+    assert.ok(label.centre-label.width/2>=0);
+    assert.ok(label.centre+label.width/2<=edge.length);
+    names.push(label.name);
+  });
+  for(const name of ['Farm Boy','Staples','Scotiabank']){
+    assert.ok(plan.shops.some(shop=>shop.tags.name===name));
+    assert.ok(names.includes(name));
+  }
+  const stLouis=(await loadPlans('27_-28')).find(p=>p.osmId===104060264);
+  assert.ok(stLouis.edges.some(edge=>yongeUnits(stLouis,edge,nearSegment).some(unit=>unit.name==='St. Louis Bar & Grill')));
+});
