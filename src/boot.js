@@ -1,3 +1,4 @@
+import './loading-screen.css';
 // Spec 0065: entry point. Character selection first, then the game (main.js). Spec 0072: with a
 // saved choice the game opens straight away; ?select=1 shows the screen again.
 // No top-level await here (spec 0040).

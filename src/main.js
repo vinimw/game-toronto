@@ -20,6 +20,8 @@ import * as THREE from 'three';
 import './styles.css';
 import './mobile-hud.css';
 import './memory.css';
+import './map-hud.css';
+import './loading-screen.css';
 import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
 import {loadRegion} from './scenes/load-region.js';
@@ -35,6 +37,7 @@ import {bindGameControls,keyboardMovement,movementInput,wantsToRun} from './cont
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
+
 import {drawLocalMap} from './local-map.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
@@ -355,7 +358,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
     showStationObjective(world.city&&active.id==='toronto'?world.city:null,active.scene);
-    if(mapOpen)drawMiniMap();
+    if(mapOpen)drawExpandedMap();
   },
 });
 updateMemoryProgress();
@@ -524,23 +527,29 @@ function showConfig(){
   updateGestureActions();
 }
 $('btn-config').addEventListener('click',showConfig);
+let mapTrigger=null;
 function toggleMap(force){
   if((manager.loading||modalOpen)&&force!==false)return;
   const open=typeof force==='boolean'?force:!mapOpen;
   if(open===mapOpen)return;
+  if(open)mapTrigger=document.activeElement;
   mapOpen=open;
   controls.reset();
   $('map-panel').classList.toggle('hidden',!open);
   $('map-backdrop').classList.toggle('hidden',!open);
-  $('btn-map').setAttribute('aria-expanded',String(open));
+  for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){hideToast();drawMiniMap();$('close-map').focus({preventScroll:true});}
-  else if(!manager.loading)$('btn-map').focus({preventScroll:true});
+  if(open){mapCenter=null;mapRadius=800;mapZoom='corridor';syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  else if(!manager.loading){
+    const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
+    trigger.focus({preventScroll:true});
+  }
 }
+$('minimap-button').addEventListener('click',()=>toggleMap());
 $('btn-map').addEventListener('click',()=>toggleMap());
 $('close-map').addEventListener('click',()=>toggleMap(false));
 $('map-backdrop').addEventListener('click',()=>toggleMap(false));
-new ResizeObserver(()=>{if(mapOpen)drawMiniMap();}).observe($('map-canvas'));
+new ResizeObserver(()=>{if(mapOpen)drawExpandedMap();}).observe($('map-canvas'));
 async function interact(){
   if(manager.loading||modalOpen||mapOpen)return;
   if(nearMetro&&!nearPortal){showMetro(nearMetro);return;}
@@ -789,9 +798,14 @@ window.addEventListener('keydown',e=>{
   if(editing||e.ctrlKey||e.metaKey||e.altKey||key===' '&&runModeButtons.includes(e.target))return;
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();
   if(manager.loading||modalOpen)return;
-  if(mapOpen){if(key==='m'&&!e.repeat)toggleMap(false);return;}
+  if(mapOpen){
+    if(key==='m'&&!e.repeat)toggleMap(false);
+    const direction=mapPanKeys[key];
+    if(direction)panExpandedMap(...direction);
+    return;
+  }
   if(speedPanel.shortcut(e))return;
-  if(key==='i'){showAlbum();return;}if(key==='b'){showBag();return;}if(key==='m'){toggleMap();return;}
+  if(key==='i'){showAlbum();return;}if(key==='b'){showBag();return;}if(key==='m'){if(!e.repeat)toggleMap();return;}
   if(key==='c'){if(!e.repeat)requestRecenter();return;}
   if(key==='e'){if(!e.repeat)void interact();return;}
   inputs.keys.add(key);
@@ -817,15 +831,191 @@ function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.r
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 // Spec 0019: the map frames 1.6 km around her, or the whole corridor (Keele to Union).
-let mapZoom='local';
-$('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor':'local';$('map-zoom').textContent=mapZoom==='local'?'Whole corridor':'Near you';
-  $('map-zoom').setAttribute('aria-pressed',String(mapZoom==='corridor'));drawMiniMap();});
-function drawMiniMap(){
+let mapRadius=800,navigation=null,navigationGraph=null,navigationWorld=null,navigationAt=null;
+let navigationPending=false,navigationRequest=0;
+function stopNavigationWorker(){
+  navigationGraph?.terminate();
+  navigationGraph=null;
+  navigationPending=false;
+  navigationRequest++;
+}
+function updateNavigation(position){
+  if(navigationWorld!==world){
+    stopNavigationWorker();
+    navigation=null;navigationWorld=world;navigationAt=null;
+  }
+  if(!navigation){
+    if(navigationGraph)stopNavigationWorker();
+    if(!$('navigation-hud').hidden)renderNavigationSteps();
+    return;
+  }
+  if(navigationPending)return;
+  if(navigationAt&&Math.hypot(position[0]-navigationAt[0],position[1]-navigationAt[1])<8)return;
+  if(!navigationGraph){
+    navigationGraph=new Worker(new URL('./map-navigation.worker.js',import.meta.url),{type:'module'});
+    navigationGraph.postMessage({
+      type:'initialize',
+      world:{bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),
+        city:{sectors:world.city?.sectors,overview:world.city?.overview}},
+      stations:metroStations,
+    });
+    navigationGraph.onmessage=({data})=>{
+      if(data.id!==navigationRequest)return;
+      navigationPending=false;
+      if(!navigation)return;
+      if(data.error){
+        navigation.steps=['Route calculation could not finish. Select the destination to try again.'];
+      }else Object.assign(navigation,data.result);
+      minimapFrame=null;
+      renderNavigationSteps();
+      if(mapOpen)drawExpandedMap();
+    };
+    navigationGraph.onerror=()=>{
+      stopNavigationWorker();
+      if(navigation){
+        navigation.steps=['Route calculation could not finish. Select the destination to try again.'];
+        renderNavigationSteps();
+      }
+    };
+  }
+  navigationAt=[...position];
+  navigationPending=true;
+  navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
+    target:{name:navigation.target.name,destination:navigation.target.destination}});
+}
+
+$('navigation-clear').addEventListener('click',()=>{
+  stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;
+  renderNavigationSteps();if(mapOpen)drawExpandedMap();
+});
+function renderNavigationSteps(){
+  $('navigation-clear').hidden=!navigation;
+  for(const id of ['navigation-hud','navigation-map']){
+    const element=$(id);
+    element.hidden=!navigation;
+    if(!navigation){element.replaceChildren();continue;}
+    const title=document.createElement('strong');title.textContent=navigation.target.name;
+    const list=document.createElement('ol');
+    for(const step of navigation.steps??[]){
+      const item=document.createElement('li');item.textContent=step;list.append(item);
+    }
+    element.replaceChildren(title,list);
+  }
+}
+
+let mapZoom='corridor',mapCenter=null,mapView=null,mapDrag=null,mapDrawQueued=false;
+const expandedCanvas=$('map-canvas');
+let mapDragged=false;
+const mapPanKeys={arrowleft:[64,0],arrowright:[-64,0],arrowup:[0,64],arrowdown:[0,-64]};
+function panExpandedMap(dx,dy){
+  if(!mapOpen||mapZoom!=='local'||!mapView?.center)return;
+  const [x,z]=mapCenter??mapView.center;
+  mapCenter=[x-dx/mapView.scale,z-dy/mapView.scale];
+  if(mapDrawQueued)return;
+  mapDrawQueued=true;
+  requestAnimationFrame(()=>{
+    mapDrawQueued=false;
+    if(mapOpen)drawExpandedMap();
+  });
+}
+expandedCanvas.addEventListener('pointerdown',event=>{
+  if(!expandedCanvas.classList.contains('pannable')||mapDrag||event.button!==0)return;
+  mapDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  mapDragged=false;
+  expandedCanvas.setPointerCapture(event.pointerId);
+  expandedCanvas.classList.add('dragging');
+});
+expandedCanvas.addEventListener('pointermove',event=>{
+  if(mapDrag?.id!==event.pointerId)return;
+  if(Math.hypot(event.clientX-mapDrag.x,event.clientY-mapDrag.y)>2)mapDragged=true;
+  panExpandedMap(event.clientX-mapDrag.x,event.clientY-mapDrag.y);
+  mapDrag.x=event.clientX;
+  mapDrag.y=event.clientY;
+});
+expandedCanvas.addEventListener('lostpointercapture',event=>{
+  if(mapDrag?.id!==event.pointerId)return;
+  mapDrag=null;
+  expandedCanvas.classList.remove('dragging');
+});
+$('map-recenter').addEventListener('click',()=>{
+  mapCenter=null;
+  drawExpandedMap();
+  $('close-map').focus({preventScroll:true});
+});
+function syncMapZoom(){
+  const zoom=mapZoom;
+  $('map-zoom').textContent=zoom==='local'?'Whole corridor':'Near you';
+  $('map-zoom').setAttribute('aria-pressed',String(zoom==='corridor'));
+  drawExpandedMap();
+}
+function setMapZoom(zoom){mapZoom=zoom;syncMapZoom();}
+$('map-zoom').addEventListener('click',()=>setMapZoom(mapZoom==='local'?'corridor':'local'));
+expandedCanvas.addEventListener('click',event=>{
+  if(mapDragged){mapDragged=false;return;}
+  if(!mapOpen||!mapView)return;
+  const rect=expandedCanvas.getBoundingClientRect();
+  const target=mapView.targetAt(event.clientX-rect.left,event.clientY-rect.top);
+  if(!target)return;
+  stopNavigationWorker();
+  navigation=navigation?.target.id===target.id?null:{target,points:null,steps:['Calculating route…']};
+  navigationAt=null;minimapFrame=null;
+  renderNavigationSteps();
+  updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  drawExpandedMap();
+});
+function zoomMap(factor,point){
+  if(!mapView||!world.city?.corridor)return;
+  const rect=expandedCanvas.getBoundingClientRect();
+  point??=mapView.pointAt(rect.width/2,rect.height/2);
+  if(!point||mapZoom==='corridor'&&factor>=1)return;
+  const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
+  if(radius>=18000){setMapZoom('corridor');return;}
+  const ratio=radius/mapView.radius;
+  const centre=mapView.center??mapView.pointAt(rect.width/2,rect.height/2);
+  mapCenter=[point[0]+(centre[0]-point[0])*ratio,point[1]+(centre[1]-point[1])*ratio];
+  mapRadius=radius;setMapZoom('local');
+}
+$('map-zoom-in').addEventListener('click',()=>zoomMap(.65));
+$('map-zoom-out').addEventListener('click',()=>zoomMap(1/.65));
+expandedCanvas.addEventListener('wheel',event=>{
+  if(!mapOpen||!mapView||!world.city?.corridor)return;
+  event.preventDefault();
+  const rect=expandedCanvas.getBoundingClientRect();
+  const point=mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top);
+  if(!point)return;
+  if(mapZoom==='corridor'&&event.deltaY>=0)return;
+  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
+  zoomMap(Math.exp(Math.max(-.12,Math.min(.12,delta*.00065))),point);
+},{passive:false});
+function drawExpandedMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
   const next=nextArrival(arrivalList,hasArrived);
-  drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom});
+  const position=[avatar.root.position.x,avatar.root.position.z];
+  updateNavigation(position);
+  mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation});
+  expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
+
+  if(mapCenter&&mapView?.center)mapCenter=mapView.center;
+  $('map-recenter').classList.toggle('hidden',!mapCenter||!mapView?.center);
+}
+const minimapButton=$('minimap-button'),minimapCanvas=$('minimap-canvas');
+const minimapLayout=matchMedia('(min-width: 901px) and (min-height: 480px) and (pointer: fine)');
+let minimapFrame=null,minimapNextUpdate=0;
+minimapLayout.addEventListener('change',()=>{minimapFrame=null;});
+new ResizeObserver(()=>{minimapFrame=null;}).observe(minimapCanvas);
+function updateMinimap(time){
+  const visible=minimapLayout.matches&&!manager.loading;
+  minimapButton.classList.toggle('hidden',!visible);
+  if(!visible||modalOpen||mapOpen||time<minimapNextUpdate)return;
+  minimapNextUpdate=time+125;
+  const {x,z}=avatar.root.position,yaw=avatar.root.rotation.y;
+  updateNavigation([x,z]);
+  if(minimapFrame?.world===world&&Math.hypot(x-minimapFrame.x,z-minimapFrame.z)<.5&&
+    Math.abs(Math.atan2(Math.sin(yaw-minimapFrame.yaw),Math.cos(yaw-minimapFrame.yaw)))<.04)return;
+  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap',navigation});
+  minimapFrame={world,x,z,yaw};
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;
@@ -1250,6 +1440,8 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     $('performance').textContent=`${Math.round(metrics.fps)} FPS · ${metrics.milliseconds.toFixed(1)} ms`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
   }
+  if(!manager.loading)updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  updateMinimap(performance.now());
   stats.setDetailFocus?.(camera.position.x,camera.position.z);
   camera.getWorldDirection(viewDirection);
   if(!metroBusy&&!world.streamingEager)stats.streaming?.update([avatar.root.position.x,avatar.root.position.z],

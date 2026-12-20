@@ -23,8 +23,9 @@ export function walkGraph(world,{avoid=()=>false}={}){
   // Shortest walk between two points (each joined to its nearest graph node).
   // `canJoin(point,node)`: whether the straight step from an end point to a graph node is free
   // (not through a door or a wall).
-  function route(from,to,{canJoin=null}={}){
+  function route(from,to,{canJoin=null,maxJoin=Infinity}={}){
     const start=nearest(from,canJoin),goal=nearest(to,canJoin);
+    if(!start.key||!goal.key||start.distance>maxJoin||goal.distance>maxJoin)return null;
     const dist=new Map([[start.key,0]]),prev=new Map(),open=new Set([start.key]),done=new Set();
     while(open.size){
       let current=null,best=Infinity;for(const k of open){const d=dist.get(k);if(d<best){best=d;current=k;}}
