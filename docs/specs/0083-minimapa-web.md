@@ -1,0 +1,25 @@
+# 0083 · Minimapa da versão web e mapa em tela ampla
+
+- **Status:** implementada
+- **Specs consultadas:** INDEX, 0018 e 0019.
+- **Área:** ui, controles, performance
+- **Depende de:** 0018 (mapa local), 0019 (vista do corredor).
+- **Afeta:** HUD web, diálogo do mapa e cartografia em `src/local-map.js`.
+
+## Decisão
+
+Exibir um minimapa orientado ao norte no canto inferior esquerdo, acima das coordenadas, em telas com ponteiro preciso e espaço suficiente. Centralizar no personagem e indicar o rumo. O botão do minimapa abre o mesmo diálogo acionado por M. O mapa expandido ocupa quase toda a janela, com modos local e corredor existentes e fechamento por M, Escape ou botão. Em telas touch, o botão Map abre o diálogo e preserva a área do joystick.
+
+Aproveitar a cartografia existente, simplificar as legendas na vista compacta e atualizar o minimapa no máximo oito vezes por segundo, quando há mudança de posição ou rumo. A paleta segue o HUD existente.
+
+## Alternativas
+
+Uma miniatura do mapa do corredor prejudicaria a leitura das próximas ruas. Renderizar o mapa continuamente a cada quadro acrescentaria custo à cena. A API de tela cheia introduziria uma transição de navegador desnecessária.
+
+## Validação
+
+Conferir abertura, fechamento, foco, zoom, orientação e dimensões em desktop e mobile emulado.
+
+## Resultado
+
+Minimapa de 174 × 136 px com seta de rumo, janela de 230 m e atualização limitada. O diálogo usa margens de 10 px ou as áreas seguras da tela. A cartografia existente, as duas escalas e os controles touch foram reaproveitados. A verificação em Chrome cobriu os atalhos, clique no minimapa, foco, zoom e tamanho do diálogo em desktop e mobile.

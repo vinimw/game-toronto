@@ -1,0 +1,53 @@
+/* Keep cartography in the same cream, moss and rose palette as the HUD. */
+.minimap-button {
+  position: relative;
+  display: block;
+  width: 174px;
+  height: 136px;
+  padding: 0;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border: 2px solid #fff8e6;
+  border-radius: 13px;
+  background: #e8ebd9;
+  box-shadow: 0 8px 28px #171b1640;
+}
+
+.minimap-button canvas { display: block; width: 100%; height: 100%; }
+.minimap-button kbd {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  min-width: 20px;
+  padding: 2px 4px;
+  border: 1px solid #d4d5c6;
+  border-radius: 4px;
+  background: #fff8e6;
+  color: #344b43;
+  font: 700 10px system-ui, sans-serif;
+}
+
+#map-panel {
+  inset: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(8px, 1.5vw, 20px);
+  align-items: stretch;
+  overflow: hidden;
+}
+
+#map-panel canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+#map-panel .map-key { flex-wrap: wrap; gap: 5px 12px; }
+#map-panel .map-note { margin-top: 0; }

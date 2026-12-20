@@ -178,6 +178,8 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - `npm test`: 279/0. `npm run build` e `check-pages-dist`: ok.
 
 ## Notas posteriores
+
+- A [0083](0083-minimapa-web.md) reutiliza esta cartografia no minimapa e amplia o diálogo aberto pela tecla M.
 *(append-only)*
 
 - 2026-12-10 · [0041](0041-acabamento-de-cruzamentos.md) — Os setores do corredor recebem o acabamento atualizado pelo gerador compartilhado de vias.
