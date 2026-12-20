@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {CANADA_SQUARE} from './midtown-facades.js';
 import {nearSegment} from './geo.js';
 import {Batch,place} from './toronto-batch.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
@@ -75,7 +76,8 @@ export function buildTtcEntrances(world,data,stations=[],quality='high',{station
       let n=[u[1],-u[0]];
       const inside=q=>{let hit=false;const r=edge.ring;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[i],[bx,bz]=r[j];if((az>q[1])!==(bz>q[1])&&q[0]<(bx-ax)*(q[1]-az)/(bz-az)+ax)hit=!hit;}return hit;};
       if(inside([p[0]+n[0],p[1]+n[1]]))n=[-n[0],-n[1]];
-      const t=(p[0]-edge.a[0])*u[0]+(p[1]-edge.a[1])*u[1],door=[edge.a[0]+u[0]*t+n[0]*.08,edge.a[1]+u[1]*t+n[1]*.08];
+      const setback=host.osmId===CANADA_SQUARE ? .4 : .08;
+      const t=(p[0]-edge.a[0])*u[0]+(p[1]-edge.a[1])*u[1],door=[edge.a[0]+u[0]*t+n[0]*setback,edge.a[1]+u[1]*t+n[1]*setback];
       const headhouse=stationBuildings.has(host.osmId),base=headhouse?groundGrade(normalizeRing(host.points)).high:y;
       Batch.lift=base;
       piece(glass,door,u,n,0,.02,0,2.6,2.7,.12,0x2f3d45);

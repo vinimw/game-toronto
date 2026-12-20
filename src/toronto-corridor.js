@@ -14,6 +14,7 @@ import {nearSegment} from './geo.js';
 import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
+import {buildYongeStreetLife} from './yonge-street-life.js';
 import {underBridge} from './landmark-crossings.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
@@ -250,6 +251,12 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Spec 0043: steps, walls, planting beds and food stands of the CN Tower district.
   const details=buildCnDistrictDetails(data,{sectorId:id,buildings:data.buildings,landmarks:world.city?.landmarks?.landmarks??[],trenches:world.city?.ground?.trenches??[]});
   root.add(details.root);disposers.push(()=>details.dispose());obstacles.push(...details.obstacles); // low pieces: the camera passes over them
+  const streetLife=buildYongeStreetLife(id,quality);
+  if(streetLife){
+    root.add(streetLife.mesh);
+    obstacles.push(...streetLife.obstacles);
+    disposers.push(()=>streetLife.dispose());
+  }
   lap('ground');
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
   const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));
@@ -285,7 +292,11 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||
     sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
     obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1);
-  const candidates=[...mapped,...(data.trees??[]).map(t=>({...t,inScene:true}))].filter(t=>!blocked(t));
+  const tdFrontageTrees=new Set([12069145634,12069145635,12069145636,659588]);
+  const candidates=[...mapped,...(data.trees??[]).map(t=>({...t,inScene:true}))].filter(t=>{
+    const atTd=t.x>5382&&t.x<5425&&t.z>-6091&&t.z<-6067;
+    return (!atTd||tdFrontageTrees.has(Number(t.id)))&&!blocked(t);
+  });
   const trees=thinTrees(candidates,quality==='low'?8:5).kept;
   const species=buildSpeciesTrees(trees,{quality,far:()=>quality==='low',chunk:()=>id});root.add(species.root);disposers.push(()=>species.dispose());
   obstacles.push(...treeObstacles(trees).map(o=>({...o,id:`corridor:${id}:${o.id}`,sector:id})));
