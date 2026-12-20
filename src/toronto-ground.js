@@ -27,6 +27,10 @@ export const GROUND_FILLS=[
   // Spec 0082: the excavation northeast of Yonge/Soudan in the HRDEM.
   // Match the bordering sidewalks and leave higher ground in the block intact.
   {name:'Yonge and Soudan excavation',box:[5414,-5858,5485,-5797],plane:[5416,-5800,44.45,-.006,-.009]},
+  // Spec 0085 (V15.02): 77 Clarendon Ave (OSM 1317779683) is a 7 m deep excavation in the HRDEM; the building sat in it,
+  // its roof barely over the street. Filled to the plane fitted (least squares, residuals under 1.6 m) through the ground
+  // 6 m around the footprint.
+  {name:'77 Clarendon Ave excavation',box:[4716,-3362,4790,-3298],plane:[4750,-3330,34.51,.044,-.081]},
 ];
 // Spec 0085 (V15.02): bridges over land (not the rail cutting of spec 0072), drawn and walked like the waterfront spans.
 // Spadina Rd crosses the Nordheimer Ravine on a bridge (OSM 774660127, `bridge=yes`, `layer=1`, ~107 m; its two

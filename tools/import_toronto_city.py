@@ -88,6 +88,21 @@ def casa_loma_keep(element, nodes):
     if element['type'] != 'way':
         return True
     return any(n in nodes and nodes[n]['lat'] < CASA_LOMA_NORTH for n in element.get('nodes', []))
+
+
+# Spec 0085 (revisão 1): Forest Hill Village (tools/fetch_toronto_forest_hill.py), north of the Midtown archive's Parkwood
+# box (north edge 43.6885). Same rule mirrored: only what reaches north of that line is added.
+FOREST_HILL_SOURCE = ROOT / 'tools' / 'data' / 'toronto-forest-hill.osm-source.json.gz'
+FOREST_HILL_TREES = ROOT / 'tools' / 'data' / 'toronto-forest-hill-trees.json.gz'
+FOREST_HILL_SOUTH = 43.6885
+
+
+def forest_hill_keep(element, nodes):
+    if element['type'] == 'node':
+        return not element.get('tags') or element['lat'] >= FOREST_HILL_SOUTH
+    if element['type'] != 'way':
+        return True
+    return any(n in nodes and nodes[n]['lat'] >= FOREST_HILL_SOUTH for n in element.get('nodes', []))
 TERRAIN_FILE = ROOT / 'public' / 'data' / 'toronto-terrain.json'
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
@@ -1008,7 +1023,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in (MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (CASA_LOMA_SOURCE, casa_loma_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in (MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and MIDTOWN_SOURCE.exists():
         from toronto_corridor import midtown_owner_edits
         midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)
@@ -1019,6 +1034,9 @@ def main(argv=None):
     if CASA_LOMA_TREES.exists():  # spec 0085: wards 11 and 12, Parkwood to Casa Loma
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(CASA_LOMA_TREES.read_bytes()))['trees'] if t['id'] not in seen]
+    if FOREST_HILL_TREES.exists():  # spec 0085 (revisão 1): wards 08 and 12, Forest Hill Village
+        seen = {t['id'] for t in trees_body['trees']}
+        trees_body['trees'] += [t for t in json.loads(gzip.decompress(FOREST_HILL_TREES.read_bytes()))['trees'] if t['id'] not in seen]
     # Spec 0077: the terrain grid's own box (it grew north to Midtown); sectors are searched inside it.
     terrain_wgs = tuple(json.loads(TERRAIN_FILE.read_text())['bboxWgs84']) if TERRAIN_FILE.exists() else None
     scene_ids = {f['osmId'] for f in output['features']}

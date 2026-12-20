@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import {Batch,mat,faces,prism} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
 import {castleParts,entranceLayout,inRing} from '../../src/casa-loma.js';
+import {addDressing} from './park-dressing.mjs';
 
 const M={
   stone:mat('castle-stone',0x8f8b82,{roughness:.95}),
@@ -114,6 +115,8 @@ export async function buildCasaLoma(l,detail='near',{ground=()=>0}={}){
   B.add(M.trim,BOX,mtx(door[0]+n[0]*.1,datum+1.9,door[1]+n[1]*.1,yaw,[3.2,3.8,.2]));
   B.add(M.door,BOX,mtx(door[0]+n[0]*.22,datum+1.5,door[1]+n[1]*.22,yaw,[2.2,3,.1]));
   B.add(M.lit,BOX,mtx(door[0]+n[0]*.2,datum+3.4,door[1]+n[1]*.2,yaw,[2,.5,.08]));
+  // Revisão 1: the garden front (OSM beds, the two fountains, the hedge and the stone walls; see park-dressing.mjs).
+  addDressing(B,l,ground);
   return finish(B,l,detail);
 }
 const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;

@@ -5,6 +5,7 @@ import {ecEntrance,kushiEntrance} from './eglinton-west.js';
 import {chinatownArrival} from './chinatown.js';
 import {streetGrillEntrance} from './street-grill-bar.js';
 import {casaLomaEntrance} from './casa-loma.js';
+import {spadinaEntrance} from './spadina-house.js';
 import {izakayaEntrance} from './baldwin-23.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
@@ -59,6 +60,9 @@ export const TORONTO_ARRIVALS=[
   // Spec 0085 (V15.02): Casa Loma (a landmark discovery in front of its porte-cochère, from outside; no rooms, tours or tickets).
   {id:'casa-loma',name:'Casa Loma',full:'Casa Loma',discovery:true,landmark:'casa-loma',address:'1 Austin Terrace',
     reached:'You reached Casa Loma, at 1 Austin Terrace. Spadina Rd leads back north to St Clair Ave W and Parkwood Ave; the Baldwin Steps go down to Davenport Rd.'},
+  // Revisão 1: Spadina House (Spadina Museum), across Spadina Rd from Casa Loma (outside only).
+  {id:'spadina-museum',name:'Spadina Museum',full:'Spadina Museum',discovery:true,landmark:'spadina-house',address:'285 Spadina Rd',
+    reached:'You reached Spadina Museum, the Austin family house at 285 Spadina Rd. Casa Loma stands across Spadina Rd; the Baldwin Steps start just south of the gate.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node
@@ -131,6 +135,7 @@ export function torontoArrivals(city){
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='japanese-yakitori-izakaya').map(l=>{const e=izakayaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='street-grill-bar').map(l=>{const e=streetGrillEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='casa-loma').map(l=>{const e=casaLomaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})), // spec 0085
+    ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='spadina-house').map(l=>{const e=spadinaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})), // revisão 1
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),

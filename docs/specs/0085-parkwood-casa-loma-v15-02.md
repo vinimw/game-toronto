@@ -4,7 +4,7 @@
 - **Data:** 2026-12-20
 - **Área:** mapa-dados, render, colisão, ui, performance, assets
 - **Depende de:** 0043 (pipeline de landmarks), 0077 (Midtown: fonte mesclada `under`, caixas de Midtown, St Clair West), 0078 (travessias geradas e árvores de parque estimadas no Midtown), 0080 (links `?spawn=`), 0081 (`parkwood-6`, âncoras e contrato da entrada da casa, que não muda), 0083 (recuo global de fachadas, `?spawn=x,z`)
-- **Afeta:** `tools/fetch_toronto_casa_loma.py` (novo), `tools/data/toronto-casa-loma.osm-source.json.gz` (novo), `tools/data/toronto-casa-loma-trees.json.gz` (novo), `tools/import_toronto_city.py`, `tools/toronto_corridor.py` (`AXES`, `MIDTOWN_BOXES`, `CASA_LOMA_BOX`, `LANDMARKS`, `roofHeight` das partes do Casa Loma, numeração das travessias), `public/data/toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `src/casa-loma.js` (novo), `tools/landmarks/casa-loma.mjs` (novo), `tools/landmarks/build-landmarks.mjs`, `public/assets/landmarks/casa-loma-{near,far}.glb` (novos), `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `src/local-map.js`, `src/spawn-link.js`, `tools/check-pages-dist.mjs`, `tools/test_import_toronto_city.py`, `tests/casa-loma.test.js` (novo)
+- **Afeta:** `tools/fetch_toronto_casa_loma.py` (novo), `tools/fetch_toronto_forest_hill.py` e `tools/data/toronto-forest-hill*.json.gz` (novos, revisão 1), `src/park-dressing.js`, `src/spadina-house.js`, `tools/landmarks/park-dressing.mjs`, `tools/landmarks/spadina-house.mjs`, `tools/landmarks/letters.mjs` (revisão 1), `public/assets/landmarks/{churchill-park,montclair-parkette}-near.glb` e `spadina-house-{near,far}.glb` (novos, revisão 1), `tools/data/toronto-casa-loma.osm-source.json.gz` (novo), `tools/data/toronto-casa-loma-trees.json.gz` (novo), `tools/import_toronto_city.py`, `tools/toronto_corridor.py` (`AXES`, `MIDTOWN_BOXES`, `CASA_LOMA_BOX`, `LANDMARKS`, `roofHeight` das partes do Casa Loma, numeração das travessias), `public/data/toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `src/casa-loma.js` (novo), `tools/landmarks/casa-loma.mjs` (novo), `tools/landmarks/build-landmarks.mjs`, `public/assets/landmarks/casa-loma-{near,far}.glb` (novos), `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `src/local-map.js`, `src/spawn-link.js`, `tools/check-pages-dist.mjs`, `tools/test_import_toronto_city.py`, `tests/casa-loma.test.js` (novo)
 - **Specs lidas antes de começar:** INDEX, 0043, 0077, 0078, 0080, 0081, 0083
 
 ## Contexto
@@ -65,6 +65,65 @@ Task V15.02 do board (issue #73): ligar 6 Parkwood Ave (já jogável, spec 0081)
 
 ## Merge com a main (PR #72)
 - A main ganhou a spec 0084 (minimapa web), então esta spec passou de 0084 para **0085**: arquivo, INDEX, notas posteriores, comentários do código e o campo `spec` do arquivo OSM arquivado. Os dados foram regenerados depois do merge.
+
+## Revisão 1 (revisão do dono, 2026-12-20)
+O dono andou pela área e apontou cinco coisas: um prédio afundado no chão, os jardins do Casa Loma, o Spadina Museum, o Sir Winston Churchill Park (um gramado vazio) e Forest Hill Village (a praça da Spadina Rd com Montclair Ave e as lojas ao norte), que estava "bem diferente".
+
+**Decisões**
+1. **Prédio afundado (77 Clarendon Ave, OSM 1317779683)**: o HRDEM registrou a escavação da obra, um buraco de ~7 m dentro do contorno. Pela regra da 0043 rev. 11 (mais de 4 m de desnível → mediana do perímetro), o prédio ficou enterrado e o telhado mal passava da rua. Entrou em `GROUND_FILLS` (o mesmo preenchimento da 0078 rev. 7 e da 0082). O plano foi ajustado por mínimos quadrados ao chão 6 m em volta do contorno, com resíduos < 1,6 m.
+2. **Vestir parques e jardins a partir do OSM** (`src/park-dressing.js`, compartilhado entre gerador, colisão e testes; desenho em `tools/landmarks/park-dressing.mjs`):
+   - quadras de tênis (`leisure=pitch` + `sport=tennis`): piso, linhas, rede e postes;
+   - alambrados, muros de pedra (`height` ou 1 m), muros de arrimo e sebes, com uma abertura de 1,6 m onde um caminho mapeado cruza;
+   - canteiros (`leisure=garden`, `landuse=flowerbed`) com arbustos e flores, arbustos em `natural=scrub`, playground, área de cães, fontes;
+   - os 18 mastros de refletor (`man_made=mast`), o balanço e as duas estruturas de playground;
+   - árvores **estimadas** nos gramados de referência: nem o OSM nem o inventário da Prefeitura mapeiam árvores de parque.
+   Alambrados, muros a partir de 0,9 m, sebes, mastros, troncos, fontes e brinquedos bloqueiam; o resto é chão.
+3. **Sir Winston Churchill Park** (landmark `churchill-park`, contorno 22485784, `walkable` e `keepGround`): o parque sobre o reservatório St. Clair, com 10 quadras iluminadas, alambrados, playground, área de cães, canteiros ao longo da St Clair Ave W e 55 árvores estimadas. Gramados, caminhos, matas e o prédio do clube continuam nos setores.
+4. **Jardins do Casa Loma**: o landmark `casa-loma` ganhou como `extra` os canteiros da fachada do jardim, as duas fontes, a sebe e os muros de pedra. `dressing` é a caixa de onde vêm os caminhos que abrem os muros.
+5. **Spadina House / Spadina Museum** (landmark `spadina-house`, contorno 22480718, 285 Spadina Rd): só o exterior.
+   - Forma: dois andares e o terceiro sob o telhado (`building:levels=2`, `roof:levels=1`), telhado de quatro águas, chaminés, janelas de guilhotina com venezianas, porta voltada para o pátio da entrada (oeste) com pórtico e varanda na fachada do jardim (leste).
+   - Referência: só o texto da Wikipedia (estilo italianizante com acréscimos vitorianos e eduardianos, *bay windows*, chaminés de tijolo, cerca de 6 acres de jardins de 1905).
+   - **Estimados**: a cor (tijolo pintado creme), o acabamento, o telhado, a varanda e o espaçamento das janelas.
+   - É uma descoberta (`spadina-museum`, 7 m da porta), sem salas, visitas ou ingressos.
+6. **Forest Hill Village**:
+   - **Montclair Avenue Parkette** (landmark `montclair-parkette`, 901401398): os dois canteiros do OSM viram jardineiras elevadas de pedra escura, com FOREST HILL VILLAGE em letras de bloco na face voltada para Montclair Ave. A foto de rua do dono foi só **observada** (jardineira de pedra com o nome da vila); nada foi copiado.
+   - **Lojas da Spadina Rd ao norte de Montclair Ave**: o arquivo do Midtown terminava em 43,6885 N, então a vila acabava ali e o resto era gramado. O novo `tools/fetch_toronto_forest_hill.py` baixa 6 tiles do OSM (11 537 elementos) e as árvores da Prefeitura das alas 08 e 12 (1 754) na caixa 43,6878–43,6935 N × −79,4190 a −79,4060 O.
+   - O importador mescla o arquivo **por baixo** e só acrescenta o que fica ao norte de 43,6885 (`forest_hill_keep`).
+   - Resultado: a Spadina Rd ganha as lojas e os cafés até a Lonsdale Rd (+51 prédios em `toronto:21:-21`).
+   - O contorno da praça + 40 m (regra dos landmarks da 0043) torna jogável `toronto:20:-21`, onde ficam as lojas do lado oeste da Spadina Rd. Total: 485 setores jogáveis.
+
+**Alternativas descartadas**
+- Esticar o eixo da Spadina Rd para o norte: testado, não muda nada, porque o setor só fica jogável pelos dados.
+- Desenhar a praça e as lojas a partir de imagem de rua: proibido pelo projeto.
+- Modelar o Spadina Museum com cores tiradas de foto: só texto foi lido.
+
+**Validação**
+- `npm test`: **490/490** em JS (5 testes novos: escavação preenchida, Churchill Park, jardins e Spadina House com aberturas e rotas livres, links e descoberta, Forest Hill Village).
+- Importador em Python: **14/14**.
+- Navegador (`:5177`), olhados:
+  - os jardins do castelo, com a fonte do pátio e os canteiros;
+  - as quadras com alambrado, linhas e redes;
+  - a fachada do jardim do Spadina Museum;
+  - a jardineira com o nome da vila;
+  - as lojas da Spadina Rd até a Lonsdale Rd.
+- GLBs:
+
+  | Modelo | Triângulos | Tamanho |
+  |---|---|---|
+  | `casa-loma-near` | ~32 mil | 1,8 MB |
+  | `churchill-park-near` | ~29 mil | 1,7 MB |
+  | `spadina-house` near | ~4,4 mil | 237 KB |
+  | `spadina-house` far | ~0,5 mil | 26 KB |
+  | `montclair-parkette-near` | ~5 mil | 304 KB |
+
+- Setores aprovados (Parkwood/St Clair W): só ganharam dados na borda norte (linhas `edge`, prédios novos ao norte de 43,6885). Os canteiros do Churchill Park saíram de `greens`, porque agora são do landmark. O GLB aprovado de `parkwood-6` foi mantido.
+
+**Limitações**
+- As árvores do Churchill Park são estimadas.
+- As fachadas das lojas da vila vêm do gerador genérico, sem referência individual.
+- A cor do Spadina Museum é estimada.
+- O muro curvo de assento da praça não está no OSM e não foi desenhado.
+- Desempenho em celular não medido.
 
 ## Pendências (até o OK do dono)
 - Validação visual do castelo, das rotas e do bairro.

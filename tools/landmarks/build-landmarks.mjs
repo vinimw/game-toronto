@@ -16,6 +16,8 @@ import {buildLine5Condos} from './line-5-condos.mjs';
 import {buildParkwood6} from './parkwood-6.mjs';
 import {buildStreetGrillBar} from './street-grill-bar.mjs';
 import {buildCasaLoma} from './casa-loma.mjs';
+import {buildChurchillPark,buildMontclairParkette} from './park-dressing.mjs';
+import {buildSpadinaHouse} from './spadina-house.mjs';
 import {buildBaldwin23} from './baldwin-23.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
@@ -51,7 +53,11 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'street-grill-bar':[buildStreetGrillBar,['near']],
   'japanese-yakitori-izakaya':[buildBaldwin23,['near']], // revisão 1: 23 Baldwin St, across the street
   // Spec 0085 (V15.02): Casa Loma (reads from the whole hill: far is the massing and its tiled roofs).
-  'casa-loma':[buildCasaLoma,['near','far']]};
+  'casa-loma':[buildCasaLoma,['near','far']],
+  // Revisão 1: Sir Winston Churchill Park's courts, fences, masts, playground, beds and trees (near only); Spadina House
+  // reads across the lawn and from Spadina Rd (far is the house without its details).
+  'churchill-park':[buildChurchillPark,['near']],'spadina-house':[buildSpadinaHouse,['near','far']],
+  'montclair-parkette':[buildMontclairParkette,['near']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;

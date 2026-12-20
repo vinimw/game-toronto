@@ -7,6 +7,8 @@ import {parkwoodEntrance,homeEntry,PARKWOOD_ID} from '../src/parkwood.js';
 import {torontoArrivals,TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
 import {spawnPoint,spawnAnchors} from '../src/spawn-link.js';
 import {torontoGround} from '../src/toronto-ground.js';
+import {dressingLayout,churchillAnchors} from '../src/park-dressing.js';
+import {spadinaAnchors,spadinaEntrance} from '../src/spadina-house.js';
 
 // Spec 0085 (V15.02): 6 Parkwood Ave to Casa Loma (1 Austin Terrace), on foot by three verified public routes.
 const root=new URL('../',import.meta.url);
@@ -15,6 +17,7 @@ const sectorOf=([x,z])=>`toronto:${Math.floor(x/200)}:${Math.floor(z/200)}`;
 const inPoly=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
 const segDist=([x,z],a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
 const edgeDistance=(p,ring)=>Math.min(...ring.map((a,i)=>segDist(p,a,ring[(i+1)%ring.length])));
+const segmentsCross=(a,b,c,d)=>{const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;};
 const lineDistance=(p,pts)=>Math.min(...pts.slice(1).map((q,i)=>segDist(p,pts[i],q)));
 let cached;
 const load=async()=>cached??=(async()=>{
@@ -163,4 +166,65 @@ test('Spadina Rd crosses the Nordheimer Ravine on its bridge deck, not down in t
   assert.ok(deck-floor>6,`the deck stands ${(deck-floor).toFixed(1)} m over the ravine floor`);
   const ends=[ground.at(4432.19,-3291.06),ground.at(4400.86,-3393.96)];
   assert.ok(Math.abs(deck-(ends[0]+ends[1])/2)<1.5,'the deck runs level between its abutments');
+});
+
+// Revisão 1 (owner's review): the sunken building, Sir Winston Churchill Park, the castle's garden front, Spadina House.
+test('77 Clarendon Ave no longer sits in the HRDEM excavation',async()=>{
+  const {data,sectors}=await load();
+  const terrain=await read('public/data/toronto-terrain.json'),{roads}=await read('public/data/toronto-overview.json');
+  const ground=torontoGround(terrain,data.terrainBox,{roads:roads.filter(r=>!r.walk)});
+  const b=[...sectors.values()].flatMap(s=>s.buildings).find(b=>b.osmId===1317779683);assert.ok(b,'77 Clarendon Ave is in the sectors');
+  const g=b.points.map(p=>ground.at(...p)),inside=ground.at(4750,-3330);
+  assert.ok(Math.max(...g)-Math.min(...g)<6,`under 6 m of fall under the footprint (${(Math.max(...g)-Math.min(...g)).toFixed(1)})`);
+  assert.ok(inside>Math.min(...g)-.5,`no pit inside the footprint (${inside.toFixed(1)} m against ${Math.min(...g).toFixed(1)})`);
+});
+
+test('Sir Winston Churchill Park is dressed from OSM: ten lit courts, fences, playground, beds and trees, ground kept',async()=>{
+  const {landmarks}=await load(),park=landmarks.landmarks.find(l=>l.id==='churchill-park');
+  assert.ok(park?.walkable,'the park is ground');
+  const L=dressingLayout(park);
+  assert.equal(L.courts.length,10);assert.equal(L.masts.length,18);assert.equal(L.structures.length,2);assert.equal(L.swings.length,1);
+  assert.ok(L.fences.length>=3&&L.beds.length>=7&&L.playgrounds.length===1&&L.trees.length>=30,'fences, beds, playground and estimated trees');
+  for(const c of L.courts)assert.ok(c.length>23&&c.width>10,`court ${c.osmId}: ${c.length.toFixed(1)} × ${c.width.toFixed(1)} m`);
+  for(const t of L.trees)assert.ok(!L.paths.some(p=>lineDistance(t.point,p)<3),'trees stay off the paths');
+  assert.ok(LANDMARK_MODELS['churchill-park'].near&&LANDMARK_MODELS['spadina-house'].far);
+  const pages=await readFile(new URL('tools/check-pages-dist.mjs',root),'utf8');assert.ok(pages.includes("'churchill-park'")&&pages.includes("'spadina-house'"));
+  for(const id of ['churchill-park-near','spadina-house-near','spadina-house-far'])assert.ok((await stat(new URL(`public/assets/landmarks/${id}.glb`,root))).size<2.2e6,id);
+});
+
+test('the castle garden front and Spadina House: beds, fountains, walls and hedges open where paths cross them',async()=>{
+  const {landmarks,l}=await load(),house=landmarks.landmarks.find(x=>x.id==='spadina-house');
+  const G=dressingLayout(l);
+  assert.equal(G.fountains.length,2);assert.ok(G.beds.length>=10&&G.walls.length>=4&&G.hedges.length===1);
+  for(const w of [...G.walls,...G.hedges,...dressingLayout(house).hedges])for(const r of w.runs)for(const p of [...G.paths,...house.paths.map(x=>x.points)])
+    for(let i=1;i<p.length;i++)assert.ok(!segmentsCross(r.a,r.b,p[i-1],p[i]),`barrier ${w.osmId} leaves path gaps`);
+  // Every route stays clear of every new obstacle.
+  const obs=landmarkObstacles(landmarks).filter(o=>/churchill-park|spadina-house|casa-loma:/.test(o.id));
+  for(const [k,r] of Object.entries(CASA_LOMA_ROUTES))for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    for(let t=0;t<=len;t+=1){const p=[a[0]+(b[0]-a[0])*t/len,a[1]+(b[1]-a[1])*t/len];for(const o of obs)assert.ok(!inPoly(p,o.points),`route ${k} runs into ${o.id}`);}}
+});
+
+test('spawn links reach the park and Spadina Museum; the museum is an exterior-only discovery',async()=>{
+  const {landmarks,data,sectors}=await load(),house=landmarks.landmarks.find(x=>x.id==='spadina-house');
+  const anchors=[...churchillAnchors(landmarks.landmarks),...spadinaAnchors(landmarks.landmarks)];
+  assert.equal(anchors.length,6); // three in the park, Montclair Avenue Parkette, two at Spadina House
+  assert.equal(spawnPoint(landmarks,'montclair-parkette').id,'montclair-parkette:planters');
+  const obs=landmarkObstacles(landmarks),blocks=[...sectors.values()].flatMap(s=>s.buildings.map(b=>b.points));
+  for(const a of anchors){assert.deepEqual(spawnPoint(landmarks,a.id)?.position,a.position);
+    for(const o of obs)assert.ok(!inPoly(a.position,o.points)&&edgeDistance(a.position,o.points)>.8,`${a.id} clear of ${o.id}`);
+    for(const b of blocks)assert.ok(!inPoly(a.position,b),`${a.id} outside the buildings`);}
+  assert.equal(spawnPoint(landmarks,'spadina-house').id,'spadina-house:front');
+  const m=torontoArrivals({...data,landmarks}).find(a=>a.id==='spadina-museum');
+  assert.ok(m.discovery&&m.arrivalRadius===7);assert.deepEqual(m.destination,spadinaEntrance(house).point);
+  assert.ok(!/ticket|tour|room|memory|interior/i.test(m.reached));
+});
+
+test('Forest Hill Village continues north of Montclair Ave: Lonsdale Rd, the Spadina Rd shops and the parkette planters',async()=>{
+  const body=await read('public/data/toronto-context/toronto_21_-21.json'),north=body.buildings.filter(b=>b.points.some(([,z])=>z<-4040));
+  assert.ok(body.playable&&north.length>=30,`${north.length} buildings north of Montclair Ave`);
+  assert.ok(body.roads.some(r=>r.name==='Lonsdale Road'),'Lonsdale Rd is mapped');
+  assert.ok(body.points.some(p=>p.tags?.amenity&&p.tags?.name),'the village shops and cafés are mapped');
+  const {landmarks}=await load(),pk=landmarks.landmarks.find(l=>l.id==='montclair-parkette');
+  assert.ok(pk?.walkable&&dressingLayout(pk).beds.length===2,'two raised planters');
+  assert.ok(LANDMARK_MODELS['montclair-parkette'].near);
 });
