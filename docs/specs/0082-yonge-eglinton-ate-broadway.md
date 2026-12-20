@@ -24,3 +24,9 @@ Comparar a esquina de Yonge/Eglinton, a subida pela Yonge e a chegada pela Broad
 - Vitrines divididas por unidade ao longo do trecho com pontos OSM e frente identificável para a Yonge. Em Broadway, a faixa preta, letras cursivas vermelhas e porta dupla vermelha destacam a unidade do Tim Hortons, ao lado da Mizzica e da Grazie.
 - As fachadas reutilizam os lotes e o atlas dos setores. A representação conserva as plantas OSM, o relevo e as colisões existentes. As lojas intermediárias refletem a extração OSM disponível, sem confirmação individual da ocupação atual. O átrio, o volume do cinema e a tipografia foram simplificados para o jogo.
 - Build de produção e testes de geometria e posicionamento passaram. As capturas do cruzamento, do TD, do trecho comercial e da Broadway foram inspecionadas no Chrome em desktop e com viewport de iPhone 13 emulada. O HUD indicou 60 FPS nessas vistas estáticas. Falta percorrer o trecho e medir FPS em celular físico.
+
+## Revisão · Praça, vitrines e personagem de rua
+
+O recuo do Centre recebe piso modular e mobiliário baixo, em arranjo interpretado a partir da praça nas referências fornecidas. O desenho deixa livres os acessos do TTC e a circulação pela esquina. As lojas recebem composições diferentes de porta, vitrine, marquise, cores e mostruário conforme o comércio. Um personagem fictício em situação de rua descansa junto à fachada do Tim Hortons com sua mochila e um copo. A figura é ambiental e carrega no setor da Broadway. Nenhum desses elementos exige uma textura ou um asset baixado.
+
+As unidades da fileira de BMV Books e Post-Nup Pub acompanham o greide da calçada por loja. A referência exata de cada vitrine intermediária continua aproximada. Build e testes focados passaram. Revisão visual da praça, do comércio e do personagem no Chrome, com medição em aparelho físico ainda pendente.

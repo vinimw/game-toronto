@@ -14,6 +14,7 @@ import {nearSegment} from './geo.js';
 import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
+import {buildYongeStreetLife} from './yonge-street-life.js';
 import {underBridge} from './landmark-crossings.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
@@ -250,6 +251,12 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Spec 0043: steps, walls, planting beds and food stands of the CN Tower district.
   const details=buildCnDistrictDetails(data,{sectorId:id,buildings:data.buildings,landmarks:world.city?.landmarks?.landmarks??[],trenches:world.city?.ground?.trenches??[]});
   root.add(details.root);disposers.push(()=>details.dispose());obstacles.push(...details.obstacles); // low pieces: the camera passes over them
+  const streetLife=buildYongeStreetLife(id,quality);
+  if(streetLife){
+    root.add(streetLife.mesh);
+    obstacles.push(...streetLife.obstacles);
+    disposers.push(()=>streetLife.dispose());
+  }
   lap('ground');
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
   const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));

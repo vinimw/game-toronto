@@ -409,31 +409,52 @@ export function buildTorontoBuildings(world,features,quality='high'){
       sign(label){customSigns.push({...label,at,plan,normal,tags:{name:label.name}});},
     };
   };
-  const shopUnits=(y,units,panel,sign)=>{
+  const shopUnits=(base,units,panel,sign,floorAt)=>{
     for(const unit of units){
       const {start,end,door,pier,color}=unit;
       const width=end-start,centre=(start+end)/2;
+      const y=floorAt?.(centre)??base;
+      if(y<base)panel(start,end,y+4.16,base+4.2,.1,.15,pier??0x605953);
       panel(start,end,y+.04,y+4.2,.08,.13,0x242627);
-      const columns=Math.max(1,Math.round(width/1.8));
+      const columns=unit.bays??Math.max(1,Math.round(width/1.8));
       const pitch=width/columns;
-      const entrance=Math.floor(columns*(door ? .43 : .5));
+      const entrance=Math.floor(columns*(unit.doorAt??(door ? .43 : .5)));
+      const sill=unit.sill??.61;
       for(let i=0;i<columns;i++){
         const left=start+i*pitch,right=left+pitch;
         const isDoor=i===entrance;
-        panel(left+.055,right-.055,y+(isDoor?.1:.58),y+3.28,.17,.08,isDoor?door??0x383638:0x2b3334);
+        panel(left+.055,right-.055,y+(isDoor?.1:sill-.15),y+3.28,.17,.08,isDoor?door??0x383638:0x2b3334);
         if(isDoor){
           panel(left+.15,right-.15,y+.35,y+2.63,.23,.05,0x475150);
           panel(left+pitch*.53,left+pitch*.60,y+1.06,y+1.55,.29,.055,0xb7b4ac);
-          if(door)panel(left+pitch*.47,left+pitch*.53,y+.23,y+2.71,.29,.07,door);
+          if(unit.doubleDoor)panel(left+pitch*.47,left+pitch*.53,y+.23,y+2.71,.29,.07,door);
         }else{
-          panel(left+.13,right-.13,y+.74,y+2.78,.23,.05,i%3===0?0x45565a:0x36474c);
-          panel(left+.1,right-.1,y+1.01,y+1.07,.28,.05,0x555b57);
+          panel(left+.13,right-.13,y+sill,y+2.88,.23,.05,unit.glass??(i%3===0?0x45565a:0x36474c));
+          panel(left+.08,right-.08,y+sill-.08,y+sill,.26,.15,pier??0x555b57);
+          if(unit.display==='menu'&&Math.abs(i-entrance)===1){
+            panel(left+pitch*.31,left+pitch*.69,y+1.56,y+2.25,.28,.022,0x9e825e);
+            panel(left+pitch*.35,left+pitch*.65,y+1.69,y+2.11,.3,.015,0xd8c7a2);
+          }
+          if(unit.display==='goods'||unit.display==='books'){
+            for(const h of [sill+.22,sill+.66]){
+              panel(left+.18,right-.18,y+h,y+h+.06,.27,.05,0x453e34);
+              const colours=unit.display==='books'?[0x945443,0x9d8060,0x78897b]:[0x8c6d42,0x9c7147,0x797e4a];
+              colours.forEach((c,j)=>{
+                const u=left+pitch*(.17+j*.22);
+                panel(u,u+pitch*.13,y+h+.06,y+h+.24+j*.035,.28,.026,c);
+              });
+            }
+          }
         }
       }
       const cap=Math.min(.55,width*.1);
       panel(start,start+cap,y+.04,y+3.45,.21,.22,pier??0x605953);
       panel(end-cap,end,y+.04,y+3.45,.21,.22,pier??0x605953);
       panel(start,end,y+3.36,y+4.16,.2,.18,color);
+      if(unit.canopy){
+        panel(start+.09,end-.09,y+3.19,y+3.34,.49,.74,unit.canopy);
+        panel(start+.09,end-.09,y+3.04,y+3.23,.86,.08,unit.canopy);
+      }
       sign({...unit,centre,width:Math.min(width*.94,Math.max(3,unit.name.length*(door ? .65 : .45))),y:y+3.41,height:.7,depth:.31});
     }
   };
@@ -451,7 +472,14 @@ export function buildTorontoBuildings(world,features,quality='high'){
         if(isYongeFrontage(edge)&&plan.osmId!==MALL&&plan.osmId!==804493285){
           const units=yongeUnits(plan,edge,nearSegment);
           if(units.length){
-            shopUnits(y0,units,panel,sign);
+            const stepped=[110481142,167925715].includes(plan.osmId);
+            const sidewalkFloor=stepped?t=>{
+              const u=t/edge.length;
+              const x=a[0]+(b[0]-a[0])*u+normal[0]*.55;
+              const z=a[1]+(b[1]-a[1])*u+normal[1]*.55;
+              return Math.max(-2,Math.min(0,groundY(x,z)+.15-plan.base));
+            }:null;
+            shopUnits(y0,units,panel,sign,sidewalkFloor);
             if(style==='brick'&&y1>=4.2){
               wall(brick,a,b,4.2,y1+(parapet?.75:0),normal,tint,6,plan.storey*2);
               windowTrim(a,b,normal,4.2,y1,plan.storey);

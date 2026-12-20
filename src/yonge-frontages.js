@@ -6,8 +6,18 @@ const TIM_HORTONS = 524113889;
 const MIZZICA = 11994615445;
 
 const shops = {
-  [TIM_HORTONS]: {name:'Tim Hortons', color:'#211f21', ink:'#ed2635', script:true, door:0xc91728, pier:0x9e796f},
-  [MIZZICA]: {name:'Mizzica', color:'#192b6c', ink:'#ffffff', pier:0xd6c6a2},
+  'BMV Books': {color:'#293849', pier:0x62676b, bays:2, sill:.45, display:'books', doorAt:.85},
+  'L.A. Tan': {color:'#34484f', pier:0xb9a18e, bays:2, sill:1.45, glass:0x687b7d},
+  'Rolltation': {color:'#372b25', pier:0x75533b, bays:3, sill:.52, canopy:0x544b41, display:'menu'},
+  'Galleria K-Food Express': {color:'#572c36', pier:0x84545e, bays:3, sill:.32, display:'goods'},
+  'Pizza Pizza': {color:'#ad5023', pier:0xa98b76, bays:2, sill:.77, canopy:0xc0642f, display:'menu'},
+  'jusil Convenience': {color:'#3c594e', pier:0x8f9782, bays:4, sill:.32, display:'goods'},
+  'Stag Shop': {color:'#683943', pier:0x5f494e, bays:2, sill:1.12, glass:0x65575c},
+  'Post-Nup Pub': {color:'#32443d', pier:0x555148, bays:3, sill:.95, canopy:0x253a31},
+  'Crispy Union': {color:'#6e372a', pier:0x9e7357, bays:2, sill:.64, display:'menu'},
+  'Chloe’s Nails': {color:'#665464', pier:0xb6a1aa, bays:2, sill:1.02, glass:0x77707a},
+  [TIM_HORTONS]: {name:'Tim Hortons', color:'#211f21', ink:'#ed2635', script:true, bays:5, doubleDoor:true, display:'menu', door:0xc91728, pier:0x9e796f},
+  [MIZZICA]: {name:'Mizzica', bays:3, canopy:0x344e42, sill:.42, display:'menu', color:'#192b6c', ink:'#ffffff', pier:0xd6c6a2},
   560649252: {color:'#9c192d'},
   1949582243: {color:'#235237', ink:'#f5d742'},
   1112275283: {color:'#124b86'},
@@ -49,7 +59,7 @@ export function yongeUnits(plan, edge, distance) {
     const split = edge.length*.52;
     const start = grazie ? edge.length*.2 : 0;
     return [
-      ...(grazie ? [{name:grazie.tags.name, color:'#34312e',start:0,end:start}] : []),
+      ...(grazie ? [{name:grazie.tags.name, color:'#34312e', bays:2, canopy:0x334e3e, sill:.75,start:0,end:start}] : []),
       {...shops[MIZZICA],start,end:split},
       {...shops[TIM_HORTONS],start:split,end:edge.length},
     ];
@@ -62,7 +72,7 @@ export function yongeUnits(plan, edge, distance) {
     return closest === edge;
   }).map(shop => ({shop, centre:shopCentre(shop, edge)})).sort((a,b) => a.centre-b.centre);
   return mapped.filter((entry,i) => i === 0 || entry.centre-mapped[i-1].centre >= 1.8).map(({shop,centre},i,units) => ({
-    name:shop.tags.name, color:'#27292a', ...shops[shop.osmId],
+    name:shop.tags.name, color:'#27292a', ...shops[shop.tags.name], ...shops[shop.osmId],
     start:i === 0 ? 0 : (centre+units[i-1].centre)/2,
     end:i === units.length-1 ? edge.length : (centre+units[i+1].centre)/2,
   }));
