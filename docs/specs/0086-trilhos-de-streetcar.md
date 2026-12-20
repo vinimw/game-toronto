@@ -19,7 +19,7 @@ O dono apontou falhas ao longo das ruas com passagem de streetcar (print em 4359
 ## Decisão
 Um único módulo, `src/streetcar.js`, decide como o streetcar aparece:
 - **Trilhos**: dois trilhos por via `tram`, com bitola real de 1,495 m, 9 cm de cabeça e emenda em esquadro (mitre) nas curvas. Vias em ponte ou túnel ficam de fora (o túnel antes era desenhado na superfície).
-- **Leito de concreto** (1,65 m para cada lado do eixo) só onde a via sai das ruas: no corredor da St Clair e em canteiros. Ele se estreita até o espaço que a rua deixa (nunca menos do que os trilhos precisam) e acaba na borda da pista, de modo que nos cruzamentos os trilhos seguem rentes ao asfalto. Em ruas comuns, os trilhos ficam no asfalto, sem leito.
+- **Leito de concreto** (1,4 m para cada lado do eixo, uma faixa contínua de largura constante, sem degraus) só onde a via sai das ruas: no corredor da St Clair e em canteiros. Ele acaba na borda da pista, de modo que nos cruzamentos os trilhos seguem rentes ao asfalto. Em ruas comuns, os trilhos ficam no asfalto, sem leito.
 - **Vias `service` fantasma**: toda via `service` cujos vértices e meios de segmento estão a menos de 2,2 m de uma via `tram` é o próprio trilho e sai da malha de ruas (sem asfalto, meio-fio, calçada, faixas, cantos, tráfego). Estacionamentos (`parking_aisle`) e vias que só cruzam o trilho não são afetados.
 - **Pistas ao lado do corredor**: uma pista de mão única paralela a um trilho (a 3 m ou mais do eixo) é desenhada só com a largura que o corredor deixa (distância ao trilho menos 1,4 m, mínimo de meia largura 2,6 m). Ruas de mão dupla, que levam os trilhos nas faixas, e ruas que só cruzam o trilho mantêm a largura.
 - **Pintura**: nenhuma linha de faixa a menos de 1,5 m do eixo de um trilho.
@@ -29,6 +29,7 @@ Um único módulo, `src/streetcar.js`, decide como o streetcar aparece:
 ## Alternativas consideradas
 - Corrigir só a St Clair com coordenadas fixas: descartada, o pedido é a rede inteira e os dados já dizem quais vias são trilho.
 - Mover os trilhos para o centro da pista mais próxima: descartada, o OSM está certo (a via `tram` é o eixo do trilho); o erro era o que se desenhava em volta.
+- Leito com largura variável conforme o espaço livre: testada e descartada, criava degraus de 1 m. A largura é fixa e as pistas é que se estreitam.
 - Leito contínuo (também nos cruzamentos): descartada, o leito de concreto sobre o asfalto cria degrau e briga de profundidade.
 
 ## Impactos e riscos

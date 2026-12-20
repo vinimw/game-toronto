@@ -11,7 +11,7 @@ import {nearSegment} from './geo.js';
 
 export const RAIL_OFFSET=.7475; // rail centre to track centre
 export const RAIL_HALF=.045;    // half the rail head
-export const BED_HALF=1.65;     // half-width of the concrete bed round one track
+export const BED_HALF=1.4;      // half-width of the concrete bed round one track
 export const PAINT_CLEAR=1.5;   // lane paint stops this far from a track centre line
 export const KERB_CLEAR=1.1;    // kerbs and kerb returns stop this far from a track centre line
 export const ROW_MARGIN=1.4;    // a carriageway edge keeps this far from the nearest track centre (rail 0.75 + kerb and a margin)
@@ -108,15 +108,19 @@ export function cut(points,step=2){
 }
 
 // Draws the tracks of one sector into `batch` (draped on the ground by the caller). `freeSpace(p)` is the room in metres
-// between p and the nearest car road's edge (0 on a carriageway): the bed is only laid where there is room for it.
+// between p and the nearest car road's edge (0 on a carriageway). The bed is one smooth ribbon of constant width along each
+// stretch of track that lies off the carriageways (a width that followed the room left stepped at every metre).
 export function buildTracks(batch,trams,{freeSpace,rail,bed,railY=.045,bedY=.03}){
   for(const tram of trams){
     const line=tram.points;if(!line||line.length<2)continue;
     for(const o of [-RAIL_OFFSET,RAIL_OFFSET])ribbon(batch,line,o-RAIL_HALF,o+RAIL_HALF,railY,rail);
-    for(const [a,b] of cut(line,2)){
-      const free=freeSpace([(a[0]+b[0])/2,(a[1]+b[1])/2]);
-      if(free<=.3)continue; // on a carriageway: rails only
-      ribbon(batch,[a,b],-Math.min(BED_HALF,Math.max(free,RAIL_OFFSET+.3)),Math.min(BED_HALF,Math.max(free,RAIL_OFFSET+.3)),bedY,bed);
+    let run=[];
+    const flush=()=>{if(run.length>2&&Math.hypot(run.at(-1)[0]-run[0][0],run.at(-1)[1]-run[0][1])>=3)ribbon(batch,run,-BED_HALF,BED_HALF,bedY,bed);run=[];};
+    for(const [a,b] of cut(line,1)){
+      if(freeSpace([(a[0]+b[0])/2,(a[1]+b[1])/2])<=.3){flush();continue;}
+      if(!run.length)run.push(a);
+      run.push(b);
     }
+    flush();
   }
 }

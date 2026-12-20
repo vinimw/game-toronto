@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tramWays,trackRoadIds,trackIndex,offsetLine,buildTracks,carriagewayHalf,RAIL_OFFSET} from '../src/streetcar.js';
+import {tramWays,trackRoadIds,trackIndex,offsetLine,buildTracks,carriagewayHalf,RAIL_OFFSET,BED_HALF} from '../src/streetcar.js';
 
 const tram=(osmId,points,extra={})=>({osmId,railway:'tram',points,...extra});
 const service=(osmId,points,extra={})=>({osmId,highway:'service',access:'private',points,...extra});
@@ -37,22 +37,21 @@ test('an offset line keeps its distance at a bend (mitre) and stays the same len
   assert.deepEqual(offsetLine([[0,0],[10,0]],-2),[[0,-2],[10,-2]]);
 });
 
-test('rails sit at gauge either side of the track; a bed is laid only where a street leaves room', () => {
+test('rails sit at gauge either side of the track; the bed is one ribbon, only off the carriageways', () => {
   const quads=[];
   const batch={quad:(a,b,c,d,color)=>quads.push({a,b,c,d,color})};
-  buildTracks(batch,[tram(1,[[0,0],[10,0]])],{freeSpace:()=>0,rail:'rail',bed:'bed'});
+  buildTracks(batch,[tram(1,[[0,0],[20,0]])],{freeSpace:()=>0,rail:'rail',bed:'bed'});
   assert.ok(quads.length>0&&quads.every(q=>q.color==='rail'),'on a street: rails only');
   const zs=new Set(quads.flatMap(q=>[q.a[2],q.d[2]]).map(z=>Math.round(Math.abs(z)*100)/100));
   assert.ok([...zs].some(z=>Math.abs(z-RAIL_OFFSET)<.06));
   quads.length=0;
-  buildTracks(batch,[tram(1,[[0,0],[10,0]])],{freeSpace:()=>5,rail:'rail',bed:'bed'});
+  buildTracks(batch,[tram(1,[[0,0],[20,0]])],{freeSpace:()=>5,rail:'rail',bed:'bed'});
   const bed=quads.filter(q=>q.color==='bed');
-  assert.ok(bed.length>=5);
-  const half=Math.max(...bed.flatMap(q=>[Math.abs(q.a[2]),Math.abs(q.d[2])]));
-  assert.ok(half<=1.66&&half>1.5,`bed half-width ${half}`);
+  assert.ok(bed.length>0&&bed.every(q=>[q.a,q.b,q.c,q.d].every(v=>Math.abs(Math.abs(v[2])-BED_HALF)<1e-9||Math.abs(v[2])<1e-9&&false)),'constant width, no steps');
   quads.length=0;
-  buildTracks(batch,[tram(1,[[0,0],[10,0]])],{freeSpace:()=>1.0,rail:'rail',bed:'bed'});
-  assert.ok(Math.max(...quads.filter(q=>q.color==='bed').flatMap(q=>[Math.abs(q.a[2]),Math.abs(q.d[2])]))<=1.05,'bed narrowed to the room left (never less than the rails need)');
+  buildTracks(batch,[tram(1,[[0,0],[40,0]])],{freeSpace:([x])=>x>15&&x<25?0:5,rail:'rail',bed:'bed'});
+  const xs=quads.filter(q=>q.color==='bed').flatMap(q=>[q.a[0],q.b[0],q.c[0],q.d[0]]);
+  assert.ok(xs.some(x=>x<15)&&xs.some(x=>x>25)&&!xs.some(x=>x>16&&x<24),'the bed stops at the cross street');
 });
 
 test('a one-way carriageway beside a right of way is narrowed to leave the tracks free; others keep their width', () => {
