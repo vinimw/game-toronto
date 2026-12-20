@@ -21,6 +21,7 @@ import './styles.css';
 import './mobile-hud.css';
 import './memory.css';
 import './map-hud.css';
+import './loading-screen.css';
 import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
 import {loadRegion} from './scenes/load-region.js';
@@ -883,7 +884,12 @@ function updateNavigation(position){
     target:{name:navigation.target.name,destination:navigation.target.destination}});
 }
 
+$('navigation-clear').addEventListener('click',()=>{
+  stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;
+  renderNavigationSteps();if(mapOpen)drawExpandedMap();
+});
 function renderNavigationSteps(){
+  $('navigation-clear').hidden=!navigation;
   for(const id of ['navigation-hud','navigation-map']){
     const element=$(id);
     element.hidden=!navigation;

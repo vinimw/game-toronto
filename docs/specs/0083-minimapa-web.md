@@ -51,3 +51,7 @@ O enquadramento local usava a proporção do canvas inteiro, enquanto a escala d
 ## Correção · Travadas durante o acompanhamento
 
 O recálculo completo da rota rodava no laço de renderização a cada oito metros, incluindo várias buscas por estações. Mover a construção da rede e o planejamento para um worker. Manter no máximo um cálculo pendente, descartar resultados de destinos antigos e encerrar o worker ao trocar a região ou cancelar a orientação. A cena continua desenhando a última rota enquanto a próxima é calculada.
+
+## Revisão · Layout e carregamento
+
+Organizar o mapa como superfície cartográfica com barra superior, controles de zoom agrupados e uma coluna estável para legenda e instruções. No celular, usar uma faixa inferior rolável. Mostrar o destino e permitir cancelar a orientação. Melhorar a hierarquia da tela de carga com percentual grande, etapa, barra e dados de transferência reais. Paleta de creme, verde escuro e azul da rota, fontes já carregadas pelo jogo. A spec 0005 foi consultada para preservar o progresso real.
