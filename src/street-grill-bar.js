@@ -1,4 +1,4 @@
-// Spec 0082 (V15): Street Grill Bar, 20 Baldwin St (Baldwin Village, Chinatown), named by the owner.
+// Spec 0083 (V15): Street Grill Bar, 20 Baldwin St (Baldwin Village, Chinatown), named by the owner.
 // Shared by the landmark generator (tools/landmarks/street-grill-bar.mjs) and the runtime, so the model, its
 // anchors, its forecourt planters and its discovery point come from the same numbers. World metres (x east,
 // z south), from the landmark record in toronto-landmarks.json: the Bing-traced outline OSM 122168593 that

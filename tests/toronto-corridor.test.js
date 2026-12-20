@@ -64,7 +64,7 @@ test('a corridor sector builds streets, buildings and solid obstacles, and gives
     // Every building outline is solid inside (sampled on a 2 m grid).
     const inside=([x,z],r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[i],[bx,bz]=r[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
     let checked=0;
-    // Spec 0082 (revisão 4): a street-facing facade may stand back from its OSM line (the setback lawn): the outline
+    // Spec 0083 (revisão 4): a street-facing facade may stand back from its OSM line (the setback lawn): the outline
     // drawn and solid is the moved one.
     const outline=new Map(corridorWorld(world,data).features.filter(f=>f.kind==='building').map(f=>[f.osmId,f.points]));
     for(const source of data.buildings.slice(0,40)){

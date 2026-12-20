@@ -86,4 +86,4 @@ O dono aprovou a V13.1 por ora (revisões 1 e 2), mas esta spec só fecha quando
 
 ## Notas posteriores
 *(append-only)*
-- 2026-12-20 — [0082](0082-chinatown-v15.md): `spawn-link.js` passou a incluir as âncoras de Chinatown e do Street Grill Bar (`?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`).
+- 2026-12-20 — [0083](0083-chinatown-v15.md): `spawn-link.js` passou a incluir as âncoras de Chinatown e do Street Grill Bar (`?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`).

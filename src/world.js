@@ -109,7 +109,7 @@ function makeBuilding(f,index){
 }
 export function buildWorld(scene,world,portals=[],evidence){
   const real=world.mode==='osm',environment=parkEnvironment(world),{style}=environment;
-  // Spec 0082 (revisão 4): the facade setback of the corridor also on the Bloor St W blocks of the first area (spec 0018):
+  // Spec 0083 (revisão 4): the facade setback of the corridor also on the Bloor St W blocks of the first area (spec 0018):
   // a street-facing wall stands FACADE_GAP behind its sidewalk (the ground there is lawn already); station doors keep theirs.
   if(world.dataset==='toronto-city'&&!world.facadesSetBack){
     world.facadesSetBack=true;
@@ -322,7 +322,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of zooFenceObstacles())physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of barrierObstacles(world))physicalObstacles.add(obstacle);
-  // Spec 0082 (revisão 3): the facade setback of the corridor sectors also along the Bloor St W blocks of the Toronto
+  // Spec 0083 (revisão 3): the facade setback of the corridor sectors also along the Bloor St W blocks of the Toronto
   // scene's first area (spec 0018): street-facing walls keep her FACADE_CLEARANCE away; station doors stay free.
   if(world.dataset==='toronto-city'){
     const roads=world.features.filter(f=>isCarRoad(f)&&f.tags?.highway!=='service').map(r=>({points:r.points,half:roadHalf(r)}));

@@ -62,7 +62,7 @@ ISLANDS_SOURCE = ROOT / 'tools' / 'data' / 'toronto-islands.osm-source.json.gz' 
 # Merged under the others, so the older archives win where they overlap and the approved areas do not change.
 MIDTOWN_SOURCE = ROOT / 'tools' / 'data' / 'toronto-midtown.osm-source.json.gz'
 MIDTOWN_TREES = ROOT / 'tools' / 'data' / 'toronto-midtown-trees.json.gz'
-# Spec 0082 (V15): Chinatown and Baldwin Village (tools/fetch_toronto_chinatown.py), merged under the older archives.
+# Spec 0083 (V15): Chinatown and Baldwin Village (tools/fetch_toronto_chinatown.py), merged under the older archives.
 CHINATOWN_SOURCE = ROOT / 'tools' / 'data' / 'toronto-chinatown.osm-source.json.gz'
 # Its ways east of McCaul St / St Patrick St (lon −79.3915) are left out: the approved V4 sectors along University Ave
 # keep their own (older) download, and newer OSM edits there (John St split into new ways) would double their streets.
@@ -349,7 +349,7 @@ def merge_sources(paths, under=()):
     `under` (spec 0077): files whose elements never replace those of `paths` (only add new ones)."""
     elements, urls, digest = {}, [], hashlib.sha256()
     for path in [*under, *paths]:
-        path, keep = path if isinstance(path, tuple) else (path, None)  # spec 0082: (path, keep(element, nodes))
+        path, keep = path if isinstance(path, tuple) else (path, None)  # spec 0083: (path, keep(element, nodes))
         data = gzip.decompress(path.read_bytes())
         digest.update(data)
         raw = json.loads(data)
@@ -805,7 +805,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         out[sid]['points'].append({'osmId': node['id'], 'type': kind, 'x': round(x, 2), 'z': round(z, 2), 'lat': node['lat'], 'lon': node['lon'],
                                    'tags': {k: tags[k] for k in POINT_TAGS if k in tags}})
-    # Spec 0082 (revisão 2): on the walk from St Patrick to Baldwin St a shop node goes, as well, to the sector of the
+    # Spec 0083 (revisão 2): on the walk from St Patrick to Baldwin St a shop node goes, as well, to the sector of the
     # building it stands in (or within 3 m of): a shop across a sector line got no storefront (Dundas St W at x 6000).
     from toronto_corridor import CHINATOWN_BOX, segment_point
     cw, cn, ce, cs = CHINATOWN_BOX
@@ -1077,7 +1077,7 @@ def main(argv=None):
                 body['midtown'] = True  # spec 0077 (revisão 1): paved forecourts around commercial buildings
             cw, cn, ce, cs = tc.CHINATOWN_BOX
             if b[0] < ce and b[2] > cw and b[1] < cs and b[3] > cn:
-                body['chinatown'] = True  # spec 0082: storefront dressing of the Chinatown district (src/chinatown.js)
+                body['chinatown'] = True  # spec 0083: storefront dressing of the Chinatown district (src/chinatown.js)
             if district:
                 body['district'] = 'cn-tower'  # spec 0043: steps, planters and food stands drawn here
             path = args.context_dir / (sid.replace(':', '_') + '.json')

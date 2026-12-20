@@ -30,10 +30,10 @@ export const GLYPHS={
   M:[[[0,0],[0,1],[.4,.45],[.8,1],[.8,0]]],
   '1':[[[.18,.8],[.45,1],[.45,0]],[[.18,0],[.72,0]]],
   '4':[[[.6,0],[.6,1],[0,.32],[.8,.32]]],
-  // Spec 0082 (V15): STREET GRILL BAR and the number 20.
+  // Spec 0083 (V15): STREET GRILL BAR and the number 20.
   L:[[[0,1],[0,0],[.75,0]]],
   '0':[arc(.4,.5,.36,.5,0,360,24)],
-  // Revisão 1 (spec 0082): the 23 Baldwin St signs (LIGHT CAFE, JAPANESE YAKITORI IZAKAYA, 23).
+  // Revisão 1 (spec 0083): the 23 Baldwin St signs (LIGHT CAFE, JAPANESE YAKITORI IZAKAYA, 23).
   J:[[[.8,1],[.8,.3]],arc(.4,.3,.4,.3,0,-180,12)],
   P:[[[0,0],[0,1],[.45,1]],arc(.45,.75,.3,.25,90,-90),[[.45,.5],[0,.5]]],
   F:[[[.75,1],[0,1],[0,0]],[[0,.52],[.6,.52]]],

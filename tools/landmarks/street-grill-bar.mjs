@@ -1,4 +1,4 @@
-// Street Grill Bar, 20 Baldwin St (docs/specs/0082). Frame: src/landmark-frame.js (outline OSM 122168593).
+// Street Grill Bar, 20 Baldwin St (docs/specs/0083). Frame: src/landmark-frame.js (outline OSM 122168593).
 // SOURCES: the OSM outline (Bing trace, 9.6 m of frontage, 21.7 m deep) and node 11800708015 (name, address).
 // FACADE, revisão 1: the owner's street-level photo, looked at only and described here in our own words (no image
 // is used, traced or shipped): a one-storey box of grey stucco with a straight parapet; a tall black sign at the left
@@ -97,6 +97,6 @@ export function buildStreetGrillBar(l,detail='near',{ground=()=>0}={}){
       B.add(M.board,BOX,m);}
     boxAt(B,M.chalk,q,g+.98,f,[.5,.04,.3]);}
   const root=new THREE.Group();root.name=`landmark:street-grill-bar:${detail}`;for(const mesh of B.meshes('street-grill-bar'))root.add(mesh);
-  root.userData={landmark:'street-grill-bar',osmId:l.osmId,detail,spec:'0082'};
+  root.userData={landmark:'street-grill-bar',osmId:l.osmId,detail,spec:'0083'};
   return root;
 }

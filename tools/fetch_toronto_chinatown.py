@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spec 0082 (V15): archive the OSM data of Chinatown and Baldwin Village.
+"""Spec 0083 (V15): archive the OSM data of Chinatown and Baldwin Village.
 
   python3 tools/fetch_toronto_chinatown.py
 
@@ -27,7 +27,7 @@ OUTPUT = DATA / 'toronto-chinatown.osm-source.json.gz'
 def main():
     f.fetch_osm_corridor(BOX, OUTPUT, reach=math.inf)
     body = json.loads(gzip.decompress(OUTPUT.read_bytes()))
-    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0082', 'bboxWgs84': list(BOX)})
+    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0083', 'bboxWgs84': list(BOX)})
     OUTPUT.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
     print('Chinatown OSM', len(body['elements']), 'elements ->', OUTPUT)
 

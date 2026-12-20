@@ -45,20 +45,22 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         # Spec 0080 (V13.1): on west past Oriole Pkwy to Sake Bar Kushi (257 Eglinton Ave W).
         (r'^Eglinton Avenue West$', -79.4072, -79.3980, 43.7040, 43.7080),
         (r'^Eglinton Avenue East$', -79.3990, -79.3935, 43.7040, 43.7090),
-        (r'^Yonge Street$', -79.4000, -79.3970, 43.7040, 43.7120),
+        (r'^Yonge Street$', -79.4000, -79.3955, 43.6962, 43.7120),
+        (r'^Manor Road (East|West)$', -79.4008, -79.3945, 43.7016, 43.7035),
+        (r'^Davisville Avenue$', -79.3970, -79.3945, 43.6967, 43.6990),
         (r'^Redpath Avenue$', -79.3950, -79.3910, 43.7060, 43.7122),
         (r'^Broadway Avenue$', -79.3992, -79.3910, 43.7095, 43.7120),
         # St Clair West Station to 6 Parkwood Ave.
         (r'^St\. Clair Avenue West$', -79.4170, -79.4085, 43.6820, 43.6890),
         (r'^Parkwood Avenue$', -79.4110, -79.4090, 43.6840, 43.6885),
-        # Spec 0082 (V15): Chinatown. Spadina Ave from Queen St W to College St, Dundas St W from Kensington Ave east
+        # Spec 0083 (V15): Chinatown. Spadina Ave from Queen St W to College St, Dundas St W from Kensington Ave east
         # to University Ave (St Patrick Station: the walk from the V4 corridor), Baldwin St from Kensington Market to
         # McCaul St (Baldwin Village, Street Grill Bar at 20 Baldwin St) and McCaul St between Dundas and Baldwin.
         (r'^Spadina Avenue$', -79.4010, -79.3950, 43.6485, 43.6585),
         (r'^Dundas Street West$', -79.4020, -79.3885, 43.6500, 43.6560),
         (r'^Baldwin Street$', -79.4000, -79.3920, 43.6540, 43.6580),
         (r'^McCaul Street$', -79.3935, -79.3905, 43.6535, 43.6570)]
-# Spec 0082 (V15): the Chinatown district (local metres: west, north, east, south): Spadina Ave and Dundas St W,
+# Spec 0083 (V15): the Chinatown district (local metres: west, north, east, south): Spadina Ave and Dundas St W,
 # Kensington Ave to Beverley St, Cecil St / Baldwin St to Grange Ave / St Patrick St, plus Baldwin Village to McCaul
 # St. Its corridor sectors are marked `chinatown` (storefront dressing, src/chinatown.js); nothing else changes there.
 CHINATOWN_BOX = (5150, -560, 5900, 160)
@@ -80,7 +82,7 @@ PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones':
 # tools/fetch_toronto_midtown.py). There the OSM paved areas count, commercial and retail land is paved
 # and construction land is bare earth.
 MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
-                 (4470, -5960, 4712, -5700))  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
+                 (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800))  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
 # Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
@@ -445,7 +447,7 @@ LANDMARKS = [
     # pool (121510308, `location=roof`) and its mapped entrance (node 2065748023).
     {'id': 'north-toronto-community-centre', 'name': 'North Toronto Memorial Community Centre', 'outline': 42474462, 'extra': [121510308],
      'entrances': [2065748023], 'address': '200 Eglinton Ave W'},
-    # Spec 0082 (V15): Street Grill Bar, 20 Baldwin St (OSM node 11800708015: name, address and cuisine), inside the
+    # Spec 0083 (V15): Street Grill Bar, 20 Baldwin St (OSM node 11800708015: name, address and cuisine), inside the
     # Bing-traced outline 122168593 (City address point 13890103718, no. 20). Exterior only. The neighbouring row
     # (nos. 16, 18, 22, 24 and 26) stays in the sectors; the model reads it to keep its patio clear.
     {'id': 'street-grill-bar', 'name': 'Street Grill Bar', 'outline': 122168593, 'extra': [], 'entrances': [], 'address': '20 Baldwin St',
@@ -597,7 +599,10 @@ def classify_sectors(axes, scene_bounds, extent):
             inside_scene = scene_bounds[0] <= bounds[0] and bounds[2] <= scene_bounds[2] and scene_bounds[1] <= bounds[1] and bounds[3] <= scene_bounds[3]
             if inside_scene:
                 continue
-            if near <= PLAY_REACH:
+            # Keep the partial row beyond the Davisville extract as scenery.
+            if row >= -24 and 25 <= col <= 29 and near <= CONTEXT_REACH and bounds[1] < -4200:
+                context.add(sid)
+            elif near <= PLAY_REACH:
                 playable.add(sid)
             elif near <= CONTEXT_REACH:
                 context.add(sid)
@@ -814,7 +819,7 @@ def station_registry(raw, nodes, project, roads):
             length = math.hypot(qx - position[0], qz - position[1]) or 1
             return (qx - position[0]) / length, (qz - position[1]) / length
 
-        # Spec 0082 (revisão 2): every entrance knows its way to the street, so a station can show a metro
+        # Spec 0083 (revisão 2): every entrance knows its way to the street, so a station can show a metro
         # portal at each of its entrances (src/metro.js, PORTAL_AT_EVERY_ENTRANCE).
         for e in entrances:
             e['toRoad'] = [round(v, 4) for v in to_road(e['position'])]

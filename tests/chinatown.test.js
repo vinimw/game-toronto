@@ -11,10 +11,10 @@ import {PLAYER_RADIUS} from '../src/movement.js';
 import {FACADE_CLEARANCE,SIDEWALK_LINE,facingEdges,setbackObstacles} from '../src/facade-setback.js';
 import {isCarRoad,roadHalf,walkHalf} from '../src/toronto-street-art.js';
 import {spawnAnchors} from '../src/spawn-link.js';
-import {metroRegistry,stationPortals,portalAura,metroPortalAt} from '../src/metro.js';
+import {metroRegistry,portalSites as stationPortals,portalAura,metroPortalAt} from '../src/metro.js';
 import {izakayaLayout,frontOf as izakayaFront} from '../src/baldwin-23.js';
 
-// Spec 0082 (V15): Chinatown (Spadina Ave & Dundas St W), Baldwin Village and Street Grill Bar (20 Baldwin St).
+// Spec 0083 (V15): Chinatown (Spadina Ave & Dundas St W), Baldwin Village and Street Grill Bar (20 Baldwin St).
 const root=new URL('../',import.meta.url);
 const read=async path=>JSON.parse(await readFile(new URL(path,root)));
 const sectorOf=([x,z])=>`toronto:${Math.floor(x/200)}:${Math.floor(z/200)}`;
@@ -185,11 +185,11 @@ test('revisão 2: St Patrick has a metro portal at each of its four entrances; t
   for(const p of portals){const c=portalAura(p).center;assert.equal(metroPortalAt([station],c)?.id,'st-patrick-station');
     assert.ok(Math.hypot(c[0]-p.entrance[0],c[1]-p.entrance[1])<1.2,'the aura stands at its entrance');}
   // Other stations keep their single main portal.
-  assert.ok(metroRegistry(data).filter(s=>s.id!=='st-patrick-station').every(s=>stationPortals(s).length===1));
+  assert.ok(metroRegistry(data).filter(s=>!['st-patrick-station','eglinton-station'].includes(s.id)).every(s=>stationPortals(s).length===1));
   const spawn=spawnPoint(landmarks,'chinatown:st-patrick');assert.deepEqual(spawn.position,station.destination);
 });
 
-// Spec 0082 (revisão 3): the setback strips of one sector, as toronto-corridor.js builds them.
+// Spec 0083 (revisão 3): the setback strips of one sector, as toronto-corridor.js builds them.
 const sectorSetback=(id,body)=>{
   const roads=(body.roads??[]).map(r=>({kind:'path',tags:{...r},points:r.points})).filter(isCarRoad).map(r=>({points:r.points,half:roadHalf(r)}));
   const edges=facingEdges([...(body.buildings??[]),...(body.containers??[])].map(b=>b.points),roads);

@@ -1,4 +1,4 @@
-// Spec 0082 (V15): the Chinatown district (Spadina Ave and Dundas St W) and Baldwin Village.
+// Spec 0083 (V15): the Chinatown district (Spadina Ave and Dundas St W) and Baldwin Village.
 // Three things, shared by the runtime and the tests:
 // 1. where the district is (CHINATOWN_BOUNDS, the same box as tools/toronto_corridor.CHINATOWN_BOX) and its
 //    named corners (OSM intersection nodes), with stable anchors for later interactions;
@@ -62,7 +62,7 @@ export function chinatownAnchors(landmarks){
     position:round(exit.destination),yaw:Math.round(yawTo(exit.destination,south)*1000)/1000,content:'pending'});
   return [...out,...streetGrillAnchors(landmarks),...izakayaAnchors(landmarks)];
 }
-// Spec 0082 (revisão 2): the walk from St Patrick Station's exit to Baldwin Village: the Chinatown sectors and the
+// Spec 0083 (revisão 2): the walk from St Patrick Station's exit to Baldwin Village: the Chinatown sectors and the
 // University Ave / Dundas St W sector of St Patrick (their shops: one unit per OSM shop, tower podiums). The facade
 // setback that started here is global since revisão 3 (src/facade-setback.js).
 export const ST_PATRICK_SECTORS=new Set(['toronto:30:-2']);

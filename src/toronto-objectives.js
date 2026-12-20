@@ -47,7 +47,7 @@ export const TORONTO_ARRIVALS=[
     reached:'You reached Sake Bar Kushi, at 257 Eglinton Ave W, just west of Oriole Pkwy. EC Toronto is back east along Eglinton Ave W.'},
   {id:'north-toronto-community-centre',name:'North Toronto Memorial Community Centre',full:'North Toronto Memorial Community Centre',discovery:true,landmark:'north-toronto-community-centre',address:'200 Eglinton Ave W',
     reached:'You reached the North Toronto Memorial Community Centre, at 200 Eglinton Ave W: the City gym, with a pool on its roof and Eglinton Park behind it.'},
-  // Spec 0082 (V15): Chinatown at Spadina Ave & Dundas St W (a place discovery), and Street Grill Bar on Baldwin St
+  // Spec 0083 (V15): Chinatown at Spadina Ave & Dundas St W (a place discovery), and Street Grill Bar on Baldwin St
   // (a landmark discovery at its door, exterior only; its menu and any memory wait for the owner's content).
   {id:'chinatown',name:'Chinatown',full:'Chinatown · Spadina Ave & Dundas St W',discovery:true,place:true,address:'Spadina Ave & Dundas St W',
     reached:'Chinatown discovered, at Spadina Ave and Dundas St W. Shops and restaurants line both avenues; Baldwin St is a short walk north and east, past Beverley St.'},
@@ -123,7 +123,7 @@ export function torontoArrivals(city){
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='parkwood-6').map(l=>{const e=parkwoodEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     // Spec 0080: EC Toronto and Sake Bar Kushi have no mapped entrance nodes: their doors come from their outlines (eglinton-west.js).
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='ec-toronto'||l.id==='sake-bar-kushi').map(l=>{const e=(l.id==='ec-toronto'?ecEntrance:kushiEntrance)(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
-    // Spec 0082: Street Grill Bar's door comes from its outline (street-grill-bar.js); Chinatown is its corner.
+    // Spec 0083: Street Grill Bar's door comes from its outline (street-grill-bar.js); Chinatown is its corner.
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='japanese-yakitori-izakaya').map(l=>{const e=izakayaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='street-grill-bar').map(l=>{const e=streetGrillEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),

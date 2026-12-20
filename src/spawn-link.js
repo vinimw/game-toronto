@@ -12,11 +12,11 @@ export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
   return [...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
-    ...chinatownAnchors(list)]; // spec 0082: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
+    ...chinatownAnchors(list)]; // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
 }
 export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;
-  // Spec 0082 (revisão 3): `?spawn=x,z[,yaw]` starts at those Toronto coordinates (the HUD shows x E and -z N), so a
+  // Spec 0083 (revisão 3): `?spawn=x,z[,yaw]` starts at those Toronto coordinates (the HUD shows x E and -z N), so a
   // spot from a screenshot can be checked; yaw 0 faces north.
   const at=id.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(-?\d+(?:\.\d+)?))?$/);
   if(at){const [x,z,yaw=0]=at.slice(1).filter(v=>v!==undefined).map(Number);

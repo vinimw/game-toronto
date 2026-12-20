@@ -5,7 +5,7 @@ import {FACADE_GAP,AWNING_DEPTH,insetFacades,setbackLawns,facingEdges} from '../
 import {corridorWorld} from '../src/toronto-corridor.js';
 import {isCarRoad,roadHalf,walkHalf} from '../src/toronto-street-art.js';
 
-// Spec 0082 (revisão 4): a visible setback between every sidewalk and the street-facing facade behind it.
+// Spec 0083 (revisão 4): a visible setback between every sidewalk and the street-facing facade behind it.
 const root=new URL('../',import.meta.url);
 const read=async path=>JSON.parse(await readFile(new URL(path,root)));
 const seg=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));return [Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t),[a[0]+dx*t,a[1]+dz*t]];};

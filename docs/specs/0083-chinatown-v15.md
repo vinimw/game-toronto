@@ -1,4 +1,4 @@
-# 0082 · Chinatown (Spadina & Dundas), Baldwin Village e Street Grill Bar (Toronto V15)
+# 0083 · Chinatown (Spadina & Dundas), Baldwin Village e Street Grill Bar (Toronto V15)
 
 - **Status:** implementada (validação manual do dono pendente; fachada do Street Grill Bar aguarda a referência preferida do dono)
 - **Data:** 2026-12-20
@@ -126,6 +126,13 @@ O dono mandou um print em McCaul St, 5869 E · 388 N: a calçada encostada na fa
 - **Resultado no mapa todo** (12,6 mil paredes de frente com calçada): paredes a ≥ 3,3 m da calçada passaram de 70,9 % para 95,5 %; a ≥ 2 m, de 81,1 % para 97,5 %. 2.892 dos 9.459 prédios do corredor recuaram. As que ficam abaixo são prédios rasos (limite de 45 %) ou prédios com porta de estação.
 - **Testes**: `tests/facade-setback.test.js` (novo). Cobre a regra (recuo, gramado, porta de estação, prédio raso, viela) e o mapa todo: ≥ 95 % das paredes a 3,4 m, toldos a 2 m da calçada, ≥ 99 % fora da calçada, e os três prédios dos prints a ≥ 3,3 m. O teste de setor do corredor checa o contorno recuado.
 - **Limitações**: prédios geminados recuam cada um pela própria calçada, e pode surgir um pequeno degrau entre vizinhos. Na emenda entre duas áreas do mapa um prédio pode recuar menos, se a calçada da frente estiver na outra área. A fachada recuada não é mais a linha exata do OSM; o contorno original fica guardado.
+
+## Merge com a main (PR #69)
+- A main ganhou a spec 0082 (fachadas da Yonge entre Eglinton e Broadway), então esta spec passou de 0082 para **0083**. Arquivo, INDEX, notas posteriores e comentários do código foram renumerados; os comentários da 0082 da Yonge ficaram como estavam.
+- `src/metro.js`: os portais extras da St Patrick passaram a usar a lista `portals` da main (as duas portas da Eglinton). A St Patrick fica com `portals = [saída principal, outras entradas]` e `portalSites` substitui `stationPortals`.
+- `src/toronto-buildings.js`: as vitrines da Yonge da main (`yongeShopUnits`, `frontageTools`) entram antes das vitrines por loja da revisão 2, no mesmo laço do `prism`.
+- Os dados (`toronto-city.osm.json`, `toronto-overview.json`, `toronto-skyline.json`, contextos) foram regenerados com o importador já mesclado.
+- O recuo de fachada da revisão 4 também vale para a Yonge da 0082: os índices das paredes não mudam, então as vitrines mapeadas continuam nas mesmas paredes.
 
 ## Pendências (até o OK do dono)
 - OK do dono para as revisões 1 a 4.

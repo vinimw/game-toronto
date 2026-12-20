@@ -24,6 +24,9 @@ export const TORONTO_TERRAIN_DATA='data/toronto-terrain.json';
 // is [x0, z0, height at (x0, z0) in metres, slope per m in x, slope per m in z]; only lower vertices are raised.
 export const GROUND_FILLS=[
   {name:'Redpath excavation',box:[5572,-6438,5640,-6366],plane:[5580,-6400,50.6,-.026,0]},
+  // Spec 0082: the excavation northeast of Yonge/Soudan in the HRDEM.
+  // Match the bordering sidewalks and leave higher ground in the block intact.
+  {name:'Yonge and Soudan excavation',box:[5414,-5858,5485,-5797],plane:[5416,-5800,44.45,-.006,-.009]},
 ];
 export function fillPits(terrain,data,fills=GROUND_FILLS){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;

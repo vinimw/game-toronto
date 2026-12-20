@@ -1,4 +1,4 @@
-// 23 Baldwin St: Japanese Yakitori Izakaya / Light café (docs/specs/0082, revisão 1). Frame: src/landmark-frame.js
+// 23 Baldwin St: Japanese Yakitori Izakaya / Light café (docs/specs/0083, revisão 1). Frame: src/landmark-frame.js
 // (outline OSM 109200491). FACADE from the owner's street-level photo, looked at only and described in our own words
 // (no image is used, traced or shipped): two storeys with a dark front; a screen of white square panels across the
 // upper storey; a round window; a black barrel awning over the entrance at the left; a glazed ground floor; a deck of
@@ -81,6 +81,6 @@ export function buildBaldwin23(l,detail='near',{ground=()=>0}={}){
     for(let s=.35;s<len;s+=.7){const q=[a[0]+u[0]*s,a[1]+u[1]*s];B.add(M.plant,new THREE.IcosahedronGeometry(.34,1),new THREE.Matrix4().makeTranslation(q[0],ground(...q)+.82,q[1]).multiply(new THREE.Matrix4().makeScale(1,.8,1)));}
   }
   const root=new THREE.Group();root.name=`landmark:japanese-yakitori-izakaya:${detail}`;for(const mesh of B.meshes('japanese-yakitori-izakaya'))root.add(mesh);
-  root.userData={landmark:'japanese-yakitori-izakaya',osmId:l.osmId,detail,spec:'0082'};
+  root.userData={landmark:'japanese-yakitori-izakaya',osmId:l.osmId,detail,spec:'0083'};
   return root;
 }

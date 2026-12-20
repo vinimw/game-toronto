@@ -1,7 +1,7 @@
 import {nearSegment} from './geo.js';
 import {polygonObstacle} from './world-obstacles.js';
 
-// Spec 0082 (revisão 3): the setback between the sidewalk and the street-facing facades, for the whole Toronto map.
+// Spec 0083 (revisão 3): the setback between the sidewalk and the street-facing facades, for the whole Toronto map.
 // OSM draws most sidewalks right against the shopfronts (0.5–1 m from the wall), so walking along them put the follow
 // camera in the walls and the 1.35 m awnings. Two pieces, both computed from a sector's own data:
 // - setbackObstacles: a thin strip FACADE_CLEARANCE deep along every facade that faces a car road (not side or back
@@ -9,7 +9,7 @@ import {polygonObstacle} from './world-obstacles.js';
 // - insetFacades (revisão 4): the facade itself moves back behind its sidewalk, on a lawn (the sidewalk stays OSM's).
 // Station entrances on a facade keep their door free (no strip within ENTRANCE_GAP of a subway entrance).
 export const FACADE_CLEARANCE=1.6;
-// Spec 0082 (revisão 4): the visible setback. A street-facing facade stands FACADE_GAP or more behind the outer edge of
+// Spec 0083 (revisão 4): the visible setback. A street-facing facade stands FACADE_GAP or more behind the outer edge of
 // the sidewalk drawn in front of it (2 m beyond the 1.35 m awnings and the shop pilasters); where OSM puts it nearer, the
 // facade moves back (the footprint is cut on that side, never by more than MAX_INSET or 45 % of its depth) and the
 // strip between the wall and the sidewalk is a lawn (setbackLawns).

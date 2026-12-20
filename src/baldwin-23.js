@@ -1,4 +1,4 @@
-// Spec 0082 (revisão 1): 23 Baldwin St, across the street from Street Grill Bar. OSM maps two points inside its
+// Spec 0083 (revisão 1): 23 Baldwin St, across the street from Street Grill Bar. OSM maps two points inside its
 // Bing outline (109200491): node 11800668431 `name=Japanese Yakitori Izakaya`, `addr:housenumber=23`, and node
 // 5755339813 `name=Light café`; the owner's street-level photo shows both names on the front. The landmark carries
 // the OSM name of no. 23. Shared by the generator (tools/landmarks/baldwin-23.mjs) and the runtime. Exterior only:

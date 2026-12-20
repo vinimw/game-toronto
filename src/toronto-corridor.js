@@ -14,6 +14,7 @@ import {nearSegment} from './geo.js';
 import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
+import {buildYongeStreetLife} from './yonge-street-life.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
@@ -38,7 +39,7 @@ export function corridorWorld(world,data){
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
   const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds}).features;
   features.push(...extra);
-  // Spec 0082 (revisões 3–4): the street-facing facades stand FACADE_GAP behind the sidewalk, on a lawn, and keep her
+  // Spec 0083 (revisões 3–4): the street-facing facades stand FACADE_GAP behind the sidewalk, on a lawn, and keep her
   // FACADE_CLEARANCE off the wall (src/facade-setback.js). Station buildings and buildings with a station door keep their
   // OSM outline.
   const carRoads=roads.filter(r=>isCarRoad(r)&&r.tags?.highway!=='service').map(r=>({points:r.points,half:roadHalf(r)}));
@@ -50,7 +51,7 @@ export function corridorWorld(world,data){
   const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
   const lawns=setbackLawns(insetFacades(movable,sidewalks,carRoads,walkHalf,{exempt:doors,alleys}));
   const facing=facingEdges([...buildings,...containers].map(b=>b.points),carRoads);
-  return {features,containers,facing,lawns,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0082 (v15: the St Patrick–Baldwin walk, revisão 2)
+  return {features,containers,facing,lawns,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
@@ -153,7 +154,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   }
   // Spec 0077 (revisão 1): along Midtown's main streets (Yonge St, Eglinton Ave) the boulevard is concrete from
   // the kerb to the building line (12 m from the centreline), under the sidewalks and lawns.
-  // Spec 0082: the same in Chinatown (Spadina Ave's carriageways and Dundas St W), and Baldwin St's paved patios and
+  // Spec 0083: the same in Chinatown (Spadina Ave's carriageways and Dundas St W), and Baldwin St's paved patios and
   // forecourts in Baldwin Village (10 m from its centreline).
   if(data.midtown||data.chinatown)for(const r of data.roads??[]){
     const baldwin=data.chinatown&&r.name==='Baldwin Street';
@@ -165,7 +166,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
       plazas.push([[{points:[[a[0]-n[0]-e[0],a[1]-n[1]-e[1]],[c[0]-n[0]+e[0],c[1]-n[1]+e[1]],[c[0]+n[0]+e[0],c[1]+n[1]+e[1]],[a[0]+n[0]-e[0],a[1]+n[1]-e[1]]]}],paving.concrete,.006]);
     }
   }
-  // Spec 0082 (revisão 4): the lawn of the facade setback, over the boulevard paving and under the sidewalks.
+  // Spec 0083 (revisão 4): the lawn of the facade setback, over the boulevard paving and under the sidewalks.
   plazas.push([sector.lawns.map(points=>({points})),meadow,.022]);
   for(const [items,color,y] of [...plazas,[data.greens??[],meadow,.015],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
@@ -267,6 +268,12 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Spec 0043: steps, walls, planting beds and food stands of the CN Tower district.
   const details=buildCnDistrictDetails(data,{sectorId:id,buildings:data.buildings,landmarks:world.city?.landmarks?.landmarks??[],trenches:world.city?.ground?.trenches??[]});
   root.add(details.root);disposers.push(()=>details.dispose());obstacles.push(...details.obstacles); // low pieces: the camera passes over them
+  const streetLife=buildYongeStreetLife(id,quality);
+  if(streetLife){
+    root.add(streetLife.mesh);
+    obstacles.push(...streetLife.obstacles);
+    disposers.push(()=>streetLife.dispose());
+  }
   lap('ground');
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
   const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));
@@ -284,7 +291,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const built=buildTorontoBuildings(sector,others,quality);root.add(built.root);disposers.push(()=>built.dispose());
   const homes=houses.length?houseBatch(houses.map(f=>({osmId:f.osmId,building:f.tags?.building??'house',levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),quality):null;
   if(homes){root.add(homes.root);disposers.push(()=>homes.dispose());}
-  // Spec 0082: Chinatown's storefront dressing (bays, blade signs, produce stands kept off walks and kerbs).
+  // Spec 0083: Chinatown's storefront dressing (bays, blade signs, produce stands kept off walks and kerbs).
   if(data.chinatown){
     const walksAndRoads=sector.features.filter(f=>f.kind==='path'&&f.points?.length>1&&!f.edge);
     const clearOf=p=>!walksAndRoads.some(f=>f.points.some((q,i)=>i&&nearSegment(p,f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.6:1.1)));
@@ -297,7 +304,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
       ring.forEach(([x,z],i)=>!walks.some(w=>w.points.some((q,k)=>k&&nearSegment([x,z],w.points[k-1],q)<1.3))&&obstacles.push({id:`corridor:${id}:canopy:${f.osmId}:${i}`,sector:id,kind:'furniture',x,z,radius:.14,height:3.3}));continue;}
     obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
   }
-  // Spec 0082 (revisão 3): the setback strips along the street-facing facades (station doors kept free).
+  // Spec 0083 (revisão 3): the setback strips along the street-facing facades (station doors kept free).
   obstacles.push(...setbackObstacles(`corridor:${id}`,sector.facing,{sector:id,
     entrances:(data.points??[]).filter(p=>p.type==='subway_entrance').map(p=>[p.x,p.z])}));
   // A canopy on posts (`building=roof`) is walked under, so the camera passes through it too: as a solid
@@ -311,7 +318,11 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||
     sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
     obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1);
-  const candidates=[...mapped,...(data.trees??[]).map(t=>({...t,inScene:true}))].filter(t=>!blocked(t));
+  const tdFrontageTrees=new Set([12069145634,12069145635,12069145636,659588]);
+  const candidates=[...mapped,...(data.trees??[]).map(t=>({...t,inScene:true}))].filter(t=>{
+    const atTd=t.x>5382&&t.x<5425&&t.z>-6091&&t.z<-6067;
+    return (!atTd||tdFrontageTrees.has(Number(t.id)))&&!blocked(t);
+  });
   const trees=thinTrees(candidates,quality==='low'?8:5).kept;
   const species=buildSpeciesTrees(trees,{quality,far:()=>quality==='low',chunk:()=>id});root.add(species.root);disposers.push(()=>species.dispose());
   obstacles.push(...treeObstacles(trees).map(o=>({...o,id:`corridor:${id}:${o.id}`,sector:id})));
