@@ -111,7 +111,9 @@ export function inventorySidewalks(world,{step=1,minimum=6}={}){
         const nx=-(bz-az)/length*side,nz=(bx-ax)/length*side,count=Math.max(1,Math.ceil(length/step));
         for(let j=i===1?0:1;j<=count;j++){
           const t=j/count,c=[ax+(bx-ax)*t,az+(bz-az)*t],p=[c[0]+nx*offset,c[1]+nz*offset];
-          if(!inside(p)||onStreet(p,road)||inBuilding(p)||mapped(c,[nx,nz],half.get(road))){flush();continue;}
+          // Spec 0086: where that side faces a streetcar right of way (St Clair West) the track bed is there, not a walk.
+          const faceTrack=world.tracks&&world.tracks.near([c[0]+nx*(half.get(road)+2.2),c[1]+nz*(half.get(road)+2.2)],1.9);
+          if(!inside(p)||onStreet(p,road)||inBuilding(p)||faceTrack||mapped(c,[nx,nz],half.get(road))){flush();continue;}
           run.push(p);
         }
       }

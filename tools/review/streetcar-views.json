@@ -1,0 +1,104 @@
+[
+ {
+  "name": "stclair-spadina-aerial",
+  "at": [
+   4355,
+   -3596
+  ],
+  "eye": [
+   0,
+   45,
+   1
+  ],
+  "look": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "stclair-spadina-ground",
+  "at": [
+   4359,
+   -3596
+  ],
+  "eye": [
+   -6,
+   1.8,
+   4
+  ],
+  "look": [
+   14,
+   0.3,
+   -10
+  ]
+ },
+ {
+  "name": "stclair-walmer-aerial",
+  "at": [
+   4262,
+   -3572
+  ],
+  "eye": [
+   0,
+   45,
+   1
+  ],
+  "look": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "stclair-walmer-low",
+  "at": [
+   4262,
+   -3572
+  ],
+  "eye": [
+   0,
+   22,
+   1
+  ],
+  "look": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "stclair-bathurst-aerial",
+  "at": [
+   3741,
+   -3424
+  ],
+  "eye": [
+   0,
+   45,
+   1
+  ],
+  "look": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "stclair-bathurst-ground",
+  "at": [
+   3741,
+   -3424
+  ],
+  "eye": [
+   8,
+   2.2,
+   10
+  ],
+  "look": [
+   -14,
+   0.3,
+   -8
+  ]
+ }
+]

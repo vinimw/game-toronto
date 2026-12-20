@@ -18,6 +18,7 @@ import {buildYongeStreetLife} from './yonge-street-life.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
+import {tramWays,trackRoadIds,trackIndex,buildTracks,carriagewayHalf,KERB_CLEAR} from './streetcar.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
 // sector file holds that sector's OSM buildings (with City 3D Massing heights), streets, walks,
@@ -29,7 +30,11 @@ const asPath=(item,edge=false)=>({kind:'path',osmId:item.osmId,edge,tags:{...ite
 
 // The sector as a small world for the street and building builders.
 export function corridorWorld(world,data){
-  const roads=data.roads.map(r=>asPath(r)),walks=data.walks.map(r=>asPath(r)),edge=(data.edge??[]).map(r=>asPath(r,true));
+  // Spec 0086: the private service ways OSM draws on top of the streetcar tracks are not streets.
+  const trams=tramWays(data.rails),trackRoads=trackRoadIds(data.roads,trams);
+  // Spec 0086: a one-way carriageway beside the right of way is drawn only as wide as the room the tracks leave it.
+  const fitRow=r=>{const as=asPath(r);if(!isCarRoad(as))return r;const next=carriagewayHalf(r,roadHalf(as),trams);return next?{...r,width:String(Math.round(next*200)/100)}:r;};
+  const roads=data.roads.filter(r=>!trackRoads.has(r.osmId)).map(r=>asPath(fitRow(r))),walks=data.walks.map(r=>asPath(r)),edge=(data.edge??[]).map(r=>asPath(fitRow(r),true));
   // Spec 0043: in the CN Tower district a generic volume mostly inside a landmark's outline, part or
   // extra is the landmark's own (the SkyWalk's glass segments): the landmark model draws it.
   const rings=data.district==='cn-tower'?(world.city?.landmarks?.landmarks??[]).flatMap(l=>[l.points,...(l.parts??[]).map(p=>p.points),...(l.extras??[]).filter(e=>e.tags?.building||e.tags?.['building:part']).map(e=>e.points)]):[];
@@ -37,7 +42,7 @@ export function corridorWorld(world,data){
   const buildings=data.buildings.filter(b=>!own(b)).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
   const features=[...roads,...walks,...edge,...buildings];
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
-  const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds}).features;
+  const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds,tracks:trackIndex(trams)}).features;
   features.push(...extra);
   // Spec 0083 (revisões 3–4): the street-facing facades stand FACADE_GAP behind the sidewalk, on a lawn, and keep her
   // FACADE_CLEARANCE off the wall (src/facade-setback.js). Station buildings and buildings with a station door keep their
@@ -51,7 +56,7 @@ export function corridorWorld(world,data){
   const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
   const lawns=setbackLawns(insetFacades(movable,sidewalks,carRoads,walkHalf,{exempt:doors,alleys}));
   const facing=facingEdges([...buildings,...containers].map(b=>b.points),carRoads);
-  return {features,containers,facing,lawns,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
+  return {features,containers,facing,lawns,trams,tracks:trackIndex(trams),bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
@@ -115,6 +120,8 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // split carriageways ran over them).
   const tracks=data.waterfront?world.city?.waterfront?.tracks??[]:[];
   if(tracks.length)plan.kerbs=kerbsOffTracks(plan.kerbs,tracks);
+  // Spec 0086: the same on every street with streetcar tracks (a corner return across a track, a kerb through a crossing).
+  if(sector.trams.length)plan.kerbs=kerbsOffTracks(plan.kerbs,sector.trams,KERB_CLEAR);
   const streets=buildStreets(sector,plan,quality,{furniture:false,kerbTop:.13});root.add(streets.root);disposers.push(()=>streets.dispose());
   const exact=true; // spec 0043 (CN Tower district) and 0068: every corridor sector drapes its streets on the ground's own triangles
   const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
@@ -204,7 +211,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const onDeck=[];
   for(const rail of data.rails??[]){
     if(rail.bridge&&rail.bridge!=='no')continue;
-    if(rail.railway==='tram'){for(const o of [-.72,.72])strip(rails,rail.points,o,.04,.035,steel);continue;}
+    if(rail.railway==='tram')continue; // Spec 0086: drawn by buildTracks below
     for(const seg of pieces(rail.points)){
       // Spec 0072: under a bridge deck the track is out of sight (draping would lift it onto it).
       if(ground?.spans?.contains((seg[0][0]+seg[1][0])/2,(seg[0][1]+seg[1][1])/2))continue;
@@ -212,6 +219,12 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
       if(over){onDeck.push({seg,bed:over.bed,c:over.c});continue;}
       strip(rails,seg,0,1.6,.02,ballast);for(const o of [-.72,.72])strip(rails,seg,o,.04,.16,steel);
     }
+  }
+  // Spec 0086: streetcar tracks: two rails on every tram way, and a concrete bed where the track leaves the streets.
+  if(sector.trams.length){
+    const streetRoads=sector.features.filter(isCarRoad).map(f=>({points:f.points,half:roadHalf(f)}));
+    const freeSpace=c=>{let free=Infinity;for(const r of streetRoads)for(let i=1;i<r.points.length;i++)free=Math.min(free,nearSegment(c,r.points[i-1],r.points[i])-r.half);return Math.max(0,free);};
+    buildTracks(rails,sector.trams,{freeSpace,rail:new THREE.Color(0x85817b),bed:new THREE.Color(0x8d8a83)});
   }
   // Revisão 9: the underpass as one structure, in the frame of its widest road (u along it, n
   // across): one deck over all its ways (roads and sidewalks) from the first track to the last,

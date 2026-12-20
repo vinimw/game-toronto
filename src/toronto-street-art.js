@@ -6,6 +6,7 @@ import {realPathAppearance} from './visual-settings.js';
 import {Batch,place,canvas,canvasTexture,acquireTexture} from './toronto-batch.js';
 import {drapeOnGround,groundY} from './toronto-ground.js';
 import {roadPaintProjector} from './toronto-road-paint.js';
+import {PAINT_CLEAR} from './streetcar.js';
 
 // Street surfaces, paint and furniture of the real Toronto scene (docs/specs/0017).
 // Placement is data-driven: asphalt on the mapped road centrelines at the widths
@@ -160,7 +161,8 @@ export function markingPlan(world){
     const otherHalf=others.map(o=>roadHalf(o)+.4),otherIndex=createGridIndex(others,(o,)=>pointsBounds(o.points,roadHalf(o)+.4));
     const inJunction=p=>otherIndex.near([p.x,p.z]).some(k=>{const o=others[k];return o.points.some((q,i)=>i&&nearSegment([p.x,p.z],o.points[i-1],q)<otherHalf[k]);});
     const onCrosswalk=p=>ownCrossings.some(c=>c.points.some((q,i)=>i&&nearSegment([p.x,p.z],c.points[i-1],q)<1.9));
-    const clear=p=>inBox(p)&&!inJunction(p)&&!onCrosswalk(p);
+    // Spec 0086: no lane paint on a streetcar track (`world.tracks`).
+    const clear=p=>inBox(p)&&!inJunction(p)&&!onCrosswalk(p)&&!world.tracks?.near(p,PAINT_CLEAR);
     const sections=[];for(let d=0;d<=length;d+=.5)sections.push([d,sectionAt(chain,d)]);
     // Runs shorter than `minimum` metres (fragments at junction edges) are dropped.
     const line=(offsetOf,color,width,dash=null,minimum=1.5)=>{
