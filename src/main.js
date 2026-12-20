@@ -537,7 +537,7 @@ function toggleMap(force){
   $('map-backdrop').classList.toggle('hidden',!open);
   for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){mapCenter=null;hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  if(open){mapCenter=null;mapRadius=800;mapZoom='corridor';syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
   else if(!manager.loading){
     const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
     trigger.focus({preventScroll:true});
@@ -829,7 +829,8 @@ function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.r
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 // Spec 0019: the map frames 1.6 km around her, or the whole corridor (Keele to Union).
-let mapZoom='local',mapCenter=null,mapView=null,mapDrag=null,mapDrawQueued=false;
+let mapRadius=800;
+let mapZoom='corridor',mapCenter=null,mapView=null,mapDrag=null,mapDrawQueued=false;
 const expandedCanvas=$('map-canvas');
 const mapPanKeys={arrowleft:[64,0],arrowright:[-64,0],arrowup:[0,64],arrowdown:[0,-64]};
 function panExpandedMap(dx,dy){
@@ -865,12 +866,13 @@ $('map-recenter').addEventListener('click',()=>{
   drawExpandedMap();
   $('close-map').focus({preventScroll:true});
 });
-function setMapZoom(zoom){
-  mapZoom=zoom;
+function syncMapZoom(){
+  const zoom=mapZoom;
   $('map-zoom').textContent=zoom==='local'?'Whole corridor':'Near you';
   $('map-zoom').setAttribute('aria-pressed',String(zoom==='corridor'));
   drawExpandedMap();
 }
+function setMapZoom(zoom){mapZoom=zoom;syncMapZoom();}
 $('map-zoom').addEventListener('click',()=>setMapZoom(mapZoom==='local'?'corridor':'local'));
 expandedCanvas.addEventListener('click',event=>{
   if(!mapOpen||mapZoom!=='corridor'||!mapView)return;
@@ -878,15 +880,32 @@ expandedCanvas.addEventListener('click',event=>{
   const point=mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top);
   if(!point)return;
   mapCenter=point;
+  mapRadius=800;
   setMapZoom('local');
 });
+expandedCanvas.addEventListener('wheel',event=>{
+  if(!mapOpen||!mapView||!world.city?.corridor)return;
+  event.preventDefault();
+  const rect=expandedCanvas.getBoundingClientRect();
+  const point=mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top);
+  if(!point)return;
+  if(mapZoom==='corridor'&&event.deltaY>=0)return;
+  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
+  const radius=Math.max(70,Math.min(18000,mapView.radius*Math.exp(Math.max(-.7,Math.min(.7,delta*.002)))));
+  if(radius>=18000){setMapZoom('corridor');return;}
+  const factor=radius/mapView.radius;
+  const centre=mapView.center??mapView.pointAt(rect.width/2,rect.height/2);
+  mapCenter=[point[0]+(centre[0]-point[0])*factor,point[1]+(centre[1]-point[1])*factor];
+  mapRadius=radius;
+  setMapZoom('local');
+},{passive:false});
 function drawExpandedMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
   const next=nextArrival(arrivalList,hasArrived);
   const position=[avatar.root.position.x,avatar.root.position.z];
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position});
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius});
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
   expandedCanvas.classList.toggle('zoomable',mapZoom==='corridor'&&Boolean(world.city?.corridor));
   if(mapCenter&&mapView?.center)mapCenter=mapView.center;

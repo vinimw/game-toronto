@@ -58,3 +58,6 @@
 #map-panel .map-heading h2 { margin-right: auto; }
 #map-panel .map-recenter { padding-inline: 10px; }
 #map-panel canvas.zoomable { cursor: zoom-in; touch-action: manipulation; }
+.map-key .key-dot.player { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); background: #274c40; }
+.map-key .key-dot.place { background: #2f7d86; }
+.map-key .key-dot.landmark { background: #b75d70; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }

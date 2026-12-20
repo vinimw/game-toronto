@@ -31,7 +31,7 @@ function mapIntersects(points,frame){
   return bounds[0]<=frame[2]&&bounds[2]>=frame[0]&&bounds[1]<=frame[3]&&bounds[3]>=frame[1];
 }
 
-export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position}={}){
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800}={}){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const compact=zoom==='minimap';
@@ -53,7 +53,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const localCenter=corridor&&zoom==='local'?center.map((v,i)=>Math.max(extent[i],Math.min(extent[i+2],v))):null;
   const frame=compact?[x-miniRadius,z-miniRadius*aspect,x+miniRadius,z+miniRadius*aspect]:!corridor?(city?.context?.bbox?around(world.bbox,city.context.bbox,140):world.bbox):
     zoom==='corridor'?[world.bbox[0]-150,extent[1],extent[2],extent[3]]:
-    [localCenter[0]-800,localCenter[1]-800*aspect,localCenter[0]+800,localCenter[1]+800*aspect];
+    [localCenter[0]-radius,localCenter[1]-radius*aspect,localCenter[0]+radius,localCenter[1]+radius*aspect];
   const [west,north,east,south]=frame;
   const padding=compact?0:17;
   const scale=Math.max(.01,Math.min((width-2*padding)/(east-west),(height-2*padding)/(south-north)));
@@ -185,26 +185,26 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       const [sx,sy]=xy(arrival.entrance);
       if(arrival.place){
         // Spec 0072: a place of the waterfront, a teal dot.
-        ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fillStyle=arrival.reached?'#7a8f7e':'#2f7d86';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
+        ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fillStyle='#2f7d86';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
         if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true});
         continue;
       }
       if(arrival.landmark){
         // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
         ctx.beginPath();ctx.moveTo(sx,sy-11);ctx.lineTo(sx+6,sy+5);ctx.lineTo(sx-6,sy+5);ctx.closePath();
-        ctx.fillStyle=arrival.reached?'#7a8f7e':'#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
+        ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
         label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true});
         if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,10,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
         continue;
       }
       if(arrival.id==='union-station'){
         // The main destination: a larger marker with a star.
-        ctx.beginPath();ctx.arc(sx,sy,9,0,Math.PI*2);ctx.fillStyle=arrival.reached?'#7a8f7e':'#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
+        ctx.beginPath();ctx.arc(sx,sy,9,0,Math.PI*2);ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
         ctx.fillStyle='#fffaf0';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText('★',sx,sy+4);
         label((arrival.reached?'✓ ':'')+'Union Station',[arrival.entrance[0],arrival.entrance[1]-16/scale],{color:'#93475b',size:11,anywhere:true});
         continue;
       }
-      ctx.fillStyle=arrival.reached?'#7a8f7e':'#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
+      ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
       label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor});
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
@@ -253,7 +253,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   if(showPlayer)marker(position,{color:'#274c40',radius:7});
   ctx.fillStyle='#354639';ctx.font='700 12px system-ui';ctx.textAlign='right';ctx.fillText('↑ N',width-8,15);
   return {
-    center:localCenter,scale,
+    center:localCenter,scale,radius:(east-west)/2,
     pointAt(px,py){
       const x=(px-width/2)/scale+(west+east)/2;
       const z=(py-height/2)/scale+(north+south)/2;

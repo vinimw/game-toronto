@@ -31,3 +31,7 @@ Permitir arrastar o mapa local com mouse ou toque e movimentar a vista com as se
 ## Revisão · Aproximar um ponto do mapa geral
 
 Um clique ou toque dentro da área desenhada do mapa geral passa ao zoom local centrado na coordenada selecionada. Usar a inversa da projeção do canvas para respeitar o ajuste à janela, as margens e a densidade de pixels. O botão Whole corridor volta à vista geral. Recenter continua voltando à posição da personagem.
+
+## Revisão · Visão inicial e zoom contínuo
+
+Abrir sempre a vista geral. A roda do mouse aproxima e afasta o mapa em torno do cursor, com limites de escala. O clique no mapa geral continua abrindo a região selecionada. A legenda diferencia a seta da personagem dos pontos de lugares e marcos. Destinos visitados conservam a cor de sua categoria, para evitar confusão com a personagem.
