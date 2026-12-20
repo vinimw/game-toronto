@@ -8,7 +8,7 @@ import {torontoArrivals,TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
 import {spawnPoint} from '../src/spawn-link.js';
 import {planBuilding} from '../src/toronto-buildings.js';
 import {PLAYER_RADIUS} from '../src/movement.js';
-import {FACADE_CLEARANCE,SIDEWALK_LINE,facingEdges,setbackObstacles,shiftSidewalks} from '../src/facade-setback.js';
+import {FACADE_CLEARANCE,SIDEWALK_LINE,facingEdges,setbackObstacles} from '../src/facade-setback.js';
 import {isCarRoad,roadHalf,walkHalf} from '../src/toronto-street-art.js';
 import {spawnAnchors} from '../src/spawn-link.js';
 import {metroRegistry,stationPortals,portalAura,metroPortalAt} from '../src/metro.js';
@@ -197,7 +197,7 @@ const sectorSetback=(id,body)=>{
 };
 const touches=(p,o,r=PLAYER_RADIUS)=>inPoly(p,o.points)||edgeDistance(p,o.points)<=r;
 
-test('revisão 3: the facade setback (unit): street-facing walls only, the sidewalk moves out, never past the kerb',()=>{
+test('revisão 3: the facade setback strips (unit): street-facing walls only, station doors free',()=>{
   // A 20 m shopfront along z = 0 facing a road at z = 8 (half 4: kerb at z = 4); its side walls face no road.
   const shop=[[0,0],[20,0],[20,-12],[0,-12],[0,0]],road={points:[[-50,8],[70,8]],half:4};
   const edges=facingEdges([shop],[road]);
@@ -206,14 +206,6 @@ test('revisão 3: the facade setback (unit): street-facing walls only, the sidew
   assert.ok(touches([10,FACADE_CLEARANCE+PLAYER_RADIUS-.05],strip)&&!touches([10,FACADE_CLEARANCE+PLAYER_RADIUS+.05],strip),'she walks 1.95 m off the wall');
   assert.ok(!touches([-1.5,-6],strip),'the gap beside the building stays open');
   assert.equal(setbackObstacles('t',edges,{entrances:[[10,0]]}).length,0,'a station door keeps its facade free');
-  const walk={points:[[-10,.6],[10,.6],[30,.6]],tags:{footway:'sidewalk'}},crossing={points:[[10,.6],[10,15]]};
-  shiftSidewalks([walk],[walk,crossing],edges,[road],()=>.9);
-  assert.deepEqual(walk.points[1],[10,SIDEWALK_LINE],'the sidewalk moves out to her line');
-  assert.deepEqual(walk.points[0],[-10,.6],'beside the building it stays');assert.deepEqual(crossing.points[0],[10,SIDEWALK_LINE],'the crossing follows');
-  const tight={points:[[10,.6]],tags:{}};shiftSidewalks([tight],[tight],edges,[{points:road.points,half:6.5}],()=>.9);
-  assert.deepEqual(tight.points[0],[10,.6],'no room before the kerb: it stays where OSM drew it');
-  const room={points:[[10,.6]],tags:{}};shiftSidewalks([room],[room],edges,[{points:road.points,half:5.5}],()=>.9);
-  assert.ok(room.points[0][1]>.6&&8-5.5-room.points[0][1]>=.9+.25-1e-9,`part of the way, short of the kerb (${room.points[0][1]})`);
 });
 
 test('revisão 3: the setback is global and leaves every spawn, arrival and metro portal of the map free',async()=>{

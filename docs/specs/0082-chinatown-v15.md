@@ -4,7 +4,7 @@
 - **Data:** 2026-12-20
 - **Área:** mapa-dados, render, colisão, ui, performance, assets
 - **Depende de:** 0019 (corredor V4: University Ave e St Patrick), 0043 (pipeline de landmarks), 0077 (fonte mesclada `under` e eixos com faixa de latitude), 0080 (links `?spawn=`), 0081 (padrão de âncoras e descoberta)
-- **Afeta:** `tools/fetch_toronto_chinatown.py` (novo), `tools/data/toronto-chinatown.osm-source.json.gz` (novo), `tools/import_toronto_city.py`, `tools/toronto_corridor.py` (`AXES`, `CHINATOWN_BOX`, `LANDMARKS`), `public/data/toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*` (31 setores novos jogáveis, 37 arquivos novos de contexto), `src/chinatown.js` (novo), `src/street-grill-bar.js` (novo), `src/toronto-buildings.js`, `src/toronto-corridor.js`, `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `src/local-map.js`, `src/spawn-link.js`, `tools/landmarks/street-grill-bar.mjs` (novo), `tools/landmarks/build-landmarks.mjs`, `tools/landmarks/letters.mjs`, `public/assets/landmarks/street-grill-bar-near.glb`, `tools/check-pages-dist.mjs`, `tools/test_import_toronto_city.py`, `tests/chinatown.test.js`; revisão 1: `src/baldwin-23.js` (novo), `tools/landmarks/baldwin-23.mjs` (novo), `public/assets/landmarks/japanese-yakitori-izakaya-near.glb` (novo); revisão 2: `src/metro.js`; revisão 3: `src/facade-setback.js` (novo), `src/world.js`, `src/spawn-link.js`
+- **Afeta:** `tools/fetch_toronto_chinatown.py` (novo), `tools/data/toronto-chinatown.osm-source.json.gz` (novo), `tools/import_toronto_city.py`, `tools/toronto_corridor.py` (`AXES`, `CHINATOWN_BOX`, `LANDMARKS`), `public/data/toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*` (31 setores novos jogáveis, 37 arquivos novos de contexto), `src/chinatown.js` (novo), `src/street-grill-bar.js` (novo), `src/toronto-buildings.js`, `src/toronto-corridor.js`, `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `src/local-map.js`, `src/spawn-link.js`, `tools/landmarks/street-grill-bar.mjs` (novo), `tools/landmarks/build-landmarks.mjs`, `tools/landmarks/letters.mjs`, `public/assets/landmarks/street-grill-bar-near.glb`, `tools/check-pages-dist.mjs`, `tools/test_import_toronto_city.py`, `tests/chinatown.test.js`; revisão 1: `src/baldwin-23.js` (novo), `tools/landmarks/baldwin-23.mjs` (novo), `public/assets/landmarks/japanese-yakitori-izakaya-near.glb` (novo); revisão 2: `src/metro.js`; revisão 3: `src/facade-setback.js` (novo), `src/world.js`, `src/spawn-link.js`; revisão 4: `src/toronto-buildings.js`, `tests/facade-setback.test.js` (novo), `tests/toronto-corridor.test.js`
 - **Specs lidas antes de começar:** INDEX, 0019, 0043, 0077, 0080, 0081
 
 ## Contexto
@@ -97,8 +97,38 @@ O dono mandou um print em McCaul St, 5869 E · 388 N: a calçada encostada na fa
 - **Testes**: `tests/chinatown.test.js` com 15 testes. Os novos cobrem a regra do recuo (paredes de frente, vão lateral livre, porta de estação, calçada deslocada, faixa de pedestres que acompanha, meio-fio), a varredura global de spawns, chegadas e auras, a rota da St Patrick com o recuo e o ponto do print (nenhum ponto livre a menos de 1,95 m daquela parede). Também o spawn por coordenada.
 - **Limitações**: na emenda entre dois setores a calçada deslocada pode dar um pequeno degrau quando um setor não enxerga o prédio do outro. Onde a calçada não tem espaço até o meio-fio ela fica onde o OSM desenhou, e a personagem caminha mais perto da rua. A câmera inicial dos spawns de esquina continua olhando para baixo (o prédio fica atrás).
 
+## Revisão 4 (retorno do dono na PR #71)
+"Ficou exatamente igual": novo print na McCaul St, 5871 E · 383 N, esquina com o Jimmy's Coffee e o Krispy Kreme. A calçada e o asfalto da esquina continuavam encostados na base dos prédios.
+
+- **Não era cache**: a porta 5176 servia a revisão 3 (`/src/facade-setback.js` servido conferido; o servidor foi reiniciado com `--force`).
+- **Medido no ponto do print** (distância da borda externa da calçada desenhada até a parede):
+
+  | Prédio OSM | Antes | Depois |
+  |---|---|---|
+  | 109200430 (Jimmy's / Krispy Kreme) | 0,33 m | 3,44 m |
+  | 109200438 | 0,03 m | 3,50 m |
+  | 109200476 | −0,22 m (a calçada passava por cima da parede) | 3,47 m |
+
+  Por que a revisão 3 não mudou nada à vista:
+  1. A calçada só se afastava onde havia espaço até o meio-fio. Na McCaul não havia, então ela ficou onde o OSM desenha.
+  2. A fachada do Jimmy's/Krispy Kreme nem contava como "voltada para a rua": a viela ao lado ficava mais perto do que a McCaul.
+  3. O asfalto da viela (OSM a ~1 m da parede) era desenhado até a parede.
+- **Correção (mapa todo)**:
+  - `insetFacades` (`src/facade-setback.js`): a parede voltada para a rua fica `FACADE_GAP = 3,4 m` atrás da borda da calçada, ou seja, 2 m além do toldo de 1,35 m. Onde o OSM a põe mais perto, o contorno é cortado daquele lado, no máximo 4 m ou 45 % da profundidade do prédio.
+  - O vão vira gramado (`setbackLawns`), por cima do piso do boulevard e por baixo da calçada.
+  - Uma parede com viela ou garagem desenhada por cima ganha 1 m de folga do asfalto.
+  - A fachada voltada para a rua passa a ser a que olha para a rua mais próxima **à frente** dela, e vielas e garagens (`service`) não contam como rua.
+  - As lojas continuam presas ao contorno do OSM (`sourcePoints`), então nenhum letreiro se perde.
+  - Prédios de estação, coberturas e prédios com porta de metrô mantêm o contorno.
+  - Vale no corredor e nos quarteirões da Bloor St W da primeira área.
+  - O `shiftSidewalks` da revisão 3 saiu: a calçada volta a ser a do OSM e quem recua é a fachada.
+  - A faixa de 1,6 m que mantém a personagem longe da parede continua.
+- **Resultado no mapa todo** (12,6 mil paredes de frente com calçada): paredes a ≥ 3,3 m da calçada passaram de 70,9 % para 95,5 %; a ≥ 2 m, de 81,1 % para 97,5 %. 2.892 dos 9.459 prédios do corredor recuaram. As que ficam abaixo são prédios rasos (limite de 45 %) ou prédios com porta de estação.
+- **Testes**: `tests/facade-setback.test.js` (novo). Cobre a regra (recuo, gramado, porta de estação, prédio raso, viela) e o mapa todo: ≥ 95 % das paredes a 3,4 m, toldos a 2 m da calçada, ≥ 99 % fora da calçada, e os três prédios dos prints a ≥ 3,3 m. O teste de setor do corredor checa o contorno recuado.
+- **Limitações**: prédios geminados recuam cada um pela própria calçada, e pode surgir um pequeno degrau entre vizinhos. Na emenda entre duas áreas do mapa um prédio pode recuar menos, se a calçada da frente estiver na outra área. A fachada recuada não é mais a linha exata do OSM; o contorno original fica guardado.
+
 ## Pendências (até o OK do dono)
-- OK do dono para as revisões 1, 2 e 3.
+- OK do dono para as revisões 1 a 4.
 - Nomes e referências dos outros restaurantes de Chinatown (vagas `chinatown-restaurant-a/b/c`): V19.
 
 ## Notas posteriores

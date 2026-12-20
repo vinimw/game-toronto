@@ -16,7 +16,7 @@ import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
-import {facingEdges,setbackObstacles,shiftSidewalks} from './facade-setback.js';
+import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
 // sector file holds that sector's OSM buildings (with City 3D Massing heights), streets, walks,
@@ -38,13 +38,19 @@ export function corridorWorld(world,data){
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
   const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds}).features;
   features.push(...extra);
-  // Spec 0082 (revisão 3): the sidewalks keep a setback from the street-facing facades (src/facade-setback.js).
-  const carRoads=roads.filter(r=>isCarRoad(r)).map(r=>({points:r.points,half:roadHalf(r)}));
-  const facing=facingEdges([...buildings,...(data.containers??[])].map(b=>b.points),carRoads);
-  shiftSidewalks(features.filter(f=>f.kind==='path'&&!f.edge&&f.tags?.footway==='sidewalk'),features.filter(f=>f.kind==='path'),facing,carRoads,walkHalf);
+  // Spec 0082 (revisões 3–4): the street-facing facades stand FACADE_GAP behind the sidewalk, on a lawn, and keep her
+  // FACADE_CLEARANCE off the wall (src/facade-setback.js). Station buildings and buildings with a station door keep their
+  // OSM outline.
+  const carRoads=roads.filter(r=>isCarRoad(r)&&r.tags?.highway!=='service').map(r=>({points:r.points,half:roadHalf(r)}));
+  const sidewalks=features.filter(f=>f.kind==='path'&&!f.edge&&f.tags?.footway==='sidewalk');
+  const doors=(data.points??[]).filter(p=>p.type==='subway_entrance').map(p=>[p.x,p.z]);
   // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
   const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
-  return {features,containers,facing,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0082 (v15: the St Patrick–Baldwin walk, revisão 2)
+  const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building));
+  const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
+  const lawns=setbackLawns(insetFacades(movable,sidewalks,carRoads,walkHalf,{exempt:doors,alleys}));
+  const facing=facingEdges([...buildings,...containers].map(b=>b.points),carRoads);
+  return {features,containers,facing,lawns,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0082 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
@@ -159,6 +165,8 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
       plazas.push([[{points:[[a[0]-n[0]-e[0],a[1]-n[1]-e[1]],[c[0]-n[0]+e[0],c[1]-n[1]+e[1]],[c[0]+n[0]+e[0],c[1]+n[1]+e[1]],[a[0]+n[0]-e[0],a[1]+n[1]-e[1]]]}],paving.concrete,.006]);
     }
   }
+  // Spec 0082 (revisão 4): the lawn of the facade setback, over the boulevard paving and under the sidewalks.
+  plazas.push([sector.lawns.map(points=>({points})),meadow,.022]);
   for(const [items,color,y] of [...plazas,[data.greens??[],meadow,.015],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);

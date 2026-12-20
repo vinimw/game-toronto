@@ -98,9 +98,11 @@ export function planBuilding(feature,world){
   // Spec 0082 (revisão 2): on the walk from St Patrick to Baldwin St (world.v15) a shop node mapped just outside every
   // footprint (on the sidewalk, 3 m or less from this wall) belongs to this building too.
   // (The nearest such wall only: a shop is never claimed by two buildings.)
-  const orphan=p=>{if(!world.v15)return false;const q=[p.x,p.z],d=ringDistance(q,ring);
-    return d<3&&!world.features.some(f=>f.kind==='building'&&(pointIn(q,f.points)||f.points!==feature.points&&ringDistance(q,f.points)<d));};
-  const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&(pointIn([p.x,p.z],ring)||orphan(p)));
+  const orphan=p=>{if(!world.v15)return false;const q=[p.x,p.z],d=ringDistance(q,normalizeRing(feature.sourcePoints??feature.points)??ring);
+    return d<3&&!world.features.some(f=>f.kind==='building'&&(pointIn(q,f.sourcePoints??f.points)||f!==feature&&ringDistance(q,f.sourcePoints??f.points)<d));};
+  // Spec 0082 (revisão 4): a facade moved back for the setback keeps the shops of its OSM outline (`sourcePoints`).
+  const source=normalizeRing(feature.sourcePoints??feature.points)??ring;
+  const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&(pointIn([p.x,p.z],source)||orphan(p)));
   const edges=ring.map((a,i)=>{
     const b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     const normal=[(b[1]-a[1])/(length||1),-(b[0]-a[0])/(length||1)];
