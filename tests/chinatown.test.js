@@ -7,6 +7,7 @@ import {grillLayout,streetGrillAnchors,streetGrillEntrance,frontOf,STREET_GRILL_
 import {torontoArrivals,TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
 import {spawnPoint} from '../src/spawn-link.js';
 import {planBuilding} from '../src/toronto-buildings.js';
+import {izakayaLayout,frontOf as izakayaFront} from '../src/baldwin-23.js';
 
 // Spec 0082 (V15): Chinatown (Spadina Ave & Dundas St W), Baldwin Village and Street Grill Bar (20 Baldwin St).
 const root=new URL('../',import.meta.url);
@@ -70,10 +71,10 @@ test('collision: the building and its planters are solid; every anchor stands cl
   const {landmarks,l,sectors}=await load();
   const obstacles=landmarkObstacles(landmarks);
   assert.equal(obstacles.filter(o=>o.id==='landmark:street-grill-bar').length,1);
-  assert.equal(obstacles.filter(o=>o.landmark===STREET_GRILL_ID&&o.id.includes(':planter:')).length,2,'two planters');
+  assert.equal(obstacles.filter(o=>o.landmark===STREET_GRILL_ID&&o.id.includes(':fence:')).length,4,'the patio fence (with a gap)');
   const anchors=chinatownAnchors(landmarks.landmarks);
   assert.deepEqual(anchors.map(a=>a.id),['chinatown:spadina-dundas','chinatown:spadina-baldwin','chinatown:baldwin-village','chinatown:dundas-mccaul',
-    'street-grill-bar:entrance','street-grill-bar:street-view']);
+    'street-grill-bar:entrance','street-grill-bar:street-view','japanese-yakitori-izakaya:entrance','japanese-yakitori-izakaya:street-view']);
   const buildings=[...sectors.values()].flatMap(b=>(b.buildings??[]).map(x=>x.points.slice(0,-1)));
   for(const a of anchors){
     assert.equal(a.content,'pending');assert.ok(Number.isFinite(a.yaw));
@@ -83,7 +84,7 @@ test('collision: the building and its planters are solid; every anchor stands cl
       assert.ok(!inPoly(a.position,ring)&&edgeDistance(a.position,ring)>.6,`${a.id} clear of the sector buildings`);
   }
   const G=grillLayout(l);
-  for(const p of G.planters)assert.ok(!inPoly(p,l.points.slice(0,-1)));
+  assert.ok(!inPoly(G.easel,l.points.slice(0,-1)));
   const e=streetGrillEntrance(l).point;assert.ok(!inPoly(e,l.points.slice(0,-1))&&edgeDistance(e,l.points.slice(0,-1))<2);
 });
 
@@ -97,7 +98,7 @@ test('spawn links drop the character at the new places',async()=>{
 
 test('restaurant slots are data-driven and the empty ones expose nothing until the owner sends references',async()=>{
   const {landmarks,data}=await load();
-  assert.deepEqual(shownStorefronts().map(s=>s.id),['street-grill-bar']);
+  assert.deepEqual(shownStorefronts().map(s=>s.id),['street-grill-bar','japanese-yakitori-izakaya']);
   const empty=CHINATOWN_STOREFRONTS.filter(s=>s.status==='awaiting-owner');
   assert.ok(empty.length>=1);
   for(const s of empty){assert.equal(s.name,null);assert.equal(s.address,null);assert.equal(s.landmark,null);assert.equal(s.content,'blocked');assert.equal(s.blockedBy,'owner-references-v19');}
@@ -151,4 +152,19 @@ test('in Chinatown, Dundas St W fronts are storefront streets like Spadina Ave; 
   assert.equal(planBuilding(building,world(true)).type,'mainstreet');
   assert.ok(planBuilding(building,world(true)).shopEdges.size>=1);
   assert.equal(planBuilding(building,world(false)).type,'walkup','the approved rule outside the district');
+});
+
+test('revisão 1: 23 Baldwin St carries the OSM names of its front; the patios keep a way in',async()=>{
+  const {landmarks,sectors}=await load();
+  const z=landmarks.landmarks.find(l=>l.id==='japanese-yakitori-izakaya');
+  assert.equal(z.osmId,109200491);assert.equal(z.address,'23 Baldwin St');
+  const points=[...sectors.values()].flatMap(b=>b.points??[]);
+  for(const [id,name] of [[11800668431,'Japanese Yakitori Izakaya'],[5755339813,'Light café']]){
+    const p=points.find(q=>q.osmId===id);assert.equal(p?.tags?.name,name);assert.ok(inPoly([p.x,p.z],z.points.slice(0,-1)),name+' is inside no. 23');}
+  assert.ok(izakayaFront(z).normal[1]<-.9,'no. 23 faces north, onto Baldwin St');
+  assert.ok(LANDMARK_MODELS['japanese-yakitori-izakaya']?.near);
+  assert.equal(spawnPoint(landmarks,'japanese-yakitori-izakaya').id,'japanese-yakitori-izakaya:entrance');
+  // Each patio fence leaves a gap of at least 1.2 m between its front runs.
+  for(const fence of [grillLayout(landmarks.landmarks.find(l=>l.id===STREET_GRILL_ID)).fence,izakayaLayout(z).fence]){
+    const gap=Math.hypot(fence[2][0][0]-fence[1][1][0],fence[2][0][1]-fence[1][1][1]);assert.ok(gap>=1.2,`gap ${gap.toFixed(2)} m`);}
 });

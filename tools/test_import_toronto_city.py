@@ -49,7 +49,7 @@ class TorontoCityImporterTests(unittest.TestCase):
         ids = {l['id']: l for l in landmarks['landmarks']}
         self.assertEqual(set(ids), {'cn-tower', 'rogers-centre', 'ripleys-aquarium', 'roundhouse', 'skywalk', 'rod-robbie-bridge', 'the-parker', 'redpath-parkette', 'redpath-roehampton', 'line-5-condos',
                                      'ec-toronto', 'northern-district-library', 'sake-bar-kushi',
-                                     'north-toronto-community-centre', 'parkwood-6', 'street-grill-bar'})  # + specs 0078, 0079, 0080, 0081, 0082
+                                     'north-toronto-community-centre', 'parkwood-6', 'street-grill-bar', 'japanese-yakitori-izakaya'})  # + specs 0078, 0079, 0080, 0081, 0082
         self.assertEqual(ids['cn-tower']['osmId'], 32742038)
         self.assertEqual(max(p['height'] for p in ids['cn-tower']['parts']), 553)
         # A landmark's own ways never reach the generic buildings of its sector.

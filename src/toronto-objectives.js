@@ -4,6 +4,7 @@ import {parkwoodEntrance} from './parkwood.js';
 import {ecEntrance,kushiEntrance} from './eglinton-west.js';
 import {chinatownArrival} from './chinatown.js';
 import {streetGrillEntrance} from './street-grill-bar.js';
+import {izakayaEntrance} from './baldwin-23.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
 // discovery in `progress.arrivals` (never in the album); the objective points at the first one
@@ -52,6 +53,8 @@ export const TORONTO_ARRIVALS=[
     reached:'Chinatown discovered, at Spadina Ave and Dundas St W. Shops and restaurants line both avenues; Baldwin St is a short walk north and east, past Beverley St.'},
   {id:'street-grill-bar',name:'Street Grill Bar',full:'Street Grill Bar',discovery:true,landmark:'street-grill-bar',address:'20 Baldwin St',
     reached:'You reached Street Grill Bar, at 20 Baldwin St in Baldwin Village. McCaul St is just east; Dundas St W and St Patrick Station are a few minutes south.'},
+  {id:'japanese-yakitori-izakaya',name:'Japanese Yakitori Izakaya',full:'Japanese Yakitori Izakaya',discovery:true,landmark:'japanese-yakitori-izakaya',address:'23 Baldwin St',
+    reached:'You reached 23 Baldwin St, across the street from Street Grill Bar: Japanese Yakitori Izakaya and Light café share the front.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node
@@ -121,6 +124,7 @@ export function torontoArrivals(city){
     // Spec 0080: EC Toronto and Sake Bar Kushi have no mapped entrance nodes: their doors come from their outlines (eglinton-west.js).
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='ec-toronto'||l.id==='sake-bar-kushi').map(l=>{const e=(l.id==='ec-toronto'?ecEntrance:kushiEntrance)(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     // Spec 0082: Street Grill Bar's door comes from its outline (street-grill-bar.js); Chinatown is its corner.
+    ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='japanese-yakitori-izakaya').map(l=>{const e=izakayaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='street-grill-bar').map(l=>{const e=streetGrillEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];

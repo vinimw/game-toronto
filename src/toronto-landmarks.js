@@ -18,6 +18,7 @@ import {line5Anchors} from './line-5-condos.js';
 import {parkwoodAnchors} from './parkwood.js';
 import {chinatownAnchors} from './chinatown.js';
 import {streetGrillObstacles} from './street-grill-bar.js';
+import {izakayaObstacles} from './baldwin-23.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
 import {parkedCarGroup} from './toronto-traffic.js';
 
@@ -39,6 +40,7 @@ export const LANDMARK_MODELS={
   'parkwood-6':{far:'assets/landmarks/parkwood-6-far.glb',near:'assets/landmarks/parkwood-6-near.glb',nearRadius:500},
   // Spec 0082 (V15): Street Grill Bar, 20 Baldwin St (Baldwin Village, Chinatown).
   'street-grill-bar':{near:'assets/landmarks/street-grill-bar-near.glb',nearRadius:300},
+  'japanese-yakitori-izakaya':{near:'assets/landmarks/japanese-yakitori-izakaya-near.glb',nearRadius:300}, // revisão 1: 23 Baldwin St
   // Spec 0080 (V13.1): the Eglinton West corridor (EC Toronto, the Northern District Library and Sake Bar Kushi).
   'ec-toronto':{near:'assets/landmarks/ec-toronto-near.glb',nearRadius:350},
   'northern-district-library':{far:'assets/landmarks/northern-district-library-far.glb',near:'assets/landmarks/northern-district-library-near.glb',nearRadius:400},
@@ -76,7 +78,8 @@ export function landmarkObstacles(data){
     if(l.id==='redpath-roehampton'){out.push(...redpathRoehamptonObstacles(l));continue;} // spec 0078 (revisão 4): hoarding, columns, furniture
     if(l.walkable){if(l.id==='redpath-parkette')out.push(...parkObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
-    if(l.id==='street-grill-bar')out.push(...streetGrillObstacles(l)); // spec 0082: the forecourt planters
+    if(l.id==='street-grill-bar')out.push(...streetGrillObstacles(l)); // spec 0082: the patio fence and the easel
+    if(l.id==='japanese-yakitori-izakaya')out.push(...izakayaObstacles(l)); // revisão 1: the deck's planter boxes
     for(const e of l.extras??[])if(e.tags?.building)out.push(polygonObstacle(`landmark:${l.id}:${e.osmId}`,e.points.slice(0,-1),{kind:'building',osmId:e.osmId,landmark:l.id}));
   }
   return out;

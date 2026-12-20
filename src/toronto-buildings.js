@@ -225,7 +225,8 @@ function storefrontTexture(size){
     ctx.fillStyle=g;ctx.fillRect(x0+.34*sx,Y(2.65),2.92*sx,2.1*sy);
     ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(x0+.5*sx,Y(2.6),.9*sx,1.4*sy);
     // Goods on shelves behind the glass.
-    for(let k=0;k<14;k++){ctx.fillStyle=`hsl(${rand()*360|0},35%,${45+rand()*20|0}%)`;ctx.fillRect(x0+(.5+rand()*2.6)*sx,Y(.9+rand()*1.2),(.1+rand()*.25)*sx,(.15+rand()*.3)*sy);}
+    // Spec 0082: calmer goods (the glass is recessed now).
+    for(let k=0;k<8;k++){ctx.fillStyle=`hsl(${rand()*360|0},18%,${34+rand()*14|0}%)`;ctx.fillRect(x0+(.5+rand()*2.6)*sx,Y(.9+rand()*1.2),(.1+rand()*.25)*sx,(.15+rand()*.3)*sy);}
     ctx.fillStyle='#cfcac0';ctx.fillRect(x0+.34*sx,Y(2.7),2.92*sx,.06*sy);ctx.fillRect(x0+.34*sx,Y(.55),2.92*sx,.06*sy);
     if(bay===1){
       // Recessed glass door.
@@ -440,7 +441,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
       const top=y1+(parapet?.75:0);
       if(party||length<2.2){wall(plain,a,b,y0,top,normal,tint,6,6.2);continue;}
       if(shop){
-        wall(shopfront,a,b,y0,y0+plan.ground,normal,plan.signColor,7.2,4.2);
+        storefront(a,b,normal,y0,plan,length);
         wall(brick,a,b,y0+plan.ground,top,normal,tint,6,plan.storey*2);
         ledge(a,b,y0+plan.ground+.05,.22,.18,STONE);
         if(plan.awning)awning(a,b,normal,y0,plan.awning);
@@ -465,6 +466,26 @@ export function buildTorontoBuildings(world,features,quality='high'){
       trim.add(box,place(x+normal[0]*.03,floor+storey*.774+.07,z+normal[1]*.03,yaw,[w+.14,.16,.06]),SILL);
     }
   };
+  // Spec 0082: a storefront in depth, not a picture on the wall. The glazing (the storefront texture) sits
+  // RECESS m back from the wall line, behind reveals and a soffit; the sign band is a board standing proud
+  // of the wall; pilasters close both ends and a stall riser runs under the glass. A few boxes per shop.
+  const RECESS=.42,BAND=3.28;
+  const storefront=(a,b,normal,y0,plan,length)=>{
+    const ia=[a[0]-normal[0]*RECESS,a[1]-normal[1]*RECESS],ib=[b[0]-normal[0]*RECESS,b[1]-normal[1]*RECESS];
+    wall(shopfront,ia,ib,y0,y0+plan.ground,normal,plan.signColor,7.2,4.2);
+    const dark=new THREE.Color(0x2c2b29),reveal=new THREE.Color(0x4a4743),yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),d=[(b[0]-a[0])/length,(b[1]-a[1])/length];
+    // Reveals (both ends) and the soffit over the glass.
+    trim.quad([a[0],y0,a[1]],[ia[0],y0,ia[1]],[ia[0],y0+BAND,ia[1]],[a[0],y0+BAND,a[1]],reveal,[d[0],0,d[1]]);
+    trim.quad([ib[0],y0,ib[1]],[b[0],y0,b[1]],[b[0],y0+BAND,b[1]],[ib[0],y0+BAND,ib[1]],reveal,[-d[0],0,-d[1]]);
+    trim.quad([a[0],y0+BAND,a[1]],[ia[0],y0+BAND,ia[1]],[ib[0],y0+BAND,ib[1]],[b[0],y0+BAND,b[1]],dark,[0,-1,0]);
+    // The sign band: a tinted board over the opening, up to the storey line.
+    const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],h=plan.ground-BAND;
+    trim.add(box,place(mid[0]+normal[0]*.08,y0+BAND+h/2,mid[1]+normal[1]*.08,yaw,[length,h,.16]),plan.signColor.clone().multiplyScalar(.9));
+    if(length<2.6)return;
+    // Pilasters at both ends (proud of the wall) and a stall riser at the glass line.
+    for(const t of [.16,length-.16])trim.add(box,place(a[0]+d[0]*t+normal[0]*.04,y0+BAND/2,a[1]+d[1]*t+normal[1]*.04,yaw,[.32,BAND,.5+RECESS]),reveal);
+    trim.add(box,place(mid[0]-normal[0]*(RECESS-.06),y0+.22,mid[1]-normal[1]*(RECESS-.06),yaw,[length-.3,.44,.12]),new THREE.Color(0x55524d));
+  };
   const awning=(a,b,normal,y0,color)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),d=[dx/length,dz/length];
     const inset=Math.min(.6,length*.08),p=t=>[a[0]+d[0]*t,a[1]+d[1]*t];
@@ -472,6 +493,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const at=(q,o,y)=>[q[0]+normal[0]*o,y,q[1]+normal[1]*o];
     const c=new THREE.Color(color);
     trim.quad(at(s,.02,hi),at(e,.02,hi),at(e,out,lo),at(s,out,lo),c,[normal[0],1,normal[1]]);
+    trim.quad(at(s,out,lo-.06),at(e,out,lo-.06),at(e,.02,hi-.06),at(s,.02,hi-.06),c.clone().multiplyScalar(.55),[0,-1,0]); // spec 0082: underside (a canvas with thickness)
     trim.quad(at(s,out,lo),at(e,out,lo),at(e,out,lo-.28),at(s,out,lo-.28),c.clone().multiplyScalar(.82),[normal[0],0,normal[1]]);
     for(const q of [s,e])trim.tri(at(q,.02,hi),at(q,out,lo),at(q,.02,lo),c.clone().multiplyScalar(.7));
   };
@@ -589,7 +611,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     // Text runs to the right of someone facing the storefront (looking along -normal).
     const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz),d=[s.normal[1],-s.normal[0]];
     const w=Math.min(length*.8,Math.max(3,s.tags.name.length*.42)),mid=[s.a[0]+dx/2,s.a[1]+dz/2];
-    const at=(t,y)=>[mid[0]+d[0]*t+s.normal[0]*.06,y,mid[1]+d[1]*t+s.normal[1]*.06];
+    const at=(t,y)=>[mid[0]+d[0]*t+s.normal[0]*.175,y,mid[1]+d[1]*t+s.normal[1]*.175]; // spec 0082: on the sign board
     const v0=1-(i+1)/atlas.rows,v1=1-i/atlas.rows;
     Batch.lift=s.plan.base??0;
     signs.quad(at(-w/2,s.y0+3.36),at(w/2,s.y0+3.36),at(w/2,s.y0+4.08),at(-w/2,s.y0+4.08),0xffffff,[s.normal[0],0,s.normal[1]],[[0,v0],[1,v0],[1,v1],[0,v1]]);

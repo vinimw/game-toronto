@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import {Batch,place} from './toronto-batch.js';
 import {streetGrillAnchors} from './street-grill-bar.js';
+import {izakayaAnchors} from './baldwin-23.js';
 
 export const CHINATOWN_BOUNDS=[5150,-560,5900,160]; // world metres: west, north, east, south
 export const inChinatown=([x,z])=>x>=CHINATOWN_BOUNDS[0]&&x<=CHINATOWN_BOUNDS[2]&&z>=CHINATOWN_BOUNDS[1]&&z<=CHINATOWN_BOUNDS[3];
@@ -31,6 +32,9 @@ export const CHINATOWN_CORNERS={
 export const CHINATOWN_STOREFRONTS=[
   {id:'street-grill-bar',status:'modelled',name:'Street Grill Bar',address:'20 Baldwin St',landmark:'street-grill-bar',
     source:'OSM node 11800708015 (name, address); outline OSM 122168593',content:'pending',ownerNamed:true},
+  // Revisão 1: the owner's photo shows no. 23 across the street; its names are OSM's (nodes 11800668431, 5755339813).
+  {id:'japanese-yakitori-izakaya',status:'modelled',name:'Japanese Yakitori Izakaya',address:'23 Baldwin St',landmark:'japanese-yakitori-izakaya',
+    source:'OSM node 11800668431 (name, address) and node 5755339813 (Light café); outline OSM 109200491',content:'pending',ownerNamed:true},
   ...['a','b','c'].map(k=>({id:`chinatown-restaurant-${k}`,status:'awaiting-owner',name:null,address:null,landmark:null,
     source:null,content:'blocked',blockedBy:'owner-references-v19',ownerNamed:false})),
 ];
@@ -51,7 +55,7 @@ const VIEWS=[
 export function chinatownAnchors(landmarks){
   const out=VIEWS.map(([id,corner,label,p])=>{const c=CHINATOWN_CORNERS[corner].point;
     return {id,label,landmark:'chinatown',position:round(p),yaw:Math.round(yawTo(p,c)*1000)/1000,content:'pending'};});
-  return [...out,...streetGrillAnchors(landmarks)];
+  return [...out,...streetGrillAnchors(landmarks),...izakayaAnchors(landmarks)];
 }
 // The district's discovery: the corner of Spadina Ave and Dundas St W (reached within 14 m).
 export const chinatownArrival=()=>({destination:round(CHINATOWN_CORNERS['spadina-dundas'].point),arrivalRadius:14});

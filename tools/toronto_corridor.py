@@ -450,6 +450,11 @@ LANDMARKS = [
     # (nos. 16, 18, 22, 24 and 26) stays in the sectors; the model reads it to keep its patio clear.
     {'id': 'street-grill-bar', 'name': 'Street Grill Bar', 'outline': 122168593, 'extra': [], 'entrances': [], 'address': '20 Baldwin St',
      'refs': [122168612, 122168577, 122168585, 122168596]},
+    # Revisão 1 (owner): across the street, 23 Baldwin St. OSM maps two points in the Bing outline 109200491: node
+    # 11800668431 `name=Japanese Yakitori Izakaya` (addr 23 Baldwin Street) and node 5755339813 `name=Light café`; the
+    # owner's photo shows both names on its front. The landmark carries the OSM name of no. 23. Exterior only.
+    {'id': 'japanese-yakitori-izakaya', 'name': 'Japanese Yakitori Izakaya', 'outline': 109200491, 'extra': [], 'entrances': [], 'address': '23 Baldwin St',
+     'refs': [109200490, 109200488]},
 ]
 
 

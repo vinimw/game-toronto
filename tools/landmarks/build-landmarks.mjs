@@ -15,6 +15,7 @@ import {buildRedpathRoehampton} from './redpath-roehampton.mjs';
 import {buildLine5Condos} from './line-5-condos.mjs';
 import {buildParkwood6} from './parkwood-6.mjs';
 import {buildStreetGrillBar} from './street-grill-bar.mjs';
+import {buildBaldwin23} from './baldwin-23.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
 import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
@@ -28,7 +29,7 @@ const world=torontoGround(JSON.parse(await readFile('public/data/toronto-terrain
 // Spec 0080: the Eglinton West models meet the runtime ground, streets regraded (map-loader.js passes the same roads).
 const overview=city.overview?.file?JSON.parse(await readFile('public/'+city.overview.file,'utf8')):null;
 const streetWorld=overview?torontoGround(JSON.parse(await readFile('public/data/toronto-terrain.json','utf8')),city.terrainBox,{underpasses:city.underpasses??[],cutWalls:city.cutWalls??[],roads:(overview.roads??[]).filter(r=>!r.walk)}):world;
-const REGRADED=new Set(['ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre','street-grill-bar']); // spec 0082: Baldwin St is regraded too
+const REGRADED=new Set(['ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre','street-grill-bar','japanese-yakitori-izakaya']); // spec 0082: Baldwin St is regraded too
 const byId=Object.fromEntries(data.landmarks.map(l=>[l.id,l]));
 // Far models only where the landmark reads from far away (the tower, the stadium roof).
 const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildRogersCentre,['near','far']],
@@ -46,7 +47,8 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
 // Spec 0081 (V14): 6 Parkwood Ave and its street fronts (the block reads from St Clair, far is the plain massing).
   'parkwood-6':[buildParkwood6,['near','far']],
   // Spec 0082 (V15): Street Grill Bar, 20 Baldwin St (a small two-storey front: near only).
-  'street-grill-bar':[buildStreetGrillBar,['near']]};
+  'street-grill-bar':[buildStreetGrillBar,['near']],
+  'japanese-yakitori-izakaya':[buildBaldwin23,['near']]}; // revisão 1: 23 Baldwin St, across the street
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;
