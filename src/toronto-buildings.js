@@ -3,6 +3,7 @@ import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
 import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
+import {CHINATOWN_AWNINGS,CHINATOWN_SIGNS} from './chinatown.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
 export function perimeterMedian(ring,at=groundY){
@@ -109,17 +110,20 @@ export function planBuilding(feature,world){
     return {index:i,a,b,length,normal,mid,road:near.road,roadClass:near.road?.tags?.highway,distance:near.distance,facing};
   });
   const front=edges.filter(e=>e.length>=3&&e.facing>.55&&e.distance<26).sort((p,q)=>p.distance-q.distance);
-  const onBloor=front.find(e=>e.roadClass==='primary'&&e.distance<15);
+  // Spec 0082: in Chinatown, Dundas St W (secondary) is a shopping street like Spadina Ave, and the 4-storey
+  // blocks of Spadina have shops too.
+  const main=c=>c==='primary'||Boolean(world.chinatown)&&c==='secondary';
+  const onBloor=front.find(e=>main(e.roadClass)&&e.distance<15);
   let type;
   if(tags.building==='roof')type='canopy';
   else if(CIVIC.has(tags.building)&&top<7)type='civic';
   else if(top>=7)type='tower';
   else if(tags.building==='house')type='house';
-  else if(onBloor&&levels<=3&&['yes','retail','commercial'].includes(tags.building??'yes'))type='mainstreet';
+  else if(onBloor&&levels<=(world.chinatown?4:3)&&['yes','retail','commercial'].includes(tags.building??'yes'))type='mainstreet';
   else type='walkup';
   // Storefronts: the Bloor frontage of main-street blocks, plus the edge nearest each mapped shop.
   const shopEdges=new Map();
-  if(type==='mainstreet')for(const edge of front.filter(e=>e.roadClass==='primary'&&e.distance<15&&e.length>=3.5))shopEdges.set(edge.index,null);
+  if(type==='mainstreet')for(const edge of front.filter(e=>main(e.roadClass)&&e.distance<15&&e.length>=3.5))shopEdges.set(edge.index,null);
   if(type!=='tower'&&type!=='canopy')for(const shop of shops){
     const facingStreet=front.length?front:edges.filter(e=>e.length>=3);
     const edge=facingStreet.reduce((best,e)=>nearSegment([shop.x,shop.z],e.a,e.b)<nearSegment([shop.x,shop.z],best.a,best.b)?e:best,facingStreet[0]);
@@ -524,6 +528,9 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const shopKinds=[...plan.shopEdges.values()].filter(Boolean).map(s=>s.tags?.amenity??s.tags?.shop);
     plan.awning=quality!=='low'&&(plan.type==='mainstreet'||shopKinds.length)&&(shopKinds.some(k=>['cafe','ice_cream','restaurant','convenience','bakery'].includes(k))||rand()<.5)
       ?AWNINGS[Math.floor(rand()*AWNINGS.length)]:null;
+    // Spec 0082: Chinatown's storefronts all have an awning, and its sign bands and awnings use the district's palette.
+    if(world.chinatown&&plan.shopEdges.size){plan.signColor=new THREE.Color(CHINATOWN_SIGNS[Math.floor(rand()*CHINATOWN_SIGNS.length)]);
+      plan.awning=quality!=='low'?CHINATOWN_AWNINGS[Math.floor(rand()*CHINATOWN_AWNINGS.length)]:null;}
     if(plan.plinth>.05&&plan.type!=='canopy'&&!plan.minY)addPlinth((...q)=>trim.quad(...q),plan.ring,plan.plinth+.3,plan.type==='tower'?plan.concrete.clone().multiplyScalar(.8):new THREE.Color(0x8b8378));
     if(plan.type==='canopy'){
       // Spec 0076: 4.8 m (was 3.6), so the third-person camera sits under the roof and the slab stays in view.

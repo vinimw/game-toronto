@@ -16,6 +16,8 @@ import {parkObstacles,parkerAnchors} from './the-parker.js';
 import {redpathRoehamptonObstacles,redpathRoehamptonAnchors,parkedCars} from './redpath-roehampton.js';
 import {line5Anchors} from './line-5-condos.js';
 import {parkwoodAnchors} from './parkwood.js';
+import {chinatownAnchors} from './chinatown.js';
+import {streetGrillObstacles} from './street-grill-bar.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
 import {parkedCarGroup} from './toronto-traffic.js';
 
@@ -35,6 +37,8 @@ export const LANDMARK_MODELS={
   'line-5-condos':{far:'assets/landmarks/line-5-condos-far.glb',near:'assets/landmarks/line-5-condos-near.glb',nearRadius:600},
   // Spec 0081 (V14): 6 Parkwood Ave and the fronts of Parkwood Ave.
   'parkwood-6':{far:'assets/landmarks/parkwood-6-far.glb',near:'assets/landmarks/parkwood-6-near.glb',nearRadius:500},
+  // Spec 0082 (V15): Street Grill Bar, 20 Baldwin St (Baldwin Village, Chinatown).
+  'street-grill-bar':{near:'assets/landmarks/street-grill-bar-near.glb',nearRadius:300},
   // Spec 0080 (V13.1): the Eglinton West corridor (EC Toronto, the Northern District Library and Sake Bar Kushi).
   'ec-toronto':{near:'assets/landmarks/ec-toronto-near.glb',nearRadius:350},
   'northern-district-library':{far:'assets/landmarks/northern-district-library-far.glb',near:'assets/landmarks/northern-district-library-near.glb',nearRadius:400},
@@ -72,6 +76,7 @@ export function landmarkObstacles(data){
     if(l.id==='redpath-roehampton'){out.push(...redpathRoehamptonObstacles(l));continue;} // spec 0078 (revisão 4): hoarding, columns, furniture
     if(l.walkable){if(l.id==='redpath-parkette')out.push(...parkObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
+    if(l.id==='street-grill-bar')out.push(...streetGrillObstacles(l)); // spec 0082: the forecourt planters
     for(const e of l.extras??[])if(e.tags?.building)out.push(polygonObstacle(`landmark:${l.id}:${e.osmId}`,e.points.slice(0,-1),{kind:'building',osmId:e.osmId,landmark:l.id}));
   }
   return out;
@@ -144,7 +149,8 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   }
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
-  const anchors=[...parkerAnchors(data?.landmarks),...line5Anchors(data?.landmarks),...parkwoodAnchors(data?.landmarks),...eglintonWestAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton'))];
+  const anchors=[...parkerAnchors(data?.landmarks),...line5Anchors(data?.landmarks),...parkwoodAnchors(data?.landmarks),...eglintonWestAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton')),
+    ...chinatownAnchors(data?.landmarks)]; // spec 0082: Chinatown's corners and Street Grill Bar
   if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},

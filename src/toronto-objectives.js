@@ -2,6 +2,8 @@ import {parkerEntrance} from './the-parker.js';
 import {line5Entrance} from './line-5-condos.js';
 import {parkwoodEntrance} from './parkwood.js';
 import {ecEntrance,kushiEntrance} from './eglinton-west.js';
+import {chinatownArrival} from './chinatown.js';
+import {streetGrillEntrance} from './street-grill-bar.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
 // discovery in `progress.arrivals` (never in the album); the objective points at the first one
@@ -44,6 +46,12 @@ export const TORONTO_ARRIVALS=[
     reached:'You reached Sake Bar Kushi, at 257 Eglinton Ave W, just west of Oriole Pkwy. EC Toronto is back east along Eglinton Ave W.'},
   {id:'north-toronto-community-centre',name:'North Toronto Memorial Community Centre',full:'North Toronto Memorial Community Centre',discovery:true,landmark:'north-toronto-community-centre',address:'200 Eglinton Ave W',
     reached:'You reached the North Toronto Memorial Community Centre, at 200 Eglinton Ave W: the City gym, with a pool on its roof and Eglinton Park behind it.'},
+  // Spec 0082 (V15): Chinatown at Spadina Ave & Dundas St W (a place discovery), and Street Grill Bar on Baldwin St
+  // (a landmark discovery at its door, exterior only; its menu and any memory wait for the owner's content).
+  {id:'chinatown',name:'Chinatown',full:'Chinatown · Spadina Ave & Dundas St W',discovery:true,place:true,address:'Spadina Ave & Dundas St W',
+    reached:'Chinatown discovered, at Spadina Ave and Dundas St W. Shops and restaurants line both avenues; Baldwin St is a short walk north and east, past Beverley St.'},
+  {id:'street-grill-bar',name:'Street Grill Bar',full:'Street Grill Bar',discovery:true,landmark:'street-grill-bar',address:'20 Baldwin St',
+    reached:'You reached Street Grill Bar, at 20 Baldwin St in Baldwin Village. McCaul St is just east; Dundas St W and St Patrick Station are a few minutes south.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
     reached:'You reached Union Station, on Front St W. The subway is down the TTC stairs; the rail terminal is the stone building. The CN Tower is to the southwest: follow Lower Simcoe St down to Bremner Blvd.'},
   // Spec 0043: the CN Tower is a landmark discovery (its entrance at 290 Bremner Blvd, OSM node
@@ -112,6 +120,9 @@ export function torontoArrivals(city){
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='parkwood-6').map(l=>{const e=parkwoodEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     // Spec 0080: EC Toronto and Sake Bar Kushi have no mapped entrance nodes: their doors come from their outlines (eglinton-west.js).
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='ec-toronto'||l.id==='sake-bar-kushi').map(l=>{const e=(l.id==='ec-toronto'?ecEntrance:kushiEntrance)(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    // Spec 0082: Street Grill Bar's door comes from its outline (street-grill-bar.js); Chinatown is its corner.
+    ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='street-grill-bar').map(l=>{const e=streetGrillEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};

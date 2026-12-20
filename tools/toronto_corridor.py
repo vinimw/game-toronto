@@ -50,7 +50,18 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r'^Broadway Avenue$', -79.3992, -79.3910, 43.7095, 43.7120),
         # St Clair West Station to 6 Parkwood Ave.
         (r'^St\. Clair Avenue West$', -79.4170, -79.4085, 43.6820, 43.6890),
-        (r'^Parkwood Avenue$', -79.4110, -79.4090, 43.6840, 43.6885)]
+        (r'^Parkwood Avenue$', -79.4110, -79.4090, 43.6840, 43.6885),
+        # Spec 0082 (V15): Chinatown. Spadina Ave from Queen St W to College St, Dundas St W from Kensington Ave east
+        # to University Ave (St Patrick Station: the walk from the V4 corridor), Baldwin St from Kensington Market to
+        # McCaul St (Baldwin Village, Street Grill Bar at 20 Baldwin St) and McCaul St between Dundas and Baldwin.
+        (r'^Spadina Avenue$', -79.4010, -79.3950, 43.6485, 43.6585),
+        (r'^Dundas Street West$', -79.4020, -79.3885, 43.6500, 43.6560),
+        (r'^Baldwin Street$', -79.4000, -79.3920, 43.6540, 43.6580),
+        (r'^McCaul Street$', -79.3935, -79.3905, 43.6535, 43.6570)]
+# Spec 0082 (V15): the Chinatown district (local metres: west, north, east, south): Spadina Ave and Dundas St W,
+# Kensington Ave to Beverley St, Cecil St / Baldwin St to Grange Ave / St Patrick St, plus Baldwin Village to McCaul
+# St. Its corridor sectors are marked `chinatown` (storefront dressing, src/chinatown.js); nothing else changes there.
+CHINATOWN_BOX = (5150, -560, 5900, 160)
 # Spec 0043: landmarks built by their own generator (tools/landmarks/), not by the generic
 # building pipeline. Each: outline way, extra ways that belong to it, entrance nodes. Parts
 # (building:part) whose centre falls inside the outline go with it.
@@ -434,6 +445,11 @@ LANDMARKS = [
     # pool (121510308, `location=roof`) and its mapped entrance (node 2065748023).
     {'id': 'north-toronto-community-centre', 'name': 'North Toronto Memorial Community Centre', 'outline': 42474462, 'extra': [121510308],
      'entrances': [2065748023], 'address': '200 Eglinton Ave W'},
+    # Spec 0082 (V15): Street Grill Bar, 20 Baldwin St (OSM node 11800708015: name, address and cuisine), inside the
+    # Bing-traced outline 122168593 (City address point 13890103718, no. 20). Exterior only. The neighbouring row
+    # (nos. 16, 18, 22, 24 and 26) stays in the sectors; the model reads it to keep its patio clear.
+    {'id': 'street-grill-bar', 'name': 'Street Grill Bar', 'outline': 122168593, 'extra': [], 'entrances': [], 'address': '20 Baldwin St',
+     'refs': [122168612, 122168577, 122168585, 122168596]},
 ]
 
 

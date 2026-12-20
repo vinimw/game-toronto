@@ -15,6 +15,7 @@ import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {underBridge} from './landmark-crossings.js';
+import {buildChinatownDressing} from './chinatown.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
 // sector file holds that sector's OSM buildings (with City 3D Massing heights), streets, walks,
@@ -38,7 +39,7 @@ export function corridorWorld(world,data){
   features.push(...extra);
   // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
   const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
-  return {features,containers,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],
+  return {features,containers,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown), // spec 0082
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
@@ -141,9 +142,12 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   }
   // Spec 0077 (revisão 1): along Midtown's main streets (Yonge St, Eglinton Ave) the boulevard is concrete from
   // the kerb to the building line (12 m from the centreline), under the sidewalks and lawns.
-  if(data.midtown)for(const r of data.roads??[]){
-    if(!['primary','secondary'].includes(r.highway))continue;
-    const half=12;
+  // Spec 0082: the same in Chinatown (Spadina Ave's carriageways and Dundas St W), and Baldwin St's paved patios and
+  // forecourts in Baldwin Village (10 m from its centreline).
+  if(data.midtown||data.chinatown)for(const r of data.roads??[]){
+    const baldwin=data.chinatown&&r.name==='Baldwin Street';
+    if(!['primary','secondary'].includes(r.highway)&&!baldwin)continue;
+    const half=baldwin?10:12;
     for(let i=1;i<r.points.length;i++){
       const a=r.points[i-1],c=r.points[i],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.3)continue;
       const n=[-(c[1]-a[1])/l*half,(c[0]-a[0])/l*half],e=[(c[0]-a[0])/l*2,(c[1]-a[1])/l*2];
@@ -267,6 +271,12 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const built=buildTorontoBuildings(sector,others,quality);root.add(built.root);disposers.push(()=>built.dispose());
   const homes=houses.length?houseBatch(houses.map(f=>({osmId:f.osmId,building:f.tags?.building??'house',levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),quality):null;
   if(homes){root.add(homes.root);disposers.push(()=>homes.dispose());}
+  // Spec 0082: Chinatown's storefront dressing (bays, blade signs, produce stands kept off walks and kerbs).
+  if(data.chinatown){
+    const walksAndRoads=sector.features.filter(f=>f.kind==='path'&&f.points?.length>1&&!f.edge);
+    const clearOf=p=>!walksAndRoads.some(f=>f.points.some((q,i)=>i&&nearSegment(p,f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.6:1.1)));
+    const dressing=buildChinatownDressing(built.plans,{quality,sector:id,clearOf});root.add(dressing.root);disposers.push(()=>dressing.dispose());obstacles.push(...dressing.obstacles);
+  }
   for(const f of [...buildings,...(unionFeature?[unionFeature]:[]),...data.buildings.filter(b=>stationBuildings.has(b.osmId))]){
     const ring=normalizeRing(f.points);if(!ring||ring.length<3||elevated.has(f.osmId))continue; // she walks under a skywalk
     // Spec 0073: a roof (`building=roof`, a canopy on posts) is walked under: its posts are solid, its footprint is not.
