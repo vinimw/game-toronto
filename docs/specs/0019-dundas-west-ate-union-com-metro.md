@@ -179,7 +179,7 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 
 ## Notas posteriores
 
-- A [0083](0083-minimapa-web.md) reutiliza esta cartografia no minimapa e amplia o diálogo aberto pela tecla M.
+- A [0084](0084-minimapa-web.md) reutiliza esta cartografia no minimapa e amplia o diálogo aberto pela tecla M.
 *(append-only)*
 
 - 2026-12-10 · [0041](0041-acabamento-de-cruzamentos.md) — Os setores do corredor recebem o acabamento atualizado pelo gerador compartilhado de vias.
@@ -188,3 +188,5 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - Nota (2026-12-10, spec 0043, revisão 5): volumes OSM repetidos não são mais desenhados em duplicidade (`trimNested`), volumes elevados (`building:min_level`/`min_height`) começam na altura deles e o plano próximo da câmera no corredor passa a 0,3 m (paredes piscando). Decisões desta spec mantidas.
 - 2026-12-17 — Spec 0072: os setores das linhas 7–8 entre o Music Garden e a York St passaram a jogáveis (waterfront) e o relevo cresceu 45 linhas para o sul.
 - 2026-12-19: spec 0077 (V11) estende a rede: Line 1 em U até St Clair West e Eglinton, Line 2 até Bloor–Yonge (baldeação ativa); Eglinton e St Clair West são destinos jogáveis; o terreno cresce ao norte (`northRows`).
+
+- 2026-12-20 — [0083](0083-chinatown-v15.md): novos eixos do corredor (Spadina Ave, Dundas St W, Baldwin St, McCaul St) levam o corredor a Chinatown a partir da St Patrick; os setores aprovados da University Ave não mudaram (só `28:0`/`28:1` ganharam prédios que faltavam no download e alguns ganharam a marca `chinatown`).

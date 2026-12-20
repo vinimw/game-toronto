@@ -291,7 +291,7 @@ Problemas vistos no teste manual: esquinas com o asfalto encostando direto na gr
 
 ## Notas posteriores
 
-- A [0083](0083-minimapa-web.md) reutiliza esta cartografia no minimapa e amplia o diálogo aberto pela tecla M.
+- A [0084](0084-minimapa-web.md) reutiliza esta cartografia no minimapa e amplia o diálogo aberto pela tecla M.
 *(append-only)*
 
 - **2026-12-10 · spec 0019 (V4):** o corredor jogável continua a leste de Dundas West até a Union Station. O que muda aqui:

@@ -5,6 +5,7 @@ import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMate
 import {MALL,ECONDOS,EDISON,isYongeFrontage,yongeUnits,dressYongeWall} from './yonge-frontages.js';
 import {ART_SHOPPE,ART_PODIUM,CANADA_SQUARE,ST_LOUIS,canadaSquareWall,artShoppeWall,artShoppeBalconies,manorTimber} from './midtown-facades.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
+import {CHINATOWN_AWNINGS,CHINATOWN_SIGNS} from './chinatown.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
 export function perimeterMedian(ring,at=groundY){
@@ -84,6 +85,7 @@ function nearestRoad(point,roads){
 }
 
 // Archetype, storeys and which edges face the street, from tags and position.
+const ringDistance=(p,ring)=>Math.min(...ring.map((a,i)=>nearSegment(p,a,ring[(i+1)%ring.length])));
 export function planBuilding(feature,world){
   const ring=normalizeRing(feature.points);
   if(!ring)return null;
@@ -95,7 +97,14 @@ export function planBuilding(feature,world){
   const metres=Number(feature.massingHeight)>0?Number(feature.massingHeight):Number.parseFloat(tags.height)>0?Number.parseFloat(tags.height):null;
   const levels=ownLevels??(partTop||(metres?Math.max(1,Math.round(metres/3.2)):null)||DEFAULT_LEVELS[tags.building]||2);
   const top=Math.max(levels,partTop);
-  const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&pointIn([p.x,p.z],ring));
+  // Spec 0083 (revisão 2): on the walk from St Patrick to Baldwin St (world.v15) a shop node mapped just outside every
+  // footprint (on the sidewalk, 3 m or less from this wall) belongs to this building too.
+  // (The nearest such wall only: a shop is never claimed by two buildings.)
+  const orphan=p=>{if(!world.v15)return false;const q=[p.x,p.z],d=ringDistance(q,normalizeRing(feature.sourcePoints??feature.points)??ring);
+    return d<3&&!world.features.some(f=>f.kind==='building'&&(pointIn(q,f.sourcePoints??f.points)||f!==feature&&ringDistance(q,f.sourcePoints??f.points)<d));};
+  // Spec 0083 (revisão 4): a facade moved back for the setback keeps the shops of its OSM outline (`sourcePoints`).
+  const source=normalizeRing(feature.sourcePoints??feature.points)??ring;
+  const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&(pointIn([p.x,p.z],source)||orphan(p)));
   const edges=ring.map((a,i)=>{
     const b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     const normal=[(b[1]-a[1])/(length||1),-(b[0]-a[0])/(length||1)];
@@ -111,22 +120,32 @@ export function planBuilding(feature,world){
     return {index:i,a,b,length,normal,mid,road:near.road,roadClass:near.road?.tags?.highway,distance:near.distance,facing};
   });
   const front=edges.filter(e=>e.length>=3&&e.facing>.55&&e.distance<26).sort((p,q)=>p.distance-q.distance);
-  const onBloor=front.find(e=>e.roadClass==='primary'&&e.distance<15);
+  // Spec 0083: in Chinatown, Dundas St W (secondary) is a shopping street like Spadina Ave, and the 4-storey
+  // blocks of Spadina have shops too.
+  const main=c=>c==='primary'||Boolean(world.chinatown)&&c==='secondary';
+  const onBloor=front.find(e=>main(e.roadClass)&&e.distance<15);
   let type;
   if(tags.building==='roof')type='canopy';
   else if(CIVIC.has(tags.building)&&top<7)type='civic';
   else if(top>=7)type='tower';
   else if(tags.building==='house')type='house';
-  else if(onBloor&&levels<=3&&['yes','retail','commercial'].includes(tags.building??'yes'))type='mainstreet';
+  else if(onBloor&&levels<=(world.chinatown?4:3)&&['yes','retail','commercial'].includes(tags.building??'yes'))type='mainstreet';
   else type='walkup';
   // Storefronts: the Bloor frontage of main-street blocks, plus the edge nearest each mapped shop.
   const shopEdges=new Map();
-  if(type==='mainstreet')for(const edge of front.filter(e=>e.roadClass==='primary'&&e.distance<15&&e.length>=3.5))shopEdges.set(edge.index,null);
-  if(type!=='tower'&&type!=='canopy')for(const shop of shops){
+  if(type==='mainstreet')for(const edge of front.filter(e=>main(e.roadClass)&&e.distance<15&&e.length>=3.5))shopEdges.set(edge.index,null);
+  // Spec 0083 (revisão 2): with world.v15 every mapped shop gets its own unit (`units`: the shops of each edge, in order
+  // along it), and an office or apartment tower has its shops in a glazed podium (`podium`).
+  const units=new Map(),podium=Boolean(world.v15)&&type==='tower'&&shops.length>0;
+  if((type!=='tower'||podium)&&type!=='canopy')for(const shop of shops){
     const facingStreet=front.length?front:edges.filter(e=>e.length>=3);
     const edge=facingStreet.reduce((best,e)=>nearSegment([shop.x,shop.z],e.a,e.b)<nearSegment([shop.x,shop.z],best.a,best.b)?e:best,facingStreet[0]);
-    if(edge&&!shopEdges.get(edge.index))shopEdges.set(edge.index,shop);
+    if(!edge)continue;
+    if(!shopEdges.get(edge.index))shopEdges.set(edge.index,shop);
+    if(world.v15){if(!units.has(edge.index))units.set(edge.index,[]);units.get(edge.index).push(shop);}
   }
+  for(const [index,list] of units){const e=edges[index],d=[(e.b[0]-e.a[0])/(e.length||1),(e.b[1]-e.a[1])/(e.length||1)];
+    list.sort((p,q)=>((p.x-e.a[0])*d[0]+(p.z-e.a[1])*d[1])-((q.x-e.a[0])*d[0]+(q.z-e.a[1])*d[1]));}
   const storey=STOREY[type==='canopy'?'mainstreet':type];
   const ground=shopEdges.size||feature.osmId===ST_LOUIS?GROUND_SHOP:storey;
   const height=type==='canopy'?4.8:ground+(levels-1)*storey;
@@ -140,7 +159,7 @@ export function planBuilding(feature,world){
   const minY=minHeight>0?minHeight:minLevel>0?minLevel*(type==='tower'?STOREY.tower:storey):0;
   return {feature,osmId:feature.osmId,ring,type,levels,storey,ground,height,glass,towerTop,minY,
     totalHeight:Math.max(towerTop??0,height,...parts.map(p=>(p.levels??0)*STOREY.tower)),
-    parts,edges,front:front.map(e=>e.index),shopEdges,shops};
+    parts,edges,front:front.map(e=>e.index),shopEdges,shops,units,podium};
 }
 
 // Height used for camera blockers and tests (eaves of the tallest part).
@@ -223,7 +242,8 @@ function storefrontTexture(size){
     ctx.fillStyle=g;ctx.fillRect(x0+.34*sx,Y(2.65),2.92*sx,2.1*sy);
     ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(x0+.5*sx,Y(2.6),.9*sx,1.4*sy);
     // Goods on shelves behind the glass.
-    for(let k=0;k<14;k++){ctx.fillStyle=`hsl(${rand()*360|0},35%,${45+rand()*20|0}%)`;ctx.fillRect(x0+(.5+rand()*2.6)*sx,Y(.9+rand()*1.2),(.1+rand()*.25)*sx,(.15+rand()*.3)*sy);}
+    // Spec 0083: calmer goods (the glass is recessed now).
+    for(let k=0;k<8;k++){ctx.fillStyle=`hsl(${rand()*360|0},18%,${34+rand()*14|0}%)`;ctx.fillRect(x0+(.5+rand()*2.6)*sx,Y(.9+rand()*1.2),(.1+rand()*.25)*sx,(.15+rand()*.3)*sy);}
     ctx.fillStyle='#cfcac0';ctx.fillRect(x0+.34*sx,Y(2.7),2.92*sx,.06*sy);ctx.fillRect(x0+.34*sx,Y(.55),2.92*sx,.06*sy);
     if(bay===1){
       // Recessed glass door.
@@ -339,6 +359,8 @@ const CONCRETE=[[1,1,.97],[.95,.93,.88],[.9,.9,.9],[1,.97,.9]];
 const GLASS=[[1,1,1],[.92,.97,1],[.86,.9,.92],[1,.98,.94]];
 const LIMESTONE=[[1.18,1.12,1.0],[1.1,1.06,.98],[1.22,1.15,1.02]];
 const SIGNS=[0x2b3a46,0x23412f,0x5a2125,0x1f1f22,0x3b2c4a,0x1d3f4f];
+// Spec 0083 (revisão 2): OSM building:colour names as the muted tones a facade of that name has in the street.
+const NAMED_COLOURS={grey:0x8e8b85,gray:0x8e8b85,maroon:0x6d2f28,brown:0x7a5038,white:0xe2ded4,beige:0xcbbd9e,red:0x8f3e30,black:0x323232,yellow:0xc8b27c,tan:0xb59a74};
 const AWNINGS=[0x2f5d46,0x7a2a2c,0x1f3550,0x3a3a3a,0x9a6a2a];
 const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new THREE.Color(0x3b3833),ROOF=new THREE.Color(0x8b8984);
 const SLAB=new THREE.Color(0xe9ebe9),CONCRETE_GREY=new THREE.Color(0xc4bfb5),DARK_GLASS=new THREE.Color(0x9aa6ab),SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
@@ -398,6 +420,18 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const n=[dz/length,-dx/length];
     trim.add(box,place((a[0]+b[0])/2+n[0]*out/2,y,(a[1]+b[1])/2+n[1]*out/2,-Math.atan2(dz,dx),[length+out*2,thick,out]),color);
   };
+  // Spec 0083 (revisão 2): one storefront per mapped shop along the edge (equal bays, in the shops' order), each with
+  // its own awning and sign; an edge with no unit list keeps one storefront for its whole length.
+  const shopUnits=(plan,i,a,b,normal,y0)=>{
+    const list=plan.units?.get(i)??[plan.shopEdges.get(i)],n=Math.max(1,Math.min(list.length,Math.floor(Math.hypot(b[0]-a[0],b[1]-a[1])/3)));
+    for(let k=0;k<n;k++){
+      const pa=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n],pb=[a[0]+(b[0]-a[0])*(k+1)/n,a[1]+(b[1]-a[1])*(k+1)/n],l=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]);
+      storefront(pa,pb,normal,y0,plan,l);
+      if(plan.awning)awning(pa,pb,normal,y0,unitAwning(plan,k));
+      allShops.push({shop:list[k]??null,a:pa,b:pb,normal,y0,plan});
+    }
+  };
+  const unitAwning=(plan,k)=>k===0||!plan.awningSet?plan.awning:plan.awningSet[k%plan.awningSet.length];
   const frontageTools=(plan,edge)=>{
     const {a,b,length,normal}=edge;
     const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]);
@@ -414,7 +448,8 @@ export function buildTorontoBuildings(world,features,quality='high'){
       sign(label){customSigns.push({...label,at,plan,normal,tags:{name:label.name}});},
     };
   };
-  const shopUnits=(base,units,panel,sign,floorAt)=>{
+  // Spec 0083 (Yonge): the mapped Yonge storefront units of one frontage edge.
+  const yongeShopUnits=(base,units,panel,sign,floorAt)=>{
     for(const unit of units){
       const {start,end,door,pier,color}=unit;
       if(unit.osmId)customShopIds.add(unit.osmId);
@@ -505,7 +540,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
               const z=a[1]+(b[1]-a[1])*u+normal[1]*.55;
               return Math.max(-2,Math.min(0,groundY(x,z)+.15-plan.base));
             }:null;
-            shopUnits(y0,units,panel,sign,sidewalkFloor);
+            yongeShopUnits(y0,units,panel,sign,sidewalkFloor);
             if(plan.osmId===104060184&&edge.index===2)manorTimber(length,panel,brace);
             if(plan.osmId===ST_LOUIS){
               const centre=length*.19;
@@ -532,13 +567,41 @@ export function buildTorontoBuildings(world,features,quality='high'){
         artShoppeBalconies(length,y0,y1,panel);
         continue;
       }
+      // Spec 0083 (revisão 2): a tower's shop edge opens into storefronts at street level; its wall starts above them.
+      if(plan.podium&&ring===plan.ring&&y0===0&&plan.shopEdges.has(i)&&length>=3){
+        shopUnits(plan,i,a,b,normal,0);ledge(a,b,plan.ground+.05,.3,.22,DARK);
+        if(!prismEdge(plan,a,b,normal,length,plan.ground,y1,style,parapet,rand))wall(brick,a,b,plan.ground,y1+(parapet?.75:0),normal,tint,6,plan.storey*2);
+        continue;
+      }
+      if(prismEdge(plan,a,b,normal,length,y0,y1,style,parapet,rand))continue;
+      const party=ring===plan.ring&&shared(a,b,plan.ring);
+      const shop=ring===plan.ring&&plan.shopEdges.has(i);
+      const top=y1+(parapet?.75:0);
+      if(party||length<2.2){wall(plain,a,b,y0,top,normal,tint,6,6.2);continue;}
+      if(shop){
+        if(plan.units?.size)shopUnits(plan,i,a,b,normal,y0);
+        else{storefront(a,b,normal,y0,plan,length);if(plan.awning)awning(a,b,normal,y0,plan.awning);allShops.push({shop:plan.shopEdges.get(i),a,b,normal,y0,plan});}
+        wall(brick,a,b,y0+plan.ground,top,normal,tint,6,plan.storey*2);
+        ledge(a,b,y0+plan.ground+.05,.22,.18,STONE);
+        windowTrim(a,b,normal,y0+plan.ground,y1,plan.storey);
+      }else{wall(brick,a,b,y0,top,normal,tint,6,plan.storey*2);windowTrim(a,b,normal,y0,y1,plan.storey);}
+      if(!shop&&y0===0)ledge(a,b,.28,.05,.56,BASE);
+      if(cornice)ledge(a,b,y1-.15,.38,.42,plan.cornice);
+      if(parapet)ledge(a,b,top+.04,.08,.1,STONE);
+    }
+    flatRoof(ring,y1+.02,ROOF);
+  };
+  // The non-brick styles of one prism edge (true when drawn).
+  const prismEdge=(plan,a,b,normal,length,y0,y1,style,parapet,rand)=>{
+    const tint=style==='tower'?plan.concrete:plan.tint;
+    {
       if(style==='concrete'){
         // Spec 0077 (revisão 1): 1970s precast concrete office block (Canada Square, 2190 Yonge): deep vertical
         // fins and dark recessed windows; a glazed, darker ground floor.
         wall(precast,a,b,y0,y1,normal,CONCRETE_GREY,6,(plan.osmId===MALL?STOREY.tower:STOREY.civic)*2,0);
         if(y0===0)wall(curtain,[a[0]+normal[0]*.03,a[1]+normal[1]*.03],[b[0]+normal[0]*.03,b[1]+normal[1]*.03],0,Math.min(4,y1),normal,DARK_GLASS,6,6,0);
         if(parapet)ledge(a,b,y1+.4,.08,.8,CONCRETE_GREY);
-        continue;
+        return true;
       }
       if(style==='condo'){
         // Spec 0077 (revisão 1): residential glass tower (Yonge–Eglinton, Redpath): glass from floor to
@@ -549,12 +612,12 @@ export function buildTorontoBuildings(world,features,quality='high'){
           for(let y=Math.max(y0+2*STOREY.tower,plan.osmId===ECONDOS?4*STOREY.tower:0);y<y1-1;y+=STOREY.tower)trim.add(box,place(mid[0],y,mid[1],yaw,[w,.16,1.5]),SLAB);
         }
         if(parapet)ledge(a,b,y1+.45,.06,.9,SLAB);
-        continue;
+        return true;
       }
       if(style==='glass'){
         wall(curtain,a,b,y0,y1,normal,plan.glassTint,6,6,y0/6);
         if(parapet)ledge(a,b,y1+.3,.06,.6,plan.glassTint.clone().multiplyScalar(.55));
-        continue;
+        return true;
       }
       if(style==='tower'){
         wall(tower,a,b,y0,y1,normal,tint,6.8,5.7,y0/5.7);
@@ -568,25 +631,10 @@ export function buildTorontoBuildings(world,features,quality='high'){
           trim.quad([a[0],y1,a[1]],[b[0],y1,b[1]],[b[0],y1+.9,b[1]],[a[0],y1+.9,a[1]],c,[normal[0],0,normal[1]]);
           ledge(a,b,y1+.92,.12,.08,c);
         }
-        continue;
+        return true;
       }
-      const party=ring===plan.ring&&shared(a,b,plan.ring);
-      const shop=ring===plan.ring&&plan.shopEdges.has(i);
-      const top=y1+(parapet?.75:0);
-      if(party||length<2.2){wall(plain,a,b,y0,top,normal,tint,6,6.2);continue;}
-      if(shop){
-        wall(shopfront,a,b,y0,y0+plan.ground,normal,plan.signColor,7.2,4.2);
-        wall(brick,a,b,y0+plan.ground,top,normal,tint,6,plan.storey*2);
-        ledge(a,b,y0+plan.ground+.05,.22,.18,STONE);
-        if(plan.awning)awning(a,b,normal,y0,plan.awning);
-        allShops.push({shop:plan.shopEdges.get(i),a,b,normal,y0,plan});
-        windowTrim(a,b,normal,y0+plan.ground,y1,plan.storey);
-      }else{wall(brick,a,b,y0,top,normal,tint,6,plan.storey*2);windowTrim(a,b,normal,y0,y1,plan.storey);}
-      if(!shop&&y0===0)ledge(a,b,.28,.05,.56,BASE);
-      if(cornice)ledge(a,b,y1-.15,.38,.42,plan.cornice);
-      if(parapet)ledge(a,b,top+.04,.08,.1,STONE);
     }
-    flatRoof(ring,y1+.02,ROOF);
+    return false;
   };
   // Stone sills and heads in 3D over the painted windows of the brick texture: one window
   // per 3 m bay, sill at 0.274 and head at 0.774 of the storey (brickWindowsTexture).
@@ -600,6 +648,26 @@ export function buildTorontoBuildings(world,features,quality='high'){
       trim.add(box,place(x+normal[0]*.03,floor+storey*.774+.07,z+normal[1]*.03,yaw,[w+.14,.16,.06]),SILL);
     }
   };
+  // Spec 0083: a storefront in depth, not a picture on the wall. The glazing (the storefront texture) sits
+  // RECESS m back from the wall line, behind reveals and a soffit; the sign band is a board standing proud
+  // of the wall; pilasters close both ends and a stall riser runs under the glass. A few boxes per shop.
+  const RECESS=.42,BAND=3.28;
+  const storefront=(a,b,normal,y0,plan,length)=>{
+    const ia=[a[0]-normal[0]*RECESS,a[1]-normal[1]*RECESS],ib=[b[0]-normal[0]*RECESS,b[1]-normal[1]*RECESS];
+    wall(shopfront,ia,ib,y0,y0+plan.ground,normal,plan.signColor,7.2,4.2);
+    const dark=new THREE.Color(0x2c2b29),reveal=new THREE.Color(0x4a4743),yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),d=[(b[0]-a[0])/length,(b[1]-a[1])/length];
+    // Reveals (both ends) and the soffit over the glass.
+    trim.quad([a[0],y0,a[1]],[ia[0],y0,ia[1]],[ia[0],y0+BAND,ia[1]],[a[0],y0+BAND,a[1]],reveal,[d[0],0,d[1]]);
+    trim.quad([ib[0],y0,ib[1]],[b[0],y0,b[1]],[b[0],y0+BAND,b[1]],[ib[0],y0+BAND,ib[1]],reveal,[-d[0],0,-d[1]]);
+    trim.quad([a[0],y0+BAND,a[1]],[ia[0],y0+BAND,ia[1]],[ib[0],y0+BAND,ib[1]],[b[0],y0+BAND,b[1]],dark,[0,-1,0]);
+    // The sign band: a tinted board over the opening, up to the storey line.
+    const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],h=plan.ground-BAND;
+    trim.add(box,place(mid[0]+normal[0]*.08,y0+BAND+h/2,mid[1]+normal[1]*.08,yaw,[length,h,.16]),plan.signColor.clone().multiplyScalar(.9));
+    if(length<2.6)return;
+    // Pilasters at both ends (proud of the wall) and a stall riser at the glass line.
+    for(const t of [.16,length-.16])trim.add(box,place(a[0]+d[0]*t+normal[0]*.04,y0+BAND/2,a[1]+d[1]*t+normal[1]*.04,yaw,[.32,BAND,.5+RECESS]),reveal);
+    trim.add(box,place(mid[0]-normal[0]*(RECESS-.06),y0+.22,mid[1]-normal[1]*(RECESS-.06),yaw,[length-.3,.44,.12]),new THREE.Color(0x55524d));
+  };
   const awning=(a,b,normal,y0,color)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),d=[dx/length,dz/length];
     const inset=Math.min(.6,length*.08),p=t=>[a[0]+d[0]*t,a[1]+d[1]*t];
@@ -607,6 +675,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const at=(q,o,y)=>[q[0]+normal[0]*o,y,q[1]+normal[1]*o];
     const c=new THREE.Color(color);
     trim.quad(at(s,.02,hi),at(e,.02,hi),at(e,out,lo),at(s,out,lo),c,[normal[0],1,normal[1]]);
+    trim.quad(at(s,out,lo-.06),at(e,out,lo-.06),at(e,.02,hi-.06),at(s,.02,hi-.06),c.clone().multiplyScalar(.55),[0,-1,0]); // spec 0083: underside (a canvas with thickness)
     trim.quad(at(s,out,lo),at(e,out,lo),at(e,out,lo-.28),at(s,out,lo-.28),c.clone().multiplyScalar(.82),[normal[0],0,normal[1]]);
     for(const q of [s,e])trim.tri(at(q,.02,hi),at(q,out,lo),at(q,.02,lo),c.clone().multiplyScalar(.7));
   };
@@ -663,6 +732,15 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const shopKinds=[...plan.shopEdges.values()].filter(Boolean).map(s=>s.tags?.amenity??s.tags?.shop);
     plan.awning=quality!=='low'&&(plan.type==='mainstreet'||shopKinds.length)&&(shopKinds.some(k=>['cafe','ice_cream','restaurant','convenience','bakery'].includes(k))||rand()<.5)
       ?AWNINGS[Math.floor(rand()*AWNINGS.length)]:null;
+    // Spec 0083: Chinatown's storefronts all have an awning, and its sign bands and awnings use the district's palette.
+    if(world.chinatown&&plan.shopEdges.size){plan.signColor=new THREE.Color(CHINATOWN_SIGNS[Math.floor(rand()*CHINATOWN_SIGNS.length)]);
+      plan.awning=quality!=='low'?CHINATOWN_AWNINGS[Math.floor(rand()*CHINATOWN_AWNINGS.length)]:null;}
+    // Spec 0083 (revisão 2): on the St Patrick–Baldwin walk each shop unit has its own awning colour, and OSM's named
+    // building colours (grey stone, maroon, brown or white brick) are honoured, in muted real-world tones.
+    if(world.v15){const set=world.chinatown?CHINATOWN_AWNINGS:AWNINGS,o=Math.floor(rand()*set.length);plan.awningSet=set.map((_,k)=>set[(o+k)%set.length]);
+      const named=NAMED_COLOURS[String(tags['building:colour']??'').toLowerCase()];
+      if(named&&!colour){plan.tint=new THREE.Color(named);plan.concrete=new THREE.Color(named);}
+      if(tags['building:material']==='stone'&&!colour&&!named)plan.tint=new THREE.Color(...LIMESTONE[0]);}
     if(plan.plinth>.05&&plan.type!=='canopy'&&!plan.minY)addPlinth((...q)=>trim.quad(...q),plan.ring,plan.plinth+.3,plan.type==='tower'?plan.concrete.clone().multiplyScalar(.8):new THREE.Color(0x8b8378));
     if(plan.type==='canopy'){
       // Spec 0076: 4.8 m (was 3.6), so the third-person camera sits under the roof and the slab stays in view.
@@ -741,7 +819,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     // Text runs to the right of someone facing the storefront (looking along -normal).
     const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz),d=[s.normal[1],-s.normal[0]];
     const w=Math.min(length*.8,Math.max(3,s.tags.name.length*.42)),mid=[s.a[0]+dx/2,s.a[1]+dz/2];
-    const at=(t,y)=>[mid[0]+d[0]*t+s.normal[0]*.06,y,mid[1]+d[1]*t+s.normal[1]*.06];
+    const at=(t,y)=>[mid[0]+d[0]*t+s.normal[0]*.175,y,mid[1]+d[1]*t+s.normal[1]*.175]; // spec 0083: on the sign board
     const v0=1-(i+1)/atlas.rows,v1=1-i/atlas.rows;
     Batch.lift=s.plan.base??0;
     signs.quad(at(-w/2,s.y0+3.36),at(w/2,s.y0+3.36),at(w/2,s.y0+4.08),at(-w/2,s.y0+4.08),0xffffff,[s.normal[0],0,s.normal[1]],[[0,v0],[1,v0],[1,v1],[0,v1]]);

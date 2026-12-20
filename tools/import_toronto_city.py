@@ -62,6 +62,17 @@ ISLANDS_SOURCE = ROOT / 'tools' / 'data' / 'toronto-islands.osm-source.json.gz' 
 # Merged under the others, so the older archives win where they overlap and the approved areas do not change.
 MIDTOWN_SOURCE = ROOT / 'tools' / 'data' / 'toronto-midtown.osm-source.json.gz'
 MIDTOWN_TREES = ROOT / 'tools' / 'data' / 'toronto-midtown-trees.json.gz'
+# Spec 0083 (V15): Chinatown and Baldwin Village (tools/fetch_toronto_chinatown.py), merged under the older archives.
+CHINATOWN_SOURCE = ROOT / 'tools' / 'data' / 'toronto-chinatown.osm-source.json.gz'
+# Its ways east of McCaul St / St Patrick St (lon −79.3915) are left out: the approved V4 sectors along University Ave
+# keep their own (older) download, and newer OSM edits there (John St split into new ways) would double their streets.
+CHINATOWN_EAST = -79.3915
+
+
+def chinatown_keep(element, nodes):
+    if element['type'] != 'way':
+        return True
+    return any(n in nodes and nodes[n]['lon'] <= CHINATOWN_EAST for n in element.get('nodes', []))
 TERRAIN_FILE = ROOT / 'public' / 'data' / 'toronto-terrain.json'
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
@@ -338,11 +349,15 @@ def merge_sources(paths, under=()):
     `under` (spec 0077): files whose elements never replace those of `paths` (only add new ones)."""
     elements, urls, digest = {}, [], hashlib.sha256()
     for path in [*under, *paths]:
+        path, keep = path if isinstance(path, tuple) else (path, None)  # spec 0083: (path, keep(element, nodes))
         data = gzip.decompress(path.read_bytes())
         digest.update(data)
         raw = json.loads(data)
         urls.append({'url': raw['sourceUrl'], 'extractedAt': raw['extractedAt'], 'sha256': hashlib.sha256(data).hexdigest()})
+        own = {e['id']: e for e in raw['elements'] if e['type'] == 'node'} if keep else None
         for element in raw['elements']:
+            if keep and not keep(element, own):
+                continue
             elements[(element['type'], element['id'])] = element
     first = json.loads(gzip.decompress(paths[0].read_bytes()))  # `under` files come first in the loop, never as the source URL
     merged = {'elements': list(elements.values()), 'sourceUrl': first['sourceUrl'],
@@ -790,6 +805,22 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         out[sid]['points'].append({'osmId': node['id'], 'type': kind, 'x': round(x, 2), 'z': round(z, 2), 'lat': node['lat'], 'lon': node['lon'],
                                    'tags': {k: tags[k] for k in POINT_TAGS if k in tags}})
+    # Spec 0083 (revisão 2): on the walk from St Patrick to Baldwin St a shop node goes, as well, to the sector of the
+    # building it stands in (or within 3 m of): a shop across a sector line got no storefront (Dundas St W at x 6000).
+    from toronto_corridor import CHINATOWN_BOX, segment_point
+    cw, cn, ce, cs = CHINATOWN_BOX
+    v15 = lambda sid: sid == 'toronto:30:-2' or (lambda b: b[0] < ce and b[2] > cw and b[1] < cs and b[3] > cn)(sector_bounds(sid))
+    for sid in sorted(out):
+        if not v15(sid):
+            continue
+        for point in [q for q in out[sid]['points'] if q['type'] == 'storefront']:
+            xy = (point['x'], point['z'])
+            # Its one building: the one it stands in, else the nearest wall within 3 m (from any sector).
+            near = [(0 if point_in(xy, b['points']) else min(segment_point(xy, u, v) for u, v in zip(b['points'], b['points'][1:])), hid, b['osmId'])
+                    for hid, b in owner_grid.near(*xy, 3)]
+            near = sorted(n for n in near if n[0] < 3)
+            if near and near[0][1] != sid and v15(near[0][1]) and all(q['osmId'] != point['osmId'] for q in out[near[0][1]]['points']):
+                out[near[0][1]]['points'].append(dict(point))
     # City street trees, minus those within 3 m of a mapped OSM tree (as in the context layer).
     for sid, body in out.items():
         mapped = [(p['x'], p['z']) for p in body['points'] if p['type'] == 'tree']
@@ -962,7 +993,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[MIDTOWN_SOURCE] if MIDTOWN_SOURCE.exists() else []) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in (MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and MIDTOWN_SOURCE.exists():
         from toronto_corridor import midtown_owner_edits
         midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)
@@ -1044,6 +1075,9 @@ def main(argv=None):
                         body.pop(key, None)
             if midtown:
                 body['midtown'] = True  # spec 0077 (revisão 1): paved forecourts around commercial buildings
+            cw, cn, ce, cs = tc.CHINATOWN_BOX
+            if b[0] < ce and b[2] > cw and b[1] < cs and b[3] > cn:
+                body['chinatown'] = True  # spec 0083: storefront dressing of the Chinatown district (src/chinatown.js)
             if district:
                 body['district'] = 'cn-tower'  # spec 0043: steps, planters and food stands drawn here
             path = args.context_dir / (sid.replace(':', '_') + '.json')

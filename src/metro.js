@@ -16,6 +16,12 @@ import {insideAura} from './regions.js';
 // Spec 0077 (V11): the Midtown stations cannot be reached on foot from the rest of the world (the areas are islands of
 // playable sectors), so the "only stations reached on foot" setting never hides them.
 export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station']);
+// Spec 0083 (revisão 2): stations with a metro portal at every street entrance, not only the main one (St Patrick: the
+// walk to Chinatown and Baldwin Village starts at any of its four corners). Each extra portal stands 2.4 m from its
+// entrance toward the nearest car road (`toRoad`, tools/toronto_corridor.py); the trip still ends at the main exit.
+export const PORTAL_AT_EVERY_ENTRANCE=new Set(['st-patrick-station']);
+const extraPortals=s=>PORTAL_AT_EVERY_ENTRANCE.has(s.id)?s.entrances.filter(e=>!e.main&&e.toRoad).map(e=>({osmEntrance:e.osmId,name:e.name,
+  entrance:e.position,destination:[Math.round((e.position[0]+e.toRoad[0]*2.4)*100)/100,Math.round((e.position[1]+e.toRoad[1]*2.4)*100)/100]})):[];
 
 // The two street doors requested for Eglinton in spec 0082, in OSM order.
 const EGLINTON_DOORS=[
@@ -34,7 +40,9 @@ function eglintonDoors(station){
   });
 }
 
-const portalSites=station=>station.portals?.length
+// Every portal of a station (spec 0083 Yonge: Eglinton's two doors; spec 0083: St Patrick's main exit, then its other
+// entrances), or the station itself.
+export const portalSites=station=>station.portals?.length
   ?station.portals.map(portal=>({...station,...portal}))
   :[station];
 
@@ -51,8 +59,10 @@ export function metroRegistry(city){
     if(out.some(o=>o.id===s.id))continue;
     const main=s.entrances.find(e=>e.main);
     if(!main)continue;
-    const doors=s.id==='eglinton-station'?eglintonDoors(s):[];
-    const entry=doors[0]??{entrance:main.position,destination:s.destination,heading:s.heading,toRoad:s.toRoad,osmEntrance:main.osmId};
+    const own={entrance:main.position,destination:s.destination,heading:s.heading,toRoad:s.toRoad,osmEntrance:main.osmId};
+    const extra=extraPortals(s);
+    const doors=s.id==='eglinton-station'?eglintonDoors(s):extra.length?[own,...extra]:[];
+    const entry=doors[0]??own;
     const sector=city.sectors?.find(x=>x.id===`toronto:${Math.floor(entry.destination[0]/200)}:${Math.floor(entry.destination[1]/200)}`);
     out.push({id:s.id,name:TTC_NAMES[s.id]??s.name,lines:stationLines(s.id),...entry,
       portals:doors,ready:sector?.status==='playable',source:'0019'});
@@ -127,7 +137,7 @@ export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}
     `<p class="map-note">Simplified diagram (not the geographic map). Station order: OpenStreetMap route relations (TTC Lines 1 and 2).</p>`;
 }
 
-// The portals' auras, all in one group (16 small veils), on the ground at their places.
+// The portals' auras, all in one group (one small veil per portal), on the ground at their places.
 export function buildMetroPortals(stations,groundY){
   const root=new THREE.Group();root.name='toronto:metro-portals';
   const auras=stations.filter(s=>s.ready).flatMap(portalSites).map(s=>{

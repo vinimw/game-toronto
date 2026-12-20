@@ -1,4 +1,4 @@
-# 0083 · Minimapa da versão web e mapa em tela ampla
+# 0084 · Minimapa da versão web e mapa em tela ampla
 
 - **Status:** implementada
 - **Specs consultadas:** INDEX, 0018 e 0019.

@@ -27,7 +27,9 @@ import {entranceDressingObstacles,entranceGateBlocks,entranceTreeObstacles} from
 import {highParkStreaming} from './high-park-streaming.js';
 import {torontoCityArt} from './toronto-scene.js';
 import {planBuilding} from './toronto-buildings.js';
-import {torontoDrawsPath} from './toronto-street-art.js';
+import {torontoDrawsPath,isCarRoad,roadHalf,walkHalf} from './toronto-street-art.js';
+import {facingEdges,setbackObstacles,insetFacades} from './facade-setback.js';
+import {metroRegistry} from './metro.js';
 import {stationBase,ttcStationPlans} from './toronto-stations.js';
 import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
@@ -107,6 +109,16 @@ function makeBuilding(f,index){
 }
 export function buildWorld(scene,world,portals=[],evidence){
   const real=world.mode==='osm',environment=parkEnvironment(world),{style}=environment;
+  // Spec 0083 (revisão 4): the facade setback of the corridor also on the Bloor St W blocks of the first area (spec 0018):
+  // a street-facing wall stands FACADE_GAP behind its sidewalk (the ground there is lawn already); station doors keep theirs.
+  if(world.dataset==='toronto-city'&&!world.facadesSetBack){
+    world.facadesSetBack=true;
+    const streets=world.features.filter(f=>isCarRoad(f)&&f.tags?.highway!=='service').map(r=>({points:r.points,half:roadHalf(r)}));
+    const alleys=world.features.filter(f=>isCarRoad(f)&&f.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
+    const sidewalks=world.features.filter(f=>f.kind==='path'&&f.tags?.footway==='sidewalk');
+    const movable=world.features.filter(f=>f.kind==='building'&&!['train_station','roof'].includes(f.tags?.building));
+    insetFacades(movable,sidewalks,streets,walkHalf,{exempt:metroRegistry(world.city).map(s=>s.entrance).filter(Boolean),alleys});
+  }
   scene.background=new THREE.Color(style.sky);scene.fog=new THREE.Fog(style.sky,...style.fog);
   // Spec 0019: the corridor's towers read kilometres away; the fog thins accordingly.
   if(world.dataset==='toronto-city'&&world.city?.corridor)scene.fog=new THREE.Fog(style.sky,style.fog[0]*2.4,3600);
@@ -310,6 +322,13 @@ export function buildWorld(scene,world,portals=[],evidence){
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of zooFenceObstacles())physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded'&&terrain)for(const obstacle of barrierObstacles(world))physicalObstacles.add(obstacle);
+  // Spec 0083 (revisão 3): the facade setback of the corridor sectors also along the Bloor St W blocks of the Toronto
+  // scene's first area (spec 0018): street-facing walls keep her FACADE_CLEARANCE away; station doors stay free.
+  if(world.dataset==='toronto-city'){
+    const roads=world.features.filter(f=>isCarRoad(f)&&f.tags?.highway!=='service').map(r=>({points:r.points,half:roadHalf(r)}));
+    const entrances=metroRegistry(world.city).map(s=>s.entrance).filter(Boolean);
+    for(const obstacle of setbackObstacles('toronto-0018',facingEdges(world.features.filter(f=>f.kind==='building').map(f=>f.points),roads),{entrances}))physicalObstacles.add(obstacle);
+  }
   if(hill)for(const [index,tree] of cherryPlacements(world).entries())physicalObstacles.add({
     id:'cherry-hill:tree:'+index,sector:'cherry-hill',kind:'tree',x:tree.x,z:tree.z,radius:.31*tree.scale,height:5*tree.scale,
   });
