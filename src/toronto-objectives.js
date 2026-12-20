@@ -56,7 +56,7 @@ export const TORONTO_ARRIVALS=[
     reached:'You reached Street Grill Bar, at 20 Baldwin St in Baldwin Village. McCaul St is just east; Dundas St W and St Patrick Station are a few minutes south.'},
   {id:'japanese-yakitori-izakaya',name:'Japanese Yakitori Izakaya',full:'Japanese Yakitori Izakaya',discovery:true,landmark:'japanese-yakitori-izakaya',address:'23 Baldwin St',
     reached:'You reached 23 Baldwin St, across the street from Street Grill Bar: Japanese Yakitori Izakaya and Light café share the front.'},
-  // Spec 0084 (V15.02): Casa Loma (a landmark discovery in front of its porte-cochère, from outside; no rooms, tours or tickets).
+  // Spec 0085 (V15.02): Casa Loma (a landmark discovery in front of its porte-cochère, from outside; no rooms, tours or tickets).
   {id:'casa-loma',name:'Casa Loma',full:'Casa Loma',discovery:true,landmark:'casa-loma',address:'1 Austin Terrace',
     reached:'You reached Casa Loma, at 1 Austin Terrace. Spadina Rd leads back north to St Clair Ave W and Parkwood Ave; the Baldwin Steps go down to Davenport Rd.'},
   {id:'union-station',name:'Union',full:'Union Station',objective:'Get to Union Station',
@@ -130,7 +130,7 @@ export function torontoArrivals(city){
     // Spec 0083: Street Grill Bar's door comes from its outline (street-grill-bar.js); Chinatown is its corner.
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='japanese-yakitori-izakaya').map(l=>{const e=izakayaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='street-grill-bar').map(l=>{const e=streetGrillEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
-    ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='casa-loma').map(l=>{const e=casaLomaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})), // spec 0084
+    ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='casa-loma').map(l=>{const e=casaLomaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})), // spec 0085
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),

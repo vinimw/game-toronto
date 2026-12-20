@@ -50,7 +50,7 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   // Spec 0083 (V15): Street Grill Bar, 20 Baldwin St (a small two-storey front: near only).
   'street-grill-bar':[buildStreetGrillBar,['near']],
   'japanese-yakitori-izakaya':[buildBaldwin23,['near']], // revisão 1: 23 Baldwin St, across the street
-  // Spec 0084 (V15.02): Casa Loma (reads from the whole hill: far is the massing and its tiled roofs).
+  // Spec 0085 (V15.02): Casa Loma (reads from the whole hill: far is the massing and its tiled roofs).
   'casa-loma':[buildCasaLoma,['near','far']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){

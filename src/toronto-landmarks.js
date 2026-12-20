@@ -39,7 +39,7 @@ export const LANDMARK_MODELS={
   'line-5-condos':{far:'assets/landmarks/line-5-condos-far.glb',near:'assets/landmarks/line-5-condos-near.glb',nearRadius:600},
   // Spec 0081 (V14): 6 Parkwood Ave and the fronts of Parkwood Ave.
   'parkwood-6':{far:'assets/landmarks/parkwood-6-far.glb',near:'assets/landmarks/parkwood-6-near.glb',nearRadius:500},
-  // Spec 0084 (V15.02): Casa Loma, 1 Austin Terrace (reads from the whole hill: far is the massing and its roofs).
+  // Spec 0085 (V15.02): Casa Loma, 1 Austin Terrace (reads from the whole hill: far is the massing and its roofs).
   'casa-loma':{far:'assets/landmarks/casa-loma-far.glb',near:'assets/landmarks/casa-loma-near.glb',nearRadius:700},
   // Spec 0083 (V15): Street Grill Bar, 20 Baldwin St (Baldwin Village, Chinatown).
   'street-grill-bar':{near:'assets/landmarks/street-grill-bar-near.glb',nearRadius:300},

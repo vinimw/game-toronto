@@ -1,4 +1,4 @@
-// Spec 0084 (V15.02): 6 Parkwood Ave to Casa Loma (1 Austin Terrace) on foot.
+// Spec 0085 (V15.02): 6 Parkwood Ave to Casa Loma (1 Austin Terrace) on foot.
 // Shared by the landmark generator (tools/landmarks/casa-loma.mjs), the runtime and the tests, so the castle's
 // parts, its entrance, its anchors, the walking routes and the discovery point come from the same numbers. World
 // metres (x east, z south), from the landmark record in toronto-landmarks.json: the OSM outline 198471666
@@ -18,7 +18,7 @@ export const inRing=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<r
 // Rd to the Baldwin Steps. Same box as CASA_LOMA_BOX in tools/toronto_corridor.py (its sectors carry `casaLoma`).
 export const CASA_LOMA_BOUNDS=[4250,-3620,4700,-2690];
 
-// The verified public junctions of the three routes (OSM nodes of the street centrelines, spec 0084). Each anchor
+// The verified public junctions of the three routes (OSM nodes of the street centrelines, spec 0085). Each anchor
 // stands on the corner's sidewalk (see CASA_LOMA_CORNERS), never in the carriageway.
 // Route A (direct, ~0.9 km): Parkwood Ave → St Clair Ave W west → Spadina Rd south → Austin Terrace.
 // Route B (residential, ~1.1 km): St Clair Ave W → Spadina Rd → Russell Hill Dr west → Walmer Rd south → Austin Terrace.

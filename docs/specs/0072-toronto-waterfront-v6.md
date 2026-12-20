@@ -107,4 +107,4 @@ Problema: canteiros centrais pareciam morros ou buracos (Spadina com a Front) e 
 
 - 2026-12-17: o atalho de desenvolvimento `?city=` passou a preparar os setores e não mostra mais o aviso de limite na chegada.
 - 2026-12-18: a spec 0073 estende o waterfront para leste (Love Park, Harbour Square, Jack Layton Ferry Terminal) e torna `building=roof` atravessável no corredor (só os postes são sólidos). Nada do V6 foi redesenhado.
-- 2026-12-20: spec 0084 usa o mesmo tabuleiro de ponte (`spanDecks`/`buildSpans`) para a ponte da Spadina Rd sobre o Nordheimer Ravine (`LAND_SPANS`, fora da orla).
+- 2026-12-20: spec 0085 usa o mesmo tabuleiro de ponte (`spanDecks`/`buildSpans`) para a ponte da Spadina Rd sobre o Nordheimer Ravine (`LAND_SPANS`, fora da orla).

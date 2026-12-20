@@ -1,4 +1,4 @@
-// Casa Loma, 1 Austin Terrace (docs/specs/0084). Frame: src/landmark-frame.js (outline 198471666).
+// Casa Loma, 1 Austin Terrace (docs/specs/0085). Frame: src/landmark-frame.js (outline 198471666).
 // SOURCES: OSM outline 198471666 (`building:material=stone`, `building:colour=grey`, `roof:colour=#b22222`) and its
 // ~100 building:part ways: height, min_height, roof:shape (pyramidal, skillion) and roof:height per part, the
 // porte-cochère and loggia columns. Reference views (Wikipedia's lead photo of the garden front, casaloma.ca) were
@@ -120,6 +120,6 @@ const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0
 function finish(B,l,detail){
   const root=new THREE.Group();root.name=`landmark:casa-loma:${detail}`;
   for(const mesh of B.meshes('casa-loma'))root.add(mesh);
-  root.userData={landmark:'casa-loma',osmId:l.osmId,detail,spec:'0084'};
+  root.userData={landmark:'casa-loma',osmId:l.osmId,detail,spec:'0085'};
   return root;
 }

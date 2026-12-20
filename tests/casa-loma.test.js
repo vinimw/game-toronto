@@ -8,7 +8,7 @@ import {torontoArrivals,TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
 import {spawnPoint,spawnAnchors} from '../src/spawn-link.js';
 import {torontoGround} from '../src/toronto-ground.js';
 
-// Spec 0084 (V15.02): 6 Parkwood Ave to Casa Loma (1 Austin Terrace), on foot by three verified public routes.
+// Spec 0085 (V15.02): 6 Parkwood Ave to Casa Loma (1 Austin Terrace), on foot by three verified public routes.
 const root=new URL('../',import.meta.url);
 const read=async path=>JSON.parse(await readFile(new URL(path,root)));
 const sectorOf=([x,z])=>`toronto:${Math.floor(x/200)}:${Math.floor(z/200)}`;

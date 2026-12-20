@@ -11,7 +11,7 @@ const accents=/[àáâãçéêíóôõú]/i;
 const words=/\b(de|da|das|dos|para|com|sem|não|um|uma|que|você|aqui|ainda|mapa|linha|trechos?|caminh\w+|carregando|baixando|preparando|montando|correr|andar|voltar|entrar|fechar|abrir|ajuda|tentar|sentar|sono|joia|chute|casa|trilha|parque|lago|bosque|estação|metrô)\b/i;
 const portuguese=text=>{
   const plain=text.replace(/caf[ée]/gi,'') // an English word too
-    .replace(/casa[- ]loma/gi,''); // spec 0084: Casa Loma is a proper name (its official spelling)
+    .replace(/casa[- ]loma/gi,''); // spec 0085: Casa Loma is a proper name (its official spelling)
   return accents.test(plain)||words.test(plain);
 };
 

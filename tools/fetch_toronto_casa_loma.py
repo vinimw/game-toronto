@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spec 0084 (V15.02): archive the OSM data between 6 Parkwood Ave and Casa Loma.
+"""Spec 0085 (V15.02): archive the OSM data between 6 Parkwood Ave and Casa Loma.
 
   python3 tools/fetch_toronto_casa_loma.py [osm|trees]
 
@@ -32,7 +32,7 @@ def main():
         return
     f.fetch_osm_corridor(BOX, OUTPUT, reach=math.inf)
     body = json.loads(gzip.decompress(OUTPUT.read_bytes()))
-    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0084', 'bboxWgs84': list(BOX)})
+    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0085', 'bboxWgs84': list(BOX)})
     OUTPUT.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
     print('Casa Loma OSM', len(body['elements']), 'elements ->', OUTPUT)
 

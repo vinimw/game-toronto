@@ -73,7 +73,7 @@ def chinatown_keep(element, nodes):
     if element['type'] != 'way':
         return True
     return any(n in nodes and nodes[n]['lon'] <= CHINATOWN_EAST for n in element.get('nodes', []))
-# Spec 0084 (V15.02): 6 Parkwood Ave to Casa Loma (tools/fetch_toronto_casa_loma.py), merged under the older archives.
+# Spec 0085 (V15.02): 6 Parkwood Ave to Casa Loma (tools/fetch_toronto_casa_loma.py), merged under the older archives.
 CASA_LOMA_SOURCE = ROOT / 'tools' / 'data' / 'toronto-casa-loma.osm-source.json.gz'
 CASA_LOMA_TREES = ROOT / 'tools' / 'data' / 'toronto-casa-loma-trees.json.gz'
 # North of 43.6810 (the Parkwood box of spec 0077 and St Clair Ave W) it adds nothing: a way with no node south of that
@@ -1016,7 +1016,7 @@ def main(argv=None):
     if MIDTOWN_TREES.exists():  # spec 0077: wards 08 and 12, inside the Midtown boxes
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(MIDTOWN_TREES.read_bytes()))['trees'] if t['id'] not in seen]
-    if CASA_LOMA_TREES.exists():  # spec 0084: wards 11 and 12, Parkwood to Casa Loma
+    if CASA_LOMA_TREES.exists():  # spec 0085: wards 11 and 12, Parkwood to Casa Loma
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(CASA_LOMA_TREES.read_bytes()))['trees'] if t['id'] not in seen]
     # Spec 0077: the terrain grid's own box (it grew north to Midtown); sectors are searched inside it.
@@ -1098,7 +1098,7 @@ def main(argv=None):
                 body['chinatown'] = True  # spec 0083: storefront dressing of the Chinatown district (src/chinatown.js)
             kw, kn, ke, ks = tc.CASA_LOMA_BOX
             if b[0] < ke and b[2] > kw and b[1] < ks and b[3] > kn:
-                body['casaLoma'] = True  # spec 0084: Parkwood to Casa Loma (src/casa-loma.js)
+                body['casaLoma'] = True  # spec 0085: Parkwood to Casa Loma (src/casa-loma.js)
             if district:
                 body['district'] = 'cn-tower'  # spec 0043: steps, planters and food stands drawn here
             path = args.context_dir / (sid.replace(':', '_') + '.json')

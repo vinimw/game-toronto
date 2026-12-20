@@ -60,7 +60,7 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r'^Dundas Street West$', -79.4020, -79.3885, 43.6500, 43.6560),
         (r'^Baldwin Street$', -79.4000, -79.3920, 43.6540, 43.6580),
         (r'^McCaul Street$', -79.3935, -79.3905, 43.6535, 43.6570),
-        # Spec 0084 (V15.02): 6 Parkwood Ave to Casa Loma. Route A: St Clair Ave W to Spadina Rd, south to Austin
+        # Spec 0085 (V15.02): 6 Parkwood Ave to Casa Loma. Route A: St Clair Ave W to Spadina Rd, south to Austin
         # Terrace. Route B: Spadina Rd, Russell Hill Dr west, Walmer Rd south to Austin Terrace. Route C (scenic, from
         # Austin Terrace): Walmer Rd down the escarpment, Davenport Rd east, back up the Baldwin Steps to Spadina Rd.
         # Castle View Ave links Spadina Rd and Walmer Rd north of the castle.
@@ -70,7 +70,7 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r'^Russell Hill Drive$', -79.4125, -79.4095, 43.6810, 43.6820),
         (r'^Castle View Avenue$', -79.4115, -79.4085, 43.6793, 43.6802),
         (r'^Davenport Road$', -79.4108, -79.4078, 43.6766, 43.6780)]
-# Spec 0084 (V15.02): the Casa Loma district (local metres: west, north, east, south): St Clair Ave W at Spadina Rd down
+# Spec 0085 (V15.02): the Casa Loma district (local metres: west, north, east, south): St Clair Ave W at Spadina Rd down
 # to Davenport Rd, Walmer Rd to the Baldwin Steps. Inside the Midtown ground rules (MIDTOWN_BOXES).
 CASA_LOMA_BOX = (4250, -3620, 4700, -2690)
 # Spec 0083 (V15): the Chinatown district (local metres: west, north, east, south): Spadina Ave and Dundas St W,
@@ -96,7 +96,7 @@ PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones':
 # and construction land is bare earth.
 MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
-                 (3900, -3189, 4800, -2690))  # spec 0084 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
+                 (3900, -3189, 4800, -2690))  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
 # Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
@@ -241,7 +241,7 @@ def midtown_crossings(raw, origin, new_node):
         return (t, u) if 0.02 < t < 0.98 and 0.0 < u < 1.0 else None
     made = []
     serial = [-79000]
-    # Spec 0084: the box south of Parkwood (the last Midtown box) numbers its crossings apart, so the ids of the
+    # Spec 0085: the box south of Parkwood (the last Midtown box) numbers its crossings apart, so the ids of the
     # approved Midtown crossings do not shift.
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     pick = lambda p: serial_casa if casa[0] <= p[0] <= casa[2] and casa[1] <= p[1] <= casa[3] else serial_midtown
@@ -476,7 +476,7 @@ LANDMARKS = [
     # owner's photo shows both names on its front. The landmark carries the OSM name of no. 23. Exterior only.
     {'id': 'japanese-yakitori-izakaya', 'name': 'Japanese Yakitori Izakaya', 'outline': 109200491, 'extra': [], 'entrances': [], 'address': '23 Baldwin St',
      'refs': [109200490, 109200488]},
-    # Spec 0084 (V15.02): Casa Loma, 1 Austin Terrace (OSM 198471666, `building:material=stone`, wikidata Q1046446). Its ~100
+    # Spec 0085 (V15.02): Casa Loma, 1 Austin Terrace (OSM 198471666, `building:material=stone`, wikidata Q1046446). Its ~100
     # building:part ways (heights, min heights, pyramidal and skillion roofs, the porte-cochère columns) go with it and drive
     # the generated exterior. The stables across Austin Terrace (198471670) and the houses stay in the sectors. Exterior only.
     {'id': 'casa-loma', 'name': 'Casa Loma', 'outline': 198471666, 'extra': [], 'entrances': [], 'address': '1 Austin Terrace'},
@@ -509,7 +509,7 @@ def landmark_layer(raw, nodes, project):
                 t = w['tags']
                 mine.append({'osmId': w['id'], 'part': t['building:part'], 'height': num(t.get('height')), 'minHeight': num(t.get('min_height')),
                              'levels': num(t.get('building:levels')), 'roof': t.get('roof:shape'), 'points': p,
-                             **({'roofHeight': num(t['roof:height'])} if spec['id'] == 'casa-loma' and t.get('roof:height') else {})})  # spec 0084
+                             **({'roofHeight': num(t['roof:height'])} if spec['id'] == 'casa-loma' and t.get('roof:height') else {})})  # spec 0085
                 excluded.add(w['id'])
         extras = []
         for wid in spec['extra']:

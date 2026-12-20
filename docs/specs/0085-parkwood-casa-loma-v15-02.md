@@ -1,4 +1,4 @@
-# 0084 · De 6 Parkwood Ave até Casa Loma a pé: três rotas reais e o exterior do castelo (Toronto V15.02)
+# 0085 · De 6 Parkwood Ave até Casa Loma a pé: três rotas reais e o exterior do castelo (Toronto V15.02)
 
 - **Status:** implementada (validação visual e manual do dono pendente; desempenho em celular físico não medido)
 - **Data:** 2026-12-20
@@ -62,6 +62,9 @@ Task V15.02 do board (issue #73): ligar 6 Parkwood Ave (já jogável, spec 0081)
 - **Não medido**: p95 de frame, draw calls e memória por comparação com a linha de base; celular físico e Safari. Medir antes de expandir o mapa.
 - **Limitações**: fachadas do castelo interpretadas (sem entalhe, sem chaminés, sem vitrais; janelas por regra); a cor da pedra é uma média; os jardins e terraços do sul só como gramado/canteiros do OSM; o Nordheimer Ravine aparece sem a mata (o OSM mapeia `natural=wood`, não desenhado nesta PR); a escada é uma rampa no chão do HRDEM, não degraus modelados; casas do bairro pelo gerador genérico de casas (sem fachada individual por referência); sem comparação aérea ou de rua contra imagens de referência.
 - **Checklist manual do dono**: abrir `?spawn=parkwood-6` e andar pela rota A (St Clair → Spadina Rd → ponte → Austin Terrace); voltar pela rota B (Austin Terrace → Walmer Rd → Russell Hill Dr → Spadina Rd); trocar de rota na Castle View Ave; descer a Walmer Rd até a Davenport e subir pelos Baldwin Steps; olhar o castelo de frente (`casa-loma:front-view`), do oeste e do alto da escada; abrir o mapa; repetir no celular.
+
+## Merge com a main (PR #72)
+- A main ganhou a spec 0084 (minimapa web), então esta spec passou de 0084 para **0085**: arquivo, INDEX, notas posteriores, comentários do código e o campo `spec` do arquivo OSM arquivado. Os dados foram regenerados depois do merge.
 
 ## Pendências (até o OK do dono)
 - Validação visual do castelo, das rotas e do bairro.

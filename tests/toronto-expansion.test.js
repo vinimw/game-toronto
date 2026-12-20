@@ -59,7 +59,7 @@ test('sectors: stable 200 m ids, the playable box fully covered, one small file 
     const features=[...data.roads,...data.walks].map(r=>({kind:'path',osmId:r.osmId,tags:{...r,points:undefined},points:r.points}));
     assert.doesNotThrow(()=>markingPlan({features,bbox:data.bounds}),sector.id);
   }
-  // The scene file itself stays around the size of the old one-block snapshot (spec 0084: the sector index of the
+  // The scene file itself stays around the size of the old one-block snapshot (spec 0085: the sector index of the
   // Casa Loma corridor took it just past 1 MB).
   assert.ok((await stat(new URL('public/data/toronto-city.osm.json',root))).size<1_050_000);
 });

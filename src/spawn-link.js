@@ -15,7 +15,7 @@ export function spawnAnchors(landmarks){
   return [...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
-    ...parkwoodAnchors(list),...casaLomaAnchors(list)]; // spec 0084: `?spawn=parkwood-6`, `?spawn=casa-loma`, the route corners
+    ...parkwoodAnchors(list),...casaLomaAnchors(list)]; // spec 0085: `?spawn=parkwood-6`, `?spawn=casa-loma`, the route corners
 }
 export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;
