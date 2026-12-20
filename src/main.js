@@ -36,7 +36,7 @@ import {bindGameControls,keyboardMovement,movementInput,wantsToRun} from './cont
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
-import {walkGraph,stitchWalks} from './toronto-walk-graph.js';
+import {createMapNavigation} from './map-navigation.js';
 import {drawLocalMap} from './local-map.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
@@ -835,16 +835,27 @@ function updateNavigation(position){
   if(navigationWorld!==world){
     navigation=null;navigationGraph=null;navigationWorld=world;navigationAt=null;
   }
-  if(!navigation)return;
+  if(!navigation){if(!$('navigation-hud').hidden)renderNavigationSteps();return;}
   if(navigationAt&&Math.hypot(position[0]-navigationAt[0],position[1]-navigationAt[1])<8)return;
   navigationAt=[...position];
-  if(!navigationGraph){
-    const features=[...world.features.filter(f=>f.kind==='path'),
-      ...(world.city?.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',tags:{highway:r.highway,layer:r.layer},points:r.points}))];
-    navigationGraph=walkGraph({features:[...features,...stitchWalks(features)]});
+  navigationGraph??=createMapNavigation(world,metroStations);
+  Object.assign(navigation,navigationGraph.plan(position,navigation.target));
+  renderNavigationSteps();
+
+}
+
+function renderNavigationSteps(){
+  for(const id of ['navigation-hud','navigation-map']){
+    const element=$(id);
+    element.hidden=!navigation;
+    if(!navigation){element.replaceChildren();continue;}
+    const title=document.createElement('strong');title.textContent=navigation.target.name;
+    const list=document.createElement('ol');
+    for(const step of navigation.steps??[]){
+      const item=document.createElement('li');item.textContent=step;list.append(item);
+    }
+    element.replaceChildren(title,list);
   }
-  const route=navigationGraph.nodes?navigationGraph.route(position,navigation.target.destination):null;
-  navigation.points=route?.points??null;
 }
 
 let mapZoom='corridor',mapCenter=null,mapView=null,mapDrag=null,mapDrawQueued=false;
@@ -927,7 +938,7 @@ expandedCanvas.addEventListener('wheel',event=>{
   if(!point)return;
   if(mapZoom==='corridor'&&event.deltaY>=0)return;
   const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
-  zoomMap(Math.exp(Math.max(-.7,Math.min(.7,delta*.002))),point);
+  zoomMap(Math.exp(Math.max(-.12,Math.min(.12,delta*.00065))),point);
 },{passive:false});
 function drawExpandedMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
@@ -1382,6 +1393,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     $('performance').textContent=`${Math.round(metrics.fps)} FPS · ${metrics.milliseconds.toFixed(1)} ms`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
   }
+  updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   updateMinimap(performance.now());
   stats.setDetailFocus?.(camera.position.x,camera.position.z);
   camera.getWorldDirection(viewDirection);

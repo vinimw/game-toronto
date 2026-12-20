@@ -39,3 +39,7 @@ Abrir sempre a vista geral. A roda do mouse aproxima e afasta o mapa em torno do
 ## Revisão · Seleção de destino e orientação
 
 Retirar a aproximação por clique no fundo do mapa. Disponibilizar botões + e − com a mesma escala da roda. Clicar em estação, lugar ou marco seleciona o destino para orientação nos dois mapas. Um segundo clique no mesmo ponto desativa. Desenhar o caminho sobre as vias de pedestres do mapa quando houver conexão, com indicação direta tracejada quando as áreas estiverem desconectadas. A seleção acompanha a sessão e é limpa ao mudar de região.
+
+## Revisão · Rotas a pé e instruções de metrô
+
+Priorizar uma rota conectada na rede pedestre dos setores jogáveis. Quando essa rede não ligar origem e destino, procurar estações alcançáveis em cada lado e combinar caminhada, percurso TTC e caminhada final. Mostrar as etapas em inglês no HUD e no mapa. A rota azul representa a etapa de caminhada atual. Não oferecer uma linha direta através de áreas desconectadas. Reduzir a sensibilidade da roda e manter a escala visual na transição da vista geral para o zoom.

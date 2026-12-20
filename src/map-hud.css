@@ -61,3 +61,16 @@
 .map-key .key-dot.player { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); background: #274c40; }
 .map-key .key-dot.place { background: #2f7d86; }
 .map-key .key-dot.landmark { background: #b75d70; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.navigation-hud {
+  position: absolute; z-index: 3; left: 36px; top: 110px;
+  width: min(290px, calc(100vw - 40px)); padding: 12px 16px;
+  background: #fff8e6ed; border-radius: 12px; color: #245277;
+  font-size: 12px;
+}
+.navigation-hud[hidden], .navigation-map[hidden] { display: none; }
+.navigation-hud ol, .navigation-map ol { margin: 8px 0 0; padding-left: 19px; }
+.navigation-hud li, .navigation-map li { margin-block: 5px; }
+.navigation-map { max-height: 18dvh; overflow: auto; font-size: 12px; color: #245277; padding-top: 8px; }
+@media (pointer: coarse) {
+  .navigation-hud { left: 10px; top: 94px; width: 220px; max-height: 22dvh; overflow: auto; font-size: 11px; }
+}

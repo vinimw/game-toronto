@@ -222,11 +222,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
 
   const targets=arrivals.map(arrival=>({...arrival,pixel:xy(arrival.entrance)}));
   if(navigation){
-    const points=navigation.points??[position,navigation.target.destination];
+    const points=navigation.points??[];
     ctx.beginPath();
     points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
     ctx.strokeStyle='#fffaf0';ctx.lineWidth=6;ctx.stroke();
-    ctx.setLineDash(navigation.points?[]:[6,5]);
+    ctx.setLineDash([]);
     ctx.strokeStyle='#326fa0';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
     const [tx,ty]=xy(navigation.target.entrance);
     const x=Math.max(12,Math.min(width-12,tx)),y=Math.max(12,Math.min(height-12,ty));
@@ -281,7 +281,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
         .map(t=>({target:t,distance:Math.hypot(t.pixel[0]-px,t.pixel[1]-py)}))
         .filter(t=>t.distance<=15).sort((a,b)=>a.distance-b.distance)[0]?.target??null;
     },
-    center:localCenter,scale,radius:(east-west)/2,
+    center:localCenter,scale,radius:(width-34)/(2*scale),
     pointAt(px,py){
       const x=(px-width/2)/scale+(west+east)/2;
       const z=(py-height/2)/scale+(north+south)/2;
