@@ -68,7 +68,7 @@ function shopCentre(shop, edge) {
 export function yongeUnits(plan, edge, distance) {
   const names = plan.shops.filter(shop => shop.tags?.name && !shop.tags.level);
   const namedUnit = (shop,start,end) => ({
-    name:shop.tags.name, color:'#27292a', ...shops[shop.tags.name], ...shops[shop.osmId],start,end,
+    name:shop.tags.name, osmId:shop.osmId, color:'#27292a', ...shops[shop.tags.name], ...shops[shop.osmId],start,end,
   });
   const assigned = plan.osmId === MALL ? {0:392512316}
     : plan.osmId === ECONDOS ? {1:13764023918,3:7779302416,4:7779253324}

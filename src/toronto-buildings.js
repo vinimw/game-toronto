@@ -376,7 +376,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const plans=kept.filter(v=>!v.phantom).map(v=>{if(v.y0>(v.plan.minY??0)+.01)v.plan.minY=v.y0;return v.plan;});
   const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch(),condo=new Batch(),precast=new Batch();
   const outlines=plans.map(p=>p.ring);
-  const allShops=[], customSigns=[];
+  const allShops=[], customSigns=[], customShopIds=new Set();
   const box=new THREE.BoxGeometry(1,1,1);
   // A wall quad from a to b between y0 and y1, UVs in tiles.
   const wall=(batch,a,b,y0,y1,normal,color,tileW,tileH,v0=0)=>{
@@ -412,6 +412,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const shopUnits=(base,units,panel,sign,floorAt)=>{
     for(const unit of units){
       const {start,end,door,pier,color}=unit;
+      if(unit.osmId)customShopIds.add(unit.osmId);
       const width=end-start,centre=(start+end)/2;
       const y=floorAt?.(centre)??base;
       if(y<base)panel(start,end,y+4.16,base+4.2,.1,.15,pier??0x605953);
@@ -676,7 +677,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   }
   Batch.lift=0;
   // Shop signs: one atlas, one quad per named shop on its storefront.
-  const named=[...allShops.filter(s=>s.shop?.tags?.name).map(s=>({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()})),...customSigns];
+  const named=[...allShops.filter(s=>s.shop?.tags?.name&&!customShopIds.has(s.shop.osmId)).map(s=>({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()})),...customSigns];
   const atlas=named.length?signAtlas(named,quality==='low'?512:1024):null;
   named.forEach((s,i)=>{
     if(s.at){
