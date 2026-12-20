@@ -31,7 +31,7 @@ function mapIntersects(points,frame){
   return bounds[0]<=frame[2]&&bounds[2]>=frame[0]&&bounds[1]<=frame[3]&&bounds[3]>=frame[1];
 }
 
-export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800}={}){
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null}={}){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const compact=zoom==='minimap';
@@ -220,6 +220,29 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     });
   }
 
+  const targets=arrivals.map(arrival=>({...arrival,pixel:xy(arrival.entrance)}));
+  if(navigation){
+    const points=navigation.points??[position,navigation.target.destination];
+    ctx.beginPath();
+    points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
+    ctx.strokeStyle='#fffaf0';ctx.lineWidth=6;ctx.stroke();
+    ctx.setLineDash(navigation.points?[]:[6,5]);
+    ctx.strokeStyle='#326fa0';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
+    const [tx,ty]=xy(navigation.target.entrance);
+    const x=Math.max(12,Math.min(width-12,tx)),y=Math.max(12,Math.min(height-12,ty));
+    ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.strokeStyle='#326fa0';ctx.lineWidth=3;ctx.stroke();
+    if(compact){
+      const angle=Math.atan2(ty-y,tx-x);
+      if(tx!==x||ty!==y){
+        ctx.beginPath();ctx.moveTo(x+Math.cos(angle)*7,y+Math.sin(angle)*7);
+        ctx.lineTo(x+Math.cos(angle+2.4)*6,y+Math.sin(angle+2.4)*6);
+        ctx.lineTo(x+Math.cos(angle-2.4)*6,y+Math.sin(angle-2.4)*6);ctx.closePath();ctx.fillStyle='#326fa0';ctx.fill();
+      }
+    }else{
+      ctx.font='700 12px system-ui';ctx.textAlign='left';ctx.fillStyle='#245277';
+      ctx.fillText(navigation.target.name,12,32);
+    }
+  }
   function marker(point,{color,radius,square=false,offset=0}){
     const [x,y]=xy(point),at=Math.max(radius+2,Math.min(width-radius-2,x+offset));
     const row=Math.max(radius+2,Math.min(height-radius-2,y));
@@ -253,6 +276,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   if(showPlayer)marker(position,{color:'#274c40',radius:7});
   ctx.fillStyle='#354639';ctx.font='700 12px system-ui';ctx.textAlign='right';ctx.fillText('↑ N',width-8,15);
   return {
+    targetAt(px,py){
+      return targets.filter(t=>t.pixel[0]>=0&&t.pixel[0]<=width&&t.pixel[1]>=0&&t.pixel[1]<=height)
+        .map(t=>({target:t,distance:Math.hypot(t.pixel[0]-px,t.pixel[1]-py)}))
+        .filter(t=>t.distance<=15).sort((a,b)=>a.distance-b.distance)[0]?.target??null;
+    },
     center:localCenter,scale,radius:(east-west)/2,
     pointAt(px,py){
       const x=(px-width/2)/scale+(west+east)/2;

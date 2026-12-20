@@ -35,3 +35,7 @@ Um clique ou toque dentro da área desenhada do mapa geral passa ao zoom local c
 ## Revisão · Visão inicial e zoom contínuo
 
 Abrir sempre a vista geral. A roda do mouse aproxima e afasta o mapa em torno do cursor, com limites de escala. O clique no mapa geral continua abrindo a região selecionada. A legenda diferencia a seta da personagem dos pontos de lugares e marcos. Destinos visitados conservam a cor de sua categoria, para evitar confusão com a personagem.
+
+## Revisão · Seleção de destino e orientação
+
+Retirar a aproximação por clique no fundo do mapa. Disponibilizar botões + e − com a mesma escala da roda. Clicar em estação, lugar ou marco seleciona o destino para orientação nos dois mapas. Um segundo clique no mesmo ponto desativa. Desenhar o caminho sobre as vias de pedestres do mapa quando houver conexão, com indicação direta tracejada quando as áreas estiverem desconectadas. A seleção acompanha a sessão e é limpa ao mudar de região.

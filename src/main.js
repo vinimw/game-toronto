@@ -36,6 +36,7 @@ import {bindGameControls,keyboardMovement,movementInput,wantsToRun} from './cont
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
+import {walkGraph,stitchWalks} from './toronto-walk-graph.js';
 import {drawLocalMap} from './local-map.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
@@ -829,9 +830,26 @@ function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.r
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 // Spec 0019: the map frames 1.6 km around her, or the whole corridor (Keele to Union).
-let mapRadius=800;
+let mapRadius=800,navigation=null,navigationGraph=null,navigationWorld=null,navigationAt=null;
+function updateNavigation(position){
+  if(navigationWorld!==world){
+    navigation=null;navigationGraph=null;navigationWorld=world;navigationAt=null;
+  }
+  if(!navigation)return;
+  if(navigationAt&&Math.hypot(position[0]-navigationAt[0],position[1]-navigationAt[1])<8)return;
+  navigationAt=[...position];
+  if(!navigationGraph){
+    const features=[...world.features.filter(f=>f.kind==='path'),
+      ...(world.city?.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',tags:{highway:r.highway,layer:r.layer},points:r.points}))];
+    navigationGraph=walkGraph({features:[...features,...stitchWalks(features)]});
+  }
+  const route=navigationGraph.nodes?navigationGraph.route(position,navigation.target.destination):null;
+  navigation.points=route?.points??null;
+}
+
 let mapZoom='corridor',mapCenter=null,mapView=null,mapDrag=null,mapDrawQueued=false;
 const expandedCanvas=$('map-canvas');
+let mapDragged=false;
 const mapPanKeys={arrowleft:[64,0],arrowright:[-64,0],arrowup:[0,64],arrowdown:[0,-64]};
 function panExpandedMap(dx,dy){
   if(!mapOpen||mapZoom!=='local'||!mapView?.center)return;
@@ -847,11 +865,13 @@ function panExpandedMap(dx,dy){
 expandedCanvas.addEventListener('pointerdown',event=>{
   if(!expandedCanvas.classList.contains('pannable')||mapDrag||event.button!==0)return;
   mapDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  mapDragged=false;
   expandedCanvas.setPointerCapture(event.pointerId);
   expandedCanvas.classList.add('dragging');
 });
 expandedCanvas.addEventListener('pointermove',event=>{
   if(mapDrag?.id!==event.pointerId)return;
+  if(Math.hypot(event.clientX-mapDrag.x,event.clientY-mapDrag.y)>2)mapDragged=true;
   panExpandedMap(event.clientX-mapDrag.x,event.clientY-mapDrag.y);
   mapDrag.x=event.clientX;
   mapDrag.y=event.clientY;
@@ -875,14 +895,30 @@ function syncMapZoom(){
 function setMapZoom(zoom){mapZoom=zoom;syncMapZoom();}
 $('map-zoom').addEventListener('click',()=>setMapZoom(mapZoom==='local'?'corridor':'local'));
 expandedCanvas.addEventListener('click',event=>{
-  if(!mapOpen||mapZoom!=='corridor'||!mapView)return;
+  if(mapDragged){mapDragged=false;return;}
+  if(!mapOpen||!mapView)return;
   const rect=expandedCanvas.getBoundingClientRect();
-  const point=mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top);
-  if(!point)return;
-  mapCenter=point;
-  mapRadius=800;
-  setMapZoom('local');
+  const target=mapView.targetAt(event.clientX-rect.left,event.clientY-rect.top);
+  if(!target)return;
+  navigation=navigation?.target.id===target.id?null:{target,points:null};
+  navigationAt=null;minimapFrame=null;
+  updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  drawExpandedMap();
 });
+function zoomMap(factor,point){
+  if(!mapView||!world.city?.corridor)return;
+  const rect=expandedCanvas.getBoundingClientRect();
+  point??=mapView.pointAt(rect.width/2,rect.height/2);
+  if(!point||mapZoom==='corridor'&&factor>=1)return;
+  const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
+  if(radius>=18000){setMapZoom('corridor');return;}
+  const ratio=radius/mapView.radius;
+  const centre=mapView.center??mapView.pointAt(rect.width/2,rect.height/2);
+  mapCenter=[point[0]+(centre[0]-point[0])*ratio,point[1]+(centre[1]-point[1])*ratio];
+  mapRadius=radius;setMapZoom('local');
+}
+$('map-zoom-in').addEventListener('click',()=>zoomMap(.65));
+$('map-zoom-out').addEventListener('click',()=>zoomMap(1/.65));
 expandedCanvas.addEventListener('wheel',event=>{
   if(!mapOpen||!mapView||!world.city?.corridor)return;
   event.preventDefault();
@@ -891,23 +927,18 @@ expandedCanvas.addEventListener('wheel',event=>{
   if(!point)return;
   if(mapZoom==='corridor'&&event.deltaY>=0)return;
   const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
-  const radius=Math.max(70,Math.min(18000,mapView.radius*Math.exp(Math.max(-.7,Math.min(.7,delta*.002)))));
-  if(radius>=18000){setMapZoom('corridor');return;}
-  const factor=radius/mapView.radius;
-  const centre=mapView.center??mapView.pointAt(rect.width/2,rect.height/2);
-  mapCenter=[point[0]+(centre[0]-point[0])*factor,point[1]+(centre[1]-point[1])*factor];
-  mapRadius=radius;
-  setMapZoom('local');
+  zoomMap(Math.exp(Math.max(-.7,Math.min(.7,delta*.002))),point);
 },{passive:false});
 function drawExpandedMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
   const next=nextArrival(arrivalList,hasArrived);
   const position=[avatar.root.position.x,avatar.root.position.z];
+  updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius});
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation});
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
-  expandedCanvas.classList.toggle('zoomable',mapZoom==='corridor'&&Boolean(world.city?.corridor));
+
   if(mapCenter&&mapView?.center)mapCenter=mapView.center;
   $('map-recenter').classList.toggle('hidden',!mapCenter||!mapView?.center);
 }
@@ -922,9 +953,10 @@ function updateMinimap(time){
   if(!visible||modalOpen||mapOpen||time<minimapNextUpdate)return;
   minimapNextUpdate=time+125;
   const {x,z}=avatar.root.position,yaw=avatar.root.rotation.y;
+  updateNavigation([x,z]);
   if(minimapFrame?.world===world&&Math.hypot(x-minimapFrame.x,z-minimapFrame.z)<.5&&
     Math.abs(Math.atan2(Math.sin(yaw-minimapFrame.yaw),Math.cos(yaw-minimapFrame.yaw)))<.04)return;
-  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap'});
+  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap',navigation});
   minimapFrame={world,x,z,yaw};
 }
 function requestRecenter(){
