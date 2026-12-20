@@ -50,6 +50,7 @@ test('the ground mesh is the surface at() interpolates', async()=>{
     const v=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(p,index[t+k]));
     for(const [wa,wb,wc] of [[1/3,1/3,1/3],[.6,.3,.1],[.1,.1,.8]]){
       const x=v[0].x*wa+v[1].x*wb+v[2].x*wc,z=v[0].z*wa+v[1].z*wb+v[2].z*wc,y=v[0].y*wa+v[1].y*wb+v[2].y*wc;
+      if(ground.spans?.contains(x,z,1))continue; // spec 0084: a bridge deck is drawn on its own, over the land mesh
       assert.ok(Math.abs(ground.at(x,z)-y)<1e-3);
     }
   }

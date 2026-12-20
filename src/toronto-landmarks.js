@@ -17,6 +17,7 @@ import {redpathRoehamptonObstacles,redpathRoehamptonAnchors,parkedCars} from './
 import {line5Anchors} from './line-5-condos.js';
 import {parkwoodAnchors} from './parkwood.js';
 import {chinatownAnchors} from './chinatown.js';
+import {casaLomaAnchors} from './casa-loma.js';
 import {streetGrillObstacles} from './street-grill-bar.js';
 import {izakayaObstacles} from './baldwin-23.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
@@ -38,6 +39,8 @@ export const LANDMARK_MODELS={
   'line-5-condos':{far:'assets/landmarks/line-5-condos-far.glb',near:'assets/landmarks/line-5-condos-near.glb',nearRadius:600},
   // Spec 0081 (V14): 6 Parkwood Ave and the fronts of Parkwood Ave.
   'parkwood-6':{far:'assets/landmarks/parkwood-6-far.glb',near:'assets/landmarks/parkwood-6-near.glb',nearRadius:500},
+  // Spec 0084 (V15.02): Casa Loma, 1 Austin Terrace (reads from the whole hill: far is the massing and its roofs).
+  'casa-loma':{far:'assets/landmarks/casa-loma-far.glb',near:'assets/landmarks/casa-loma-near.glb',nearRadius:700},
   // Spec 0083 (V15): Street Grill Bar, 20 Baldwin St (Baldwin Village, Chinatown).
   'street-grill-bar':{near:'assets/landmarks/street-grill-bar-near.glb',nearRadius:300},
   'japanese-yakitori-izakaya':{near:'assets/landmarks/japanese-yakitori-izakaya-near.glb',nearRadius:300}, // revisão 1: 23 Baldwin St
@@ -153,7 +156,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
   const anchors=[...parkerAnchors(data?.landmarks),...line5Anchors(data?.landmarks),...parkwoodAnchors(data?.landmarks),...eglintonWestAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton')),
-    ...chinatownAnchors(data?.landmarks)]; // spec 0083: Chinatown's corners and Street Grill Bar
+    ...chinatownAnchors(data?.landmarks),...casaLomaAnchors(data?.landmarks)]; // spec 0083: Chinatown's corners and Street Grill Bar
   if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},

@@ -7,12 +7,15 @@ import {line5Anchors} from './line-5-condos.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
 import {redpathRoehamptonAnchors} from './redpath-roehampton.js';
 import {chinatownAnchors} from './chinatown.js';
+import {parkwoodAnchors} from './parkwood.js';
+import {casaLomaAnchors} from './casa-loma.js';
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
   return [...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
-    ...chinatownAnchors(list)]; // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
+    ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
+    ...parkwoodAnchors(list),...casaLomaAnchors(list)]; // spec 0084: `?spawn=parkwood-6`, `?spawn=casa-loma`, the route corners
 }
 export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;

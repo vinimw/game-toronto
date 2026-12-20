@@ -115,7 +115,7 @@ test('Midtown looks like today: glass condos, the concrete station block, paved 
   // Midtown: bare construction land and paved commercial land, under the lawns; nowhere else.
   const midtown=all.filter(d=>d.midtown);
   assert.ok(midtown.length>=40,'Midtown sectors are marked');
-  assert.ok(all.every(d=>!d.midtown||d.bounds[1]<-3000),'only Midtown is marked');
+  assert.ok(all.every(d=>!d.midtown||d.bounds[1]<-2600),'only Midtown is marked'); // spec 0084: down to Davenport Rd (Casa Loma)
   const plazas=midtown.flatMap(d=>d.plazas??[]);
   assert.ok(plazas.some(p=>p.surface==='dirt'&&p.under),'construction land is bare earth');
   assert.ok(plazas.some(p=>p.surface==='concrete'&&p.under),'commercial land is paved');

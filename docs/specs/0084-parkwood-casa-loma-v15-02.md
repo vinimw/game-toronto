@@ -1,0 +1,71 @@
+# 0084 · De 6 Parkwood Ave até Casa Loma a pé: três rotas reais e o exterior do castelo (Toronto V15.02)
+
+- **Status:** implementada (validação visual e manual do dono pendente; desempenho em celular físico não medido)
+- **Data:** 2026-12-20
+- **Área:** mapa-dados, render, colisão, ui, performance, assets
+- **Depende de:** 0043 (pipeline de landmarks), 0077 (Midtown: fonte mesclada `under`, caixas de Midtown, St Clair West), 0078 (travessias geradas e árvores de parque estimadas no Midtown), 0080 (links `?spawn=`), 0081 (`parkwood-6`, âncoras e contrato da entrada da casa, que não muda), 0083 (recuo global de fachadas, `?spawn=x,z`)
+- **Afeta:** `tools/fetch_toronto_casa_loma.py` (novo), `tools/data/toronto-casa-loma.osm-source.json.gz` (novo), `tools/data/toronto-casa-loma-trees.json.gz` (novo), `tools/import_toronto_city.py`, `tools/toronto_corridor.py` (`AXES`, `MIDTOWN_BOXES`, `CASA_LOMA_BOX`, `LANDMARKS`, `roofHeight` das partes do Casa Loma, numeração das travessias), `public/data/toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `src/casa-loma.js` (novo), `tools/landmarks/casa-loma.mjs` (novo), `tools/landmarks/build-landmarks.mjs`, `public/assets/landmarks/casa-loma-{near,far}.glb` (novos), `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `src/local-map.js`, `src/spawn-link.js`, `tools/check-pages-dist.mjs`, `tools/test_import_toronto_city.py`, `tests/casa-loma.test.js` (novo)
+- **Specs lidas antes de começar:** INDEX, 0043, 0077, 0078, 0080, 0081, 0083
+
+## Contexto
+Task V15.02 do board (issue #73): ligar 6 Parkwood Ave (já jogável, spec 0081) a Casa Loma (1 Austin Terrace, M5R 1X8) por pelo menos duas rotas a pé reais e distintas, com o bairro inteiro no caminho (casas, ruas, calçadas, travessias, árvores, relevo) e o exterior do castelo reconhecível. Só exterior: nada de salas, túneis, visitas guiadas, ingressos ou memórias.
+
+## Identificação (fontes)
+- **Casa Loma**: contorno OSM 198471666 (`name=Casa Loma`, `addr:housenumber=1`, `addr:street=Austin Terrace`, `building:material=stone`, `building:colour=grey`, `roof:colour=#b22222`, `wikidata=Q1046446`), em 43,6781 N, −79,4095 O (Wikipedia/casaloma.ca conferem). O OSM traz **100 `building:part`** dentro do contorno com `height`, `min_height`, `roof:shape` (`pyramidal`, `skillion`) e `roof:height` — torres de 35–37 m (a torre redonda escocesa, 45 vértices, telhado cônico de 9,5 m; a coroa da torre normanda, 29–37 m), as colunas do porte-cochère (norte) e da loggia (oeste). Os estábulos (198471670, 330 Walmer Rd, tijolo) ficam do outro lado da Austin Terrace e continuam nos setores.
+- **Referência visual**: a foto principal da Wikipedia (fachada dos jardins) e o site oficial, **só observadas** e descritas com nossas palavras: pedra cinza-amarelada rústica, molduras de pedra creme em volta de janelas altas com mainéis, parapeitos com ameias nos telhados planos, telhados de telha vermelha (pirâmides e cones nas torres), a torre normanda quadrada com coroa em balanço e ameias, arcos na base. O `roof:colour` vermelho do OSM confere com a foto. Nada foi copiado (sem textura, sem imagem no repositório).
+- **Relevo**: o castelo fica no alto da escarpa de Davenport (antiga margem do lago Iroquois); o HRDEM 2 m (já no `toronto-terrain.json` desde a 0077) dá ~25 m de desnível entre a Davenport Rd e a Austin Terrace.
+- **Rede de pedestres** (OSM, `tools/data/toronto-casa-loma.osm-source.json.gz`, grafo derivado por Dijkstra nas vias e calçadas públicas, sem `access=private`):
+  - **Rota A — direta (~0,9 km)**: porta de 6 Parkwood Ave → Parkwood Ave até a St Clair Ave W → oeste pela St Clair até a Spadina Rd (cruzamento nó em 4338 E · 3594 N local) → Spadina Rd para o sul (passa pela ponte sobre o Nordheimer Ravine e pela Russell Hill Dr) → Austin Terrace (4526, −2950) → oeste até o forecourt do castelo.
+  - **Rota B — residencial (~1,1 km)**: igual até a Spadina Rd & Russell Hill Dr (4437, −3276) → oeste pela Russell Hill Dr → Walmer Rd (ponta norte em 4295, −3294) → sul pela Walmer Rd, passando pela Castle View Ave (4385, −2991) → Austin Terrace & Walmer Rd (4410, −2907), no lado oeste do castelo. Difere da A em ~500 m de rua (Walmer em vez de Spadina) e as duas se cruzam pela Castle View Ave e pela Austin Terrace (dá para trocar de rota nesses cruzamentos e na Russell Hill Dr).
+  - **Rota C — cênica (laço a partir da Austin Terrace)**: Walmer Rd descendo a escarpa até a Davenport Rd (4400, −2728) → leste pela Davenport até a Spadina Rd (4583, −2792) → **Baldwin Steps** (OSM 22484699, `highway=steps`, 110 degraus, 1913, públicos) → trilha (22484701) até a Spadina Rd & Austin Terrace. A subida tem caminho alternativo sem degraus pela própria Walmer Rd.
+  - Testado e descartado: um "atalho" pelos terrenos do castelo (os jardins são pagos/privados) e a Wells Hill Ave/Lyndhurst Ave (válida, mas ~1,9 km e fora do recorte compacto).
+- **Árvores**: City of Toronto Street Tree Data (OGL – Toronto), alas 11 e 12, na caixa do download (3 242 árvores).
+
+## Decisão
+1. **Dados** (`tools/fetch_toronto_casa_loma.py`): 16 tiles da API do OSM na caixa 43,6745–43,6865 N × −79,4190 a −79,4030 O (St Clair Ave W até a Davenport Rd; Bathurst St até Poplar Plains), 32 510 elementos, mais as árvores da Prefeitura. O importador mescla o arquivo **por baixo** dos antigos (`under`, como a 0077/0083) e **não acrescenta nada ao norte de 43,6810**: via sem nó ao sul dessa linha e ponto marcado ao norte dela ficam de fora (`casa_loma_keep`), então os setores aprovados de Parkwood/St Clair W não mudam (só ganham a marca `casaLoma`).
+2. **Setores jogáveis**: novos eixos em `AXES` — Spadina Rd (St Clair até a Davenport), Austin Terrace, Walmer Rd (Russell Hill Dr até a Davenport), Russell Hill Dr, Castle View Ave e Davenport Rd (Walmer até Spadina). Regra de sempre (180 m dos eixos). **+18 setores jogáveis** (466 → 484). Nenhum setor deixou de ser jogável.
+3. **Regras de chão do Midtown**: a área ao sul da caixa de Parkwood até a Davenport (`(3900, −3189, 4800, −2690)`) entra em `MIDTOWN_BOXES`: travessias geradas onde a calçada cruza uma rua sem faixa mapeada (0078 rev. 6), entradas de garagem ligadas à calçada, árvores estimadas em parques pequenos (Casa Loma Parkette). As travessias dessa caixa têm numeração própria (−84000…), para não deslocar os ids das travessias já aprovadas do Midtown.
+4. **Distrito** (`CASA_LOMA_BOX` = `CASA_LOMA_BOUNDS` = [4250, −3620, 4700, −2690] m): os setores que tocam a caixa ganham `casaLoma: true` (usado pelos testes e pelo mapa; nenhuma regra visual nova).
+5. **Casa Loma** (landmark `casa-loma`, contorno 198471666 e as 100 partes; o importador agora guarda o `roof:height` das partes dele): modelo gerado `tools/landmarks/casa-loma.mjs`, `near` (raio 700 m) e `far` (massa e telhados, vê-se de longe na colina).
+   - cada parte vira um bloco de pedra da sua `min_height` à sua `height`; `pyramidal` vira pirâmide (cone na torre redonda) de telha vermelha com o `roof:height` do OSM; `skillion` (os telhados íngremes das alas) vira telhado de quatro águas pelo eixo longo;
+   - telhado plano exposto (nada apoiado nele) ganha parapeito de pedra creme e **ameias** a cada 1,5 m; uma parede encostada em parte mais alta não ganha;
+   - janelas em toda parede externa (uma baia a cada 3,6 m, um andar a cada 4,2 m — ESTIMADO): moldura de pedra creme, vidro escuro, mainel e travessa; no térreo, verga em arco escalonado;
+   - colunas do porte-cochère e da loggia como fustes de pedra; porta de madeira dupla sob o porte-cochère, com luz quente atrás;
+   - **referência de altura**: as alturas do OSM contam do nível da entrada (forecourt norte); o y = 0 do modelo é o chão mais baixo sob o contorno (regra da 0043), então o castelo fica sobre uma base de pedra do lado dos jardins, como o real.
+   O forecourt, a fonte, os gramados, canteiros, muros e caminhos em volta vêm dos setores (OSM); os jardins pagos ao sul não ganham acesso novo.
+6. **Colisão**: o contorno é sólido (regra da 0043). Ruas, calçadas, travessias, a escada e os postes vêm dos setores; o personagem sobe a escada pelo chão do HRDEM (sem sistema de escalada novo).
+7. **Âncoras** (`content: 'pending'`): `casa-loma:entrance` (forecourt, diante do porte-cochère), `casa-loma:front-view` (Austin Terrace), `casa-loma:west-view` (Austin Terrace & Walmer Rd), `casa-loma:east-view` (alto dos Baldwin Steps) e as esquinas das rotas `casa-loma:st-clair-spadina`, `:spadina-russell-hill`, `:walmer-russell-hill`, `:walmer-castle-view`, `:spadina-austin`, `:walmer-davenport`, `:baldwin-steps` — pontos de calçada fora de prédios e do leito da rua. Todas entram em `?spawn=`; **6 Parkwood Ave também** (`?spawn=parkwood-6`, `:street-view`, `:st-clair-side`), sem mudar o spawn inicial nem o contrato travado da casa.
+8. **Mapa e descoberta**: distrito "Casa Loma · Spadina Rd · Austin Terrace" no mapa; descoberta de landmark **Casa Loma** diante do porte-cochère (7 m, por fora). Nunca objetivo. Texto em inglês, sem ingresso, visita ou memória.
+
+## Alternativas consideradas
+- **Cena separada para Casa Loma** — quebraria a caminhada contínua pedida. Descartada.
+- **Mesclar o download novo por cima** — trocaria elementos aprovados de Parkwood/St Clair. Descartada: `under` e o corte ao norte de 43,6810.
+- **Modelar o castelo à mão** — perderia a volumetria real; as 100 partes do OSM já trazem torres, alturas e telhados. O gerador as segue.
+- **Textura por foto nas fachadas** — proibido (nada de Google) e pesado no celular; geometria original com cores.
+- **Rota B pela Wells Hill Ave/Lyndhurst Ave** — válida, mas o dobro da distância e mais setores; a Walmer Rd é a alternativa residencial natural.
+- **Atalho pelos jardins do castelo** — terreno pago/privado; não entra.
+
+## Impactos e riscos
+- Dados: 18 setores viraram jogáveis; contextos vizinhos ganharam casas, árvores e calçadas; os aprovados de Parkwood/St Clair só ganharam `casaLoma`.
+- Desempenho: GLB near ~930 KB (~18,6 mil triângulos), far ~235 KB (~5,1 mil); a área é residencial (casas em lote, árvores de rua).
+- Relevo: a escada dos Baldwin Steps é subida pelo chão do HRDEM (8 m de grade), não degrau a degrau.
+- **Ponte da Spadina Rd sobre o Nordheimer Ravine** (`LAND_SPANS` em `src/toronto-ground.js`): o HRDEM é o fundo do vale, ~14 m abaixo da rua, e a rota A mergulhava nele (121 % de inclinação). A ponte (OSM 774660127 e as calçadas 1212388655/1212388656, `bridge=yes`) vira um tabuleiro como as pontes da 0072 (mesmo `spanDecks`/`buildSpans`: laje, parapeitos, pilares), reto entre os encontros; o regrade de rua pula a via da ponte. Vale para qualquer cena da cidade, com ou sem orla.
+- Testes antigos ajustados: o limite de tamanho de `toronto-city.osm.json` passou de 1 000 000 para 1 050 000 bytes (o índice de setores cresceu 4 KB); a marca `midtown` agora desce até z −2600; "Casa Loma" é nome próprio no teste de inglês (`casa` estava na lista de palavras); a malha do chão não é comparada sobre um tabuleiro de ponte.
+
+## Resultado
+- **Arquivos**: ver *Afeta*, mais `src/toronto-ground.js` (ponte), `tests/toronto-ground.test.js`, `tests/toronto-expansion.test.js`, `tests/midtown.test.js`, `tests/english-only.test.js`.
+- **Dados**: 18 setores novos jogáveis (466 → 484; inclui `toronto:20:-20`, um trecho da Spadina Rd ao norte da St Clair que o eixo alcança); os setores aprovados de Parkwood e St Clair W (`21:-17` a `23:-19`) só ganharam `casaLoma: true`; os do Midtown/Eglinton ficaram idênticos (numeração própria das travessias).
+- **Rotas medidas no grafo OSM**: A ≈ 0,9 km; B ≈ 1,1 km (500 m distintos pela Walmer Rd); C ≈ 0,6 km de laço com os 110 degraus. Inclinação máxima do chão ao longo de A e B < 20 % (com a ponte); a C passa de 25 % na ladeira da Walmer Rd e ~46 % nos degraus (excluídos).
+- **Testes**: `npm test` → **481/481** em JS (9 novos em `tests/casa-loma.test.js`: setores e eixos, ruas de cada rota, identidade e 100 partes do castelo, LOD e Pages, colisão e âncoras livres, links `?spawn=` e descoberta só exterior, **ida e volta Parkwood ↔ Casa Loma e rotas distintas (sem a Spadina Rd a B chega, sem a Walmer a A chega) e o laço C**, inclinação, ponte do Nordheimer) e **14/14** do importador em Python.
+- **Builds**: `npm run build` OK; `PAGES_BASE_PATH=/game-toronto/ npm run build` OK; `node tools/check-pages-dist.mjs`: "Pages artifact verified" (inclui `casa-loma-near.glb` e `casa-loma-far.glb`).
+- **Navegador** (desktop, painel interno, dev em `:5177`): `?spawn=casa-loma:front-view`, `?spawn=casa-loma:west-view` e a ponte da Spadina Rd carregam sem erro; o castelo aparece com torres, telhados vermelhos, ameias e janelas; a ponte tem tabuleiro e parapeitos sobre o vale. Contador do jogo: 79–85 FPS diante do castelo com o painel visível (Mac de desenvolvimento); **não é medição de p95 nem de celular**.
+- **Não medido**: p95 de frame, draw calls e memória por comparação com a linha de base; celular físico e Safari. Medir antes de expandir o mapa.
+- **Limitações**: fachadas do castelo interpretadas (sem entalhe, sem chaminés, sem vitrais; janelas por regra); a cor da pedra é uma média; os jardins e terraços do sul só como gramado/canteiros do OSM; o Nordheimer Ravine aparece sem a mata (o OSM mapeia `natural=wood`, não desenhado nesta PR); a escada é uma rampa no chão do HRDEM, não degraus modelados; casas do bairro pelo gerador genérico de casas (sem fachada individual por referência); sem comparação aérea ou de rua contra imagens de referência.
+- **Checklist manual do dono**: abrir `?spawn=parkwood-6` e andar pela rota A (St Clair → Spadina Rd → ponte → Austin Terrace); voltar pela rota B (Austin Terrace → Walmer Rd → Russell Hill Dr → Spadina Rd); trocar de rota na Castle View Ave; descer a Walmer Rd até a Davenport e subir pelos Baldwin Steps; olhar o castelo de frente (`casa-loma:front-view`), do oeste e do alto da escada; abrir o mapa; repetir no celular.
+
+## Pendências (até o OK do dono)
+- Validação visual do castelo, das rotas e do bairro.
+- Medir FPS/p95 em GPU real e no celular físico.
+
+## Notas posteriores
+*(append-only)*

@@ -15,6 +15,7 @@ import {buildRedpathRoehampton} from './redpath-roehampton.mjs';
 import {buildLine5Condos} from './line-5-condos.mjs';
 import {buildParkwood6} from './parkwood-6.mjs';
 import {buildStreetGrillBar} from './street-grill-bar.mjs';
+import {buildCasaLoma} from './casa-loma.mjs';
 import {buildBaldwin23} from './baldwin-23.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
@@ -48,7 +49,9 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'parkwood-6':[buildParkwood6,['near','far']],
   // Spec 0083 (V15): Street Grill Bar, 20 Baldwin St (a small two-storey front: near only).
   'street-grill-bar':[buildStreetGrillBar,['near']],
-  'japanese-yakitori-izakaya':[buildBaldwin23,['near']]}; // revisão 1: 23 Baldwin St, across the street
+  'japanese-yakitori-izakaya':[buildBaldwin23,['near']], // revisão 1: 23 Baldwin St, across the street
+  // Spec 0084 (V15.02): Casa Loma (reads from the whole hill: far is the massing and its tiled roofs).
+  'casa-loma':[buildCasaLoma,['near','far']]};
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;
