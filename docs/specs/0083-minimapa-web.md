@@ -27,3 +27,7 @@ Minimapa de 174 × 136 px com seta de rumo, janela de 230 m e atualização limi
 ## Revisão · Navegação no zoom local
 
 Permitir arrastar o mapa local com mouse ou toque e movimentar a vista com as setas. O zoom e a posição da personagem continuam independentes do centro exibido. A opção de recentralizar aparece após mover o mapa. Ao reabrir, a vista local começa na personagem. Manter o minimapa do HUD centrado e a vista do corredor com enquadramento geral.
+
+## Revisão · Aproximar um ponto do mapa geral
+
+Um clique ou toque dentro da área desenhada do mapa geral passa ao zoom local centrado na coordenada selecionada. Usar a inversa da projeção do canvas para respeitar o ajuste à janela, as margens e a densidade de pixels. O botão Whole corridor volta à vista geral. Recenter continua voltando à posição da personagem.

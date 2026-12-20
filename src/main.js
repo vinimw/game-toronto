@@ -865,8 +865,21 @@ $('map-recenter').addEventListener('click',()=>{
   drawExpandedMap();
   $('close-map').focus({preventScroll:true});
 });
-$('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor':'local';$('map-zoom').textContent=mapZoom==='local'?'Whole corridor':'Near you';
-  $('map-zoom').setAttribute('aria-pressed',String(mapZoom==='corridor'));drawExpandedMap();});
+function setMapZoom(zoom){
+  mapZoom=zoom;
+  $('map-zoom').textContent=zoom==='local'?'Whole corridor':'Near you';
+  $('map-zoom').setAttribute('aria-pressed',String(zoom==='corridor'));
+  drawExpandedMap();
+}
+$('map-zoom').addEventListener('click',()=>setMapZoom(mapZoom==='local'?'corridor':'local'));
+expandedCanvas.addEventListener('click',event=>{
+  if(!mapOpen||mapZoom!=='corridor'||!mapView)return;
+  const rect=expandedCanvas.getBoundingClientRect();
+  const point=mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top);
+  if(!point)return;
+  mapCenter=point;
+  setMapZoom('local');
+});
 function drawExpandedMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
@@ -875,6 +888,7 @@ function drawExpandedMap(){
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
     known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position});
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
+  expandedCanvas.classList.toggle('zoomable',mapZoom==='corridor'&&Boolean(world.city?.corridor));
   if(mapCenter&&mapView?.center)mapCenter=mapView.center;
   $('map-recenter').classList.toggle('hidden',!mapCenter||!mapView?.center);
 }

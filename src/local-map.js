@@ -252,5 +252,12 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   }
   if(showPlayer)marker(position,{color:'#274c40',radius:7});
   ctx.fillStyle='#354639';ctx.font='700 12px system-ui';ctx.textAlign='right';ctx.fillText('↑ N',width-8,15);
-  return {center:localCenter,scale};
+  return {
+    center:localCenter,scale,
+    pointAt(px,py){
+      const x=(px-width/2)/scale+(west+east)/2;
+      const z=(py-height/2)/scale+(north+south)/2;
+      return x>=west&&x<=east&&z>=north&&z<=south?[x,z]:null;
+    },
+  };
 }

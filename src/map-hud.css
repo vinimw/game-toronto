@@ -57,3 +57,4 @@
 #map-panel .map-heading { gap: 8px; }
 #map-panel .map-heading h2 { margin-right: auto; }
 #map-panel .map-recenter { padding-inline: 10px; }
+#map-panel canvas.zoomable { cursor: zoom-in; touch-action: manipulation; }
