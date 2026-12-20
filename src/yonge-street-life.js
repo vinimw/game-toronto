@@ -32,6 +32,17 @@ export function buildYongeStreetLife(sector,quality){
       batch.add(box,place(x+.86,y+.22,z+.94,0,[.34,.43,.18]),0x4e5050);
       obstacles.push({id:`yonge:plaza-bench:${i}`,x:x+.24,z,halfX:.85,halfZ:1.5,height:.72,kind:'furniture'});
     }
+    // Seat groups along Eglinton East, away from the door threshold and curb.
+    const eastSeats=[[5401.3,-6079.2],[5411.8,-6082.3]];
+    const yaw=.28;
+    for(const [i,[x,z]] of eastSeats.entries()){
+      const y=groundY(x,z)+.14;
+      batch.add(box,place(x,y+.43,z,yaw,[2.05,.08,.51]),0x86664a);
+      for(const t of [-.73,.73]){
+        batch.add(box,place(x+Math.cos(yaw)*t,y+.21,z-Math.sin(yaw)*t,yaw,[.11,.42,.4]),0x3d4141);
+      }
+      obstacles.push({id:`yonge:east-seat:${i}`,x,z,yaw,halfX:1.025,halfZ:.255,height:.5,kind:'furniture'});
+    }
   }
   if(broadway){
     const x=5332.9,z=-6352.5,y=groundY(x,z)+.14;

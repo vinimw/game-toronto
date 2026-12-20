@@ -39,3 +39,23 @@ test('the Centre and TD signs fit the Midtown footprint edges', async () => {
     assert.ok(labels.includes(name), name);
   }
 });
+
+test('neighbouring shop points retain distinct names and fit the street front', async () => {
+  const plans = await loadPlans('26_-31');
+  const plan = plans.find(building => building.osmId === 167925715);
+  const units = plan.edges.flatMap(edge => yongeUnits(plan,edge,nearSegment));
+  const expected = plan.shops.map(shop => shop.tags.name).filter(Boolean).sort();
+  assert.deepEqual(units.map(unit => unit.name).sort(),expected);
+  for(const unit of units)assert.ok(unit.end-unit.start >= 1.5);
+});
+
+test('anchor shops use the named businesses on their mapped buildings', async () => {
+  const plans = [...await loadPlans('26_-31'),...await loadPlans('26_-32')];
+  for(const [osmId,edgeIndex,name] of [
+    [34228019,0,'Indigo'],[96001394,21,'Shoppers Drug Mart'],
+    [804493285,1,'Moru Japanese Katsu'],[804493285,3,"The Burger's Priest"],[804493285,4,'TD'],
+  ]){
+    const plan=plans.find(building=>building.osmId===osmId);
+    assert.deepEqual(yongeUnits(plan,plan.edges[edgeIndex],nearSegment).map(unit=>unit.name),[name]);
+  }
+});

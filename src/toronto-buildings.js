@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
 import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
-import {MALL,isYongeFrontage,yongeUnits,dressYongeWall} from './yonge-frontages.js';
+import {MALL,ECONDOS,EDISON,isYongeFrontage,yongeUnits,dressYongeWall} from './yonge-frontages.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
@@ -352,7 +352,7 @@ function signAtlas(shops,size){
     ctx.font=`600 ${Math.round(h*.52)}px "Helvetica Neue", Arial, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
     if(shop.script)ctx.font=`italic 700 ${Math.round(h*.77)}px "Brush Script MT", "Apple Chancery", cursive`;
     ctx.fillStyle=shop.ink??'#f4efe2';
-    const label=shop.script?name:name.toUpperCase();
+    const label=shop.script||shop.preserveCase?name:name.toUpperCase();
     if(shop.at){
       const scale=size*.84/Math.max(1,ctx.measureText(label).width);
       ctx.save();
@@ -455,7 +455,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
         panel(start+.09,end-.09,y+3.19,y+3.34,.49,.74,unit.canopy);
         panel(start+.09,end-.09,y+3.04,y+3.23,.86,.08,unit.canopy);
       }
-      sign({...unit,centre,width:Math.min(width*.94,Math.max(3,unit.name.length*(door ? .65 : .45))),y:y+3.41,height:.7,depth:.31});
+      if(!unit.hideSign)sign({...unit,centre,width:Math.min(width*.94,Math.max(3,unit.name.length*(door ? .65 : .45))),y:y+3.41,height:.7,depth:.31});
     }
   };
   // Extruded prism for a ring between y0 and y1 in the given style.
@@ -469,10 +469,10 @@ export function buildTorontoBuildings(world,features,quality='high'){
       if(edge&&y0===0){
         const {panel,sign}=frontageTools(plan,edge);
         dressYongeWall(plan,edge,y0,y1-y0,panel,sign);
-        if(isYongeFrontage(edge)&&plan.osmId!==MALL&&plan.osmId!==804493285){
+        if(isYongeFrontage(edge)||plan.osmId===ECONDOS){
           const units=yongeUnits(plan,edge,nearSegment);
           if(units.length){
-            const stepped=[110481142,167925715].includes(plan.osmId);
+            const stepped=[110481142,167925715,EDISON,ECONDOS].includes(plan.osmId);
             const sidewalkFloor=stepped?t=>{
               const u=t/edge.length;
               const x=a[0]+(b[0]-a[0])*u+normal[0]*.55;
@@ -502,7 +502,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
         wall(condo,a,b,y0,y1,normal,plan.glassTint,6,5.7,y0/5.7);
         if(parapet&&length>=10&&y1-y0>14){
           const yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),w=length*.7,mid=[(a[0]+b[0])/2+normal[0]*.75,(a[1]+b[1])/2+normal[1]*.75];
-          for(let y=y0+2*STOREY.tower;y<y1-1;y+=STOREY.tower)trim.add(box,place(mid[0],y,mid[1],yaw,[w,.16,1.5]),SLAB);
+          for(let y=Math.max(y0+2*STOREY.tower,plan.osmId===ECONDOS?4*STOREY.tower:0);y<y1-1;y+=STOREY.tower)trim.add(box,place(mid[0],y,mid[1],yaw,[w,.16,1.5]),SLAB);
         }
         if(parapet)ledge(a,b,y1+.45,.06,.9,SLAB);
         continue;
@@ -632,7 +632,8 @@ export function buildTorontoBuildings(world,features,quality='high'){
       // Spec 0077 (revisão 1): a residential tower of glass is a condo, not an office curtain wall.
       const storey=STOREY.tower,style=plan.glass||plan.face==='glass'?(HOMES.has(plan.feature.tags?.building)?'condo':'glass'):'tower';
       const volumes=[];
-      if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
+      if(plan.osmId===EDISON)volumes.push({ring:plan.ring,y0:0,y1:GROUND_SHOP,draw:'brick'});
+      else if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
       for(const part of plan.parts){
         if(!part.levels)continue;
         const ring=normalizeRing(part.points);if(!ring)continue;
