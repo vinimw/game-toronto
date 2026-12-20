@@ -45,8 +45,9 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         # Spec 0080 (V13.1): on west past Oriole Pkwy to Sake Bar Kushi (257 Eglinton Ave W).
         (r'^Eglinton Avenue West$', -79.4072, -79.3980, 43.7040, 43.7080),
         (r'^Eglinton Avenue East$', -79.3990, -79.3935, 43.7040, 43.7090),
-        (r'^Yonge Street$', -79.4000, -79.3955, 43.69935, 43.7120),
+        (r'^Yonge Street$', -79.4000, -79.3955, 43.6962, 43.7120),
         (r'^Manor Road (East|West)$', -79.4008, -79.3945, 43.7016, 43.7035),
+        (r'^Davisville Avenue$', -79.3970, -79.3945, 43.6967, 43.6990),
         (r'^Redpath Avenue$', -79.3950, -79.3910, 43.7060, 43.7122),
         (r'^Broadway Avenue$', -79.3992, -79.3910, 43.7095, 43.7120),
         # St Clair West Station to 6 Parkwood Ave.
@@ -70,7 +71,7 @@ PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones':
 # tools/fetch_toronto_midtown.py). There the OSM paved areas count, commercial and retail land is paved
 # and construction land is bare earth.
 MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
-                 (4470, -5960, 4712, -5700), (5150, -5550, 5745, -5180))  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
+                 (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800))  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
 # Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
@@ -577,9 +578,8 @@ def classify_sectors(axes, scene_bounds, extent):
             inside_scene = scene_bounds[0] <= bounds[0] and bounds[2] <= scene_bounds[2] and scene_bounds[1] <= bounds[1] and bounds[3] <= scene_bounds[3]
             if inside_scene:
                 continue
-            # Manor's OSM source ends at the north edge of the Davisville
-            # block. Keep the last complete row (Belsize) playable.
-            if row == -26 and 26 <= col <= 28 and near <= CONTEXT_REACH:
+            # Keep the partial row beyond the Davisville extract as scenery.
+            if row >= -24 and 25 <= col <= 29 and near <= CONTEXT_REACH and bounds[1] < -4200:
                 context.add(sid)
             elif near <= PLAY_REACH:
                 playable.add(sid)

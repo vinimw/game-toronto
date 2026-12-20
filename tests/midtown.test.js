@@ -135,3 +135,13 @@ test('the two Eglinton doors activate the same subway destination',async()=>{
   }
   assert.equal(registry.filter(item=>item.id==='eglinton-station').length,1);
 });
+
+test('Yonge and Soudan construction depression meets the bordering sidewalks',async()=>{
+  const {data,terrain}=await load();
+  const {roads}=await read('public/data/toronto-overview.json');
+  const ground=torontoGround(terrain,data.terrainBox,{roads:roads.filter(road=>!road.walk)});
+  const edge=ground.at(5414,-5804);
+  for(const [x,z] of [[5432,-5816],[5456,-5832],[5464,-5824]]){
+    assert.ok(Math.abs(ground.at(x,z)-edge)<1.25,`${x},${z} follows the sidewalk grade`);
+  }
+});

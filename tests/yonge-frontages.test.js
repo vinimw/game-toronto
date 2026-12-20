@@ -75,3 +75,22 @@ test('Yonge–Manor businesses face their actual streets in playable sectors', a
     assert.equal(city.sectors.find(s=>s.id===id)?.status,'playable',id);
   }
 });
+
+test('Yonge continues past the former map edge to the Davisville intersection', async () => {
+  const city=JSON.parse(await readFile(new URL('../public/data/toronto-city.osm.json',import.meta.url),'utf8'));
+  const routes=[];
+  for(const row of [-28,-27,-26,-25]){
+    const sector=city.sectors.find(s=>s.id===`toronto:27:${row}`);
+    assert.equal(sector?.status,'playable');
+    const tile=JSON.parse(await readFile(new URL(`../public/${sector.context}`,import.meta.url),'utf8'));
+    assert.ok(tile.buildings.length>0);
+    routes.push(tile.roads.filter(road=>road.name==='Yonge Street').flatMap(road=>road.points));
+  }
+  for(let i=1;i<routes.length;i++){
+    const seam=-5600+200*i;
+    const north=routes[i-1].filter(point=>point[1]===seam);
+    const south=routes[i].filter(point=>point[1]===seam);
+    assert.ok(north.some(a=>south.some(b=>Math.abs(a[0]-b[0])<.03)),`Yonge seam at ${seam}`);
+  }
+  assert.ok(routes[2].some(p=>Math.hypot(p[0]-5508.41,p[1]+5115.61)<.05));
+});

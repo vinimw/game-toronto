@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spec 0077 (V11): archive the OSM data of the two Midtown areas reached by the TTC.
 
-  python3 tools/fetch_toronto_midtown.py [osm|trees|west|manor]
+  python3 tools/fetch_toronto_midtown.py [osm|trees|west|manor|davisville]
 
 - Eglinton: Eglinton Station (Line 1), Yonge St, Eglinton Ave W to 124 Eglinton Ave W (EC Toronto),
   Redpath Ave and Broadway Ave (The Parker, 122 Broadway Ave).
@@ -27,6 +27,7 @@ AREAS = {
 # Spec 0080 (V13.1): west of the first box, Eglinton Ave W to Avenue Rd (both frontages).
 WEST = ('eglinton-west', (43.7025, -79.4095, 43.7075, -79.4065))
 MANOR = ('yonge-manor', (43.6989, -79.4010, 43.7030, -79.3935))
+DAVISVILLE = ('yonge-davisville', (43.6954, -79.4005, 43.7004, -79.3925))
 OUTPUT = DATA / 'toronto-midtown.osm-source.json.gz'
 TREES = DATA / 'toronto-midtown-trees.json.gz'
 
@@ -51,9 +52,9 @@ def main():
                 'extractedAt': f.now(), 'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0077'}
         OUTPUT.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
         print('Midtown OSM', len(elements), 'elements ->', OUTPUT)
-    elif what in ('west', 'manor'):
+    elif what in ('west', 'manor', 'davisville'):
         import gzip, json
-        name, box = WEST if what == 'west' else MANOR
+        name, box = {'west': WEST, 'manor': MANOR, 'davisville': DAVISVILLE}[what]
         out = DATA / f'.midtown-{name}.tmp.json.gz'
         f.fetch_osm_corridor(box, out, reach=math.inf)
         extra = json.loads(gzip.decompress(out.read_bytes()))

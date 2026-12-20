@@ -53,7 +53,7 @@ const cornerSigns = {
 export function isYongeFrontage(edge) {
   const [x,z] = edge.mid;
   const street=edge.road?.tags?.name;
-  const yonge=street==='Yonge Street'&&x>5280&&x<5545&&z<-5200&&z>-6380;
+  const yonge=street==='Yonge Street'&&x>5280&&x<5580&&z<-4800&&z>-6380;
   const manor=/^Manor Road (East|West)$/.test(street??'')&&x>5410&&x<5575&&z>-5630&&z<-5460;
   return edge.length>=3&&edge.facing>.55&&edge.distance<23
     &&((yonge&&Math.abs(edge.normal[0])>.8)||manor);
