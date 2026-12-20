@@ -37,7 +37,8 @@ export function createObstacleGrid(cellSize=8){
     remove,
     add(obstacle){
       const {id,x,z,radius,halfX,halfZ,points}=obstacle;
-      const reach=points?obstacle.reach:radius??Math.hypot(halfX,halfZ);
+      // Spec 0082 (revisão 2): `clearance` keeps the walker that much farther away (a facade's setback).
+      const reach=(points?obstacle.reach:radius??Math.hypot(halfX,halfZ))+(obstacle.clearance??0);
       if(!id||![x,z,reach].every(Number.isFinite)||reach<=0)throw new Error('Invalid environmental obstacle');
       remove(id);
       const entry={...obstacle,keys:keys(x,z,reach)};
@@ -58,7 +59,7 @@ export function createObstacleGrid(cellSize=8){
           const u=Math.abs(dx*c-dz*s)-entry.halfX,v=Math.abs(dx*s+dz*c)-entry.halfZ;
           distance=Math.hypot(Math.max(0,u),Math.max(0,v))+Math.min(0,Math.max(u,v));
         }
-        if(distance<=r){const {keys,...obstacle}=entry;return {obstacle,distance};}
+        if(distance<=r+(entry.clearance??0)){const {keys,...obstacle}=entry;return {obstacle,distance};}
       }
       return null;
     },

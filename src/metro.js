@@ -16,6 +16,14 @@ import {insideAura} from './regions.js';
 // Spec 0077 (V11): the Midtown stations cannot be reached on foot from the rest of the world (the areas are islands of
 // playable sectors), so the "only stations reached on foot" setting never hides them.
 export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station']);
+// Spec 0082 (revisão 2): stations with a metro portal at every street entrance, not only the main one (St Patrick: the
+// walk to Chinatown and Baldwin Village starts at any of its four corners). Each extra portal stands 2.4 m from its
+// entrance toward the nearest car road (`toRoad`, tools/toronto_corridor.py); the trip still ends at the main exit.
+export const PORTAL_AT_EVERY_ENTRANCE=new Set(['st-patrick-station']);
+const extraPortals=s=>PORTAL_AT_EVERY_ENTRANCE.has(s.id)?s.entrances.filter(e=>!e.main&&e.toRoad).map(e=>({osmEntrance:e.osmId,name:e.name,
+  entrance:e.position,destination:[Math.round((e.position[0]+e.toRoad[0]*2.4)*100)/100,Math.round((e.position[1]+e.toRoad[1]*2.4)*100)/100]})):[];
+// Every portal of a station: the main entrance's, then the extra ones.
+export const stationPortals=s=>[{osmEntrance:s.osmEntrance,entrance:s.entrance,destination:s.destination},...(s.portals??[])];
 
 export function metroRegistry(city){
   if(!city)return [];
@@ -31,7 +39,7 @@ export function metroRegistry(city){
     const main=s.entrances.find(e=>e.main);
     const sector=city.sectors?.find(x=>x.id===`toronto:${Math.floor(s.destination[0]/200)}:${Math.floor(s.destination[1]/200)}`);
     out.push({id:s.id,name:TTC_NAMES[s.id]??s.name,lines:stationLines(s.id),entrance:main.position,destination:s.destination,heading:s.heading,
-      toRoad:s.toRoad,ready:sector?.status==='playable',source:'0019',osmEntrance:main.osmId});
+      toRoad:s.toRoad,ready:sector?.status==='playable',source:'0019',osmEntrance:main.osmId,portals:extraPortals(s)});
   }
   return out;
 }
@@ -61,7 +69,7 @@ export function portalAura(station){
   const u=[dx-ex,dz-ez],l=Math.hypot(...u)||1;
   return {center:[ex+u[0]/l*1.1,ez+u[1]/l*1.1],yaw:Math.atan2(-u[1]/l,u[0]/l)+Math.PI/2,halfAlong:1.3,halfAcross:.7,height:2.6};
 }
-export const metroPortalAt=(stations,position)=>stations.find(s=>s.ready&&insideAura(position,portalAura(s)))??null;
+export const metroPortalAt=(stations,position)=>stations.find(s=>s.ready&&stationPortals(s).some(p=>insideAura(position,portalAura(p))))??null;
 
 export function metroDestinations(stations,from,hasArrived,{requireDiscovery=false}={}){
   return stations.map(s=>({...s,current:s.id===from,discovered:hasArrived(s.id),
@@ -93,13 +101,14 @@ export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}
     `<p class="map-note">Simplified diagram (not the geographic map). Station order: OpenStreetMap route relations (TTC Lines 1 and 2).</p>`;
 }
 
-// The portals' auras, all in one group (16 small veils), on the ground at their places.
+// The portals' auras, all in one group (one small veil per portal), on the ground at their places.
 export function buildMetroPortals(stations,groundY){
   const root=new THREE.Group();root.name='toronto:metro-portals';
-  const auras=stations.filter(s=>s.ready).map(s=>{
-    const box=portalAura(s),aura=buildGateAura(box);aura.root.position.y+=groundY(...box.center);aura.root.name='toronto:metro-portal:'+s.id;
+  const auras=stations.filter(s=>s.ready).flatMap(s=>stationPortals(s).map((p,i)=>{
+    const box=portalAura(p),aura=buildGateAura(box);aura.root.position.y+=groundY(...box.center);
+    aura.root.name='toronto:metro-portal:'+s.id+(i?':'+p.osmEntrance:'');
     root.add(aura.root);return {id:s.id,box,aura};
-  });
+  }));
   return {root,count:auras.length,
     update(dt,position){for(const a of auras){a.aura.setTouching(Boolean(position)&&insideAura(position,a.box));a.aura.tick(dt);}},
     dispose(){root.removeFromParent();for(const a of auras)a.aura.dispose();}};

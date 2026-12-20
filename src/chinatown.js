@@ -55,8 +55,22 @@ const VIEWS=[
 export function chinatownAnchors(landmarks){
   const out=VIEWS.map(([id,corner,label,p])=>{const c=CHINATOWN_CORNERS[corner].point;
     return {id,label,landmark:'chinatown',position:round(p),yaw:Math.round(yawTo(p,c)*1000)/1000,content:'pending'};});
+  // `?spawn=chinatown:st-patrick`: on the sidewalk outside St Patrick's main entrance, looking south down University Ave
+  // toward Dundas St W (the walk west starts at the corner); the camera behind her runs along the walk, not into the wall.
+  const exit=ST_PATRICK_EXIT,south=[exit.destination[0],exit.destination[1]+10];
+  out.push({id:'chinatown:st-patrick',label:'St Patrick Station · University Ave & Dundas St W',landmark:'chinatown',
+    position:round(exit.destination),yaw:Math.round(yawTo(exit.destination,south)*1000)/1000,content:'pending'});
   return [...out,...streetGrillAnchors(landmarks),...izakayaAnchors(landmarks)];
 }
+// Spec 0082 (revisão 2): the walk from St Patrick Station's exit to Baldwin Village. Its sectors (the Chinatown ones and
+// the University Ave / Dundas St W sector of St Patrick) keep the walker FACADE_CLEARANCE metres off every building
+// wall (her centre stays PLAYER_RADIUS farther), clear of the 1.35 m awnings, so the follow camera does not scrape the
+// facades. Elsewhere 0 (the global rule is a separate task).
+export const FACADE_CLEARANCE=1.2;
+export const ST_PATRICK_SECTORS=new Set(['toronto:30:-2']);
+export const facadeClearance=data=>data?.chinatown||ST_PATRICK_SECTORS.has(data?.sector)?FACADE_CLEARANCE:0;
+// St Patrick Station: the main entrance (OSM 3712907651, University / Dundas NW corner) and its arrival point.
+export const ST_PATRICK_EXIT={entrance:[6138.71,-294.96],destination:[6141,-295.68]};
 // The district's discovery: the corner of Spadina Ave and Dundas St W (reached within 14 m).
 export const chinatownArrival=()=>({destination:round(CHINATOWN_CORNERS['spadina-dundas'].point),arrivalRadius:14});
 

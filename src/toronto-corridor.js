@@ -15,7 +15,7 @@ import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {underBridge} from './landmark-crossings.js';
-import {buildChinatownDressing} from './chinatown.js';
+import {buildChinatownDressing,facadeClearance} from './chinatown.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
 // sector file holds that sector's OSM buildings (with City 3D Massing heights), streets, walks,
@@ -39,7 +39,7 @@ export function corridorWorld(world,data){
   features.push(...extra);
   // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
   const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
-  return {features,containers,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown), // spec 0082
+  return {features,containers,bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:facadeClearance(data)>0, // spec 0082 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
 
@@ -282,7 +282,10 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     // Spec 0073: a roof (`building=roof`, a canopy on posts) is walked under: its posts are solid, its footprint is not.
     if(f.tags?.building==='roof'){const walks=sector.features.filter(w=>w.kind==='path'&&w.points?.length>1);
       ring.forEach(([x,z],i)=>!walks.some(w=>w.points.some((q,k)=>k&&nearSegment([x,z],w.points[k-1],q)<1.3))&&obstacles.push({id:`corridor:${id}:canopy:${f.osmId}:${i}`,sector:id,kind:'furniture',x,z,radius:.14,height:3.3}));continue;}
-    obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId}));
+    // Spec 0082 (revisão 2): in the V15 sectors a facade keeps her FACADE_CLEARANCE away, so the camera behind
+    // her stays clear of the walls and awnings while she walks along a storefront.
+    const clearance=facadeClearance(data);
+    obstacles.push(polygonObstacle(`corridor:${id}:building:${f.osmId}`,ring,{kind:'building',sector:id,osmId:f.osmId,...(clearance?{clearance}:{})}));
   }
   // A canopy on posts (`building=roof`) is walked under, so the camera passes through it too: as a solid
   // box it pinned the camera to 0 m (pitch overhead) every time she stepped out from under it.

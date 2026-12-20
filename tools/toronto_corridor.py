@@ -799,19 +799,27 @@ def station_registry(raw, nodes, project, roads):
         main = next((e for e in entrances if e['main']), None)
         if not main:
             continue
-        best = None
-        for road in roads:
-            for a, b in zip(road, road[1:]):
-                d = segment_point(main['position'], a, b)
-                if best is None or d < best[0]:
-                    dx, dz = b[0] - a[0], b[1] - a[1]
-                    n = dx * dx + dz * dz or 1
-                    t = max(0, min(1, ((main['position'][0] - a[0]) * dx + (main['position'][1] - a[1]) * dz) / n))
-                    best = (d, (a[0] + dx * t, a[1] + dz * t))
+
+        def to_road(position):
+            best = None
+            for road in roads:
+                for a, b in zip(road, road[1:]):
+                    d = segment_point(position, a, b)
+                    if best is None or d < best[0]:
+                        dx, dz = b[0] - a[0], b[1] - a[1]
+                        n = dx * dx + dz * dz or 1
+                        t = max(0, min(1, ((position[0] - a[0]) * dx + (position[1] - a[1]) * dz) / n))
+                        best = (d, (a[0] + dx * t, a[1] + dz * t))
+            qx, qz = best[1]
+            length = math.hypot(qx - position[0], qz - position[1]) or 1
+            return (qx - position[0]) / length, (qz - position[1]) / length
+
+        # Spec 0082 (revisão 2): every entrance knows its way to the street, so a station can show a metro
+        # portal at each of its entrances (src/metro.js, PORTAL_AT_EVERY_ENTRANCE).
+        for e in entrances:
+            e['toRoad'] = [round(v, 4) for v in to_road(e['position'])]
         ex, ez = main['position']
-        qx, qz = best[1]
-        length = math.hypot(qx - ex, qz - ez) or 1
-        ux, uz = (qx - ex) / length, (qz - ez) / length
+        ux, uz = to_road(main['position'])
         destination = [round(ex + ux * 2.4, 2), round(ez + uz * 2.4, 2)]
         out.append({'id': station['id'], 'name': station['name'], 'line': station['line'], 'entrances': entrances,
                     'main': station['main'], 'destination': destination, 'toRoad': [round(ux, 4), round(uz, 4)],

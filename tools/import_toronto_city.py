@@ -805,6 +805,22 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
             continue
         out[sid]['points'].append({'osmId': node['id'], 'type': kind, 'x': round(x, 2), 'z': round(z, 2), 'lat': node['lat'], 'lon': node['lon'],
                                    'tags': {k: tags[k] for k in POINT_TAGS if k in tags}})
+    # Spec 0082 (revisão 2): on the walk from St Patrick to Baldwin St a shop node goes, as well, to the sector of the
+    # building it stands in (or within 3 m of): a shop across a sector line got no storefront (Dundas St W at x 6000).
+    from toronto_corridor import CHINATOWN_BOX, segment_point
+    cw, cn, ce, cs = CHINATOWN_BOX
+    v15 = lambda sid: sid == 'toronto:30:-2' or (lambda b: b[0] < ce and b[2] > cw and b[1] < cs and b[3] > cn)(sector_bounds(sid))
+    for sid in sorted(out):
+        if not v15(sid):
+            continue
+        for point in [q for q in out[sid]['points'] if q['type'] == 'storefront']:
+            xy = (point['x'], point['z'])
+            # Its one building: the one it stands in, else the nearest wall within 3 m (from any sector).
+            near = [(0 if point_in(xy, b['points']) else min(segment_point(xy, u, v) for u, v in zip(b['points'], b['points'][1:])), hid, b['osmId'])
+                    for hid, b in owner_grid.near(*xy, 3)]
+            near = sorted(n for n in near if n[0] < 3)
+            if near and near[0][1] != sid and v15(near[0][1]) and all(q['osmId'] != point['osmId'] for q in out[near[0][1]]['points']):
+                out[near[0][1]]['points'].append(dict(point))
     # City street trees, minus those within 3 m of a mapped OSM tree (as in the context layer).
     for sid, body in out.items():
         mapped = [(p['x'], p['z']) for p in body['points'] if p['type'] == 'tree']
