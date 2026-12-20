@@ -23,3 +23,7 @@ Conferir abertura, fechamento, foco, zoom, orientação e dimensões em desktop 
 ## Resultado
 
 Minimapa de 174 × 136 px com seta de rumo, janela de 230 m e atualização limitada. O diálogo usa margens de 10 px ou as áreas seguras da tela. A cartografia existente, as duas escalas e os controles touch foram reaproveitados. A verificação em Chrome cobriu os atalhos, clique no minimapa, foco, zoom e tamanho do diálogo em desktop e mobile.
+
+## Revisão · Navegação no zoom local
+
+Permitir arrastar o mapa local com mouse ou toque e movimentar a vista com as setas. O zoom e a posição da personagem continuam independentes do centro exibido. A opção de recentralizar aparece após mover o mapa. Ao reabrir, a vista local começa na personagem. Manter o minimapa do HUD centrado e a vista do corredor com enquadramento geral.

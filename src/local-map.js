@@ -31,7 +31,7 @@ function mapIntersects(points,frame){
   return bounds[0]<=frame[2]&&bounds[2]>=frame[0]&&bounds[1]<=frame[3]&&bounds[3]>=frame[1];
 }
 
-export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local'}={}){
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position}={}){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const compact=zoom==='minimap';
@@ -50,9 +50,10 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const extent=compact?null:sectors.reduce((b,s)=>[Math.min(b[0],s.bounds[0]),Math.min(b[1],s.bounds[1]),Math.max(b[2],s.bounds[2]),Math.max(b[3],s.bounds[3])],[...(city?.context?.bbox??world.bbox)]);
   const aspect=height/width;
   const [x,z]=position,miniRadius=115;
+  const localCenter=corridor&&zoom==='local'?center.map((v,i)=>Math.max(extent[i],Math.min(extent[i+2],v))):null;
   const frame=compact?[x-miniRadius,z-miniRadius*aspect,x+miniRadius,z+miniRadius*aspect]:!corridor?(city?.context?.bbox?around(world.bbox,city.context.bbox,140):world.bbox):
     zoom==='corridor'?[world.bbox[0]-150,extent[1],extent[2],extent[3]]:
-    (()=>{const half=800,c=[Math.min(extent[2]-half,Math.max(extent[0]+half,position[0])),position[1]];return [c[0]-half,c[1]-half*aspect,c[0]+half,c[1]+half*aspect];})();
+    [localCenter[0]-800,localCenter[1]-800*aspect,localCenter[0]+800,localCenter[1]+800*aspect];
   const [west,north,east,south]=frame;
   const padding=compact?0:17;
   const scale=Math.max(.01,Math.min((width-2*padding)/(east-west),(height-2*padding)/(south-north)));
@@ -237,7 +238,9 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   for(const point of memories)marker(point,{color:'#b95164',radius:5,
     offset:close(point,position,18)||portals.some(portal=>close(portal.position,point,14))?-17:0});
   // Spec 0018: the character's dot carries a pointer toward where she faces (north is up).
-  if(Number.isFinite(heading)){
+  const [playerX,playerY]=xy(position);
+  const showPlayer=playerX>=0&&playerX<=width&&playerY>=0&&playerY<=height;
+  if(showPlayer&&Number.isFinite(heading)){
     const [x,y]=xy(position),at=Math.max(9,Math.min(width-9,x)),row=Math.max(9,Math.min(height-9,y));
     const dx=-Math.sin(heading),dy=-Math.cos(heading),nx=-dy,ny=dx;
     ctx.beginPath();
@@ -247,6 +250,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     ctx.closePath();
     ctx.fillStyle='#274c40';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.lineJoin='round';ctx.stroke();
   }
-  marker(position,{color:'#274c40',radius:7});
+  if(showPlayer)marker(position,{color:'#274c40',radius:7});
   ctx.fillStyle='#354639';ctx.font='700 12px system-ui';ctx.textAlign='right';ctx.fillText('↑ N',width-8,15);
+  return {center:localCenter,scale};
 }

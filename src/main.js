@@ -537,7 +537,7 @@ function toggleMap(force){
   $('map-backdrop').classList.toggle('hidden',!open);
   for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  if(open){mapCenter=null;hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
   else if(!manager.loading){
     const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
     trigger.focus({preventScroll:true});
@@ -796,7 +796,12 @@ window.addEventListener('keydown',e=>{
   if(editing||e.ctrlKey||e.metaKey||e.altKey||key===' '&&runModeButtons.includes(e.target))return;
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();
   if(manager.loading||modalOpen)return;
-  if(mapOpen){if(key==='m'&&!e.repeat)toggleMap(false);return;}
+  if(mapOpen){
+    if(key==='m'&&!e.repeat)toggleMap(false);
+    const direction=mapPanKeys[key];
+    if(direction)panExpandedMap(...direction);
+    return;
+  }
   if(speedPanel.shortcut(e))return;
   if(key==='i'){showAlbum();return;}if(key==='b'){showBag();return;}if(key==='m'){if(!e.repeat)toggleMap();return;}
   if(key==='c'){if(!e.repeat)requestRecenter();return;}
@@ -824,15 +829,54 @@ function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.r
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 // Spec 0019: the map frames 1.6 km around her, or the whole corridor (Keele to Union).
-let mapZoom='local';
+let mapZoom='local',mapCenter=null,mapView=null,mapDrag=null,mapDrawQueued=false;
+const expandedCanvas=$('map-canvas');
+const mapPanKeys={arrowleft:[64,0],arrowright:[-64,0],arrowup:[0,64],arrowdown:[0,-64]};
+function panExpandedMap(dx,dy){
+  if(!mapOpen||mapZoom!=='local'||!mapView?.center)return;
+  const [x,z]=mapCenter??mapView.center;
+  mapCenter=[x-dx/mapView.scale,z-dy/mapView.scale];
+  if(mapDrawQueued)return;
+  mapDrawQueued=true;
+  requestAnimationFrame(()=>{
+    mapDrawQueued=false;
+    if(mapOpen)drawExpandedMap();
+  });
+}
+expandedCanvas.addEventListener('pointerdown',event=>{
+  if(!expandedCanvas.classList.contains('pannable')||mapDrag||event.button!==0)return;
+  mapDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  expandedCanvas.setPointerCapture(event.pointerId);
+  expandedCanvas.classList.add('dragging');
+});
+expandedCanvas.addEventListener('pointermove',event=>{
+  if(mapDrag?.id!==event.pointerId)return;
+  panExpandedMap(event.clientX-mapDrag.x,event.clientY-mapDrag.y);
+  mapDrag.x=event.clientX;
+  mapDrag.y=event.clientY;
+});
+expandedCanvas.addEventListener('lostpointercapture',event=>{
+  if(mapDrag?.id!==event.pointerId)return;
+  mapDrag=null;
+  expandedCanvas.classList.remove('dragging');
+});
+$('map-recenter').addEventListener('click',()=>{
+  mapCenter=null;
+  drawExpandedMap();
+  $('close-map').focus({preventScroll:true});
+});
 $('map-zoom').addEventListener('click',()=>{mapZoom=mapZoom==='local'?'corridor':'local';$('map-zoom').textContent=mapZoom==='local'?'Whole corridor':'Near you';
   $('map-zoom').setAttribute('aria-pressed',String(mapZoom==='corridor'));drawExpandedMap();});
 function drawExpandedMap(){
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
   const next=nextArrival(arrivalList,hasArrived);
-  drawLocalMap($('map-canvas'),world,manager.active.portals,[avatar.root.position.x,avatar.root.position.z],
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom});
+  const position=[avatar.root.position.x,avatar.root.position.z];
+  mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position});
+  expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
+  if(mapCenter&&mapView?.center)mapCenter=mapView.center;
+  $('map-recenter').classList.toggle('hidden',!mapCenter||!mapView?.center);
 }
 const minimapButton=$('minimap-button'),minimapCanvas=$('minimap-canvas');
 const minimapLayout=matchMedia('(min-width: 901px) and (min-height: 480px) and (pointer: fine)');
