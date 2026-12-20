@@ -47,3 +47,7 @@ Priorizar uma rota conectada na rede pedestre dos setores jogáveis. Quando essa
 ## Correção · Salto na primeira aproximação
 
 O enquadramento local usava a proporção do canvas inteiro, enquanto a escala descontava as margens. Isso fazia o primeiro passo recalcular uma escala menor antes de aproximar, especialmente em telas largas. Usar a mesma área útil no enquadramento e na projeção. Preservar o centro calculado em torno do cursor ao mudar de modo.
+
+## Correção · Travadas durante o acompanhamento
+
+O recálculo completo da rota rodava no laço de renderização a cada oito metros, incluindo várias buscas por estações. Mover a construção da rede e o planejamento para um worker. Manter no máximo um cálculo pendente, descartar resultados de destinos antigos e encerrar o worker ao trocar a região ou cancelar a orientação. A cena continua desenhando a última rota enquanto a próxima é calculada.

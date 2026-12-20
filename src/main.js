@@ -36,7 +36,7 @@ import {bindGameControls,keyboardMovement,movementInput,wantsToRun} from './cont
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
-import {createMapNavigation} from './map-navigation.js';
+
 import {drawLocalMap} from './local-map.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
@@ -831,17 +831,56 @@ window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 // Spec 0019: the map frames 1.6 km around her, or the whole corridor (Keele to Union).
 let mapRadius=800,navigation=null,navigationGraph=null,navigationWorld=null,navigationAt=null;
+let navigationPending=false,navigationRequest=0;
+function stopNavigationWorker(){
+  navigationGraph?.terminate();
+  navigationGraph=null;
+  navigationPending=false;
+  navigationRequest++;
+}
 function updateNavigation(position){
   if(navigationWorld!==world){
-    navigation=null;navigationGraph=null;navigationWorld=world;navigationAt=null;
+    stopNavigationWorker();
+    navigation=null;navigationWorld=world;navigationAt=null;
   }
-  if(!navigation){if(!$('navigation-hud').hidden)renderNavigationSteps();return;}
+  if(!navigation){
+    if(navigationGraph)stopNavigationWorker();
+    if(!$('navigation-hud').hidden)renderNavigationSteps();
+    return;
+  }
+  if(navigationPending)return;
   if(navigationAt&&Math.hypot(position[0]-navigationAt[0],position[1]-navigationAt[1])<8)return;
+  if(!navigationGraph){
+    navigationGraph=new Worker(new URL('./map-navigation.worker.js',import.meta.url),{type:'module'});
+    navigationGraph.postMessage({
+      type:'initialize',
+      world:{bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),
+        city:{sectors:world.city?.sectors,overview:world.city?.overview}},
+      stations:metroStations,
+    });
+    navigationGraph.onmessage=({data})=>{
+      if(data.id!==navigationRequest)return;
+      navigationPending=false;
+      if(!navigation)return;
+      if(data.error){
+        navigation.steps=['Route calculation could not finish. Select the destination to try again.'];
+      }else Object.assign(navigation,data.result);
+      minimapFrame=null;
+      renderNavigationSteps();
+      if(mapOpen)drawExpandedMap();
+    };
+    navigationGraph.onerror=()=>{
+      stopNavigationWorker();
+      if(navigation){
+        navigation.steps=['Route calculation could not finish. Select the destination to try again.'];
+        renderNavigationSteps();
+      }
+    };
+  }
   navigationAt=[...position];
-  navigationGraph??=createMapNavigation(world,metroStations);
-  Object.assign(navigation,navigationGraph.plan(position,navigation.target));
-  renderNavigationSteps();
-
+  navigationPending=true;
+  navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
+    target:{name:navigation.target.name,destination:navigation.target.destination}});
 }
 
 function renderNavigationSteps(){
@@ -911,8 +950,10 @@ expandedCanvas.addEventListener('click',event=>{
   const rect=expandedCanvas.getBoundingClientRect();
   const target=mapView.targetAt(event.clientX-rect.left,event.clientY-rect.top);
   if(!target)return;
-  navigation=navigation?.target.id===target.id?null:{target,points:null};
+  stopNavigationWorker();
+  navigation=navigation?.target.id===target.id?null:{target,points:null,steps:['Calculating route…']};
   navigationAt=null;minimapFrame=null;
+  renderNavigationSteps();
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
 });
@@ -1393,7 +1434,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     $('performance').textContent=`${Math.round(metrics.fps)} FPS · ${metrics.milliseconds.toFixed(1)} ms`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
   }
-  updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  if(!manager.loading)updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   updateMinimap(performance.now());
   stats.setDetailFocus?.(camera.position.x,camera.position.z);
   camera.getWorldDirection(viewDirection);
