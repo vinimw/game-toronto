@@ -43,3 +43,7 @@ Retirar a aproximação por clique no fundo do mapa. Disponibilizar botões + e 
 ## Revisão · Rotas a pé e instruções de metrô
 
 Priorizar uma rota conectada na rede pedestre dos setores jogáveis. Quando essa rede não ligar origem e destino, procurar estações alcançáveis em cada lado e combinar caminhada, percurso TTC e caminhada final. Mostrar as etapas em inglês no HUD e no mapa. A rota azul representa a etapa de caminhada atual. Não oferecer uma linha direta através de áreas desconectadas. Reduzir a sensibilidade da roda e manter a escala visual na transição da vista geral para o zoom.
+
+## Correção · Salto na primeira aproximação
+
+O enquadramento local usava a proporção do canvas inteiro, enquanto a escala descontava as margens. Isso fazia o primeiro passo recalcular uma escala menor antes de aproximar, especialmente em telas largas. Usar a mesma área útil no enquadramento e na projeção. Preservar o centro calculado em torno do cursor ao mudar de modo.
