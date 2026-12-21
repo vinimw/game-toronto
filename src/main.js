@@ -1,3 +1,4 @@
+import {ensureMapDetail} from './map-detail.js';
 import {createMontclairCoyotes} from './montclair-coyotes.js';
 import {createCoyoteDemo} from './coyote-demo.js';
 import {sectorId} from './toronto-sectors.js';
@@ -996,7 +997,9 @@ expandedCanvas.addEventListener('wheel',event=>{
   const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
   zoomMap(Math.exp(Math.max(-.12,Math.min(.12,delta*.00065))),point);
 },{passive:false});
+function refreshMapDetail(){minimapFrame=null;if(mapOpen)drawExpandedMap();}
 function drawExpandedMap(){
+  ensureMapDetail(world,refreshMapDetail);
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
   const next=nextArrival(arrivalList,hasArrived);
@@ -1018,6 +1021,7 @@ function updateMinimap(time){
   const visible=minimapLayout.matches&&!manager.loading;
   minimapButton.classList.toggle('hidden',!visible);
   if(!visible||modalOpen||mapOpen||time<minimapNextUpdate)return;
+  ensureMapDetail(world,refreshMapDetail);
   minimapNextUpdate=time+125;
   const {x,z}=avatar.root.position,yaw=avatar.root.rotation.y;
   updateNavigation([x,z]);
@@ -1279,6 +1283,7 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
   showMetro(station);
 };
 if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,barriers:(stats?.streaming?.ferry?.barriers??[]).map(b=>({id:b.id,visible:b.arm.visible,solid:Boolean(stats.physicalObstacles.list().find(o=>o.id===b.obstacle.id))})),boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
+if(reviewCapture)window.mapDetailReview=()=>({loaded:Boolean(world.city?.mapDetail),sectors:world.city?.mapDetail?.tiles.length??0});
 if(reviewCapture)window.coyotesReview=()=>montclairCoyotes.snapshot();
 if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,obstacle:c.diagnostics.obstacle,walk:stats.canWalk(x,z,character.collisionRadius)};};
 if(reviewCapture)window.inspectCameraObstacles=ids=>stats.cameraObstacles.filter(f=>ids.includes(String(f.id)||'')||ids.includes(f.id)).map(f=>({id:f.id,kind:f.kind,min:f.minHeight,h:f.height,pts:f.points}));

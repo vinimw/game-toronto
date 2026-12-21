@@ -1,4 +1,4 @@
-# 0092 · Rig e demonstração do coyote
+# 0092 · Coyotes animados e cartografia detalhada
 
 - **Status:** implementada (revisão visual pendente)
 - **Área:** assets, personagem, render, performance
@@ -58,3 +58,9 @@ Validação desta sincronização: build aprovado e tools/check-pages-dist.mjs a
 Adicionar dois animais fictícios no trecho indicado pelo usuário (HUD 4183 E, 3932 N), identificado na geometria OSM como Montclair Avenue. Centro visual em [4168, -3927], alinhado ao segmento já importado. Caminhada contínua em dois circuitos separados, retorno gradual, sem alterar ossos ou alternar corrida. Reutilizar uma carga de GLB e uma amostragem de contato; clonar esqueletos com mixers independentes. Carregar apenas a menos de 85 m e com o setor pronto; suspender atualização longe, retirar o grupo antes de descarte de região. Demonstração original por URL preservada. Alternativa descartada: duplicar download e amostragem, ou colocar os animais em função da personagem, pois devem permanecer neste local. Afeta src/coyote-demo.js, src/montclair-coyotes.js e src/main.js. FPS em celular real continua pendente; sem expansão geográfica.
 
 Validação da colocação: dois animais carregados e em movimento no Chrome, pontos atuais acessíveis, sem erros JavaScript; build e verificador Pages aprovados; 30 testes de carregamento, regiões e sombras aprovados. Link: ?character=woman&spawn=4183,-3932,1.85.
+
+## Revisão · Cartografia detalhada de todo o mapa
+
+Pedido na mesma PR: estender a aparência detalhada do recorte High Park ao restante do mapa. Consultada spec 0084 (minimapa e navegação). Gerar camada cartográfica estática a partir dos setores jogáveis OSM já versionados: plantas dos prédios, parques, água, praças, vias, caminhos e trilhos, no espaço projetado existente. Arredondar coordenadas a 10 cm, sem inventar geometria em áreas não importadas. Carregar a camada somente ao usar mapa/minimapa, por worker e em pequenos lotes; não carregar malhas 3D dos setores para desenhar o mapa. Compartilhar paleta de High Park e remover a borda exclusiva do recorte quando houver dados completos. Cachear o fundo estático por enquadramento, tamanho e versão dos detalhes; orientação, personagem e destinos permanecem sobrepostos. Alternativas descartadas: baixar todos os setores durante a caminhada ou redesenhar toda a cidade a cada quadro. Depende de 0084, 0089, 0090, 0091 e 0093. Afeta cartografia 2D e allowlist Pages; sem expansão geográfica ou mudança na navegação.
+
+Nomes reais das ruas acompanham o zoom. Ocultar rótulos genéricos de conjuntos de lojas na visão geral para não cobrir a cartografia. Gerar a camada também nos hooks predev/prebuild; o arquivo atual tem 7,07 MB e 868 setores. Validação: sete testes (cobertura/precisão, cache, worker, zoom e navegação), build e Pages aprovados; layouts desktop e móvel carregaram os 868 setores sem erros JavaScript. FPS em aparelho móvel físico permanece pendente.
