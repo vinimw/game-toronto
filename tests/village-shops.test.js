@@ -23,7 +23,7 @@ test('every Forest Hill Village shop is an imported landmark with a model', () =
 
 test('shop and plaza spawn anchors resolve', () => {
   const ids=new Set([...villageShopAnchors(list),...plazaAnchors(list)].map(a=>a.id));
-  for(const id of ['fhv:bmo','fhv:td','fhv:starbucks','fhv:rexall','fhv:scotiabank','fhv:cibc','fhv:kitchen-table','tower-hill-plaza:entrance'])assert.ok(ids.has(id),id);
+  for(const id of ['fhv:bmo','fhv:td','fhv:starbucks','fhv:rexall','fhv:scotiabank','fhv:cibc','fhv:kitchen-table','shop:joe-fresh','shop:harvey-s','shop:wychwood-pub','tower-hill-plaza:entrance'])assert.ok(ids.has(id),id);
 });
 
 test('Tower Hill Plaza is a discovery landmark with solid props', () => {

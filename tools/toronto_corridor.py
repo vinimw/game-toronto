@@ -572,6 +572,9 @@ VILLAGE_SHOPS = [
     (113804338, [538159523, 1286596195, 8843597558]), (113804335, [7383486879, 12236543558, 12236543557, 12737982067]),
     (113804339, []), (113804337, [538159521, 12081878516]), (113804336, [12717309161, 12717309162]), (113804334, []),
     (113806283, [1138449976]),
+    # Spec 0090: St Clair Ave W near St Clair West station and Bathurst St.
+    (43804666, [158714275]), (106972669, [7580751034]), (106972670, [7580751033]), (106972674, [5335713721]),
+    (106972671, [2814052302, 2813977204, 2813977203, 4454621305, 10086078868]),
 ]
 # Spec 0088: the lawn in front of the Tower Hill towers, between St Clair Ave W and the service drive (not mapped as an area in OSM).
 LANDMARKS.append({'id': 'tower-hill-plaza', 'name': 'Tower Hill Plaza', 'address': 'St Clair Ave W at Walmer Rd', 'outline': 0, 'extra': [], 'entrances': [],
