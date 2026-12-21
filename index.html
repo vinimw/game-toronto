@@ -46,7 +46,7 @@
       <button id="minimap-button" class="minimap-button hidden" type="button" aria-label="Open full map" aria-controls="map-panel" aria-expanded="false">
         <canvas id="minimap-canvas" aria-hidden="true"></canvas><kbd aria-hidden="true">M</kbd>
       </button>
-      <div class="place-label"><span class="place-dot"></span><div><strong id="place-name">Toronto</strong><small id="position-text">Exploring...</small></div></div></div>
+      <div class="place-label"><span class="place-dot"></span><div><span id="street-name" class="street-name" role="status" aria-live="polite" aria-label="Current street" hidden></span><strong id="place-name">Toronto</strong><small id="position-text">Exploring...</small></div></div></div>
     <aside id="navigation-hud" class="navigation-hud" aria-live="polite" hidden></aside>
     <div id="mobile-controls" class="mobile-controls"><div class="joystick" id="joystick"><div id="stick" class="joystick-stick"></div></div><button id="mobile-run" class="run-button" type="button" aria-label="Run mode" aria-pressed="false">↟</button></div>
     <footer class="footer-bar"><span id="data-status" aria-live="polite">Loading scene...</span><a id="osm-attribution" class="hidden" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a><span id="performance">— FPS</span><span class="desktop-only">WASD move · Mouse look · Shift run · E interact · M map · I album · B bag</span></footer>
