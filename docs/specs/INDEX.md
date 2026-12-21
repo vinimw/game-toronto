@@ -98,3 +98,5 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0095](0095-ravinas-com-mata-e-eglinton-oeste.md) | Mata nas ravinas (Cedarvale) e o mapa ao norte da Eglinton Ave W, de Dufferin à Sake Bar Kushi, com lojas no estilo da Forest Hill Village | implementada (validação do dono pendente) | mapa-dados, render, performance | 0018, 0077, 0080, 0088, 0089; `src/corridor-woods.js`, `toronto-corridor.js`, `tools/fetch_toronto_north_west.py`, importador, `select_street_shops.py` |
 
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.
+
+| [0092](0092-coyote-rig-demo.md) | Coyotes animados na Montclair Avenue e cartografia detalhada de todo o mapa | implementada | assets, personagem, render, performance | 0011, 0005 |

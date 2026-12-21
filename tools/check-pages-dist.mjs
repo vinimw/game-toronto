@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 // Every public file must be explicitly approved before deployment. Vite copies
 // public/ verbatim, so reject unexpected files instead of silently publishing.
 const approved=new Set([
+  'data/toronto-map-detail.json',
   'data/high-park.osm.json','data/high-park-expanded.osm.json','data/high-park-terrain.json',
   'data/toronto-city.osm.json','data/toronto-park-edge.json','data/toronto-terrain.json','data/toronto-overview.json','data/toronto-skyline.json','data/toronto-landmarks.json','data/toronto-waterfront.json','assets/north-entrance/high-park-station.glb',
   ...['asphalt_track','concrete_pavement','stone_wall','grass_medium_01']
@@ -19,6 +20,8 @@ const approved=new Set([
   'assets/selection/background-landscape.webp','assets/selection/background-portrait.webp',
   // Spec 0065: the second character of the selection screen (spec 0064).
   'assets/characters/man.glb',
+  // Spec 0092: optional rigged coyote demo; source assets stay outside public/.
+  'assets/animals/coyote-rig.glb',
   // Spec 0043: the CN Tower district's landmarks (tools/landmarks/build-landmarks.mjs).
   ...['cn-tower','rogers-centre','the-parker','redpath-roehampton','line-5-condos','northern-district-library','parkwood-6','casa-loma','spadina-house','loblaws-st-clair'].map(id=>'assets/landmarks/'+id+'-far.glb'),
   ...['cn-tower','rogers-centre','ripleys-aquarium','roundhouse','skywalk','rod-robbie-bridge','the-parker','redpath-parkette','redpath-roehampton','line-5-condos','ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre','parkwood-6','street-grill-bar','casa-loma','japanese-yakitori-izakaya','churchill-park','spadina-house','montclair-parkette','second-cup','loblaws-st-clair'].map(id=>'assets/landmarks/'+id+'-near.glb'), // spec 0078: The Parker and its park
