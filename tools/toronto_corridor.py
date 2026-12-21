@@ -134,7 +134,10 @@ ANNEX_BOX = (3504, -3523, 6202, -2400)
 WEST_BOX = (2013, -5694, 3504, -2400)
 # Spec 0095: north of it, Dufferin St to the Midtown Eglinton box, up to the terrain's north edge (tools/fetch_toronto_north_west.py).
 NORTH_WEST_BOX = (2013, -6807, 4712, -5694)
-PLAY_BOXES = ((2013, -5694, 3800, -1400), NORTH_WEST_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
+# Spec 0095 (revisão 2): the column north of Eglinton Ave W between Avenue Rd and Oriole Pkwy (x 4800-5000) was scenery only, a blank strip
+# on the map; its archive (Midtown Eglinton) covers it whole.
+EGLINTON_NORTH_BOX = (4712, -7000, 5000, -6000)
+PLAY_BOXES = ((2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
 MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)

@@ -7,6 +7,7 @@ import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
 import {woodlandTrees,isWood} from './corridor-woods.js';
+import {TIDY_STREETS,widenSidewalks,tidyContext,tidyItems} from './street-tidy.js';
 import {Batch,place} from './toronto-batch.js';
 import {drapeOnGround,groundTile,groundY,activeGround} from './toronto-ground.js';
 import {polygonObstacle} from './world-obstacles.js';
@@ -35,7 +36,10 @@ export function corridorWorld(world,data){
   const trams=tramWays(data.rails),trackRoads=trackRoadIds(data.roads,trams);
   // Spec 0086: a one-way carriageway beside the right of way is drawn only as wide as the room the tracks leave it.
   const fitRow=r=>{const as=asPath(r);if(!isCarRoad(as))return r;const next=carriagewayHalf(r,roadHalf(as),trams);return next?{...r,width:String(Math.round(next*200)/100)}:r;};
-  const roads=data.roads.filter(r=>!trackRoads.has(r.osmId)).map(r=>asPath(fitRow(r))),walks=data.walks.map(r=>asPath(r)),edge=(data.edge??[]).map(r=>asPath(fitRow(r),true));
+  const roads=data.roads.filter(r=>!trackRoads.has(r.osmId)).map(r=>asPath(fitRow(r))),edge=(data.edge??[]).map(r=>asPath(fitRow(r),true));
+  // Spec 0095 (revisão 2): the finished avenue's sidewalks are wide enough for furniture beside the walking band.
+  const avenues=[...roads,...edge].filter(r=>isCarRoad(r)&&TIDY_STREETS.has(r.tags?.name)&&r.tags?.oneway!=='yes');
+  const walks=widenSidewalks(data.walks.map(r=>asPath(r)),avenues);
   // Spec 0043: in the CN Tower district a generic volume mostly inside a landmark's outline, part or
   // extra is the landmark's own (the SkyWalk's glass segments): the landmark model draws it.
   const rings=data.district==='cn-tower'?(world.city?.landmarks?.landmarks??[]).flatMap(l=>[l.points,...(l.parts??[]).map(p=>p.points),...(l.extras??[]).filter(e=>e.tags?.building||e.tags?.['building:part']).map(e=>e.points)]):[];
@@ -117,6 +121,10 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   // Streets: kerbs and crosswalks, surfaces and paint, then furniture at mapped nodes.
   sector.city.points=[...sector.city.points,...lampPoints(sector,sector.city.points)];
   const plan=streetPlan(sector,data.bounds);
+  // Spec 0095 (revisão 2): on the finished avenue, lamps and signal poles stand in the sidewalk's furniture band, never on the
+  // carriageway, a cycle track, a crosswalk or the walking band.
+  const tidy=tidyContext(sector.features,{isCar:isCarRoad,carHalf:roadHalf,walkHalf});
+  if(tidy){plan.lamps=tidyItems(plan.lamps,tidy).kept;plan.poles=tidyItems(plan.poles,tidy,{crossingClear:1.2}).kept;}
   // Spec 0072: on the waterfront no kerb crosses the streetcar tracks (corner returns of the
   // split carriageways ran over them).
   const tracks=data.waterfront?world.city?.waterfront?.tracks??[]:[];
@@ -127,6 +135,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const exact=true; // spec 0043 (CN Tower district) and 0068: every corridor sector drapes its streets on the ground's own triangles
   const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
   const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
+  if(tidy)for(const key of ['bins','postBoxes','benches','racks'])furnishing[key]=tidyItems(furnishing[key],tidy).kept; // spec 0095 (revisão 2)
   const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());
   obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));
   lap('streets');

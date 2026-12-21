@@ -13,6 +13,7 @@ import {buildingGrade} from './building-grounding.js';
 import {chunkRuns,cutRuns,editGround,trenchCapAt,underpassRuns} from './trenches.js';
 import {createWater} from './waterfront-geo.js';
 import {spanDecks} from './toronto-spans.js';
+import {signedArea} from './building-shape.js';
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
@@ -434,12 +435,13 @@ export function groundInstances(root,ground){
 // ground under it. `quad(a,b,c,d,color,hint)` is the batch's own quad.
 export function addPlinth(quad,ring,depth,color){
   if(depth<=.05)return;
-  const cx=ring.reduce((t,p)=>t+p[0],0)/ring.length,cz=ring.reduce((t,p)=>t+p[1],0)/ring.length;
+  // Spec 0095 (revisão 2): the outward side comes from the ring's winding, as for the walls. The old test (away from the centroid)
+  // turned the plinth inside out along the inner walls of an L or U-shaped building, and the wall above looked cut open.
+  const sign=signedArea(ring)<0?-1:1;
   for(let i=0;i<ring.length;i++){
     const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
     if(x===u&&z===v)continue;
-    let nx=v-z,nz=-(u-x);
-    if(nx*((x+u)/2-cx)+nz*((z+v)/2-cz)<0){nx=-nx;nz=-nz;}
+    const nx=(v-z)*sign,nz=-(u-x)*sign;
     quad([x,.02,z],[u,.02,v],[u,-depth,v],[x,-depth,z],color,[nx,0,nz]);
   }
 }

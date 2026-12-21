@@ -4,7 +4,7 @@
 - **Data:** 2026-12-21
 - **Área:** mapa-dados, render, performance
 - **Depende de:** 0018 (árvores de mata impostoras abaixo do High), 0077 (`MIDTOWN_BOXES`), 0080 (faixa da Eglinton West), 0089 (arquivos de preenchimento mesclados por baixo, `PLAY_BOXES`, `west_keep`)
-- **Afeta:** `src/corridor-woods.js` (novo), `src/toronto-corridor.js` (árvores e chão das matas), `tools/fetch_toronto_north_west.py` (novo), `tools/data/toronto-north-west*.gz` (novos), `tools/import_toronto_city.py` (`north_west_keep`), `tools/select_street_shops.py` (janela da Eglinton Ave W), `tools/data/street-shops.json`, `src/street-shops.js`, `public/assets/landmarks/shop-*` (35 novos), `public/data/toronto-landmarks.json`, `tools/toronto_corridor.py` (`NORTH_WEST_BOX`, `PLAY_BOXES`, travessias −91000), `public/data/toronto-city.osm.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `tests/corridor-woods.test.js`; rev. 1: `tools/toronto_corridor.py` (`straighten_streets`), `src/toronto-street-art.js` (`UNIFORM_LANES`), `tests/eglinton-straight.test.js`
+- **Afeta:** `src/corridor-woods.js` (novo), `src/toronto-corridor.js` (árvores e chão das matas), `tools/fetch_toronto_north_west.py` (novo), `tools/data/toronto-north-west*.gz` (novos), `tools/import_toronto_city.py` (`north_west_keep`), `tools/select_street_shops.py` (janela da Eglinton Ave W), `tools/data/street-shops.json`, `src/street-shops.js`, `public/assets/landmarks/shop-*` (35 novos), `public/data/toronto-landmarks.json`, `tools/toronto_corridor.py` (`NORTH_WEST_BOX`, `PLAY_BOXES`, travessias −91000), `public/data/toronto-city.osm.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `tests/corridor-woods.test.js`; rev. 1: `tools/toronto_corridor.py` (`straighten_streets`), `src/toronto-street-art.js` (`UNIFORM_LANES`), `tests/eglinton-straight.test.js`; rev. 2: `src/street-tidy.js` (novo), `src/toronto-corridor.js`, `src/toronto-ground.js` (`addPlinth`), `tools/select_street_shops.py` (janela da Eglinton inteira), `tools/toronto_corridor.py` (`EGLINTON_NORTH_BOX`), `public/assets/landmarks/shop-*`, `tests/street-tidy.test.js`
 - **Specs lidas antes de começar:** INDEX, 0018, 0077, 0080, 0085, 0089
 
 ## Contexto
@@ -24,12 +24,23 @@ O dono mandou um vídeo correndo pela Eglinton W: meio-fio e faixa amarela ondul
 - **Pintura:** o OSM conta as faixas de conversão de cada quadra (1+2, 2+3, 2+2), e cada mudança deslocava a faixa amarela num S de 30 m. `UNIFORM_LANES` pinta a Eglinton Ave W com 2+2 em toda a extensão.
 Fica para depois: o mesmo nas outras avenidas do mapa (mesma ferramenta, mais nomes nas duas listas).
 
+### Revisão 2 · A Eglinton Ave W como avenida "pronta" (modelo para o resto do mapa)
+O dono percorreu a Eglinton inteira e pediu, nela toda (de Dufferin à Yonge), e depois no mapa todo usando-a como modelo (card no Kanban):
+- **Nada na pista, na ciclovia, na faixa de pedestre nem no meio da calçada** (`src/street-tidy.js`, `TIDY_STREETS`): lixeiras, caixas de correio, bancos, paraciclos, postes de luz e de semáforo que caem num desses lugares vão para a faixa de mobiliário da calçada (0,45 m da borda do lado da rua), deslizando até 6 m ao longo dela para ficar a 2,6 m de uma travessia (1,2 m para o poste do semáforo); se não houver lugar, primeiro o lado dos prédios, depois ficam de fora. Vale a 30 m do eixo da avenida.
+- **Calçada mais larga:** as calçadas da avenida têm no mínimo 3,2 m (eram 1,6 m), para caber poste e pedestre: 1,4 m livres no meio e as faixas de borda.
+- **Todas as lojas no estilo da Forest Hill Village:** `select_street_shops.py` ganha a janela da Eglinton inteira (x 1990 a 5371, a até 30 m da avenida), sem limite de prédios e até 6 lojas por prédio; vence as janelas antigas, e os prédios que já são landmark (Sake Bar Kushi, EC Toronto…) ficam fora. 66 prédios novos (219 no total), contando clínicas, escritórios e serviços com frente para a Eglinton (um dentista tinha ficado com a fachada antiga); 15 prédios já escolhidos ganham as placas desses serviços.
+- **Parede vazando:** o rodapé (`addPlinth`) decidia o lado de fora de cada face pelo centroide; nas paredes internas de um prédio em L ou U o rodapé saía virado para dentro e a parede parecia aberta. Agora o lado vem da orientação do contorno, como nas paredes. Vale para o mapa todo (correção de bug).
+- **Faixa em branco no mapa:** a coluna ao norte da Eglinton entre Avenue Rd e Oriole Pkwy (x 4800–5000) era só cenário; `EGLINTON_NORTH_BOX` a torna jogável.
+Fica para o card do Kanban: as mesmas regras nas outras ruas (mais nomes em `STRAIGHT_STREETS`, `UNIFORM_LANES`, `TIDY_STREETS` e mais janelas de lojas).
+
 ## Alternativas consideradas
 - Plantar a mata no gerador de landmark de parque (0085): descartado; aquilo é para um parque por vez, e as ravinas cortam dezenas de setores.
 - Árvores sorteadas por mata (semente por `osmId`): descartado; as matas vêm recortadas por setor e a costura apareceria na borda.
 - Ampliar só uma faixa ao longo da Eglinton: descartado; o vazio era o bairro inteiro ao norte (Forest Hill North, Allen Rd), e a faixa deixaria outra borda logo atrás.
 - Rev. 1: suavizar só a pintura (sem mexer nos nós): descartado; o meio-fio e as calçadas continuariam tortos.
 - Rev. 1: alinhar a reta no runtime: descartado; ruas, calçadas, travessias, navegação e minimapa leem a mesma geometria do arquivo, então a correção fica num só lugar (o importador).
+- Rev. 2: aplicar as regras de mobiliário no mapa todo já nesta PR: descartado a pedido do dono (primeiro a Eglinton, o resto num card).
+- Rev. 2: apagar todo mobiliário mal posto: descartado; o mapeado no OSM existe de verdade, então é movido para o lugar certo mais próximo.
 
 ## Impactos e riscos
 - Performance: um setor só de mata tem até ~400 árvores no High (modelos do pack, instanciados) e ~330 impostoras no Balanced (4 triângulos cada). Os setores de ravina são poucos e estreitos.
