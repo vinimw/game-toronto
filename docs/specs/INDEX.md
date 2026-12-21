@@ -97,3 +97,5 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0089](0089-preenchimento-midtown-st-clair.md) | Preenchimento do mapa entre Midtown (Yonge & Eglinton) e St Clair West / Forest Hill | implementada (validação do dono pendente) | mapa-dados, render, ui, performance | 0077, 0083, 0085, 0087; `tools/fetch_toronto_midtown_fill.py`, `tools/toronto_corridor.py` (`FILL_AXES`), `src/toronto-ground.js` (`LAND_SPANS`), importador |
 
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.
+
+| [0092](0092-coyote-rig-demo.md) | Coyotes animados na Montclair Avenue e cartografia detalhada de todo o mapa | implementada | assets, personagem, render, performance | 0011, 0005 |
