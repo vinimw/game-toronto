@@ -14,6 +14,7 @@ import {villageShopLayout,unitDoor,SHOP} from '../../src/village-shops.js';
 const M={
   brick:mat('village-brick',0x8e5240,{roughness:.92}),
   brickRed:mat('village-brick-red',0x9a4a3a,{roughness:.92}),
+  siding:mat('tan-siding',0xb8a586,{roughness:.8}),
   trim:mat('stone-trim',0xd8cfbd,{roughness:.8}),
   frame:mat('shopfront-frame',0x2b1d17,{roughness:.55}),
   glass:mat('shop-glass',0x9fb3ba,{roughness:.05,metalness:.15,transparent:true,opacity:.28,depthWrite:false}),
@@ -49,12 +50,12 @@ const inRing=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.len
 
 export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),layout=villageShopLayout(l),ring=solid(l.points.slice(0,-1).map(p=>toLandmark(l,p)));
-  const levels=Math.max(1,Number.parseInt(l.tags?.['building:levels'],10)||2);
+  const levels=layout.spec.levels??Math.max(1,Number.parseInt(l.tags?.['building:levels'],10)||2);
   const G=SHOP.ground,TOP=G+(levels-1)*SHOP.storey,PAR=TOP+SHOP.parapet;
   const fronts=layout.fronts.map(f=>local(l,f));
   const datum=Math.max(...fronts.flatMap(f=>[f.a,f.b]).map(p=>ground(...p)));
   const Y=y=>datum+y,low=Math.min(...ring.map(p=>ground(...p)))-1;
-  const wallMat=l.tags?.['building:colour']==='red'?M.brickRed:M.brick;
+  const wallMat=layout.spec.wall==='siding'?M.siding:l.tags?.['building:colour']==='red'?M.brickRed:M.brick;
   const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;
   const finish=()=>{for(const mesh of B.meshes(l.id))root.add(mesh);root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0088'};return root;};
 
