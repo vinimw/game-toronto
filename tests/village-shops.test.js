@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync,existsSync} from 'node:fs';
-import {ALL_SHOPS,villageShopAnchors} from '../src/village-shops.js';
+import {ALL_SHOPS,villageShopAnchors,villageShopLayout} from '../src/village-shops.js';
+import {corridorWorld} from '../src/toronto-corridor.js';
+import {planBuilding} from '../src/toronto-buildings.js';
 import {libraryAnchors,libraryObstacles} from '../src/wychwood-library.js';
 import {PLAZA_ID,plazaAnchors,plazaObstacles} from '../src/tower-hill-plaza.js';
 import {LANDMARK_MODELS} from '../src/toronto-landmarks.js';
@@ -39,4 +41,31 @@ test('the Wychwood library is a landmark with its model and a solid planter', ()
   assert.ok(LANDMARK_MODELS['wychwood-library']?.near);
   assert.ok(existsSync(new URL('../public/assets/landmarks/wychwood-library-near.glb',import.meta.url)));
   assert.equal(libraryObstacles().length,1);
+});
+
+// Spec 0098: no shop building on Eglinton Ave keeps the old flat shopfront (only the Mount Pleasant station building and Canada
+// Square, which have their own fronts, draw one).
+test('every shop on Eglinton Ave has the Forest Hill Village shopfront, on the avenue', () => {
+  const read=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url)));
+  const city={...read('public/data/toronto-city.osm.json'),landmarks:{landmarks:list}},world={city,bbox:city.bbox,features:[]};
+  const old=new Set();
+  for(const s of city.sectors){
+    if(!s.context||s.status!=='playable'||s.bounds[3]<-6900||s.bounds[1]>-4900||s.bounds[2]<1990||s.bounds[0]>7330)continue;
+    const data=read('public/'+s.context);if(!data.roads.some(r=>/^Eglinton Avenue/.test(r.name??'')))continue;
+    const sector=corridorWorld(world,data);
+    for(const f of sector.features.filter(f=>f.kind==='building')){
+      const plan=planBuilding(f,sector);
+      if(plan&&[...plan.shopEdges.keys()].some(i=>/^Eglinton Avenue/.test(plan.edges[i].road?.tags?.name??'')))old.add(f.osmId);
+    }
+  }
+  assert.deepEqual([...old].sort(),[1395034222,836633805]);
+  // Hi Class Cannabis, House of Chan and 7 Numbers, at Heddington Ave: on the avenue, not on the cross street.
+  for(const [osmId,names] of [[104944060,['Hi Class Cannabis','7 Numbers']],[662379830,['House of Chan']]]){
+    const {fronts}=villageShopLayout(list.find(l=>l.osmId===osmId));
+    assert.equal(fronts.length,1);assert.ok(fronts[0].normal[1]>.9,'faces the avenue');
+    assert.deepEqual(fronts[0].units.map(u=>u.name).sort(),names.sort());
+  }
+  // Shops OSM does not name get plain units with a blank fascia, never an invented name.
+  const blank=villageShopLayout(list.find(l=>l.osmId===661895833));
+  assert.ok(blank.fronts[0].units.length>=4&&blank.fronts[0].units.every(u=>u.name===''&&u.sign===''));
 });
