@@ -13,6 +13,7 @@ import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,co
 import {bagMarkup,FERRY_TICKET} from './inventory.js';
 import {ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
+import {waitLabel} from './streetcar-ride.js';
 import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
@@ -326,6 +327,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onBusy(busy){
     controls.reset();
     if(busy)montclairCoyotes.detach();
+    if(busy&&ridingStreetcar()){streetcarService().ride.cancel();endStreetcarRide();} // spec 0099
     if(busy){transitionStarted=performance.now();firstImageMs=movementReadyMs=firstLandmarkVisibleMs=firstLandmarkDetailedMs=null;gameState.save();hideToast();closeModal();toggleMap(false);nearPortal=null;nearMemory=null;$('action-wrap').classList.add('hidden');}
     if(!busy&&manager.active)movementReadyMs=performance.now()-transitionStarted;
     $('app').setAttribute('aria-busy',String(busy));
@@ -565,6 +567,7 @@ $('map-backdrop').addEventListener('click',()=>toggleMap(false));
 new ResizeObserver(()=>{if(mapOpen)drawExpandedMap();}).observe($('map-canvas'));
 async function interact(){
   if(manager.loading||modalOpen||mapOpen)return;
+  if(streetcarAction){streetcarAction.run();return;}
   if(nearMetro&&!nearPortal){showMetro(nearMetro);return;}
   if(nearFerry&&!nearPortal){showFerry(nearFerry);return;}
   if(nearPortal){
@@ -578,6 +581,57 @@ async function interact(){
   }
 }
 $('action-btn').addEventListener('click',interact);
+// Spec 0099: the 512 St Clair streetcar. streetcar-ride.js decides when she may step in or out; this moves her with the car, turns the
+// camera with it and writes the labels. Riding locks her movement, not the camera.
+let streetcarAction=null,streetcarHeading=null,streetcarCheck=0,streetcarSaved=null;
+const streetcarService=()=>stats?.streaming?.streetcar??null;
+const ridingStreetcar=()=>Boolean(streetcarService()?.ride.active);
+const STREETCAR_CAMERA={distance:15,max:32,pitch:.3,side:.62}; // behind the car and off to its door side, over the street
+function boardStreetcar(service){
+  if(!service.ride.board([avatar.root.position.x,avatar.root.position.z]))return;
+  controls.reset();hideToast();avatar.resetMotion();
+  const car=service.ride.car,p=service.line.route.at(car.s),heading=Math.atan2(p.dx,p.dz);
+  streetcarSaved={distance:current.distance,max:cameraSettings.maxDistance,pitch:current.pitch};
+  cameraSettings.maxDistance=Math.max(cameraSettings.maxDistance,STREETCAR_CAMERA.max);
+  current.distance=STREETCAR_CAMERA.distance;current.pitch=STREETCAR_CAMERA.pitch;
+  const yaw=heading+Math.PI+STREETCAR_CAMERA.side;
+  current.yaw=view.yaw+Math.atan2(Math.sin(yaw-view.yaw),Math.cos(yaw-view.yaw));streetcarHeading=heading;
+}
+function endStreetcarRide(){
+  if(streetcarSaved){current.distance=streetcarSaved.distance;cameraSettings.maxDistance=streetcarSaved.max;current.pitch=streetcarSaved.pitch;streetcarSaved=null;}
+  streetcarHeading=null;recentering.reset();coupledRig.reset(view.yaw);
+}
+function rideStreetcar(dt){
+  const service=streetcarService(),stop=service.ride.next,pose=service.ride.step(dt);
+  if(!pose){endStreetcarRide();return;}
+  avatar.root.position.set(pose.x,pose.y,pose.z);
+  avatar.root.rotation.y=pose.walking?pose.heading:advanceCameraYaw(avatar.root.rotation.y,pose.heading,dt,{rate:6});
+  if(!pose.walking){
+    const turn=Math.atan2(Math.sin(pose.heading-streetcarHeading),Math.cos(pose.heading-streetcarHeading));
+    current.yaw+=turn;view.yaw+=turn;streetcarHeading=pose.heading;
+  }
+  if(pose.done){endStreetcarRide();showToast(`${stop?.name??'St Clair Ave'} · St Clair streetcar`,3500);}
+}
+// What the action button offers at the streetcar, and the line above it (the wait on a platform, the next stop aboard).
+function updateStreetcarHud(dt,blocked){
+  const service=streetcarService(),show=Boolean(service)&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy;
+  streetcarAction=null;
+  let text='';
+  if(show&&service.ride.active){
+    const {ride}=service,stop=ride.next;
+    if(ride.canAlight)streetcarAction={label:'Get off · '+ride.car.stop.name,run:()=>ride.alight()};
+    text=ride.phase!=='riding'||!stop?'St Clair':ride.car.stop?`${stop.name} · ${ride.car.state==='open'?'doors open':ride.car.state==='opening'?'doors opening':'doors closing'}`:`Next stop · ${stop.name}`;
+  }else if(show&&!blocked){
+    const at=[avatar.root.position.x,avatar.root.position.z],offer=service.offer(at);
+    if(offer)streetcarAction={label:'Board streetcar · to '+offer.stop.towards,run:()=>boardStreetcar(service)};
+    const stop=offer?.stop??service.waitingAt(at);
+    if(stop)text=offer?`${stop.name} · doors open`:stop.last?'Last stop · board on the other platform':`To ${stop.towards} · ${waitLabel(service.sim.wait(stop))}`;
+  }
+  streetcarCheck-=dt;
+  const label=$('streetcar-label');
+  if(label.textContent!==text&&(streetcarCheck<=0||streetcarAction||!text)){label.textContent=text;streetcarCheck=.5;}
+  $('streetcar-info').classList.toggle('hidden',!text);
+}
 // Spec 0074 (V8): the ferry. The state machine is ferry-transport.js; this is its player, camera and
 // loading side. She is carried on the deck (movement locked, the camera still orbits), the destination
 // is built before she steps off, and every failure ends on a validated position at a terminal.
@@ -1064,13 +1118,13 @@ manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward 
 manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,
   play:()=>{const on=avatar.toggleHoldRun();showToast(on?'Running in place · open Actions and tap again to stop':'Running stopped',3500);return true;}});
 const gestureActions=character.actions==='clips'?manButtons:approvedActions;
-const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy;
+const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||ridingStreetcar();
 function updateGestureActions(){
   if(!modalOpen)return;
   for(const {id,available} of gestureActions){
     const button=$(id);
     if(!button)continue;
-    const disabled=manager.loading||metroBusy||ferryBusy||!available();
+    const disabled=manager.loading||metroBusy||ferryBusy||ridingStreetcar()||!available();
     if(button.disabled!==disabled)button.disabled=disabled;
   }
 }
@@ -1295,6 +1349,7 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
   showMetro(station);
 };
 if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,barriers:(stats?.streaming?.ferry?.barriers??[]).map(b=>({id:b.id,visible:b.arm.visible,solid:Boolean(stats.physicalObstacles.list().find(o=>o.id===b.obstacle.id))})),boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
+if(reviewCapture)window.streetcarReview=()=>{const s=streetcarService();return s&&{...s.stats,service:s,info:$('streetcar-label').textContent,action:streetcarAction?.label??null};};
 if(reviewCapture)window.mapDetailReview=()=>({loaded:Boolean(world.city?.mapDetail),sectors:world.city?.mapDetail?.tiles.length??0});
 if(reviewCapture)window.coyotesReview=()=>montclairCoyotes.snapshot();
 if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,obstacle:c.diagnostics.obstacle,walk:stats.canWalk(x,z,character.collisionRadius)};};
@@ -1351,7 +1406,7 @@ function animate(now){
       (x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,
       stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true);
   }
-  const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy;
+  const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||ridingStreetcar();
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
   const [inputRight,inputForward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
@@ -1386,6 +1441,7 @@ function animate(now){
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
   }
   if(ferryBusy)rideFerry(dt);
+  else if(ridingStreetcar())rideStreetcar(dt);
   if(turn?.planar){
     avatar.root.rotation.y=turn.locomotionHeading=coupledRig.faceKeyboardMotion(motion.heading,dt,turn.diagonal);
   }else if(turn)avatar.root.rotation.y=turn.locomotionHeading;
@@ -1466,7 +1522,9 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   nearMetro=!blocked&&!nearPortal&&!metroBusy&&!ferryBusy&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
   nearFerry=!blocked&&!nearPortal&&!nearMetro&&ferryTerminals.length?ferryTerminalAt(ferryTerminals,[avatar.root.position.x,avatar.root.position.z]):null;
   $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry)||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy);
-  if(nearPortal||nearMetro||nearFerry||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?interactionLabel(nearFerry):nearMemory.memory.shortTitle);
+  updateStreetcarHud(dt,blocked);
+  if(streetcarAction){$('action-wrap').classList.remove('hidden');$('action-label').textContent=streetcarAction.label;}
+  else if(nearPortal||nearMetro||nearFerry||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?interactionLabel(nearFerry):nearMemory.memory.shortTitle);
   $('compass').textContent=(((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))<Math.PI/4||((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))>Math.PI*1.75)?'N':Math.sin(cameraYaw)>0?'O':'L';
   accum+=timing.real;frameCounter++;
   if(accum>.45){const metrics=frameMetrics(frameCounter,accum);frameCounter=0;accum=0;

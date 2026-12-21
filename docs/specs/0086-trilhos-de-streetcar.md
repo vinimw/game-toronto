@@ -45,3 +45,4 @@ Um único módulo, `src/streetcar.js`, decide como o streetcar aparece:
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-21: a [spec 0099](0099-st-clair-e-streetcar-com-embarque.md) põe o streetcar 512 andando sobre estes trilhos na St Clair e desenha plataformas, canteiros e rede aérea.

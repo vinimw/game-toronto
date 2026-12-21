@@ -6,7 +6,10 @@
 // World metres (x east, z south). Pure: tested in Node.
 import {nearSegment} from './geo.js';
 
-export const TIDY_STREETS=new Set(['Eglinton Avenue West','Eglinton Avenue East']); // spec 0096: and east to Bayview Ave
+export const TIDY_STREETS=new Set(['Eglinton Avenue West','Eglinton Avenue East', // spec 0096: and east to Bayview Ave
+  'St Clair Avenue West','St Clair Avenue East']); // spec 0099: and St Clair, two one-way carriageways beside the streetcar
+// A one-way piece belongs to a finished avenue only on St Clair (Eglinton's split pieces keep the 0095 rule).
+export const tidyAvenue=tags=>TIDY_STREETS.has(tags?.name)&&(tags.oneway!=='yes'||tags.name.startsWith('St Clair'));
 export const SIDEWALK_WIDTH=3.2;
 export const REACH=30; // how far from the avenue's centreline the rules apply
 const BAND=.45; // furniture sits this far inside the sidewalk's street-side edge
@@ -24,12 +27,11 @@ function nearest(p,points){
   }
   return best;
 }
-const tidyName=f=>TIDY_STREETS.has(f.tags?.name);
 
 // features: the sector's paths ({kind:'path', tags, points}); carHalf(f), walkHalf(f): their half widths.
 export function tidyContext(features,{isCar,carHalf,walkHalf}){
   const paths=features.filter(f=>f.kind==='path'&&f.points?.length>1);
-  const avenues=paths.filter(f=>isCar(f)&&tidyName(f)&&f.tags?.oneway!=='yes');
+  const avenues=paths.filter(f=>isCar(f)&&tidyAvenue(f.tags));
   if(!avenues.length)return null;
   const near=p=>avenues.some(a=>lineDistance(p,a.points)<REACH);
   const cars=paths.filter(isCar).map(f=>({points:f.points,half:carHalf(f)}));

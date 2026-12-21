@@ -75,6 +75,13 @@ export async function loadTorontoCity(onProgress=()=>{}){
     world.city.waterfront=waterfront;
     world.city.waterSurfaces=createSurfaces(waterfront,world.city.ground.at,world.city.ground.water);
   }
+  // Spec 0099: St Clair's streetcar line (its axis, tracks and platforms), laid on this ground.
+  if(data.corridor){
+    const {createLine,TORONTO_STREETCAR_DATA}=await import('./streetcar-line.js');
+    const file=await readGeography(TORONTO_STREETCAR_DATA,report).catch(error=>{console.warn('Toronto: streetcar line unavailable.',error);return null;});
+    const ground=world.city.ground;
+    if(file)world.city.streetcar=createLine(file,ground?(x,z)=>ground.at(x,z):undefined);
+  }
   if(validParkEdge(edge)&&edge.origin.lat===world.origin.lat&&edge.origin.lon===world.origin.lon)world.city.parkEdge=edge;
   return world;
 }

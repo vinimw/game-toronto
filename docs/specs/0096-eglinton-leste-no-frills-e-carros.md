@@ -38,3 +38,4 @@ A Eglinton Ave E é jogável e reta até a Bayview, com o mesmo acabamento da Eg
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-21: a [spec 0099](0099-st-clair-e-streetcar-com-embarque.md) repete o modelo na St Clair, com carros próprios ao lado do streetcar.

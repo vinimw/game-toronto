@@ -7,7 +7,7 @@ import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
 import {woodlandTrees,isWood} from './corridor-woods.js';
-import {TIDY_STREETS,widenSidewalks,tidyContext,tidyItems} from './street-tidy.js';
+import {tidyAvenue,widenSidewalks,tidyContext,tidyItems} from './street-tidy.js';
 import {Batch,place} from './toronto-batch.js';
 import {drapeOnGround,groundTile,groundY,activeGround} from './toronto-ground.js';
 import {polygonObstacle} from './world-obstacles.js';
@@ -20,6 +20,9 @@ import {buildYongeStreetLife} from './yonge-street-life.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
+import {dressingTrees} from './park-dressing.js';
+import {buildStreetcarStops} from './streetcar-stops.js';
+import {buildTunnel,rampOpening,openingTouches,cutOpening} from './streetcar-tunnel.js';
 import {tramWays,trackRoadIds,trackIndex,buildTracks,carriagewayHalf,portals,KERB_CLEAR} from './streetcar.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
@@ -38,7 +41,7 @@ export function corridorWorld(world,data){
   const fitRow=r=>{const as=asPath(r);if(!isCarRoad(as))return r;const next=carriagewayHalf(r,roadHalf(as),trams);return next?{...r,width:String(Math.round(next*200)/100)}:r;};
   const roads=data.roads.filter(r=>!trackRoads.has(r.osmId)).map(r=>asPath(fitRow(r))),edge=(data.edge??[]).map(r=>asPath(fitRow(r),true));
   // Spec 0095 (revisão 2): the finished avenue's sidewalks are wide enough for furniture beside the walking band.
-  const avenues=[...roads,...edge].filter(r=>isCarRoad(r)&&TIDY_STREETS.has(r.tags?.name)&&r.tags?.oneway!=='yes');
+  const avenues=[...roads,...edge].filter(r=>isCarRoad(r)&&tidyAvenue(r.tags));
   const walks=widenSidewalks(data.walks.map(r=>asPath(r)),avenues);
   // Spec 0043: in the CN Tower district a generic volume mostly inside a landmark's outline, part or
   // extra is the landmark's own (the SkyWalk's glass segments): the landmark model draws it.
@@ -245,9 +248,19 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     const freeSpace=c=>{let free=Infinity;for(const r of streetRoads)for(let i=1;i<r.points.length;i++)free=Math.min(free,nearSegment(c,r.points[i-1],r.points[i])-r.half);return Math.max(0,free);};
     buildTracks(rails,sector.trams,{freeSpace,rail:new THREE.Color(0x85817b),bed:new THREE.Color(0x8d8a83)});
   }
+  // Spec 0099: St Clair's streetcar line: platforms, planted medians, overhead line; at the St Clair West portals a real ramp and tunnel,
+  // under a street cut open there (below, once every surface is built).
+  const line=world.city?.streetcar??null,lineTrees=line?line.trees.filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3]):[];
+  const openings=[];
+  if(line)for(const tunnel of line.tunnels){
+    const opening=rampOpening(line,tunnel);if(!openingTouches(opening,data.bounds))continue;
+    openings.push(opening);
+    if(opening.x<data.bounds[0]||opening.x>=data.bounds[2]||opening.z<data.bounds[1]||opening.z>=data.bounds[3])continue;
+    const built=buildTunnel(line,tunnel,{sector:id,quality});root.add(built.root);obstacles.push(...built.obstacles);disposers.push(()=>built.dispose());
+  }
   // Spec 0087: a surface track that stops inside the sector goes underground (St Clair West's streetcar station): a concrete portal
   // (two piers, a lintel, a dark mouth and retaining walls), solid so she cannot walk into the tunnel the game does not draw.
-  const mouths=portals(sector.trams,data.bounds);
+  const mouths=line?[]:portals(sector.trams,data.bounds); // spec 0099: drawn as a ramp and a tunnel above
   if(mouths.length){
     const mouth=new Batch(),box=new THREE.BoxGeometry(1,1,1),wall=new THREE.Color(0x9a968e),trim=new THREE.Color(0x85827c),dark=new THREE.Color(0x151617);
     mouths.forEach((m,k)=>{
@@ -300,6 +313,12 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     if(batch.empty)continue;
     const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
     const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
+  }
+  // Spec 0099: the ground and every street surface open over the streetcar ramps.
+  if(openings.length)for(const mesh of [...root.children,...streets.root.children,...surfaces.root.children]){
+    if(!mesh.isMesh||mesh.name.startsWith('toronto:streetcar'))continue;
+    if(mesh.name==='toronto:ground-tile'){mesh.material=addGrassDetail(material.clone(),{worldMap:true});const own=mesh.material;disposers.push(()=>own.dispose());}
+    for(const opening of openings)cutOpening(mesh.material,opening);
   }
   // The railway is solid along its tracks (pieces of up to 4 m, 3.4 m wide), except where a street
   // or a walk crosses it (a level crossing, or Bloor over the rail): the OSM railway *land* is not
@@ -380,11 +399,17 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const paths=sector.features.filter(f=>f.kind==='path');
   const woods=woodlandTrees(data.greens,{quality,bounds:data.bounds,buildings:buildings.map(f=>f.points),
     roads:paths.filter(isCarRoad).map(f=>({points:f.points,half:roadHalf(f)})),walks:paths.filter(f=>!isCarRoad(f)).map(f=>({points:f.points,half:walkHalf(f)}))});
-  const candidates=[...mapped,...(data.trees??[]).map(t=>({...t,inScene:true})),...woods].filter(t=>{
+  const slim=t=>line?line.slim(t):t;
+  const candidates=[...mapped.map(slim),...[...lineTrees,...dressingTrees(world.city?.landmarks?.landmarks).filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3])].map(t=>({...t,inScene:true})),...(data.trees??[]).map(t=>({...slim(t),inScene:true})),...woods].filter(t=>{
     const atTd=t.x>5382&&t.x<5425&&t.z>-6091&&t.z<-6067;
     return (!atTd||tdFrontageTrees.has(Number(t.id)))&&!blocked(t);
   });
   const trees=thinTrees(candidates,quality==='low'?8:5).kept;
+  if(line){
+    const planted=new Set(trees.filter(t=>t.source==='street').map(t=>t.id));
+    const stops=buildStreetcarStops(line,data.bounds,{sector:id,quality,trees:lineTrees.filter(t=>planted.has(t.id))});
+    root.add(stops.root);obstacles.push(...stops.obstacles);disposers.push(()=>stops.dispose());
+  }
   // Spec 0095: below High the woodland trees are impostors (as the 0018 woods near Keele), so a ravine sector stays cheap.
   const species=buildSpeciesTrees(trees,{quality,far:t=>quality==='low'||t.source==='wood'&&quality!=='high',chunk:()=>id});root.add(species.root);disposers.push(()=>species.dispose());
   obstacles.push(...treeObstacles(trees).map(o=>({...o,id:`corridor:${id}:${o.id}`,sector:id})));

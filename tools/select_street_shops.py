@@ -32,6 +32,9 @@ EGLINTON_EAST = ('Eglinton Ave E, Yonge St to Bayview Ave', 5371, None, 7330, No
 EGLINTON_WINDOWS = (EGLINTON, EGLINTON_EAST)
 EGLINTON_STREETS = {'Eglinton Avenue West', 'Eglinton Avenue East'}
 EGLINTON_AMENITY = {'dentist', 'clinic', 'doctors', 'veterinary', 'pharmacy', 'bank', 'post_office', 'dry_cleaning', 'optometrist'}
+# Spec 0099: St Clair Ave, Dufferin St to its loop east of Yonge St, on the same terms.
+ST_CLAIR = ('St Clair Ave, Dufferin St to Yonge St', 1990, None, 5940, None, 6)
+ST_CLAIR_STREETS = {'St. Clair Avenue West', 'St. Clair Avenue East'}
 # The west window is big: only the main commercial streets, the richest buildings first, up to this many each.
 WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwood Avenue': 10}
 # Left for a later round (same tool, more windows or a higher cap): Yonge St at Summerhill (5800, -3500, 5960, -3090), St Clair Ave W at
@@ -39,7 +42,7 @@ WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwoo
 # The models weigh about 250 KB each.
 SHOP_AMENITY = ('bank', 'cafe', 'restaurant', 'fast_food', 'pharmacy', 'pub', 'bar', 'ice_cream')
 ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified'}
-EXCLUDE = {'church', 'college', 'university', 'school', 'transportation', 'hospital', 'garage', 'garages', 'house', 'detached'}
+EXCLUDE = {'church', 'college', 'university', 'school', 'transportation', 'hospital', 'garage', 'garages', 'house', 'detached', 'train_station'}  # spec 0099: a station keeps its headhouse
 
 
 def inpoly(p, r):
@@ -77,6 +80,7 @@ def main():
     # Spec 0095 (revisão 2): a landmark's own building (Sake Bar Kushi, EC Toronto…) keeps its model.
     taken |= {l['outline'] for l in tc.LANDMARKS if l.get('outline') and not str(l.get('id', '')).startswith('shop-')}
     eglinton = [line for name, line in roads if name in EGLINTON_STREETS]
+    st_clair = [line for name, line in roads if name in ST_CLAIR_STREETS]
     out = []
     for e in wide['elements']:
         t = e.get('tags', {})
@@ -91,9 +95,11 @@ def main():
         area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:]))) / 2
         if any(min(seg_near(c, a, b)[0] for a, b in zip(line, line[1:])) <= 30 + math.sqrt(area) / 2 for line in eglinton):
             window = next((w for w in EGLINTON_WINDOWS if w[1] <= c[0] <= w[3]), window)
+        if any(min(seg_near(c, a, b)[0] for a, b in zip(line, line[1:])) <= 30 + math.sqrt(area) / 2 for line in st_clair) and ST_CLAIR[1] <= c[0] <= ST_CLAIR[3]:
+            other, window = window, ST_CLAIR
         if not window:
             continue
-        inside = sorted(i for i, p in (services if window in EGLINTON_WINDOWS else shops) if inpoly(p, ring))
+        inside = sorted(i for i, p in (services if window in (*EGLINTON_WINDOWS, ST_CLAIR) else shops) if inpoly(p, ring))
         if not inside or len(inside) > window[5] or area > 2600 or max(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ring, ring[1:])) < 4:
             continue
         near = []
@@ -111,9 +117,18 @@ def main():
                 break
         if not faces:
             continue
-        out.append({'osmId': e['id'], 'faces': [list(f) for f in faces], 'nodes': inside, 'street': names[0], 'area': window[0]})
+        street = names[0]
+        if window == ST_CLAIR:
+            front = next((n for n in names if n in ST_CLAIR_STREETS), None)  # a corner building fronts the avenue too
+            if front:
+                street = front
+            else:  # by the avenue but on a cross street: the older window's choice stands
+                window, inside = other, sorted(i for i, p in shops if inpoly(p, ring))
+                if not window or not inside or len(inside) > window[5]:
+                    continue
+        out.append({'osmId': e['id'], 'faces': [list(f) for f in faces], 'nodes': inside, 'street': street, 'area': window[0]})
     keep = []
-    for w in WINDOWS + list(EGLINTON_WINDOWS):
+    for w in WINDOWS + [*EGLINTON_WINDOWS, ST_CLAIR]:
         group = [x for x in out if x['area'] == w[0]]
         if w[0].startswith('West'):
             group = [x for x in group if x['street'] in WEST_STREETS]

@@ -31,3 +31,4 @@ Implementado; `npm test` e `npm run build` passam. Testes: `tests/village-shops.
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-21: a [spec 0099](0099-st-clair-e-streetcar-com-embarque.md) tira do modelo da Tower Hill Plaza as mudas, que viraram árvores dos setores.

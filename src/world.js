@@ -1,3 +1,4 @@
+import {sinkUnderRamps} from './streetcar-tunnel.js';
 import {createCharacterShadow} from './world-shadows.js';
 import {corridorTreeObstacles} from './park-corridor-trees.js';
 import {cherryPlacements} from './cherry-hill-art.js';
@@ -145,7 +146,9 @@ export function buildWorld(scene,world,portals=[],evidence){
       plane.position.x=3400;
       // Spec 0019: the detailed ground is one tile per streamed sector (toronto-scene.js); this
       // coarse copy (32 m, just under it) is the ground seen beyond them.
-      const geometry=coarseGroundGeometry(ground,4);worldUVs(geometry,false,real);
+      const geometry=coarseGroundGeometry(ground,4);
+      if(world.city?.streetcar)sinkUnderRamps(geometry,world.city.streetcar,32); // spec 0099
+      worldUVs(geometry,false,real);
       const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground-far';mesh.receiveShadow=false;
       mesh.userData={system:'toronto-ground',source:'HRDEM 2 m DTM averaged to 8 m (Natural Resources Canada, OGL – Canada)'};
       scene.add(mesh);
@@ -382,7 +385,10 @@ export function buildWorld(scene,world,portals=[],evidence){
   const ground0=decks?(x,z)=>decks.height(x,z)??baseStand(x,z):baseStand;
   // Spec 0072: and on the Gardiner's decks, held between their parapets.
   const deck=world.city?.gardinerWalker;
-  const standAt=deck?(x,z)=>deck.stand(x,z,ground0(x,z)):ground0;
+  const ground1=deck?(x,z)=>deck.stand(x,z,ground0(x,z)):ground0;
+  // Spec 0099: and on the streetcar platforms and medians of St Clair Ave.
+  const tramLine=ground1?world.city?.streetcar:null;
+  const standAt=tramLine?(x,z)=>tramLine.stand(x,z,ground1(x,z)):ground1;
   const walkOn=deck?Object.assign((x,z,radius=.35,current=null)=>deck.walk(x,z,radius,()=>canWalk(x,z,radius,current),(px,pz,r)=>canWalk.inspect(px,pz,r).reason!=='region-boundary'),{inspect:canWalk.inspect}):canWalk;
   return {terrain:terrain??ground??undefined,standAt,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk:walkOn,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
