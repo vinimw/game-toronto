@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {Batch,mat,prism} from './lib.mjs';
 import {textBoxes} from './letters.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
+import {blob,shrub,flowering,DM} from './park-dressing.mjs';
 import {HALL,ADDITION,FRONT,PLANTER,BENCH} from '../../src/wychwood-library.js';
 
 const M={
@@ -15,7 +16,7 @@ const M={
   concrete:mat('library-concrete',0xb3afa5,{roughness:.9}),soil:mat('library-soil',0x4a3a2c,{roughness:1}),
   green:mat('library-plants',0x55743f,{roughness:1}),purple:mat('library-flowers',0x6e5c8e,{roughness:1}),grass:mat('library-grass',0x93a063,{roughness:1}),
   sign:mat('library-sign',0x1f5fa8,{roughness:.5}),steel:mat('library-steel',0xb8bcc0,{roughness:.4}),
-  trunk:mat('library-trunk',0x5b4632,{roughness:1}),leaf:mat('library-leaf',0x4f7a3a,{roughness:1}),
+  trunk:mat('library-trunk',0x5b4632,{roughness:1}),leaf:mat('library-leaf',0x5d8a3e,{roughness:1}),leafDark:mat('library-leaf-dark',0x3f6a31,{roughness:1}),
   bench:mat('library-bench',0x9a6a3c,{roughness:.7}),
 };
 const BOX=new THREE.BoxGeometry(1,1,1),SPH=new THREE.SphereGeometry(1,8,6),CYL=new THREE.CylinderGeometry(1,1,1,8);
@@ -89,12 +90,23 @@ export function buildWychwoodLibrary(l,detail='near',{ground=()=>0}={}){
   // ---- The forecourt: the concrete planter with grasses and perennials, a monolith sign, a bench, two young trees.
   const P=frame(PLANTER[0],PLANTER[1]);
   box(P,M.concrete,P.len/2,.3,0,P.len+.4,.6,2.2);box(P,M.soil,P.len/2,.62,0,P.len,.1,1.8);
-  for(let i=0;i<Math.floor(P.len*1.6);i++){const t=.4+i/1.6,s=.28+((i*37)%5)*.05;
-    put(P,i%3?M.green:M.purple,SPH,t,.75+s*.6,((i*53)%7-3)*.22,s*1.2,s,s*1.2);if(i%2)put(P,M.grass,CYL,t+.2,.95,((i*29)%5-2)*.25,.05,.7,.05);}
+  // Planting, as in the photo: tufted ornamental grasses, flowering perennials, boxwood lumps and a mulch edge.
+  const world=(F,t,out)=>{const e=F.at(t,0,out).elements;return [e[12],e[14]];};
+  const hs=i=>{const v=Math.sin(i*127.1+11.7)*43758.5453;return v-Math.floor(v);};
+  for(let i=0;i<Math.floor(P.len*2.2);i++){const t=.3+i/2.2,out=(hs(i)-.5)*1.5,[x,z]=world(P,t,out),y=Y(.66);
+    if(i%4===0)shrub(B,DM.shrub,[x,z],y,.42+hs(i+3)*.2,i);
+    else if(i%4===1)flowering(B,DM.shrubLight,[DM.flowerViolet,DM.flowerWhite,DM.flowerYellow][i%3],[x,z],y,.4+hs(i+5)*.2,i);
+    else for(let k=0;k<7;k++){ // a grass tuft: thin blades fanned out, leaning
+      const a=k/7*6.283+hs(i+k),lean=.35+hs(i*3+k)*.3,h=.7+hs(i+k*2)*.5;
+      B.add(i%2?M.grass:M.green,new THREE.ConeGeometry(.045,h,3),new THREE.Matrix4().makeTranslation(x+Math.cos(a)*.12,y+h*.45,z+Math.sin(a)*.12).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.sin(a)*lean,0,-Math.cos(a)*lean))));}}
   box(P,M.steel,P.len*.55,1.4,.9,.5,2.4,.22);box(P,M.sign,P.len*.55,1.75,1.02,.34,1.1,.03);
   const bn=toLandmark(l,BENCH);B.add(M.bench,BOX,new THREE.Matrix4().makeTranslation(bn[0],Y(.5),bn[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(H.n[0],H.n[1])+Math.PI/2)).multiply(new THREE.Matrix4().makeScale(1.8,.12,.5)));
-  for(const [t,out] of [[W/2-3.5,4.4],[W+2.5,5.8]]){const q=H.at(t,0,out).multiply(new THREE.Matrix4().makeTranslation(0,0,0));
-    B.add(M.trunk,CYL,q.clone().multiply(new THREE.Matrix4().makeTranslation(0,Y(1.4)-datum,0)).multiply(new THREE.Matrix4().makeScale(.12,1.4,.12)));
-    B.add(M.leaf,SPH,q.clone().multiply(new THREE.Matrix4().makeTranslation(0,Y(3.5)-datum,0)).multiply(new THREE.Matrix4().makeScale(1.3,1.5,1.3)));}
+  // Young street trees: a forked trunk with a stake, and a crown of seven smooth lumps in two greens.
+  [[W/2-3.5,4.4,6.2],[W+2.5,5.8,7.4]].forEach(([t,out,h],n)=>{const [x,z]=world(H,t,out),k=n*7+3,y0=Y(0);
+    const m=(px,py,pz,yaw,sc)=>new THREE.Matrix4().makeTranslation(px,py,pz).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeScale(...sc));
+    B.add(M.trunk,new THREE.CylinderGeometry(.09,.15,h*.42,7),m(x,y0+h*.21,z,0,[1,1,1]));
+    for(const a of [0,2.4,4.4]){B.add(M.trunk,new THREE.CylinderGeometry(.04,.08,h*.3,5),new THREE.Matrix4().makeTranslation(x,y0+h*.5,z).multiply(new THREE.Matrix4().makeRotationY(a)).multiply(new THREE.Matrix4().makeRotationZ(.5)).multiply(new THREE.Matrix4().makeTranslation(0,h*.12,0)));}
+    B.add(M.leaf,blob(1,k),m(x,y0+h*.72,z,hs(k)*6.283,[h*.24,h*.2,h*.24]));
+    for(let i=0;i<6;i++){const a=i*1.047+hs(k+i)*.6;B.add(i%2?M.leafDark:M.leaf,blob(i%2,k+i+1),m(x+Math.cos(a)*h*.16,y0+h*(.62+hs(k+i+5)*.18),z+Math.sin(a)*h*.16,a,[h*.15,h*.13,h*.15]));}});
   return finish();
 }

@@ -20,7 +20,7 @@ O dono pediu a biblioteca Wychwood (1431 Bathurst St) e a faixa comercial da Bat
 - Tratar a biblioteca como loja do `VILLAGE_SHOPS`: a empena e a ala de vidro exigem modelo próprio.
 
 ## Impactos e riscos
-Proporções, cores e vegetação estimadas das fotos. GLBs: biblioteca 195 KB, faixa 662 KB. A PR empilha sobre a 84; depois do merge dela basta rebasear.
+Proporções, cores e vegetação estimadas das fotos. GLBs: biblioteca 243 KB (árvores e canteiro com copas irregulares, troncos bifurcados, touceiras de capim, arbustos e flores), faixa 662 KB. A PR empilha sobre a 84; depois do merge dela basta rebasear.
 
 ## Resultado
 Implementada; verificada no navegador (biblioteca de frente e a faixa no Club Pilates).

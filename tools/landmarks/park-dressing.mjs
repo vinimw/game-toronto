@@ -62,11 +62,11 @@ export function blob(detail=1,variant=0){
   g.computeVertexNormals();BLOBS.set(key,g);return g;
 }
 // A shrub: three overlapping smooth lumps. A flowering plant: a low leafy mound speckled with small blossoms.
-function shrub(B,material,[x,z],y,r,k){
+export function shrub(B,material,[x,z],y,r,k){
   for(let i=0;i<3;i++){const a=hash(k+i*3)*6.283,d=i?r*.45:0,s=r*(i?.72:1);
     B.add(material,blob(i?0:1,k+i),mtx(x+Math.cos(a)*d,y+s*.55,z+Math.sin(a)*d,a,[s,s*.8,s]));}
 }
-function flowering(B,leaf,flower,[x,z],y,r,k){
+export function flowering(B,leaf,flower,[x,z],y,r,k){
   B.add(leaf,blob(1,k),mtx(x,y+r*.25,z,hash(k)*6.283,[r,r*.5,r]));
   for(let i=0;i<5;i++){const a=i/5*6.283+hash(k+i)*.8,d=r*(.25+.5*hash(k+i+9));
     B.add(flower,blob(0,k+i),mtx(x+Math.cos(a)*d,y+r*.48+hash(k+i+4)*r*.15,z+Math.sin(a)*d,0,[r*.26,r*.16,r*.26]));}
