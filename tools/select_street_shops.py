@@ -23,11 +23,15 @@ K = 111320 * math.cos(math.radians(43.65235))
 # (name, west, north, east, south) in local metres.
 # `max_nodes`: a building with more shops than that makes a model over the 900 KB budget (spec 0088's test).
 WINDOWS = [('Davenport Rd and Dupont St', 4280, -2700, 5420, -2390, 6), ('Yonge St, Davisville to Heath St', 5400, -5500, 5620, -4900, 3),
-           ('West of Bathurst St (Dufferin to Bathurst)', 2013, -5694, 3504, -2400, 3)]
+           ('West of Bathurst St (Dufferin to Bathurst)', 2013, -5694, 3504, -2400, 3),
+           # Spec 0095: Eglinton Ave W from Bathurst St to the Eglinton West strip (spec 0080), north-west archive and Forest Hill.
+           ('Eglinton Ave W, Bathurst St to Eglinton West', 3504, -5960, 4470, -5630, 3)]
+# Spec 0095: in the Eglinton window only the buildings that front Eglinton Ave W.
+EGLINTON_STREETS = {'Eglinton Avenue West'}
 # The west window is big: only the main commercial streets, the richest buildings first, up to this many each.
 WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwood Avenue': 10}
 # Left for a later round (same tool, more windows or a higher cap): Yonge St at Summerhill (5800, -3500, 5960, -3090), St Clair Ave W at
-# Wychwood (3500, -3520, 3760, -3290), Eglinton Ave W at Forest Hill (3860, -5700, 4160, -5630) and the rest of the west window's streets.
+# Wychwood (3500, -3520, 3760, -3290), the rest of the west window's streets.
 # The models weigh about 250 KB each.
 SHOP_AMENITY = ('bank', 'cafe', 'restaurant', 'fast_food', 'pharmacy', 'pub', 'bar', 'ice_cream')
 ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified'}
@@ -51,7 +55,7 @@ def seg_near(p, a, b):
 
 
 def main():
-    under = [p for p in ((m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
+    under = [p for p in ((m.NORTH_WEST_SOURCE, m.north_west_keep), (m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
                          (m.STCLAIR_SOURCE, m.stclair_keep), (m.CASA_LOMA_SOURCE, m.casa_loma_keep), (m.FOREST_HILL_SOURCE, m.forest_hill_keep))]
     wide, _, _ = m.merge_sources([m.SOURCE, m.CONTEXT_SOURCE, m.EAST_SOURCE, m.V4_SOURCE], under=under)
     nodes = {e['id']: e for e in wide['elements'] if e['type'] == 'node'}
@@ -103,6 +107,8 @@ def main():
             group = [x for x in group if x['street'] in WEST_STREETS]
             group = [x for street, cap in WEST_STREETS.items()
                      for x in sorted((y for y in group if y['street'] == street), key=lambda y: (-len(y['nodes']), y['osmId']))[:cap]]
+        if w[0].startswith('Eglinton'):
+            group = [x for x in group if x['street'] in EGLINTON_STREETS]
         keep += group
     out = keep
     out.sort(key=lambda s: s['osmId'])
