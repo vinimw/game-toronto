@@ -23,7 +23,7 @@ import {spadinaAnchors,verandahRing} from './spadina-house.js';
 import {streetGrillObstacles} from './street-grill-bar.js';
 import {secondCupObstacles,secondCupAnchors} from './second-cup.js';
 import {loblawsAnchors} from './loblaws.js';
-import {VILLAGE_SHOPS,villageShopAnchors} from './village-shops.js';
+import {ALL_SHOPS,villageShopAnchors} from './village-shops.js';
 import {plazaObstacles,plazaAnchors} from './tower-hill-plaza.js';
 import {izakayaObstacles} from './baldwin-23.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
@@ -63,7 +63,7 @@ export const LANDMARK_MODELS={
   'north-toronto-community-centre':{near:'assets/landmarks/north-toronto-community-centre-near.glb',nearRadius:400}, // revisão 1
 };
 // Spec 0088: Forest Hill Village's shopfronts (one model per building; far is the plain massing).
-for(const {id} of VILLAGE_SHOPS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:300};
+for(const {id} of ALL_SHOPS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:300};
 LANDMARK_MODELS['tower-hill-plaza']={near:'assets/landmarks/tower-hill-plaza-near.glb',nearRadius:300}; // spec 0088
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
