@@ -37,7 +37,7 @@ export const STREET_SHOPS=[
   {osmId:104631317,faces:[[-0.28,-0.96]],nodes:[7557459419],street:"Eglinton Avenue West",area:"Eglinton Ave W, Dufferin St to Yonge St"},
   {osmId:104631558,faces:[[0.28,0.96],[0.97,-0.25]],nodes:[11961685152],street:"Eglinton Avenue West",area:"Eglinton Ave W, Dufferin St to Yonge St"},
   {osmId:104631560,faces:[[0.3,0.95]],nodes:[13717403120],street:"Eglinton Avenue West",area:"Eglinton Ave W, Dufferin St to Yonge St"},
-  {osmId:104631565,faces:[[0.3,0.95]],nodes:[13717403122,13717403123],street:"Eglinton Avenue West",area:"Eglinton Ave W, Dufferin St to Yonge St"},
+  {osmId:104631565,faces:[[0.3,0.95]],nodes:[13717403123],street:"Eglinton Avenue West",area:"Eglinton Ave W, Dufferin St to Yonge St"},
   {osmId:104631566,faces:[[0.3,0.95]],nodes:[13717403124],street:"Eglinton Avenue West",area:"Eglinton Ave W, Dufferin St to Yonge St"},
   {osmId:104631567,faces:[[0.28,0.96]],nodes:[13717403129],street:"Eglinton Avenue West",area:"Eglinton Ave W, Dufferin St to Yonge St"},
   {osmId:104631568,faces:[[0.11,0.99]],nodes:[13717403119],street:"Eglinton Avenue West",area:"Eglinton Ave W, Dufferin St to Yonge St"},

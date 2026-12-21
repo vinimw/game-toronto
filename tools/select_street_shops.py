@@ -64,7 +64,7 @@ def main():
     shops = [(n['id'], P(n)) for n in nodes.values() if n.get('tags', {}).get('name') and (n['tags'].get('shop') or n['tags'].get('amenity') in SHOP_AMENITY)]
     # Spec 0095 (revisão 2): on Eglinton Ave W clinics, offices and services with a street front count too (a dentist kept the old facade).
     services = shops + [(n['id'], P(n)) for n in nodes.values() if n.get('tags', {}).get('name') and not (n['tags'].get('shop') or n['tags'].get('amenity') in SHOP_AMENITY)
-                        and (n['tags'].get('amenity') in EGLINTON_AMENITY or n['tags'].get('office') or n['tags'].get('healthcare') or n['tags'].get('craft'))]
+                        and (n['tags'].get('amenity') in EGLINTON_AMENITY or n['tags'].get('office') or n['tags'].get('healthcare'))]
     roads = []
     for e in wide['elements']:
         t = e.get('tags', {})
