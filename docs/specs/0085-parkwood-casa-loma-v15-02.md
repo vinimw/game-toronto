@@ -195,6 +195,28 @@ O dono testou a revisão 1 e pediu:
 - A rampa do bonde segue o relevo do HRDEM, sem o corte modelado.
 - Os objetos flutuantes junto ao abrigo da estação (sul da St Clair) já existiam e não foram mexidos.
 
+## Revisão 3 (revisão do dono, 2026-12-21)
+O dono pediu as trilhas de caminhada do Churchill Park, que faltavam, gráficos melhores no parque e uma pesquisa de modelos 3D prontos.
+
+**Decisão**
+- As ruas desenham só calçadas e caminhos de superfície dura (asfalto, concreto, blocos). Por isso os caminhos de cascalho (`fine_gravel`, `gravel`), seixos e sem `surface` de um parque não apareciam.
+- O importador agora guarda `highway`, `surface`, `footway` e `width` dos caminhos de cada landmark com jardim.
+- `addTrails` (`tools/landmarks/park-dressing.mjs`) estende cada caminho sem pavimento sobre o relevo como faixa (juntas em meia-esquadria e um disco em cada nó), com uma borda de grama gasta por baixo.
+- Largura: a tag `width`; sem ela, 2,2 m para footway e 1,6 m para path (**estimado**).
+- A cor segue a superfície.
+- Vale para o Churchill Park, o Casa Loma, a Spadina House e a praça da Montclair.
+
+**Modelos prontos (pesquisa)**
+- Candidatos CC0 (domínio público, sem atribuição obrigatória):
+  - Quaternius *Stylized Nature MegaKit*: glTF, mais de 110 modelos (árvores, arbustos, flores, pedras);
+  - Kenney *Nature Kit*.
+- Baixar e adotar depende do OK do dono.
+
+**Validação**
+- `tests/casa-loma.test.js`: o parque mantém ≥ 10 trilhas sem pavimento, incluindo a 34371239 (`fine_gravel`), e nenhuma calçada entre elas.
+- Olhado no jogo em 4458 E · 3585 N.
+- `churchill-park-near`: ~89 mil triângulos, 2,1 MB.
+
 ## Pendências (até o OK do dono)
 - Validação visual do castelo, das rotas e do bairro.
 - Medir FPS/p95 em GPU real e no celular físico.

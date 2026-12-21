@@ -110,8 +110,38 @@ export function tree(B,[x,z],ground,height,kind){
     B.add(i%2?DM.leavesDark:DM.leaves,blob(0,k+i+1),mtx(x+Math.cos(a)*height*.16,g+height*(.56+hash(k+i+5)*.12),z+Math.sin(a)*height*.16,a,[height*.17,height*.14,height*.17]));}
 }
 // Draws a landmark's dressing into B (landmark frame). `ground(x, z)` is in the landmark frame too.
+// Revisão 3: the park's unpaved walks. The streets draw only sidewalks and walks with a hard surface (asphalt, concrete,
+// paving stones), so the mapped gravel and untagged footways through a park were not drawn at all. Each is draped on
+// the ground as a ribbon (miter joints, a round pad at every node so bends and junctions close), with a darker, wider
+// verge under it where the grass is worn. Width: the `width` tag, else 2.2 m for a footway and 1.6 m for a path (ESTIMATED).
+const HARD=new Set(['asphalt','concrete','paved','paving_stones','concrete:plates']);
+const TRAIL={gravel:mat('trail-gravel',0xb4a68b,{roughness:1}),fine_gravel:mat('trail-fine-gravel',0xc4b79c,{roughness:1}),
+  pebblestone:mat('trail-pebbles',0xa99d88,{roughness:1}),dirt:mat('trail-dirt',0x8f7658,{roughness:1}),verge:mat('trail-verge',0x6f7449,{roughness:1})};
+export const unpavedTrail=p=>{const t=p.tags??{};return ['footway','path','pedestrian','track'].includes(t.highway)&&!['sidewalk','crossing'].includes(t.footway)&&!HARD.has(t.surface);};
+function ribbon(points,ground,half,lift,pads=true){
+  const pos=[],at=(x,z)=>[x,ground(x,z)+lift,z],tri=(a,b,c)=>pos.push(...a,...b,...c);
+  const pts=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.5));
+    for(let j=i===1?0:1;j<=n;j++)pts.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);}
+  const side=pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l*half,(b[0]-a[0])/l*half];});
+  for(let i=1;i<pts.length;i++){const [a,b]=[pts[i-1],pts[i]],[sa,sb]=[side[i-1],side[i]];
+    const a0=at(a[0]-sa[0],a[1]-sa[1]),a1=at(a[0]+sa[0],a[1]+sa[1]),b0=at(b[0]-sb[0],b[1]-sb[1]),b1=at(b[0]+sb[0],b[1]+sb[1]),am=at(...a),bm=at(...b);
+    tri(a0,am,b0);tri(am,bm,b0);tri(am,a1,bm);tri(a1,b1,bm);}
+  if(pads)for(const q of points){const c=at(...q);for(let k=0;k<8;k++){const u=k/8*Math.PI*2,v=(k+1)/8*Math.PI*2;
+    tri(c,at(q[0]+Math.cos(v)*half,q[1]+Math.sin(v)*half),at(q[0]+Math.cos(u)*half,q[1]+Math.sin(u)*half));}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(pos.map((_,i)=>i%3===1?1:0),3));return g;
+}
+export function addTrails(B,l,ground,near=true){
+  for(const p of (l.paths??[]).filter(unpavedTrail)){
+    const t=p.tags??{},w=Number.parseFloat(t.width)||(t.highway==='path'?1.6:2.2),pts=p.points.map(q=>toLandmark(l,q));
+    B.add(TRAIL[t.surface]??TRAIL.fine_gravel,ribbon(pts,ground,w/2,.07));
+    if(near)B.add(TRAIL.verge,ribbon(pts,ground,w/2+.35,.05,false));
+  }
+}
+
 export function addDressing(B,l,ground,{near=true,courtFence=3.2,fence=1.2,rail=null}={}){
   const L=dressingLayout(l),P=p=>toLandmark(l,p),R=r=>r.map(P);
+  addTrails(B,l,ground,near);
   // Tennis courts: an apron, the playing surface, white lines (baselines, singles and doubles sidelines, service
   // lines, centre line) and a net on two posts across the middle.
   for(const c of L.courts){

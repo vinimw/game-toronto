@@ -268,3 +268,13 @@ test('Loblaws over St Clair West Station: the store front, the station entrance 
   for(const d of ['near','far'])assert.ok((await stat(new URL(`public/assets/landmarks/loblaws-st-clair-${d}.glb`,root))).size<1e6);
   assert.equal(loblawsAnchors(landmarks.landmarks).length,2);
 });
+
+// Revisão 3: the park's unpaved walks are drawn by the park model (the streets draw only hard-surfaced walks).
+test('Churchill Park keeps its gravel and untagged walks, which its model draws',async()=>{
+  const {unpavedTrail}=await import('../tools/landmarks/park-dressing.mjs');
+  const {landmarks}=await load(),l=landmarks.landmarks.find(x=>x.id==='churchill-park');
+  const trails=l.paths.filter(unpavedTrail);
+  assert.ok(trails.length>=10,`${trails.length} trails`);
+  assert.ok(trails.some(p=>p.osmId===34371239&&p.tags.surface==='fine_gravel'));
+  assert.ok(!l.paths.filter(p=>p.tags?.footway==='sidewalk').some(unpavedTrail));
+});

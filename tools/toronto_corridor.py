@@ -568,15 +568,19 @@ def landmark_layer(raw, nodes, project):
                      for n in spec['entrances'] if n in nodes]
         features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref', 'amenity', 'playground', 'leisure', 'man_made', 'barrier')},
                      'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]} for n in spec.get('nodes', []) if n in nodes]
+        # Spec 0085 (revisão 3): the path's kind and surface, so the model draws the unpaved trails the streets do not.
+        def path_tags(w):
+            t = {k: v for k, v in w.get('tags', {}).items() if k in ('highway', 'surface', 'footway', 'width')}
+            return {'tags': t} if t else {}
         # Spec 0078 (revisão 2): a walkable landmark keeps the mapped paths that cross it (the model plants around them).
-        paths = [{'osmId': w['id'], 'points': pts(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
+        paths = [{'osmId': w['id'], 'points': pts(w), **path_tags(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
                  if spec.get('walkable') and w.get('tags', {}).get('highway') in ('footway', 'path', 'pedestrian') and all(n in nodes for n in w['nodes'])
                  and any(point_in(q, ring) for q in pts(w))]
         # Spec 0085 (revisão 1): a dressed landmark (gardens, fences, walls) keeps every path and driveway through its grounds
         # (`dressing`: the box [west, north, east, south] they are taken from), so its barriers open where one crosses them.
         if spec.get('dressing'):
             w0, n0, e0, s0 = spec['dressing']
-            paths = [{'osmId': w['id'], 'points': pts(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
+            paths = [{'osmId': w['id'], 'points': pts(w), **path_tags(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
                      if w.get('tags', {}).get('highway') in ('footway', 'path', 'pedestrian', 'steps', 'service', 'track') and all(n in nodes for n in w['nodes'])
                      and any(w0 <= q[0] <= e0 and n0 <= q[1] <= s0 for q in pts(w))]
         refs = [{'osmId': w['id'], 'tags': {k: v for k, v in w.get('tags', {}).items() if k in ('building', 'building:part', 'building:levels', 'highway', 'footway')},
