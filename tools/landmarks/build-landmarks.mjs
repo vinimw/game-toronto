@@ -21,6 +21,7 @@ import {buildSpadinaHouse} from './spadina-house.mjs';
 import {buildBaldwin23} from './baldwin-23.mjs';
 import {buildSecondCup} from './second-cup.mjs';
 import {buildLoblaws} from './loblaws.mjs';
+import {buildNoFrills} from './no-frills.mjs';
 import {buildVillageShop} from './village-shops.mjs';
 import {buildWychwoodLibrary} from './wychwood-library.mjs';
 import {ALL_SHOPS} from '../../src/village-shops.js';
@@ -65,7 +66,8 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'churchill-park':[buildChurchillPark,['near']],'spadina-house':[buildSpadinaHouse,['near','far']],
   'montclair-parkette':[buildMontclairParkette,['near']],
   'second-cup':[buildSecondCup,['near']],
-  'loblaws-st-clair':[buildLoblaws,['near','far']]}; // revisão 2: the store over St Clair West Station // revisão 2: 415 Spadina Rd, its two shopfronts and the room seen through the glass
+  'loblaws-st-clair':[buildLoblaws,['near','far']],
+  'no-frills-mount-pleasant':[buildNoFrills,['near','far']]}; // spec 0096: 755 Mount Pleasant Rd // revisão 2: the store over St Clair West Station // revisão 2: 415 Spadina Rd, its two shopfronts and the room seen through the glass
 // Spec 0088: Forest Hill Village's shopfronts, one model per building (far is the plain massing).
 for(const {id} of ALL_SHOPS)builders[id]=[buildVillageShop,['near','far']];
 builders['tower-hill-plaza']=[buildTowerHillPlaza,['near']]; // spec 0088

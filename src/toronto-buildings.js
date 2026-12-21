@@ -57,16 +57,18 @@ export function insideShare(inner,outer){
 // Volumes [{ring,y0,y1}] trimmed so none is drawn inside another: a volume within a larger one
 // (90 % of its area) is dropped when it is no taller, or starts at the larger one's top.
 export function trimNested(volumes){
-  const out=volumes.map(v=>({...v,area:ringArea(v.ring)}));
+  // Spec 0096: rings whose boxes do not overlap share nothing (a cheap test before the sampled one).
+  const out=volumes.map((v,i)=>({...v,area:ringArea(v.ring),order:i,box:v.ring.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity])}));
+  const apart=(a,b)=>a[2]<=b[0]||b[2]<=a[0]||a[3]<=b[1]||b[3]<=a[1];
   for(const v of out){
     for(const w of out){
-      if(w===v||w.skip||w.area<v.area||(w.area===v.area&&out.indexOf(w)>out.indexOf(v)))continue;
+      if(w===v||w.skip||w.area<v.area||(w.area===v.area&&w.order>v.order)||apart(v.box,w.box))continue;
       if(w.y0>v.y0+.01||insideShare(v.ring,w.ring)<.9)continue;
       if(v.y1<=w.y1+.01){v.skip=true;break;}
       v.y0=Math.max(v.y0,w.y1);
     }
   }
-  return out.filter(v=>!v.skip);
+  return out.filter(v=>!v.skip).map(({order,box,...v})=>v);
 }
 
 // Parts (building:part) whose centre lies inside a building outline.
@@ -105,7 +107,9 @@ export function planBuilding(feature,world){
     return d<3&&!world.features.some(f=>f.kind==='building'&&(pointIn(q,f.sourcePoints??f.points)||f!==feature&&ringDistance(q,f.sourcePoints??f.points)<d));};
   // Spec 0083 (revisão 4): a facade moved back for the setback keeps the shops of its OSM outline (`sourcePoints`).
   const source=normalizeRing(feature.sourcePoints??feature.points)??ring;
-  const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&(pointIn([p.x,p.z],source)||orphan(p)));
+  // Spec 0096: a shop node more than 3 m outside the outline's box can be neither inside nor an orphan of it (a cheap test first).
+  const box=source.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);
+  const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&p.x>box[0]-3.5&&p.x<box[2]+3.5&&p.z>box[1]-3.5&&p.z<box[3]+3.5&&(pointIn([p.x,p.z],source)||orphan(p)));
   const edges=ring.map((a,i)=>{
     const b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     const normal=[(b[1]-a[1])/(length||1),-(b[0]-a[0])/(length||1)];

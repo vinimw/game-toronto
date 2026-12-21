@@ -47,6 +47,40 @@
 "area": "Yonge St, Davisville to Heath St"
 },
 {
+"osmId": 60185752,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1392108288,
+11054958415
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 60186217,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+1798853992,
+8755382900
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 61738418,
 "faces": [
 [
@@ -73,6 +107,75 @@
 ],
 "street": "Yonge Street",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 84806885,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+984719097,
+984719777,
+6282953361,
+11582782033
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 89636158,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+538151388
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 89636164,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+569900782,
+1392098550,
+1392099492,
+1878400311,
+2180389880,
+13570988380
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 89636165,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+393535842,
+13993868186
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
 "osmId": 104060166,
@@ -2151,6 +2254,24 @@
 "area": "Davenport Rd and Dupont St"
 },
 {
+"osmId": 114978137,
+"faces": [
+[
+-0.25,
+-0.97
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+7836218801
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 116797435,
 "faces": [
 [
@@ -2178,6 +2299,36 @@
 ],
 "street": "Yonge Street",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 125308540,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+538151402,
+1392111424,
+11961685130
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 125308705,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+14245552182
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
 "osmId": 166611988,
@@ -2748,6 +2899,45 @@
 "area": "West of Bathurst St (Dufferin to Bathurst)"
 },
 {
+"osmId": 662964864,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+281359935
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 662964916,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.26
+]
+],
+"nodes": [
+11582743841,
+11582743842,
+11582743843,
+12770848561
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 663870676,
 "faces": [
 [
@@ -3170,6 +3360,20 @@
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 804505787,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+7620476430
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
 "osmId": 804686106,

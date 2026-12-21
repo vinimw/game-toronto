@@ -106,7 +106,11 @@ export function kerbsOffTracks(kerbs,tracks,clear=2.2){
   });
 }
 
-export function buildCorridorSector(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set()}={}){
+// Spec 0096: the build runs in steps (streets, ground, stations, buildings, trees) so the scene can hand the frame back between
+// them while she runs: one sector at a time no longer stalls the frame for the whole build. Tests and tools run it in one go.
+export function buildCorridorSector(...args){const steps=corridorSectorSteps(...args);let r;while(!(r=steps.next()).done);return r.value;}
+export async function buildCorridorSectorStepped(pause,...args){const steps=corridorSectorSteps(...args);let r;while(!(r=steps.next()).done)await pause();return r.value;}
+function* corridorSectorSteps(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set()}={}){
   const root=new THREE.Group();root.name='toronto:corridor:'+data.sector;
   const disposers=[],timing={};let mark=performance.now();
   const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
@@ -131,14 +135,17 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   if(tracks.length)plan.kerbs=kerbsOffTracks(plan.kerbs,tracks);
   // Spec 0086: the same on every street with streetcar tracks (a corner return across a track, a kerb through a crossing).
   if(sector.trams.length)plan.kerbs=kerbsOffTracks(plan.kerbs,sector.trams,KERB_CLEAR);
+  lap('plan');yield;mark=performance.now();
   const streets=buildStreets(sector,plan,quality,{furniture:false,kerbTop:.13});root.add(streets.root);disposers.push(()=>streets.dispose());
   const exact=true; // spec 0043 (CN Tower district) and 0068: every corridor sector drapes its streets on the ground's own triangles
+  lap('kerbs');yield;mark=performance.now();
   const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
+  lap('surfaces');yield;mark=performance.now();
   const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
   if(tidy)for(const key of ['bins','postBoxes','benches','racks'])furnishing[key]=tidyItems(furnishing[key],tidy).kept; // spec 0095 (revisão 2)
   const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());
   obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));
-  lap('streets');
+  lap('streets');yield;mark=performance.now();
   // Greens (parks, lawns) and rail land, flat and draped on the ground.
   // Spec 0076: lawns are drawn with the ground's own material (same picture, colour and grass), so a mapped lawn and the open ground
   // beside it read as one lawn with no seam; plazas and rail land stay on the vertex-coloured batch.
@@ -322,7 +329,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
-  lap('ground');
+  lap('ground');yield;mark=performance.now();
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
   const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));
   const entrances=buildTtcEntrances(sector,data,stations,quality,{stationBuildings});
@@ -330,13 +337,15 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   let union=null;
   const unionFeature=sector.features.find(f=>f.kind==='building'&&f.osmId===unionBuilding);
   if(unionFeature){union=buildUnionStation(sector,unionFeature,quality);root.add(union.root);disposers.push(()=>union.dispose());cameraObstacles.push(...union.cameraObstacles);}
-  lap('stations');
+  lap('stations');yield;mark=performance.now();
   // Buildings: towers, main-street blocks, civic stone and glass offices; houses in one batch.
   const buildings=sector.features.filter(f=>f.kind==='building'&&!stationBuildings.has(f.osmId)&&f.osmId!==unionBuilding);
   const houses=[],others=[];
   const elevated=new Set();
   for(const f of buildings){const p=planBuilding(f,sector);if(!p)continue;if(p.minY>=2.5)elevated.add(f.osmId);(p.type==='house'&&!p.minY?houses:others).push(f);}
+  lap('plans');yield;mark=performance.now();
   const built=buildTorontoBuildings(sector,others,quality);root.add(built.root);disposers.push(()=>built.dispose());
+  lap('buildings');yield;mark=performance.now();
   const homes=houses.length?houseBatch(houses.map(f=>({osmId:f.osmId,building:f.tags?.building??'house',levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),quality):null;
   if(homes){root.add(homes.root);disposers.push(()=>homes.dispose());}
   // Spec 0083: Chinatown's storefront dressing (bays, blade signs, produce stands kept off walks and kerbs).
@@ -360,7 +369,7 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
   const roofIds=new Set(buildings.filter(f=>f.tags?.building==='roof').map(f=>f.osmId));
   for(const plan of built.plans.filter(q=>!roofIds.has(q.osmId)))cameraObstacles.push({kind:'building',id:plan.osmId,points:plan.ring,minHeight:plan.minY?(plan.base??0)+plan.minY:(plan.base??0)-(plan.plinth??0)-.3,height:(plan.base??0)+plan.totalHeight});
   for(const f of houses){const ring=normalizeRing(f.points);if(!ring)continue;const g=ground?ground.grade(ring):{high:0,low:0};cameraObstacles.push({kind:'building',id:f.osmId,points:ring,minHeight:g.low-.3,height:g.high+(Number.parseFloat(f.tags?.['building:levels'])||2)*3+3});}
-  lap('buildings');
+  lap('houses');yield;mark=performance.now();
   // Trees: OSM trees and City street trees, thinned to 5 m and kept off walks, roads and things.
   const mapped=(data.points??[]).filter(p=>p.type==='tree').map(p=>({id:p.osmId,x:p.x,z:p.z,species:p.tags?.species??p.tags?.genus??'',leaf:p.tags?.leaf_type,dbh:null,inScene:true,source:'osm'}));
   const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||

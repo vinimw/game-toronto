@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {Batch,place} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
-import {roadChains,sectionAt,isCarRoad,roadHalf,measure,at,project} from './toronto-street-art.js';
+import {roadChains,sectionAt,isCarRoad,roadHalf,measure,at,project,roadSection} from './toronto-street-art.js';
 
 // Cars of the Toronto scene (docs/specs/0017, iteration 2). Behaviour, not geography,
 // so the traffic is illustrative: moving cars follow the lane centres the OSM tags give
@@ -125,6 +125,42 @@ export function quayTrafficPlan(drives,{lane=1.7}={}){
   return {routes,sources:routes.map(r=>({routes:[r.id],weights:[1]})),parked:[]};
 }
 
+// Spec 0096: a few cars on the finished avenues (Eglinton Ave W and E, src/street-tidy.js). `drives` are their two-way
+// carriageways as the sectors clip them (overview file). The avenue runs west to east, so its pieces are put in order by x and
+// joined (a short gap, such as a split carriageway, is bridged straight). Two routes each way, in the two through lanes of the
+// painted 2+2 layout; the lateral offset is eased over 30 m where cycle tracks move the lanes. Cars do not stop at signals.
+const SMOOTH=30;
+export function avenueTrafficPlan(drives,{speed=11}={}){
+  const routes=[],sources=[];
+  const pieces=(drives??[]).filter(d=>d.points?.length>=2&&d.tags?.oneway!=='yes').map(d=>{
+    const east=d.points.at(-1)[0]>=d.points[0][0],points=east?d.points:[...d.points].reverse(),x=roadSection({tags:d.tags});
+    // Offsets right of eastbound and of westbound travel, for the inner (0) and outer (1) lane.
+    const fwd=k=>x.centre+x.laneWidth*(k+.5),back=k=>x.centre-x.laneWidth*(k+.5);
+    return {points,x0:points[0][0],east:k=>east?fwd(k):-back(k),west:k=>east?-back(k):fwd(k)};
+  }).sort((a,b)=>a.x0-b.x0);
+  if(!pieces.length)return {routes,sources,parked:[]};
+  // `off(piece)` is the lane's offset right of eastbound travel (a westbound lane is on its left).
+  const lane=(off,k)=>{
+    const raw=[];
+    for(const p of pieces){const o=off(p,k),cum=measure(p.points);
+      for(let s=0;s<=cum.at(-1);s+=STEP){const q=at(p.points,cum,s);if(!raw.length||q.x>raw.at(-1).x+.05)raw.push({x:q.x,z:q.z,o});}}
+    const n=Math.round(SMOOTH/STEP),m=Math.round(4/STEP);
+    let sum=0,count=0;const win=(i,add)=>{if(i>=0&&i<raw.length){sum+=add*raw[i].o;count+=add;}};
+    for(let i=-n;i<=n;i++)win(i,1);
+    return raw.map((r,i)=>{
+      if(i){win(i+n,1);win(i-n-1,-1);}
+      const a=raw[Math.max(0,i-m)],b=raw[Math.min(raw.length-1,i+m)],l=Math.hypot(b.x-a.x,b.z-a.z)||1,o=sum/count;
+      return [r.x-(b.z-a.z)/l*o,r.z+(b.x-a.x)/l*o];
+    });
+  };
+  for(const k of [0,1]){
+    routes.push(route(`avenue-east-${k}`,lane((p,k)=>p.east(k),k),{speed:speed-k*1.2}),
+      route(`avenue-west-${k}`,lane((p,k)=>-p.west(k),k).reverse(),{speed:speed-k*1.2}));
+  }
+  sources.push({routes:['avenue-east-0','avenue-east-1'],weights:[1,1]},{routes:['avenue-west-0','avenue-west-1'],weights:[1,1]});
+  return {routes,sources,parked:[],lanes:true};
+}
+
 // Parallel parking only along ways tagged parking:lane=parallel, clear of junctions,
 // crosswalks, driveways and the scene edge.
 export function parkedCars(world,chains=roadChains(world)){
@@ -163,7 +199,7 @@ export function carDistance(car,[x,z]){
   const rx=x-car.x,rz=z-car.z,along=Math.abs(rx*car.dx+rz*car.dz)-LENGTH/2,side=Math.abs(rx*car.dz-rz*car.dx)-HALF_W;
   return Math.hypot(Math.max(0,along),Math.max(0,side))+Math.min(0,Math.max(along,side));
 }
-export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
+export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
   const random=seeded(seed),routes=new Map(plan.routes.map(r=>[r.id,r]));
   const cars=[];let nextId=0;
   const timers=plan.sources.map(()=>random()*3);
@@ -185,11 +221,11 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
   const gapAhead=(car,avatar)=>{
     let gap=Infinity;
     for(const other of cars){
-      if(other===car)continue;
+      if(other===car||plan.lanes&&other.route!==car.route)continue; // spec 0096: an avenue's lanes never cross
       const rx=other.x-car.x,rz=other.z-car.z,along=rx*car.dx+rz*car.dz,side=Math.abs(rx*car.dz-rz*car.dx);
       if(along>0&&along<40&&side<1.8&&other.dx*car.dx+other.dz*car.dz>-.2)gap=Math.min(gap,along-LENGTH);
     }
-    if(avatar){
+    if(avatar&&Math.abs(avatar[0]-car.x)<32&&Math.abs(avatar[1]-car.z)<32){
       // She is in the way when she stands near the car's own route over the next 25 m (curves
       // included) and in front of its bumper. Beside the body she is not in the way: waiting
       // there would deadlock (the car blocks her, she blocks the car).
@@ -208,6 +244,11 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c}={}){
     }
     return gap;
   };
+  // Spec 0096: a long avenue starts with its cars spread along every route (a warm-up would take minutes of traffic).
+  if(scatter){const each=Math.floor(maxCars/plan.routes.length);
+    for(const r of plan.routes)for(let k=0;k<each;k++){
+      const car={id:nextId++,route:r.id,s:(k+.2+random()*.6)*r.length/each,v:r.speed,model:Math.floor(random()*4),tone:Math.floor(random()*PAINTS.length)};
+      pose(car);cars.push(car);}}
   return {
     cars,
     step(dt,avatar=null){
@@ -352,9 +393,10 @@ export function parkedCarGroup(cars,{ground=groundY,name='toronto:parked-cars'}=
   return root;
 }
 
-export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:most=14,warm=30,prefix='toronto-car:',name='toronto:traffic'}={}){
+export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:most=14,warm=30,prefix='toronto-car:',name='toronto:traffic',scatter=false,drawRadius=Infinity}={}){
   const maxCars=quality==='low'?Math.ceil(most/2):most;
-  const traffic=createTraffic(plan,{maxCars});
+  const traffic=createTraffic(plan,{maxCars,scatter});
+  let viewer=null; // spec 0096: only the cars within `drawRadius` of her are drawn
   const material=carMaterial();
   const root=new THREE.Group();root.name=name;
   const capacity=maxCars+plan.parked.length;
@@ -376,7 +418,7 @@ export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:
       colour.setHex(car.model===3?TAXI:PAINTS[car.tone%PAINTS.length]);mesh.setColorAt(i,colour);
     };
     for(const car of parked)put(car,car.heading);
-    for(const car of traffic.cars)put(car,Math.atan2(car.dx,car.dz));
+    for(const car of traffic.cars)if(!viewer||Math.abs(car.x-viewer[0])<drawRadius&&Math.abs(car.z-viewer[1])<drawRadius)put(car,Math.atan2(car.dx,car.dz));
     meshes.forEach((mesh,k)=>{mesh.count=counts[k];mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;});
   };
   let solid=new Set();
@@ -386,13 +428,14 @@ export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:
   return {
     root,plan,traffic,
     obstacles:parkedObstacles(plan.parked),
-    update(dt,avatar){traffic.step(Math.min(dt,.1),avatar);draw();},
+    update(dt,avatar){if(drawRadius<Infinity)viewer=avatar;traffic.step(Math.min(dt,.1),avatar);draw();},
     // Keeps one obstacle per moving car in the scene's obstacle grid.
     syncObstacles(grid,avatar=null){
       const live=new Set();
       for(const car of traffic.cars){
         // A car already touching the avatar is not solid until she steps away, so she can never be trapped.
         if(avatar&&carDistance(car,avatar)<AVATAR-.05)continue;
+        if(avatar&&drawRadius<Infinity&&(Math.abs(car.x-avatar[0])>60||Math.abs(car.z-avatar[1])>60))continue; // spec 0096: only the cars around her are solid
         const o={...carObstacle(car),id:prefix+car.id};live.add(o.id);grid.add(o);
       }
       for(const id of solid)if(!live.has(id))grid.remove(id);
