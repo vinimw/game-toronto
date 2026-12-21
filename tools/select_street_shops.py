@@ -12,6 +12,7 @@ the directions of the streets it fronts (nearest named street within 30 m; a sec
 import json
 import math
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -26,6 +27,12 @@ WINDOWS = [('Davenport Rd and Dupont St', 4280, -2700, 5420, -2390, 6), ('Yonge 
            ('West of Bathurst St (Dufferin to Bathurst)', 2013, -5694, 3504, -2400, 3)]
 # The west window is big: only the main commercial streets, the richest buildings first, up to this many each.
 WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwood Avenue': 10}
+# Spec 0094: the whole of Eglinton Ave (W and E), not just the west window: any building whose nearest named street is Eglinton and
+# that stands within EGLINTON_REACH metres of its centreline, up to EGLINTON_MAX_NODES shops each, the richest first.
+EGLINTON_REACH = 48
+EGLINTON_MAX_NODES = 4
+EGLINTON_CAP = 90
+EGLINTON_AREAS = [(3504, 'Eglinton Ave W, Dufferin to Bathurst'), (5400, 'Eglinton Ave W, Bathurst to Yonge'), (1e9, 'Eglinton Ave, Yonge and east')]
 # Left for a later round (same tool, more windows or a higher cap): Yonge St at Summerhill (5800, -3500, 5960, -3090), St Clair Ave W at
 # Wychwood (3500, -3520, 3760, -3290), Eglinton Ave W at Forest Hill (3860, -5700, 4160, -5630) and the rest of the west window's streets.
 # The models weigh about 250 KB each.
@@ -63,6 +70,12 @@ def main():
         if e['type'] == 'way' and t.get('highway') in ROADS and t.get('name') and all(n in nodes for n in e['nodes']):
             roads.append((t['name'], [P(nodes[n]) for n in e['nodes']]))
     taken = {w for w, _ in tc.VILLAGE_SHOPS}
+    # Buildings other specs already dress by hand (the Yonge facades of spec 0082) keep their own treatment.
+    for f in ('yonge-frontages.js', 'midtown-facades.js'):
+        taken |= {int(x) for x in re.findall(r'\b(\d{7,9})\b', (ROOT / 'src' / f).read_text())}
+    # Landmarks drawn by hand (EC Toronto, Sake Bar Kushi, the libraries...) keep their own models.
+    taken |= {l['outline'] for l in tc.LANDMARKS if isinstance(l.get('outline'), int) and not l['id'].startswith(('shop-', 'fhv-'))}
+    eg = [line for name, line in roads if name.startswith('Eglinton Avenue')]
     out = []
     for e in wide['elements']:
         t = e.get('tags', {})
@@ -74,8 +87,11 @@ def main():
         ring = [P(nodes[n]) for n in e['nodes']]
         c = (sum(p[0] for p in ring[:-1]) / (len(ring) - 1), sum(p[1] for p in ring[:-1]) / (len(ring) - 1))
         window = next((w for w in WINDOWS if w[1] <= c[0] <= w[3] and w[2] <= c[1] <= w[4]), None)
-        if not window:
+        on_eg = bool(eg) and min(seg_near(c, a, b)[0] for line in eg for a, b in zip(line, line[1:])) <= EGLINTON_REACH
+        if not window and not on_eg:
             continue
+        if not window:
+            window = (next(n for x, n in EGLINTON_AREAS if c[0] < x), 0, 0, 0, 0, EGLINTON_MAX_NODES)
         area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:]))) / 2
         inside = sorted(i for i, p in shops if inpoly(p, ring))
         if not inside or len(inside) > window[5] or area > 2600 or max(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ring, ring[1:])) < 4:
@@ -95,8 +111,16 @@ def main():
                 break
         if not faces:
             continue
+        if on_eg and not names[0].startswith('Eglinton Avenue'):
+            if window[0].startswith('Eglinton'):
+                continue
         out.append({'osmId': e['id'], 'faces': [list(f) for f in faces], 'nodes': inside, 'street': names[0], 'area': window[0]})
     keep = []
+    # Eglinton first (spec 0094): its buildings leave the west window's capped group and take the corridor's own cap.
+    egl = sorted((x for x in out if x['street'].startswith('Eglinton Avenue') and (x['area'].startswith('Eglinton') or x['area'].startswith('West'))),
+                 key=lambda y: (-len(y['nodes']), y['osmId']))[:EGLINTON_CAP]
+    out = [x for x in out if not x['street'].startswith('Eglinton Avenue')]
+    keep = list(egl)
     for w in WINDOWS:
         group = [x for x in out if x['area'] == w[0]]
         if w[0].startswith('West'):
