@@ -18,7 +18,7 @@ import {buildYongeStreetLife} from './yonge-street-life.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
-import {tramWays,trackRoadIds,trackIndex,buildTracks,carriagewayHalf,KERB_CLEAR} from './streetcar.js';
+import {tramWays,trackRoadIds,trackIndex,buildTracks,carriagewayHalf,portals,KERB_CLEAR} from './streetcar.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
 // sector file holds that sector's OSM buildings (with City 3D Massing heights), streets, walks,
@@ -225,6 +225,29 @@ export function buildCorridorSector(world,data,quality='high',{material=null,sta
     const streetRoads=sector.features.filter(isCarRoad).map(f=>({points:f.points,half:roadHalf(f)}));
     const freeSpace=c=>{let free=Infinity;for(const r of streetRoads)for(let i=1;i<r.points.length;i++)free=Math.min(free,nearSegment(c,r.points[i-1],r.points[i])-r.half);return Math.max(0,free);};
     buildTracks(rails,sector.trams,{freeSpace,rail:new THREE.Color(0x85817b),bed:new THREE.Color(0x8d8a83)});
+  }
+  // Spec 0087: a surface track that stops inside the sector goes underground (St Clair West's streetcar station): a concrete portal
+  // (two piers, a lintel, a dark mouth and retaining walls), solid so she cannot walk into the tunnel the game does not draw.
+  const mouths=portals(sector.trams,data.bounds);
+  if(mouths.length){
+    const mouth=new Batch(),box=new THREE.BoxGeometry(1,1,1),wall=new THREE.Color(0x9a968e),trim=new THREE.Color(0x85827c),dark=new THREE.Color(0x151617);
+    mouths.forEach((m,k)=>{
+      const u=[Math.cos(m.yaw),-Math.sin(m.yaw)],n=[-u[1],u[0]],y=groundY(m.x,m.z),open=m.width,H=4.6;
+      const at=(s,o)=>[m.x+u[0]*s+n[0]*o,m.z+u[1]*s+n[1]*o];
+      const put=(s,o,lift,size,color)=>{const [x,z]=at(s,o);mouth.add(box,place(x,y+lift+size[1]/2,z,m.yaw,size),color);};
+      for(const side of [-1,1]){
+        put(.6,side*(open/2+.6),0,[1.2,H+.8,1.2],wall);                       // pier
+        put(-4,side*(open/2+.55),0,[8.4,1.6,.5],trim);                        // retaining wall back along the track
+      }
+      put(.6,0,H,[1.2,.8,open+2.4],wall);                                      // lintel
+      put(2.6,0,0,[3.2,H,open],dark);                                          // the dark mouth
+      const [ox,oz]=at(1.6,0);
+      obstacles.push({id:`corridor:${id}:portal:${k}`,sector:id,kind:'railway',x:ox,z:oz,halfX:2.4,halfZ:open/2+1.2,yaw:m.yaw,height:H});
+      for(const side of [-1,1]){const [wx,wz]=at(-4,side*(open/2+.55));obstacles.push({id:`corridor:${id}:portal:${k}:wall:${side}`,sector:id,kind:'railway',x:wx,z:wz,halfX:4.2,halfZ:.3,yaw:m.yaw,height:1.6});}
+    });
+    const g=mouth.geometry(),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9});
+    const mesh=new THREE.Mesh(g,mat);mesh.name='toronto:streetcar-portal';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+    disposers.push(()=>{g.dispose();mat.dispose();});box.dispose();
   }
   // Revisão 9: the underpass as one structure, in the frame of its widest road (u along it, n
   // across): one deck over all its ways (roads and sidewalks) from the first track to the last,

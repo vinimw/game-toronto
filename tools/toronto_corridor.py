@@ -51,7 +51,8 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r'^Redpath Avenue$', -79.3950, -79.3910, 43.7060, 43.7122),
         (r'^Broadway Avenue$', -79.3992, -79.3910, 43.7095, 43.7120),
         # St Clair West Station to 6 Parkwood Ave.
-        (r'^St\. Clair Avenue West$', -79.4170, -79.4085, 43.6820, 43.6890),
+        # Spec 0087: and east along the streetcar right of way to St Clair Station (Yonge St); the first matching pattern wins.
+        (r'^St\. Clair Avenue (West|East)$', -79.4170, -79.3915, 43.6820, 43.6915),
         (r'^Parkwood Avenue$', -79.4110, -79.4090, 43.6840, 43.6885),
         # Spec 0083 (V15): Chinatown. Spadina Ave from Queen St W to College St, Dundas St W from Kensington Ave east
         # to University Ave (St Patrick Station: the walk from the V4 corridor), Baldwin St from Kensington Market to
@@ -81,7 +82,7 @@ PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones':
 # Spec 0077 (revisão 1): the Midtown areas (local x west, z north, x east, z south; the boxes of
 # tools/fetch_toronto_midtown.py). There the OSM paved areas count, commercial and retail land is paved
 # and construction land is bare earth.
-MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
+MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189), (4700, -4150, 5800, -3790),  # spec 0087: St Clair east
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800))  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}

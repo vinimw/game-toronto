@@ -60,7 +60,7 @@ test('sectors: stable 200 m ids, the playable box fully covered, one small file 
     assert.doesNotThrow(()=>markingPlan({features,bbox:data.bounds}),sector.id);
   }
   // The scene file itself stays around the size of the old one-block snapshot.
-  assert.ok((await stat(new URL('public/data/toronto-city.osm.json',root))).size<1_000_000);
+  assert.ok((await stat(new URL('public/data/toronto-city.osm.json',root))).size<1_100_000); // spec 0087: the sector list grows with every area; the file was 998 KB before St Clair east
 });
 
 test('sector streaming: loads within 260 m, prefetches ahead, unloads past 340 m, retries failures later',async()=>{

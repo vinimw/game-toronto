@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tramWays,trackRoadIds,trackIndex,offsetLine,buildTracks,carriagewayHalf,RAIL_OFFSET,BED_HALF} from '../src/streetcar.js';
+import {tramWays,trackRoadIds,trackIndex,offsetLine,buildTracks,carriagewayHalf,portals,RAIL_OFFSET,BED_HALF} from '../src/streetcar.js';
 
 const tram=(osmId,points,extra={})=>({osmId,railway:'tram',points,...extra});
 const service=(osmId,points,extra={})=>({osmId,highway:'service',access:'private',points,...extra});
@@ -63,4 +63,17 @@ test('a one-way carriageway beside a right of way is narrowed to leave the track
   assert.equal(carriagewayHalf({osmId:2,oneway:'yes',highway:'secondary',points:[[50,-30],[50,30]]},5,trams),null,'a street that crosses the tracks is not narrowed');
   assert.equal(carriagewayHalf({osmId:3,oneway:'yes',highway:'secondary',points:[[0,.5],[100,.5]]},5,trams),null,'a track in the lane is not a right of way');
   assert.equal(carriagewayHalf(north,3.5,trams),null,'a road that already fits is untouched');
+});
+
+test('a surface track that stops inside a sector gets a portal; edges and junctions do not', () => {
+  const box=[0,0,200,200];
+  // two tracks 3.8 m apart that end together at x=100 (going east into the ground)
+  const trams=[tram(1,[[0,50],[100,50]]),tram(2,[[100,53.8],[0,53.8]])];
+  const found=portals(trams,box);
+  assert.equal(found.length,1);
+  assert.ok(Math.abs(found[0].x-100)<1e-9&&Math.abs(found[0].z-51.9)<1e-9);
+  assert.ok(Math.abs(Math.cos(found[0].yaw)-1)<1e-9,'faces east');
+  assert.ok(Math.abs(found[0].width-(3.8+3.6))<1e-9);
+  assert.equal(portals([tram(3,[[0,50],[200,50]])],box).length,0,'a track that runs to the sector edge goes on in the next file');
+  assert.equal(portals([tram(4,[[0,50],[100,50]]),tram(5,[[100,50],[100,150]])],box).filter(p=>Math.abs(p.z-50)<1).length,0,'a junction is not a portal');
 });

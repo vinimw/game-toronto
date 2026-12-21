@@ -124,3 +124,32 @@ export function buildTracks(batch,trams,{freeSpace,rail,bed,railY=.045,bedY=.03}
     flush();
   }
 }
+
+// Spec 0087: where a surface track simply stops inside a sector, the line goes underground (St Clair West's streetcar
+// station: OSM maps the rest as `tunnel=yes`, which the game does not draw). Returns one portal for each such stop:
+// `x, z` the middle of the mouth, `yaw` the direction the track runs into the ground, `width` the clear opening.
+// A stop within 0.3 m of the sector edge belongs to the next sector's file; a stop that meets another tram way is a junction.
+export function portals(trams,[w,n,e,s],{edge=.3,join=1}={}){
+  const ends=[];
+  for(const tram of trams){
+    const p=tram.points;if(!p||p.length<2)continue;
+    for(const [point,next] of [[p[0],p[1]],[p.at(-1),p.at(-2)]]){
+      const onEdge=point[0]<=w+edge||point[0]>=e-edge||point[1]<=n+edge||point[1]>=s-edge;
+      if(onEdge)continue;
+      const l=Math.hypot(point[0]-next[0],point[1]-next[1])||1;
+      ends.push({point,id:tram.osmId,dir:[(point[0]-next[0])/l,(point[1]-next[1])/l]}); // pointing out of the line, into the ground
+    }
+  }
+  const free=ends.filter(a=>!trams.some(t=>t.osmId!==a.id&&t.points.some((q,i)=>i&&nearSegment(a.point,t.points[i-1],q)<join)));
+  const out=[],used=new Set();
+  free.forEach((a,i)=>{
+    if(used.has(i))return;
+    const mates=free.map((b,j)=>[b,j]).filter(([b,j])=>j!==i&&!used.has(j)&&Math.hypot(b.point[0]-a.point[0],b.point[1]-a.point[1])<7&&b.dir[0]*a.dir[0]+b.dir[1]*a.dir[1]>.8);
+    const group=[a,...mates.map(([b])=>b)];used.add(i);mates.forEach(([,j])=>used.add(j));
+    const x=group.reduce((t,g)=>t+g.point[0],0)/group.length,z=group.reduce((t,g)=>t+g.point[1],0)/group.length;
+    const dx=group.reduce((t,g)=>t+g.dir[0],0),dz=group.reduce((t,g)=>t+g.dir[1],0),l=Math.hypot(dx,dz)||1;
+    const u=[dx/l,dz/l],across=g=>Math.abs((g.point[0]-x)*-u[1]+(g.point[1]-z)*u[0]);
+    out.push({x,z,yaw:Math.atan2(-u[1],u[0]),width:2*Math.max(...group.map(across))+3.6,tracks:group.length});
+  });
+  return out;
+}

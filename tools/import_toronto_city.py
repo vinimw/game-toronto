@@ -73,6 +73,19 @@ def chinatown_keep(element, nodes):
     if element['type'] != 'way':
         return True
     return any(n in nodes and nodes[n]['lon'] <= CHINATOWN_EAST for n in element.get('nodes', []))
+# Spec 0087: St Clair Ave from the Midtown archive's east edge (lon -79.406, x 4752) to Yonge St (tools/fetch_toronto_stclair.py), merged
+# under the older archives. Only ways with a node east of the old edge are added, so a way split in two by a newer OSM edit cannot
+# double a street the old archive already holds.
+STCLAIR_SOURCE = ROOT / 'tools' / 'data' / 'toronto-stclair.osm-source.json.gz'
+STCLAIR_WEST = -79.4062
+
+
+def stclair_keep(element, nodes):
+    if element['type'] != 'way':
+        return True
+    return any(n in nodes and nodes[n]['lon'] >= STCLAIR_WEST for n in element.get('nodes', []))
+
+
 TERRAIN_FILE = ROOT / 'public' / 'data' / 'toronto-terrain.json'
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
@@ -993,7 +1006,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in (MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in (MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and MIDTOWN_SOURCE.exists():
         from toronto_corridor import midtown_owner_edits
         midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)

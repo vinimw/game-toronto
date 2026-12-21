@@ -87,6 +87,7 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 | [0082](0082-yonge-eglinton-ate-broadway.md) | Fachadas da Yonge Street entre Eglinton e Broadway | implementada | render, assets, performance | 0017, 0018, 0077; fachadas do recorte comercial e atlas de letreiros |
 | [0084](0084-minimapa-web.md) | Minimapa web e mapa em tela ampla | implementada | ui, controles, performance | 0018, 0019 |
 | [0083](0083-chinatown-v15.md) | Chinatown (Spadina & Dundas), Baldwin Village e Street Grill Bar, 20 Baldwin St (Toronto V15) | implementada (fachada do Street Grill Bar aguarda referência do dono) | mapa-dados, render, colisão, ui, performance, assets | 0019, 0043, 0077, 0080, 0081; `tools/fetch_toronto_chinatown.py`, `src/chinatown.js`, `src/street-grill-bar.js`, `tools/landmarks/street-grill-bar.mjs`, `toronto-buildings.js`, `toronto-corridor.js`, `spawn-link.js`, importador |
+| [0087](0087-linha-streetcar-st-clair.md) | Linha de streetcar contínua entre St Clair West e St Clair | implementada | render, mapa-dados | 0086, 0077, 0083; `tools/fetch_toronto_stclair.py`, `src/streetcar.js` (`portals`), `tests/streetcar-line.test.js` |
 | [0086](0086-trilhos-de-streetcar.md) | Trilhos de streetcar sem falhas em todo o mapa | implementada | render, mapa-dados | 0017, 0018, 0019, 0072; `src/streetcar.js`, `toronto-corridor.js`, `toronto-street-art.js`, `toronto-sidewalks.js` |
 
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.
