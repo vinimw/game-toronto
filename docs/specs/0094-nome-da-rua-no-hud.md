@@ -16,6 +16,8 @@ O Vinicius pediu que, ao andar por uma rua, o nome da rua atual apareça em algu
 - HUD: uma linha `#street-name` acima do nome da região no `place-label` (canto inferior esquerdo, já responsivo no mobile). Fica oculta fora de ruas nomeadas e na região High Park. Texto em inglês, nomes próprios como no OSM.
 - Custo: a consulta roda a cada ~180 ms, não a cada quadro; só toca o DOM quando o nome muda.
 
+- A reforma das lojas da Eglinton, pedida junto, foi entregue pelas specs 0095 (Eglinton W) e 0096 (Eglinton E) na main; esta PR ficou só com o HUD para não duplicar nem conflitar.
+
 ## Alternativas consideradas
 - Pílula nova no topo, ao lado do objetivo — disputa espaço com objetivo, toast e bússola no mobile.
 - Usar `world.features` (só ~97 vias nomeadas) — não cobre o corredor inteiro; o overview cobre.
