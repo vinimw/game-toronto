@@ -542,6 +542,23 @@ LANDMARKS = [
      'address': '396 St Clair Ave W', 'refs': [249217447], 'nodes': [12566554506, 209248121]},
 ]
 
+# Spec 0088: the shops of Forest Hill Village on Spadina Rd, one landmark per building (outline, OSM shop nodes): the same
+# list, with the faces each shopfront looks to, is `VILLAGE_SHOPS` in src/village-shops.js (tests keep them in step).
+VILLAGE_SHOPS = [
+    (1316550312, [1138450911]), (1316550313, [1138451426, 12332810169, 12081878574, 1231698315, 1231698009]),
+    (1316550315, [12021255630]), (113804496, [12219457910, 1286589501, 12185219807]), (113804493, [1138453116]),
+    (113804490, [538159522]), (113804494, [12081810336, 12219457909]), (113804495, []), (113804491, [1138447708]),
+    (1316550308, [1138448894, 12185229349]), (1316550309, [3818765674]), (1316550310, [7383486878]), (1316550311, []),
+    (113804338, [538159523, 1286596195, 8843597558]), (113804335, [7383486879, 12236543558, 12236543557, 12737982067]),
+    (113804339, []), (113804337, [538159521, 12081878516]), (113804336, [12717309161, 12717309162]), (113804334, []),
+    (113806283, [1138449976]),
+]
+# Spec 0088: the lawn in front of the Tower Hill towers, between St Clair Ave W and the service drive (not mapped as an area in OSM).
+LANDMARKS.append({'id': 'tower-hill-plaza', 'name': 'Tower Hill Plaza', 'address': 'St Clair Ave W at Walmer Rd', 'outline': 0, 'extra': [], 'entrances': [],
+                  'polygon': [(4160, -3566), (4222, -3573), (4234, -3577), (4232, -3612), (4200, -3624), (4166, -3620), (4156, -3590)]})
+LANDMARKS += [{'id': f'fhv-{outline}', 'name': 'Forest Hill Village shopfronts', 'outline': outline, 'extra': [], 'entrances': [], 'nodes': nodes}
+              for outline, nodes in VILLAGE_SHOPS]
+
 
 def landmark_layer(raw, nodes, project):
     """Spec 0043: the landmarks' OSM geometry for the landmark generator, and the way ids the
@@ -553,6 +570,13 @@ def landmark_layer(raw, nodes, project):
     parts = [w for w in ways.values() if w.get('tags', {}).get('building:part') not in (None, 'no') and len(w.get('nodes', [])) >= 4]
     out, excluded = [], set()
     for spec in LANDMARKS:
+        if spec.get('polygon'):
+            # Spec 0088: a place with no mapped outline (the lawn in front of the Tower Hill towers): a drawn polygon, walkable
+            # ground that keeps the sectors' land cover; nothing is excluded from the generic pipeline.
+            ring = [list(q) for q in spec['polygon']]
+            out.append({'id': spec['id'], 'name': spec['name'], 'address': spec.get('address', ''), 'osmId': 0, 'tags': {'leisure': 'park'},
+                        'points': ring + [ring[0]], 'parts': [], 'extras': [], 'entrances': [], 'features': [], 'paths': [], 'walkable': True})
+            continue
         outline = ways.get(spec['outline'])
         if not outline or any(n not in nodes for n in outline['nodes']):
             continue
@@ -593,7 +617,7 @@ def landmark_layer(raw, nodes, project):
         entrances = [{'osmId': n, 'name': nodes[n].get('tags', {}).get('name') or nodes[n].get('tags', {}).get('ref'),
                       'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]}
                      for n in spec['entrances'] if n in nodes]
-        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref', 'amenity', 'playground', 'leisure', 'man_made', 'barrier')},
+        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref', 'amenity', 'playground', 'leisure', 'man_made', 'barrier', 'shop', 'brand')},
                      'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]} for n in spec.get('nodes', []) if n in nodes]
         # Spec 0085 (revisão 3): the path's kind and surface, so the model draws the unpaved trails the streets do not.
         def path_tags(w):

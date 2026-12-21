@@ -69,17 +69,25 @@ export function streetPlan(world,area=cityArea){
   }
   // Crosswalk paint where the crossing runs over a road ribbon.
   const paint=[],signalEnds=[];
+  // Spec 0088: OSM usually tags the signal on the crossing's own node (`crossing=traffic_signals`), not on the way: a way
+  // with such a node on it is signalised too (St Clair Ave W at Spadina Rd had none before).
+  const signalCrossingNodes=(world.city?.points??[]).filter(p=>p.type==='crossing'&&p.tags?.crossing==='traffic_signals');
+  const signalledWay=crossing=>crossing.tags.crossing==='traffic_signals'||signalCrossingNodes.some(n=>
+    crossing.points.some((q,i)=>i&&nearSegment([n.x,n.z],crossing.points[i-1],q)<1.2));
   for(const crossing of crossings){
     if(crossing.osmId===ENTRANCE_CROSSING)continue;
     const markings=crossing.tags['crossing:markings'];
-    if(!['ladder','zebra','yes','lines'].includes(markings))continue;
-    const signals=crossing.tags.crossing==='traffic_signals';
+    const painted=['ladder','zebra','yes','lines'].includes(markings);
+    const signals=signalledWay(crossing);
+    if(!painted&&!signals)continue;
     const start=paint.length;
     let samples=[];
     const flush=()=>{
-      if(samples.length>1)paint.push({osmId:crossing.osmId,markings,signals,samples});
+      if(samples.length>1&&painted)paint.push({osmId:crossing.osmId,markings,signals,samples});
+      else if(samples.length>1)unpainted.push(samples);
       samples=[];
     };
+    const unpainted=[];
     for(let i=1;i<crossing.points.length;i++){
       const [ax,az]=crossing.points[i-1],[bx,bz]=crossing.points[i],length=Math.hypot(bx-ax,bz-az);
       if(length<.01)continue;
@@ -93,6 +101,7 @@ export function streetPlan(world,area=cityArea){
     flush();
     if(signals&&paint.length>start)signalEnds.push({osmId:crossing.osmId,
       ends:[paint[start].samples[0],paint.at(-1).samples.at(-1)]});
+    else if(signals&&unpainted.length)signalEnds.push({osmId:crossing.osmId,ends:[unpainted[0][0],unpainted.at(-1).at(-1)]});
   }
   // Signal poles at both kerbs of each signalised crossing, beside the walk line.
   const poles=[];

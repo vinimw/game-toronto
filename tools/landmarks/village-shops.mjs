@@ -1,0 +1,183 @@
+// The shopfronts of Forest Hill Village, one landmark per building (docs/specs/0088). The same treatment the Second Cup got
+// in spec 0085 (revisão 2): dark timber shopfronts with a stall riser, tall glass, a transom, a recessed double door with
+// brass push bars, a fascia with the shop's name in the game's block letters, an awning, gooseneck lamps and, in the near
+// model, the room seen through the glass. SOURCES: the OSM outlines and shop nodes (names, amenity/shop tags). ESTIMATED:
+// everything else, from general knowledge of a two-storey brick main street (no photo was used, traced or shipped): the
+// storeys, the brick and trim, the split of a front between its shops, door positions, fascia colours (banks and chains keep
+// their familiar colours; no logotype is drawn) and every room's furniture. Nobody can walk in yet.
+import * as THREE from 'three';
+import {Batch,mat,prism} from './lib.mjs';
+import {textBoxes} from './letters.mjs';
+import {toLandmark} from '../../src/landmark-frame.js';
+import {villageShopLayout,unitDoor,SHOP} from '../../src/village-shops.js';
+
+const M={
+  brick:mat('village-brick',0x8e5240,{roughness:.92}),
+  brickRed:mat('village-brick-red',0x9a4a3a,{roughness:.92}),
+  trim:mat('stone-trim',0xd8cfbd,{roughness:.8}),
+  frame:mat('shopfront-frame',0x2b1d17,{roughness:.55}),
+  glass:mat('shop-glass',0x9fb3ba,{roughness:.05,metalness:.15,transparent:true,opacity:.28,depthWrite:false}),
+  window:mat('window-glass',0x27333b,{roughness:.15,metalness:.15}),
+  brass:mat('brass',0xc9a55a,{roughness:.3,metalness:.15}),
+  roof:mat('roof',0x6f6c68,{roughness:.95}),
+  wall:mat('interior-wall',0xeadfcc,{roughness:.9,side:THREE.DoubleSide}),
+  white:mat('interior-white',0xf4f3ef,{roughness:.85,side:THREE.DoubleSide}),
+  floor:mat('interior-floor',0x7a5236,{roughness:.7}),
+  marble:mat('interior-marble',0xc9c5bb,{roughness:.4}),
+  wood:mat('counter-wood',0x4a2e20,{roughness:.6}),
+  top:mat('counter-top',0xcfc8bb,{roughness:.4}),
+  steel:mat('steel',0xb8bcc0,{roughness:.25,metalness:.15}),
+  board:mat('menu-board',0x1d1d1d,{roughness:.7}),
+  chalk:mat('menu-chalk',0xdedbd2,{roughness:.8}),
+  lamp:mat('lighting:shop-lamp',0xffe3b0,{roughness:.5,emissive:0xb08040}),
+  screen:mat('lighting:screen',0x9fe0ff,{roughness:.4,emissive:0x3a7090}),
+  shelf:mat('shelf',0xd9d6cc,{roughness:.7}),
+  metal:mat('dark-metal',0x26292b,{roughness:.45,metalness:.15}),
+  leaf:mat('planter-leaf',0x3f6b36,{roughness:.9}),
+  pot:mat('planter-pot',0x6b4a38,{roughness:.9}),
+  crate:[0x7fae3a,0xe08a2a,0xc8332b,0xe5c33a,0x5a8f3a,0x8c4a8a].map((c,i)=>mat(`crate-${i}`,c,{roughness:.85})),
+  garment:[0x2b4a6f,0x7b2d3a,0xd9cfae,0x3f5f4a].map((c,i)=>mat(`garment-${i}`,c,{roughness:.9})),
+};
+const colours=new Map();
+const colour=(prefix,hex,extra={})=>{const k=`${prefix}-${hex.toString(16)}`;if(!colours.has(k))colours.set(k,mat(k,hex,{roughness:.6,...extra}));return colours.get(k);};
+const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,10),SPH=new THREE.SphereGeometry(1,8,6);
+const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2;
+const solid=r=>area(r)<0?[...r].reverse():r;
+const local=(l,e)=>({...e,a:toLandmark(l,e.a),b:toLandmark(l,e.b),mid:toLandmark(l,e.mid)});
+const same=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05;
+const inRing=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
+
+export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
+  const B=new Batch(),layout=villageShopLayout(l),ring=solid(l.points.slice(0,-1).map(p=>toLandmark(l,p)));
+  const levels=Math.max(1,Number.parseInt(l.tags?.['building:levels'],10)||2);
+  const G=SHOP.ground,TOP=G+(levels-1)*SHOP.storey,PAR=TOP+SHOP.parapet;
+  const fronts=layout.fronts.map(f=>local(l,f));
+  const datum=Math.max(...fronts.flatMap(f=>[f.a,f.b]).map(p=>ground(...p)));
+  const Y=y=>datum+y,low=Math.min(...ring.map(p=>ground(...p)))-1;
+  const wallMat=l.tags?.['building:colour']==='red'?M.brickRed:M.brick;
+  const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;
+  const finish=()=>{for(const mesh of B.meshes(l.id))root.add(mesh);root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0088'};return root;};
+
+  // Shell: a plinth below the street, brick above the shopfronts and a flat roof. Far: just the massing.
+  B.add(wallMat,prism(ring,low,datum-.02,{top:false}));
+  B.add(wallMat,prism(ring,Y(detail==='far'?0:G),Y(PAR),{top:false,bottom:true}));
+  B.add(M.roof,prism(ring,Y(PAR)-.6,Y(PAR)-.55));
+  if(detail==='far')return finish();
+
+  const at=(e,t,out=0)=>[e.a[0]+e.d[0]*t+e.normal[0]*out,e.a[1]+e.d[1]*t+e.normal[1]*out];
+  const yawOf=e=>-Math.atan2(e.d[1],e.d[0]);
+  const place=(m,geom,e,t,out,y,s,turn=0)=>{const q=at(e,t,out);
+    B.add(m,geom,new THREE.Matrix4().makeTranslation(q[0],y,q[1]).multiply(new THREE.Matrix4().makeRotationY(yawOf(e)+turn)).multiply(new THREE.Matrix4().makeScale(...s)));};
+  const box=(m,e,t,out,y,s)=>place(m,BOX,e,t,out,y,s);
+  const text=(str,e,t,y,h,m,out,stroke=.16)=>{if(!str)return;const q=at(e,t,out),mm=new THREE.Matrix4().makeTranslation(q[0],y,q[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(e.normal[0],e.normal[1])));
+    for(const {geometry,matrix} of textBoxes(str,{height:h,stroke,depth:.04}))B.add(m,geometry,mm.clone().multiply(matrix));};
+  const fit=(str,w,max=.36)=>Math.max(.16,Math.min(max,(w-.7)/Math.max(1,str.length*1.05-.25)));
+
+  // Ground-storey party walls on every edge that is not a shopfront (the fronts are glass).
+  for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length];
+    if(fronts.some(f=>(same(f.a,a)&&same(f.b,b))||(same(f.a,b)&&same(f.b,a))))continue;
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    B.add(wallMat,BOX,new THREE.Matrix4().makeTranslation((a[0]+b[0])/2,Y(G/2),(a[1]+b[1])/2).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(b[1]-a[1],b[0]-a[0]))).multiply(new THREE.Matrix4().makeScale(len,G,.3)));}
+
+  for(const e of fronts){
+    // Piers at both ends, a stone course over the shopfronts, the cornice and the upper storeys' windows.
+    box(wallMat,e,.2,-.15,Y(G/2),[.4,G,.3]);box(wallMat,e,e.length-.2,-.15,Y(G/2),[.4,G,.3]);
+    box(M.trim,e,e.length/2,.06,Y(G+.08),[e.length+.2,.16,.3]);
+    box(M.trim,e,e.length/2,.12,Y(PAR-.35),[e.length+.3,.22,.36]);box(M.trim,e,e.length/2,.2,Y(PAR-.12),[e.length+.4,.18,.5]);
+    const n=Math.max(1,Math.floor((e.length-1)/2.4));
+    for(let k=1;k<levels;k++){const cy=G+(k-1)*SHOP.storey+1.75;
+      for(let i=0;i<n;i++){const t=.5+(i+.5)*(e.length-1)/n;
+        box(M.trim,e,t,.04,Y(cy),[1.25,2.05,.1]);box(M.window,e,t,.09,Y(cy),[1.05,1.85,.06]);box(M.trim,e,t,.13,Y(cy),[1.05,.05,.04]);
+        box(M.trim,e,t,.1,Y(cy-1.05),[1.4,.1,.22]);box(M.trim,e,t,.08,Y(cy+1.13),[1.45,.22,.16]);}}
+  }
+
+  // The room of one unit, seen through the glass: partitions, floor, ceiling, back wall, then its furniture.
+  const room=(e,u)=>{
+    const w=u.t1-u.t0,mid=(u.t0+u.t1)/2;let D=SHOP.depth;
+    while(D>2.4&&!inRing(at(e,mid,-D),ring))D-=.6;
+    const ib=(m,t,d,y,s)=>{if(inRing(at(e,t,-d),ring))box(m,e,t,-d,y,s);};
+    const cyl=(m,t,d,y,r,h)=>{const q=at(e,t,-d);if(inRing(q,ring))B.add(m,CYL,new THREE.Matrix4().makeTranslation(q[0],y,q[1]).multiply(new THREE.Matrix4().makeScale(r,h,r)));};
+    const lamp=(t,d)=>{const q=at(e,t,-d);B.add(M.lamp,SPH,new THREE.Matrix4().makeTranslation(q[0],Y(G-1.15),q[1]).multiply(new THREE.Matrix4().makeScale(.13,.13,.13)));
+      B.add(M.metal,CYL,new THREE.Matrix4().makeTranslation(q[0],Y(G-.72),q[1]).multiply(new THREE.Matrix4().makeScale(.006,.85,.006)));};
+    ib(u.kind==='bank'?M.marble:M.floor,mid,D/2,Y(.02),[w,.04,D]);
+    ib(M.white,mid,D/2,Y(G-.28),[w,.04,D]);
+    ib(M.wall,u.t0,D/2,Y(G/2),[.1,G,D]);ib(M.wall,u.t1,D/2,Y(G/2),[.1,G,D]);ib(M.wall,mid,D,Y(G/2),[w,G,.1]);
+    lamp(mid-w*.22,1.4);lamp(mid+w*.22,1.4);if(D>3.6){lamp(mid-w*.22,3.1);lamp(mid+w*.22,3.1);}
+    const stool=(t,d,m=M.metal)=>{cyl(m,t,d,Y(.45),.17,.04);cyl(M.metal,t,d,Y(.22),.02,.44);};
+    const table=(t,d)=>{cyl(M.metal,t,d,Y(.37),.03,.74);cyl(M.wood,t,d,Y(.75),.34,.04);stool(t-.62,d);stool(t+.62,d);};
+    switch(u.kind){
+      case 'cafe':case 'restaurant':{
+        ib(M.wood,mid+w*.1,D-.7,Y(.55),[w*.62,1.1,.7]);ib(M.top,mid+w*.1,D-.7,Y(1.12),[w*.62+.1,.06,.78]);
+        ib(M.steel,mid+w*.25,D-.75,Y(1.42),[.8,.55,.5]);
+        for(const k of [-1,0,1])ib(M.board,mid+w*.1+k*1.5,D-.1,Y(2.55),[1.3,.9,.04]);
+        for(let t=u.t0+1.2,i=0;t<u.t1-1.1&&i<4;t+=2.1,i++)table(t,1.3);
+        if(D>3.6)for(let t=u.t0+1.5,i=0;t<u.t1-1.5&&i<3;t+=2.6,i++)table(t,2.7);break;}
+      case 'bank':{
+        ib(M.wood,mid,D-1.5,Y(.55),[w*.7,1.1,.6]);ib(M.top,mid,D-1.5,Y(1.12),[w*.7+.1,.06,.7]);ib(M.glass,mid,D-1.5,Y(1.6),[w*.7,.9,.03]);
+        for(const s of [-1,1]){ib(M.wood,mid+s*(w/2-1.5),1.7,Y(.38),[1.3,.76,.65]);ib(M.metal,mid+s*(w/2-1.5),2.35,Y(.45),[.45,.9,.45]);}
+        for(const s of [0,1]){ib(M.board,u.t0+.9+s*.9,D-.28,Y(.95),[.6,1.9,.5]);ib(M.screen,u.t0+.9+s*.9,D-.54,Y(1.35),[.4,.3,.03]);}
+        break;}
+      case 'market':{
+        for(let t=u.t0+1.1;t<u.t1-1.9;t+=1.7)ib(M.shelf,t,D*.55+.4,Y(1),[.45,2,D*.6]);
+        for(let t=u.t0+.9,i=0;t<u.t1-1.2;t+=1.1,i++)ib(M.crate[i%6],t,.7,Y(.3),[.9,.55,.6]);
+        ib(M.wood,u.t1-1.2,1.5,Y(.5),[1.2,1,.6]);break;}
+      case 'pharmacy':{
+        ib(M.shelf,mid,D-.3,Y(1.1),[w-.4,2.2,.4]);ib(M.wood,mid,2.4,Y(.55),[w*.6,1.1,.6]);
+        for(let t=u.t0+1.4;t<u.t1-1.2;t+=2.2)ib(M.shelf,t,1.3,Y(.8),[1.4,1.6,.4]);break;}
+      case 'salon':{
+        ib(M.glass,mid,D-.15,Y(1.55),[w*.7,1.3,.03]);ib(M.wood,mid,D-.5,Y(.5),[w*.7,1,.4]);
+        for(let t=mid-w*.25,i=0;i<3;t+=w*.25,i++){ib(M.board,t,D-1.4,Y(.5),[.55,.55,.55]);cyl(M.steel,t,D-1.4,Y(.25),.04,.5);ib(M.board,t,D-1.15,Y(.95),[.55,.9,.12]);}
+        ib(M.wood,u.t1-1,1.4,Y(.55),[1.2,1.1,.6]);break;}
+      case 'books':{
+        ib(M.wood,u.t0+.5,D/2,Y(1.1),[.4,2.2,D-.8]);ib(M.wood,u.t1-.5,D/2,Y(1.1),[.4,2.2,D-.8]);ib(M.wood,mid,D-.3,Y(1.1),[w-.8,2.2,.4]);
+        for(let i=0;i<4;i++)ib(M.crate[(i+2)%6],mid-1.2+i*.8,2.2,Y(.5),[.6,.12,.5]);ib(M.wood,mid,2.2,Y(.38),[2.8,.76,1]);break;}
+      case 'cleaner':{
+        ib(M.wood,mid,1.8,Y(.55),[Math.max(1,w-1.4),1.1,.6]);ib(M.steel,mid,D-1,Y(1.75),[Math.max(1,w-1),.03,.03]);
+        for(let t=mid-w/2+1,i=0;t<mid+w/2-1;t+=.4,i++)ib(M.garment[i%4],t,D-1,Y(1.2),[.28,1,.08]);break;}
+      case 'optician':{
+        ib(M.wood,mid,D-.3,Y(1.1),[w-.5,2.2,.4]);ib(M.glass,mid,1.6,Y(.5),[w*.7,1,.6]);ib(M.wood,mid,1.6,Y(.2),[w*.7+.1,.4,.62]);break;}
+      default:{
+        ib(M.wood,mid+w*.15,D-1.2,Y(.55),[w*.5,1.1,.6]);ib(M.shelf,mid,D-.3,Y(1.1),[w-.4,2.2,.4]);
+        ib(M.wood,mid-w*.2,1.4,Y(.4),[1.2,.8,.8]);}
+    }
+  };
+
+  // Shopfronts, one per unit: a dark timber frame, a stall riser, tall glass, a transom, mullions, a fascia over them.
+  for(const e of fronts)for(const u of e.units){
+    const t0=u.t0,t1=u.t1,w=t1-t0,mid=(t0+t1)/2,dc=unitDoor(u),dw=SHOP.doorWidth,s=u.style;
+    const fascia=colour('fascia',s.fascia),letters=colour('letters',s.letters);
+    box(wallMat,e,t0,-.15,Y(G/2),[.4,G,.3]);box(wallMat,e,t1,-.15,Y(G/2),[.4,G,.3]);
+    box(M.frame,e,mid,.04,Y(.25),[w,.5,.14]);
+    box(M.glass,e,mid,.02,Y(1.8),[w,2.6,.03]);
+    box(M.frame,e,mid,.05,Y(3.12),[w,.1,.12]);box(M.glass,e,mid,.02,Y(3.4),[w,.45,.03]);box(M.frame,e,mid,.05,Y(3.66),[w,.1,.12]);
+    const k=Math.max(1,Math.round(w/1.7));
+    for(let i=0;i<=k;i++){const t=t0+w*i/k;if(Math.abs(t-dc)<dw/2+.05)continue;box(M.frame,e,t,.05,Y(1.85),[.09,3.6,.12]);}
+    box(fascia,e,mid,.1,Y(3.98),[w+.1,.56,.16]);box(M.frame,e,mid,.18,Y(3.69),[w+.1,.06,.06]);
+    text(u.sign,e,mid,Y(3.83),fit(u.sign,w),letters,.2);
+    // A recessed double glass door with brass push bars, in a frame, a step of stone at the threshold.
+    box(M.wall,e,dc,-.35,Y(1.5),[dw,3,.04]);box(M.frame,e,dc,0,Y(1.55),[dw+.16,3.1,.08]);
+    for(const sd of [-1,1]){box(M.glass,e,dc+sd*dw/4,-.5,Y(1.25),[dw/2-.06,2.4,.03]);box(M.frame,e,dc+sd*dw/4,-.5,Y(1.25),[dw/2-.02,2.5,.04]);
+      box(M.brass,e,dc+sd*.18,-.42,Y(1.1),[.04,.9,.04]);}
+    box(M.trim,e,dc,.2,Y(-.05),[dw+.3,.1,.5]);
+    // Gooseneck lamps over the fascia of a wide unit.
+    if(w>=5)for(let t=t0+1.2;t<t1-.8;t+=2.8){box(M.metal,e,t,.35,Y(4.45),[.04,.04,.5]);
+      const q=at(e,t,.6);B.add(M.metal,new THREE.ConeGeometry(.16,.14,10,1,true),new THREE.Matrix4().makeTranslation(q[0],Y(4.38),q[1]));
+      B.add(M.lamp,new THREE.CircleGeometry(.14,10),new THREE.Matrix4().makeTranslation(q[0],Y(4.31),q[1]).multiply(new THREE.Matrix4().makeRotationX(Math.PI/2)));}
+    // An awning over the windows beside the door (sloping canvas with a valance), for the shops that wear one.
+    if(s.awning){const a0=dc+dw/2+.25<t1-1?dc+dw/2+.25:t0+.2,a1=a0>dc?t1-.2:dc-dw/2-.25,aw=a1-a0;
+      if(aw>1.6){const awn=colour('awning',s.awning,{roughness:.85,side:THREE.DoubleSide}),q=at(e,(a0+a1)/2,.7);
+        B.add(awn,BOX,new THREE.Matrix4().makeTranslation(q[0],Y(3.0),q[1]).multiply(new THREE.Matrix4().makeRotationY(yawOf(e))).multiply(new THREE.Matrix4().makeRotationX(-.42)).multiply(new THREE.Matrix4().makeScale(aw,.03,1.55)));
+        box(awn,e,(a0+a1)/2,1.4,Y(2.64),[aw,.28,.02]);}}
+    // Street dressing: a hanging blade sign, an A-frame board, planter pots.
+    if(['cafe','restaurant','books','salon','optician'].includes(u.kind)){
+      place(M.metal,BOX,e,t1-.6,.55,Y(3.35),[.04,.04,1.0],Math.PI/2);place(fascia,BOX,e,t1-.6,.9,Y(3.0),[.05,.5,.55],Math.PI/2);}
+    if(['cafe','restaurant','market'].includes(u.kind)&&w>3.8){
+      for(const sd of [-1,1])place(M.board,BOX,e,dc+dw/2+.9,1.5+sd*.12,Y(.48),[.6,.92,.04]);
+      text('OPEN',e,dc+dw/2+.9,Y(.62),.1,M.chalk,1.5+.14,.18);}
+    if(['shop','salon','books','optician','pharmacy'].includes(u.kind))for(const sd of [-1,1]){const q=at(e,dc+sd*(dw/2+.5),.55);
+      B.add(M.pot,CYL,new THREE.Matrix4().makeTranslation(q[0],Y(.25),q[1]).multiply(new THREE.Matrix4().makeScale(.2,.5,.2)));
+      B.add(M.leaf,SPH,new THREE.Matrix4().makeTranslation(q[0],Y(.7),q[1]).multiply(new THREE.Matrix4().makeScale(.28,.3,.28)));}
+    room(e,u);
+  }
+  return finish();
+}

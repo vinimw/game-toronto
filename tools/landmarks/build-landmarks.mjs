@@ -21,6 +21,9 @@ import {buildSpadinaHouse} from './spadina-house.mjs';
 import {buildBaldwin23} from './baldwin-23.mjs';
 import {buildSecondCup} from './second-cup.mjs';
 import {buildLoblaws} from './loblaws.mjs';
+import {buildVillageShop} from './village-shops.mjs';
+import {VILLAGE_SHOPS} from '../../src/village-shops.js';
+import {buildTowerHillPlaza} from './tower-hill-plaza.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
 import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
@@ -62,6 +65,9 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'montclair-parkette':[buildMontclairParkette,['near']],
   'second-cup':[buildSecondCup,['near']],
   'loblaws-st-clair':[buildLoblaws,['near','far']]}; // revisão 2: the store over St Clair West Station // revisão 2: 415 Spadina Rd, its two shopfronts and the room seen through the glass
+// Spec 0088: Forest Hill Village's shopfronts, one model per building (far is the plain massing).
+for(const {id} of VILLAGE_SHOPS)builders[id]=[buildVillageShop,['near','far']];
+builders['tower-hill-plaza']=[buildTowerHillPlaza,['near']]; // spec 0088
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;
