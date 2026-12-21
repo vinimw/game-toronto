@@ -2,6 +2,7 @@ import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
 import {spawnPoint} from './spawn-link.js';
+import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
@@ -75,6 +76,7 @@ touchHud.addEventListener('change',event=>{
   speedPanel.setCollapsed(event.matches);
 });
 let world,stats,note;
+let streetNamer=null,streetShown=undefined,streetCheckedAt=0; // spec 0094: current street name in the HUD
 const camera=new THREE.PerspectiveCamera(53,innerWidth/innerHeight,.1,1600);
 // Spec 0065: the selection screen hands over its renderer and the chosen, already built character.
 const handoff=takeHandoff();
@@ -331,6 +333,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   },
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
+    streetNamer=world.city?.overview?.roads?.length?createStreetNamer(world.city.overview.roads):null;streetShown=undefined;showStreetName(null);
     // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
     // Spec 0043: with a 4.2 km far plane a 10 cm near plane left ~5 cm of depth precision at 300 m
     // and facade details flickered; the camera stays 3.5 m from her, so 0.3 m is safe (3× finer).
@@ -838,6 +841,15 @@ function stopNavigationWorker(){
   navigationGraph=null;
   navigationPending=false;
   navigationRequest++;
+}
+function showStreetName(name){
+  if(name===streetShown)return;
+  streetShown=name;
+  const label=$('street-name');label.textContent=name??'';label.hidden=!name;
+}
+function updateStreetName(position,now){
+  if(!streetNamer||now-streetCheckedAt<180)return; // a few checks a second are plenty at walking speed
+  streetCheckedAt=now;showStreetName(streetNamer.at(position));
 }
 function updateNavigation(position){
   if(navigationWorld!==world){
@@ -1440,7 +1452,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     $('performance').textContent=`${Math.round(metrics.fps)} FPS · ${metrics.milliseconds.toFixed(1)} ms`;
     $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
   }
-  if(!manager.loading)updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  if(!manager.loading){updateNavigation([avatar.root.position.x,avatar.root.position.z]);updateStreetName([avatar.root.position.x,avatar.root.position.z],now);}
   updateMinimap(performance.now());
   stats.setDetailFocus?.(camera.position.x,camera.position.z);
   camera.getWorldDirection(viewDirection);

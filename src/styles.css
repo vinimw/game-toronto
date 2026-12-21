@@ -137,3 +137,7 @@ button{touch-action:manipulation}
 .ferry-ride button:disabled{opacity:.5;cursor:default}
 
 .bag-button{color:#43584b}.bag-button span:last-child{color:#806f6e;font-size:10px;margin-left:5px}.bag-button.has-items span:last-child{color:#b75d70}
+/* Current street name above the place label (docs/specs/0094). */
+.street-name{font-size:14px;font-weight:700;color:#34483e;letter-spacing:.01em;max-width:min(60vw,320px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.street-name[hidden]{display:none}
+@media(max-width:900px){.street-name{font-size:12px;max-width:52vw}}
