@@ -1,9 +1,9 @@
-# 0089 · Lojas da St Clair Ave W no estilo do Forest Hill Village
+# 0090 · Lojas da St Clair Ave W no estilo do Forest Hill Village
 
 - **Status:** implementada (validação visual do dono pendente)
 - **Data:** 2026-12-21
 - **Área:** mapa-dados, render, assets
-- **Depende de:** 0088 (estilo das lojas do Forest Hill Village, que passa a ser a referência para todo comércio novo), 0085 (Loblaws da St Clair West), 0080 (links de spawn)
+- **Depende de:** 0089 (`street-shops`, mesma lista de lojas), 0088 (estilo das lojas do Forest Hill Village, que passa a ser a referência para todo comércio novo), 0085 (Loblaws da St Clair West), 0080 (links de spawn)
 - **Afeta:** `src/village-shops.js` (lista `VILLAGE_SHOPS`, campo `street`), `tools/toronto_corridor.py`, `public/data/toronto-landmarks.json` e setores `toronto_18_-17`, `toronto_19_-18`, 5 pares de GLB `fhv-*`
 - **Specs lidas antes de começar:** 0088, 0085, 0087
 

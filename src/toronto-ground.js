@@ -39,7 +39,29 @@ export const GROUND_FILLS=[
 export const LAND_SPANS=[{name:'Spadina Road bridge (Nordheimer Ravine)',ways:[
   {osmId:774660127,points:[[4432.19,-3291.06],[4400.86,-3393.96]],half:6},
   {osmId:1212388655,points:[[4406.26,-3395.3],[4436.81,-3293.54]],half:2.5},
-  {osmId:1212388656,points:[[4426.23,-3289.91],[4395.47,-3392.35]],half:2.5}]}];
+  {osmId:1212388656,points:[[4426.23,-3289.91],[4395.47,-3392.35]],half:2.5}]},
+  // Spec 0089: the bridges between Midtown and St Clair, same reason (the HRDEM is the floor 4 to 6 m below the road): Imperial St,
+  // Lola Rd, Hillsdale Ave W and Chaplin Cres over the Kay Gardiner Beltline cutting, and Eglinton Ave W over the Allen Rd ravine.
+  {name:'Imperial Street bridge',ways:[
+  {osmId:13807811,points:[[5401.77,-5259.5],[5375.69,-5251.74]],half:6},
+  {osmId:95758256,points:[[5374.15,-5257.18],[5400.3,-5264.72]],half:2.5},
+  {osmId:95758257,points:[[5377.3,-5246.04],[5403.43,-5253.69]],half:2.5}]},
+  {name:'Lola Road bridge',ways:[
+  {osmId:13807813,points:[[5355.84,-5476.77],[5394.82,-5487.74]],half:6},
+  {osmId:95758405,points:[[5357.29,-5470.83],[5395.85,-5481.91]],half:2.5},
+  {osmId:95758407,points:[[5354.88,-5481.64],[5396.51,-5493.93]],half:2.5}]},
+  {name:'Hillsdale Avenue West bridge',ways:[
+  {osmId:13807817,points:[[5358.68,-5651.52],[5382.89,-5658.63]],half:6},
+  {osmId:116916339,points:[[5359.01,-5646.3],[5384.78,-5653.58]],half:2.5},
+  {osmId:116916341,points:[[5357.63,-5657.59],[5383.33,-5664.24]],half:2.5}]},
+  {name:'Chaplin Crescent bridge',ways:[
+  {osmId:29471695,points:[[5402.68,-5084.0],[5461.43,-5101.41]],half:6},
+  {osmId:42704880,points:[[5399.28,-5090.74],[5459.07,-5107.63]],half:2.5},
+  {osmId:42704890,points:[[5404.66,-5076.03],[5463.98,-5092.92]],half:2.5}]},
+  {name:'Eglinton Avenue West bridge',ways:[
+  {osmId:35565933,points:[[3776.77,-5590.41],[3746.38,-5582.01]],half:8},
+  {osmId:42786669,points:[[3739.12,-5589.08],[3768.6,-5597.33]],half:2.5},
+  {osmId:42786671,points:[[3786.19,-5582.8],[3754.74,-5573.83]],half:2.5}]}];
 const onSpan=(road,spans)=>spans.some(span=>road.points.every(p=>span.ways.some(w=>w.points.slice(1).some((q,i)=>segmentDistance(p,w.points[i],q)<3))));
 export function fillPits(terrain,data,fills=GROUND_FILLS){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;
