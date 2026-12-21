@@ -61,7 +61,7 @@ test('sectors: stable 200 m ids, the playable box fully covered, one small file 
   }
   // The scene file itself stays around the size of the old one-block snapshot (spec 0085: the sector index of the
   // Casa Loma corridor took it just past 1 MB).
-  assert.ok((await stat(new URL('public/data/toronto-city.osm.json',root))).size<1_050_000);
+  assert.ok((await stat(new URL('public/data/toronto-city.osm.json',root))).size<1_100_000); // spec 0087: St Clair east adds more sectors
 });
 
 test('sector streaming: loads within 260 m, prefetches ahead, unloads past 340 m, retries failures later',async()=>{
