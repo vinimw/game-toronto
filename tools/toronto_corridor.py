@@ -211,7 +211,7 @@ MIDTOWN_EDITS = {
     # Revisão 6: the aisle 208295496 stops at the court behind 150 Redpath (way id → nodes kept).
     'truncate': {208295496: 4},
     'extend': {208293365: [(5719.4, -6252.0), (5722.6, -6241.0), (5724.0, -6236.0)]},
-    'tags': {208293365: {'width': '3.2', 'lanes': '1'}, 1024100993: {'min_height': '7'}, 1024100994: {'min_height': '7'}},
+    'tags': {208293365: {'width': '3.2', 'lanes': '1'}, 1024101003: {'min_height': '7'}, 1024101004: {'min_height': '7'}},
     'add': [
         # Revisão 5: the paved court behind 150 Redpath down to the buildings on Eglinton and the Eglinton lot
         # (satellite); the lawn with big trees south of The Radley stays green.
@@ -583,7 +583,7 @@ LANDMARKS = [
     # two sculptures; drawn as original stand-ins) and the paved corner of 177 Redpath (seat steps, a planting bed).
     {'id': 'redpath-roehampton', 'name': 'Construction site', 'outline': 1422571402, 'extra': [], 'entrances': [],
      'address': 'Redpath Ave & Roehampton Ave', 'keepGround': True,
-     'refs': [1024100992, 1024100993, 1024100994, 1464993564, 1464993560, 1179807418, 56495110]},
+     'refs': [1024101002, 1024101003, 1024101004, 1464993564, 1464993560, 1179807418, 56495110]},
     # Spec 0079 (V13): Line 5 Condos, 117 and 127 Broadway Ave (the owner's "122 Broadway Ave": two completed towers, 114 m
     # and 106 m, by IBI Group for Reserve and Westdale). The outline is the 117 Broadway tower (north), the extra the 127
     # Broadway tower (south); both are solid. The footprints were mapped by OSM contributors; heights and facade come from
@@ -674,6 +674,17 @@ LANDMARKS.append({'id': 'tower-hill-plaza', 'name': 'Tower Hill Plaza', 'address
                   'polygon': [(4160, -3566), (4222, -3573), (4234, -3577), (4232, -3612), (4200, -3624), (4166, -3620), (4156, -3590)]})
 # Spec 0091: Toronto Public Library - Wychwood, 1431 Bathurst St.
 LANDMARKS.append({'id': 'wychwood-library', 'name': 'Toronto Public Library - Wychwood', 'address': '1431 Bathurst St', 'outline': 106976143, 'extra': [], 'entrances': []})
+# Spec 0100: Broadway's existing school, athletics ground and church, from the Midtown OSM archive.
+BROADWAY_CAMPUS = [
+    {'id': 'north-toronto-collegiate', 'name': 'North Toronto Collegiate Institute', 'address': '17 Broadway Ave',
+     'outline': 167925705, 'extra': [], 'entrances': [], 'refs': [34227662, 141532976]},
+    {'id': 'ntci-athletics', 'name': 'North Toronto Collegiate Field', 'address': 'Broadway Ave at North Toronto CI',
+     'outline': 141532976, 'extra': [], 'entrances': [], 'walkable': True, 'keepGround': True,
+     'dressing': [5410, -6420, 5540, -6230]},
+    {'id': 'st-monicas-church', 'name': "St. Monica's Catholic Church", 'address': '44 Broadway Ave',
+     'outline': 43804453, 'extra': [], 'entrances': []},
+]
+LANDMARKS += BROADWAY_CAMPUS
 # Spec 0089: the same shopfronts for the commercial strips of the new areas (tools/select_street_shops.py writes the list).
 _STREET_SHOPS = json.loads((pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').read_text()) if (pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').exists() else []
 LANDMARKS += [{'id': f'shop-{s["osmId"]}', 'name': f'Shopfronts, {s["street"]}', 'outline': s['osmId'], 'extra': [], 'entrances': [], 'nodes': s['nodes']} for s in _STREET_SHOPS]
