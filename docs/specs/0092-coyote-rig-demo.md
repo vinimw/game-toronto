@@ -1,4 +1,4 @@
-# 0091 · Rig e demonstração do coyote
+# 0092 · Rig e demonstração do coyote
 
 - **Status:** implementada (revisão visual pendente)
 - **Área:** assets, personagem, render, performance
@@ -40,3 +40,7 @@ Integrar a expansão de Midtown/St Clair, Annex/Yorkville e oeste de Toronto rec
 ### Validação da integração
 
 Main integrada no commit b3b4a53 sem conflitos. Build de produção aprovado; 510 testes JavaScript aprovados, sem falhas ou testes ignorados. A etapa Python de reprodução integral do mapa foi iniciada e ainda está em execução; não está contabilizada como aprovada. A comparação com main introduz exatamente uma spec e sete arquivos do coyote.
+
+## Segunda sincronização com main
+
+Integrar as PRs #84 e #86 (lojas St Clair/Vaughan Rd, biblioteca Wychwood e faixa comercial Bathurst), até 20b3066. Renumerar a spec do coyote para 0092, preservando a 0091 integrada pela biblioteca. A rodada anterior completa terminou aprovada: 510 testes JavaScript e 14 testes Python do importador. Nesta sincronização, verificar build e testes das áreas alteradas, sem repetir a reconstrução integral de 35 minutos do mapa, pois não há alterações nossas no importador.
