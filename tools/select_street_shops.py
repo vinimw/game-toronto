@@ -59,7 +59,7 @@ def seg_near(p, a, b):
 
 
 def main():
-    under = [p for p in ((m.EGLINTON_EAST_SOURCE, m.eglinton_east_keep), (m.NORTH_WEST_SOURCE, m.north_west_keep), (m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
+    under = [p for p in ((m.SHERWOOD_SOURCE, m.sherwood_keep), (m.EGLINTON_EAST_SOURCE, m.eglinton_east_keep), (m.NORTH_WEST_SOURCE, m.north_west_keep), (m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
                          (m.STCLAIR_SOURCE, m.stclair_keep), (m.CASA_LOMA_SOURCE, m.casa_loma_keep), (m.FOREST_HILL_SOURCE, m.forest_hill_keep))]
     wide, _, _ = m.merge_sources([m.SOURCE, m.CONTEXT_SOURCE, m.EAST_SOURCE, m.V4_SOURCE], under=under)
     nodes = {e['id']: e for e in wide['elements'] if e['type'] == 'node'}

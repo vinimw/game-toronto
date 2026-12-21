@@ -38,3 +38,4 @@ A Eglinton Ave E é jogável e reta até a Bayview, com o mesmo acabamento da Eg
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-21: a spec 0097 estende o mapa jogável ao norte (até 43.7215 N) com Sherwood Park, Mount Pleasant Rd e árvores de quintal.

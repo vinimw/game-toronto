@@ -139,11 +139,13 @@ NORTH_WEST_BOX = (2013, -6807, 4712, -5694)
 EGLINTON_NORTH_BOX = (4712, -7000, 5000, -6000)
 # Spec 0096: east of the Midtown Eglinton box, Eglinton Ave E from Mount Pleasant Rd to Bayview Ave (tools/fetch_toronto_eglinton_east.py).
 EGLINTON_EAST_BOX = (6081, -6807, 7328, -5527)
-PLAY_BOXES = ((2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
+# Spec 0097: north of the Midtown and Eglinton East boxes, Mount Pleasant Rd and Sherwood Park (tools/fetch_toronto_sherwood.py).
+SHERWOOD_BOX = (5371, -7703, 7328, -6807)
+PLAY_BOXES = ((2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
 MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
-                 FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX, EGLINTON_EAST_BOX,  # spec 0096: Eglinton Ave E to Bayview Ave; spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
+                 FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX, EGLINTON_EAST_BOX, SHERWOOD_BOX,  # spec 0097: Mount Pleasant Rd north of Eglinton and Sherwood Park; spec 0096: Eglinton Ave E to Bayview Ave; spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
                  (4700, -4150, 5800, -3790))  # spec 0087: St Clair east, to St Clair Station (keep it last: crossings number apart there)
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
@@ -159,11 +161,69 @@ MIDTOWN_OWNER = {1555870758: {'building': 'apartments', 'building:levels': '4', 
 # `density` is the share of grid points that get a tree (the parkette's canopy is dense).
 PARK_TREES = {'min_area': 300, 'max_area': 10000, 'step': 7.0, 'density': .55,
               'dense': {115224384: .95}, 'lawns': {115224384: ((5702, -6684, 9), (5703, -6662, 5.5))}}
+# Spec 0097: the big lawns of Sherwood Park (any size, by name) get a sparse scatter of mature trees: the open meadow stays open, the trees
+# gather in loose groups (a second, coarser grid decides which groups are planted). The mapped woods keep their own trees (corridor-woods.js).
+OPEN_PARKS = {'Sherwood Park': {'step': 15.0, 'density': .34}, 'Blythwood Ravine Park': {'step': 15.0, 'density': .3}}
+# Spec 0097: where the pitches, play areas and pools are drawn on the ground (their `sports` list in the sector): Sherwood Park and its streets.
+SPORTS_BOXES = ((5371, -7703, 7328, -6807),)
 
 
-def estimate_park_trees(parks, walks, avoid):
+def sports_kind(tags):
+    """Spec 0097: how a mapped leisure area is drawn: baseball, soccer, tennis, basketball, bowls, pitch, playground, splash or pool."""
+    leisure = tags.get('leisure')
+    if leisure == 'pitch':
+        return {'baseball': 'baseball', 'softball': 'baseball', 'soccer': 'soccer', 'football': 'soccer', 'tennis': 'tennis', 'basketball': 'basketball',
+                'bowls': 'bowls', 'croquet': 'bowls'}.get(tags.get('sport'), 'pitch')
+    if leisure == 'playground':
+        return 'splash' if tags.get('playground') == 'splash_pad' else 'playground'
+    if leisure == 'swimming_pool':
+        return 'pool'
+    return None
+
+
+# Spec 0097: back and front yards. The City inventory only lists street trees, so the lots of the houses around Sherwood Park and Sake Bar Kushi
+# were bare lawn between rows of roofs. ESTIMATED yard trees: a jittered grid inside the residential blocks, off the streets, the walls and the pools.
+YARD_BOXES = ((5371, -7703, 7328, -6807), (4430, -6120, 5010, -5700))
+YARD_TREES = {'step': 13.0, 'density': .42, 'road': 6.0, 'building': 3.6}
+
+
+def estimate_yard_trees(blocks, walks, avoid):
+    """Spec 0097: deterministic estimated trees in the yards of residential blocks. blocks: [(osmId, ring)], walks: [line] (streets and paths),
+    avoid: [ring] (buildings, pools, courts). Returns [(osmId, k, x, z)]."""
+    def seg(p, a, b):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ((dx * dx + dz * dz) or 1)))
+        return math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t)
+    near_line = lambda p, line, d: any(seg(p, a, b) < d for a, b in zip(line, line[1:]))
+    rnd = lambda i: (math.sin(i * 127.1 + 11.7) * 43758.5453) % 1
+    step = YARD_TREES['step']
+    out = []
+    for osm_id, ring in blocks:
+        ring = ring[:-1] if ring[0] == ring[-1] else ring
+        xs, zs = [p[0] for p in ring], [p[1] for p in ring]
+        close = [w for w in walks if any(min(xs) - 8 <= q[0] <= max(xs) + 8 and min(zs) - 8 <= q[1] <= max(zs) + 8 for q in w)]
+        homes = [a for a in avoid if any(min(xs) - 8 <= q[0] <= max(xs) + 8 and min(zs) - 8 <= q[1] <= max(zs) + 8 for q in a)]
+        k = 0
+        i = math.floor(min(xs) / step)
+        while i * step < max(xs):
+            j = math.floor(min(zs) / step)
+            while j * step < max(zs):
+                k += 1  # a grid aligned to the world, so two blocks never plant the same spot twice
+                seed = i * 7919 + j * 104729
+                p = ((i + .15 + rnd(seed) * .7) * step, (j + .15 + rnd(seed + 91) * .7) * step)
+                if rnd(seed + 7) < YARD_TREES['density'] and point_in(p, ring + [ring[0]]) \
+                        and not any(near_line(p, w, YARD_TREES['road']) for w in close) \
+                        and not any(point_in(p, a) or near_line(p, a + [a[0]], YARD_TREES['building']) for a in homes):
+                    out.append((osm_id, f'{i}:{j}', round(p[0], 2), round(p[1], 2)))
+                j += 1
+            i += 1
+    return out
+
+
+def estimate_park_trees(parks, walks, avoid, names=None):
     """Spec 0078 (revisão 2): deterministic estimated trees for small parks. parks: [(osmId, ring)], walks: [line],
-    avoid: [ring]. Returns [(osmId, k, x, z)]."""
+    avoid: [ring]; names: {osmId: name} (spec 0097: the open parks of OPEN_PARKS, of any size). Returns [(osmId, k, x, z)]."""
+    names = names or {}
     def seg(p, a, b):
         dx, dz = b[0] - a[0], b[1] - a[1]
         t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / ((dx * dx + dz * dz) or 1)))
@@ -174,11 +234,12 @@ def estimate_park_trees(parks, walks, avoid):
     for osm_id, ring in parks:
         ring = ring[:-1] if ring[0] == ring[-1] else ring
         area = abs(sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(len(ring)))) / 2
-        if not PARK_TREES['min_area'] <= area <= PARK_TREES['max_area']:
+        open_park = OPEN_PARKS.get(names.get(osm_id))  # spec 0097
+        if not open_park and not PARK_TREES['min_area'] <= area <= PARK_TREES['max_area']:
             continue
-        density = PARK_TREES['dense'].get(osm_id, PARK_TREES['density'])
+        density = open_park['density'] if open_park else PARK_TREES['dense'].get(osm_id, PARK_TREES['density'])
         xs, zs = [p[0] for p in ring], [p[1] for p in ring]
-        k, step = 0, PARK_TREES['step']
+        k, step = 0, open_park['step'] if open_park else PARK_TREES['step']
         x = min(xs) + step / 2
         while x < max(xs):
             z = min(zs) + step / 2
@@ -372,13 +433,14 @@ def midtown_crossings(raw, origin, new_node):
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
     fill, serial_fill = FILL_BOX, [-88000]
-    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b is not SHERWOOD_BOX]
     annex, serial_annex = ANNEX_BOX, [-89000]
     west, serial_west = WEST_BOX, [-90000]
     north_west, serial_north_west = NORTH_WEST_BOX, [-91000]  # spec 0095
     east, serial_east = EGLINTON_EAST_BOX, [-92000]  # spec 0096
+    sherwood, serial_sherwood = SHERWOOD_BOX, [-93000]  # spec 0097
     inside = lambda b, p: b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3]
-    pick = lambda p: serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
+    pick = lambda p: serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):

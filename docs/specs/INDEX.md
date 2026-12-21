@@ -102,3 +102,4 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.
 
 | [0092](0092-coyote-rig-demo.md) | Coyotes animados na Montclair Avenue e cartografia detalhada de todo o mapa | implementada | assets, personagem, render, performance | 0011, 0005 |
+| [0097](0097-sherwood-park-e-mount-pleasant.md) | Sherwood Park, Mount Pleasant Rd ao norte da Eglinton e quintais com árvores | implementada (validação do dono pendente) | mapa-dados, render, performance | 0077, 0078, 0089, 0095, 0096; `tools/fetch_toronto_sherwood.py`, `src/corridor-sports.js`, `tools/import_toronto_city.py`, `tools/toronto_corridor.py` |

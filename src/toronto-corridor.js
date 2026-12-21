@@ -7,6 +7,7 @@ import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
 import {woodlandTrees,isWood} from './corridor-woods.js';
+import {sportsPieces} from './corridor-sports.js';
 import {TIDY_STREETS,widenSidewalks,tidyContext,tidyItems} from './street-tidy.js';
 import {Batch,place} from './toronto-batch.js';
 import {drapeOnGround,groundTile,groundY,activeGround} from './toronto-ground.js';
@@ -199,6 +200,24 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
     const into=color===meadow&&lawnMaterial?lawn:flat;
     for(const [i,j,k] of tri)into.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);
+  }
+  // Spec 0097: pitches, play areas and pools of the playable sectors around Sherwood Park, flat on the ground over the lawns.
+  for(const item of data.sports??[]){
+    const {fills,lines}=sportsPieces(item);
+    for(const piece of fills){
+      const ring=normalizeRing(piece.points);if(!ring||ring.length<3)continue;
+      const color=new THREE.Color(piece.color);
+      for(const [i,j,k] of THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]))
+        flat.tri([ring[i][0],piece.y,ring[i][1]],[ring[k][0],piece.y,ring[k][1]],[ring[j][0],piece.y,ring[j][1]],color,[0,1,0]);
+    }
+    for(const line of lines){
+      const color=new THREE.Color(line.color),pts=line.closed?[...line.points,line.points[0]]:line.points;
+      for(let i=1;i<pts.length;i++){
+        const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;
+        const n=[-(b[1]-a[1])/l*line.half,(b[0]-a[0])/l*line.half];
+        flat.quad([a[0]-n[0],line.y,a[1]-n[1]],[b[0]-n[0],line.y,b[1]-n[1]],[b[0]+n[0],line.y,b[1]+n[1]],[a[0]+n[0],line.y,a[1]+n[1]],color,[0,1,0]);
+      }
+    }
   }
   // Rail: ballast and two rails on the surface lines (streetcar rails are on the asphalt).
   const rails=new Batch(),steel=new THREE.Color(0x5b5753),ballast=new THREE.Color(0x766d62);
