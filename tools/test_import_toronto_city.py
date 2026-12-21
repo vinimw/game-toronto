@@ -10,6 +10,7 @@ sys.path.insert(0, str(FILE.parent))
 spec = importlib.util.spec_from_file_location('import_toronto_city', FILE)
 corridor = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(corridor)
+import toronto_corridor
 
 
 class TorontoCityImporterTests(unittest.TestCase):
@@ -50,7 +51,8 @@ class TorontoCityImporterTests(unittest.TestCase):
         self.assertEqual(set(ids), {'cn-tower', 'rogers-centre', 'ripleys-aquarium', 'roundhouse', 'skywalk', 'rod-robbie-bridge', 'the-parker', 'redpath-parkette', 'redpath-roehampton', 'line-5-condos',
                                      'ec-toronto', 'northern-district-library', 'sake-bar-kushi',
                                      'north-toronto-community-centre', 'parkwood-6', 'street-grill-bar', 'japanese-yakitori-izakaya', 'casa-loma',
-                                 'churchill-park', 'spadina-house', 'montclair-parkette', 'second-cup', 'loblaws-st-clair'})  # + specs 0078, 0079, 0080, 0081, 0083, 0085 (and its revisão 1)
+                                 'churchill-park', 'spadina-house', 'montclair-parkette', 'second-cup', 'loblaws-st-clair', 'tower-hill-plaza',
+                                 *(f'fhv-{o}' for o, _ in toronto_corridor.VILLAGE_SHOPS)})  # + specs 0078, 0079, 0080, 0081, 0083, 0085 (and its revisão 1), 0088
         self.assertEqual(ids['cn-tower']['osmId'], 32742038)
         self.assertEqual(max(p['height'] for p in ids['cn-tower']['parts']), 553)
         # A landmark's own ways never reach the generic buildings of its sector.
