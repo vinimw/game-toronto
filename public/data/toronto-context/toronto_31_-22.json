@@ -1,0 +1,1 @@
+{"version":1,"dataset":"toronto-corridor","sector":"toronto:31:-22","bounds":[6200,-4400,6400,-4200],"playable":true,"buildings":[],"parts":[],"roads":[],"walks":[],"edge":[{"osmId":145312954,"highway":"footway","footway":"sidewalk","surface":"concrete","points":[[6170.0,-4339.79],[6187.23,-4345.23]]}],"greens":[],"rails":[],"railLand":[],"points":[],"trees":[],"mappedTrees":0}
