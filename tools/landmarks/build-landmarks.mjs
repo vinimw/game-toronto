@@ -23,7 +23,7 @@ import {buildSecondCup} from './second-cup.mjs';
 import {buildLoblaws} from './loblaws.mjs';
 import {buildVillageShop} from './village-shops.mjs';
 import {buildWychwoodLibrary} from './wychwood-library.mjs';
-import {VILLAGE_SHOPS} from '../../src/village-shops.js';
+import {ALL_SHOPS} from '../../src/village-shops.js';
 import {buildTowerHillPlaza} from './tower-hill-plaza.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
@@ -67,12 +67,12 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'second-cup':[buildSecondCup,['near']],
   'loblaws-st-clair':[buildLoblaws,['near','far']]}; // revisão 2: the store over St Clair West Station // revisão 2: 415 Spadina Rd, its two shopfronts and the room seen through the glass
 // Spec 0088: Forest Hill Village's shopfronts, one model per building (far is the plain massing).
-for(const {id} of VILLAGE_SHOPS)builders[id]=[buildVillageShop,['near','far']];
+for(const {id} of ALL_SHOPS)builders[id]=[buildVillageShop,['near','far']];
 builders['tower-hill-plaza']=[buildTowerHillPlaza,['near']]; // spec 0088
-builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0090
+builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0091
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
-  if(only&&only!==id)continue;
+  if(only&&only!==id&&!(only.endsWith('*')&&id.startsWith(only.slice(0,-1))))continue; // spec 0089: `shop-*` builds every street shop
   for(const detail of details){
     const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
     scene.add(await build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0}));

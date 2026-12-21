@@ -52,7 +52,7 @@ class TorontoCityImporterTests(unittest.TestCase):
                                      'ec-toronto', 'northern-district-library', 'sake-bar-kushi',
                                      'north-toronto-community-centre', 'parkwood-6', 'street-grill-bar', 'japanese-yakitori-izakaya', 'casa-loma',
                                  'churchill-park', 'spadina-house', 'montclair-parkette', 'second-cup', 'loblaws-st-clair', 'tower-hill-plaza', 'wychwood-library',
-                                 *(f'fhv-{o}' for o, _ in toronto_corridor.VILLAGE_SHOPS)})  # + specs 0078, 0079, 0080, 0081, 0083, 0085 (and its revisão 1), 0088
+                                 *(f'fhv-{o}' for o, _ in toronto_corridor.VILLAGE_SHOPS), *(f'shop-{s["osmId"]}' for s in toronto_corridor._STREET_SHOPS)})  # + specs 0078, 0079, 0080, 0081, 0083, 0085 (and its revisão 1), 0088
         self.assertEqual(ids['cn-tower']['osmId'], 32742038)
         self.assertEqual(max(p['height'] for p in ids['cn-tower']['parts']), 553)
         # A landmark's own ways never reach the generic buildings of its sector.

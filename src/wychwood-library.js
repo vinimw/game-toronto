@@ -1,4 +1,4 @@
-// Spec 0090: Toronto Public Library – Wychwood branch, 1431 Bathurst St (OSM 106976143). From the owner's Street View
+// Spec 0091: Toronto Public Library – Wychwood branch, 1431 Bathurst St (OSM 106976143). From the owner's Street View
 // reference: a red-brick Collegiate Gothic front gable with limestone trim, an arched entrance, a tall mullioned window,
 // and, set back behind it, a modern wing of dark metal and glass. Shared by the generator (tools/landmarks/wychwood-library.mjs),
 // the runtime and the tests. World metres (x east, z south).

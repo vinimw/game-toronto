@@ -23,7 +23,7 @@ import {spadinaAnchors,verandahRing} from './spadina-house.js';
 import {streetGrillObstacles} from './street-grill-bar.js';
 import {secondCupObstacles,secondCupAnchors} from './second-cup.js';
 import {loblawsAnchors} from './loblaws.js';
-import {VILLAGE_SHOPS,villageShopAnchors} from './village-shops.js';
+import {ALL_SHOPS,villageShopAnchors} from './village-shops.js';
 import {plazaObstacles,plazaAnchors} from './tower-hill-plaza.js';
 import {libraryAnchors,libraryObstacles} from './wychwood-library.js';
 import {izakayaObstacles} from './baldwin-23.js';
@@ -64,8 +64,8 @@ export const LANDMARK_MODELS={
   'north-toronto-community-centre':{near:'assets/landmarks/north-toronto-community-centre-near.glb',nearRadius:400}, // revisão 1
 };
 // Spec 0088: Forest Hill Village's shopfronts (one model per building; far is the plain massing).
-for(const {id} of VILLAGE_SHOPS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:300};
-LANDMARK_MODELS['wychwood-library']={far:'assets/landmarks/wychwood-library-far.glb',near:'assets/landmarks/wychwood-library-near.glb',nearRadius:300}; // spec 0090
+for(const {id} of ALL_SHOPS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:300};
+LANDMARK_MODELS['wychwood-library']={far:'assets/landmarks/wychwood-library-far.glb',near:'assets/landmarks/wychwood-library-near.glb',nearRadius:300}; // spec 0091
 LANDMARK_MODELS['tower-hill-plaza']={near:'assets/landmarks/tower-hill-plaza-near.glb',nearRadius:300}; // spec 0088
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
@@ -102,7 +102,7 @@ export function landmarkObstacles(data){
     if(l.id==='casa-loma'||l.id==='spadina-house'||l.id==='loblaws-st-clair')out.push(...dressingObstacles(l)); // spec 0085 (revisões 1 e 2): walls, hedges, fountains, the ramp's parapets
     if(l.id==='casa-loma')out.push({...polygonObstacle('landmark:casa-loma:vintage-car',casaLomaCar(l).ring,{kind:'furniture',landmark:l.id}),height:2.1}); // revisão 2
     if(l.id==='spadina-house')out.push(polygonObstacle('landmark:spadina-house:verandah',verandahRing(l),{kind:'building',landmark:l.id}));
-    if(l.id==='wychwood-library')out.push(...libraryObstacles()); // spec 0090: the planter
+    if(l.id==='wychwood-library')out.push(...libraryObstacles()); // spec 0091: the planter
     if(l.id==='second-cup')out.push(...secondCupObstacles(l)); // spec 0085 (revisão 2): the patio tables
     if(l.id==='street-grill-bar')out.push(...streetGrillObstacles(l)); // spec 0083: the patio fence and the easel
     if(l.id==='japanese-yakitori-izakaya')out.push(...izakayaObstacles(l)); // revisão 1: the deck's planter boxes

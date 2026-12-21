@@ -1,4 +1,4 @@
-// Toronto Public Library – Wychwood (docs/specs/0090). SOURCES: the OSM outline and the owner's Street View reference (brick
+// Toronto Public Library – Wychwood (docs/specs/0091). SOURCES: the OSM outline and the owner's Street View reference (brick
 // gable with limestone trim and an arched door, a modern glass wing, a planter with grasses along the walk). ESTIMATED: every
 // proportion, the window rhythm and the colours; no photo is traced or shipped.
 import * as THREE from 'three';
@@ -35,7 +35,7 @@ export function buildWychwoodLibrary(l,detail='near',{ground=()=>0}={}){
   const datum=Math.max(...[FRONT[0],FRONT[1],...ADDITION.slice(0,3)].map(p=>ground(...toLandmark(l,p))));
   const Y=y=>datum+y,low=Math.min(...hall.concat(add).map(p=>ground(...p)))-1;
   const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;
-  const finish=()=>{for(const mesh of B.meshes(l.id))root.add(mesh);root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0090'};return root;};
+  const finish=()=>{for(const mesh of B.meshes(l.id))root.add(mesh);root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0091'};return root;};
   const EAVE=7,RISE=5.2,ADD_H=7.6;
   // A frame along an edge a→b: t along it, y up, `out` away from the building (the outline runs clockwise on the map).
   const frame=(a,b)=>{const la=toLandmark(l,a),lb=toLandmark(l,b),len=Math.hypot(lb[0]-la[0],lb[1]-la[1]),d=[(lb[0]-la[0])/len,(lb[1]-la[1])/len],n=[-d[1],d[0]];

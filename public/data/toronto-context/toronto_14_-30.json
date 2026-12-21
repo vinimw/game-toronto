@@ -1,0 +1,1 @@
+{"version":1,"dataset":"toronto-context","sector":"toronto:14:-30","bounds":[2800,-6000,3000,-5800],"buildings":[],"roads":[],"walks":[{"osmId":121507990,"highway":"cycleway","points":[[3000.0,-5822.6],[2973.82,-5819.06],[2931.23,-5810.84],[2894.75,-5800.0]],"surface":"compacted","name":"Kay Gardiner Beltline Trail"}],"woods":[],"trees":[]}
