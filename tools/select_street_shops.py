@@ -5,7 +5,7 @@
 
 Reads the merged OSM archives exactly as the importer does and writes `tools/data/street-shops.json` (read by
 tools/toronto_corridor.py) and `src/street-shops.js` (read by the game and the landmark generator). A building is chosen when
-it stands in one of the WINDOWS (the commercial strips of Davenport/Dupont and of Yonge St between Davisville and Heath St),
+it stands in one of the WINDOWS (the commercial strips of the new areas (see WINDOWS)),
 holds at least one named OSM shop node, is at most 5 storeys, at most 2600 m² and has a street edge of 4 m or more. `faces` are
 the directions of the streets it fronts (nearest named street within 30 m; a second one on a corner).
 """
@@ -22,9 +22,13 @@ ROOT = m.ROOT
 K = 111320 * math.cos(math.radians(43.65235))
 # (name, west, north, east, south) in local metres.
 # `max_nodes`: a building with more shops than that makes a model over the 900 KB budget (spec 0088's test).
-WINDOWS = [('Davenport Rd and Dupont St', 4280, -2700, 5420, -2390, 6), ('Yonge St, Davisville to Heath St', 5400, -5500, 5620, -4900, 3)]
-# Left for a later round (same tool, more windows): Yonge St at Summerhill (5800, -3500, 5960, -3090), St Clair Ave W at Wychwood
-# (3500, -3520, 3760, -3290), Eglinton Ave W at Forest Hill (3860, -5700, 4160, -5630). The models weigh about 250 KB each.
+WINDOWS = [('Davenport Rd and Dupont St', 4280, -2700, 5420, -2390, 6), ('Yonge St, Davisville to Heath St', 5400, -5500, 5620, -4900, 3),
+           ('West of Bathurst St (Dufferin to Bathurst)', 2013, -5694, 3504, -2400, 3)]
+# The west window is big: only the main commercial streets, the richest buildings first, up to this many each.
+WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwood Avenue': 10}
+# Left for a later round (same tool, more windows or a higher cap): Yonge St at Summerhill (5800, -3500, 5960, -3090), St Clair Ave W at
+# Wychwood (3500, -3520, 3760, -3290), Eglinton Ave W at Forest Hill (3860, -5700, 4160, -5630) and the rest of the west window's streets.
+# The models weigh about 250 KB each.
 SHOP_AMENITY = ('bank', 'cafe', 'restaurant', 'fast_food', 'pharmacy', 'pub', 'bar', 'ice_cream')
 ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified'}
 EXCLUDE = {'church', 'college', 'university', 'school', 'transportation', 'hospital', 'garage', 'garages', 'house', 'detached'}
@@ -47,7 +51,7 @@ def seg_near(p, a, b):
 
 
 def main():
-    under = [p for p in ((m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
+    under = [p for p in ((m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
                          (m.STCLAIR_SOURCE, m.stclair_keep), (m.CASA_LOMA_SOURCE, m.casa_loma_keep), (m.FOREST_HILL_SOURCE, m.forest_hill_keep))]
     wide, _, _ = m.merge_sources([m.SOURCE, m.CONTEXT_SOURCE, m.EAST_SOURCE, m.V4_SOURCE], under=under)
     nodes = {e['id']: e for e in wide['elements'] if e['type'] == 'node'}
@@ -92,6 +96,15 @@ def main():
         if not faces:
             continue
         out.append({'osmId': e['id'], 'faces': [list(f) for f in faces], 'nodes': inside, 'street': names[0], 'area': window[0]})
+    keep = []
+    for w in WINDOWS:
+        group = [x for x in out if x['area'] == w[0]]
+        if w[0].startswith('West'):
+            group = [x for x in group if x['street'] in WEST_STREETS]
+            group = [x for street, cap in WEST_STREETS.items()
+                     for x in sorted((y for y in group if y['street'] == street), key=lambda y: (-len(y['nodes']), y['osmId']))[:cap]]
+        keep += group
+    out = keep
     out.sort(key=lambda s: s['osmId'])
     (ROOT / 'tools' / 'data' / 'street-shops.json').write_text(json.dumps(out, indent=0))
     rows = ',\n'.join(f"  {{osmId:{s['osmId']},faces:{json.dumps(s['faces'], separators=(',', ':'))},nodes:{json.dumps(s['nodes'], separators=(',', ':'))},street:{json.dumps(s['street'])},area:{json.dumps(s['area'])}}}" for s in out)

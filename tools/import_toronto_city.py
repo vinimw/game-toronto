@@ -158,6 +158,21 @@ def annex_keep(element, nodes):
     return any(n in nodes and outside(nodes[n]) for n in element.get('nodes', []))
 
 
+# Spec 0089 (revisão 2): west of Bathurst St, Dufferin St to the Annex archive (tools/fetch_toronto_west.py), merged under everything.
+WEST_SOURCE = ROOT / 'tools' / 'data' / 'toronto-west.osm-source.json.gz'
+WEST_TREES = ROOT / 'tools' / 'data' / 'toronto-west-trees.json.gz'
+WEST_OLD_BOXES = (*ANNEX_OLD_BOXES, *FILL_OLD_BOXES, (43.6690, -79.4215, 43.6840, -79.3880), (43.6905, -79.4215, 43.7035, -79.3895))  # + the Annex and fill archives
+
+
+def west_keep(element, nodes):
+    outside = lambda n: not any(s <= n['lat'] <= nn and w <= n['lon'] <= e for s, w, nn, e in WEST_OLD_BOXES)
+    if element['type'] == 'node':
+        return not element.get('tags') or outside(element)
+    if element['type'] != 'way':
+        return True
+    return any(n in nodes and outside(nodes[n]) for n in element.get('nodes', []))
+
+
 TERRAIN_FILE = ROOT / 'public' / 'data' / 'toronto-terrain.json'
 WATERFRONT_OUTPUT = ROOT / 'public' / 'data' / 'toronto-waterfront.json'
 # The terrain crop's southern edge after the V6 extension (same 8 m lattice as before).
@@ -1078,7 +1093,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and MIDTOWN_SOURCE.exists():
         from toronto_corridor import midtown_owner_edits
         midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)
@@ -1092,6 +1107,9 @@ def main(argv=None):
     if FOREST_HILL_TREES.exists():  # spec 0085 (revisão 1): wards 08 and 12, Forest Hill Village
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(FOREST_HILL_TREES.read_bytes()))['trees'] if t['id'] not in seen]
+    if WEST_TREES.exists():  # spec 0089 (revisão 2): wards 8, 9, 11 and 12, Dufferin St to Bathurst St
+        seen = {t['id'] for t in trees_body['trees']}
+        trees_body['trees'] += [t for t in json.loads(gzip.decompress(WEST_TREES.read_bytes()))['trees'] if t['id'] not in seen]
     if ANNEX_TREES.exists():  # spec 0089 (revisão 1): wards 10, 11 and 12, between Casa Loma and Bloor St
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(ANNEX_TREES.read_bytes()))['trees'] if t['id'] not in seen]

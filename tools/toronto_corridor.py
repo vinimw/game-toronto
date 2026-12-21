@@ -129,10 +129,14 @@ PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones':
 FILL_BOX = (3504, -5694, 6081, -4247)
 # Spec 0089 (revisão 1): the box of tools/fetch_toronto_annex.py north of the V4 corridor's tiles (so the approved Bloor sectors keep their ground rules).
 ANNEX_BOX = (3504, -3523, 6202, -2400)
+# Spec 0089 (revisão 2): west of Bathurst St (tools/fetch_toronto_west.py), north of the V4 corridor's tiles. Every sector that touches PLAY_BOXES is
+# playable (the archive covers it whole), so the area needs no axes of its own.
+WEST_BOX = (2013, -5694, 3504, -2400)
+PLAY_BOXES = ((2013, -5694, 3800, -1400),)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
 MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
-                 FILL_BOX, ANNEX_BOX,  # spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
+                 FILL_BOX, ANNEX_BOX, WEST_BOX,  # spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
                  (4700, -4150, 5800, -3790))  # spec 0087: St Clair east, to St Clair Station (keep it last: crossings number apart there)
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
@@ -283,10 +287,11 @@ def midtown_crossings(raw, origin, new_node):
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
     fill, serial_fill = FILL_BOX, [-88000]
-    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX]
     annex, serial_annex = ANNEX_BOX, [-89000]
+    west, serial_west = WEST_BOX, [-90000]
     inside = lambda b, p: b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3]
-    pick = lambda p: serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
+    pick = lambda p: serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
@@ -747,7 +752,9 @@ def classify_sectors(axes, scene_bounds, extent):
                 continue
             # Spec 0089: the rule that kept the partial row beyond the Davisville extract (cols 25-29, rows -24 to -22) as scenery
             # is gone: Yonge St between St Clair and Davisville is archived now and plays like the rest.
-            if near <= PLAY_REACH:
+            if any(bounds[0] < e and bounds[2] > w and bounds[1] < s and bounds[3] > n for w, n, e, s in PLAY_BOXES):
+                playable.add(sid)  # spec 0089 (revisão 2): the west archive covers these whole
+            elif near <= PLAY_REACH:
                 playable.add(sid)
             elif near <= CONTEXT_REACH:
                 context.add(sid)
