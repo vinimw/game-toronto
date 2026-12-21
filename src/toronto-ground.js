@@ -27,7 +27,20 @@ export const GROUND_FILLS=[
   // Spec 0082: the excavation northeast of Yonge/Soudan in the HRDEM.
   // Match the bordering sidewalks and leave higher ground in the block intact.
   {name:'Yonge and Soudan excavation',box:[5414,-5858,5485,-5797],plane:[5416,-5800,44.45,-.006,-.009]},
+  // Spec 0085 (V15.02): 77 Clarendon Ave (OSM 1317779683) is a 7 m deep excavation in the HRDEM; the building sat in it,
+  // its roof barely over the street. Filled to the plane fitted (least squares, residuals under 1.6 m) through the ground
+  // 6 m around the footprint.
+  {name:'77 Clarendon Ave excavation',box:[4716,-3362,4790,-3298],plane:[4750,-3330,34.51,.044,-.081]},
 ];
+// Spec 0085 (V15.02): bridges over land (not the rail cutting of spec 0072), drawn and walked like the waterfront spans.
+// Spadina Rd crosses the Nordheimer Ravine on a bridge (OSM 774660127, `bridge=yes`, `layer=1`, ~107 m; its two
+// sidewalks 1212388655 and 1212388656, both `bridge=yes`): the HRDEM is the ravine floor, ~14 m below the road, so
+// without a deck Route A to Casa Loma dived into the ravine. The deck runs straight between its abutments.
+export const LAND_SPANS=[{name:'Spadina Road bridge (Nordheimer Ravine)',ways:[
+  {osmId:774660127,points:[[4432.19,-3291.06],[4400.86,-3393.96]],half:6},
+  {osmId:1212388655,points:[[4406.26,-3395.3],[4436.81,-3293.54]],half:2.5},
+  {osmId:1212388656,points:[[4426.23,-3289.91],[4395.47,-3392.35]],half:2.5}]}];
+const onSpan=(road,spans)=>spans.some(span=>road.points.every(p=>span.ways.some(w=>w.points.slice(1).some((q,i)=>segmentDistance(p,w.points[i],q)<3))));
 export function fillPits(terrain,data,fills=GROUND_FILLS){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;
   for(const {box:[w,n,e,s],plane:[x0,z0,h0,sx,sz]} of fills){
@@ -67,7 +80,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   if(lake)shoreGround(terrain,data,lake);
   fillPits(terrain,data); // spec 0078 (revisão 7)
   // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
-  if(roads.length)regradeStreets(terrain,data,roads,lake);
+  if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)),lake); // spec 0085: a bridge way is the deck's
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
@@ -77,7 +90,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   // furniture, buildings and she follow them (the tiles keep the 8 m grid, under the caps).
   const land=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
   // Spec 0072: bridge decks are ground too; `land` is what lies under them.
-  const spans=spanDecks(water?.spans,land);
+  const spans=spanDecks([...(water?.spans??[]),...LAND_SPANS],land); // spec 0085: the land bridges too
   const at=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
   const surface={...terrain,at};
   return {

@@ -60,7 +60,20 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r'^Spadina Avenue$', -79.4010, -79.3950, 43.6485, 43.6585),
         (r'^Dundas Street West$', -79.4020, -79.3885, 43.6500, 43.6560),
         (r'^Baldwin Street$', -79.4000, -79.3920, 43.6540, 43.6580),
-        (r'^McCaul Street$', -79.3935, -79.3905, 43.6535, 43.6570)]
+        (r'^McCaul Street$', -79.3935, -79.3905, 43.6535, 43.6570),
+        # Spec 0085 (V15.02): 6 Parkwood Ave to Casa Loma. Route A: St Clair Ave W to Spadina Rd, south to Austin
+        # Terrace. Route B: Spadina Rd, Russell Hill Dr west, Walmer Rd south to Austin Terrace. Route C (scenic, from
+        # Austin Terrace): Walmer Rd down the escarpment, Davenport Rd east, back up the Baldwin Steps to Spadina Rd.
+        # Castle View Ave links Spadina Rd and Walmer Rd north of the castle.
+        (r'^Spadina Road$', -79.4120, -79.4070, 43.6770, 43.6852),
+        (r'^Austin Terrace$', -79.4125, -79.4080, 43.6780, 43.6795),
+        (r'^Walmer Road$', -79.4125, -79.4090, 43.6768, 43.6825),
+        (r'^Russell Hill Drive$', -79.4125, -79.4095, 43.6810, 43.6820),
+        (r'^Castle View Avenue$', -79.4115, -79.4085, 43.6793, 43.6802),
+        (r'^Davenport Road$', -79.4108, -79.4078, 43.6766, 43.6780)]
+# Spec 0085 (V15.02): the Casa Loma district (local metres: west, north, east, south): St Clair Ave W at Spadina Rd down
+# to Davenport Rd, Walmer Rd to the Baldwin Steps. Inside the Midtown ground rules (MIDTOWN_BOXES).
+CASA_LOMA_BOX = (4250, -3620, 4700, -2690)
 # Spec 0083 (V15): the Chinatown district (local metres: west, north, east, south): Spadina Ave and Dundas St W,
 # Kensington Ave to Beverley St, Cecil St / Baldwin St to Grange Ave / St Patrick St, plus Baldwin Village to McCaul
 # St. Its corridor sectors are marked `chinatown` (storefront dressing, src/chinatown.js); nothing else changes there.
@@ -82,8 +95,10 @@ PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones':
 # Spec 0077 (revisão 1): the Midtown areas (local x west, z north, x east, z south; the boxes of
 # tools/fetch_toronto_midtown.py). There the OSM paved areas count, commercial and retail land is paved
 # and construction land is bare earth.
-MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189), (4700, -4150, 5800, -3790),  # spec 0087: St Clair east
-                 (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800))  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
+MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
+                 (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
+                 (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
+                 (4700, -4150, 5800, -3790))  # spec 0087: St Clair east, to St Clair Station
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
 # Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
@@ -228,10 +243,15 @@ def midtown_crossings(raw, origin, new_node):
         return (t, u) if 0.02 < t < 0.98 and 0.0 < u < 1.0 else None
     made = []
     serial = [-79000]
+    # Spec 0085: the box south of Parkwood (the last Midtown box) numbers its crossings apart, so the ids of the
+    # approved Midtown crossings do not shift.
+    casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
+    pick = lambda p: serial_casa if casa[0] <= p[0] <= casa[2] and casa[1] <= p[1] <= casa[3] else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
             continue
+        serial = pick(pts[0])
         pieces, current, cut_after = [], [walk['nodes'][0]], None
         i = 0
         out_ways = []
@@ -283,7 +303,7 @@ def midtown_crossings(raw, origin, new_node):
             end = ns[-1]
             if end not in through or not in_midtown(P(end)) or len(ns) < 2:
                 continue
-            road = through[end]; e = P(end); b = P(ns[-2])
+            road = through[end]; e = P(end); b = P(ns[-2]); serial = pick(e)
             if any(math.hypot(e[0] - q[0], e[1] - q[1]) < 7 for c in crossings for q in c):
                 continue
             width = float(road['tags']['width']) if road['tags'].get('width', '').replace('.', '').isdigit() else CROSS_WIDTH[road['tags']['highway']]
@@ -389,6 +409,12 @@ MIDTOWN_REFERENCE = {
     42474461: {'building:material': 'concrete', 'building:colour': '#e3dfd5'},
 }
 
+# Spec 0085 (revisão 1): Sir Winston Churchill Park's mapped nodes: the 18 tennis floodlight masts (`man_made=mast`,
+# `tower:type=lighting`) and the playground's swing and two play structures.
+CHURCHILL_NODES = [2545526093, 2545526095, 2545526097, 2545526101, 2545526104, 2545526106, 2545526107, 2545526108, 2545526110, 2545526112,
+                   11230526133, 11230526134, 11230526135, 11230526136, 11230538237, 11230538238, 11230538239, 11230538240,
+                   11232608199, 11232608200, 11232608201]
+
 LANDMARKS = [
     {'id': 'cn-tower', 'name': 'CN Tower', 'outline': 32742038, 'relation': 14629176, 'extra': [237587647, 237587646, 931239825],
      'entrances': [768961090], 'address': '290 Bremner Blvd'},
@@ -458,6 +484,37 @@ LANDMARKS = [
     # owner's photo shows both names on its front. The landmark carries the OSM name of no. 23. Exterior only.
     {'id': 'japanese-yakitori-izakaya', 'name': 'Japanese Yakitori Izakaya', 'outline': 109200491, 'extra': [], 'entrances': [], 'address': '23 Baldwin St',
      'refs': [109200490, 109200488]},
+    # Spec 0085 (V15.02): Casa Loma, 1 Austin Terrace (OSM 198471666, `building:material=stone`, wikidata Q1046446). Its ~100
+    # building:part ways (heights, min heights, pyramidal and skillion roofs, the porte-cochère columns) go with it and drive
+    # the generated exterior. The stables across Austin Terrace (198471670) and the houses stay in the sectors. Exterior only.
+    {'id': 'casa-loma', 'name': 'Casa Loma', 'outline': 198471666, 'extra': [1385224863, 1451252113, 1451252114, 1451252115, 1451252116, 198471705, 1385224877, 1385224864, 1385224865, 1385224867, 1385224870, 1383603753, 198471699, 198471701, 198471700, 198471695, 1011949148, 1011949149, 198471696], 'entrances': [], 'address': '1 Austin Terrace',
+     'dressing': (4370, -2950, 4580, -2795)},
+    # Revisão 1 (owner's review): the castle's garden front (beds, the forecourt and east fountains, the hedge and the stone walls
+    # above; `extra` above), Sir Winston Churchill Park (301 St Clair Ave W) over the St. Clair Reservoir with its ten lit tennis
+    # courts, chain-link fences, playground, off-leash area, scrub and planted beds, and Spadina House (Spadina Museum, 285
+    # Spadina Rd), exterior only. The park's lawns, paths, woods and buildings stay in the sectors (`keepGround`); `refs` are
+    # the lawns where its trees are estimated (none are mapped).
+    {'id': 'churchill-park', 'name': 'Sir Winston Churchill Park', 'outline': 22485784, 'extra': [1212388611, 1212388612, 1212388613, 1212388614, 1212388615, 1212388616, 1212388617, 1212388618, 1212388619, 1212388620, 1212388621, 1212388622, 171257295, 1209203857, 1212388649, 1212388651, 1212388628, 1212388629, 1212388630, 1212388631, 1212176759, 1212176760, 1212176761, 1212388646, 1212388637, 1212388638], 'entrances': [],
+     'address': '301 St Clair Ave W', 'walkable': True, 'keepGround': True, 'refs': [1212388627, 1212388632, 1212388623],
+     'dressing': (4350, -3640, 4725, -3115),
+     'nodes': CHURCHILL_NODES},
+    # Revisão 1: Montclair Avenue Parkette (48 Montclair Ave, Forest Hill Village at Spadina Rd): its two beds as raised
+    # stone planters with the village's name; lawn, path, benches and trees stay in the sectors.
+    {'id': 'montclair-parkette', 'name': 'Montclair Avenue Parkette', 'outline': 901401398, 'extra': [901401403, 901401404], 'entrances': [],
+     'address': '48 Montclair Ave', 'walkable': True, 'keepGround': True},
+    {'id': 'spadina-house', 'name': 'Spadina House', 'altName': 'Spadina Museum', 'outline': 22480718, 'extra': [1212405465], 'entrances': [], 'dressing': (4540, -3040, 4660, -2860),
+     'address': '285 Spadina Rd'},
+    # Revisão 2 (owner): Second Cup, 415 Spadina Rd, on the corner of Lonsdale Rd. Its building (OSM 1316550314) holds the
+    # café (node 1138448667) and Apotheca Compounding Pharmacy (node 12098014921); the model draws both shopfronts. A way in
+    # comes later: the door is kept in src/second-cup.js.
+    {'id': 'second-cup', 'name': 'Second Cup', 'outline': 1316550314, 'extra': [], 'entrances': [], 'address': '415 Spadina Rd',
+     'nodes': [1138448667, 12098014921]},
+    # Revisão 2 (owner): Loblaws, 396 St Clair Ave W, over St Clair West Station (OSM 20344182, `building:levels=2`,
+    # `layer=1`). Its front on St Clair: white panels, a two-storey band of glass, the raised entrance bay, the glass canopy,
+    # the bus driveway through the building (249217447, `tunnel=building_passage`, as a reference). Extras: the two retaining
+    # walls of the streetcar ramp east of the station (781163035, 781163036), drawn as concrete parapets with a rail.
+    {'id': 'loblaws-st-clair', 'name': 'Loblaws', 'outline': 20344182, 'extra': [781163035, 781163036], 'entrances': [],
+     'address': '396 St Clair Ave W', 'refs': [249217447], 'nodes': [12566554506, 209248121]},
 ]
 
 
@@ -486,7 +543,8 @@ def landmark_layer(raw, nodes, project):
             if w['id'] in member_parts or not spec.get('line') and (point_in(c, ring) or near):
                 t = w['tags']
                 mine.append({'osmId': w['id'], 'part': t['building:part'], 'height': num(t.get('height')), 'minHeight': num(t.get('min_height')),
-                             'levels': num(t.get('building:levels')), 'roof': t.get('roof:shape'), 'points': p})
+                             'levels': num(t.get('building:levels')), 'roof': t.get('roof:shape'), 'points': p,
+                             **({'roofHeight': num(t['roof:height'])} if spec['id'] == 'casa-loma' and t.get('roof:height') else {})})  # spec 0085
                 excluded.add(w['id'])
         extras = []
         for wid in spec['extra']:
@@ -494,7 +552,8 @@ def landmark_layer(raw, nodes, project):
             if w and all(n in nodes for n in w['nodes']):
                 t = w.get('tags', {})
                 extras.append({'osmId': wid, 'tags': {k: t[k] for k in ('building', 'building:part', 'railway', 'man_made', 'name', 'height', 'leisure', 'building:levels', 'layer',
-                                                                         'roof:shape', 'building:colour', 'roof:colour', 'building:material', 'building:min_level') if k in t}, 'points': pts(w)})
+                                                                         'roof:shape', 'building:colour', 'roof:colour', 'building:material', 'building:min_level',
+                                                                         'barrier', 'sport', 'natural', 'landuse', 'amenity') if k in t}, 'points': pts(w)})
                 excluded.add(wid)
         if spec.get('railsNear') and spec['railsNear'][0] in ways:
             hub = pts(ways[spec['railsNear'][0]])[:-1]
@@ -509,12 +568,23 @@ def landmark_layer(raw, nodes, project):
         entrances = [{'osmId': n, 'name': nodes[n].get('tags', {}).get('name') or nodes[n].get('tags', {}).get('ref'),
                       'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]}
                      for n in spec['entrances'] if n in nodes]
-        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref', 'amenity', 'playground', 'leisure')},
+        features = [{'osmId': n, 'tags': {k: v for k, v in nodes[n].get('tags', {}).items() if k in ('historic', 'name', 'ref', 'amenity', 'playground', 'leisure', 'man_made', 'barrier')},
                      'point': [round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])]} for n in spec.get('nodes', []) if n in nodes]
+        # Spec 0085 (revisão 3): the path's kind and surface, so the model draws the unpaved trails the streets do not.
+        def path_tags(w):
+            t = {k: v for k, v in w.get('tags', {}).items() if k in ('highway', 'surface', 'footway', 'width')}
+            return {'tags': t} if t else {}
         # Spec 0078 (revisão 2): a walkable landmark keeps the mapped paths that cross it (the model plants around them).
-        paths = [{'osmId': w['id'], 'points': pts(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
+        paths = [{'osmId': w['id'], 'points': pts(w), **path_tags(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
                  if spec.get('walkable') and w.get('tags', {}).get('highway') in ('footway', 'path', 'pedestrian') and all(n in nodes for n in w['nodes'])
                  and any(point_in(q, ring) for q in pts(w))]
+        # Spec 0085 (revisão 1): a dressed landmark (gardens, fences, walls) keeps every path and driveway through its grounds
+        # (`dressing`: the box [west, north, east, south] they are taken from), so its barriers open where one crosses them.
+        if spec.get('dressing'):
+            w0, n0, e0, s0 = spec['dressing']
+            paths = [{'osmId': w['id'], 'points': pts(w), **path_tags(w)} for w in sorted(ways.values(), key=lambda w: w['id'])
+                     if w.get('tags', {}).get('highway') in ('footway', 'path', 'pedestrian', 'steps', 'service', 'track') and all(n in nodes for n in w['nodes'])
+                     and any(w0 <= q[0] <= e0 and n0 <= q[1] <= s0 for q in pts(w))]
         refs = [{'osmId': w['id'], 'tags': {k: v for k, v in w.get('tags', {}).items() if k in ('building', 'building:part', 'building:levels', 'highway', 'footway')},
                  'points': pts(w)} for w in (ways.get(r) for r in spec.get('refs', [])) if w and all(n in nodes for n in w['nodes'])]
         t = outline.get('tags', {})
@@ -522,7 +592,7 @@ def landmark_layer(raw, nodes, project):
                     **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
                     'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
                     'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features,
-                    **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True, 'paths': paths} if spec.get('walkable') else {}), **({'refs': refs} if refs else {})})
+                    **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True, 'paths': paths} if spec.get('walkable') else {'paths': paths} if spec.get('dressing') else {}), **({'refs': refs} if refs else {})})
     return out, excluded
 
 # CN Tower district (spec 0019, decision 8): named OSM features kept as data for V5.
