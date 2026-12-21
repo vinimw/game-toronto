@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import {Batch,mat,faces,prism} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
-import {castleParts,entranceLayout,inRing} from '../../src/casa-loma.js';
+import {castleParts,entranceLayout,inRing,casaLomaCar} from '../../src/casa-loma.js';
+import {addVintageCar} from './vintage-car.mjs';
 import {addDressing} from './park-dressing.mjs';
 
 const M={
@@ -117,6 +118,8 @@ export async function buildCasaLoma(l,detail='near',{ground=()=>0}={}){
   B.add(M.lit,BOX,mtx(door[0]+n[0]*.2,datum+3.4,door[1]+n[1]*.2,yaw,[2,.5,.08]));
   // Revisão 1: the garden front (OSM beds, the two fountains, the hedge and the stone walls; see park-dressing.mjs).
   addDressing(B,l,ground);
+  // Revisão 2 (owner): the black vintage car parked on the forecourt drive (vintage-car.mjs, ESTIMATED).
+  const car=casaLomaCar(l),cp=L(car.point);addVintageCar(B,cp,yawOf(car.along),ground(...cp));
   return finish(B,l,detail);
 }
 const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;

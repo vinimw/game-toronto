@@ -40,6 +40,10 @@ export const GLYPHS={
   '3':[[...arc(.4,.74,.34,.26,150,-90,10),...arc(.4,.26,.36,.26,90,-150,10)]],
   // Spec 0085 (revisão 1): FOREST HILL VILLAGE on the Montclair Avenue Parkette planter.
   V:[[[0,1],[.4,0],[.8,1]]],
+  // Spec 0085 (revisão 2): SECOND CUP and the Spadina Rd shop signs.
+  D:[[[0,0],[0,1],[.4,1]],arc(.4,.5,.4,.5,90,-90,14),[[.4,0],[0,0]]],
+  W:[[[0,1],[.2,0],[.4,.6],[.6,0],[.8,1]]],
+  X:[[[0,0],[.8,1]],[[0,1],[.8,0]]],
   ' ':[],
 };
 

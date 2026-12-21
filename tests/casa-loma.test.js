@@ -9,6 +9,10 @@ import {spawnPoint,spawnAnchors} from '../src/spawn-link.js';
 import {torontoGround} from '../src/toronto-ground.js';
 import {dressingLayout,churchillAnchors} from '../src/park-dressing.js';
 import {spadinaAnchors,spadinaEntrance} from '../src/spadina-house.js';
+import {casaLomaCar} from '../src/casa-loma.js';
+import {secondCupLayout,secondCupEntrance,secondCupAnchors} from '../src/second-cup.js';
+import {loblawsLayout,loblawsAnchors} from '../src/loblaws.js';
+import {STREET_LEVEL} from '../src/toronto-buildings.js';
 
 // Spec 0085 (V15.02): 6 Parkwood Ave to Casa Loma (1 Austin Terrace), on foot by three verified public routes.
 const root=new URL('../',import.meta.url);
@@ -94,7 +98,7 @@ test('collision: the castle is solid; every anchor stands clear of buildings and
   assert.deepEqual(anchors.map(a=>a.id).slice(0,4),['casa-loma:entrance','casa-loma:front-view','casa-loma:west-view','casa-loma:east-view']);
   assert.equal(anchors.length,4+Object.keys(CASA_LOMA_CORNERS).length);
   const buildings=[...sectors.values()].flatMap(b=>(b.buildings??[]).map(x=>x.points.slice(0,-1)));
-  for(const a of anchors){
+  for(const a of [...anchors,...secondCupAnchors(landmarks.landmarks),...loblawsAnchors(landmarks.landmarks)]){ // + revisão 2
     assert.equal(a.content,'pending');assert.ok(Number.isFinite(a.yaw));
     for(const o of obstacles){if(o.points)assert.ok(!inPoly(a.position,o.points)&&edgeDistance(a.position,o.points)>.6,`${a.id} clear of ${o.id}`);
       else if(o.radius)assert.ok(Math.hypot(o.x-a.position[0],o.z-a.position[1])>o.radius+.4,`${a.id} clear of ${o.id}`);}
@@ -227,4 +231,40 @@ test('Forest Hill Village continues north of Montclair Ave: Lonsdale Rd, the Spa
   const {landmarks}=await load(),pk=landmarks.landmarks.find(l=>l.id==='montclair-parkette');
   assert.ok(pk?.walkable&&dressingLayout(pk).beds.length===2,'two raised planters');
   assert.ok(LANDMARK_MODELS['montclair-parkette'].near);
+});
+
+// Revisão 2 (owner's review): 77 Clarendon at street level, the castle's vintage car, Second Cup and Loblaws.
+test('77 Clarendon Ave keeps its floor at the uphill street (its walk-out storey shows downhill)',()=>{
+  assert.ok(STREET_LEVEL.has(1317779683));
+});
+
+test('the vintage car stands on the paved forecourt by the porte-cochère and blocks like furniture',async()=>{
+  const {landmarks}=await load(),l=landmarks.landmarks.find(x=>x.id==='casa-loma'),car=casaLomaCar(l);
+  const E=entranceLayout(l),d=Math.hypot(car.point[0]-E.porch[0],car.point[1]-E.porch[1]);
+  assert.ok(d>8&&d<20,`${d.toFixed(1)} m from the porch`);
+  assert.ok(landmarkObstacles(landmarks).some(o=>o.id==='landmark:casa-loma:vintage-car'));
+  for(const a of casaLomaAnchors(landmarks.landmarks))assert.ok(Math.hypot(a.position[0]-car.point[0],a.position[1]-car.point[1])>3.5,a.id);
+});
+
+test('Second Cup: the corner café on Spadina Rd and Lonsdale Rd, its door kept for a way in later',async()=>{
+  const {landmarks}=await load(),l=landmarks.landmarks.find(x=>x.id==='second-cup');
+  assert.equal(l?.osmId,1316550314);assert.equal(l.address,'415 Spadina Rd');
+  const S=secondCupLayout(l),E=secondCupEntrance(l);
+  assert.ok(S.lonsdale.normal[1]>.9&&S.spadina.normal[0]<-.9,'the two street fronts');
+  assert.ok(Math.hypot(S.corner[0]-4222,S.corner[1]+4053.7)<1,'the café holds the corner');
+  assert.ok(Math.hypot(E.door[0]-l.features[0].point[0],E.door[1]-l.features[0].point[1])<8,'the door is by the café node');
+  assert.ok(LANDMARK_MODELS['second-cup'].near);
+  assert.ok((await stat(new URL('public/assets/landmarks/second-cup-near.glb',root))).size<1e6);
+  assert.equal(spawnPoint(landmarks,'second-cup').id,'second-cup:entrance');
+});
+
+test('Loblaws over St Clair West Station: the store front, the station entrance and the ramp parapets',async()=>{
+  const {landmarks}=await load(),l=landmarks.landmarks.find(x=>x.id==='loblaws-st-clair');
+  assert.equal(l?.osmId,20344182);
+  const L=loblawsLayout(l);
+  assert.ok(L.front.length>=3&&L.passage&&L.store.t>0,'front, entrance and driveway found');
+  assert.equal(l.extras.filter(e=>e.tags.barrier==='retaining_wall').length,2);
+  assert.ok(landmarkObstacles(landmarks).some(o=>o.id.startsWith('landmark:loblaws-st-clair')));
+  for(const d of ['near','far'])assert.ok((await stat(new URL(`public/assets/landmarks/loblaws-st-clair-${d}.glb`,root))).size<1e6);
+  assert.equal(loblawsAnchors(landmarks.landmarks).length,2);
 });

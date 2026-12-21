@@ -19,6 +19,8 @@ import {buildCasaLoma} from './casa-loma.mjs';
 import {buildChurchillPark,buildMontclairParkette} from './park-dressing.mjs';
 import {buildSpadinaHouse} from './spadina-house.mjs';
 import {buildBaldwin23} from './baldwin-23.mjs';
+import {buildSecondCup} from './second-cup.mjs';
+import {buildLoblaws} from './loblaws.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
 import {landmarkOrigin,landmarkBaseY} from '../../src/landmark-frame.js';
@@ -57,7 +59,9 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   // Revisão 1: Sir Winston Churchill Park's courts, fences, masts, playground, beds and trees (near only); Spadina House
   // reads across the lawn and from Spadina Rd (far is the house without its details).
   'churchill-park':[buildChurchillPark,['near']],'spadina-house':[buildSpadinaHouse,['near','far']],
-  'montclair-parkette':[buildMontclairParkette,['near']]};
+  'montclair-parkette':[buildMontclairParkette,['near']],
+  'second-cup':[buildSecondCup,['near']],
+  'loblaws-st-clair':[buildLoblaws,['near','far']]}; // revisão 2: the store over St Clair West Station // revisão 2: 415 Spadina Rd, its two shopfronts and the room seen through the glass
 const only=process.argv[2];
 for(const [id,[build,details]] of Object.entries(builders)){
   if(only&&only!==id)continue;

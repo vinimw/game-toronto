@@ -17,10 +17,12 @@ import {redpathRoehamptonObstacles,redpathRoehamptonAnchors,parkedCars} from './
 import {line5Anchors} from './line-5-condos.js';
 import {parkwoodAnchors} from './parkwood.js';
 import {chinatownAnchors} from './chinatown.js';
-import {casaLomaAnchors} from './casa-loma.js';
+import {casaLomaAnchors,casaLomaCar} from './casa-loma.js';
 import {dressingObstacles,churchillAnchors} from './park-dressing.js';
 import {spadinaAnchors,verandahRing} from './spadina-house.js';
 import {streetGrillObstacles} from './street-grill-bar.js';
+import {secondCupObstacles,secondCupAnchors} from './second-cup.js';
+import {loblawsAnchors} from './loblaws.js';
 import {izakayaObstacles} from './baldwin-23.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
 import {parkedCarGroup} from './toronto-traffic.js';
@@ -45,6 +47,8 @@ export const LANDMARK_MODELS={
   'casa-loma':{far:'assets/landmarks/casa-loma-far.glb',near:'assets/landmarks/casa-loma-near.glb',nearRadius:700},
   // Revisão 1: Sir Winston Churchill Park (courts, fences, masts, playground, beds, trees) and Spadina House (Spadina Museum).
   'churchill-park':{near:'assets/landmarks/churchill-park-near.glb',nearRadius:450},
+  'loblaws-st-clair':{far:'assets/landmarks/loblaws-st-clair-far.glb',near:'assets/landmarks/loblaws-st-clair-near.glb',nearRadius:400},
+  'second-cup':{near:'assets/landmarks/second-cup-near.glb',nearRadius:300},
   'montclair-parkette':{near:'assets/landmarks/montclair-parkette-near.glb',nearRadius:300}, // Forest Hill Village
   'spadina-house':{far:'assets/landmarks/spadina-house-far.glb',near:'assets/landmarks/spadina-house-near.glb',nearRadius:400},
   // Spec 0083 (V15): Street Grill Bar, 20 Baldwin St (Baldwin Village, Chinatown).
@@ -87,8 +91,10 @@ export function landmarkObstacles(data){
     if(l.id==='redpath-roehampton'){out.push(...redpathRoehamptonObstacles(l));continue;} // spec 0078 (revisão 4): hoarding, columns, furniture
     if(l.walkable){if(l.id==='redpath-parkette')out.push(...parkObstacles(l));if(l.id==='churchill-park'||l.id==='montclair-parkette')out.push(...dressingObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
-    if(l.id==='casa-loma'||l.id==='spadina-house')out.push(...dressingObstacles(l)); // spec 0085 (revisão 1): walls, hedges, fountains
+    if(l.id==='casa-loma'||l.id==='spadina-house'||l.id==='loblaws-st-clair')out.push(...dressingObstacles(l)); // spec 0085 (revisões 1 e 2): walls, hedges, fountains, the ramp's parapets
+    if(l.id==='casa-loma')out.push({...polygonObstacle('landmark:casa-loma:vintage-car',casaLomaCar(l).ring,{kind:'furniture',landmark:l.id}),height:2.1}); // revisão 2
     if(l.id==='spadina-house')out.push(polygonObstacle('landmark:spadina-house:verandah',verandahRing(l),{kind:'building',landmark:l.id}));
+    if(l.id==='second-cup')out.push(...secondCupObstacles(l)); // spec 0085 (revisão 2): the patio tables
     if(l.id==='street-grill-bar')out.push(...streetGrillObstacles(l)); // spec 0083: the patio fence and the easel
     if(l.id==='japanese-yakitori-izakaya')out.push(...izakayaObstacles(l)); // revisão 1: the deck's planter boxes
     for(const e of l.extras??[])if(e.tags?.building)out.push(polygonObstacle(`landmark:${l.id}:${e.osmId}`,e.points.slice(0,-1),{kind:'building',osmId:e.osmId,landmark:l.id}));
@@ -164,7 +170,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
   const anchors=[...parkerAnchors(data?.landmarks),...line5Anchors(data?.landmarks),...parkwoodAnchors(data?.landmarks),...eglintonWestAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton')),
-    ...chinatownAnchors(data?.landmarks),...casaLomaAnchors(data?.landmarks),...spadinaAnchors(data?.landmarks),...churchillAnchors(data?.landmarks)]; // spec 0083: Chinatown's corners and Street Grill Bar
+    ...chinatownAnchors(data?.landmarks),...casaLomaAnchors(data?.landmarks),...spadinaAnchors(data?.landmarks),...churchillAnchors(data?.landmarks),...secondCupAnchors(data?.landmarks),...loblawsAnchors(data?.landmarks)]; // spec 0083: Chinatown's corners and Street Grill Bar
   if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},

@@ -75,3 +75,16 @@ export function casaLomaAnchors(landmarks){
 }
 // The discovery point: in front of the porte-cochère, from outside (a landmark arrival is reached within 7 m).
 export const casaLomaEntrance=l=>l?{point:round(add(entranceLayout(l).porch,entranceLayout(l).normal,4))}:null;
+
+// Spec 0085 (revisão 2, owner): a black vintage touring car parked at the porte-cochère, on the forecourt's paved aisle
+// (OSM 'service=parking_aisle', its east-west run from 4480 to 4488 E at 2910 N), its bonnet towards the castle door. The
+// castle shows its period cars to visitors; which car, and that it stands here, is ESTIMATED. 4.9 × 1.85 m. World metres;
+// `ring` is its solid footprint.
+export const CAR_SIZE={length:4.9,width:1.85};
+const CAR_AT=[4485.2,-2909.7],CAR_DIR=[-1,0];
+export function casaLomaCar(l){
+  if(!l)return null;
+  const along=CAR_DIR,normal=[along[1],-along[0]],point=CAR_AT,h=[CAR_SIZE.length/2,CAR_SIZE.width/2];
+  const ring=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>round([point[0]+along[0]*a*h[0]+normal[0]*b*h[1],point[1]+along[1]*a*h[0]+normal[1]*b*h[1]]));
+  return {point,along,normal,ring};
+}

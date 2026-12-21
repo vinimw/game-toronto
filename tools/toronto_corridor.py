@@ -502,6 +502,17 @@ LANDMARKS = [
      'address': '48 Montclair Ave', 'walkable': True, 'keepGround': True},
     {'id': 'spadina-house', 'name': 'Spadina House', 'altName': 'Spadina Museum', 'outline': 22480718, 'extra': [1212405465], 'entrances': [], 'dressing': (4540, -3040, 4660, -2860),
      'address': '285 Spadina Rd'},
+    # Revisão 2 (owner): Second Cup, 415 Spadina Rd, on the corner of Lonsdale Rd. Its building (OSM 1316550314) holds the
+    # café (node 1138448667) and Apotheca Compounding Pharmacy (node 12098014921); the model draws both shopfronts. A way in
+    # comes later: the door is kept in src/second-cup.js.
+    {'id': 'second-cup', 'name': 'Second Cup', 'outline': 1316550314, 'extra': [], 'entrances': [], 'address': '415 Spadina Rd',
+     'nodes': [1138448667, 12098014921]},
+    # Revisão 2 (owner): Loblaws, 396 St Clair Ave W, over St Clair West Station (OSM 20344182, `building:levels=2`,
+    # `layer=1`). Its front on St Clair: white panels, a two-storey band of glass, the raised entrance bay, the glass canopy,
+    # the bus driveway through the building (249217447, `tunnel=building_passage`, as a reference). Extras: the two retaining
+    # walls of the streetcar ramp east of the station (781163035, 781163036), drawn as concrete parapets with a rail.
+    {'id': 'loblaws-st-clair', 'name': 'Loblaws', 'outline': 20344182, 'extra': [781163035, 781163036], 'entrances': [],
+     'address': '396 St Clair Ave W', 'refs': [249217447], 'nodes': [12566554506, 209248121]},
 ]
 
 

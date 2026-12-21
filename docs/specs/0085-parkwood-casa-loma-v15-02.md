@@ -4,7 +4,7 @@
 - **Data:** 2026-12-20
 - **Área:** mapa-dados, render, colisão, ui, performance, assets
 - **Depende de:** 0043 (pipeline de landmarks), 0077 (Midtown: fonte mesclada `under`, caixas de Midtown, St Clair West), 0078 (travessias geradas e árvores de parque estimadas no Midtown), 0080 (links `?spawn=`), 0081 (`parkwood-6`, âncoras e contrato da entrada da casa, que não muda), 0083 (recuo global de fachadas, `?spawn=x,z`)
-- **Afeta:** `tools/fetch_toronto_casa_loma.py` (novo), `tools/fetch_toronto_forest_hill.py` e `tools/data/toronto-forest-hill*.json.gz` (novos, revisão 1), `src/park-dressing.js`, `src/spadina-house.js`, `tools/landmarks/park-dressing.mjs`, `tools/landmarks/spadina-house.mjs`, `tools/landmarks/letters.mjs` (revisão 1), `public/assets/landmarks/{churchill-park,montclair-parkette}-near.glb` e `spadina-house-{near,far}.glb` (novos, revisão 1), `tools/data/toronto-casa-loma.osm-source.json.gz` (novo), `tools/data/toronto-casa-loma-trees.json.gz` (novo), `tools/import_toronto_city.py`, `tools/toronto_corridor.py` (`AXES`, `MIDTOWN_BOXES`, `CASA_LOMA_BOX`, `LANDMARKS`, `roofHeight` das partes do Casa Loma, numeração das travessias), `public/data/toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `src/casa-loma.js` (novo), `tools/landmarks/casa-loma.mjs` (novo), `tools/landmarks/build-landmarks.mjs`, `public/assets/landmarks/casa-loma-{near,far}.glb` (novos), `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `src/local-map.js`, `src/spawn-link.js`, `tools/check-pages-dist.mjs`, `tools/test_import_toronto_city.py`, `tests/casa-loma.test.js` (novo)
+- **Afeta:** `tools/fetch_toronto_casa_loma.py` (novo), `tools/fetch_toronto_forest_hill.py` e `tools/data/toronto-forest-hill*.json.gz` (novos, revisão 1), `src/park-dressing.js`, `src/spadina-house.js`, `tools/landmarks/park-dressing.mjs`, `tools/landmarks/spadina-house.mjs`, `tools/landmarks/letters.mjs` (revisão 1), `public/assets/landmarks/{churchill-park,montclair-parkette}-near.glb` e `spadina-house-{near,far}.glb` (novos, revisão 1), `src/second-cup.js`, `src/loblaws.js`, `tools/landmarks/{second-cup,loblaws,vintage-car}.mjs`, `public/assets/landmarks/second-cup-near.glb`, `loblaws-st-clair-{near,far}.glb`, `src/toronto-buildings.js` (`STREET_LEVEL`) (revisão 2), `tools/data/toronto-casa-loma.osm-source.json.gz` (novo), `tools/data/toronto-casa-loma-trees.json.gz` (novo), `tools/import_toronto_city.py`, `tools/toronto_corridor.py` (`AXES`, `MIDTOWN_BOXES`, `CASA_LOMA_BOX`, `LANDMARKS`, `roofHeight` das partes do Casa Loma, numeração das travessias), `public/data/toronto-city.osm.json`, `toronto-landmarks.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `src/casa-loma.js` (novo), `tools/landmarks/casa-loma.mjs` (novo), `tools/landmarks/build-landmarks.mjs`, `public/assets/landmarks/casa-loma-{near,far}.glb` (novos), `src/toronto-landmarks.js`, `src/toronto-objectives.js`, `src/local-map.js`, `src/spawn-link.js`, `tools/check-pages-dist.mjs`, `tools/test_import_toronto_city.py`, `tests/casa-loma.test.js` (novo)
 - **Specs lidas antes de começar:** INDEX, 0043, 0077, 0078, 0080, 0081, 0083
 
 ## Contexto
@@ -124,6 +124,76 @@ O dono andou pela área e apontou cinco coisas: um prédio afundado no chão, os
 - A cor do Spadina Museum é estimada.
 - O muro curvo de assento da praça não está no OSM e não foi desenhado.
 - Desempenho em celular não medido.
+
+## Revisão 2 (revisão do dono, 2026-12-20)
+O dono testou a revisão 1 e pediu:
+- o prédio de 77 Clarendon "continua afundado";
+- gráficos menos quadriculados nos jardins do castelo e na praça de Forest Hill;
+- o carro preto antigo do Casa Loma;
+- a fachada do Second Cup "muito perfeita", porque no futuro vai dar para entrar nele;
+- o trecho da estação St Clair West "perfeito": o Loblaws.
+
+**Decisões**
+1. **77 Clarendon Ave**: o preenchimento da revisão 1 tirou o buraco, mas o chão sob o contorno ainda cai 4,4 m da Clarendon (sul, 37,2 m) para o fundo (32,8 m). Pela regra da 0043 rev. 11 (mais de 4 m → mediana do perímetro), o piso ficava 2 m abaixo da rua e a frente parecia enterrada.
+   - Nova lista `STREET_LEVEL` em `src/toronto-buildings.js`: o prédio mantém o piso na rua de cima (o ponto mais alto) e mostra o pavimento de fundo exposto, morro abaixo.
+   - Só este prédio entra na lista: a regra geral não muda.
+2. **Vegetação arredondada** (`tools/landmarks/park-dressing.mjs`):
+   - arbustos, flores, copas e sebes viram "bolhas" com sombreamento suave (normais compartilhadas, leve irregularidade), não mais icosaedros facetados;
+   - flores: um tufo de folhas com pequenas flores por cima;
+   - copas: um volume principal e quatro menores;
+   - sebes: corpo aparado e topo arredondado;
+   - canteiros, playground e área de cães cobrem o polígono real triangulado (Delaunay com pontos internos para seguir o relevo), sem os degraus de 1 m;
+   - fontes redondas: borda de pedra torneada (`LatheGeometry`), pedestal, bacia e véu de água transparente.
+3. **Carro antigo** (`tools/landmarks/vintage-car.mjs`, `casaLomaCar` em `src/casa-loma.js`): um sedã preto do fim dos anos 1920, genérico.
+   - O modelo do carro não foi identificado; ele é feito de conhecimento geral da época e é **todo estimado**.
+   - Partes: capô longo, radiador cromado, para-lamas separados, estribos, rodas raiadas, faróis de tambor, estepe na traseira, bancos vistos pelo vidro.
+   - Fica estacionado no corredor pavimentado do pátio (OSM `parking_aisle`), a ~12 m do porte-cochère, e bloqueia como móvel.
+4. **Second Cup, 415 Spadina Rd** (landmark `second-cup`, contorno 1316550314, nós 1138448667 e 12098014921):
+   - o prédio inteiro com as duas vitrines: o café na esquina da Spadina com a Lonsdale e a Apotheca ao norte;
+   - tijolo, dois andares, cornija com dentículos, janelas de guilhotina em cima;
+   - café: vitrine em moldura escura com rodapé e bandeira, porta dupla recuada de vidro com puxadores de latão, faixa vermelho-escura com SECOND CUP em letras creme (sem o logotipo real), toldo, luminárias pescoço de ganso, mesas de bistrô na calçada (`outdoor_seating=yes`) e cavalete;
+   - pelo vidro se vê o salão: balcão, máquina de espresso, quadros de menu, pendentes e mesas;
+   - a porta fica guardada em `secondCupEntrance`, para a futura ação de entrar. **Ainda não dá para entrar**;
+   - âncoras: `second-cup:entrance` e `second-cup:corner`;
+   - tudo além do contorno e dos nós é **estimado**; nenhuma foto foi usada.
+5. **Loblaws, 396 St Clair Ave W** (landmark `loblaws-st-clair`, contorno 20344182, `layer=1`, sobre a estação):
+   - Fonte: a foto de rua enviada pelo dono foi **só observada** e descrita com nossas palavras.
+   - Volume: caixa baixa de painéis brancos; térreo escuro de aberturas; faixa de vidro de dois andares em grade de caixilhos brancos, com pilares largos; bloco da entrada mais alto e saliente, com o nome LOBLAWS em letras de bloco brancas sobre painel vermelho (sem o logotipo); marquise de vidro a oeste.
+   - Passagem dos ônibus pelo prédio: via OSM 249217447, usada como referência.
+   - Entrada norte da estação: nó 209248121, com portas de vidro e placa TTC.
+   - Rampa do bonde no meio da St Clair: as duas muretas de arrimo (OSM 781163035/781163036) viram parapeitos de concreto com guarda-corpo de aço, sólidos para colisão.
+   - Alturas e larguras são **estimadas**.
+
+**Alternativas descartadas**
+- Subir o limite de 4 m da 0043 para todos: mexeria em prédios aprovados.
+- Aumentar a densidade dos canteiros em vez de arredondar: dobra os triângulos e continua facetado.
+- Copiar logotipos ou cores da foto: proibido; só texto em letras do jogo.
+- Modelar o interior do Second Cup para andar: é task futura.
+
+**Validação**
+- `npm test`: 494/494 em JS (4 testes novos e o de âncoras ampliado) e 14/14 do importador.
+- Navegador, olhados:
+  - a vegetação e a fonte do pátio;
+  - o carro;
+  - a esquina do Second Cup (`?spawn=second-cup:corner`), com as duas vitrines, o salão pelo vidro e as mesas;
+  - a fachada do Loblaws;
+  - a praça da Montclair.
+- GLBs:
+
+  | Modelo | Triângulos | Tamanho |
+  |---|---|---|
+  | `casa-loma-near` | ~73 mil | 2,3 MB |
+  | `churchill-park-near` | ~81 mil | 1,9 MB |
+  | `montclair-parkette-near` | ~12 mil | 0,33 MB |
+  | `second-cup-near` | ~10 mil | 0,46 MB |
+  | `loblaws-st-clair` near | ~8,5 mil | 0,46 MB |
+  | `loblaws-st-clair` far | ~4,8 mil | 0,26 MB |
+
+**Limitações**
+- A vegetação arredondada triplicou os triângulos do castelo e do parque. Medir no celular; se pesar, reduzir a densidade dos canteiros do parque.
+- O carro e o salão do Second Cup são genéricos.
+- A rampa do bonde segue o relevo do HRDEM, sem o corte modelado.
+- Os objetos flutuantes junto ao abrigo da estação (sul da St Clair) já existiam e não foram mexidos.
 
 ## Pendências (até o OK do dono)
 - Validação visual do castelo, das rotas e do bairro.
