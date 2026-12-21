@@ -116,7 +116,7 @@ def forest_hill_keep(element, nodes):
     if element['type'] != 'way':
         return True
     return any(n in nodes and nodes[n]['lat'] >= FOREST_HILL_SOUTH for n in element.get('nodes', []))
-# Spec 0088: the area between Midtown (Yonge & Eglinton) and St Clair West / Forest Hill (tools/fetch_toronto_midtown_fill.py), merged
+# Spec 0089: the area between Midtown (Yonge & Eglinton) and St Clair West / Forest Hill (tools/fetch_toronto_midtown_fill.py), merged
 # under *all* the older archives (first in the `under` list, so any of them wins on a shared id). Only what reaches outside the
 # older archives' boxes is added: a way with no node outside them, and a tagged node inside them, are left out, so the approved
 # Midtown, St Clair and Forest Hill sectors keep their own download.
@@ -138,6 +138,24 @@ def fill_keep(element, nodes):
     if element['type'] != 'way':
         return True
     return any(n in nodes and fill_outside(nodes[n]) for n in element.get('nodes', []))
+
+
+# Spec 0089 (revisão 1): between Casa Loma and the Bloor St corridor (tools/fetch_toronto_annex.py), merged under everything. The V4 corridor
+# archive (tiles up to 43.673, and 43.676 east of -79.399) wins where it overlaps, as does the Casa Loma archive; only what reaches outside their
+# boxes is added.
+ANNEX_SOURCE = ROOT / 'tools' / 'data' / 'toronto-annex.osm-source.json.gz'
+ANNEX_TREES = ROOT / 'tools' / 'data' / 'toronto-annex-trees.json.gz'
+ANNEX_OLD_BOXES = ((43.6658, -79.4340, 43.6730, -79.3840), (43.6730, -79.3990, 43.6760, -79.3890),  # V4 corridor tiles
+                   (43.6745, -79.4190, 43.6865, -79.4030), (43.6838, -79.4075, 43.6918, -79.3915))  # Casa Loma, St Clair Ave
+
+
+def annex_keep(element, nodes):
+    outside = lambda n: not any(s <= n['lat'] <= nn and w <= n['lon'] <= e for s, w, nn, e in ANNEX_OLD_BOXES)
+    if element['type'] == 'node':
+        return not element.get('tags') or outside(element)
+    if element['type'] != 'way':
+        return True
+    return any(n in nodes and outside(nodes[n]) for n in element.get('nodes', []))
 
 
 TERRAIN_FILE = ROOT / 'public' / 'data' / 'toronto-terrain.json'
@@ -1060,7 +1078,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and MIDTOWN_SOURCE.exists():
         from toronto_corridor import midtown_owner_edits
         midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)
@@ -1074,7 +1092,10 @@ def main(argv=None):
     if FOREST_HILL_TREES.exists():  # spec 0085 (revisão 1): wards 08 and 12, Forest Hill Village
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(FOREST_HILL_TREES.read_bytes()))['trees'] if t['id'] not in seen]
-    if FILL_TREES.exists():  # spec 0088: wards 8, 12 and 15, between Midtown and St Clair
+    if ANNEX_TREES.exists():  # spec 0089 (revisão 1): wards 10, 11 and 12, between Casa Loma and Bloor St
+        seen = {t['id'] for t in trees_body['trees']}
+        trees_body['trees'] += [t for t in json.loads(gzip.decompress(ANNEX_TREES.read_bytes()))['trees'] if t['id'] not in seen]
+    if FILL_TREES.exists():  # spec 0089: wards 8, 12 and 15, between Midtown and St Clair
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(FILL_TREES.read_bytes()))['trees'] if t['id'] not in seen]
     # Spec 0077: the terrain grid's own box (it grew north to Midtown); sectors are searched inside it.

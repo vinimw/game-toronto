@@ -1,0 +1,1037 @@
+[
+{
+"osmId": 56057700,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+746020214
+],
+"street": "Davisville Avenue",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 60116989,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+0.99,
+-0.15
+]
+],
+"nodes": [
+708119391
+],
+"street": "Imperial Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 60168709,
+"faces": [
+[
+0.99,
+-0.14
+]
+],
+"nodes": [
+1783145420,
+1787960620
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 61738418,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+582753955
+],
+"street": "Balliol Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 61842660,
+"faces": [
+[
+0.99,
+-0.13
+]
+],
+"nodes": [
+837713118
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060166,
+"faces": [
+[
+-0.99,
+0.14
+]
+],
+"nodes": [
+1395174018,
+1408010313
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060167,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+-0.99,
+0.14
+]
+],
+"nodes": [
+1109962030,
+1395173418
+],
+"street": "Glebe Road East",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060173,
+"faces": [
+[
+-0.99,
+0.14
+]
+],
+"nodes": [
+1408010077,
+11582915484
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060186,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+-0.99,
+0.14
+]
+],
+"nodes": [
+1148349812,
+1408009291,
+11045941950
+],
+"street": "Glebe Road East",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060269,
+"faces": [
+[
+0.99,
+-0.14
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+1301080878
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060517,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.99,
+0.16
+]
+],
+"nodes": [
+3207173309,
+5471910221,
+7332819137
+],
+"street": "Belsize Drive",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060519,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+-0.99,
+0.14
+]
+],
+"nodes": [
+1110005151
+],
+"street": "Glebe Road East",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060520,
+"faces": [
+[
+-0.99,
+0.16
+]
+],
+"nodes": [
+1411142692,
+1411143036
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060522,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.99,
+0.16
+]
+],
+"nodes": [
+12770988907
+],
+"street": "Belsize Drive",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060523,
+"faces": [
+[
+-0.99,
+0.16
+]
+],
+"nodes": [
+1300031485,
+1411149279,
+12770988906
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060525,
+"faces": [
+[
+-0.99,
+0.16
+],
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+1148350184,
+1411144638,
+13689811589
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060653,
+"faces": [
+[
+0.99,
+-0.14
+],
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+13689874562
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060657,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+0.99,
+-0.14
+]
+],
+"nodes": [
+13689874560
+],
+"street": "Imperial Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 104060658,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+0.99,
+-0.14
+]
+],
+"nodes": [
+2169119577
+],
+"street": "Imperial Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 105870020,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.99,
+0.13
+]
+],
+"nodes": [
+583868336
+],
+"street": "Davisville Avenue",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 106181672,
+"faces": [
+[
+0.35,
+0.94
+],
+[
+-0.95,
+0.32
+]
+],
+"nodes": [
+9610235586
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 106181693,
+"faces": [
+[
+-0.35,
+-0.94
+],
+[
+-0.69,
+0.72
+]
+],
+"nodes": [
+1152253200,
+12920413485
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 108536784,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+560635922,
+5013094749
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 113438132,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+8518341424
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 116797435,
+"faces": [
+[
+0.99,
+-0.15
+]
+],
+"nodes": [
+1387080686,
+1387080797
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 116797438,
+"faces": [
+[
+0.99,
+-0.15
+]
+],
+"nodes": [
+1148352786
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 166611988,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+-0.99,
+0.14
+]
+],
+"nodes": [
+1780461013
+],
+"street": "Glebe Road East",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 179548844,
+"faces": [
+[
+0.99,
+-0.14
+]
+],
+"nodes": [
+1295590666
+],
+"street": "Yonge Street",
+"area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 201643838,
+"faces": [
+[
+-0.23,
+-0.97
+]
+],
+"nodes": [
+1136610931
+],
+"street": "Davenport Road",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 296368461,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.97,
+0.26
+]
+],
+"nodes": [
+12515717572
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 296368462,
+"faces": [
+[
+-0.97,
+0.26
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+8518324679
+],
+"street": "Huron Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 319050944,
+"faces": [
+[
+-0.97,
+0.26
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+8518310514
+],
+"street": "Huron Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 319337263,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+560638224,
+12919738557,
+12920413480
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 319337265,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.65,
+-0.76
+]
+],
+"nodes": [
+241270779
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 552173331,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+9674926843
+],
+"street": "Howland Avenue",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 552173332,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+9675127786
+],
+"street": "Howland Avenue",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797142344,
+"faces": [
+[
+0.5,
+0.86
+]
+],
+"nodes": [
+12688672383
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797149824,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.65,
+-0.76
+]
+],
+"nodes": [
+12919738545
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797149874,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+2328592703
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797149885,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.94,
+0.33
+]
+],
+"nodes": [
+12919521419
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797149886,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+12646921082
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797149889,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+1152251410
+],
+"street": "St. George Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797149917,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+12756190454
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797150010,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+12756190453
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797150015,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+12515717569
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797150068,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+12756190451
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797150137,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+8518307711
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797150142,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+8518307710
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 797150171,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+1152252113
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 804686106,
+"faces": [
+[
+0.04,
+-1.0
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+1136609036,
+3506219897
+],
+"street": "Davenport Road",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1377658343,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+2883477171
+],
+"street": "Spadina Road",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1377658344,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+12756190448
+],
+"street": "Spadina Road",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1377658345,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+12756190449
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1395765937,
+"faces": [
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+803165062
+],
+"street": "Spadina Road",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1395765938,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+12756190450
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1395765940,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+12756190455
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1395765944,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+2195201298
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1395777489,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+12515717570
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1395777491,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+1404104677
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1395777492,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+12919738544
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1395777494,
+"faces": [
+[
+0.69,
+-0.72
+],
+[
+-0.25,
+-0.97
+]
+],
+"nodes": [
+4564624059,
+12919738553,
+12919738554
+],
+"street": "Davenport Road",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1396590628,
+"faces": [
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+4456253591
+],
+"street": "Bedford Road",
+"area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1396590635,
+"faces": [
+[
+-0.36,
+-0.93
+]
+],
+"nodes": [
+12925851688
+],
+"street": "Dupont Street",
+"area": "Davenport Rd and Dupont St"
+}
+]

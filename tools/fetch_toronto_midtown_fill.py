@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spec 0088: archive the OSM data of the area between Midtown (Yonge & Eglinton) and St Clair West / Forest Hill.
+"""Spec 0089: archive the OSM data of the area between Midtown (Yonge & Eglinton) and St Clair West / Forest Hill.
 
   python3 tools/fetch_toronto_midtown_fill.py [osm|trees]
 
@@ -31,7 +31,7 @@ def main():
         return
     f.fetch_osm_corridor(BOX, OUTPUT, reach=math.inf)
     body = json.loads(gzip.decompress(OUTPUT.read_bytes()))
-    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0088', 'bboxWgs84': list(BOX)})
+    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0089', 'bboxWgs84': list(BOX)})
     OUTPUT.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
     print('Midtown fill OSM', len(body['elements']), 'elements ->', OUTPUT)
 

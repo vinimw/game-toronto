@@ -40,7 +40,7 @@ export const LAND_SPANS=[{name:'Spadina Road bridge (Nordheimer Ravine)',ways:[
   {osmId:774660127,points:[[4432.19,-3291.06],[4400.86,-3393.96]],half:6},
   {osmId:1212388655,points:[[4406.26,-3395.3],[4436.81,-3293.54]],half:2.5},
   {osmId:1212388656,points:[[4426.23,-3289.91],[4395.47,-3392.35]],half:2.5}]},
-  // Spec 0088: the bridges between Midtown and St Clair, same reason (the HRDEM is the floor 4 to 6 m below the road): Imperial St,
+  // Spec 0089: the bridges between Midtown and St Clair, same reason (the HRDEM is the floor 4 to 6 m below the road): Imperial St,
   // Lola Rd, Hillsdale Ave W and Chaplin Cres over the Kay Gardiner Beltline cutting, and Eglinton Ave W over the Allen Rd ravine.
   {name:'Imperial Street bridge',ways:[
   {osmId:13807811,points:[[5401.77,-5259.5],[5375.69,-5251.74]],half:6},
