@@ -28,6 +28,13 @@ const toronto=JSON.parse(await readFile('public/data/toronto-city.osm.json','utf
 for(const sector of toronto.sectors??[])if(sector.context){
   assert.match(sector.context,/^data\/toronto-context\/toronto_-?\d+_-?\d+\.json$/);approved.add(sector.context);
 }
+// Spec 0093: every landmark of the manifest may ship its far/near models (procedural shopfronts such as
+// Forest Hill Village's fhv-<osm id> are generated in bulk, so they can't be listed one by one above).
+const landmarks=JSON.parse(await readFile('public/data/toronto-landmarks.json','utf8'));
+for(const {id} of landmarks.landmarks??[]){
+  assert.match(id,/^[a-z0-9]+(?:-[a-z0-9]+)*$/,'Unexpected landmark id: '+id);
+  for(const lod of ['far','near'])approved.add('assets/landmarks/'+id+'-'+lod+'.glb');
+}
 async function files(directory){
   const entries=await readdir(directory,{withFileTypes:true});
   return (await Promise.all(entries.map(async entry=>{
