@@ -4,7 +4,7 @@
 - **Data:** 2026-12-21
 - **Área:** mapa-dados, render, performance
 - **Depende de:** 0018 (árvores de mata impostoras abaixo do High), 0077 (`MIDTOWN_BOXES`), 0080 (faixa da Eglinton West), 0089 (arquivos de preenchimento mesclados por baixo, `PLAY_BOXES`, `west_keep`)
-- **Afeta:** `src/corridor-woods.js` (novo), `src/toronto-corridor.js` (árvores e chão das matas), `tools/fetch_toronto_north_west.py` (novo), `tools/data/toronto-north-west*.gz` (novos), `tools/import_toronto_city.py` (`north_west_keep`), `tools/select_street_shops.py` (janela da Eglinton Ave W), `tools/data/street-shops.json`, `src/street-shops.js`, `public/assets/landmarks/shop-*` (35 novos), `public/data/toronto-landmarks.json`, `tools/toronto_corridor.py` (`NORTH_WEST_BOX`, `PLAY_BOXES`, travessias −91000), `public/data/toronto-city.osm.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `tests/corridor-woods.test.js`
+- **Afeta:** `src/corridor-woods.js` (novo), `src/toronto-corridor.js` (árvores e chão das matas), `tools/fetch_toronto_north_west.py` (novo), `tools/data/toronto-north-west*.gz` (novos), `tools/import_toronto_city.py` (`north_west_keep`), `tools/select_street_shops.py` (janela da Eglinton Ave W), `tools/data/street-shops.json`, `src/street-shops.js`, `public/assets/landmarks/shop-*` (35 novos), `public/data/toronto-landmarks.json`, `tools/toronto_corridor.py` (`NORTH_WEST_BOX`, `PLAY_BOXES`, travessias −91000), `public/data/toronto-city.osm.json`, `toronto-overview.json`, `toronto-skyline.json`, `public/data/toronto-context/*`, `tests/corridor-woods.test.js`; rev. 1: `tools/toronto_corridor.py` (`straighten_streets`), `src/toronto-street-art.js` (`UNIFORM_LANES`), `tests/eglinton-straight.test.js`
 - **Specs lidas antes de começar:** INDEX, 0018, 0077, 0080, 0085, 0089
 
 ## Contexto
@@ -18,10 +18,18 @@ O dono mandou dois prints em que "o mapa parecia acabar":
 - **Lojas no estilo da Forest Hill Village (regra do dono):** `select_street_shops.py` ganha a janela "Eglinton Ave W, Bathurst St to Eglinton West" (x 3504–4470, z −5960 a −5630), só com prédios de frente para a Eglinton Ave W (até 3 lojas por prédio). Cobre também o trecho da Forest Hill que a 0089 deixou para depois. 35 prédios novos, os 118 da 0089 iguais.
 - O inventário de árvores grafa algumas alas com zero à esquerda (`08`): o script pede as duas grafias.
 
+### Revisão 1 · Eglinton Ave W reta, sem ondas
+O dono mandou um vídeo correndo pela Eglinton W: meio-fio e faixa amarela ondulando a cada quadra. Duas causas:
+- **Geometria:** os nós da Eglinton no OSM saem até 1,5 m da reta entre Bathurst St e Yonge St (cada quadra é uma via desenhada à mão). `straighten_streets` (importador, antes das edições da Midtown) ajusta uma reta por mínimos quadrados aos nós da via de mão dupla entre x 3000 e 5371 e leva para ela tudo o que é rua ao longo dela até 22 m (calçadas, ciclovias, travessias, semáforos, o começo das transversais), com transição suave até 40 m de lado e 150 m nas pontas. Contornos (prédios, lazer, amenidades, uso do solo) e os pontos mapeados dentro deles não se movem. 998 nós, no máximo 1,48 m.
+- **Pintura:** o OSM conta as faixas de conversão de cada quadra (1+2, 2+3, 2+2), e cada mudança deslocava a faixa amarela num S de 30 m. `UNIFORM_LANES` pinta a Eglinton Ave W com 2+2 em toda a extensão.
+Fica para depois: o mesmo nas outras avenidas do mapa (mesma ferramenta, mais nomes nas duas listas).
+
 ## Alternativas consideradas
 - Plantar a mata no gerador de landmark de parque (0085): descartado; aquilo é para um parque por vez, e as ravinas cortam dezenas de setores.
 - Árvores sorteadas por mata (semente por `osmId`): descartado; as matas vêm recortadas por setor e a costura apareceria na borda.
 - Ampliar só uma faixa ao longo da Eglinton: descartado; o vazio era o bairro inteiro ao norte (Forest Hill North, Allen Rd), e a faixa deixaria outra borda logo atrás.
+- Rev. 1: suavizar só a pintura (sem mexer nos nós): descartado; o meio-fio e as calçadas continuariam tortos.
+- Rev. 1: alinhar a reta no runtime: descartado; ruas, calçadas, travessias, navegação e minimapa leem a mesma geometria do arquivo, então a correção fica num só lugar (o importador).
 
 ## Impactos e riscos
 - Performance: um setor só de mata tem até ~400 árvores no High (modelos do pack, instanciados) e ~330 impostoras no Balanced (4 triângulos cada). Os setores de ravina são poucos e estreitos.
@@ -29,10 +37,10 @@ O dono mandou dois prints em que "o mapa parecia acabar":
 - Tamanho: mais setores com arquivo de contexto preenchido.
 
 ## Validação
-`npm test`; capturas no jogo antes e depois na Bathurst St sobre a Cedarvale Ravine e na Eglinton Ave W a oeste da Sake Bar Kushi. Links de teste: `?spawn=3518,-4259,180` (Bathurst St na Cedarvale Ravine), `?spawn=4524,-5809,-90` (Eglinton Ave W, olhando para oeste), `?spawn=4300,-5745,-75` (Eglinton Ave W e as lojas novas).
+`npm test`; capturas no jogo antes e depois na Bathurst St sobre a Cedarvale Ravine e na Eglinton Ave W a oeste da Sake Bar Kushi. Links de teste: `?spawn=3518,-4259,180` (Bathurst St na Cedarvale Ravine), `?spawn=4524,-5809,-90` (Eglinton Ave W, olhando para oeste), `?spawn=4300,-5745,-75` (Eglinton Ave W e as lojas novas), `?spawn=4474,-5793,-105` (rev. 1: a Eglinton reta, olhando para oeste).
 
 ## Resultado
-A Cedarvale Ravine (e as outras matas dos setores jogáveis) tem copa e chão de mata; a Eglinton Ave W continua para oeste da Sake Bar Kushi até Dufferin, com o bairro ao norte até 43.7135 N. Setores jogáveis: 950 (eram 882), 1 162 setores no total (eram 1 116); `public/data/toronto-context` passou de 31,9 MB para 34,1 MB. Lojas: 153 prédios com o estilo da 0088 (eram 118), +7,5 MB de modelos (near; far é só a massa). O importador reproduz exatamente os arquivos da main sem as mudanças desta spec (checado antes de aplicar), e os setores aprovados da faixa Eglinton West (0080) só ganharam o que estava fora das caixas antigas. `npm test`: 515 testes de JS e 14 do importador passando.
+A Cedarvale Ravine (e as outras matas dos setores jogáveis) tem copa e chão de mata; a Eglinton Ave W continua para oeste da Sake Bar Kushi até Dufferin, com o bairro ao norte até 43.7135 N. Setores jogáveis: 950 (eram 882), 1 162 setores no total (eram 1 116); `public/data/toronto-context` passou de 31,9 MB para 34,1 MB. Lojas: 153 prédios com o estilo da 0088 (eram 118), +7,5 MB de modelos (near; far é só a massa). O importador reproduz exatamente os arquivos da main sem as mudanças desta spec (checado antes de aplicar), e os setores aprovados da faixa Eglinton West (0080) só ganharam o que estava fora das caixas antigas. `npm test`: 515 testes de JS e 14 do importador passando. Rev. 1: a Eglinton Ave W fica a menos de 15 cm da reta (teste), landmarks e lojas sem mudança.
 
 ## Notas posteriores
 *(append-only)*

@@ -231,6 +231,84 @@ MIDTOWN_EDITS = {
 }
 
 
+# Spec 0095 (revisão 1): streets that are straight in reality but whose OSM nodes wander up to 1.6 m off the line (Eglinton Ave W between
+# Bathurst St and Yonge St), which made the kerbs, the centre line and the lane paint wave. (name, x from, x to) in local metres; the nodes of
+# the street and everything along it (sidewalks, cycle tracks, crossings, signals) within BAND m are moved onto the fitted line, fading out
+# over FADE m past both ends and from BAND to BAND_OUT m across, so cross streets bend smoothly into it. Building outlines do not move.
+STRAIGHT_STREETS = (('Eglinton Avenue West', 3000, 5371),)
+STRAIGHT_BAND, STRAIGHT_BAND_OUT, STRAIGHT_FADE = 22.0, 40.0, 150.0
+
+
+def straighten_streets(raw, origin, streets=STRAIGHT_STREETS):
+    """Moves the nodes along each street of `streets` onto its least-squares line, in place. Returns {name: (largest shift, nodes moved)}."""
+    lat0, lon0 = origin['lat'], origin['lon']
+    k = 111_320 * math.cos(math.radians(lat0))
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    local = lambda n: ((n['lon'] - lon0) * k, -(n['lat'] - lat0) * 111_320)
+    ways = [e for e in raw['elements'] if e['type'] == 'way']
+    building, other = set(), set()
+    for w in ways:
+        t = w.get('tags', {})
+        if any(key in t for key in ('building', 'building:part', 'leisure', 'amenity', 'landuse')) and 'highway' not in t:
+            building.update(w.get('nodes', []))  # buildings, pools, parks, landuse: outlines stay as mapped
+        else:
+            other.update(w.get('nodes', []))  # streets, paths, rail, bridges and untagged relation members (the street's own areas)
+    other -= building  # a node shared with an outline stays put
+    report = {}
+    for name, x0, x1 in streets:
+        road = {n for w in ways if w.get('tags', {}).get('name') == name and w['tags'].get('highway') in CAR and w['tags'].get('oneway') != 'yes'
+                for n in w['nodes'] if n in nodes}
+        pts = [local(nodes[n]) for n in road]
+        pts = [p for p in pts if x0 <= p[0] <= x1]
+        if len(pts) < 3:
+            continue
+        mx, mz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        sxx = sum((p[0] - mx) ** 2 for p in pts); sxz = sum((p[0] - mx) * (p[1] - mz) for p in pts)
+        slope = sxz / sxx
+        d = (1 / math.hypot(1, slope), slope / math.hypot(1, slope)); nrm = (-d[1], d[0])
+        along = lambda p: (p[0] - mx) * d[0] + (p[1] - mz) * d[1]
+        across = lambda p: (p[0] - mx) * nrm[0] + (p[1] - mz) * nrm[1]
+        # The street's offset from the line, piecewise linear along it (sorted by position).
+        profile = sorted((along(p), across(p)) for p in pts)
+        s0, s1 = profile[0][0], profile[-1][0]
+
+        def offset(s):
+            if s <= s0:
+                return profile[0][1]
+            if s >= s1:
+                return profile[-1][1]
+            lo, hi = 0, len(profile) - 1
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                lo, hi = (mid, hi) if profile[mid][0] <= s else (lo, mid)
+            (sa, ra), (sb, rb) = profile[lo], profile[hi]
+            return ra + (rb - ra) * ((s - sa) / ((sb - sa) or 1))
+        smooth = lambda t: t * t * (3 - 2 * t)
+        moved, largest = 0, 0.0
+        for nid, n in nodes.items():
+            street_point = any(key in n.get('tags', {}) for key in ('highway', 'railway', 'crossing', 'public_transport'))
+            if nid not in other and not street_point:
+                continue  # outlines and the shops, entrances and trees mapped inside or at them stay put
+            p = local(n)
+            s, r = along(p), across(p)
+            if s < s0 - STRAIGHT_FADE or s > s1 + STRAIGHT_FADE:
+                continue
+            off = offset(s)
+            gap = abs(r - off)
+            if gap >= STRAIGHT_BAND_OUT:
+                continue
+            w_end = smooth(max(0.0, min(1.0, min(s - (s0 - STRAIGHT_FADE), (s1 + STRAIGHT_FADE) - s) / STRAIGHT_FADE)))
+            w_band = 1.0 if gap <= STRAIGHT_BAND else smooth((STRAIGHT_BAND_OUT - gap) / (STRAIGHT_BAND_OUT - STRAIGHT_BAND))
+            shift = -off * w_end * w_band
+            if abs(shift) < 0.01:
+                continue
+            x, z = p[0] + nrm[0] * shift, p[1] + nrm[1] * shift
+            n['lat'], n['lon'] = lat0 - z / 111_320, lon0 + x / k
+            moved += 1; largest = max(largest, abs(shift))
+        report[name] = (round(largest, 2), moved)
+    return report
+
+
 def midtown_owner_edits(raw, origin):
     """Spec 0078 (revisão 4): applies MIDTOWN_EDITS to a merged OSM body in place."""
     lat0, lon0 = origin['lat'], origin['lon']

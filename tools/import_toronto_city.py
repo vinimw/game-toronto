@@ -1111,6 +1111,9 @@ def main(argv=None):
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
     wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    if v4:
+        from toronto_corridor import straighten_streets
+        print('Straightened streets (spec 0095 rev. 1):', straighten_streets(wide, ORIGIN))
     if v4 and MIDTOWN_SOURCE.exists():
         from toronto_corridor import midtown_owner_edits
         midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)
