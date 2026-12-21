@@ -6,7 +6,7 @@
 // World metres (x east, z south). Pure: tested in Node.
 import {nearSegment} from './geo.js';
 
-export const TIDY_STREETS=new Set(['Eglinton Avenue West']);
+export const TIDY_STREETS=new Set(['Eglinton Avenue West','Eglinton Avenue East']); // spec 0096: and east to Bayview Ave
 export const SIDEWALK_WIDTH=3.2;
 export const REACH=30; // how far from the avenue's centreline the rules apply
 const BAND=.45; // furniture sits this far inside the sidewalk's street-side edge

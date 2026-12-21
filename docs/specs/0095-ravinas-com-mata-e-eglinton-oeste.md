@@ -55,3 +55,4 @@ A Cedarvale Ravine (e as outras matas dos setores jogáveis) tem copa e chão de
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-21: a spec 0096 estende o modelo da Eglinton W (reta, 2+2, mobiliário, calçadas, lojas) à Eglinton Ave E até a Bayview e põe carros na Eglinton inteira.

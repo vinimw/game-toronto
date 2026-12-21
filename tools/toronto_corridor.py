@@ -137,11 +137,13 @@ NORTH_WEST_BOX = (2013, -6807, 4712, -5694)
 # Spec 0095 (revisão 2): the column north of Eglinton Ave W between Avenue Rd and Oriole Pkwy (x 4800-5000) was scenery only, a blank strip
 # on the map; its archive (Midtown Eglinton) covers it whole.
 EGLINTON_NORTH_BOX = (4712, -7000, 5000, -6000)
-PLAY_BOXES = ((2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
+# Spec 0096: east of the Midtown Eglinton box, Eglinton Ave E from Mount Pleasant Rd to Bayview Ave (tools/fetch_toronto_eglinton_east.py).
+EGLINTON_EAST_BOX = (6081, -6807, 7328, -5527)
+PLAY_BOXES = ((2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
 MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
-                 FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX,  # spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
+                 FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX, EGLINTON_EAST_BOX,  # spec 0096: Eglinton Ave E to Bayview Ave; spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
                  (4700, -4150, 5800, -3790))  # spec 0087: St Clair east, to St Clair Station (keep it last: crossings number apart there)
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
@@ -238,7 +240,7 @@ MIDTOWN_EDITS = {
 # Bathurst St and Yonge St), which made the kerbs, the centre line and the lane paint wave. (name, x from, x to) in local metres; the nodes of
 # the street and everything along it (sidewalks, cycle tracks, crossings, signals) within BAND m are moved onto the fitted line, fading out
 # over FADE m past both ends and from BAND to BAND_OUT m across, so cross streets bend smoothly into it. Building outlines do not move.
-STRAIGHT_STREETS = (('Eglinton Avenue West', 3000, 5371),)
+STRAIGHT_STREETS = (('Eglinton Avenue West', 3000, 5371), ('Eglinton Avenue East', 5371, 7300))  # spec 0096: and east to Bayview Ave
 STRAIGHT_BAND, STRAIGHT_BAND_OUT, STRAIGHT_FADE = 22.0, 40.0, 150.0
 
 
@@ -370,12 +372,13 @@ def midtown_crossings(raw, origin, new_node):
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
     fill, serial_fill = FILL_BOX, [-88000]
-    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX]
     annex, serial_annex = ANNEX_BOX, [-89000]
     west, serial_west = WEST_BOX, [-90000]
     north_west, serial_north_west = NORTH_WEST_BOX, [-91000]  # spec 0095
+    east, serial_east = EGLINTON_EAST_BOX, [-92000]  # spec 0096
     inside = lambda b, p: b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3]
-    pick = lambda p: serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
+    pick = lambda p: serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
@@ -644,6 +647,10 @@ LANDMARKS = [
     # walls of the streetcar ramp east of the station (781163035, 781163036), drawn as concrete parapets with a rail.
     {'id': 'loblaws-st-clair', 'name': 'Loblaws', 'outline': 20344182, 'extra': [781163035, 781163036], 'entrances': [],
      'address': '396 St Clair Ave W', 'refs': [249217447], 'nodes': [12566554506, 209248121]},
+    # Spec 0096: No Frills, 755 Mount Pleasant Rd, south of Eglinton Ave E (OSM 110480787, `building=retail`). Its front on
+    # Mount Pleasant Rd with the `entrance=main` node (11961682097); the shop node 754637562.
+    {'id': 'no-frills-mount-pleasant', 'name': 'No Frills', 'outline': 110480787, 'extra': [], 'entrances': [11961682097],
+     'address': '755 Mount Pleasant Rd', 'nodes': [754637562]},
 ]
 
 # Spec 0088: the shops of Forest Hill Village on Spadina Rd, one landmark per building (outline, OSM shop nodes): the same
