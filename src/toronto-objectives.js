@@ -5,6 +5,7 @@ import {ecEntrance,kushiEntrance} from './eglinton-west.js';
 import {chinatownArrival} from './chinatown.js';
 import {streetGrillEntrance} from './street-grill-bar.js';
 import {casaLomaEntrance} from './casa-loma.js';
+import {plazaArrival} from './tower-hill-plaza.js';
 import {spadinaEntrance} from './spadina-house.js';
 import {izakayaEntrance} from './baldwin-23.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
@@ -60,6 +61,9 @@ export const TORONTO_ARRIVALS=[
   // Spec 0085 (V15.02): Casa Loma (a landmark discovery in front of its porte-cochère, from outside; no rooms, tours or tickets).
   {id:'casa-loma',name:'Casa Loma',full:'Casa Loma',discovery:true,landmark:'casa-loma',address:'1 Austin Terrace',
     reached:'You reached Casa Loma, at 1 Austin Terrace. Spadina Rd leads back north to St Clair Ave W and Parkwood Ave; the Baldwin Steps go down to Davenport Rd.'},
+  // Spec 0088: Tower Hill Plaza, the lawn between St Clair Ave W and the Tower Hill towers (a landmark discovery on its trail).
+  {id:'tower-hill-plaza',name:'Tower Hill Plaza',full:'Tower Hill Plaza',discovery:true,landmark:'tower-hill-plaza',address:'St Clair Ave W at Walmer Rd',
+    reached:'Tower Hill Plaza discovered: the lawn between St Clair Ave W and the Tower Hill towers, with its stone wall, rocks and young trees. Spadina Rd is a short walk east.'},
   // Revisão 1: Spadina House (Spadina Museum), across Spadina Rd from Casa Loma (outside only).
   {id:'spadina-museum',name:'Spadina Museum',full:'Spadina Museum',discovery:true,landmark:'spadina-house',address:'285 Spadina Rd',
     reached:'You reached Spadina Museum, the Austin family house at 285 Spadina Rd. Casa Loma stands across Spadina Rd; the Baldwin Steps start just south of the gate.'},
@@ -136,6 +140,7 @@ export function torontoArrivals(city){
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='street-grill-bar').map(l=>{const e=streetGrillEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='casa-loma').map(l=>{const e=casaLomaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})), // spec 0085
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.id==='spadina-house').map(l=>{const e=spadinaEntrance(l);return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})), // revisão 1
+    ...(city.landmarks?.landmarks?.some(l=>l.id==='tower-hill-plaza')?{'tower-hill-plaza':{...plazaArrival(),entrance:plazaArrival().destination}}:{}), // spec 0088
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
