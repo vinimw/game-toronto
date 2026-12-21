@@ -26,6 +26,9 @@ export const torontoDrawsPath=f=>isCarRoad(f)||isPavedWalk(f);
 export const roadHalf=f=>realPathAppearance(f).width/2;
 export const walkHalf=f=>Math.max(.9,realPathAppearance(f).width/2);
 
+// Spec 0095 (revisão 1): streets painted with the same lanes on every block, [forward, backward]. OSM counts the turn lanes of each block
+// (Eglinton Ave W goes 1+2, 2+3, 2+2…), and every change moved the centre line sideways in a 30 m S-bend.
+export const UNIFORM_LANES={'Eglinton Avenue West':[2,2]};
 const Y={asphalt:.04,green:.008,paint:.012,crosswalk:.016,symbol:.02,walk:.056};
 const BIKE=1.5,BUFFER=.7;
 
@@ -35,6 +38,9 @@ export function roadSection(feature){
   const lanes=Number.parseInt(t.lanes,10)||(oneway?1:2);
   let forward=Number.parseInt(t['lanes:forward'],10),backward=Number.parseInt(t['lanes:backward'],10);
   if(!(forward>=0&&backward>=0)){backward=oneway?0:Math.floor(lanes/2);forward=lanes-backward;}
+  // Spec 0095 (revisão 1): one lane layout along the whole street, so the centre line does not jog from block to block.
+  const uniform=!oneway&&UNIFORM_LANES[t.name];
+  if(uniform)[forward,backward]=uniform;
   const bike=side=>{
     const value=t['cycleway:'+side]??t['cycleway:both']??t.cycleway;
     if(!['track','lane'].includes(value)||half<4)return null;

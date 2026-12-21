@@ -24,10 +24,15 @@ K = 111320 * math.cos(math.radians(43.65235))
 # `max_nodes`: a building with more shops than that makes a model over the 900 KB budget (spec 0088's test).
 WINDOWS = [('Davenport Rd and Dupont St', 4280, -2700, 5420, -2390, 6), ('Yonge St, Davisville to Heath St', 5400, -5500, 5620, -4900, 3),
            ('West of Bathurst St (Dufferin to Bathurst)', 2013, -5694, 3504, -2400, 3)]
+# Spec 0095 (revisão 2): the whole of Eglinton Ave W, Dufferin St to Yonge St, is the finished avenue: every building that fronts it with a
+# named shop gets the style (no cap), up to 6 shops a building (the Davenport limit). It wins over the windows above.
+EGLINTON = ('Eglinton Ave W, Dufferin St to Yonge St', 1990, None, 5371, None, 6)
+EGLINTON_STREETS = {'Eglinton Avenue West'}
+EGLINTON_AMENITY = {'dentist', 'clinic', 'doctors', 'veterinary', 'pharmacy', 'bank', 'post_office', 'dry_cleaning', 'optometrist'}
 # The west window is big: only the main commercial streets, the richest buildings first, up to this many each.
 WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwood Avenue': 10}
 # Left for a later round (same tool, more windows or a higher cap): Yonge St at Summerhill (5800, -3500, 5960, -3090), St Clair Ave W at
-# Wychwood (3500, -3520, 3760, -3290), Eglinton Ave W at Forest Hill (3860, -5700, 4160, -5630) and the rest of the west window's streets.
+# Wychwood (3500, -3520, 3760, -3290), the rest of the west window's streets.
 # The models weigh about 250 KB each.
 SHOP_AMENITY = ('bank', 'cafe', 'restaurant', 'fast_food', 'pharmacy', 'pub', 'bar', 'ice_cream')
 ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified'}
@@ -51,18 +56,24 @@ def seg_near(p, a, b):
 
 
 def main():
-    under = [p for p in ((m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
+    under = [p for p in ((m.NORTH_WEST_SOURCE, m.north_west_keep), (m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
                          (m.STCLAIR_SOURCE, m.stclair_keep), (m.CASA_LOMA_SOURCE, m.casa_loma_keep), (m.FOREST_HILL_SOURCE, m.forest_hill_keep))]
     wide, _, _ = m.merge_sources([m.SOURCE, m.CONTEXT_SOURCE, m.EAST_SOURCE, m.V4_SOURCE], under=under)
     nodes = {e['id']: e for e in wide['elements'] if e['type'] == 'node'}
     P = lambda nd: ((nd['lon'] + 79.465) * K, -(nd['lat'] - 43.65235) * 111320)
     shops = [(n['id'], P(n)) for n in nodes.values() if n.get('tags', {}).get('name') and (n['tags'].get('shop') or n['tags'].get('amenity') in SHOP_AMENITY)]
+    # Spec 0095 (revisão 2): on Eglinton Ave W clinics, offices and services with a street front count too (a dentist kept the old facade).
+    services = shops + [(n['id'], P(n)) for n in nodes.values() if n.get('tags', {}).get('name') and not (n['tags'].get('shop') or n['tags'].get('amenity') in SHOP_AMENITY)
+                        and (n['tags'].get('amenity') in EGLINTON_AMENITY or n['tags'].get('office') or n['tags'].get('healthcare'))]
     roads = []
     for e in wide['elements']:
         t = e.get('tags', {})
         if e['type'] == 'way' and t.get('highway') in ROADS and t.get('name') and all(n in nodes for n in e['nodes']):
             roads.append((t['name'], [P(nodes[n]) for n in e['nodes']]))
     taken = {w for w, _ in tc.VILLAGE_SHOPS}
+    # Spec 0095 (revisão 2): a landmark's own building (Sake Bar Kushi, EC Toronto…) keeps its model.
+    taken |= {l['outline'] for l in tc.LANDMARKS if l.get('outline') and not str(l.get('id', '')).startswith('shop-')}
+    eglinton = [line for name, line in roads if name in EGLINTON_STREETS]
     out = []
     for e in wide['elements']:
         t = e.get('tags', {})
@@ -74,10 +85,12 @@ def main():
         ring = [P(nodes[n]) for n in e['nodes']]
         c = (sum(p[0] for p in ring[:-1]) / (len(ring) - 1), sum(p[1] for p in ring[:-1]) / (len(ring) - 1))
         window = next((w for w in WINDOWS if w[1] <= c[0] <= w[3] and w[2] <= c[1] <= w[4]), None)
+        area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:]))) / 2
+        if EGLINTON[1] <= c[0] <= EGLINTON[3] and any(min(seg_near(c, a, b)[0] for a, b in zip(line, line[1:])) <= 30 + math.sqrt(area) / 2 for line in eglinton):
+            window = EGLINTON
         if not window:
             continue
-        area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:]))) / 2
-        inside = sorted(i for i, p in shops if inpoly(p, ring))
+        inside = sorted(i for i, p in (services if window is EGLINTON else shops) if inpoly(p, ring))
         if not inside or len(inside) > window[5] or area > 2600 or max(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ring, ring[1:])) < 4:
             continue
         near = []
@@ -97,12 +110,14 @@ def main():
             continue
         out.append({'osmId': e['id'], 'faces': [list(f) for f in faces], 'nodes': inside, 'street': names[0], 'area': window[0]})
     keep = []
-    for w in WINDOWS:
+    for w in WINDOWS + [EGLINTON]:
         group = [x for x in out if x['area'] == w[0]]
         if w[0].startswith('West'):
             group = [x for x in group if x['street'] in WEST_STREETS]
             group = [x for street, cap in WEST_STREETS.items()
                      for x in sorted((y for y in group if y['street'] == street), key=lambda y: (-len(y['nodes']), y['osmId']))[:cap]]
+        if w is EGLINTON:
+            group = [x for x in group if x['street'] in EGLINTON_STREETS]
         keep += group
     out = keep
     out.sort(key=lambda s: s['osmId'])
