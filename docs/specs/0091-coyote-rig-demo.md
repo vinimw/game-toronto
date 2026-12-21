@@ -36,3 +36,7 @@ Amostrar os limites da malha deformada em 33 fases de cada ciclo no carregamento
 ## Integração com main
 
 Integrar a expansão de Midtown/St Clair, Annex/Yorkville e oeste de Toronto recebida na main. Renumerar esta spec para 0091, pois 0089 foi integrada por outra PR e 0090 está em revisão. Specs consultadas: 0005, 0011 e INDEX. Validar testes automatizados e build após a integração. FPS em celular real ainda não medido; demonstração permanece opcional por URL.
+
+### Validação da integração
+
+Main integrada no commit b3b4a53 sem conflitos. Build de produção aprovado; 510 testes JavaScript aprovados, sem falhas ou testes ignorados. A etapa Python de reprodução integral do mapa foi iniciada e ainda está em execução; não está contabilizada como aprovada. A comparação com main introduz exatamente uma spec e sete arquivos do coyote.
