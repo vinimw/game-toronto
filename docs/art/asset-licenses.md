@@ -28,3 +28,5 @@ O estudo do quimono foi derivado do STL `asian-girl-in-kimono.stl` fornecido pel
 - **Devongreen stylized plant**, de Enkarra3D (https://www.fab.com/listings/c411c8cf-b1e5-4cc7-bc4a-3969d7dd0b8a), usado nos arbustos da entrada norte ([spec 0012](../specs/0012-arbustos-devongreen-na-entrada.md)). Anunciado como gratuito; a licença efetiva (Fab Standard) deve ser conferida pelo responsável do projeto. O GLB em `public/assets/north-entrance/devongreen.glb` é uma versão otimizada por `tools/optimize-devongreen.mjs`; o original fica fora do git, em `/assets/`.
 - **Vegetation Stylized Kit**, de Lux Art Studios: baixado, **não usado**. A licença exige crédito visível no projeto e proíbe tornar os assets extraíveis por terceiros; só entra após decisão explícita.
 - **Créditos no jogo:** quando houver tela de créditos (fim do jogo), listar Enkarra3D e, se o Lux Kit entrar, LUX ART STUDIOS.
+
+- Coyote em assets/coyote, modelo fornecido pelo usuário, autoria e licença de redistribuição não informadas. Derivação local em public/assets/animals/coyote-rig.glb com simplificação, rig de 20 ossos, pesos e ciclos Walk/Run gerados por tools/art/build_coyote.py.

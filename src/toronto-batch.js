@@ -3,6 +3,16 @@ import * as THREE from 'three';
 // Merges many small transformed pieces into one non-indexed BufferGeometry with
 // normals, vertex colours and optional UVs (docs/specs/0017): the Toronto street
 // and building art draws in a handful of calls instead of one per object.
+const SCRATCH_COLOR=new THREE.Color(),SCRATCH_NORMAL=new THREE.Matrix3(),FLAT=new WeakMap();
+// The non-indexed copy of an indexed geometry, cached while its index and position arrays are the same objects and unchanged.
+function flat(geometry){
+  if(!geometry.index)return geometry;
+  const key=[geometry.index.array,geometry.index.version,geometry.attributes.position.array,geometry.attributes.position.version];
+  const hit=FLAT.get(geometry);
+  if(hit&&hit.key.every((v,i)=>v===key[i]))return hit.geometry;
+  hit?.geometry.dispose();
+  const copy=geometry.toNonIndexed();FLAT.set(geometry,{key,geometry:copy});return copy;
+}
 export class Batch {
   // Spec 0018: height added to every piece while a builder places one thing on the ground
   // (see withLift); 0 outside, so flat surfaces are draped afterwards instead.
@@ -11,18 +21,22 @@ export class Batch {
   get empty(){return this.position.length===0;}
   get triangles(){return this.position.length/9;}
   // Adds a geometry under a matrix, painted with one colour.
+  // Spec 0096: the shared shapes (boxes, cylinders) are indexed; their non-indexed copy is made once and kept while the shape
+  // is unchanged, and the vertices are transformed with plain arithmetic (a sector adds tens of thousands of pieces).
   add(geometry,matrix,color){
-    const source=geometry.index?geometry.toNonIndexed():geometry;
-    const p=source.attributes.position,n=source.attributes.normal,uv=source.attributes.uv;
-    const c=color instanceof THREE.Color?color:new THREE.Color(color);
-    const normalMatrix=new THREE.Matrix3().getNormalMatrix(matrix),v=new THREE.Vector3();
-    for(let i=0;i<p.count;i++){
-      v.fromBufferAttribute(p,i).applyMatrix4(matrix);this.position.push(v.x,v.y+Batch.lift,v.z);
-      v.fromBufferAttribute(n,i).applyMatrix3(normalMatrix).normalize();this.normal.push(v.x,v.y,v.z);
-      this.color.push(c.r,c.g,c.b);
-      if(uv)this.uv.push(uv.getX(i),uv.getY(i));else this.uv.push(0,0);
+    const source=flat(geometry);
+    const p=source.attributes.position.array,n=source.attributes.normal.array,uv=source.attributes.uv?.array,count=source.attributes.position.count;
+    const c=color instanceof THREE.Color?color:SCRATCH_COLOR.set(color);
+    const e=matrix.elements,m=SCRATCH_NORMAL.getNormalMatrix(matrix).elements,lift=Batch.lift,cr=c.r,cg=c.g,cb=c.b;
+    const P=this.position,N=this.normal,C=this.color,U=this.uv;
+    for(let i=0;i<count;i++){
+      const x=p[i*3],y=p[i*3+1],z=p[i*3+2],w=1/(e[3]*x+e[7]*y+e[11]*z+e[15]);
+      P.push((e[0]*x+e[4]*y+e[8]*z+e[12])*w,(e[1]*x+e[5]*y+e[9]*z+e[13])*w+lift,(e[2]*x+e[6]*y+e[10]*z+e[14])*w);
+      const a=n[i*3],b=n[i*3+1],d=n[i*3+2];
+      let nx=m[0]*a+m[3]*b+m[6]*d,ny=m[1]*a+m[4]*b+m[7]*d,nz=m[2]*a+m[5]*b+m[8]*d;const l=Math.hypot(nx,ny,nz);if(l>0){nx/=l;ny/=l;nz/=l;}
+      N.push(nx,ny,nz);C.push(cr,cg,cb);
+      if(uv)U.push(uv[i*2],uv[i*2+1]);else U.push(0,0);
     }
-    if(source!==geometry)source.dispose();
   }
   // One triangle; the normal faces `hint`.
   tri(a,b,c,color,hint=null,uvs=null){

@@ -47,3 +47,4 @@ Rev. 1: a região vai de Heath St a Eglinton Ave e da Casa Loma à Bloor/Queen's
 
 ## Notas posteriores
 *(append-only)*
+- 0095: as matas dos setores jogáveis ganham árvores estimadas; novo arquivo ao norte do `WEST_BOX` (`NORTH_WEST_BOX`, travessias −91000) e janela de lojas da Eglinton Ave W.

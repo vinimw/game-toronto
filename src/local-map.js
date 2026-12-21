@@ -20,6 +20,7 @@ const DISTRICTS=[
   {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden','love-park','harbour-square','jack-layton-ferry-terminal']}, // spec 0072
 ];
 const mapBounds=new WeakMap();
+const baseCache=new WeakMap();
 function mapIntersects(points,frame){
   let bounds=mapBounds.get(points);
   if(!bounds){
@@ -60,6 +61,12 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const [west,north,east,south]=frame;
   const scale=Math.max(.01,Math.min((width-2*padding)/(east-west),(height-2*padding)/(south-north)));
   const xy=([x,z])=>[width/2+(x-(west+east)/2)*scale,height/2+(z-(north+south)/2)*scale];
+  const [left,top]=xy(world.bbox.slice(0,2)),[right,bottom]=xy(world.bbox.slice(2));
+  const cacheKey=[canvas.width,canvas.height,zoom,...frame].join(',');
+  const cached=baseCache.get(canvas);
+  if(cached?.world===world&&cached.detail===city?.mapDetail&&cached.key===cacheKey){
+    ctx.drawImage(cached.canvas,0,0,width,height);
+  }else{
   ctx.fillStyle='#e8ebd9';ctx.fillRect(0,0,width,height);
   if(city){
     // Not in the game: hatched; the surroundings: plain, with their streets.
@@ -73,7 +80,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     for(const sector of sectors){
       if(compact&&(sector.bounds[0]>east||sector.bounds[2]<west||sector.bounds[1]>south||sector.bounds[3]<north))continue;
       const [l,t]=xy(sector.bounds.slice(0,2)),[r,b]=xy(sector.bounds.slice(2));
-      if(sector.status==='playable'&&sector.corridor){ctx.fillStyle='#dce2cd';ctx.fillRect(l,t,r-l+.5,b-t+.5);}
+      if(sector.status==='playable'&&(sector.corridor||city.mapDetail)){ctx.fillStyle='#dce2cd';ctx.fillRect(l,t,r-l+.5,b-t+.5);}
       else if(sector.status==='reserved'){
         ctx.save();ctx.beginPath();ctx.rect(l,t,r-l,b-t);ctx.clip();ctx.fillStyle='#efe3dc';ctx.fillRect(l,t,r-l,b-t);
         ctx.strokeStyle='#dcbdb2';for(let k=l-(b-t);k<r;k+=5){ctx.beginPath();ctx.moveTo(k,b);ctx.lineTo(k+(b-t),t);ctx.stroke();}ctx.restore();
@@ -92,9 +99,36 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       for(const pier of waterfront.piers)if(pier.walkable)shape(pier.points,'#b98c5e');
     }
     for(const road of city.overview.roads){
-      if(compact&&!mapIntersects(road.points,frame))continue;
+      if(!mapIntersects(road.points,frame))continue;
       ctx.beginPath();road.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
       ctx.strokeStyle=road.walk?'#e3e1d3':'#cfd1c2';ctx.lineWidth=(road.walk?.7:['primary','secondary'].includes(road.highway)?2.6:1.1)*roadScale;ctx.stroke();
+    }
+    // Spec 0092: one cartographic style for every imported playable sector.
+    const tiles=(city.mapDetail?.tiles??[]).filter(tile=>tile.bounds[0]<=east&&tile.bounds[2]>=west&&tile.bounds[1]<=south&&tile.bounds[3]>=north);
+    const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',plaza:'#e3ddcc'};
+    for(const kind of ['green','water','plaza','building','road','path','rail']){
+      for(const tile of tiles)for(const points of tile.layers[kind]??[]){
+        ctx.beginPath();
+        for(let i=0;i<points.length;i+=2){const p=xy([points[i],points[i+1]]);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);}
+        if(detailFills[kind]){ctx.closePath();ctx.fillStyle=detailFills[kind];ctx.fill();}
+        else{
+          ctx.strokeStyle=kind==='rail'?'#a18b78':'#fcf7e6';
+          ctx.lineWidth=kind==='road'?Math.max(.8,Math.min(3,9*scale)):kind==='path'?Math.max(.5,Math.min(1.4,2*scale)):.7;
+          ctx.stroke();
+        }
+      }
+    }
+    if(!compact&&scale>.15){
+      const named=new Set(),occupied=[];
+      ctx.font='600 9px system-ui';ctx.textAlign='center';
+      for(const tile of tiles)for(const [name,x,z,direction,length] of tile.names??[]){
+        if(named.has(name)||length*scale<28)continue;
+        const [px,py]=xy([x,z]),w=ctx.measureText(name).width+12;
+        if(px<0||px>width||py<0||py>height||occupied.some(([a,b,c])=>Math.abs(px-a)<(w+c)/2&&Math.abs(py-b)<22))continue;
+        let angle=direction;if(angle>Math.PI/2)angle-=Math.PI;if(angle<-Math.PI/2)angle+=Math.PI;
+        ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.lineWidth=3;ctx.strokeStyle='#fbf8ee';ctx.strokeText(name,0,-3);ctx.fillStyle='#5d6f58';ctx.fillText(name,0,-3);ctx.restore();
+        named.add(name);occupied.push([px,py,w]);
+      }
     }
     // District groups (illustrative outlines around their stations, 160 m out).
     if(corridor&&!compact)for(const d of DISTRICTS){
@@ -105,7 +139,6 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       ctx.font='700 9px system-ui';ctx.textAlign='left';ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(d.name,l+3,t-4);ctx.fillStyle='#5d6f58';ctx.fillText(d.name,l+3,t-4);
     }
   }
-  const [left,top]=xy(world.bbox.slice(0,2)),[right,bottom]=xy(world.bbox.slice(2));
   ctx.fillStyle='#dce2cd';ctx.fillRect(left,top,right-left,bottom-top);
   ctx.save();
   ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
@@ -137,7 +170,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     }
   }
   ctx.restore();
-  ctx.strokeStyle=city?'#5f7a5a':'#9faa90';ctx.lineWidth=city?1.6:1;ctx.strokeRect(left,top,right-left,bottom-top);
+  if(!city?.mapDetail){ctx.strokeStyle=city?'#5f7a5a':'#9faa90';ctx.lineWidth=city?1.6:1;ctx.strokeRect(left,top,right-left,bottom-top);}
+    const surface=cached?.canvas??canvas.ownerDocument?.createElement('canvas');
+    if(surface){
+      surface.width=canvas.width;surface.height=canvas.height;
+      surface.getContext('2d').drawImage(canvas,0,0);
+      baseCache.set(canvas,{world,detail:city?.mapDetail,key:cacheKey,canvas:surface});
+    }
+  }
   const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false}={})=>{
     const [x,y]=xy(point);if(!anywhere&&(x<left||x>right||y<top||y>bottom))return;
     ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;
@@ -176,6 +216,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       if(l.id==='skywalk'){ctx.setLineDash([2,2]);ctx.strokeStyle='#7f8f99';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);continue;}
       ctx.closePath();ctx.fillStyle=l.walkable?'#b9d3a4':l.id==='rod-robbie-bridge'?'#c9ccc0':'#cbc6b8';ctx.fill();ctx.strokeStyle='#8f8a7c';ctx.lineWidth=1;ctx.stroke();
       if(l.id==='cn-tower'||l.id==='rod-robbie-bridge'||l.id==='the-parker')continue; // spec 0078: The Parker is named by its discovery marker
+      if(/^Shopfronts\b/i.test(l.name)&&(zoom==='corridor'||scale<.6))continue;
       const c=l.points.slice(0,-1).reduce((m,p,_,r)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]);
       label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor});
     }
