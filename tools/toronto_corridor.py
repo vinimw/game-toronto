@@ -13,7 +13,9 @@ stays OSM's); the Toronto Centreline is only compared with the OSM streets and r
 """
 from __future__ import annotations
 
+import json
 import math
+import pathlib
 import re
 
 PLAY_REACH = 180
@@ -71,6 +73,34 @@ AXES = [(r'^Bloor Street West$', -79.4500, -79.3940),
         (r'^Russell Hill Drive$', -79.4125, -79.4095, 43.6810, 43.6820),
         (r'^Castle View Avenue$', -79.4115, -79.4085, 43.6793, 43.6802),
         (r'^Davenport Road$', -79.4108, -79.4078, 43.6766, 43.6780)]
+# Spec 0089: the streets that make the area between Midtown (Yonge & Eglinton) and St Clair West / Forest Hill playable:
+# (name, west lon, east lon, south lat, north lat). Kept apart from AXES, whose first name match wins: these are checked
+# for every way, so a street already in AXES (Spadina Rd, Yonge St, Eglinton Ave W) can run on without touching its entry.
+FILL_AXES = [(r'^Spadina Road$', -79.4200, -79.4045, 43.6690, 43.7065),
+             (r'^Russell Hill Road$', -79.4160, -79.4025, 43.6800, 43.7040),
+             (r'^Warren Road$', -79.4150, -79.4075, 43.6895, 43.7040),
+             (r'^Avenue Road$', -79.4090, -79.3935, 43.6685, 43.7045),
+             (r'^Oriole Parkway$', -79.4065, -79.4005, 43.6905, 43.7050),
+             (r'^Yonge Street$', -79.3985, -79.3875, 43.6730, 43.6965),
+             (r'^Chaplin Crescent$', -79.4245, -79.3960, 43.6975, 43.7060),
+             (r'^Forest Hill Road$', -79.4175, -79.4045, 43.6900, 43.7005),
+             (r'^Old Forest Hill Road$', -79.4235, -79.4080, 43.6940, 43.7020),
+             (r'^Kilbarry Road$', -79.4145, -79.3995, 43.6925, 43.6962),
+             (r'^Lonsdale Road$', -79.4050, -79.3955, 43.6900, 43.6925),
+             (r'^Heath Street (East|West)$', -79.4215, -79.3885, 43.6895, 43.6915),
+             (r'^Eglinton Avenue West$', -79.4220, -79.4065, 43.7015, 43.7040),
+             (r'^Davisville Avenue$', -79.3975, -79.3875, 43.6975, 43.7005),
+             (r'^Merton Street$', -79.3965, -79.3880, 43.6955, 43.6980),
+             # Spec 0089 (revisão 1): Casa Loma to the Bloor St corridor (the Annex, Yorkville, Dupont).
+             (r'^Bathurst Street$', -79.4200, -79.4120, 43.6680, 43.6850),
+             (r'^Walmer Road$', -79.4125, -79.4060, 43.6690, 43.6765),
+             (r'^Kendal Avenue$', -79.4110, -79.4050, 43.6695, 43.6770),
+             (r'^Madison Avenue$', -79.4075, -79.4020, 43.6665, 43.6780),
+             (r'^Dupont Street$', -79.4220, -79.3970, 43.6710, 43.6775),
+             (r'^Davenport Road$', -79.4230, -79.3875, 43.6725, 43.6785),
+             (r'^(MacPherson|Bernard|Lowther|Cottingham) Avenue$|^Cottingham Street$', -79.4100, -79.3940, 43.6685, 43.6805),
+             (r'^Roxborough Street (West|East)$', -79.3980, -79.3815, 43.6765, 43.6800),
+             (r'^(Crescent Road|Belmont Street|Pears Avenue)$', -79.4000, -79.3845, 43.6745, 43.6780)]
 # Spec 0085 (V15.02): the Casa Loma district (local metres: west, north, east, south): St Clair Ave W at Spadina Rd down
 # to Davenport Rd, Walmer Rd to the Baldwin Steps. Inside the Midtown ground rules (MIDTOWN_BOXES).
 CASA_LOMA_BOX = (4250, -3620, 4700, -2690)
@@ -95,10 +125,19 @@ PAVED_SURFACES = {'asphalt': 'asphalt', 'concrete': 'concrete', 'paving_stones':
 # Spec 0077 (revisão 1): the Midtown areas (local x west, z north, x east, z south; the boxes of
 # tools/fetch_toronto_midtown.py). There the OSM paved areas count, commercial and retail land is paved
 # and construction land is bare earth.
+# Spec 0089: the box of tools/fetch_toronto_midtown_fill.py (local metres: west, north, east, south).
+FILL_BOX = (3504, -5694, 6081, -4247)
+# Spec 0089 (revisão 1): the box of tools/fetch_toronto_annex.py north of the V4 corridor's tiles (so the approved Bloor sectors keep their ground rules).
+ANNEX_BOX = (3504, -3523, 6202, -2400)
+# Spec 0089 (revisão 2): west of Bathurst St (tools/fetch_toronto_west.py), north of the V4 corridor's tiles. Every sector that touches PLAY_BOXES is
+# playable (the archive covers it whole), so the area needs no axes of its own.
+WEST_BOX = (2013, -5694, 3504, -2400)
+PLAY_BOXES = ((2013, -5694, 3800, -1400),)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
 MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
-                 (4700, -4150, 5800, -3790))  # spec 0087: St Clair east, to St Clair Station
+                 FILL_BOX, ANNEX_BOX, WEST_BOX,  # spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
+                 (4700, -4150, 5800, -3790))  # spec 0087: St Clair east, to St Clair Station (keep it last: crossings number apart there)
 MIDTOWN_GROUND = {('landuse', 'commercial'): 'concrete', ('landuse', 'retail'): 'concrete',
                   ('landuse', 'construction'): 'dirt', ('landuse', 'brownfield'): 'dirt'}
 # Spec 0077 (revisão 1): facade material (and storeys where OSM has none) of Midtown buildings, checked
@@ -246,7 +285,13 @@ def midtown_crossings(raw, origin, new_node):
     # Spec 0085: the box south of Parkwood (the last Midtown box) numbers its crossings apart, so the ids of the
     # approved Midtown crossings do not shift.
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
-    pick = lambda p: serial_casa if casa[0] <= p[0] <= casa[2] and casa[1] <= p[1] <= casa[3] else serial_midtown
+    # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
+    fill, serial_fill = FILL_BOX, [-88000]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX]
+    annex, serial_annex = ANNEX_BOX, [-89000]
+    west, serial_west = WEST_BOX, [-90000]
+    inside = lambda b, p: b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3]
+    pick = lambda p: serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
@@ -531,6 +576,9 @@ VILLAGE_SHOPS = [
 # Spec 0088: the lawn in front of the Tower Hill towers, between St Clair Ave W and the service drive (not mapped as an area in OSM).
 LANDMARKS.append({'id': 'tower-hill-plaza', 'name': 'Tower Hill Plaza', 'address': 'St Clair Ave W at Walmer Rd', 'outline': 0, 'extra': [], 'entrances': [],
                   'polygon': [(4160, -3566), (4222, -3573), (4234, -3577), (4232, -3612), (4200, -3624), (4166, -3620), (4156, -3590)]})
+# Spec 0089: the same shopfronts for the commercial strips of the new areas (tools/select_street_shops.py writes the list).
+_STREET_SHOPS = json.loads((pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').read_text()) if (pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').exists() else []
+LANDMARKS += [{'id': f'shop-{s["osmId"]}', 'name': f'Shopfronts, {s["street"]}', 'outline': s['osmId'], 'extra': [], 'entrances': [], 'nodes': s['nodes']} for s in _STREET_SHOPS]
 LANDMARKS += [{'id': f'fhv-{outline}', 'name': 'Forest Hill Village shopfronts', 'outline': outline, 'extra': [], 'entrances': [], 'nodes': nodes}
               for outline, nodes in VILLAGE_SHOPS]
 
@@ -678,6 +726,14 @@ def corridor_axes(raw, nodes, project):
                     axes.append({'osmId': element['id'], 'name': name, 'points': [project(nodes[n]['lat'], nodes[n]['lon']) for n in ids
                                                                                   if inside(n, .0005)]})
                 break
+        for pattern, west, east, south, north in FILL_AXES:  # spec 0089
+            if re.match(pattern, name):
+                inside = lambda n, pad=0: west - pad <= nodes[n]['lon'] <= east + pad and south - pad <= nodes[n]['lat'] <= north + pad
+                ids = [n for n in element.get('nodes', []) if n in nodes]
+                if any(inside(n) for n in ids):
+                    axes.append({'osmId': element['id'], 'name': name, 'points': [project(nodes[n]['lat'], nodes[n]['lon']) for n in ids
+                                                                                  if inside(n, .0005)]})
+                break
     return [a for a in axes if len(a['points']) >= 2]
 
 
@@ -694,9 +750,10 @@ def classify_sectors(axes, scene_bounds, extent):
             inside_scene = scene_bounds[0] <= bounds[0] and bounds[2] <= scene_bounds[2] and scene_bounds[1] <= bounds[1] and bounds[3] <= scene_bounds[3]
             if inside_scene:
                 continue
-            # Keep the partial row beyond the Davisville extract as scenery.
-            if row >= -24 and 25 <= col <= 29 and near <= CONTEXT_REACH and bounds[1] < -4200:
-                context.add(sid)
+            # Spec 0089: the rule that kept the partial row beyond the Davisville extract (cols 25-29, rows -24 to -22) as scenery
+            # is gone: Yonge St between St Clair and Davisville is archived now and plays like the rest.
+            if any(bounds[0] < e and bounds[2] > w and bounds[1] < s and bounds[3] > n for w, n, e, s in PLAY_BOXES):
+                playable.add(sid)  # spec 0089 (revisão 2): the west archive covers these whole
             elif near <= PLAY_REACH:
                 playable.add(sid)
             elif near <= CONTEXT_REACH:

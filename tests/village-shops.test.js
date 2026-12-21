@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync,existsSync} from 'node:fs';
-import {VILLAGE_SHOPS,villageShopAnchors} from '../src/village-shops.js';
+import {ALL_SHOPS,villageShopAnchors} from '../src/village-shops.js';
 import {PLAZA_ID,plazaAnchors,plazaObstacles} from '../src/tower-hill-plaza.js';
 import {LANDMARK_MODELS} from '../src/toronto-landmarks.js';
 import {TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
@@ -10,7 +10,7 @@ const landmarks=JSON.parse(readFileSync(new URL('../public/data/toronto-landmark
 const list=Array.isArray(landmarks)?landmarks:landmarks.landmarks;
 
 test('every Forest Hill Village shop is an imported landmark with a model', () => {
-  for(const {id} of VILLAGE_SHOPS){
+  for(const {id} of ALL_SHOPS){
     assert.ok(list.some(l=>l.id===id),`${id} imported`);
     assert.ok(LANDMARK_MODELS[id],`${id} registered`);
     for(const lod of ['near','far']){
