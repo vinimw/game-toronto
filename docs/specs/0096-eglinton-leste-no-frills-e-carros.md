@@ -38,3 +38,4 @@ A Eglinton Ave E é jogável e reta até a Bayview, com o mesmo acabamento da Eg
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-21: a spec 0098 completa as lojas da janela da Eglinton Ave E (esquinas, prédios comerciais sem nome, até 12 lojas e 6 andares).
