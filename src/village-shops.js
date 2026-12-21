@@ -8,7 +8,7 @@ import {edges} from './the-parker.js';
 const add=(p,v,k=1)=>[p[0]+v[0]*k,p[1]+v[1]*k];
 const round=p=>p.map(v=>Math.round(v*100)/100);
 const yawTo=(from,to)=>Math.atan2(-(to[0]-from[0]),-(to[1]-from[1])); // the game's yaw: 0 faces north (-z)
-const W=[-1,0],E=[1,0],S=[.27,.96],N=[-.28,-.96],BE=[.96,-.27]; // BE: Bathurst St's east-facing frontage
+const W=[-1,0],E=[1,0],S=[.27,.96],N=[-.28,-.96],BE=[.96,-.27],VR=[.72,-.69],VN=[.74,-.67]; // BE: Bathurst St's east-facing frontage
 
 // `faces`: the street directions the building's shopfronts look to (the outline edge best aligned with each, at least 4 m
 // long). `nodes`: OSM shop nodes standing in the building. `extra`: units without an OSM node (name known from the
@@ -42,6 +42,10 @@ export const VILLAGE_SHOPS=[
   {osmId:106972671,faces:[N],nodes:[2814052302,2813977204,2813977203,4454621305,10086078868],street:'St Clair Ave W'},
   // Spec 0090: the one-storey strip on the east side of Bathurst St (Blue Paisley Fine Rugs, Club Pilates, Dollarama), tan siding.
   {osmId:106972596,faces:[BE],nodes:[2532689983,7580751039,7580751038,12271169803,3687539220],street:'Bathurst St',levels:1,wall:'siding'},
+  // Spec 0090 (cont.): the shops on Vaughan Rd at Bathurst St (Dutch Dreams, Source Organics, Vaughan Road Dental, Booyah...).
+  {osmId:514923983,faces:[VR],nodes:[1286668963,6550513538],street:'Vaughan Rd'},
+  {osmId:1321968396,faces:[VR],nodes:[5029781056],street:'Vaughan Rd'},
+  {osmId:663869099,faces:[VN],nodes:[5029781058,6550513539,6550513540],street:'Vaughan Rd',levels:1},
 ].map(s=>({...s,id:`fhv-${s.osmId}`}));
 export const VILLAGE_SHOP_IDS=new Set(VILLAGE_SHOPS.map(s=>s.id));
 export const shopById=id=>VILLAGE_SHOPS.find(s=>s.id===id);
@@ -51,7 +55,7 @@ export const SHOP={ground:4.1,storey:3.3,parapet:.85,depth:4.6,minUnit:3.4,doorW
 
 // Signs: the OSM name shortened to what fits one fascia in the game's block letters (A–Z, digits, a few marks).
 const SIGNS={'excellent custom cleaners':'EXCELLENT CLEANERS','forest hill barber shop':'FOREST HILL BARBER','niro & orna hair design':'NIRO + ORNA HAIR',
-  'francesca salon & spa':'FRANCESCA SALON',"tina's health centre":"TINA'S HEALTH",'greenhouse juice co.':'GREENHOUSE JUICE CO.','forest hill cigars':'FOREST HILL CIGARS','fantasy dry cleaning & alteration':'FANTASY CLEANING','evergreen natural foods':'EVERGREEN FOODS','the medicine shoppe':'MEDICINE SHOPPE','blue paisley fine rugs':'BLUE PAISLEY FINE RUGS','smilesquad kids dental':'SMILESQUAD KIDS DENTAL',
+  'francesca salon & spa':'FRANCESCA SALON',"tina's health centre":"TINA'S HEALTH",'greenhouse juice co.':'GREENHOUSE JUICE CO.','forest hill cigars':'FOREST HILL CIGARS','fantasy dry cleaning & alteration':'FANTASY CLEANING','evergreen natural foods':'EVERGREEN FOODS','the medicine shoppe':'MEDICINE SHOPPE','gourmet kitchens social catering':'GOURMET KITCHENS','mimi & ri inc.':'MIMI + RI','blue paisley fine rugs':'BLUE PAISLEY FINE RUGS','smilesquad kids dental':'SMILESQUAD KIDS DENTAL',
   'lunaloom boutique':'LUNALOOM','village juicery':'VILLAGE JUICERY','forest hill pets':'FOREST HILL PETS','the village chill':'THE VILLAGE CHILL',
   'kitchen table':'KITCHEN TABLE','le petit pain':'LE PETIT PAIN','what a bagel!':'WHAT A BAGEL!','type books':'TYPE BOOKS'};
 export const signText=name=>{const key=String(name??'').trim().toLowerCase();return (SIGNS[key]??key.toUpperCase()).replace(/[^A-Z0-9 +.'!-]/g,'').trim();};

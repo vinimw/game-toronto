@@ -13,6 +13,7 @@ O dono pediu a biblioteca Wychwood (1431 Bathurst St) e a faixa comercial da Bat
 ## Decisão
 - **Biblioteca** (`wychwood-library`, OSM 106976143, `src/wychwood-library.js`, `tools/landmarks/wychwood-library.mjs`): o contorno vira duas alas. O salão histórico tem empena frontal sobre a Bathurst em tijolo vermelho com cantaria clara, entrada em arco de pedra, grande janela com meios, janelas laterais e chaminé. A ala moderna, recuada ao sudeste, tem painéis escuros e cortina de vidro, com o letreiro "LIBRARY". Na frente ficam o canteiro de concreto com gramíneas e flores (sólido), um monolito, um banco e duas árvores jovens.
 - **Faixa da Bathurst** (OSM 106972596): mesmo sistema de lojas da 0088, com um andar e fachada de revestimento bege. Cinco unidades: Dollarama, SmileSquad Kids Dental, Kidcrew, Club Pilates e Blue Paisley Fine Rugs.
+- **Vaughan Rd** (pedido do dono com captura em 3717E · 3321N): mais três prédios no mesmo sistema, Dutch Dreams e Source Organics (514923983), Vaughan Road Dental (1321968396) e Booyah, Gourmet Kitchens e Mimi & Ri (663869099, um andar).
 - Link de teste da biblioteca: `?spawn=wychwood-library:entrance`.
 
 ## Alternativas consideradas

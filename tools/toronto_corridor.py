@@ -530,6 +530,7 @@ VILLAGE_SHOPS = [
     # Spec 0089: St Clair Ave W near St Clair West station and Bathurst St.
     (43804666, [158714275]), (106972669, [7580751034]), (106972670, [7580751033]), (106972674, [5335713721]),
     (106972596, [2532689983, 7580751039, 7580751038, 12271169803, 3687539220]),  # spec 0090: the Bathurst St strip
+    (514923983, [1286668963, 6550513538]), (1321968396, [5029781056]), (663869099, [5029781058, 6550513539, 6550513540]),  # spec 0090: Vaughan Rd
     (106972671, [2814052302, 2813977204, 2813977203, 4454621305, 10086078868]),
 ]
 # Spec 0088: the lawn in front of the Tower Hill towers, between St Clair Ave W and the service drive (not mapped as an area in OSM).
