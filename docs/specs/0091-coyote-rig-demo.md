@@ -1,0 +1,38 @@
+# 0091 · Rig e demonstração do coyote
+
+- **Status:** implementada (revisão visual pendente)
+- **Área:** assets, personagem, render, performance
+- **Depende de:** 0011 (animação de quadrúpedes), 0005 (assets).
+- **Afeta:** modelo de demonstração, laço do jogo.
+
+## Decisão
+
+Criar esqueleto quadrúpede, pesos e ciclos Walk e Run sobre o GLB fornecido pelo usuário em assets/coyote. Reduzir a malha de origem para uso em tempo real. A demonstração é ativada por parâmetro de URL e percorre um trecho próximo da chegada da personagem. Os arquivos de origem ficam preservados. Autoria e licença comercial do modelo de entrada não foram informadas. Rig e animações são produzidos nesta tarefa.
+
+## Alternativas
+
+Mover o modelo rígido não permite articulação das pernas. Usar o modelo de mais de um milhão de vértices aumenta o custo de renderização e skinning. Exportar uma versão simplificada com animações incorporadas permite usar o mixer existente do Three.js.
+
+## Resultado
+
+20 ossos, skin com até três influências por vértice, ciclos Walk e Run em NLA. A versão GLB tem 3,3 MB e a malha simplificada tem 64 mil vértices no Blender. O .blend preserva rig, pesos e ações editáveis. Demonstração por ?coyote=1 alterna os ciclos a cada oito segundos. Build de produção passou. O primeiro rig usa pesos geométricos e precisa de refinamento artístico após revisão da deformação.
+
+## Correção · Orientação do deslocamento
+
+O GLB exportado aponta para +Z. Corrigir os quartos de volta da demonstração para alinhar o focinho ao sentido do deslocamento nos dois trajetos.
+
+## Revisão · Retorno em curva
+
+Substituir a inversão instantânea por um circuito com dois trechos retos e meias-voltas tangenciais de raio de 85 cm. Reduzir a velocidade antes da curva, transicionar para passos curtos e ajustar pescoço, tronco e cauda durante o retorno. A posição permanece contínua durante a volta.
+
+## Revisão · Movimento simples
+
+Remover as rotações adicionais de pescoço, tronco e cauda aplicadas a cada quadro. Essas alterações sobrepostas ao mixer causaram movimentos indesejados, incluindo rotação da cabeça. Manter somente os ciclos Walk/Run exportados e a orientação do grupo inteiro ao longo da curva. A decisão anterior de adicionar inclinações dos ossos fica substituída por esta simplificação.
+
+## Revisão · Contato com o piso e sombra
+
+Amostrar os limites da malha deformada em 33 fases de cada ciclo no carregamento e interpolar a compensação vertical durante a reprodução. Evitar recalcular todos os vértices a cada quadro. Habilitar castShadow/receiveShadow e acrescentar sombra de contato suave para os modos sem shadow map. Preservar os ossos e a volta simples.
+
+## Integração com main
+
+Integrar a expansão de Midtown/St Clair, Annex/Yorkville e oeste de Toronto recebida na main. Renumerar esta spec para 0091, pois 0089 foi integrada por outra PR e 0090 está em revisão. Specs consultadas: 0005, 0011 e INDEX. Validar testes automatizados e build após a integração. FPS em celular real ainda não medido; demonstração permanece opcional por URL.

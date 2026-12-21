@@ -1,3 +1,4 @@
+import {createCoyoteDemo} from './coyote-demo.js';
 import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
@@ -185,6 +186,7 @@ async function ensureAvatar(){
   }
 }
 let avatarSettled=Boolean(handoff);
+let coyoteDemo=null;
 async function startGame(){
   retry.hidden=true;
   delete content.dataset.failed;
@@ -224,6 +226,10 @@ async function startGame(){
         Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
         stats.streaming?.primeArrival?.([x,z]);
       }
+    }
+    if(flags.get('coyote')==='1'&&!coyoteDemo){
+      coyoteDemo=await createCoyoteDemo(manager.active.scene,avatar.root.position.clone(),
+        (x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0);
     }
   }
   catch(error){
@@ -1318,6 +1324,7 @@ let previous=performance.now(),reviewFrame=0;
 function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
   if(!manager.active)return;
+  if(!manager.loading)coyoteDemo?.update(dt);
   const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy;
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
