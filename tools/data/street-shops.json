@@ -1,5 +1,47 @@
 [
 {
+"osmId": 25795164,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": "Metro",
+"tags": {
+"shop": "supermarket"
+}
+}
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 34188816,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+0.98,
+-0.2
+]
+],
+"nodes": [
+315513065,
+1286332668,
+1387036603,
+3908516143
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 34777212,
 "faces": [
 [
@@ -47,6 +89,35 @@
 ],
 "street": "Davisville Avenue",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 56188118,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1387968035,
+1387968217,
+1416806360,
+1416807000,
+1416807390,
+1416807989,
+1416808878,
+1416809507,
+1416810157,
+2465750808,
+13571029753,
+13689970451
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
 "osmId": 60116989,
@@ -170,6 +241,30 @@
 ],
 "street": "Yonge Street",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 69494954,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.99,
+-0.16
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": "Shoppers Drug Mart",
+"tags": {
+"amenity": "pharmacy"
+}
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
 "osmId": 84806885,
@@ -508,6 +603,26 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631282,
+"faces": [
+[
+0.3,
+0.95
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+535026375,
+13717424660
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631283,
 "faces": [
 [
@@ -540,6 +655,23 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631286,
+"faces": [
+[
+0.3,
+0.95
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631289,
 "faces": [
 [
@@ -558,6 +690,26 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631290,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+7557459417,
+13717334599
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631293,
 "faces": [
 [
@@ -568,6 +720,27 @@
 "nodes": [
 1208721845
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631294,
+"faces": [
+[
+-0.3,
+-0.95
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1208716519,
+1208718676,
+7557332747
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -586,6 +759,44 @@
 "nodes": [
 5079046852,
 13717399281
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631297,
+"faces": [
+[
+0.3,
+0.95
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631299,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -667,6 +878,44 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631308,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.98,
+-0.22
+]
+],
+"nodes": [
+535026380
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631311,
+"faces": [
+[
+0.3,
+0.95
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+7557332740
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631312,
 "faces": [
 [
@@ -681,6 +930,25 @@
 "nodes": [
 7557332746
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631313,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+535026364
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -719,6 +987,28 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631316,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631317,
 "faces": [
 [
@@ -751,6 +1041,27 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631559,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.97,
+-0.25
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631560,
 "faces": [
 [
@@ -760,6 +1071,78 @@
 ],
 "nodes": [
 13717403120
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631561,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.97,
+-0.25
+]
+],
+"nodes": [
+1206957301
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631562,
+"faces": [
+[
+0.3,
+0.95
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631563,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.97,
+0.25
+]
+],
+"nodes": [
+535026357
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631564,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -835,6 +1218,59 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631570,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.97,
+-0.25
+]
+],
+"nodes": [
+5640565980
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631571,
+"faces": [
+[
+0.11,
+0.99
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631594,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631595,
 "faces": [
 [
@@ -845,6 +1281,45 @@
 "nodes": [
 4405581396
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631596,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631597,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.97,
+0.25
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -872,6 +1347,23 @@
 ],
 "nodes": [
 7557472383
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631600,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -914,6 +1406,40 @@
 ],
 "nodes": [
 7557474285
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631604,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631605,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -1002,6 +1528,23 @@
 ],
 "nodes": [
 7557414636
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631876,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -1210,6 +1753,23 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631926,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631927,
 "faces": [
 [
@@ -1220,6 +1780,25 @@
 "nodes": [
 13717408913
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631928,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+13717400056
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -1253,6 +1832,23 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104631931,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104631932,
 "faces": [
 [
@@ -1263,6 +1859,23 @@
 "nodes": [
 7557459425,
 13717408912
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631933,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -1279,6 +1892,25 @@
 11961714335,
 13717408916
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104631935,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+7557459423
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -1343,6 +1975,62 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104935336,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+6358722386
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104935339,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+1405149939,
+7805089336
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104935344,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104935845,
 "faces": [
 [
@@ -1361,6 +2049,58 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104935847,
+"faces": [
+[
+-0.97,
+0.25
+]
+],
+"nodes": [
+288059641,
+2921090760
+],
+"street": "Oriole Parkway",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104937238,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104937239,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": "Go\u00fbter Patisserie",
+"tags": {
+"shop": "bakery"
+}
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104937241,
 "faces": [
 [
@@ -1371,6 +2111,25 @@
 "nodes": [
 7857111436
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104937242,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.93,
+0.37
+]
+],
+"nodes": [
+13570848093
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -1398,6 +2157,23 @@
 ],
 "nodes": [
 7567875455
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104937250,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -1436,6 +2212,40 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104937255,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104937257,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104937258,
 "faces": [
 [
@@ -1445,6 +2255,23 @@
 ],
 "nodes": [
 7567875457
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104937262,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -1483,6 +2310,26 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104938631,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [
+1208674385,
+8426035675
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104938632,
 "faces": [
 [
@@ -1498,6 +2345,65 @@
 7567875464,
 13526712059
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104938636,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104938637,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+6358826488
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104938640,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+1208676825
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -1554,6 +2460,44 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104943767,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+7857078270
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943768,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.95,
+-0.3
+]
+],
+"nodes": [
+1208680689
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104943769,
 "faces": [
 [
@@ -1568,6 +2512,42 @@
 "nodes": [
 13143354234
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943770,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943841,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+0.96,
+-0.26
+]
+],
+"nodes": [
+13704336282
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -1587,6 +2567,25 @@
 7567807671,
 7567807672
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943843,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+0.96,
+-0.26
+]
+],
+"nodes": [
+7567807670
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -1624,6 +2623,25 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104943853,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+-0.95,
+0.3
+]
+],
+"nodes": [
+7567807675
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104943854,
 "faces": [
 [
@@ -1652,6 +2670,81 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104943856,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+-0.95,
+0.3
+]
+],
+"nodes": [
+7567807674
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943886,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943892,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.97,
+-0.22
+]
+],
+"nodes": [
+11961697377,
+13704372179
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943893,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+288057758
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104943963,
 "faces": [
 [
@@ -1661,6 +2754,23 @@
 ],
 "nodes": [
 13704336285
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943964,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -1695,6 +2805,23 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104943967,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104943968,
 "faces": [
 [
@@ -1709,6 +2836,23 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104943969,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104943970,
 "faces": [
 [
@@ -1718,6 +2862,43 @@
 ],
 "nodes": [
 7567862609
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943971,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+535008506,
+7857111032
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104943972,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -1767,6 +2948,23 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104943976,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104943977,
 "faces": [
 [
@@ -1802,6 +3000,23 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104943980,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104943981,
 "faces": [
 [
@@ -1816,6 +3031,23 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104944051,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104944052,
 "faces": [
 [
@@ -1825,6 +3057,23 @@
 ],
 "nodes": [
 7567822675
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944053,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -1890,6 +3139,60 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104944060,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.98,
+0.18
+]
+],
+"nodes": [
+288057956,
+5634148125
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944061,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944062,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104944063,
 "faces": [
 [
@@ -1915,6 +3218,25 @@
 288058313,
 13704367862
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944065,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+288058001
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -1999,6 +3321,25 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104944094,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.98,
+-0.18
+]
+],
+"nodes": [
+9348993385
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104944095,
 "faces": [
 [
@@ -2018,6 +3359,64 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104944096,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.99,
+0.16
+]
+],
+"nodes": [
+1208685999,
+13704367876
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944098,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.98,
+-0.18
+]
+],
+"nodes": [
+7857105739
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944099,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.98,
+-0.18
+]
+],
+"nodes": [
+288057966
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104944100,
 "faces": [
 [
@@ -2031,6 +3430,23 @@
 ],
 "nodes": [
 7567832727
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944101,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -2054,6 +3470,40 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104944291,
+"faces": [
+[
+-0.3,
+-0.95
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944292,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104944293,
 "faces": [
 [
@@ -2064,6 +3514,25 @@
 "nodes": [
 13208823601
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944294,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+1208685117
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -2079,6 +3548,47 @@
 4379364905,
 13208847602
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944301,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+7567822681,
+7567822682
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944304,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+7567822684,
+7857110757,
+12042613169
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -2101,6 +3611,27 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 104944308,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 104944309,
 "faces": [
 [
@@ -2114,6 +3645,23 @@
 ],
 "nodes": [
 7567822683
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 104944311,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -2718,6 +4266,100 @@
 "area": "Davenport Rd and Dupont St"
 },
 {
+"osmId": 114731300,
+"faces": [
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1301135676,
+1301135835,
+11054974009,
+11054974010
+],
+"street": "Redpath Avenue",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 114977459,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1823049790,
+7851670654
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 114978103,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+7836197698
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 114978104,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1726038230
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 114978106,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1726037924
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 114978137,
 "faces": [
 [
@@ -2731,6 +4373,42 @@
 ],
 "nodes": [
 7836218801
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 114978138,
+"faces": [
+[
+-0.25,
+-0.97
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+7836218800
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 114978139,
+"faces": [
+[
+-0.25,
+-0.97
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue East",
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
@@ -2852,6 +4530,28 @@
 "area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
+"osmId": 125308535,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1392112134,
+1392112555,
+1392113231,
+1840733247
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 125308540,
 "faces": [
 [
@@ -2882,6 +4582,28 @@
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 164255442,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 166611988,
 "faces": [
 [
@@ -2898,6 +4620,64 @@
 ],
 "street": "Glebe Road East",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 167925950,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1392109023
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 167925978,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+761870818
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 167925979,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1392108948,
+12770867218
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
 "osmId": 179548844,
@@ -2928,6 +4708,47 @@
 "area": "Davenport Rd and Dupont St"
 },
 {
+"osmId": 205572534,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+1038839007,
+7076492822,
+12770882864,
+12770882865
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 205572535,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+538151389
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 236260772,
 "faces": [
 [
@@ -2939,6 +4760,25 @@
 13704336283,
 13704336284
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 238880204,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+1.0,
+-0.06
+]
+],
+"nodes": [
+7567875462
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -3213,6 +5053,325 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 661895066,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.98,
+0.18
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895067,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+4455114193
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895068,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895069,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.99,
+0.1
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895070,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.99,
+0.1
+]
+],
+"nodes": [
+7557472382
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895115,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7084058788
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895116,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895117,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895118,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+14266388101
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895121,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895122,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895123,
+"faces": [
+[
+-0.3,
+-0.95
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895124,
+"faces": [
+[
+-0.3,
+-0.95
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895824,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+5642732333,
+11582713251,
+13717400214
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895826,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+4482681014
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895827,
+"faces": [
+[
+-0.3,
+-0.95
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7557493580
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 661895828,
 "faces": [
 [
@@ -3231,6 +5390,122 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 661895829,
+"faces": [
+[
+-0.3,
+-0.95
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895830,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661895833,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661896012,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661896013,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661896014,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 661896015,
 "faces": [
 [
@@ -3241,6 +5516,92 @@
 "nodes": [
 13717400810
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661896016,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661896017,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661896018,
+"faces": [
+[
+-0.3,
+-0.95
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 661896019,
+"faces": [
+[
+-0.3,
+-0.95
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -3279,6 +5640,25 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 661896023,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+11582690531
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 661896024,
 "faces": [
 [
@@ -3293,6 +5673,59 @@
 "nodes": [
 11961734036,
 13717400806
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 662379830,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.98,
+0.18
+]
+],
+"nodes": [
+7567822673
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 662381220,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 662381824,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
@@ -3895,6 +6328,25 @@
 ],
 "street": "Oakwood Avenue",
 "area": "West of Bathurst St (Dufferin to Bathurst)"
+},
+{
+"osmId": 662964850,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+7836197264
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
 "osmId": 662964864,
@@ -5420,6 +7872,23 @@
 "area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
+"osmId": 664727676,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
 "osmId": 664727677,
 "faces": [
 [
@@ -5453,6 +7922,72 @@
 "nodes": [
 7567832728
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 664727679,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 664727680,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 664727681,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
@@ -5673,6 +8208,70 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 804505664,
+"faces": [
+[
+0.26,
+0.96
+],
+[
+-0.97,
+0.26
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 804505686,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 804505786,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
 "osmId": 804505787,
 "faces": [
 [
@@ -5682,6 +8281,112 @@
 ],
 "nodes": [
 7620476430
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 804505871,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 804505887,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 804505939,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"corner": true,
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 804506015,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
+],
+"street": "Eglinton Avenue East",
+"area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 804506018,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [],
+"extra": [
+{
+"name": ""
+}
 ],
 "street": "Eglinton Avenue East",
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
@@ -5735,6 +8440,45 @@
 "nodes": [
 7557493582
 ],
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 809385854,
+"faces": [
+[
+0.3,
+0.95
+],
+[
+-0.98,
+0.17
+]
+],
+"nodes": [
+1219711749
+],
+"corner": true,
+"street": "Eglinton Avenue West",
+"area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 1057795533,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.98,
+0.18
+]
+],
+"nodes": [
+1219705881
+],
+"corner": true,
+"levels": 4,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },

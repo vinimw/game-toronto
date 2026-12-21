@@ -62,6 +62,11 @@ export const SHOP={ground:4.1,storey:3.3,parapet:.85,depth:4.6,minUnit:3.4,doorW
 const SIGNS={'excellent custom cleaners':'EXCELLENT CLEANERS','forest hill barber shop':'FOREST HILL BARBER','niro & orna hair design':'NIRO + ORNA HAIR',
   'francesca salon & spa':'FRANCESCA SALON',"tina's health centre":"TINA'S HEALTH",'greenhouse juice co.':'GREENHOUSE JUICE CO.','forest hill cigars':'FOREST HILL CIGARS','fantasy dry cleaning & alteration':'FANTASY CLEANING','evergreen natural foods':'EVERGREEN FOODS','the medicine shoppe':'MEDICINE SHOPPE','gourmet kitchens social catering':'GOURMET KITCHENS','mimi & ri inc.':'MIMI + RI','blue paisley fine rugs':'BLUE PAISLEY FINE RUGS','smilesquad kids dental':'SMILESQUAD KIDS DENTAL',
   'lunaloom boutique':'LUNALOOM','village juicery':'VILLAGE JUICERY','forest hill pets':'FOREST HILL PETS','the village chill':'THE VILLAGE CHILL',
+  // Spec 0098: the long names of Eglinton Ave.
+  'herbal magic weight loss & nutrition centres':'HERBAL MAGIC','slavens & associates real estate inc. brokerage':'SLAVENS REAL ESTATE','osuuspankki finnish credit union limited':'FINNISH CREDIT UNION',
+  'dr. steven stern dr. jonathan stern':'DR. STERN','central toronto veterinary referral clinic':'CENTRAL TORONTO VET','dr. eric sande periodontics & implant dentistry':'DR. SANDE PERIODONTICS',
+  "guillermo's creative hair studio":"GUILLERMO'S HAIR STUDIO",'the act one academy':'ACT ONE ACADEMY','dr. carrie hui, b.h.sc., d.d.s.':'DR. CARRIE HUI',
+  'toronto head & neck clinic':'HEAD + NECK CLINIC','m&j jewellery':'M+J JEWELLERY','yonge fresh market':'YONGE FRESH','grand central hair design':'GRAND CENTRAL HAIR',
   'kitchen table':'KITCHEN TABLE','le petit pain':'LE PETIT PAIN','what a bagel!':'WHAT A BAGEL!','type books':'TYPE BOOKS'};
 export const signText=name=>{const key=String(name??'').trim().toLowerCase();return (SIGNS[key]??key.toUpperCase()).replace(/[^A-Z0-9 +.'!-]/g,'').trim();};
 
@@ -93,8 +98,13 @@ export function unitStyle(name,kind){
   return {fascia:base,letters:own?.letters??letters,awning:awning?base:null};
 }
 
-const edgeFor=(l,dir)=>{
+const blankStyle=key=>{const h=hash(key),[fascia,letters]=VILLAGE[h%VILLAGE.length];return {fascia,letters,awning:h%3?null:fascia};};
+
+const edgeFor=(l,dir,outer=false)=>{
   const list=edges(l.points).filter(e=>e.length>=4);
+  // Spec 0098: of the walls that look to the street, the one standing on it (not a recessed or rear wall that is a hair better aligned).
+  const facing=outer?list.filter(e=>e.normal[0]*dir[0]+e.normal[1]*dir[1]>.85):[];
+  if(facing.length)return facing.reduce((b,e)=>e.mid[0]*dir[0]+e.mid[1]*dir[1]>b.mid[0]*dir[0]+b.mid[1]*dir[1]?e:b);
   return list.reduce((b,e)=>e.normal[0]*dir[0]+e.normal[1]*dir[1]>b.normal[0]*dir[0]+b.normal[1]*dir[1]?e:b);
 };
 const segPoint=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],n=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/n));return {t:t*Math.sqrt(n),d:Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)};};
@@ -103,15 +113,26 @@ const segPoint=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],n=dx*dx+dz*dz||1,t=Math
 export function villageShopLayout(l){
   const spec=shopById(l.id);if(!spec)return null;
   const fronts=[];
-  for(const dir of spec.faces){const e=edgeFor(l,dir);if(!fronts.some(f=>f.a===e.a&&f.b===e.b))fronts.push({...e,units:[]});}
-  const units=[];
+  for(const dir of spec.faces){const e=edgeFor(l,dir,Boolean(spec.corner||spec.street&&spec.extra));if(!fronts.some(f=>f.a===e.a&&f.b===e.b))fronts.push({...e,units:[]});}
+  // Spec 0098: a corner building's shops stand on the avenue (front 0); only those that do not fit go to the side street,
+  // the ones nearest to it first.
+  const side=new Set();
+  if(spec.corner&&fronts.length>1){
+    const named=(l.features??[]).filter(f=>f.tags?.name),room=Math.max(1,Math.floor((fronts[0].length-.8)/SHOP.minUnit));
+    const lean=f=>segPoint(f.point,fronts[1].a,fronts[1].b).d-segPoint(f.point,fronts[0].a,fronts[0].b).d;
+    named.sort((p,q)=>lean(p)-lean(q)).slice(0,Math.max(0,named.length-room)).forEach(f=>side.add(f.osmId));
+  }
   for(const f of l.features??[]){
     if(!f.tags?.name)continue;
     let best=null;
-    fronts.forEach((fr,i)=>{const s=segPoint(f.point,fr.a,fr.b);if(!best||s.d<best.d)best={i,...s};});
+    fronts.forEach((fr,i)=>{if(spec.corner&&fronts.length>1&&i!==(side.has(f.osmId)?1:0))return;const s=segPoint(f.point,fr.a,fr.b);if(!best||s.d<best.d)best={i,...s};});
     fronts[best.i].units.push({name:f.tags.name,kind:unitKind(f.tags),osmId:f.osmId,at:best.t,tags:f.tags});
   }
-  for(const x of spec.extra??[])fronts[0].units.push({name:x.name,kind:x.kind,at:fronts[0].length/2,tags:{}});
+  for(const x of spec.extra??[]){
+    // Spec 0098: a shop building with no shop named in OSM gets plain units about 8 m wide, each with a blank fascia of its own colour.
+    const n=!x.name&&spec.street?Math.max(1,Math.round(fronts[0].length/8)):1;
+    for(let i=0;i<n;i++)fronts[0].units.push({name:x.name,kind:x.kind??unitKind(x.tags),at:fronts[0].length*(i+.5)/n,tags:x.tags??{},...(spec.street&&!x.name?{blank:`${l.osmId}-${i}`}:{})});
+  }
   fronts.forEach((fr,fi)=>{
     fr.units.sort((p,q)=>p.at-q.at);
     if(!fr.units.length&&fi===0)fr.units.push({name:'',kind:'shop',at:fr.length/2,tags:{}});
@@ -120,10 +141,11 @@ export function villageShopLayout(l){
     const lo=.4,hi=fr.length-.4,cut=[lo,...fr.units.slice(1).map((u,i)=>(fr.units[i].at+u.at)/2),hi];
     for(let i=1;i<n;i++)cut[i]=Math.max(cut[i],cut[i-1]+SHOP.minUnit);
     for(let i=n-1;i>=1;i--)cut[i]=Math.min(cut[i],cut[i+1]-SHOP.minUnit);
-    fr.units.forEach((u,i)=>{u.t0=cut[i];u.t1=cut[i+1];u.sign=signText(u.name);u.style=unitStyle(u.name,u.kind);u.front=fi;
-      u.slug=(u.name||`unit-${l.osmId}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');});
+    fr.units.forEach((u,i)=>{u.t0=cut[i];u.t1=cut[i+1];u.sign=signText(u.name);u.style=u.blank?blankStyle(u.blank):unitStyle(u.name,u.kind);u.front=fi;
+      u.slug=(u.name||`unit-${u.blank??l.osmId}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');});
   });
-  return {spec,fronts:fronts.filter(f=>f.units.length)};
+  // `sides`: the cross-street wall of a corner building, without a shopfront (spec 0098).
+  return {spec,fronts:fronts.filter(f=>f.units.length),sides:spec.corner?fronts.filter(f=>!f.units.length):[]};
 }
 // The unit's door: centred in a narrow unit, a third of the way in a wide one.
 export const unitDoor=u=>{const w=u.t1-u.t0;return u.t0+(w<6.2?w/2:Math.min(w/2,w*.34+.4));};

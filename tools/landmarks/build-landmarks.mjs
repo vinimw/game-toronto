@@ -72,9 +72,9 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
 for(const {id} of ALL_SHOPS)builders[id]=[buildVillageShop,['near','far']];
 builders['tower-hill-plaza']=[buildTowerHillPlaza,['near']]; // spec 0088
 builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0091
-const only=process.argv[2];
+const only=process.argv[2],some=only?.includes(',')?new Set(only.split(',')):null; // spec 0098: a comma-separated list builds just those
 for(const [id,[build,details]] of Object.entries(builders)){
-  if(only&&only!==id&&!(only.endsWith('*')&&id.startsWith(only.slice(0,-1))))continue; // spec 0089: `shop-*` builds every street shop
+  if(some?!some.has(id):only&&only!==id&&!(only.endsWith('*')&&id.startsWith(only.slice(0,-1))))continue; // spec 0089: `shop-*` builds every street shop
   for(const detail of details){
     const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
     scene.add(await build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0}));

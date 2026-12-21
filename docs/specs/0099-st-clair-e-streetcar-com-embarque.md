@@ -12,7 +12,7 @@ Pedido do usuário: na região da St Clair, melhorar gráficos e árvores e arru
 
 ## Decisão
 1. **Uma seção só para a avenida (Dufferin à Yonge).** O importador (`finish_right_of_way`, `tools/toronto_corridor.py`) desloca os nós do OSM para uma seção única em volta do eixo do streetcar: trilhos a ±1,75 m, plataformas de 3,05 a 5,3 m, pistas de 5,6 m com centro a 8,2 m, calçadas de 3,2 m com centro a 12,6 m. Nenhum nó anda mais de 4,5 m. As regras de "avenida pronta" da 0095 (calçada larga, mobiliário fora da faixa de caminhar) passam a valer para as duas pistas de mão única da St Clair (`tidyAvenue`).
-2. **Lojas.** A janela `ST_CLAIR` do seletor põe a avenida toda no estilo Forest Hill Village: 145 prédios novos (376 no total). Prédios `train_station` ficam fora.
+2. **Lojas.** A janela `ST_CLAIR` do seletor põe a avenida toda no estilo Forest Hill Village: 145 prédios novos (519 no total com os da spec 0098). Prédios `train_station` ficam fora.
 3. **Linha (`src/streetcar-line.js`, pura).** `public/data/toronto-streetcar.json` traz eixo, trajeto, plataformas do OSM e cruzamentos. São 14 paradas: St Clair West Station, Spadina, Russell Hill, Dunvegan, Avenue Rd, Deer Park, St Clair Station e a volta pela Yonge. Oito carros param em todas, abrem por 5 s, fecham e só então andam. Eles freiam se ela estiver no trilho.
 4. **Embarque (`src/streetcar-ride.js`, puro).** Só com a porta toda aberta, carro parado e ela do lado da plataforma. A bordo ela vai com o carro, a câmera gira junto e o arrasto continua livre. Ela desce em qualquer parada seguinte; na última, antes do túnel, desce sempre.
 5. **Túnel (`src/streetcar-tunnel.js`).** Rampa de 78 m que desce 5 m entre muros, fachada de concreto com o nome da estação e interior iluminado que escurece até o preto. O chão é uma grade de 8 m, larga demais para uma vala de 7 m; por isso o chão e as superfícies da rua são recortados no shader só nos dois setores das rampas. O carro escurece ao entrar e some. A rampa é sólida para a personagem.
@@ -30,7 +30,7 @@ Pedido do usuário: na região da St Clair, melhorar gráficos e árvores e arru
 - **Performance:** o desenho dos carros usa 10 draw calls, 4.800 triângulos por carro e só existe a menos de 420 m. A simulação roda sempre, sem malhas. O descarte no shader fica restrito aos dois setores das rampas.
 - **Medição em celular real não foi feita** nesta PR.
 - **Dados:** 1.004 setores jogáveis; o modelo do Churchill Park ficou menor sem as árvores.
-- **Conflito esperado** com a spec 0098 (lojas da Eglinton) em `select_street_shops.py`, `street-shops` e `toronto-landmarks.json`: rodar de novo o seletor e o importador.
+- **Junção com a spec 0098** (lojas da Eglinton): o seletor de lojas foi rodado de novo com as duas janelas e a lista é a união exata das duas PRs.
 
 ## Resultado
 Arquivos novos: `src/streetcar-{line,ride,service,stops,tunnel,vehicle}.js`, `public/data/toronto-streetcar.json`, `tests/st-clair-streetcar.test.js`. Verificado com os testes e no jogo (Chromium, renderização por software): embarcar na St Clair West, viajar e descer na Spadina; embarcar na St Clair Station; túnel, plataformas, lojas e árvores em capturas.
