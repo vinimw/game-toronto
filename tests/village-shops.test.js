@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync,existsSync} from 'node:fs';
 import {VILLAGE_SHOPS,villageShopAnchors} from '../src/village-shops.js';
+import {libraryAnchors,libraryObstacles} from '../src/wychwood-library.js';
 import {PLAZA_ID,plazaAnchors,plazaObstacles} from '../src/tower-hill-plaza.js';
 import {LANDMARK_MODELS} from '../src/toronto-landmarks.js';
 import {TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
@@ -22,8 +23,8 @@ test('every Forest Hill Village shop is an imported landmark with a model', () =
 });
 
 test('shop and plaza spawn anchors resolve', () => {
-  const ids=new Set([...villageShopAnchors(list),...plazaAnchors(list)].map(a=>a.id));
-  for(const id of ['fhv:bmo','fhv:td','fhv:starbucks','fhv:rexall','fhv:scotiabank','fhv:cibc','fhv:kitchen-table','fhv:joe-fresh','fhv:harvey-s','fhv:wychwood-pub','tower-hill-plaza:entrance'])assert.ok(ids.has(id),id);
+  const ids=new Set([...villageShopAnchors(list),...plazaAnchors(list),...libraryAnchors(list)].map(a=>a.id));
+  for(const id of ['fhv:bmo','fhv:td','fhv:starbucks','fhv:rexall','fhv:scotiabank','fhv:cibc','fhv:kitchen-table','fhv:joe-fresh','fhv:harvey-s','fhv:wychwood-pub','fhv:club-pilates','fhv:blue-paisley-fine-rugs','wychwood-library:entrance','tower-hill-plaza:entrance'])assert.ok(ids.has(id),id);
 });
 
 test('Tower Hill Plaza is a discovery landmark with solid props', () => {
@@ -31,4 +32,11 @@ test('Tower Hill Plaza is a discovery landmark with solid props', () => {
   assert.ok(a?.discovery&&a.landmark===PLAZA_ID);
   assert.ok(list.some(l=>l.id===PLAZA_ID));
   assert.ok(plazaObstacles().length>10);
+});
+
+test('the Wychwood library is a landmark with its model and a solid planter', () => {
+  assert.ok(list.some(l=>l.id==='wychwood-library'));
+  assert.ok(LANDMARK_MODELS['wychwood-library']?.near);
+  assert.ok(existsSync(new URL('../public/assets/landmarks/wychwood-library-near.glb',import.meta.url)));
+  assert.equal(libraryObstacles().length,1);
 });

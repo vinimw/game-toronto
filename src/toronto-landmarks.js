@@ -25,6 +25,7 @@ import {secondCupObstacles,secondCupAnchors} from './second-cup.js';
 import {loblawsAnchors} from './loblaws.js';
 import {VILLAGE_SHOPS,villageShopAnchors} from './village-shops.js';
 import {plazaObstacles,plazaAnchors} from './tower-hill-plaza.js';
+import {libraryAnchors,libraryObstacles} from './wychwood-library.js';
 import {izakayaObstacles} from './baldwin-23.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
 import {parkedCarGroup} from './toronto-traffic.js';
@@ -64,6 +65,7 @@ export const LANDMARK_MODELS={
 };
 // Spec 0088: Forest Hill Village's shopfronts (one model per building; far is the plain massing).
 for(const {id} of VILLAGE_SHOPS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:300};
+LANDMARK_MODELS['wychwood-library']={far:'assets/landmarks/wychwood-library-far.glb',near:'assets/landmarks/wychwood-library-near.glb',nearRadius:300}; // spec 0090
 LANDMARK_MODELS['tower-hill-plaza']={near:'assets/landmarks/tower-hill-plaza-near.glb',nearRadius:300}; // spec 0088
 const MARGIN=150;
 // Spec 0043: the CN Tower is the map's reference point and is seen from across the city. Its
@@ -100,6 +102,7 @@ export function landmarkObstacles(data){
     if(l.id==='casa-loma'||l.id==='spadina-house'||l.id==='loblaws-st-clair')out.push(...dressingObstacles(l)); // spec 0085 (revisões 1 e 2): walls, hedges, fountains, the ramp's parapets
     if(l.id==='casa-loma')out.push({...polygonObstacle('landmark:casa-loma:vintage-car',casaLomaCar(l).ring,{kind:'furniture',landmark:l.id}),height:2.1}); // revisão 2
     if(l.id==='spadina-house')out.push(polygonObstacle('landmark:spadina-house:verandah',verandahRing(l),{kind:'building',landmark:l.id}));
+    if(l.id==='wychwood-library')out.push(...libraryObstacles()); // spec 0090: the planter
     if(l.id==='second-cup')out.push(...secondCupObstacles(l)); // spec 0085 (revisão 2): the patio tables
     if(l.id==='street-grill-bar')out.push(...streetGrillObstacles(l)); // spec 0083: the patio fence and the easel
     if(l.id==='japanese-yakitori-izakaya')out.push(...izakayaObstacles(l)); // revisão 1: the deck's planter boxes
@@ -176,7 +179,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
   const anchors=[...parkerAnchors(data?.landmarks),...line5Anchors(data?.landmarks),...parkwoodAnchors(data?.landmarks),...eglintonWestAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton')),
-    ...chinatownAnchors(data?.landmarks),...casaLomaAnchors(data?.landmarks),...spadinaAnchors(data?.landmarks),...churchillAnchors(data?.landmarks),...secondCupAnchors(data?.landmarks),...loblawsAnchors(data?.landmarks),...villageShopAnchors(data?.landmarks),...plazaAnchors(data?.landmarks)]; // spec 0083: Chinatown's corners and Street Grill Bar
+    ...chinatownAnchors(data?.landmarks),...libraryAnchors(data?.landmarks),...casaLomaAnchors(data?.landmarks),...spadinaAnchors(data?.landmarks),...churchillAnchors(data?.landmarks),...secondCupAnchors(data?.landmarks),...loblawsAnchors(data?.landmarks),...villageShopAnchors(data?.landmarks),...plazaAnchors(data?.landmarks)]; // spec 0083: Chinatown's corners and Street Grill Bar
   if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},

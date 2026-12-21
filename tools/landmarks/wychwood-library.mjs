@@ -1,0 +1,100 @@
+// Toronto Public Library – Wychwood (docs/specs/0090). SOURCES: the OSM outline and the owner's Street View reference (brick
+// gable with limestone trim and an arched door, a modern glass wing, a planter with grasses along the walk). ESTIMATED: every
+// proportion, the window rhythm and the colours; no photo is traced or shipped.
+import * as THREE from 'three';
+import {Batch,mat,prism} from './lib.mjs';
+import {textBoxes} from './letters.mjs';
+import {toLandmark} from '../../src/landmark-frame.js';
+import {HALL,ADDITION,FRONT,PLANTER,BENCH} from '../../src/wychwood-library.js';
+
+const M={
+  brick:mat('library-brick',0x7a3f33,{roughness:.93}),stone:mat('library-limestone',0xcbbfa0,{roughness:.8}),
+  slate:mat('library-slate',0x464c53,{roughness:.8}),metal:mat('library-metal',0x353b41,{roughness:.6}),
+  glass:mat('library-glass',0x8fb0bd,{roughness:.05,metalness:.15,transparent:true,opacity:.35,depthWrite:false}),
+  pane:mat('library-pane',0x26323a,{roughness:.15,metalness:.15}),wood:mat('library-door',0x3a2a20,{roughness:.6}),
+  concrete:mat('library-concrete',0xb3afa5,{roughness:.9}),soil:mat('library-soil',0x4a3a2c,{roughness:1}),
+  green:mat('library-plants',0x55743f,{roughness:1}),purple:mat('library-flowers',0x6e5c8e,{roughness:1}),grass:mat('library-grass',0x93a063,{roughness:1}),
+  sign:mat('library-sign',0x1f5fa8,{roughness:.5}),steel:mat('library-steel',0xb8bcc0,{roughness:.4}),
+  trunk:mat('library-trunk',0x5b4632,{roughness:1}),leaf:mat('library-leaf',0x4f7a3a,{roughness:1}),
+  bench:mat('library-bench',0x9a6a3c,{roughness:.7}),
+};
+const BOX=new THREE.BoxGeometry(1,1,1),SPH=new THREE.SphereGeometry(1,8,6),CYL=new THREE.CylinderGeometry(1,1,1,8);
+const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2;
+const solid=r=>area(r)<0?[...r].reverse():r;
+// An arch in a stone surround: an outline with a rounded head, a hole inside it.
+const archShape=(w,h,r,hole)=>{const s=new THREE.Shape(),k=w/2;s.moveTo(-k,0);s.lineTo(k,0);s.lineTo(k,h-k);s.absarc(0,h-k,k,0,Math.PI,false);s.lineTo(-k,0);
+  if(hole){const q=new THREE.Path(),i=k-r;q.moveTo(-i,0);q.lineTo(-i,h-k);q.absarc(0,h-k,i,Math.PI,0,true);q.lineTo(i,0);q.lineTo(-i,0);s.holes.push(q);}return s;};
+const extrude=(shape,depth)=>new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:10});
+const gableGeometry=(w,rise,len)=>{const k=w/2,p=[[-k,0,0],[k,0,0],[0,rise,0],[-k,0,-len],[k,0,-len],[0,rise,-len]],f=[[0,1,2],[3,5,4],[0,2,5,3],[1,4,5,2],[0,3,4,1]],pos=[];
+  for(const face of f)for(let i=1;i<face.length-1;i++)pos.push(...p[face[0]],...p[face[i]],...p[face[i+1]]);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;};
+
+export function buildWychwoodLibrary(l,detail='near',{ground=()=>0}={}){
+  const B=new Batch(),L=r=>solid(r.map(p=>toLandmark(l,p))),hall=L(HALL),add=L(ADDITION);
+  const datum=Math.max(...[FRONT[0],FRONT[1],...ADDITION.slice(0,3)].map(p=>ground(...toLandmark(l,p))));
+  const Y=y=>datum+y,low=Math.min(...hall.concat(add).map(p=>ground(...p)))-1;
+  const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;
+  const finish=()=>{for(const mesh of B.meshes(l.id))root.add(mesh);root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0090'};return root;};
+  const EAVE=7,RISE=5.2,ADD_H=7.6;
+  // A frame along an edge a→b: t along it, y up, `out` away from the building (the outline runs clockwise on the map).
+  const frame=(a,b)=>{const la=toLandmark(l,a),lb=toLandmark(l,b),len=Math.hypot(lb[0]-la[0],lb[1]-la[1]),d=[(lb[0]-la[0])/len,(lb[1]-la[1])/len],n=[-d[1],d[0]];
+    const basis=new THREE.Matrix4().makeBasis(new THREE.Vector3(d[0],0,d[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]));
+    return {o:la,len,d,n,at:(t,y,out)=>new THREE.Matrix4().makeTranslation(la[0],0,la[1]).multiply(basis).multiply(new THREE.Matrix4().makeTranslation(t,Y(y),out))};};
+  const put=(F,m,g,t,y,out,sx,sy,sz)=>B.add(m,g,F.at(t,y,out).multiply(new THREE.Matrix4().makeScale(sx,sy,sz)));
+  const box=(F,m,t,y,out,w,h,dp)=>put(F,m,BOX,t,y,out,w,h,dp);
+
+  // Shell: the hall's brick, the addition's metal cladding, a plinth under the street.
+  B.add(M.brick,prism(hall,low,Y(EAVE),{top:false,bottom:true}));
+  B.add(M.metal,prism(add,low,Y(ADD_H),{top:true,bottom:true}));
+  const H=frame(FRONT[0],FRONT[1]),W=H.len,DEPTH=24.6;
+  // Gable roof (ridge east–west) with a brick gable wall in front, closed ends.
+  B.add(M.slate,gableGeometry(W+.5,RISE,DEPTH-.5),H.at(W/2,EAVE,-.5));
+  const gw=new THREE.Shape();gw.moveTo(-W/2,0);gw.lineTo(W/2,0);gw.lineTo(0,RISE);gw.lineTo(-W/2,0);
+  B.add(M.brick,extrude(gw,.5),H.at(W/2,EAVE,-.5));
+  if(detail==='far')return finish();
+
+  // ---- The front (west): plinth, string courses, the arched entrance, the great window, the gable coping.
+  box(H,M.stone,W/2,.5,.1,W+.2,1,.25);box(H,M.stone,W/2,4.3,.06,W+.1,.22,.2);box(H,M.stone,W/2,EAVE,.1,W+.3,.28,.3);
+  for(const t of [.15,W-.15])box(H,M.stone,t,3.5,.05,.35,7,.35); // quoin piers at the corners
+  B.add(M.stone,extrude(archShape(4.6,4.2,.55,true),.4),H.at(W/2,0,.02)); // the arched stone surround
+  B.add(M.pane,extrude(archShape(3.5,3.6,0,false),.1),H.at(W/2,.1,-.1));
+  box(H,M.wood,W/2-.85,1.6,.2,.12,3.1,.12);box(H,M.wood,W/2+.85,1.6,.2,.12,3.1,.12);box(H,M.wood,W/2,3.0,.2,3.2,.12,.12);
+  box(H,M.stone,W/2,.1,1.1,5.2,.2,1.5);box(H,M.stone,W/2,.25,.6,4.6,.14,.9);
+  for(const t of [2.3,W-2.3]){ // ground-floor windows either side
+    box(H,M.stone,t,2.55,.05,2.9,2.9,.12);box(H,M.pane,t,2.55,.13,2.45,2.45,.1);
+    box(H,M.stone,t,2.55,.22,.1,2.45,.08);box(H,M.stone,t,2.55,.22,2.45,.1,.08);box(H,M.stone,t,1.05,.25,3.1,.18,.4);}
+  // The great window over the door: six panes under a stone frame, with its sill.
+  box(H,M.stone,W/2,6.55,.05,6.2,3.8,.12);box(H,M.pane,W/2,6.55,.13,5.6,3.2,.1);
+  for(const dx of [-1.4,0,1.4])box(H,M.stone,W/2+dx,6.55,.24,.14,3.2,.12);box(H,M.stone,W/2,6.55,.24,5.6,.14,.12);box(H,M.stone,W/2,4.8,.3,6.4,.2,.4);
+  box(H,M.stone,W/2,9.7,.05,.9,1.7,.12);box(H,M.pane,W/2,9.7,.12,.5,1.4,.06); // the slit window in the gable
+  for(const s of [-1,1]){const ang=Math.atan2(RISE,W/2),len=Math.hypot(W/2,RISE)+.4; // coping along the sloping edges
+    B.add(M.stone,BOX,H.at(W/2+s*W/4,EAVE+RISE/2,.1).multiply(new THREE.Matrix4().makeRotationZ(-s*ang)).multiply(new THREE.Matrix4().makeScale(len,.28,.34)));}
+  // ---- The north wall of the hall: two rows of tall windows.
+  const N=frame(HALL[0],HALL[1]);
+  for(let i=0;i<6;i++){const t=2.6+i*3.4;for(const y of [2.4,5.5]){box(N,M.stone,t,y,.03,1.7,2.4,.1);box(N,M.pane,t,y,.09,1.35,2.05,.08);box(N,M.stone,t,y-1.25,.14,1.9,.14,.3);}}
+  // The chimney and a pair of gable skylights stay out; one chimney marks the roofline.
+  box(H,M.brick,W/2-3.6,EAVE+RISE-.6,-9,1.2,4,1.2);box(H,M.stone,W/2-3.6,EAVE+RISE+1.5,-9,1.5,.25,1.5);
+
+  // ---- The glass addition: curtain walls on every outline edge, dark panels above, a roof slab, the sign.
+  const edgesA=ADDITION.slice(0,-1).map((p,i)=>[p,ADDITION[i+1]]);
+  let longest=null;
+  for(const [a,b] of edgesA){const F=frame(a,b);if(F.len<1.5)continue;
+    box(F,M.glass,F.len/2,3.1,.05,F.len,5.4,.06);box(F,M.metal,F.len/2,.45,.04,F.len,.9,.12);box(F,M.metal,F.len/2,6.9,.04,F.len,1.4,.2);
+    const n=Math.max(1,Math.round(F.len/1.6));for(let i=0;i<=n;i++)box(F,M.metal,i*F.len/n,3.1,.08,.1,5.4,.14);
+    if(F.n[0]<-.5&&(!longest||F.len>longest.len))longest=F;}
+  B.add(M.metal,prism(add.map(([x,z])=>{const c=add.reduce((s,p)=>[s[0]+p[0]/add.length,s[1]+p[1]/add.length],[0,0]);return [x+(x-c[0])*.04,z+(z-c[1])*.04];}),Y(ADD_H),Y(ADD_H+.35),{top:true,bottom:true}));
+  if(longest)for(const {geometry,matrix} of textBoxes('LIBRARY',{height:.62,stroke:.12,depth:.04}))
+    B.add(M.steel,geometry,longest.at(longest.len/2-1.4,6.85,.17).multiply(new THREE.Matrix4().makeRotationY(Math.PI)).multiply(new THREE.Matrix4().makeTranslation(-.4,0,0)).multiply(matrix));
+
+  // ---- The forecourt: the concrete planter with grasses and perennials, a monolith sign, a bench, two young trees.
+  const P=frame(PLANTER[0],PLANTER[1]);
+  box(P,M.concrete,P.len/2,.3,0,P.len+.4,.6,2.2);box(P,M.soil,P.len/2,.62,0,P.len,.1,1.8);
+  for(let i=0;i<Math.floor(P.len*1.6);i++){const t=.4+i/1.6,s=.28+((i*37)%5)*.05;
+    put(P,i%3?M.green:M.purple,SPH,t,.75+s*.6,((i*53)%7-3)*.22,s*1.2,s,s*1.2);if(i%2)put(P,M.grass,CYL,t+.2,.95,((i*29)%5-2)*.25,.05,.7,.05);}
+  box(P,M.steel,P.len*.55,1.4,.9,.5,2.4,.22);box(P,M.sign,P.len*.55,1.75,1.02,.34,1.1,.03);
+  const bn=toLandmark(l,BENCH);B.add(M.bench,BOX,new THREE.Matrix4().makeTranslation(bn[0],Y(.5),bn[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(H.n[0],H.n[1])+Math.PI/2)).multiply(new THREE.Matrix4().makeScale(1.8,.12,.5)));
+  for(const [t,out] of [[W/2-3.5,4.4],[W+2.5,5.8]]){const q=H.at(t,0,out).multiply(new THREE.Matrix4().makeTranslation(0,0,0));
+    B.add(M.trunk,CYL,q.clone().multiply(new THREE.Matrix4().makeTranslation(0,Y(1.4)-datum,0)).multiply(new THREE.Matrix4().makeScale(.12,1.4,.12)));
+    B.add(M.leaf,SPH,q.clone().multiply(new THREE.Matrix4().makeTranslation(0,Y(3.5)-datum,0)).multiply(new THREE.Matrix4().makeScale(1.3,1.5,1.3)));}
+  return finish();
+}
