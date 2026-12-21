@@ -46,3 +46,9 @@ Main integrada no commit b3b4a53 sem conflitos. Build de produção aprovado; 51
 Integrar as PRs #84 e #86 (lojas St Clair/Vaughan Rd, biblioteca Wychwood e faixa comercial Bathurst), até 20b3066. Renumerar a spec do coyote para 0092, preservando a 0091 integrada pela biblioteca. A rodada anterior completa terminou aprovada: 510 testes JavaScript e 14 testes Python do importador. Nesta sincronização, verificar build e testes das áreas alteradas, sem repetir a reconstrução integral de 35 minutos do mapa, pois não há alterações nossas no importador.
 
 Resultado da segunda sincronização: merge sem conflitos, build aprovado e 19 testes direcionados aprovados (lojas, biblioteca e carregamento); diff verificado sem erros de whitespace.
+
+## Terceira sincronização com main · Pages
+
+Integrar a PR #88, main 44b2161 (spec 0093), que aprova os modelos dos landmarks pelo manifesto. Incluir explicitamente somente assets/animals/coyote-rig.glb na allowlist para a demonstração não bloquear a publicação. Não aprovar a pasta de origem nem liberar arquivos por extensão. Depende de 0093; afeta tools/check-pages-dist.mjs.
+
+Validação desta sincronização: build aprovado e tools/check-pages-dist.mjs aprovado (Pages artifact verified); integração sem conflitos.
