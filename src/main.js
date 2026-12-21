@@ -1,3 +1,4 @@
+import {createMontclairCoyotes} from './montclair-coyotes.js';
 import {createCoyoteDemo} from './coyote-demo.js';
 import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
@@ -187,6 +188,7 @@ async function ensureAvatar(){
 }
 let avatarSettled=Boolean(handoff);
 let coyoteDemo=null;
+const montclairCoyotes=createMontclairCoyotes();
 async function startGame(){
   retry.hidden=true;
   delete content.dataset.failed;
@@ -320,6 +322,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   },
   onBusy(busy){
     controls.reset();
+    if(busy)montclairCoyotes.detach();
     if(busy){transitionStarted=performance.now();firstImageMs=movementReadyMs=firstLandmarkVisibleMs=firstLandmarkDetailedMs=null;gameState.save();hideToast();closeModal();toggleMap(false);nearPortal=null;nearMemory=null;$('action-wrap').classList.add('hidden');}
     if(!busy&&manager.active)movementReadyMs=performance.now()-transitionStarted;
     $('app').setAttribute('aria-busy',String(busy));
@@ -1276,6 +1279,7 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
   showMetro(station);
 };
 if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,barriers:(stats?.streaming?.ferry?.barriers??[]).map(b=>({id:b.id,visible:b.arm.visible,solid:Boolean(stats.physicalObstacles.list().find(o=>o.id===b.obstacle.id))})),boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
+if(reviewCapture)window.coyotesReview=()=>montclairCoyotes.snapshot();
 if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,obstacle:c.diagnostics.obstacle,walk:stats.canWalk(x,z,character.collisionRadius)};};
 if(reviewCapture)window.inspectCameraObstacles=ids=>stats.cameraObstacles.filter(f=>ids.includes(String(f.id)||'')||ids.includes(f.id)).map(f=>({id:f.id,kind:f.kind,min:f.minHeight,h:f.height,pts:f.points}));
 if(reviewCapture)window.bagReview=()=>({items:[...gameState.state.inventory],tickets:ferryTickets(),near:nearFerry?{id:nearFerry.id,kind:nearFerry.kind}:null,gates:ferryTerminals.filter(t=>t.kind==='gate').map(t=>({id:t.id,anchor:t.anchor})),counter:ferryTerminals.find(t=>t.kind==='counter')?.anchor});
@@ -1324,7 +1328,12 @@ let previous=performance.now(),reviewFrame=0;
 function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
   if(!manager.active)return;
-  if(!manager.loading)coyoteDemo?.update(dt);
+  if(!manager.loading){
+    coyoteDemo?.update(dt);
+    montclairCoyotes.update(dt,manager.active.id==='toronto'?manager.active.scene:null,avatar.root.position,
+      (x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,
+      stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true);
+  }
   const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy;
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);

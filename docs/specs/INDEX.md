@@ -98,4 +98,4 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.
 
-| [0092](0092-coyote-rig-demo.md) | Rig e demonstração de caminhada e corrida do coyote | implementada | assets, personagem, render, performance | 0011, 0005 |
+| [0092](0092-coyote-rig-demo.md) | Rig do coyote, demonstração e dois animais na Montclair Avenue | implementada | assets, personagem, render, performance | 0011, 0005 |

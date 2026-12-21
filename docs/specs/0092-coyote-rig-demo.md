@@ -52,3 +52,9 @@ Resultado da segunda sincronização: merge sem conflitos, build aprovado e 19 t
 Integrar a PR #88, main 44b2161 (spec 0093), que aprova os modelos dos landmarks pelo manifesto. Incluir explicitamente somente assets/animals/coyote-rig.glb na allowlist para a demonstração não bloquear a publicação. Não aprovar a pasta de origem nem liberar arquivos por extensão. Depende de 0093; afeta tools/check-pages-dist.mjs.
 
 Validação desta sincronização: build aprovado e tools/check-pages-dist.mjs aprovado (Pages artifact verified); integração sem conflitos.
+
+## Revisão · Dois coyotes na Montclair Avenue
+
+Adicionar dois animais fictícios no trecho indicado pelo usuário (HUD 4183 E, 3932 N), identificado na geometria OSM como Montclair Avenue. Centro visual em [4168, -3927], alinhado ao segmento já importado. Caminhada contínua em dois circuitos separados, retorno gradual, sem alterar ossos ou alternar corrida. Reutilizar uma carga de GLB e uma amostragem de contato; clonar esqueletos com mixers independentes. Carregar apenas a menos de 85 m e com o setor pronto; suspender atualização longe, retirar o grupo antes de descarte de região. Demonstração original por URL preservada. Alternativa descartada: duplicar download e amostragem, ou colocar os animais em função da personagem, pois devem permanecer neste local. Afeta src/coyote-demo.js, src/montclair-coyotes.js e src/main.js. FPS em celular real continua pendente; sem expansão geográfica.
+
+Validação da colocação: dois animais carregados e em movimento no Chrome, pontos atuais acessíveis, sem erros JavaScript; build e verificador Pages aprovados; 30 testes de carregamento, regiões e sombras aprovados. Link: ?character=woman&spawn=4183,-3932,1.85.

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone as cloneSkeleton} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from './asset-url.js';
 
-export async function createCoyoteDemo(scene,origin,ground){
+let sourcePromise;
+async function prepareSource(){
   const gltf=await new GLTFLoader().loadAsync(assetUrl('assets/animals/coyote-rig.glb'));
-  const root=new THREE.Group();root.name='coyote-animation-demo';
-  root.add(gltf.scene);scene.add(root);
   const mixer=new THREE.AnimationMixer(gltf.scene);
   const actions=Object.fromEntries(gltf.animations.map(clip=>[clip.name,mixer.clipAction(clip)]));
   const meshes=[];
@@ -31,22 +31,36 @@ export async function createCoyoteDemo(scene,origin,ground){
     }
     floorSamples[name]=samples;action.stop();
   }
+  mixer.stopAllAction();
+  return {gltf,floorSamples};
+}
+
+export async function createCoyoteDemo(scene,origin,ground,options={}){
+  sourcePromise??=prepareSource().catch(error=>{sourcePromise=null;throw error;});
+  const {gltf,floorSamples}=await sourcePromise;
+  const model=cloneSkeleton(gltf.scene);
+  const root=new THREE.Group();root.name=options.name??'coyote-animation-demo';
+  root.add(model);scene.add(root);
+  const mixer=new THREE.AnimationMixer(model);
+  const actions=Object.fromEntries(gltf.animations.map(clip=>[clip.name,mixer.clipAction(clip)]));
   const shadow=new THREE.Mesh(new THREE.PlaneGeometry(.65,1.15),new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:'varying vec2 point; void main(){ point=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader:'varying vec2 point; void main(){ float a=max(0.0,1.0-dot(point,point)); gl_FragColor=vec4(.12,.14,.10,a*a*.24); }',
   }));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;root.add(shadow);
-  const straight=5.4,turnRadius=.85,arc=Math.PI*turnRadius;
+  const straight=options.straight??5.4,turnRadius=options.turnRadius??.85,arc=Math.PI*turnRadius;
   const loopLength=2*(straight+arc);
-  let phase=0,distance=0,speed=.8,current=null;
+  let phase=0,distance=(options.progress??0)*loopLength,speed=.8,current=null;
+  const angle=options.angle??0,cos=Math.cos(angle),sin=Math.sin(angle);
   const label=document.createElement('div');
   label.style.cssText='position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:#fff8e6e8;padding:10px 16px;border-radius:10px;color:#28483c;font:13px system-ui;z-index:4;pointer-events:none';
-  document.getElementById('app').append(label);
+  if(options.label!==false)document.getElementById('app').append(label);
   return {
+    root,
     update(dt){
       phase+=dt;
-      const running=Math.floor(phase/8)%2===1;
+      const running=!options.walkOnly&&Math.floor(phase/8)%2===1;
       const segment=distance%loopLength;
       const firstTurn=segment>=straight&&segment<straight+arc;
       const secondTurn=segment>=2*straight+arc;
@@ -78,9 +92,11 @@ export async function createCoyoteDemo(scene,origin,ground){
         x=-straight/2-turnRadius*Math.sin(angle);
         z=turnRadius*Math.cos(angle);yaw=-Math.PI/2-angle;
       }
-      x+=origin.x;z+=origin.z-3;
+      const localX=x,localZ=z;
+      x=origin.x+localX*cos+localZ*sin;
+      z=origin.z+(options.offsetZ??-3)-localX*sin+localZ*cos;
       root.position.set(x,ground(x,z),z);
-      root.rotation.y=yaw;
+      root.rotation.y=yaw+angle;
       mixer.update(dt);
       let lift=0,totalWeight=0;
       for(const [name,action] of Object.entries(actions)){
@@ -91,7 +107,7 @@ export async function createCoyoteDemo(scene,origin,ground){
         lift+=THREE.MathUtils.lerp(values[index],values[index+1],sample-index)*weight;
         totalWeight+=weight;
       }
-      gltf.scene.position.y=totalWeight?lift/totalWeight:0;
+      model.position.y=totalWeight?lift/totalWeight:0;
       label.textContent=runningStride?'Coyote · Run':'Coyote · Walk';
     },
   };
