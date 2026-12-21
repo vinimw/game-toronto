@@ -8,6 +8,7 @@ import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {CHINATOWN_AWNINGS,CHINATOWN_SIGNS} from './chinatown.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
+export const STREET_LEVEL=new Set([1317779683]); // spec 0085 (revisão 2): see the grounding rule below
 export function perimeterMedian(ring,at=groundY){
   const ys=[];for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/3));
     for(let j=0;j<n;j++)ys.push(at(a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n));}
@@ -714,7 +715,9 @@ export function buildTorontoBuildings(world,features,quality='high'){
   // between Front St and the rail corridor), the highest point lifted the whole building over the
   // street on a storey-high plinth. There it stands on the median ground along its walls instead:
   // it meets the street, and is set into the slope where the ground is higher.
-  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=high>low+4?perimeterMedian(plan.ring)??high:high;plan.plinth=plan.base-low;}
+  // Spec 0085 (revisão 2): buildings on the Davenport escarpment whose entrance faces the uphill street keep their floor at
+  // that street, with the walk-out storey exposed downhill (77 Clarendon Ave: 4.4 m of fall, the median buried its front).
+  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=high>low+4&&!STREET_LEVEL.has(Number(plan.osmId))?perimeterMedian(plan.ring)??high:high;plan.plinth=plan.base-low;}
   for(const plan of plans){
     Batch.lift=plan.base;
     const rand=seeded((Number(plan.osmId)%2147483647)+31);

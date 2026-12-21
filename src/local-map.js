@@ -15,6 +15,7 @@ const DISTRICTS=[
   {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
   {name:'Midtown · Yonge & Eglinton',stations:['eglinton-station']}, // spec 0077
   {name:'Midtown · St Clair West · Parkwood',stations:['st-clair-west-station','parkwood-6']}, // spec 0077
+  {name:'Casa Loma · Spadina Rd · Austin Terrace',stations:['casa-loma','spadina-museum']}, // spec 0085
   {name:'Chinatown · Spadina & Dundas · Baldwin St',stations:['chinatown','street-grill-bar','japanese-yakitori-izakaya']}, // spec 0083
   {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden','love-park','harbour-square','jack-layton-ferry-terminal']}, // spec 0072
 ];
