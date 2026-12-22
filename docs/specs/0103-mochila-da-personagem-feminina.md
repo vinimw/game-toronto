@@ -57,3 +57,7 @@ Validação após remoção do botão: 15 testes de mochila/seleção passaram; 
 A [spec 0107](0107-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.
 
 A revisão da [spec 0107](0107-mochila-do-personagem-masculino.md) substitui o cancelamento da mochila por movimento: tirar/colocar agora conclui durante caminhada/corrida nos dois personagens. Reset/teleporte explícito preserva o estado anterior.
+
+## Notas posteriores
+*(append-only)*
+- 2026-12-22: spec 0106 (V16–V18) — a mochila passa a ficar guardada fora de missões e é vestida ao pegar o item da entrega e retirada quando o item sai da mochila (`setBackpackWorn` instantâneo no início da cena).

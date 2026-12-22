@@ -55,3 +55,9 @@ Por pedido do dono, **andar ou correr não cancela mais tirar/colocar a mochila*
 Esta decisão substitui, apenas para a mochila, a regra anterior de cancelamento por movimento registrada na spec 0103. Para entregas futuras, `backpackBusy` só libera ao concluir a sequência em movimento; reset/teleporte ainda exigem conferir `backpackWorn`.
 
 Validação desta regra: 36 testes direcionados passaram, incluindo início de caminhada/corrida em 0,35 s, 1,2 s e 2,3 s de tirar e colocar, nos dois avatares. Build e verificador Pages passaram. Smoke test real pelo teclado: homem e mulher caminharam cerca de 6 m durante cada ação e concluíram com `backpackBusy=false` e estado correto, sem erros JavaScript (`artifacts/reviews/backpack-movement/`).
+
+## Integração com a main · Economia e entregas
+
+Spec renumerada para **0107**, pois a 0106 passou a identificar a economia já integrada. Incorporar `hasBackpack`, `setBackpackWorn` e a opção `whileMoving` da nova main também no homem: a mochila segue a posse da encomenda nos dois personagens, com estado inicial instantâneo e animações ao pegar/entregar/cancelar. A opção permite iniciar um gesto de entrega andando; qualquer gesto já iniciado termina ao andar/correr, conforme aprovado nesta PR. O encaixe e as alças masculinas permanecem preservados.
+
+Conflitos resolvidos mantendo os testes de entrega da main e os testes de encaixe/movimento desta PR. Substitui a indicação anterior de que entregas eram somente futuras: as regras de inventário e missão continuam sendo as da spec 0106, sem novas recompensas ou alteração de progresso.

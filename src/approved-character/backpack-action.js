@@ -33,6 +33,8 @@ export class BackpackAction {
     if(this.active||puttingOn===this.worn)return false;
     this.puttingOn=puttingOn;this.time=0;return true;
   }
+  // Spec 0106: restore the delivery/save state without playing an animation.
+  setWorn(worn){this.worn=Boolean(worn);this.reset();}
   restore(){
     if(!this.applied)return;
     this.arms.flat().forEach((bone,i)=>bone.quaternion.copy(this.saved[i]));this.applied=false;

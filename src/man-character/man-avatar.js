@@ -193,6 +193,7 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
     initialized=false;
   }
   const canPlayAction=()=>Boolean(!backpackAction?.active&&!holdRun&&!current && lastSpeed<.05);
+  const canPlayBackpackMoving=()=>!backpackAction?.active&&!current;
   function playAction(id) {
     const action=actions.get(id);
     if (!action || !canPlayAction()) return false;
@@ -213,8 +214,10 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
     get backpackBusy(){return backpackAction?.active??false;},
     get canRemoveBackpack(){return Boolean(backpackAction?.worn&&canPlayAction());},
     get canWearBackpack(){return Boolean(backpackAction&&!backpackAction.worn&&canPlayAction());},
-    removeBackpack(){return this.canRemoveBackpack&&backpackAction.start(false);},
-    wearBackpack(){return this.canWearBackpack&&backpackAction.start(true);},
+    get hasBackpack(){return Boolean(backpackAction);},
+    setBackpackWorn(worn){if(!backpackAction)return false;backpackAction.setWorn(worn);return true;},
+    removeBackpack(options){return (options?.whileMoving?Boolean(backpackAction?.worn&&canPlayBackpackMoving()):this.canRemoveBackpack)&&backpackAction.start(false);},
+    wearBackpack(options){return (options?.whileMoving?Boolean(backpackAction&&!backpackAction.worn&&canPlayBackpackMoving()):this.canWearBackpack)&&backpackAction.start(true);},
     actions:manActions,
     canPlayAction,
     playAction,

@@ -172,3 +172,51 @@ test('both characters finish removing and wearing when walking or running starts
     }
   }
 });
+
+test('a scene can start with the bag off or on instantly (spec 0106: worn only during a delivery)',async()=>{
+  const [{asset:woman},{asset:bag}]=await Promise.all([
+    read(getCharacter('woman').asset).then(readRigSource),read(backpackAsset).then(readRigSource),
+  ]);
+  const root=new Group(),avatar=prepareApprovedAvatar({...woman,backpack:bag.scene},root,{greeting:{firstDelay:999}});
+  const accessory=root.getObjectByName('woman-backpack');
+  assert.equal(avatar.hasBackpack,true);
+  assert.equal(avatar.setBackpackWorn(false),true);
+  assert.equal(accessory.visible,false);assert.equal(avatar.backpackWorn,false);assert.equal(avatar.backpackBusy,false);
+  assert.equal(avatar.setBackpackWorn(true),true);
+  assert.equal(accessory.visible,true);assert.equal(avatar.backpackWorn,true);
+});
+
+test('a delivery pickup keeps its gesture going while she walks (spec 0106)',async()=>{
+  const [{asset:woman},{asset:bag}]=await Promise.all([
+    read(getCharacter('woman').asset).then(readRigSource),read(backpackAsset).then(readRigSource),
+  ]);
+  const root=new Group(),avatar=prepareApprovedAvatar({...woman,backpack:bag.scene},root,{greeting:{firstDelay:999}});
+  const step=(seconds,speed=0)=>{for(let t=0;t<seconds;t+=1/60)avatar.update(1/60,speed,{terrain:{at:()=>0}});};
+  avatar.setBackpackWorn(false);
+  step(.2,3);
+  assert.equal(avatar.wearBackpack(),false,'the ordinary action still waits for her to stop');
+  assert.equal(avatar.wearBackpack({whileMoving:true}),true,'but a delivery pickup starts while walking');
+  step(3.2,3);
+  assert.equal(avatar.backpackWorn,true,'it finishes on its own, no cancel');
+  assert.equal(avatar.removeBackpack({whileMoving:true}),true);step(3.2,3);
+  assert.equal(avatar.backpackWorn,false);
+});
+
+test('male delivery state and while-moving starts match the female API',async()=>{
+  const {prepareManAvatar}=await import('../src/man-character/man-avatar.js');
+  const [{asset:man},{asset:bag}]=await Promise.all([
+    read(getCharacter('man').asset).then(readRigSource),read(backpackAsset).then(readRigSource),
+  ]);
+  const root=new Group(),avatar=prepareManAvatar({...man,backpack:bag.scene},root);
+  const step=seconds=>{for(let t=0;t<seconds;t+=1/60){root.position.x+=3/60;avatar.update(1/60,3);}};
+  assert.equal(avatar.hasBackpack,true);
+  assert.equal(avatar.setBackpackWorn(false),true);
+  assert.equal(avatar.backpackWorn,false);assert.equal(avatar.backpackBusy,false);
+  step(.2);
+  assert.equal(avatar.wearBackpack(),false,'menu still starts standing');
+  assert.equal(avatar.wearBackpack({whileMoving:true}),true,'delivery starts while walking');
+  step(3.2);assert.equal(avatar.backpackWorn,true);assert.equal(avatar.backpackBusy,false);
+  assert.equal(avatar.removeBackpack({whileMoving:true}),true);
+  step(3.2);assert.equal(avatar.backpackWorn,false);assert.equal(avatar.backpackBusy,false);
+  avatar.setBackpackWorn(true);assert.equal(avatar.backpackWorn,true);
+});
