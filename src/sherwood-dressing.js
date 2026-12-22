@@ -13,7 +13,7 @@ import {drapeOnGround,groundY} from './toronto-ground.js';
 export const SHERWOOD_ENTRANCE={lanes:[34387895,34416370],mouth:[6015.24,-7024.9]};
 export const KEEWATIN_WALKS={main:105781344,others:[105781355],all:[105781344,105781355,105781345,105781350,105781352,208293959,208293960,909195841,909195842]};
 export const TRAIL_BENCH={walk:34387893,near:[6169,-7141],side:1};
-export const PLAYGROUND={at:[6272,-7250],yaw:0,clear:13};
+export const PLAYGROUND={at:[6228,-7236],yaw:0,clear:13};
 const sectorOf=(x,z,size=200)=>`toronto:${Math.floor(x/size)}:${Math.floor(z/size)}`;
 
 const STONE=0x8f8070,STONE_CAP=0xb9b2a4,WALL=0x7d766b,CONCRETE=[0xbab4a8,0xb3ada1,0xbfb9ad],JOINT=0x8d887e,CURB=0xbab6ac,PLANTER=0xa8a49b;
@@ -149,14 +149,16 @@ export function buildSherwoodDressing(id,data,quality='high'){
     const main=find(KEEWATIN_WALKS.main);
     const walks=[main,...KEEWATIN_WALKS.others.map(find)].filter(Boolean);
     const sideWalks=(KEEWATIN_WALKS.all.map(find)).filter(Boolean);
-    for(const walk of walks){
+    for(const [wi,walk] of walks.entries()){
       const samples=alongLine(walk.points,.45,0);if(samples.length<2)continue;
-      const others=sideWalks.filter(w=>w!==walk).map(w=>w.points);
-      const atJunction=p=>others.some(line=>distToLine(p,line)<2.6);
+      const others=sideWalks.filter(w=>w!==walk).map(w=>w.points),earlier=walks.slice(0,wi).map(w=>w.points);
+      const atJunction=p=>others.some(line=>distToLine(p,line)<1.95),atCross=p=>others.some(line=>distToLine(p,line)<2.3);
       // Concrete slabs ~2.6 m long with a thin joint between them; a brick border of mixed tones; brick cross bands.
       for(const piece of ribbon(samples,-1.5,1.5)){
         const slab=Math.floor(piece.s/2.6),tone=CONCRETE[Math.floor(hash(slab,7)*CONCRETE.length)];
         const q=piece.quad;
+        // A side walk stops at the edge of the walk it joins (which is drawn a hair higher), so slabs never overlap with another tone.
+        if(earlier.some(line=>distToLine(piece.mid,line)<1.3))continue;
         flat.quad([q[0][0],.062,q[0][1]],[q[1][0],.062,q[1][1]],[q[2][0],.062,q[2][1]],[q[3][0],.062,q[3][1]],tone,[0,1,0]);
         if(Math.floor((piece.s+.45)/2.6)!==slab){
           const d=unit(q[0],q[1]),b=.03;
@@ -169,7 +171,7 @@ export function buildSherwoodDressing(id,data,quality='high'){
         flat.quad([q[0][0],.066,q[0][1]],[q[1][0],.066,q[1][1]],[q[2][0],.066,q[2][1]],[q[3][0],.066,q[3][1]],brick,[0,1,0]);
       }
       for(const {p,d,s} of alongLine(walk.points,5,2.5)){
-        if(atJunction(p))continue;
+        if(atCross(p))continue;
         const n=[-d[1],d[0]],a=[p[0]-d[0]*.16,p[1]-d[1]*.16],b=[p[0]+d[0]*.16,p[1]+d[1]*.16],brick=BRICKS[Math.floor(hash(Math.round(s),9)*BRICKS.length)];
         flat.quad([a[0]-n[0]*1.88,.068,a[1]-n[1]*1.88],[b[0]-n[0]*1.88,.068,b[1]-n[1]*1.88],[b[0]+n[0]*1.88,.068,b[1]+n[1]*1.88],[a[0]+n[0]*1.88,.068,a[1]+n[1]*1.88],brick,[0,1,0]);
       }
@@ -177,7 +179,7 @@ export function buildSherwoodDressing(id,data,quality='high'){
     if(main){
       // Raised planters with dense shrubs, black metal benches and cast lamp posts along the main walk, alternating sides.
       const away=p=>sideWalks.some(w=>w!==main&&distToLine(p,w.points)<4.5);
-      alongLine(main.points,17,6).forEach(({p,d,s},k)=>{
+      alongLine(main.points,17,10).forEach(({p,d,s},k)=>{
         const n=[-d[1],d[0]],side=k%2?1:-1,x=p[0]+n[0]*3.2*side,z=p[1]+n[1]*3.2*side,yaw=yawOf(d);
         if(!away([x,z])){
           addBox(x,z,0,1,.58,2.6,yaw,PLANTER);addBox(x,z,.55,.9,.08,2.5,yaw,0x4a3a2b);
@@ -202,9 +204,10 @@ export function buildSherwoodDressing(id,data,quality='high'){
           blocker(`gate-pillar-${side}`,x,z,.33,.33,yaw,1.9);
           const f=frame(x,z,yaw);
           // Railing: top and bottom rails with a bar every 12 cm for six metres.
-          for(const rail of [.18,1.18]){const [rx,rz]=f.at(side*3.4,0);addBox(rx,rz,rail,.05,.05,6,yaw+Math.PI/2*0,IRON);}
-          for(let i=0;i<24;i++){const [bx,bz]=f.at(side*(.5+i*.25),0);addBox(bx,bz,.18,.025,1.05,.025,yaw,IRON);}
-          const [wx,wz]=f.at(side*3.4,0);blocker(`railing-${side}`,wx,wz,3,.1,yaw+Math.PI/2*0,1.2);
+          // Local z runs across the walk, away from the pillar: the rails and bars follow it, so they meet the pillar.
+          for(const rail of [.18,1.18]){const [rx,rz]=f.at(0,side*3.3);addBox(rx,rz,rail,.05,.05,6,yaw,IRON);}
+          for(let i=0;i<=24;i++){const [bx,bz]=f.at(0,side*(.3+i*.25));addBox(bx,bz,.18,.025,1.05,.025,yaw,IRON);}
+          const [wx,wz]=f.at(0,side*3.3);blocker(`railing-${side}`,wx,wz,.1,3,yaw,1.2);
         }
       }
     }

@@ -27,9 +27,10 @@ O dono conferiu a PR no jogo e no Street View e pediu: o caminho do ponto da câ
 O dono pediu um banco virado para o gramado na trilha (6162 L · 7140 N), um playground para crianças ao lado da piscina infantil (6265 L · 7246 N) e gráficos melhores no Keewatin Park (5657 L · 6722 N), "mais como a foto" (arbustos densos, bancos de metal, tijolo texturizado, pilares com grade de ferro, árvores).
 - **`src/sherwood-dressing.js` reescrito** (por coordenada, não por setor): arbustos em aglomerados de blobs com flores no lugar das esferas lisas; postes de ferro fundido com lanterna; bancos de parque com ripas, braços e laterais fundidas; concreto com juntas, borda de tijolo em tons variados e faixas cruzadas (sem borda perto de outras calçadas, para não desalinhar nos cruzamentos); jardineiras com arbustos densos; pilares de tijolo com grade de ferro na boca da rua.
 - **Banco da trilha:** perto de (6169, −7141), ao lado da calçada `34387893`, virado para o gramado.
-- **Playground:** em (6272, −7250): piso de cavacos, meio-fio, estrutura com escorregador, escada e parede de escalada, balanços, brinquedos de mola, caixa de areia e banco. As árvores estimadas ficam fora da área (`treeFree`).
+- **Playground:** em (6228, −7236), no gramado à frente de quem chega pela trilha, com a água atrás: piso de cavacos, meio-fio, estrutura com escorregador, escada e parede de escalada, balanços, brinquedos de mola, caixa de areia e banco. As árvores estimadas ficam fora da área (`treeFree`).
 - **Mais árvores no Keewatin Park:** o gramado `122480059` entra como parque aberto (`OPEN_GRASS`) com árvores estimadas mais densas.
 - Main (PR 98, spec 0102) mesclada; os dados foram regerados pelo importador. O serial dos cruzamentos do Sherwood passou a −94000 (o −93000 ficou com o sul da Bloor).
+- **Praça do Keewatin (ajuste):** a grade dos portões agora corre de cada pilar para fora (barras e trilhos no mesmo eixo, sem peças soltas no ar); as jardineiras começam mais longe dos pilares; a borda de tijolo e as faixas cruzadas param rente à borda da calçada que cruza, e a calçada secundária termina na borda da principal (sem lajes sobrepostas com tons diferentes).
 - Alternativa descartada: modelo GLB por brinquedo; a geometria procedural é leve e fica em um só grupo.
 
 ## Alternativas consideradas
