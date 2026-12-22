@@ -1,56 +1,43 @@
-/* Spec 0107: Toronto at sunrise. The scene fills the space above, the panel holds the text.
-   --p, --dawn and --day come from the measured progress (src/loading-scene.js). */
+/* Spec 0107: a Toronto street at sunset, after the owner's picture. --p is the measured progress
+   (src/loading-scene.js): it moves the streetcar and the bar. */
 #scene-transition {
   --edge: max(24px, 5vw, env(safe-area-inset-left), env(safe-area-inset-right));
-  --car: clamp(190px, 25vw, 350px);
-  --strip: clamp(104px, 22vh, 200px);
-  --road: clamp(12px, 2.4vh, 22px);
   --ease: .9s cubic-bezier(.2,.7,.3,1);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  /* Size of the streetcar at 0% and at 100%, where 1 is its size in the original picture. */
+  --from: .2;
+  --to: 1.28;
+  /* Picture size and the part that stays visible when it is cropped. */
+  --height: 100cqh;
+  --focus: .5;
+  display: block;
   padding: 0;
   overflow: hidden;
-  background: #131936;
+  background: #171428;
   color: #fff;
 }
 #scene-transition.hidden, #app[inert] #loading-scene { display: none; }
-#loading-scene { position: relative; flex: 1; min-height: 0; overflow: hidden; background: linear-gradient(#0c1233, #232a63 55%, #5a3f7d 88%, #8b4f7c); }
-#loading-scene i { display: block; }
-#loading-scene > * { position: absolute; }
-#loading-scene svg { display: block; width: 100%; height: 100%; }
-.ls-layer { position: absolute; inset: 0; }
-.ls-dawn, .ls-daylight, .ls-night, .ls-night-sky, .ls-sun, .ls-beam { transition: opacity var(--ease), transform var(--ease); will-change: opacity; }
-.ls-dawn { background: linear-gradient(#26357d, #8a5a9d 40%, #f08a78 70%, #ffc27d 92%); opacity: var(--dawn, 0); }
-.ls-daylight { background: linear-gradient(#2f79b8, #7dbbdc 48%, #ffe6bd 90%); opacity: var(--day, 0); }
-.ls-night { opacity: calc(1 - var(--day, 0)); }
-.ls-night-sky { inset: 0; opacity: calc(1 - var(--dawn, 0)); }
-.ls-stars { position: absolute; left: 0; top: 0; width: 1.6px; height: 1.6px; border-radius: 50%; animation: ls-twinkle 4s ease-in-out infinite alternate; }
-.ls-moon { position: absolute; left: 76%; top: 16%; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 36% 36%, #fffbe9, #f1e3bd 70%); box-shadow: 0 0 50px 12px #fff3c840; }
-.ls-sun { left: 27%; bottom: 22%; width: clamp(70px, 11vh, 120px); aspect-ratio: 1; border-radius: 50%; background: #fff2c4; box-shadow: 0 0 60px 26px #ffd98a99, 0 0 150px 80px #ffb86b55; opacity: var(--dawn, 0); transform: translateY(calc((.55 - var(--p, 0)) * 52vh)); will-change: transform; }
-.ls-cloud { left: -340px; top: var(--top); width: var(--width); height: calc(var(--width) * .13); border-radius: 99px; background: #fff; opacity: .26; animation: ls-drift linear infinite; will-change: transform; }
-.ls-cloud:before, .ls-cloud:after { content: ''; position: absolute; border-radius: 99px; background: inherit; }
-.ls-cloud:before { left: 18%; bottom: 30%; width: 38%; height: 190%; }
-.ls-cloud:after { left: 46%; bottom: 20%; width: 30%; height: 140%; }
-/* The skyline slides a little with the progress: it is far away. */
-.ls-city { left: -3%; right: -3%; bottom: calc(var(--strip) * .55); height: 68%; transform: translateX(calc((.5 - var(--p, 0)) * 3%)); transition: transform var(--ease); will-change: transform; }
-.ls-skyline { background-position: 54% 0; background-size: cover; background-repeat: no-repeat; }
-.ls-haze { left: 0; right: 0; bottom: calc(var(--strip) * .55); height: 24%; background: linear-gradient(transparent, #ffb98a55); }
-.ls-strip { left: 0; bottom: var(--road); height: var(--strip); width: calc(100% + var(--strip) * 8); will-change: transform; animation: ls-scroll linear infinite; }
-.ls-tile { background-size: calc(var(--strip) * 8) 100%; background-repeat: repeat-x; }
-.ls-street { animation-duration: 44s; }
-.ls-curb { animation-duration: 21s; }
-.ls-wire { left: 0; right: 0; bottom: calc(var(--road) + var(--strip) * .86); height: 2px; background: #11132acc; }
-.ls-road { left: 0; right: 0; bottom: 0; height: var(--road); background: #232740; border-top: 3px solid #565a78; overflow: hidden; }
-.ls-road i { width: calc(100% + 120px); height: 2px; margin-top: calc(var(--road) * .28); background: repeating-linear-gradient(90deg, #ffffff59 0 46px, transparent 46px 120px); animation: ls-dash .75s linear infinite; }
-/* The runner is as wide as the free track, so 100% of it is the whole trip. */
-.ls-run { left: var(--edge); right: calc(var(--edge) + var(--car)); bottom: 0; height: 0; transform: translateX(calc(var(--p, 0) * 100%)); transition: transform var(--ease); will-change: transform; }
-.ls-car { position: absolute; left: 0; bottom: 0; width: var(--car); aspect-ratio: 440 / 112; animation: ls-bob .62s ease-in-out infinite alternate; will-change: transform; }
-.ls-car svg { position: relative; overflow: visible; filter: drop-shadow(0 3px 5px #0007); }
-.ls-beam { position: absolute; left: 95%; bottom: 0; width: 95%; height: 52%; background: linear-gradient(90deg, #fff0b8b0, transparent); clip-path: polygon(0 42%, 100% 0, 100% 100%, 0 62%); opacity: calc(1 - var(--day, 0)); }
-.ls-spark { position: absolute; left: 47.6%; top: 0; width: 8px; height: 8px; border-radius: 50%; background: #d9f1ff; box-shadow: 0 0 16px 6px #8fd3ff; opacity: 0; animation: ls-spark 5.3s linear infinite; }
-.ls-leaf { top: -40px; width: var(--size); height: var(--size); color: #e2413f; animation: ls-fall linear infinite; will-change: transform; }
-.ls-leaf:nth-of-type(even) { color: #f08a3c; }
+#loading-scene { position: absolute; inset: 0; overflow: hidden; container-type: size; background: linear-gradient(#8d83b8, #e79a93 55%, #171428 85%); }
+#loading-scene i { position: absolute; display: block; }
+.ls-picture { --width: max(100cqw, var(--height) * 1.7768); position: absolute; left: calc((100cqw - var(--width)) * var(--focus)); top: calc((var(--height) - var(--width) / 1.7768) * .6); width: var(--width); aspect-ratio: 1672 / 941; }
+.ls-street { display: block; width: 100%; height: 100%; }
+.ls-dusk { inset: 0; background: #14122e; opacity: calc((1 - var(--p, 0)) * .3); transition: opacity var(--ease); }
+.ls-lamp { width: 13%; aspect-ratio: 1; margin: -6.5% 0 0 -6.5%; border-radius: 50%; background: radial-gradient(#ffd98a99, #ffb45a33 38%, transparent 68%); animation: ls-glow 3.4s ease-in-out infinite alternate; }
+.ls-lamp.near { width: 18%; margin: -9% 0 0 -9%; animation-duration: 4.3s; }
+.ls-beacon { left: 71.5%; top: 2.6%; width: 2.4%; aspect-ratio: 1; margin: -1.2% 0 0 -1.2%; border-radius: 50%; background: radial-gradient(#ff4d6a, #ff4d6a55 30%, transparent 68%); animation: ls-glow 1.3s ease-in-out infinite alternate; }
+
+/* The image sits where the picture had the streetcar. Scaling it around the point where the rails
+   meet moves it along the rails, in perspective. */
+.ls-car { position: absolute; left: 51.435%; top: 43.571%; width: 28.708%; aspect-ratio: 480 / 310; transform-origin: 146.875% 61.613%; transform: scale(calc(var(--from) + (var(--to) - var(--from)) * var(--p, 0))); transition: transform var(--ease); will-change: transform; }
+.ls-car img { position: relative; display: block; width: 100%; height: 100%; }
+.ls-headlight { left: 11.6%; top: 68.7%; width: 17%; aspect-ratio: 1; margin: -8.5% 0 0 -8.5%; border-radius: 50%; background: radial-gradient(#fff6d8e6, #ffc46b80 22%, #ff9d3d26 48%, transparent 70%); animation: ls-glow 2.6s ease-in-out infinite alternate; }
+.ls-headlight.right { left: 28.9%; }
+.ls-shine { left: 6%; top: 88%; width: 11%; height: 34%; border-radius: 50%; background: radial-gradient(closest-side, #ffb85ab8, #ff9a4540 55%, transparent); animation: ls-glow 2.6s ease-in-out infinite alternate; }
+.ls-shine.right { left: 23.4%; }
+
+.ls-leaf { top: -40px; width: var(--size); height: var(--size); color: #e2341f; animation: ls-fall linear infinite; will-change: transform; }
+.ls-leaf:nth-of-type(3n) { color: #f0852c; }
+.ls-leaf:nth-of-type(3n + 1) { color: #b81f24; }
+.ls-leaf svg { display: block; width: 100%; height: 100%; }
 .ls-leaf path { fill: currentColor; }
 .ls-leaf .petal, [data-place="High Park"] .ls-leaf .leaf { display: none; }
 [data-place="High Park"] .ls-leaf .petal { display: inline; }
@@ -58,81 +45,78 @@
 
 .loading-brand {
   position: absolute;
-  z-index: 1;
-  left: 0;
-  right: 0;
-  top: max(4.5vh, env(safe-area-inset-top));
+  left: max(6vw, env(safe-area-inset-left));
+  top: max(3vh, env(safe-area-inset-top));
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 1;
   text-transform: uppercase;
-  text-shadow: 0 2px 18px #0b1030a6;
+  text-shadow: 0 2px 14px #1a0a12b3;
   pointer-events: none;
 }
-.loading-brand strong { font-size: clamp(38px, 5.4vw, 68px); font-weight: 700; letter-spacing: .06em; margin-right: -.06em; }
-.loading-brand span { display: flex; align-items: center; gap: 14px; margin-top: 8px; font-size: clamp(12px, 1.4vw, 17px); font-weight: 700; letter-spacing: .4em; text-indent: .4em; }
-.loading-brand span:before, .loading-brand span:after { content: ''; width: 30px; height: 3px; border-radius: 3px; background: #e2313f; }
+.loading-brand:before { content: ''; position: absolute; z-index: -1; inset: -25% -20%; background: radial-gradient(closest-side, #1c0a14a6, transparent); }
+.loading-brand svg { width: clamp(32px, 4.4vw, 72px); fill: #a3182b; stroke: #ff3d4f; stroke-width: 1; stroke-linejoin: round; }
+.loading-brand strong { margin: .12em -.05em 0 0; font-size: clamp(27px, 4.1vw, 68px); font-weight: 700; letter-spacing: .05em; }
+.loading-brand span { align-self: stretch; display: flex; align-items: center; gap: .7em; margin-top: .45em; font-size: clamp(13px, 1.9vw, 32px); font-weight: 700; letter-spacing: .24em; }
+.loading-brand span:before, .loading-brand span:after { content: ''; flex: 1; height: 3px; border-radius: 3px; background: #f0324a; }
+.loading-brand span:after { margin-left: -.24em; }
 
 #scene-transition .transition-content {
-  position: relative;
-  flex: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 20px;
   width: 100%;
-  padding: 0 var(--edge) max(22px, env(safe-area-inset-bottom));
+  padding: 90px var(--edge) max(26px, env(safe-area-inset-bottom));
   text-align: left;
-  background: linear-gradient(#1a2145, #131936);
+  background: linear-gradient(transparent, #171428b8 46%, #171428 76%);
+  text-shadow: 0 1px 6px #0d0b1ecc;
 }
-/* The rail under the streetcar is the progress bar. */
-#scene-transition .load-bar { position: relative; grid-column: 1 / -1; width: 100%; height: 6px; margin: 0 0 24px; overflow: visible; background: #454c78; }
-#scene-transition .load-fill { background: linear-gradient(90deg, #e2313f, #ff8a4c 60%, #ffd27a); transition: transform var(--ease); }
-#transition-stops { position: absolute; inset: 0; }
-.load-stop { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 3px solid #6d75a6; border-radius: 50%; background: #1a2145; transition: border-color .4s, background .4s; }
-.load-stop.passed { border-color: #ffd27a; background: #fff; }
-#scene-transition #transition-label { align-self: end; font: 700 clamp(20px, 2.6vw, 30px)/1.2 'DM Sans', system-ui, sans-serif; }
-#scene-transition #transition-percent { grid-row: 2; grid-column: 2; align-self: end; font-size: clamp(28px, 3.6vw, 42px); font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-#scene-transition #transition-stage { grid-column: 1 / -1; margin-top: 6px; color: #ccd2f0; font-size: 14px; line-height: 1.45; }
-#scene-transition #transition-bytes { grid-column: 1 / -1; margin-top: 2px; color: #a9b1da; font-size: 12px; }
-#transition-tip { grid-column: 1 / -1; min-height: 2.9em; margin-top: 10px; color: #ffe1ad; font-size: 14px; line-height: 1.45; }
-#scene-transition #transition-hint { grid-column: 1 / -1; min-height: 0; margin-top: 0; color: #ccd2f0; }
+#scene-transition #transition-label { grid-column: 1; align-self: end; font: 700 clamp(22px, 2.3vw, 38px)/1.2 'DM Sans', system-ui, sans-serif; }
+#scene-transition #transition-percent { grid-column: 2; grid-row: 1 / span 2; align-self: end; font-size: clamp(30px, 3vw, 50px); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+#scene-transition #transition-stage { grid-column: 1; margin-top: 5px; min-height: 1.45em; color: #e3dcef; font-size: clamp(14px, 1.05vw, 18px); line-height: 1.45; }
+#scene-transition .load-bar { position: relative; grid-column: 1 / -1; width: 100%; height: 8px; margin: 10px 0 18px; overflow: visible; background: #a39bb573; }
+#scene-transition .load-fill { background: linear-gradient(90deg, #f0324a, #ff5a5a 70%, #ff8a5c); transition: transform var(--ease); }
+.load-knob { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: translateX(calc(var(--p, 0) * 100%)); transition: transform var(--ease); will-change: transform; }
+.load-knob:before { content: ''; position: absolute; left: -8px; top: -4px; width: 16px; height: 16px; border: 3px solid #ffb45a; border-radius: 50%; background: #fff7e2; box-shadow: 0 0 14px 5px #ffab4a99; }
+.loading-tip { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 11px; min-height: 2.9em; font-size: clamp(14px, 1vw, 17px); line-height: 1.45; }
+.loading-tip svg { flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.loading-tip b { color: #ffc83d; font-weight: 600; }
+#scene-transition #transition-bytes { grid-column: 1 / -1; margin: 0; color: #bdb4d0; font-size: 12px; }
+#scene-transition #transition-hint { grid-column: 1 / -1; min-height: 0; margin: 0; color: #bdb4d0; }
 #scene-transition .transition-actions { grid-column: 1 / -1; justify-content: flex-start; margin-top: 0; }
-.transition-actions:has(button:not([hidden])) { padding-top: 10px; }
 #scene-transition .transition-actions button { background: #e2313f; }
-#scene-transition .transition-actions button.secondary { background: #353d6b; color: #fff; }
+#scene-transition .transition-actions button.secondary { background: #3f3960; color: #fff; }
 /* After a failure the streetcar stops where the progress stopped. */
-#scene-transition .transition-content[data-failed] #transition-stage { color: #ffb3b0; }
-.transition-content[data-failed] #transition-tip { display: none; }
+#scene-transition .transition-content[data-failed] #transition-stage { grid-column: 1 / -1; color: #ffb3b0; }
+.transition-content[data-failed] .loading-tip { display: none; }
+.transition-content[data-failed] #transition-percent { grid-row: 1; }
 #scene-transition:has([data-failed]) #loading-scene * { animation-play-state: paused; }
 
-/* Wide screens: the name leaves the middle to the CN Tower. */
-@media (min-aspect-ratio: 1/1) {
-  .loading-brand { left: var(--edge); right: auto; align-items: flex-start; }
-  .loading-brand span { text-indent: 0; }
-  .loading-brand span:before { display: none; }
-  .ls-city { height: 82%; }
+/* Phones held upright: the picture ends above the text and shows the CN Tower and the tracks. */
+@media (max-aspect-ratio: 1/1) {
+  #scene-transition { --height: 84cqh; --focus: .8; --from: .32; --to: .86; }
+  .loading-brand { left: 20px; }
 }
 @media (max-height: 500px) {
-  #scene-transition { --strip: 84px; --car: 200px; }
-  .loading-brand { top: 12px; }
-  .loading-brand strong { font-size: 26px; }
-  .loading-brand span { margin-top: 4px; font-size: 10px; }
-  #scene-transition .load-bar { margin-bottom: 12px; }
-  #scene-transition .transition-content { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-  #transition-tip { min-height: 1.45em; margin-top: 4px; font-size: 12px; }
+  .loading-brand svg { width: 26px; }
+  .loading-brand strong { font-size: 25px; }
+  #scene-transition .transition-content { padding-top: 50px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  #scene-transition .load-bar { height: 6px; margin: 6px 0 10px; }
+  .load-knob:before { top: -5px; }
+  .loading-tip { min-height: 1.45em; font-size: 12px; }
+  .loading-tip svg { width: 16px; height: 16px; }
 }
-@keyframes ls-twinkle { from { opacity: 1; } to { opacity: .35; } }
-@keyframes ls-drift { to { transform: translateX(calc(100vw + 680px)); } }
-@keyframes ls-scroll { to { transform: translateX(calc(var(--strip) * -8)); } }
-@keyframes ls-dash { to { transform: translateX(-120px); } }
-@keyframes ls-bob { from { transform: translateY(0); } to { transform: translateY(-1.4px); } }
-@keyframes ls-spark { 0%, 92%, 95%, 100% { opacity: 0; } 93%, 97% { opacity: 1; } }
+@keyframes ls-glow { from { opacity: .5; } to { opacity: 1; } }
 @keyframes ls-fall {
   from { transform: translate(0, 0) rotate(0); }
   to { transform: translate(-46vw, 108vh) rotate(calc(var(--turn) * 540deg)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #loading-scene *, #scene-transition .load-fill { animation: none; transition: none; }
+  #loading-scene *, #scene-transition .load-fill, .load-knob { animation: none; transition: none; }
   .ls-leaf { display: none !important; }
 }
