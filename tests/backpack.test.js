@@ -57,7 +57,7 @@ test('the backpack follows the actual Spine through walking, running and sitting
   assert.equal(bag.scene.parent,null,'source stays reusable');
 });
 
-test('take-off and put-on fade continuously, reverse their path, and cancel gently on movement',async()=>{
+test('take-off and put-on fade continuously, reverse their path, and finish during movement',async()=>{
   const {backpackDuration,backpackPose}=await import('../src/approved-character/backpack-action.js');
   let previous=1;
   for(let t=0;t<=backpackDuration;t+=1/120){
@@ -83,14 +83,14 @@ test('take-off and put-on fade continuously, reverse their path, and cancel gent
   assert.ok(material.opacity>0&&material.opacity<1);
   const opacity=material.opacity;
   step(1/60,1);
-  assert.ok(Math.abs(material.opacity-opacity)<.03,'movement does not pop the bag back');
+  assert.ok(material.opacity<opacity&&opacity-material.opacity<.06,'movement continues the gradual fade instead of popping the bag back');
   step(.5,1);
-  assert.equal(avatar.diagnostics().backpack.worn,true);
-  assert.equal(material.opacity,1);
-  step(.1);
-  assert.equal(avatar.removeBackpack(),true);step(3);
+  assert.equal(avatar.backpackBusy,true,'walking continues the current animation');
+  assert.equal(material.opacity,0);
+  step(.7,1);
   assert.equal(accessory.visible,false);
   assert.equal(avatar.diagnostics().backpack.worn,false);
+  step(.1);
   assert.equal(avatar.wearBackpack(),true);step(1.1);
   assert.ok(material.opacity>0&&material.opacity<1);
   avatar.reset();
@@ -133,10 +133,42 @@ test('male backpack follows Mixamo, supports both actions and remains independen
   step(.1);assert.equal(avatar.removeBackpack(),true);assert.equal(avatar.playAction('dance'),false);
   step(1.8);const alpha=maleMesh.material.opacity;
   assert.ok(alpha>0&&alpha<1);assert.equal(femaleMesh.material.opacity,1);
-  step(.4,1);assert.equal(avatar.backpackWorn,true);assert.equal(maleMesh.material.opacity,1);
-  step(.1);assert.equal(avatar.removeBackpack(),true);step(3);assert.equal(maleBag.visible,false);
-  assert.equal(femaleBag.visible,true);assert.equal(avatar.wearBackpack(),true);step(3);assert.equal(maleBag.visible,true);
+  step(.4,1);assert.equal(avatar.backpackBusy,true);assert.equal(maleMesh.material.opacity,0);
+  step(1,1);assert.equal(avatar.backpackWorn,false);assert.equal(maleBag.visible,false);
+  step(.1);assert.equal(femaleBag.visible,true);assert.equal(avatar.wearBackpack(),true);step(3,2);assert.equal(maleBag.visible,true);
   avatar.update(.01,0,{quality:'low',castShadow:true});assert.equal(maleMesh.castShadow,false);
   let disposed=false;maleMesh.geometry.addEventListener('dispose',()=>{disposed=true;});
   disposeScene(femaleRoot,collectResources(root));assert.equal(disposed,false,'unchosen female must not dispose shared chosen backpack geometry');
+});
+
+test('both characters finish removing and wearing when walking or running starts at any phase',async()=>{
+  const {prepareManAvatar}=await import('../src/man-character/man-avatar.js');
+  const [{asset:man},{asset:woman},{asset:bag}]=await Promise.all([
+    read(getCharacter('man').asset).then(readRigSource),read(getCharacter('woman').asset).then(readRigSource),read(backpackAsset).then(readRigSource),
+  ]);
+  for(const [name,asset,prepare] of [['man',man,prepareManAvatar],['woman',woman,prepareApprovedAvatar]]){
+    for(const movingAt of [.35,1.2,2.3]){
+      const root=new Group(),avatar=prepare({...asset,backpack:bag.scene},root,{greeting:{firstDelay:999}});
+      const step=(seconds,moving=false)=>{
+        for(let t=0;t<seconds;t+=1/60){
+          const sprinting=moving&&t>seconds/2,speed=moving?(sprinting?5:2):0;
+          root.position.x+=speed/60;root.rotation.y+=moving?.01:0;
+          avatar.update(1/60,speed,{sprinting,terrain:{at:()=>0}});
+        }
+      };
+      for(const [action,worn] of [['removeBackpack',false],['wearBackpack',true]]){
+        step(.05);assert.equal(avatar[action](),true,name+' '+action);
+        step(movingAt);const time=avatar.diagnostics().backpack.time;
+        step(.1,true);
+        assert.ok(avatar.diagnostics().backpack.time>time,'movement advances, never cancels/restarts');
+        assert.equal(avatar.backpackBusy,true);
+        step(3-movingAt,true);
+        assert.equal(avatar.backpackBusy,false);
+        assert.equal(avatar.backpackWorn,worn,name+' '+action+' at '+movingAt);
+        assert.ok(['Walk','Run','Sprint'].includes(avatar.diagnostics().state));
+        assert.ok(root.position.x>0);
+        root.traverse(o=>{if(o.isBone)assert.ok(o.quaternion.toArray().every(Number.isFinite));});
+      }
+    }
+  }
 });

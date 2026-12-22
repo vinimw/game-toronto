@@ -293,7 +293,7 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
     update(dt,speed,{multiplier=1,castShadow=false,quality='high',discontinuity=false,sprinting=false,walkRate=0,reverse=false}={}) {
       backpackAction?.restore();
       const actualSpeed=speed*multiplier;
-      backpackAction?.step(dt,actualSpeed>=.05||holdRun);
+      backpackAction?.step(dt);
       const teleportDistance=Math.max(6,actualSpeed*dt+2);
       const teleported=initialized && root.position.distanceToSquared(previous)>teleportDistance**2;
       if (discontinuity || teleported) reset();

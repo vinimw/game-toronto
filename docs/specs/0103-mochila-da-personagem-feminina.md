@@ -55,3 +55,5 @@ Validação após remoção do botão: 15 testes de mochila/seleção passaram; 
 ## Notas posteriores · 0106
 
 A [spec 0106](0106-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.
+
+A revisão da [spec 0106](0106-mochila-do-personagem-masculino.md) substitui o cancelamento da mochila por movimento: tirar/colocar agora conclui durante caminhada/corrida nos dois personagens. Reset/teleporte explícito preserva o estado anterior.

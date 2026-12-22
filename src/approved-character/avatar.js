@@ -249,7 +249,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
     update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y,footwork=true,walkRate=0,reverse=false}={}) {
       backpackAction?.restore();
       const actualSpeed = speed*multiplier;
-      backpackAction?.step(dt,actualSpeed>=.05);
+      backpackAction?.step(dt);
       const teleportDistance = Math.max(6,actualSpeed*dt+2);
       const teleported=initialized&&root.position.distanceToSquared(previous)>teleportDistance**2;
       if(teleported){

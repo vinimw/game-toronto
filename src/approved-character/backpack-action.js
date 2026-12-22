@@ -31,24 +31,19 @@ export class BackpackAction {
   get active(){return this.time!==null;}
   start(puttingOn){
     if(this.active||puttingOn===this.worn)return false;
-    this.puttingOn=puttingOn;this.time=0;this.cancel=null;return true;
+    this.puttingOn=puttingOn;this.time=0;return true;
   }
   restore(){
     if(!this.applied)return;
     this.arms.flat().forEach((bone,i)=>bone.quaternion.copy(this.saved[i]));this.applied=false;
   }
   reset(){
-    this.restore();this.time=null;this.cancel=null;
+    this.restore();this.time=null;
     this.pose={reach:0,travel:0,alpha:this.worn?1:0};this.place();
   }
-  step(dt,moving){
+  // Once started, the upper-body action finishes while locomotion keeps running.
+  step(dt){
     if(!this.active)return;
-    if(moving&&!this.cancel)this.cancel={time:0,...this.pose};
-    if(this.cancel){
-      this.cancel.time+=dt;const w=smooth(this.cancel.time,0,.3);
-      this.pose={reach:this.cancel.reach*(1-w),travel:this.cancel.travel*(1-w),alpha:MathUtils.lerp(this.cancel.alpha,this.worn?1:0,w)};
-      this.place();if(w===1)this.reset();return;
-    }
     this.time=Math.min(backpackDuration,this.time+dt);
     this.pose=backpackPose(this.time,this.puttingOn);this.place();
     if(this.time===backpackDuration){this.worn=this.puttingOn;this.reset();}

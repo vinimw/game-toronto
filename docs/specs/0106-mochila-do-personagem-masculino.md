@@ -24,7 +24,7 @@ Descartados duplicar o GLB, copiar a animação inteira ou usar as coordenadas d
 - Mesmo GLB de 15.981 triângulos da spec 0103, sem cópia ou alteração do binário. O loader compartilhado faz uma decodificação e fornece as texturas aos dois personagens; o homem mantém uma cópia da geometria para ajustar as alças, e cada um mantém material de fade e estado próprios.
 - Encaixe no `mixamorigSpine2`, em escala 0,30 e posição de bind `[0, 0.55, -0.12]`. Corpo medido antes do acessório, preservando a escala 1,91 m e o enquadramento.
 - Mapeamento dos braços Mixamo para o controlador comum; alvos das mãos ajustados à altura masculina, cotovelos baixos e mão direita seguindo a alça real para não esticar a regata.
-- Ações em Config → Actions e API `removeBackpack()` / `wearBackpack()` compatíveis com os futuros trabalhos de entrega. Interrupção por movimento, reset e sombras por qualidade preservados. Não há botão temporário na tela.
+- Ações em Config → Actions e API `removeBackpack()` / `wearBackpack()` compatíveis com os futuros trabalhos de entrega. A ação termina mesmo durante caminhada/corrida; reset explícito e sombras por qualidade preservados. Não há botão temporário na tela.
 - Seleção conta os bytes da mochila uma única vez. Ao descartar o personagem não escolhido, geometria/texturas compartilhadas do escolhido permanecem vivas.
 - Não altera geografia, missões, inventário ou assets fonte.
 
@@ -47,3 +47,11 @@ A geometria ajustada passa a ser própria do homem; texturas, material fonte e G
 Validação do encaixe revisado: 28 testes direcionados passaram, incluindo preservação da geometria fonte/feminina e do corpo da mochila. Build e verificador Pages passaram. Vistas frontal/lateral/traseira e smoke test das ações em desktop/mobile concluídos sem erros; evidências em `artifacts/reviews/man-backpack-0106-fit/`.
 
 Após incorporar os merges paralelos de Sherwood Park/Bishop Strachan da main, resolver apenas o índice das specs preservando todas as entradas; 28 testes direcionados, build e verificador Pages passaram novamente.
+
+## Revisão · Concluir a mochila durante movimento
+
+Por pedido do dono, **andar ou correr não cancela mais tirar/colocar a mochila**, tanto no homem quanto na mulher. Uma ação iniciada termina e confirma o estado desejado enquanto a locomoção continua; os braços voltam gradualmente à animação de caminhada/corrida. Mantém-se a restrição de iniciar o gesto parado, impedir gestos sobrepostos e restaurar o último estado concluído em reset/teleporte explícito.
+
+Esta decisão substitui, apenas para a mochila, a regra anterior de cancelamento por movimento registrada na spec 0103. Para entregas futuras, `backpackBusy` só libera ao concluir a sequência em movimento; reset/teleporte ainda exigem conferir `backpackWorn`.
+
+Validação desta regra: 36 testes direcionados passaram, incluindo início de caminhada/corrida em 0,35 s, 1,2 s e 2,3 s de tirar e colocar, nos dois avatares. Build e verificador Pages passaram. Smoke test real pelo teclado: homem e mulher caminharam cerca de 6 m durante cada ação e concluíram com `backpackBusy=false` e estado correto, sem erros JavaScript (`artifacts/reviews/backpack-movement/`).
