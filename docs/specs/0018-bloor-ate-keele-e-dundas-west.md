@@ -307,3 +307,4 @@ Problemas vistos no teste manual: esquinas com o asfalto encostando direto na gr
 - 2026-12-17 — Spec 0072: o HRDEM da cena Toronto foi estendido ao sul na mesma malha de 8 m; linhas antigas inalteradas.
 
 - 2026-12-17 (spec 0072): na orla, meios-fios que passariam sobre os trilhos do bonde são cortados (`kerbsOffTracks`).
+- 2026-12-21: a spec 0101 separa o download da fila de construção dos setores e constrói primeiro o que ela alcança primeiro.

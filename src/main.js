@@ -448,11 +448,15 @@ function updateStationObjective(position){
   const [w,n,e,south]=world.bbox,[x,z]=position;
   // Spec 0019: with the corridor the edge is wherever the walk stops at the region boundary
   // (an unbuilt or non-playable sector), not the 0018 box; south of that box is still the park.
-  const edge=()=>world.city?.corridor?[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]].some(([dx,dz])=>{const px=x+dx,pz=z+dz;
+  const probes=[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]];
+  const edge=()=>world.city?.corridor?probes.some(([dx,dz])=>{const px=x+dx,pz=z+dz;
     if(pz>south&&px>w&&px<e)return false;if(world.city.waterSurfaces?.blocked(px,pz))return false;return stats.canWalk.inspect(px,pz).reason==='region-boundary';}):x<w+1.6||x>e-1.6||z<n+1.6;
   if(performance.now()-boundaryToastAt>9000&&edge()){
     boundaryToastAt=performance.now();
-    showToast('This part of Toronto is not in the game yet. The map (M) shows the available area.',4200);
+    // Spec 0101: a square of the map that is still being built is not the end of the city.
+    const loading=probes.some(([dx,dz])=>stats.streaming?.sectorLoading?.(x+dx,z+dz));
+    if(loading)boundaryToastAt-=6000;
+    showToast(loading?'This block is still loading. It opens in a moment.':'This part of Toronto is not in the game yet. The map (M) shows the available area.',loading?2600:4200);
   }
 }
 let modalTrigger=null;

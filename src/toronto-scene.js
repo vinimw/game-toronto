@@ -94,10 +94,9 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         for(const c of built.cameraObstacles){const i=cameraObstacles.indexOf(c);if(i>=0)cameraObstacles.splice(i,1);}
         built.dispose();}};
   };
-  const buildSector=async sector=>{
-    const timing={};let mark=performance.now();
+  const buildSector=async(sector,{data,fetchMs})=>{
+    const timing={fetch:fetchMs};let mark=performance.now();
     const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
-    const data=await loadContext(sector);lap('fetch');
     if(disposed)return null;
     if(data.playable)return buildCorridor(sector,data,timing);
     const root=new THREE.Group();root.name='toronto:sector:'+sector.id;
@@ -122,7 +121,8 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     scene.add(root);
     return handle;
   };
-  const streaming=createSectorStreaming(sectors,buildSector);
+  const streaming=createSectorStreaming(sectors,buildSector,{
+    prepare:async sector=>{const started=performance.now(),data=await loadContext(sector);return {data,fetchMs:Math.round(performance.now()-started)};}}); // spec 0101
   const contexts=()=>streaming.handles().map(h=>h.context).filter(Boolean);
   const sectorSummary=()=>{const handles=streaming.handles();const sum=key=>handles.reduce((t,h)=>t+(h.stats[key]??0),0);
     return {active:handles.length,buildings:sum('buildings'),houses:sum('houses')+sum('small'),contextBuildings:sum('others'),trees:sum('trees'),packTrees:sum('packTrees'),parkModelsDrawn:sum('parkModelsDrawn'),triangles:sum('triangles'),speciesTriangles:sum('speciesTriangles'),parkTriangles:sum('parkTriangles'),parkModelTrees:sum('parkModelTrees')};};
@@ -284,6 +284,8 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     // Spec 0019: where she may stand: the 0018 box, or a playable sector that is built.
     walkable(x,z){const h=streaming.handleAt?.(x,z);return Boolean(h&&h.corridor)&&!world.city?.waterSurfaces?.blocked(x,z);},
     sectorReady:id=>streaming.isActive?.(id)??false,
+    // Spec 0101: a playable square of the city that is still on its way (she waits at its edge).
+    sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectors.find(s=>s.id===id)?.corridor);},
     landmarkBounds:()=>null,
     setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildQuay(profile);if(avenue)buildAvenue(profile);else avenueLevel=profile;buildForest();streaming.rebuild();},
     city:state,

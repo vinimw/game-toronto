@@ -244,3 +244,17 @@ test('a request that joins a download in progress is credited with the bytes alr
   await Promise.all([background,joined]);
   assert.deepEqual(reports,[[100,false],[200,false]]);
 });
+
+// Spec 0101: map data regenerated while the dev server runs (its manifest is from when it started).
+test('a whole file newer than the manifest is used but not cached; a short one is still refused',async()=>{
+  const data=bytesOf(90),caches=memoryCaches(),manifest={'m.json':{bytes:64,v:'old'}};let calls=0;
+  const serve=headers=>async()=>{calls++;return new Response(streamOf(data),{headers});};
+  const newer=createAssetFetcher({manifest,cacheStorage:caches,resolveUrl,...quick,fetchFn:serve({'content-length':'90'})});
+  assert.deepEqual(new Uint8Array(await newer.load('m.json')),data);
+  assert.equal(calls,1,'no retries');
+  assert.equal(await newer.isCached('m.json'),false,'not kept under the old version');
+  for(const headers of [{'content-length':'120'},{},{'content-length':'90','content-encoding':'gzip'}]){
+    const short=createAssetFetcher({manifest,cacheStorage:memoryCaches(),resolveUrl,...quick,fetchFn:serve(headers)});
+    await assert.rejects(short.load('m.json'),/Could not download/);
+  }
+});
