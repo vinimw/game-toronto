@@ -46,10 +46,12 @@ O dono pediu uma segunda tela de carregamento, para quando o jogador muda de est
 **Verificado**
 - Viagem real no jogo, de High Park até Union, no Chromium headless com GPU por software: a barra andou a cada setor montado (0, 9, 19 … 78, 100%), o trenzinho a acompanhou sem voltar nem saltar, e a personagem chegou à Union. Sem erros no console.
 - Tela em 1440×810, 1024×768, 844×390 e 390×844, com origens, destinos e nomes curtos e longos.
-- Testes JS e do importador, `vite build` e `tools/check-pages-dist.mjs`.
+- Viagem real de High Park até Union no Chrome do Mac do dono (1440×810): 9,4 s de tela, uma medição, sem erros de JavaScript.
+- Testes JS (641), `vite build` e `tools/check-pages-dist.mjs`.
 
 **Fora da validação**
-- Celular físico e tempo real de viagem com GPU de verdade.
+- Celular físico.
+- Testes Python do importador: interrompidos antes do fim por lentidão. Esta PR não altera código nem dados do importador.
 - Validação visual do dono pendente.
 
 ## Notas posteriores
