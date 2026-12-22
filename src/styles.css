@@ -145,7 +145,7 @@ button{touch-action:manipulation}
 .street-name{font-size:14px;font-weight:700;color:#34483e;letter-spacing:.01em;max-width:min(60vw,320px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .street-name[hidden]{display:none}
 @media(max-width:900px){.street-name{font-size:12px;max-width:52vw}}
-/* Spec 0104 (V16–V18): wallet, bag grid, shop menu, effect and job HUD, objectives */
+/* Spec 0106 (V16–V18): wallet, bag grid, shop menu, effect and job HUD, objectives */
 .wallet-chip{display:inline-flex;align-items:center;gap:6px;cursor:default;color:#3f5b48;font-variant-numeric:tabular-nums}
 .wallet-chip.flash{animation:wallet-flash .7s ease}
 @keyframes wallet-flash{0%{background:#fff3c4}100%{background:rgba(255,253,247,.8)}}

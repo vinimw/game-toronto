@@ -1,4 +1,4 @@
-// Spec 0104 (V17): interaction descriptors. They say which free interactions exist for the places the owner will write about
+// Spec 0106 (V17): interaction descriptors. They say which free interactions exist for the places the owner will write about
 // (The Parker, Broadway, Parkwood, Chinatown) and for future home objects, and which event each one raises. No dialogue, no
 // memory text and no restaurant names live here: the owner supplies those later as data (memories and achievements with a
 // trigger that names one of these events), without changing the engine.

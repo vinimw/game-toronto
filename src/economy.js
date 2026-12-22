@@ -1,4 +1,4 @@
-// Spec 0104 (V16): the economy. One catalogue of prices and products, one transaction service for the wallet, and the
+// Spec 0106 (V16): the economy. One catalogue of prices and products, one transaction service for the wallet, and the
 // consumable engine (temporary effects). Whole CAD dollars only. Pure functions over a game state (see game-state.js):
 // no DOM, no scene. V17 (progression.js) and V18 (shops.js, delivery-jobs.js) consume the same events and this same API.
 import {ITEMS,canAdd,addItem,removeItem,countOf,itemActions} from './inventory.js';

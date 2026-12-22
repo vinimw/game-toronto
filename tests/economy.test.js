@@ -1,4 +1,4 @@
-// Spec 0104 (V16): the 30-slot bag, the whole-dollar wallet, transactions, the café boost and the ferry at $2.
+// Spec 0106 (V16): the 30-slot bag, the whole-dollar wallet, transactions, the café boost and the ferry at $2.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGameState,START_WALLET} from '../src/game-state.js';

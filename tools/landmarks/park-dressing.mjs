@@ -73,7 +73,7 @@ export function flowering(B,leaf,flower,[x,z],y,r,k){
 }
 // Ground-hugging cover over a ring, `lift` above the ground (revisão 2: the ring itself, triangulated, with its true
 // curved edge instead of 1 m square cells; a lattice of points inside keeps it on sloping ground).
-function drape(ring,ground,lift,step=1){
+export function drape(ring,ground,lift,step=1){
   const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),inner=[],grid=Math.max(2,step*2.5);
   for(let x=Math.min(...xs)+grid/2;x<Math.max(...xs);x+=grid)for(let z=Math.min(...zs)+grid/2;z<Math.max(...zs);z+=grid)
     if(inPoly([x,z],ring)&&ring.every((a,i)=>{const b=ring[(i+1)%ring.length],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,t=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/(l*l)));
@@ -94,7 +94,7 @@ function delaunayIn(ring,inner){
   return tris.filter(t=>t.every(i=>i<S)).map(t=>t.map(i=>all[i])).filter(t=>inPoly([(t[0][0]+t[1][0]+t[2][0])/3,(t[0][1]+t[1][1]+t[2][1])/3],ring));
 }
 // A wall-like run from a to b: `h` high, `t` thick, its foot following the ground in 2 m panels.
-function run(B,material,a,b,ground,h,t,y0=-.3,panel=2){
+export function run(B,material,a,b,ground,h,t,y0=-.3,panel=2){
   const len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(len/panel)),yaw=yawOf(a,b);
   for(let i=0;i<n;i++){const s=(i+.5)/n,p=[a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s],g=ground(...p);
     B.add(material,BOX,mtx(p[0],g+(y0+h)/2,p[1],yaw,[len/n+.02,h-y0,t]));}
@@ -118,7 +118,7 @@ const HARD=new Set(['asphalt','concrete','paved','paving_stones','concrete:plate
 const TRAIL={gravel:mat('trail-gravel',0xb4a68b,{roughness:1}),fine_gravel:mat('trail-fine-gravel',0xc4b79c,{roughness:1}),
   pebblestone:mat('trail-pebbles',0xa99d88,{roughness:1}),dirt:mat('trail-dirt',0x8f7658,{roughness:1}),verge:mat('trail-verge',0x6f7449,{roughness:1})};
 export const unpavedTrail=p=>{const t=p.tags??{};return ['footway','path','pedestrian','track'].includes(t.highway)&&!['sidewalk','crossing'].includes(t.footway)&&!HARD.has(t.surface);};
-function ribbon(points,ground,half,lift,pads=true){
+export function ribbon(points,ground,half,lift,pads=true){
   const pos=[],at=(x,z)=>[x,ground(x,z)+lift,z],tri=(a,b,c)=>pos.push(...a,...b,...c);
   const pts=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.5));
     for(let j=i===1?0:1;j<=n;j++)pts.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);}
@@ -139,9 +139,9 @@ export function addTrails(B,l,ground,near=true){
   }
 }
 
-export function addDressing(B,l,ground,{near=true,courtFence=3.2,fence=1.2,rail=null}={}){
+export function addDressing(B,l,ground,{near=true,courtFence=3.2,fence=1.2,rail=null,trails=true}={}){
   const L=dressingLayout(l),P=p=>toLandmark(l,p),R=r=>r.map(P);
-  addTrails(B,l,ground,near);
+  if(trails)addTrails(B,l,ground,near);
   // Tennis courts: an apron, the playing surface, white lines (baselines, singles and doubles sidelines, service
   // lines, centre line) and a net on two posts across the middle.
   for(const c of L.courts){

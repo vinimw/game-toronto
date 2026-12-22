@@ -1,4 +1,4 @@
-# 0104 · Economia, memórias e entregas (V16, V17, V18)
+# 0106 · Economia, memórias e entregas (V16, V17, V18)
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-22

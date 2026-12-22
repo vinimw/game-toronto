@@ -105,8 +105,8 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     }
     // Spec 0092: one cartographic style for every imported playable sector.
     const tiles=(city.mapDetail?.tiles??[]).filter(tile=>tile.bounds[0]<=east&&tile.bounds[2]>=west&&tile.bounds[1]<=south&&tile.bounds[3]>=north);
-    const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',plaza:'#e3ddcc'};
-    for(const kind of ['green','water','plaza','building','road','path','rail']){
+    const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',landmark:'#baaa97',plaza:'#e3ddcc'};
+    for(const kind of ['green','water','plaza','building','landmark','road','path','rail']){
       for(const tile of tiles)for(const points of tile.layers[kind]??[]){
         ctx.beginPath();
         for(let i=0;i<points.length;i+=2){const p=xy([points[i],points[i+1]]);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);}
@@ -303,7 +303,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     offset:close(portal.position,position,18)?17:0});
   for(const point of memories)marker(point,{color:'#b95164',radius:5,
     offset:close(point,position,18)||portals.some(portal=>close(portal.position,point,14))?-17:0});
-  // Spec 0104 (V18): delivery jobs. A gold "?" is someone with work; the gold square with a check is where the parcel goes.
+  // Spec 0106 (V18): delivery jobs. A gold "?" is someone with work; the gold square with a check is where the parcel goes.
   for(const job of jobMarkers){
     const [x,y]=xy(job.at);if(x<-12||x>width+12||y<-12||y>height+12)continue;
     const r=compact?6:8;

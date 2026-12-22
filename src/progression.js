@@ -1,4 +1,4 @@
-// Spec 0104 (V17): the progression engine. Memories and achievements are data (id, trigger, prerequisites); a deterministic
+// Spec 0106 (V17): the progression engine. Memories and achievements are data (id, trigger, prerequisites); a deterministic
 // evaluator turns typed game events into one-time unlocks. No DOM, no renderer: the views (album, toasts) read the saved state.
 //
 // Events (from the economy, the map and the interactions):

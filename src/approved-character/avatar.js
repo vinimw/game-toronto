@@ -223,7 +223,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
     get canWearBackpack(){return Boolean(backpackAction&&!backpackAction.worn&&canPlayGesture());},
     get hasBackpack(){return Boolean(backpackAction);},
     setBackpackWorn(worn){if(!backpackAction)return false;backpackAction.setWorn(worn);return true;},
-    // `whileMoving` (spec 0104): deliveries start and finish the gesture while she walks; only a sit, a greeting or another gesture blocks it.
+    // `whileMoving` (spec 0106): deliveries start and finish the gesture while she walks; only a sit, a greeting or another gesture blocks it.
     removeBackpack(options){return (options?.whileMoving?Boolean(backpackAction?.worn&&canPlayGestureMoving()):this.canRemoveBackpack)&&backpackAction.start(false,options);},
     wearBackpack(options){return (options?.whileMoving?Boolean(backpackAction&&!backpackAction.worn&&canPlayGestureMoving()):this.canWearBackpack)&&backpackAction.start(true,options);},
     reviewBlink(amount){

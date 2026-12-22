@@ -88,4 +88,5 @@ Fachadas detalhadas de The Parker, 122 Broadway, EC Toronto e Parkwood (V12, V13
 - 2026-12-20 — [0083](0083-chinatown-v15.md): segunda fonte `under` (Chinatown, com corte a leste da McCaul St); o passeio de concreto do Midtown também vale nos setores `chinatown`.
 - 2026-12-20: spec 0085 (V15.02) acrescenta a caixa (3900, −3189, 4800, −2690) a `MIDTOWN_BOXES` (até a Davenport Rd) e numera as travessias dessa caixa a partir de −84000; as travessias e setores já aprovados não mudam.
 - 2026-12-20: spec 0085 (revisão 1) acrescenta, por baixo deste arquivo, o de Forest Hill Village (`tools/fetch_toronto_forest_hill.py`), só ao norte de 43,6885 N; os setores do Midtown só ganham dados na borda norte.
-- 2026-12-22: spec 0104 (V16–V18) — TTC permanece gratuito na economia; a nova tela Objectives e os marcadores de entrega convivem com a ação de metrô e bonde (prioridade em `interact()`).
+- 2026-12-22: spec 0106 (V16–V18) — TTC permanece gratuito na economia; a nova tela Objectives e os marcadores de entrega convivem com a ação de metrô e bonde (prioridade em `interact()`).
+- 2026-12-21: a spec 0097 estende o mapa jogável ao norte (até 43.7215 N) com Sherwood Park, Mount Pleasant Rd e árvores de quintal.

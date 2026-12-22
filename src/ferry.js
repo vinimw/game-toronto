@@ -158,7 +158,7 @@ export function ferryMarkup(terminal){
     `<p class="map-note">Routes: OpenStreetMap route relations of the City of Toronto's island ferries.</p>`;
 }
 
-// The ticket counter: the ferry ticket costs $2 (spec 0104). One ticket is one round trip
+// The ticket counter: the ferry ticket costs $2 (spec 0106). One ticket is one round trip
 // and she holds at most one: no second purchase while one is held, outbound or not.
 export function counterMarkup(status){
   const none=status==='none';

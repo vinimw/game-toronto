@@ -31,7 +31,7 @@ export class BackpackAction {
     if(this.active||puttingOn===this.worn)return false;
     this.whileMoving=whileMoving;this.puttingOn=puttingOn;this.time=0;this.cancel=null;return true;
   }
-  // Instant, no animation: the state a scene starts in (spec 0104).
+  // Instant, no animation: the state a scene starts in (spec 0106).
   setWorn(worn){this.worn=Boolean(worn);this.reset();}
   restore(){
     if(!this.applied)return;

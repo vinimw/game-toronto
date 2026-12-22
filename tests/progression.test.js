@@ -1,4 +1,4 @@
-// Spec 0104 (V17): data-driven memory and achievement triggers, exact establishment + product matching, idempotent unlocks.
+// Spec 0106 (V17): data-driven memory and achievement triggers, exact establishment + product matching, idempotent unlocks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGameState} from '../src/game-state.js';

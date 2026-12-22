@@ -126,7 +126,7 @@ const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
-// Specs 0104 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
+// Specs 0106 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
 const economy=createEconomy(gameState);
 const demoFixtures=demoEnabled(location.search);
 const albumMemories=demoFixtures?[...memories,...DEMO_MEMORIES]:memories;
@@ -702,7 +702,7 @@ function rideFerry(dt){
 }
 function ferryTickets(){return gameState.itemCount(FERRY_TICKET);}
 function renderBagCount(){const n=slotsOf(gameState.state.inventory).length;$('bag-count').textContent=n;$('btn-bag').classList.toggle('has-items',n>0);}
-// Spec 0104 (V16): the 30-slot bag. Selecting a slot shows what it is and what may be done with it; Use and Throw away go through the economy.
+// Spec 0106 (V16): the 30-slot bag. Selecting a slot shows what it is and what may be done with it; Use and Throw away go through the economy.
 function showBag(selected=null,message=''){
   showModal(bagMarkup(gameState.state.inventory,{selected,wallet:economy.balance()})+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
@@ -722,13 +722,13 @@ function showBag(selected=null,message=''){
     box.querySelector('[data-keep]').focus({preventScroll:true});
   };
 }
-// The ticket counter (spec 0104): approaching shows "Buy Toronto Islands ticket ($2)"; one deliberate activation pays and adds the ticket.
+// The ticket counter (spec 0106): approaching shows "Buy Toronto Islands ticket ($2)"; one deliberate activation pays and adds the ticket.
 function buyFerryTicket(){
   const result=economy.purchase({eventId:economy.nextEventId('ferry-counter'),locationId:'jack-layton-ferry-terminal:counter',productId:'ferry-ticket'});
   if(result.ok){renderBagCount();renderWallet();syncGateBarriers();}
   showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?3200:3500);
 }
-// ---- Specs 0104 (V16 to V18): wallet, effects, shops, jobs and the Objectives screen -------------------------------------
+// ---- Specs 0106 (V16 to V18): wallet, effects, shops, jobs and the Objectives screen -------------------------------------
 // Unlocks (memories, achievements) come from the economy's committed events; they are announced in the same toast as the action.
 let unlockNotes=[];
 const unlockText=result=>[...result.achievements.map(a=>`Achievement unlocked: ${a.name}`),
@@ -1475,7 +1475,7 @@ if(reviewCapture){
     recentering.reset();
   };
 }
-// Dev-only test handle for the browser checks of spec 0104 (stripped from production builds).
+// Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
   get nearWorld(){return nearWorld;},player,refreshWorld,applyEffects,showBag,showObjectives,albumMemories,albumAchievements};
 if(demoFixtures)grantDemoBag(gameState,id=>bagAddItem(gameState.state.inventory,id));
@@ -1614,7 +1614,7 @@ function inspectCameraBody(){
 const viewDirection=new THREE.Vector3(),streetcarPoint=new THREE.Vector3(),NO_TREES=new Set();
 const landmarkFrustum=new THREE.Frustum(),landmarkProjection=new THREE.Matrix4();
 let previous=performance.now(),reviewFrame=0,hudCheckedAt=0;
-// Spec 0104: the woman carries her backpack only while the delivery parcel is in her bag. The first sync of a scene is instant (reload
+// Spec 0106: the woman carries her backpack only while the delivery parcel is in her bag. The first sync of a scene is instant (reload
 // with a job in progress keeps the bag on); later changes play the put-on and take-off animations, which keep going while she walks.
 function syncBackpack(){
   if(!jobs||!avatar.hasBackpack)return;

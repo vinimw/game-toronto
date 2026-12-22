@@ -101,7 +101,7 @@ test('take-off and put-on fade continuously, reverse their path, and cancel gent
   assert.equal(original.opacity,1);
 });
 
-test('a scene can start with the bag off or on instantly (spec 0104: worn only during a delivery)',async()=>{
+test('a scene can start with the bag off or on instantly (spec 0106: worn only during a delivery)',async()=>{
   const [{asset:woman},{asset:bag}]=await Promise.all([
     read(getCharacter('woman').asset).then(readRigSource),read(backpackAsset).then(readRigSource),
   ]);
@@ -114,7 +114,7 @@ test('a scene can start with the bag off or on instantly (spec 0104: worn only d
   assert.equal(accessory.visible,true);assert.equal(avatar.backpackWorn,true);
 });
 
-test('a delivery pickup keeps its gesture going while she walks (spec 0104)',async()=>{
+test('a delivery pickup keeps its gesture going while she walks (spec 0106)',async()=>{
   const [{asset:woman},{asset:bag}]=await Promise.all([
     read(getCharacter('woman').asset).then(readRigSource),read(backpackAsset).then(readRigSource),
   ]);

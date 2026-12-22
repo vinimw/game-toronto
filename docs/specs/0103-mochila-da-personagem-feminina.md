@@ -54,4 +54,4 @@ Validação após remoção do botão: 15 testes de mochila/seleção passaram; 
 
 ## Notas posteriores
 *(append-only)*
-- 2026-12-22: spec 0104 (V16–V18) — a mochila passa a ficar guardada fora de missões e é vestida ao pegar o item da entrega e retirada quando o item sai da mochila (`setBackpackWorn` instantâneo no início da cena).
+- 2026-12-22: spec 0106 (V16–V18) — a mochila passa a ficar guardada fora de missões e é vestida ao pegar o item da entrega e retirada quando o item sai da mochila (`setBackpackWorn` instantâneo no início da cena).
