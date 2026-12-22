@@ -56,7 +56,7 @@ const route=(id,points,{slow=null,merge=null,mergeInto=null,speed=11}={})=>{
   return {id,points:sampled,cum,length:cum.at(-1),slow,merge,mergeInto,speed};
 };
 
-// Spec 0114: Bloor St beyond the scene's own box, from the west edge of the map to its east edge (`bloorDrives` of the overview file, clipped by
+// Spec 0115: Bloor St beyond the scene's own box, from the west edge of the map to its east edge (`bloorDrives` of the overview file, clipped by
 // sector), joined to the stretch inside it. It is one street to the cars, so Bloor St E takes the same name.
 const BLOOR='Bloor Street West';
 const BLOOR_SPACING=200; // metres between two cars going the same way: fewer than on Eglinton (115 m) and on Yonge (65 m)
@@ -284,7 +284,7 @@ export function carDistance(car,[x,z]){
 export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
   const random=seeded(seed),routes=new Map(plan.routes.map(r=>[r.id,r]));
   const every=plan.every??[4,9]; // seconds between two cars entering from one end
-  // Spec 0114: a source may set its own `every`, and a `spacing` in metres; both stretch when `maxCars` is too few for it (Low quality).
+  // Spec 0115: a source may set its own `every`, and a `spacing` in metres; both stretch when `maxCars` is too few for it (Low quality).
   const wanted=plan.sources.reduce((n,s)=>n+(s.spacing?routes.get(s.routes[0]).length/s.spacing:0),0),thin=Math.max(1,wanted/(maxCars*.9));
   const cars=[];let nextId=0,clock=0,lights=crossingLights(0);
   const timers=plan.sources.map(()=>random()*3);
@@ -337,7 +337,7 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
     return gap;
   };
   // Spec 0096: a long avenue starts with its cars spread along every route (a warm-up would take minutes of traffic).
-  // Spec 0114: routes that share a lane are filled together, by source, so no two cars start in one place.
+  // Spec 0115: routes that share a lane are filled together, by source, so no two cars start in one place.
   const spaced=plan.sources.filter(s=>s.spacing);
   if(scatter)for(const source of spaced){
     const gap=source.spacing*thin,end=routes.get(source.routes[0]).length;

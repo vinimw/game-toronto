@@ -53,12 +53,18 @@ const lightDistance = 90;
 // the old entrance zone used it while the rest of the park used the authored
 // angle, so both light and shadows changed when crossing 25 m from the gate.
 export function createCharacterShadow(scene, sun, fixedDirection = null) {
-  const direction = (fixedDirection ?? sun.position.clone().sub(sun.target.position)).clone().normalize();
-  const right = new Vector3().crossVectors(new Vector3(0,1,0), direction).normalize();
-  const up = new Vector3().crossVectors(direction, right).normalize();
+  const authored = (fixedDirection ?? sun.position.clone().sub(sun.target.position)).clone().normalize();
+  const direction = new Vector3(), right = new Vector3(), up = new Vector3();
+  // Spec 0114: the sunset of Riverdale Park lowers the sun; null brings the authored one back.
+  const setDirection = toward => {
+    direction.copy(toward ?? authored).normalize();
+    right.crossVectors(new Vector3(0,1,0), direction).normalize();
+    up.crossVectors(direction, right).normalize();
+  };
+  setDirection(null);
   const snapped = new Vector3();
   scene.add(sun.target);
-  return (position, profile) => {
+  const follow = (position, profile) => {
     const settings = followProfiles[profile];
     if (!settings) {
       sun.castShadow = false;
@@ -79,4 +85,9 @@ export function createCharacterShadow(scene, sun, fixedDirection = null) {
     sun.castShadow = true;
     return 'local';
   };
+  follow.setDirection = toward => {
+    setDirection(toward);
+    sun.position.copy(sun.target.position).addScaledVector(direction, lightDistance); // the light of a quality with no shadow
+  };
+  return follow;
 }

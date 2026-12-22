@@ -1,4 +1,4 @@
-# 0114 · Carros na Bloor St inteira, menos do que na Yonge
+# 0115 · Carros na Bloor St inteira, menos do que na Yonge
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-22
@@ -26,10 +26,11 @@ Pedido do dono, com um print da Bloor Street West em 3752 m E, 1251 m N: "nessa 
 ## Impactos e riscos
 - O trecho perto do High Park também passa à nova frequência.
 - O trânsito da Bloor anda mesmo com ela longe (a rota passa pela cena original, que está sempre montada); custa cerca de 0,1 ms por passo e nada é desenhado além de 420 m.
+- Com o Riverdale Park (spec 0114), o mapa ganhou um segundo pedaço da Bloor St E, no viaduto, separado deste por um trecho que não existe no mapa. Ele e a Danforth ficam sem carros nesta spec.
 - A Front St W e a região da Union ficam fora desta spec.
 
 ## Resultado
-Conferido no jogo no ponto do print e na calçada ao lado: carros nas duas mãos, à direita da linha central e fora da ciclovia. Testes novos em `tests/bloor-traffic.test.js`: rotas contínuas de ponta a ponta, carros fora da ciclovia, um carro a cada 150 a 270 m por sentido durante dez minutos simulados sem sobreposição, e parada diante dela no ponto do print. `sectionAt` passa a pular as emendas já percorridas, com o mesmo resultado, porque a Bloor tem mais de cem trechos. O importador foi executado de novo e só o overview mudou. FPS em celular real não foi medido.
+Conferido no jogo no ponto do print, na calçada ao lado e perto da St George (5225 m E, 1682 m N, segundo print do dono): carros nas duas mãos, à direita da linha central e fora da ciclovia. Testes novos em `tests/bloor-traffic.test.js`: rotas contínuas de ponta a ponta, carros fora da ciclovia, um carro a cada 150 a 270 m por sentido durante dez minutos simulados sem sobreposição, e parada diante dela no ponto do print. `sectionAt` passa a pular as emendas já percorridas, com o mesmo resultado, porque a Bloor tem mais de cem trechos. O importador foi executado de novo e só o overview mudou. FPS em celular real não foi medido.
 
 Link de teste: `?spawn=3772,-1264,1.87`.
 

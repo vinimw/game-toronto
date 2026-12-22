@@ -19,10 +19,11 @@ import {plazaAnchors} from './tower-hill-plaza.js';
 import {libraryAnchors} from './wychwood-library.js';
 import {schoolAnchors} from './bishop-strachan.js';
 import {churchillAnchors} from './park-dressing.js';
+import {riverdaleAnchors} from './riverdale-park.js';
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
+  return [...riverdaleAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
     ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`

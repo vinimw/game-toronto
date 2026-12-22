@@ -6,7 +6,7 @@ import {nearSegment} from '../src/geo.js';
 import {roadSection} from '../src/toronto-street-art.js';
 import {trafficPlan,createTraffic} from '../src/toronto-traffic.js';
 
-// Spec 0114: cars along the whole of Bloor St, fewer than on Yonge St and Sheppard Ave.
+// Spec 0115: cars along the whole of Bloor St, fewer than on Yonge St and Sheppard Ave.
 const read=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url)));
 const {bloorDrives}=read('public/data/toronto-overview.json');
 const world=prepareTorontoCity(read('public/data/toronto-city.osm.json'));
@@ -15,7 +15,7 @@ world.city.overview={bloorDrives};
 const plan=trafficPlan(world),byId=id=>plan.routes.find(r=>r.id===id);
 const mainline=c=>c.route==='bloor-b'||c.route.startsWith('bloor-a');
 
-test('spec 0114: the two Bloor routes run from one end of the map to the other without a jump', () => {
+test('spec 0115: the two Bloor routes run from one end of the map to the other without a jump', () => {
   const west=byId('bloor-a'),east=byId('bloor-b');
   for(const r of [west,east])assert.ok(r.length>7000,`${r.id} ${r.length}`);
   assert.ok(west.points[0][0]>6500&&west.points.at(-1)[0]<-700);
@@ -26,7 +26,7 @@ test('spec 0114: the two Bloor routes run from one end of the map to the other w
   assert.deepEqual(plan.routes.map(r=>r.id),short.routes.map(r=>r.id),'the turns at High Park Ave are kept');
 });
 
-test('spec 0114: cars keep to the right and out of the cycle lanes', () => {
+test('spec 0115: cars keep to the right and out of the cycle lanes', () => {
   let checked=0;
   for(const drive of bloorDrives){
     const x=roadSection({kind:'path',...drive});if(!x.left||!x.right)continue;
@@ -44,7 +44,7 @@ test('spec 0114: cars keep to the right and out of the cycle lanes', () => {
   assert.ok(checked>5000,`${checked} points`);
 });
 
-test('spec 0114: cars are spread along Bloor St, sparser than on the busy avenues, and keep flowing', () => {
+test('spec 0115: cars are spread along Bloor St, sparser than on the busy avenues, and keep flowing', () => {
   for(const [maxCars,least,most] of [[84,60,84],[42,30,42]]){
     const traffic=createTraffic(plan,{maxCars,scatter:true}),begun=traffic.cars.length;
     assert.ok(begun>=least&&begun<=most,`${begun} cars`);
@@ -64,7 +64,7 @@ test('spec 0114: cars are spread along Bloor St, sparser than on the busy avenue
   }
 });
 
-test('spec 0114: a car waits for her in its lane at the corner of the report', () => {
+test('spec 0115: a car waits for her in its lane at the corner of the report', () => {
   const r=byId('bloor-a'),spot=r.points.reduce((a,b)=>Math.hypot(b[0]-3752,b[1]+1251)<Math.hypot(a[0]-3752,a[1]+1251)?b:a);
   assert.ok(Math.hypot(spot[0]-3752,spot[1]+1251)<8);
   const traffic=createTraffic(plan,{maxCars:84,scatter:true});
