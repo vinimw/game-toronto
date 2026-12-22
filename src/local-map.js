@@ -105,8 +105,8 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     }
     // Spec 0092: one cartographic style for every imported playable sector.
     const tiles=(city.mapDetail?.tiles??[]).filter(tile=>tile.bounds[0]<=east&&tile.bounds[2]>=west&&tile.bounds[1]<=south&&tile.bounds[3]>=north);
-    const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',plaza:'#e3ddcc'};
-    for(const kind of ['green','water','plaza','building','road','path','rail']){
+    const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',landmark:'#baaa97',plaza:'#e3ddcc'};
+    for(const kind of ['green','water','plaza','building','landmark','road','path','rail']){
       for(const tile of tiles)for(const points of tile.layers[kind]??[]){
         ctx.beginPath();
         for(let i=0;i<points.length;i+=2){const p=xy([points[i],points[i+1]]);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);}

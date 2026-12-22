@@ -17,11 +17,13 @@ import {noFrillsAnchors} from './no-frills.js';
 import {villageShopAnchors} from './village-shops.js';
 import {plazaAnchors} from './tower-hill-plaza.js';
 import {libraryAnchors} from './wychwood-library.js';
+import {schoolAnchors} from './bishop-strachan.js';
 import {churchillAnchors} from './park-dressing.js';
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [...broadwayAnchors(list),...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
+  return [...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
+    ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
     ...parkwoodAnchors(list),...libraryAnchors(list),...casaLomaAnchors(list),...spadinaAnchors(list),...churchillAnchors(list),...secondCupAnchors(list),...loblawsAnchors(list),...noFrillsAnchors(list),...villageShopAnchors(list),...plazaAnchors(list)]; // spec 0085: `?spawn=parkwood-6`, `?spawn=casa-loma`, the route corners
