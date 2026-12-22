@@ -1053,7 +1053,7 @@ function selectMapTarget(target,{toggle=false}={}){
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
 }
-// Spec 0105: a searchable list of places (nearest first), so the map never needs a lucky click on a tiny marker.
+// Spec 0106: a searchable list of places (nearest first), so the map never needs a lucky click on a tiny marker.
 function renderMapPlaces(){
   const query=$('map-search').value.trim().toLowerCase(),[px,pz]=[avatar.root.position.x,avatar.root.position.z];
   const rows=arrivalList.filter(a=>!query||(a.full+' '+(a.address??'')).toLowerCase().includes(query))
@@ -1124,7 +1124,7 @@ function updateMinimap(time){
   const visible=minimapLayout.matches&&!manager.loading;
   minimapButton.classList.toggle('hidden',!visible);
   if(!visible||modalOpen||mapOpen||time<minimapNextUpdate)return;
-  // Spec 0105: the 11 MB map layer waits until the scene has been running a few seconds (the overview streets draw meanwhile).
+  // Spec 0106: the 11 MB map layer waits until the scene has been running a few seconds (the overview streets draw meanwhile).
   minimapReadyAt??=time+5000;
   if(time>=minimapReadyAt)ensureMapDetail(world,refreshMapDetail);
   minimapNextUpdate=time+125;

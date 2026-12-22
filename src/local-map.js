@@ -20,7 +20,7 @@ const DISTRICTS=[
   {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden','love-park','harbour-square','jack-layton-ferry-terminal']}, // spec 0072
 ];
 
-// Spec 0105: bounds of everything playable, with a margin, clamped to the extract.
+// Spec 0106: bounds of everything playable, with a margin, clamped to the extract.
 function wholeFrame(world,city,sectors){
   const full=[...(city?.context?.bbox??world.bbox)];
   const playable=sectors.filter(sector=>sector.status==='playable');
@@ -60,7 +60,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const around=(b,c,m)=>[Math.max(c[0],b[0]-m),Math.max(c[1],b[1]-m),Math.min(c[2],b[2]+m),Math.min(c[3],b[3]+m)];
   const corridor=Boolean(city&&world.city.corridor);
   const sectors=corridor?world.city.sectors:[];
-  // Spec 0105: the whole-map view frames the playable sectors (plus a margin), not the empty extract around them.
+  // Spec 0106: the whole-map view frames the playable sectors (plus a margin), not the empty extract around them.
   const extent=compact?null:wholeFrame(world,city,sectors);
   const padding=compact?0:17;
   const aspect=(height-2*padding)/(width-2*padding);
@@ -110,7 +110,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       for(const pier of waterfront.piers)if(pier.walkable)shape(pier.points,'#b98c5e');
     }
     for(const road of city.overview.roads){
-      // Spec 0105: sidewalks and side streets are sub-pixel when the whole map is on screen.
+      // Spec 0106: sidewalks and side streets are sub-pixel when the whole map is on screen.
       if(scale<.12&&(road.walk||!['primary','secondary','tertiary'].includes(road.highway)))continue;
       if(!mapIntersects(road.points,frame))continue;
       ctx.beginPath();road.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
@@ -118,10 +118,10 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     }
     // Spec 0092: one cartographic style for every imported playable sector.
     const tiles=(city.mapDetail?.tiles??[]).filter(tile=>tile.bounds[0]<=east&&tile.bounds[2]>=west&&tile.bounds[1]<=south&&tile.bounds[3]>=north);
-    const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',plaza:'#e3ddcc'};
-    // Spec 0105: one path and one paint per layer (not per polygon), and layers too fine for the zoom are skipped.
-    const minimumScale={building:.09,path:.2,plaza:.09};
-    for(const kind of ['green','water','plaza','building','road','path','rail']){
+    const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',landmark:'#baaa97',plaza:'#e3ddcc'};
+    // Spec 0106: one path and one paint per layer (not per polygon), and layers too fine for the zoom are skipped.
+    const minimumScale={building:.09,landmark:.09,path:.2,plaza:.09};
+    for(const kind of ['green','water','plaza','building','landmark','road','path','rail']){
       if(scale<(minimumScale[kind]??0))continue;
       ctx.beginPath();let any=false;
       for(const tile of tiles)for(const points of tile.layers[kind]??[]){
@@ -197,7 +197,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       baseCache.set(canvas,{world,detail:city?.mapDetail,key:cacheKey,canvas:surface});
     }
   }
-  // Spec 0105: labels are queued and drawn by priority; one that would overlap a label already placed, or repeat
+  // Spec 0106: labels are queued and drawn by priority; one that would overlap a label already placed, or repeat
   // a name already on the map, is dropped. At any zoom the most useful names stay readable.
   const queued=[];
   const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false,priority=1}={})=>{

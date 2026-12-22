@@ -55,4 +55,4 @@ O recálculo completo da rota rodava no laço de renderização a cada oito metr
 ## Revisão · Layout e carregamento
 
 Organizar o mapa como superfície cartográfica com barra superior, controles de zoom agrupados e uma coluna estável para legenda e instruções. No celular, usar uma faixa inferior rolável. Mostrar o destino e permitir cancelar a orientação. Melhorar a hierarquia da tela de carga com percentual grande, etapa, barra e dados de transferência reais. Paleta de creme, verde escuro e azul da rota, fontes já carregadas pelo jogo. A spec 0005 foi consultada para preservar o progresso real.
-- 2026-12-22: spec 0105 refina o desenho e os rótulos do mapa e adia a camada detalhada.
+- 2026-12-22: spec 0106 refina o desenho e os rótulos do mapa e adia a camada detalhada.

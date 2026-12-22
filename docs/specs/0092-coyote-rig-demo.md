@@ -66,3 +66,7 @@ Pedido na mesma PR: estender a aparência detalhada do recorte High Park ao rest
 Nomes reais das ruas acompanham o zoom. Ocultar rótulos genéricos de conjuntos de lojas na visão geral para não cobrir a cartografia. Gerar a camada também nos hooks predev/prebuild; o arquivo atual tem 7,07 MB e 868 setores. Validação: sete testes (cobertura/precisão, cache, worker, zoom e navegação), build e Pages aprovados; layouts desktop e móvel carregaram os 868 setores sem erros JavaScript. FPS em aparelho móvel físico permanece pendente.
 
 - Spec [0100](0100-broadway-escola-campo-igreja.md): acrescenta a escola, campo e igreja na Broadway; preserva o Line 5 e regenera a camada cartográfica após retirar os dois prédios genéricos substituídos.
+
+## Notas posteriores
+*(append-only)*
+- 2026-12-22 — [0104](0104-bishop-strachan-school.md): `tools/build-map-detail.mjs` inclui os contornos de todos os prédios que são landmarks, que antes sumiam do minimapa.

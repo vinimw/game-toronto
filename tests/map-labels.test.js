@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawLocalMap} from '../src/local-map.js';
 
-// Spec 0105: shopfront strips are never labelled, and a name is written once, never over another label.
+// Spec 0106: shopfront strips are never labelled, and a name is written once, never over another label.
 test('map labels skip shopfront strips, repeats and overlaps',()=>{
   globalThis.devicePixelRatio=1;
   const texts=[];
