@@ -147,8 +147,12 @@ SHERWOOD_BOX = (5371, -7703, 7328, -6807)
 # touches SOUTH_PLAY_BOX is playable (the archive and the V4 tiles cover it whole).
 SOUTH_BOXES = ((1369, -400, 2013, 1709), (2013, -600, 5155, 1709))
 SOUTH_PLAY_BOX = (1369, -1800, 5700, 1709)
-PLAY_BOXES = ((2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
-MIDTOWN_BOXES = ((4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
+# Spec 0109: North York Centre, Yonge St from Highway 401 to north of Mel Lastman Square, Beecroft Rd to Willowdale Ave. A detached area: its
+# ground is a patch of the terrain file.
+YONGE_SHEPPARD_BOX = (3600, -13600, 5400, -11600)
+YONGE_SHEPPARD_CONTEXT = (3200, -13800, 5600, -11000)  # the scenery around it, to the edge of the archive (Highway 401 on the south)
+PLAY_BOXES = (YONGE_SHEPPARD_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
+MIDTOWN_BOXES = (YONGE_SHEPPARD_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
                  FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX, EGLINTON_EAST_BOX, *SOUTH_BOXES, SHERWOOD_BOX,  # spec 0102: south of Bloor St W; spec 0096: Eglinton Ave E to Bayview Ave; spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
@@ -174,7 +178,7 @@ OPEN_PARKS = {'Sherwood Park': {'step': 15.0, 'density': .34}, 'Blythwood Ravine
 # The lawn of Keewatin Park (landuse=grass, no park tag): it takes the OPEN_PARKS rule under this name.
 OPEN_GRASS = {122480059: 'Keewatin Park lawn'}
 # Spec 0097: where the pitches, play areas and pools are drawn on the ground (their `sports` list in the sector): Sherwood Park and its streets.
-SPORTS_BOXES = ((5371, -7703, 7328, -6807),)
+SPORTS_BOXES = (YONGE_SHEPPARD_BOX, (5371, -7703, 7328, -6807),)
 
 
 def sports_kind(tags):
@@ -192,7 +196,7 @@ def sports_kind(tags):
 
 # Spec 0097: back and front yards. The City inventory only lists street trees, so the lots of the houses around Sherwood Park and Sake Bar Kushi
 # were bare lawn between rows of roofs. ESTIMATED yard trees: a jittered grid inside the residential blocks, off the streets, the walls and the pools.
-YARD_BOXES = ((5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
+YARD_BOXES = (YONGE_SHEPPARD_BOX, (5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
 YARD_TREES = {'step': 13.0, 'density': .42, 'road': 6.0, 'building': 3.6}
 
 
@@ -615,6 +619,178 @@ def row_line(axis, ways, nodes, local):
             'tunnels': tunnels, 'gaps': gaps, 'carriageways': {**cars, 'eastEnd': two}, 'source': '© OpenStreetMap contributors (ODbL)'}
 
 
+# Spec 0109: retail streets where an untagged small building stays a shop; elsewhere in the box it is a house.
+YONGE_SHEPPARD_STREETS = {'Yonge Street', 'Sheppard Avenue East', 'Sheppard Avenue West'}
+
+# The complexes: a podium with shopfronts under towers. OSM way: (storeys of the podium, its walls, what the towers are, total storeys when
+# OSM maps no tower part). The podium is a landmark (tools/landmarks/village-shops.mjs, `podium`); its towers stay ordinary buildings that
+# start on its roof. Walls and podium storeys are estimates from general knowledge.
+YONGE_SHEPPARD_PODIUMS = {
+    111776347: (3, 'glass', 'office', 0),       # Yonge Sheppard Centre
+    30826663: (4, 'glass', 'apartments', 0),    # Hullmark Centre
+    79418485: (3, 'glass', 'apartments', 0),    # Emerald Park
+    34976916: (3, 'stone', 'apartments', 0),    # Empress Walk
+    31443988: (3, 'stone', 'office', 0),        # North York Centre
+    97180145: (3, 'stone', 'office', 0),        # 5140 Yonge St
+    661193603: (3, 'stone', 'office', 0),       # Madison Centre
+    595221801: (3, 'glass', 'apartments', 0),   # Ultima
+    61843026: (2, 'glass', 'office', 0),        # 5000 Yonge St
+    660624564: (3, 'stone', 'office', 0),       # 5001 Yonge St
+    1293574177: (3, 'glass', 'apartments', 0),  # Pearl Place
+    256389315: (3, 'glass', 'apartments', 0),   # Gibson Square
+    661193667: (3, 'glass', 'apartments', 0),   # Gibson Square, west
+    584926219: (3, 'glass', 'apartments', 0),   # Beacon
+    661345988: (2, 'stone', 'office', 0),       # 5255 Yonge St
+    661345981: (2, 'glass', 'apartments', 0),   # 5221 Yonge St
+    587012151: (2, 'stone', 'office', 0),       # 5075 Yonge St
+    43125683: (3, 'glass', 'office', 0),        # Nestle Canada Building
+    661193594: (2, 'stone', 'apartments', 0),   # Spring Garden Ave
+    61842990: (3, 'glass', 'apartments', 0),    # 23-33 Sheppard Ave E
+    61843024: (2, 'stone', 'office', 9),        # 45 Sheppard Ave E
+    61982577: (2, 'stone', 'office', 14),       # 100 Sheppard Ave E
+    32333513: (2, 'glass', 'office', 0),        # 4711 Yonge St
+    32326427: (2, 'stone', 'apartments', 22),   # Yonge St at Avondale Ave
+    32326429: (2, 'stone', 'apartments', 28),   # Residences of Avondale
+    1502245958: (3, 'glass', 'office', 6),      # the south-west corner of Yonge and Sheppard
+    1127419134: (3, 'glass', 'apartments', 0),
+    256389473: (2, 'stone', 'apartments', 0),   # Food Basics and Metro, 20 Church Ave
+}
+# The old outline of 4860-4866 Yonge St, which OSM keeps under the lots mapped one by one, and the glass roofs drawn on top of two podiums.
+YONGE_SHEPPARD_DROP = {61842999, 946976386, 947312163, 1207440019,  # the last: a one-storey part drawn across the shops of Yonge Sheppard Centre
+                        610916821, 610916822}  # Emerald Park's towers, each mapped twice
+PODIUM_GROUND, PODIUM_STOREY = 4.6, 3.6         # src/village-shops.js PODIUM
+
+
+def inset_ring(ring, gap):
+    """A closed ring moved `gap` metres inward (mitred), so a tower on its podium's outline does not share the podium's walls."""
+    pts = ring[:-1]
+    turn = 1 if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) > 0 else -1
+    out = []
+    for i, p in enumerate(pts):
+        a, b = pts[i - 1], pts[(i + 1) % len(pts)]
+        u, v = (p[0] - a[0], p[1] - a[1]), (b[0] - p[0], b[1] - p[1])
+        lu, lv = math.hypot(*u) or 1, math.hypot(*v) or 1
+        m, n = (-u[1] / lu * turn, u[0] / lu * turn), (-v[1] / lv * turn, v[0] / lv * turn)
+        k = gap / max(.35, 1 + m[0] * n[0] + m[1] * n[1])
+        out.append((p[0] + (m[0] + n[0]) * k, p[1] + (m[1] + n[1]) * k))
+    return out
+
+
+def yonge_sheppard_towers(raw, nodes, to_local, to_node):
+    """Spec 0109: the tall parts of the podium complexes become buildings that start on the podium's roof."""
+    ways = [e for e in raw['elements'] if e['type'] == 'way']
+    outline = {e['id']: [to_local(nodes[i]) for i in e['nodes']] for e in ways if e['id'] in YONGE_SHEPPARD_PODIUMS and e.get('tags', {}).get('building')}
+    number = lambda v: float(v) if re.fullmatch(r'\d+(\.\d+)?', str(v or '')) else 0
+    made, serial = 0, -111000
+
+    def tower(way, ring, podium, use, levels):
+        base = PODIUM_GROUND + (podium - 1) * PODIUM_STOREY - 1.2
+        way['nodes'] = [to_node(p) for p in inset_ring(ring, .35)]
+        way['nodes'].append(way['nodes'][0])
+        way['tags'] = {'building': use, 'building:levels': str(int(levels)), 'min_height': f'{base:.1f}', **({'building:material': 'glass'} if (use == 'apartments' or levels < 7) and YONGE_SHEPPARD_PODIUMS[way['podium']][1] == 'glass' else {})}
+        del way['podium']
+    for e in ways:
+        t = e.get('tags', {})
+        if t.get('building:part') in (None, 'no') or any(i not in nodes for i in e['nodes']):
+            continue
+        levels = number(t.get('building:levels')) or round(number(t.get('height')) / 3.6)
+        if levels < 6:
+            continue
+        ring = [to_local(nodes[i]) for i in e['nodes']]
+        c = (sum(p[0] for p in ring[:-1]) / (len(ring) - 1), sum(p[1] for p in ring[:-1]) / (len(ring) - 1))
+        home = next((k for k, r in outline.items() if point_in(c, r)), None)
+        if home:
+            podium, _, use, _ = YONGE_SHEPPARD_PODIUMS[home]
+            e['podium'] = home
+            tower(e, ring, podium, use, levels)
+            made += 1
+    for home, (podium, _, use, total) in YONGE_SHEPPARD_PODIUMS.items():
+        if total and home in outline:
+            way = {'type': 'way', 'id': serial, 'podium': home}
+            raw['elements'].append(way)
+            tower(way, outline[home], podium, use, total)
+            serial -= 1
+            made += 1
+    return made
+
+
+def yonge_sheppard_edits(raw, origin):
+    """Spec 0109: today's restaurants (tools/data/yonge-sheppard-places.json) replace the closed ones OSM still maps, each inside its
+    building, and the houses OSM leaves as `building=yes` around the avenue are tagged as houses. Edits `raw` in place."""
+    raw['elements'] = [e for e in raw['elements'] if not (e['type'] == 'way' and e['id'] in YONGE_SHEPPARD_DROP)]
+    path = pathlib.Path(__file__).resolve().parent / 'data' / 'yonge-sheppard-places.json'
+    places = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {'remove': [], 'add': []}
+    lat0, lon0 = origin['lat'], origin['lon']
+    k = 111_320 * math.cos(math.radians(lat0))
+    to_local = lambda n: ((n['lon'] - lon0) * k, -(n['lat'] - lat0) * 111_320)
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    if 927183316 in nodes:
+        nodes[927183316]['tags']['name'] = 'Yonge / Anndale Entrance'  # a typo in OSM
+    for nid in places['remove']:
+        if nid in nodes:
+            nodes[nid]['tags'] = {}
+    w, n, e, s = YONGE_SHEPPARD_BOX
+    buildings, streets = [], []
+    for way in raw['elements']:
+        tags = way.get('tags', {})
+        if way['type'] != 'way' or not (tags.get('building') or tags.get('highway')) or any(i not in nodes for i in way['nodes']):
+            continue
+        ring = [to_local(nodes[i]) for i in way['nodes']]
+        if not any(w - 100 <= p[0] <= e + 100 and n - 100 <= p[1] <= s + 100 for p in ring):
+            continue
+        if tags.get('building') and len(ring) > 3:
+            buildings.append((way, ring))
+        elif tags.get('name') and tags.get('highway') in CAR - {'service'}:
+            streets.append((tags['name'], ring))
+    wall = lambda p, ring: min(segment_point(p, a, b) for a, b in zip(ring, ring[1:]))
+    centre = lambda ring: (sum(p[0] for p in ring[:-1]) / (len(ring) - 1), sum(p[1] for p in ring[:-1]) / (len(ring) - 1))
+    shared, moved = collections.Counter(), 0
+    for item in places['add']:
+        p = to_local(item)
+        number = item['tags'].get('addr:housenumber', '').split('-')[0].rstrip('AB')
+        street = item['tags'].get('addr:street', '').split(' ')[0]
+        home = next((b for b in buildings if point_in(p, b[1])), None)
+        if not home:  # the address point stands on the sidewalk or the lot: the building with that number, else the nearest one
+            near = [b for b in buildings if wall(p, b[1]) < 60 and b[0]['tags'].get('addr:housenumber', '').split('-')[0] == number and b[0]['tags'].get('addr:street', '').startswith(street)]
+            home = near[0] if near else min((b for b in buildings), key=lambda b: wall(p, b[1]), default=None)
+            if home and wall(p, home[1]) < 60:
+                c = centre(home[1])
+                step = next((t / 40 for t in range(1, 41) if point_in((p[0] + (c[0] - p[0]) * t / 40, p[1] + (c[1] - p[1]) * t / 40), home[1])), None)
+                if step:
+                    step = min(1, step + .02)
+                    p = (p[0] + (c[0] - p[0]) * step, p[1] + (c[1] - p[1]) * step)
+                    moved += 1
+        # Units at one address share its point: 20 cm apart keeps their order along the front.
+        turn = shared[(round(p[0], 1), round(p[1], 1))]
+        shared[(round(p[0], 1), round(p[1], 1))] += 1
+        p = (p[0], p[1] + turn * .2)
+        raw['elements'].append({'type': 'node', 'id': item['id'], 'lat': lat0 - p[1] / 111_320, 'lon': lon0 + p[0] / k, 'tags': dict(item['tags'])})
+    serial = [-112000]
+
+    def to_node(p):
+        serial[0] -= 1
+        nodes[serial[0]] = {'type': 'node', 'id': serial[0], 'lat': lat0 - p[1] / 111_320, 'lon': lon0 + p[0] / k}
+        raw['elements'].append(nodes[serial[0]])
+        return serial[0]
+    towers = yonge_sheppard_towers(raw, nodes, to_local, to_node)
+    named = [to_local(x) for x in raw['elements'] if x['type'] == 'node' and x.get('tags', {}).get('name') and any(x['tags'].get(t) for t in ('shop', 'amenity', 'office', 'healthcare', 'craft'))]
+    houses = 0
+    for way, ring in buildings:
+        tags, c = way['tags'], centre(ring)
+        if tags['building'] != 'yes' or tags.get('name') or tags.get('shop') or tags.get('amenity') or tags.get('addr:unit') or not (w <= c[0] <= e and n <= c[1] <= s):
+            continue
+        size = polygon_area(ring)
+        levels = tags.get('building:levels', '2')
+        if not 45 <= size <= 420 or not levels.isdigit() or int(levels) > 3 or any(point_in(p, ring) for p in named):
+            continue
+        street = min(streets, key=lambda st: wall(c, st[1]))[0] if streets else ''
+        if street == 'Yonge Street':
+            continue
+        way['tags'] = {**tags, 'building': 'house'}
+        houses += 1
+    return {'added': len(places['add']), 'closed': len(places['remove']), 'movedInside': moved, 'houses': houses, 'towers': towers}
+
+
 def midtown_owner_edits(raw, origin):
     """Spec 0078 (revisão 4): applies MIDTOWN_EDITS to a merged OSM body in place."""
     lat0, lon0 = origin['lat'], origin['lon']
@@ -666,6 +842,8 @@ def midtown_crossings(raw, origin, new_node):
             return None
         t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den; u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den
         return (t, u) if 0.02 < t < 0.98 and 0.0 < u < 1.0 else None
+    # Spec 0109: only the roads whose box meets the walk's segment are tested (same result, minutes less).
+    boxed = [(road, line, min(p[0] for p in line), min(p[1] for p in line), max(p[0] for p in line), max(p[1] for p in line)) for road, line in roads]
     made = []
     serial = [-79000]
     # Spec 0085: the box south of Parkwood (the last Midtown box) numbers its crossings apart, so the ids of the
@@ -673,7 +851,7 @@ def midtown_crossings(raw, origin, new_node):
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
     fill, serial_fill = FILL_BOX, [-88000]
-    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX]
     annex, serial_annex = ANNEX_BOX, [-89000]
     west, serial_west = WEST_BOX, [-90000]
     north_west, serial_north_west = NORTH_WEST_BOX, [-91000]  # spec 0095
@@ -681,7 +859,8 @@ def midtown_crossings(raw, origin, new_node):
     south, serial_south = SOUTH_BOXES, [-93000]  # spec 0102
     sherwood, serial_sherwood = SHERWOOD_BOX, [-94000]  # spec 0097
     inside = lambda b, p: b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3]
-    pick = lambda p: serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
+    yonge_sheppard, serial_yonge_sheppard = YONGE_SHEPPARD_BOX, [-95000]  # spec 0109: touches no other box
+    pick = lambda p: serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
@@ -695,8 +874,9 @@ def midtown_crossings(raw, origin, new_node):
             a, b = pts[i], pts[i + 1]
             seg = math.hypot(b[0] - a[0], b[1] - a[1])
             found = []
-            for road, line in roads:
-                if set(road['nodes']) & set(walk['nodes'][i:i + 2]):
+            left, right, top, bottom = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
+            for road, line, west_, north_, east_, south_ in boxed:
+                if west_ > right or east_ < left or north_ > bottom or south_ < top or set(road['nodes']) & set(walk['nodes'][i:i + 2]):
                     continue
                 for j in range(len(line) - 1):
                     h = hit(a, b, line[j], line[j + 1])
@@ -1012,6 +1192,10 @@ def landmark_layer(raw, nodes, project):
     pts = lambda w: [[round(v, 2) for v in project(nodes[n]['lat'], nodes[n]['lon'])] for n in w['nodes'] if n in nodes]
     num = lambda v: float(re.sub(r'[^0-9.]', '', str(v))) if v not in (None, '') and re.sub(r'[^0-9.]', '', str(v)) else None
     parts = [w for w in ways.values() if w.get('tags', {}).get('building:part') not in (None, 'no') and len(w.get('nodes', [])) >= 4]
+    centred = []  # spec 0109: each part with its points and centre, worked out once
+    for w in parts:
+        p = pts(w)
+        centred.append((w, p, (sum(q[0] for q in p[:-1]) / max(len(p) - 1, 1), sum(q[1] for q in p[:-1]) / max(len(p) - 1, 1))))
     out, excluded = [], set()
     for spec in LANDMARKS:
         if spec.get('polygon'):
@@ -1029,9 +1213,11 @@ def landmark_layer(raw, nodes, project):
             excluded.add(outline['id'])
         member_parts = {m['ref'] for m in relations.get(spec.get('relation'), {}).get('members', []) if m['type'] == 'way' and m['role'] == 'part'}
         mine = []
-        for w in (parts if not spec.get('walkable') else []):
-            p = pts(w)
-            c = (sum(q[0] for q in p[:-1]) / max(len(p) - 1, 1), sum(q[1] for q in p[:-1]) / max(len(p) - 1, 1))
+        reach = spec.get('near', 0)
+        rw, rn, re_, rs = min(q[0] for q in ring) - reach, min(q[1] for q in ring) - reach, max(q[0] for q in ring) + reach, max(q[1] for q in ring) + reach
+        for w, p, c in (centred if not spec.get('walkable') else []):
+            if not (rw <= c[0] <= re_ and rn <= c[1] <= rs) and w['id'] not in member_parts:
+                continue
             near = spec.get('near', 0) and min(segment_point(c, a, b) for a, b in zip(ring, ring[1:])) <= spec['near']
             if w['id'] in member_parts or not spec.get('line') and (point_in(c, ring) or near):
                 t = w['tags']
@@ -1167,7 +1353,9 @@ def classify_sectors(axes, scene_bounds, extent):
         for row in range(int(n // 200), int(s // 200) + 1):
             sid = f'toronto:{col}:{row}'
             bounds = sector_bounds(sid)
-            near = min((rect_distance(bounds, a, b) for a, b in segments), default=math.inf)
+            far = CONTEXT_REACH + 1  # spec 0109: a segment whose own box is further than that cannot count
+            near = min((rect_distance(bounds, a, b) for a, b in segments if max(a[0], b[0]) > bounds[0] - far and min(a[0], b[0]) < bounds[2] + far
+                        and max(a[1], b[1]) > bounds[1] - far and min(a[1], b[1]) < bounds[3] + far), default=math.inf)
             inside_scene = scene_bounds[0] <= bounds[0] and bounds[2] <= scene_bounds[2] and scene_bounds[1] <= bounds[1] and bounds[3] <= scene_bounds[3]
             if inside_scene:
                 continue
@@ -1175,6 +1363,8 @@ def classify_sectors(axes, scene_bounds, extent):
             # is gone: Yonge St between St Clair and Davisville is archived now and plays like the rest.
             if any(bounds[0] < e and bounds[2] > w and bounds[1] < s and bounds[3] > n for w, n, e, s in PLAY_BOXES):
                 playable.add(sid)  # spec 0089 (revisão 2): the west archive covers these whole
+            elif bounds[0] < YONGE_SHEPPARD_CONTEXT[2] and bounds[2] > YONGE_SHEPPARD_CONTEXT[0] and bounds[1] < YONGE_SHEPPARD_CONTEXT[3] and bounds[3] > YONGE_SHEPPARD_CONTEXT[1]:
+                context.add(sid)  # spec 0109: no corridor street near it, so its surroundings are a box too
             elif near <= PLAY_REACH:
                 playable.add(sid)
             elif near <= CONTEXT_REACH:
@@ -1356,8 +1546,20 @@ STATIONS = [
      'entrances': [392509130, 392509132, 6710383793, 8639114977, 13003549645, 13003549646]},
     {'id': 'st-clair-west-station', 'name': 'St Clair West', 'line': 1, 'main': 209248121,
      'entrances': [209248121, 209248120, 243633329]},
+    # Spec 0109: North York Centre, an accessible street entrance first (OSM, wheelchair=yes). `indoor`: OSM maps these doors inside the
+    # complexes, so each is brought out to the wall it opens through.
+    {'id': 'sheppard-yonge-station', 'name': 'Sheppard–Yonge', 'line': 1, 'main': 4316214947, 'indoor': True,
+     'entrances': [4316214947, 3501591758, 272329435, 927183316, 927183343, 5802396020, 11285040601]},
+    {'id': 'north-york-centre-station', 'name': 'North York Centre', 'line': 1, 'main': 540270520, 'indoor': True,
+     'entrances': [540270520, 859545361, 6230972945]},
 ]
 UNION_BUILDING = 14744491
+
+
+def footprints(raw, nodes, project):
+    """The outlines of the buildings that stand on the ground, in local metres."""
+    return [[project(nodes[n]['lat'], nodes[n]['lon']) for n in e['nodes']] for e in raw['elements']
+            if e['type'] == 'way' and e.get('tags', {}).get('building') and not e['tags'].get('min_height') and e['tags']['building'] != 'roof' and all(n in nodes for n in e['nodes'])]
 
 
 def station_registry(raw, nodes, project, roads):
@@ -1391,6 +1593,14 @@ def station_registry(raw, nodes, project, roads):
             qx, qz = best[1]
             length = math.hypot(qx - position[0], qz - position[1]) or 1
             return (qx - position[0]) / length, (qz - position[1]) / length
+
+        if station.get('indoor'):  # spec 0109
+            near = [ring for ring in footprints(raw, nodes, project) if math.dist(ring[0], main['position']) < 400]
+            for e in entrances:
+                (x, z), (ux, uz) = e['position'], to_road(e['position'])
+                clear = lambda t: not any(point_in((x + ux * t, z + uz * t), ring) or min(segment_point((x + ux * t, z + uz * t), a, b) for a, b in zip(ring, ring[1:])) < 1.9 for ring in near)
+                t = next((k / 4 for k in range(200) if clear(k / 4 + 2.4)), 0)
+                e['position'] = [round(x + ux * t, 2), round(z + uz * t, 2)]
 
         # Spec 0083 (revisão 2): every entrance knows its way to the street, so a station can show a metro
         # portal at each of its entrances (src/metro.js, PORTAL_AT_EVERY_ENTRANCE).

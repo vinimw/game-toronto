@@ -4,7 +4,7 @@ import {buildNorthTorontoCollegiate,buildNtciAthletics,buildStMonicas} from './b
 //   node tools/landmarks/build-landmarks.mjs  →  public/assets/landmarks/<id>-<near|far>.glb
 // Reads the landmarks' OSM geometry from public/data/toronto-landmarks.json (written by
 // tools/import_toronto_city.py). Deterministic: same input, same bytes.
-import {readFile} from 'node:fs/promises';
+import {readdir,readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {exportGlb,triangles} from './lib.mjs';
 import {buildCnTower} from './cn-tower.mjs';
@@ -26,7 +26,7 @@ import {buildLoblaws} from './loblaws.mjs';
 import {buildNoFrills} from './no-frills.mjs';
 import {buildVillageShop} from './village-shops.mjs';
 import {buildWychwoodLibrary} from './wychwood-library.mjs';
-import {ALL_SHOPS} from '../../src/village-shops.js';
+import {ALL_SHOPS,shopById} from '../../src/village-shops.js';
 import {buildTowerHillPlaza} from './tower-hill-plaza.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
@@ -72,18 +72,26 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'no-frills-mount-pleasant':[buildNoFrills,['near','far']]}; // spec 0096: 755 Mount Pleasant Rd // revisão 2: the store over St Clair West Station // revisão 2: 415 Spadina Rd, its two shopfronts and the room seen through the glass
 // Spec 0088: Forest Hill Village's shopfronts, one model per building (far is the plain massing).
 for(const {id} of ALL_SHOPS)builders[id]=[buildVillageShop,['near','far']];
+for(const s of ALL_SHOPS)if(s.fronts)REGRADED.add(s.id); // spec 0109: the storefronts of Yonge & Sheppard meet the regraded sidewalk
 builders['tower-hill-plaza']=[buildTowerHillPlaza,['near']]; // spec 0088
 builders['north-toronto-collegiate']=[buildNorthTorontoCollegiate,['near','far']];
 builders['ntci-athletics']=[buildNtciAthletics,['near','far']];
 builders['st-monicas-church']=[buildStMonicas,['near','far']];
 builders['bishop-strachan']=[buildBishopStrachan,['near','far']]; // spec 0104
 builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0091
+// Spec 0109 (revisão 2): is there another building at this point? A shop's side wall that a neighbour covers gets no windows.
+const outlines=[...data.landmarks.map(l=>[l.id,l.points])];
+for(const file of await readdir('public/data/toronto-context')){const [,,z]=file.match(/^toronto_(-?\d+)_(-?\d+)\.json$/)??[];if(!z||Number(z)>-57||Number(z)<-70)continue;
+  for(const b of JSON.parse(await readFile('public/data/toronto-context/'+file,'utf8')).buildings??[])if(!b.tags?.min_height&&b.tags?.building!=='roof')outlines.push([b.osmId,b.points]);}
+const boxed=outlines.filter(([,p])=>p?.length>3).map(([id,p])=>({id,p,x0:Math.min(...p.map(q=>q[0])),x1:Math.max(...p.map(q=>q[0])),z0:Math.min(...p.map(q=>q[1])),z1:Math.max(...p.map(q=>q[1]))}));
+const taken=(self,x,z)=>boxed.some(b=>{if(b.id===self||x<b.x0||x>b.x1||z<b.z0||z>b.z1)return false;let hit=false;
+  for(let i=0,j=b.p.length-1;i<b.p.length;j=i++){const [ax,az]=b.p[i],[bx,bz]=b.p[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;});
 const only=process.argv[2],some=only?.includes(',')?new Set(only.split(',')):null; // spec 0098: a comma-separated list builds just those
 for(const [id,[build,details]] of Object.entries(builders)){
   if(some?!some.has(id):only&&only!==id&&!(only.endsWith('*')&&id.startsWith(only.slice(0,-1))))continue; // spec 0089: `shop-*` builds every street shop
   for(const detail of details){
-    const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
-    scene.add(await build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0}));
+    const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)||shopById(id)?.fronts?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
+    scene.add(await build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0,taken:(x,z)=>taken(id,x+ox,z+oz)}));
     const bytes=await exportGlb(scene,`public/assets/landmarks/${id}-${detail}.glb`);
     console.log(id,detail,triangles(scene),'triangles',(bytes/1024).toFixed(0),'KB');
   }

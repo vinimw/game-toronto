@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {crossingPhase,watchLights} from './crossing-signals.js';
 import {cornerPlan} from './street-corners.js';
 import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {nearSegment,seeded} from './geo.js';
@@ -406,6 +407,13 @@ function symbolTexture(){
   return canvasTexture(element,{repeat:false});
 }
 
+// Spec 0109 (revisão 3): the same asphalt and sidewalks as plain shapes, for her feet (street-footing.js).
+export function streetFootprint(world,kerbs){
+  const own=world.features.filter(f=>!f.edge),triangles=[];
+  for(const corner of cornerPlan(world,{half:roadHalf}).corners)for(let i=1;i<corner.arc.length;i++)triangles.push({points:[corner.corner,corner.arc[i-1],corner.arc[i]],height:Y.asphalt});
+  return {kerbs,triangles,strips:[...own.filter(isCarRoad).map(f=>({points:f.points,half:roadHalf(f),height:Y.asphalt})),...own.filter(isPavedWalk).map(f=>({points:f.points,half:walkHalf(f),height:Y.walk}))]};
+}
+
 export function buildStreetSurfaces(world,quality='high',crosswalks=[],{exact=false}={}){
   const drape=exact?g=>drapeOnGround(g,3,{exact:true}):drapeOnGround;
   const size=quality==='low'?256:quality==='balanced'?512:1024;
@@ -615,7 +623,8 @@ function signAtlas(stops){
 }
 
 export function buildStreetFurniture(world,plan,quality='high'){
-  const body=new Batch(),glow=new Batch(),signs=new Batch(),glass=new Batch();
+  const body=new Batch(),glow=new Batch(),signs=new Batch(),glass=new Batch(),lenses=new Map();
+  const lensOf=(phase,name)=>{const k=`${phase}:${name}`;if(!lenses.has(k))lenses.set(k,new Batch());return lenses.get(k);};
   const box=new THREE.BoxGeometry(1,1,1),seg=quality==='low'?6:10;
   const cyl=new THREE.CylinderGeometry(1,1,1,seg).translate(0,.5,0);
   const taper=new THREE.CylinderGeometry(.6,1,1,seg).translate(0,.5,0);
@@ -629,7 +638,7 @@ export function buildStreetFurniture(world,plan,quality='high'){
     const [x,y,z]=at(group,lx,ly,lz);batch.add(geometry,place(x,y+groundY(group.x,group.z),z,group.yaw+yaw,scale,pitch,roll),color);
   };
   // Toronto signals: yellow housings, black backplates with a yellow border, on grey steel poles.
-  const head=(group,[lx,ly,lz],yaw=0,lit='green')=>{
+  const head=(group,[lx,ly,lz],yaw=0,phase=null)=>{const lit=phase===null?'green':null;
     piece(group,box,[lx,ly,lz],[.62,1.32,.06],YELLOW,body,yaw);
     piece(group,box,[lx,ly,lz+.01],[.52,1.22,.07],BLACK,body,yaw);
     piece(group,box,[lx,ly,lz+.14],[.34,1.02,.26],YELLOW,body,yaw);
@@ -637,6 +646,8 @@ export function buildStreetFurniture(world,plan,quality='high'){
     [['red',.34],['amber',0],['green',-.34]].forEach(([name,dy])=>{
       const color=name===lit?{red:0xff3b2a,amber:0xffb01f,green:0x39e07c}[name]:0x2a2a28;
       piece(group,cyl,[lx+.29*s,ly+dy,lz+.29*c],[.12,.05,.12],color,name===lit?glow:body,yaw,Math.PI/2);
+      // Spec 0109: a head of Yonge & Sheppard has its lit lenses apart, a hair in front, shown in turn (crossing-signals.js).
+      if(phase!==null)piece(group,cyl,[lx+.3*s,ly+dy,lz+.3*c],[.12,.05,.12],{red:0xff3b2a,amber:0xffb01f,green:0x39e07c}[name],lensOf(phase,name),yaw,Math.PI/2);
     });
   };
   for(const signal of plan.signals){
@@ -653,9 +664,9 @@ export function buildStreetFurniture(world,plan,quality='high'){
       const arm={x:signal.x,z:signal.z,yaw:signal.armYaw};
       piece(arm,box,[0,6.1,signal.arm/2],[.14,.14,signal.arm],GREY);
       piece(arm,box,[0,5.6,signal.arm*.25],[.05,1,.05],GREY,body,0,0,0);
-      const face=signal.roadYaw-signal.armYaw;
-      for(const t of [.55,.92])head(arm,[0,5.35,signal.arm*t],face);
-      head(g,[0,4.3,-.25],face);
+      const face=signal.roadYaw-signal.armYaw,phase=crossingPhase(signal.x,signal.z,Math.sin(signal.roadYaw),Math.cos(signal.roadYaw));
+      for(const t of [.55,.92])head(arm,[0,5.35,signal.arm*t],face,phase);
+      head(g,[0,4.3,-.25],face,phase);
     }
   }
   for(const p of plan.lamps??[]){
@@ -744,9 +755,12 @@ export function buildStreetFurniture(world,plan,quality='high'){
   };
   glowMaterial.customProgramCacheKey=()=>'toronto-glow';
   add(glow,glowMaterial,'toronto:lights',false);
+  for(const [k,batch] of lenses)add(batch,glowMaterial,'toronto:lens:'+k,false);
+  const lensMeshes=root.children.filter(m=>m.name.startsWith('toronto:lens:')).map(m=>({m,phase:Number(m.name.split(':')[2]),name:m.name.split(':')[3]}));
+  const unwatch=lensMeshes.length?watchLights(lights=>{for(const l of lensMeshes)l.m.visible=lights[l.phase]===l.name;}):null;
   if(stopAtlas)add(signs,new THREE.MeshStandardMaterial({map:stopAtlas,roughness:.5,vertexColors:true}),'toronto:ttc-signs',false);
   add(glass,new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.32,roughness:.1,metalness:.1,depthWrite:false}),'toronto:shelter-glass',false);
-  return {root,dispose(){root.removeFromParent();for(const item of owned)item.dispose();},
+  return {root,dispose(){unwatch?.();root.removeFromParent();for(const item of owned)item.dispose();},
     stats:{signals:plan.signals.length,lamps:(plan.lamps??[]).length,stops:plan.stops.length,shelters:plan.stops.filter(s=>s.shelter).length,
       racks:plan.racks.length,benches:plan.benches.length,bins:plan.bins.length,postBoxes:plan.postBoxes.length,drawCalls:root.children.length}};
 }

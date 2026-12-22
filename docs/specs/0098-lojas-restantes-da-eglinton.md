@@ -61,3 +61,4 @@ A Eglinton não tem mais loja com a fachada plana antiga, fora as exceções lis
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-22 · [0109](0109-yonge-e-sheppard.md): os modelos novos de vitrine perdem as normais e usam cores em bytes; os antigos não mudam.
