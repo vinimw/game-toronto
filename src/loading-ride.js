@@ -1,41 +1,29 @@
 // Spec 0107: how the streetcar of the loading screen drives. The measured progress arrives in jumps
 // and stops while the world is built; a streetcar has mass. So the progress only sets where it has to
-// go, and this file plans the way there: it picks up speed, rolls and brakes, always from the exact
-// position and speed it already has. A plan lasts several seconds and is handed to the browser as one
-// animation, which keeps playing while the main thread is busy.
-export const STEP=1/15;
-const SECONDS=14;
-const FOLLOW=1.9;     // how firmly it follows the progress (1/s)
-const AHEAD=.05;      // it may roll this far past the last measurement, so a long step does not freeze it
-const ROLL_SECONDS=6; // time it takes to use that margin
-const SUBSTEPS=4;
+// go: it picks up speed, rolls and brakes, one small step per frame that is really drawn.
+const FOLLOW=1.9;       // how firmly it follows its goal (1/s)
+export const AHEAD=.12; // it may roll this far past the last measurement, so a long step does not freeze it
+const ROLL_SPEED=.012;  // of the whole trip per second, while it uses that margin
+export const TOP_SPEED=.15; // a big jump becomes a longer drive, not a faster one
+export const LONGEST_FRAME=1/30; // after a stall it goes on from where it was instead of catching up
 
-export const restAt=x=>({x,v:0,a:0,odometer:0});
+export const restAt=x=>({x,v:0,a:0,goal:x,odometer:0});
 
-// States every STEP seconds, starting with `state` itself.
-export function planRide(state,progress){
-  const states=[{...state}],dt=STEP/SUBSTEPS;
-  let {x,v,a,odometer}=state;
-  for(let i=1;i<=Math.round(SECONDS/STEP);i++){
-    for(let k=0;k<SUBSTEPS;k++){
-      const time=((i-1)*SUBSTEPS+k)*dt;
-      const target=Math.min(1,progress+AHEAD*(1-Math.exp(-time/ROLL_SECONDS)));
-      // Third order, critically damped: position, speed and acceleration all stay continuous.
-      const jerk=FOLLOW**3*(target-x)-3*FOLLOW**2*v-3*FOLLOW*a;
-      a+=jerk*dt;v+=a*dt;
-      if(v<0){v=0;a=Math.max(0,a);} // it never rolls backwards
-      x=Math.min(1,x+v*dt);
-      odometer+=v*dt;
-    }
-    states.push({x,v,a,odometer});
+// Moves `state` by one drawn frame.
+export function stepRide(state,progress,seconds){
+  const steps=4,dt=Math.min(LONGEST_FRAME,Math.max(0,seconds))/steps;
+  let {x,v,a,goal,odometer}=state;
+  for(let i=0;i<steps;i++){
+    const limit=Math.min(1,progress+AHEAD),speed=goal<progress?TOP_SPEED:ROLL_SPEED;
+    goal=Math.max(goal,Math.min(limit,goal+speed*dt));
+    // Third order, critically damped: position, speed and acceleration all stay continuous.
+    a+=(FOLLOW**3*(goal-x)-3*FOLLOW**2*v-3*FOLLOW*a)*dt;
+    v+=a*dt;
+    if(v<0){v=0;a=Math.max(0,a);} // it never rolls backwards
+    x=Math.min(1,x+v*dt);
+    odometer+=v*dt;
   }
-  return states;
-}
-
-export function stateAt(states,seconds){
-  const at=Math.min(states.length-1,Math.max(0,seconds/STEP)),i=Math.min(states.length-2,Math.floor(at)),f=at-i;
-  const mix=key=>states[i][key]+(states[i+1][key]-states[i][key])*f;
-  return {x:mix('x'),v:mix('v'),a:mix('a'),odometer:mix('odometer')};
+  return {x,v,a,goal,odometer};
 }
 
 // Every metre closer enlarges it by the same ratio: slow far away, faster as it arrives.
