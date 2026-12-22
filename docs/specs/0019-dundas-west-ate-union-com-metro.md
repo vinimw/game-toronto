@@ -182,6 +182,8 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - A [0084](0084-minimapa-web.md) reutiliza esta cartografia no minimapa e amplia o diálogo aberto pela tecla M.
 *(append-only)*
 
+- 2026-12-22 · [0111](0111-mapa-das-estacoes-de-metro.md) — O mapa esquemático em lista da decisão 6 vira um diagrama SVG da rede (Linhas 1, 2 e 4). A viagem e as regras de destino não mudam.
+
 - 2026-12-10 · [0041](0041-acabamento-de-cruzamentos.md) — Os setores do corredor recebem o acabamento atualizado pelo gerador compartilhado de vias.
 - 2026-12-10 · [0043](0043-distrito-da-cn-tower.md) — A decisão 8 é substituída: os setores `reserved` do distrito da CN Tower passam a jogáveis, o placeholder da torre sai do skyline e do mapa, e a Union deixa de ser a última chegada (a seguinte é `cn-tower`). Caminhos sobre o deck de um marco (`overhead`) não abrem mais a ferrovia por baixo; os demais cruzamentos continuam como antes.
 
@@ -190,3 +192,4 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - 2026-12-19: spec 0077 (V11) estende a rede: Line 1 em U até St Clair West e Eglinton, Line 2 até Bloor–Yonge (baldeação ativa); Eglinton e St Clair West são destinos jogáveis; o terreno cresce ao norte (`northRows`).
 
 - 2026-12-20 — [0083](0083-chinatown-v15.md): novos eixos do corredor (Spadina Ave, Dundas St W, Baldwin St, McCaul St) levam o corredor a Chinatown a partir da St Patrick; os setores aprovados da University Ave não mudaram (só `28:0`/`28:1` ganharam prédios que faltavam no download e alguns ganharam a marca `chinatown`).
+- 2026-12-22 — [0112](0112-tela-de-viagem-do-metro.md): a viagem de metrô ganhou tela própria, escrita para a origem e o destino. A escolha da estação e a chegada não mudaram.

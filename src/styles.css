@@ -90,25 +90,18 @@ button{touch-action:manipulation}
 @media(max-height:630px){.objective{top:52px}}
 .key-dot.station{background:#da291c;border-radius:2px}.key-dot.route{background:none;border:2px dashed #b75d70;width:12px;height:0;border-radius:0}.map-key{flex-wrap:wrap;row-gap:6px}
 
-/* Spec 0019: TTC metro, schematic (not geographic). Line colours: TTC green (2) and yellow (1). */
+/* Lists of places to travel to (the ferry screens). */
 .metro-map{display:grid;gap:16px;margin-top:14px}
-.metro-line{margin:0 0 6px;font-size:11px;letter-spacing:.12em;font-weight:700;color:#3d4c44;display:flex;align-items:center;gap:8px}
-.metro-line:before{content:'';width:22px;height:6px;border-radius:3px;background:#00923f}
-.metro-line.l1:before{background:#ffc41e}
 .metro-map ol{list-style:none;margin:0;padding:0 0 0 10px;border-left:6px solid #00923f}
 .metro-map section:last-child ol{border-left-color:#ffc41e}
-.metro-stop button,.metro-stop.absent{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:4px 10px;width:100%;padding:6px 8px;margin-left:-19px;border:0;border-radius:9px;background:transparent;color:#5f6c63;text-align:left;font-size:13px}
+.metro-stop button{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:4px 10px;width:100%;padding:6px 8px;margin-left:-19px;border:0;border-radius:9px;background:transparent;color:#5f6c63;text-align:left;font-size:13px}
 .metro-stop small{grid-column:2/4;font-size:10px;color:#8b948a}
 .metro-dot{width:14px;height:14px;border-radius:50%;background:#fffaf0;border:3px solid #9aa59c}
 .metro-stop.available button{color:#2f453a;font-weight:700}
 .metro-stop.available button:hover{background:#f1e8da}
 .metro-stop.available .metro-dot{border-color:#2f453a}
 .metro-stop.available small{color:#7a5a41}
-.metro-stop.current .metro-dot{background:#b75d70;border-color:#b75d70}
-.metro-stop.current button{color:#93475b;font-weight:700}
 .metro-stop button:disabled{cursor:default}
-.metro-stop.absent{opacity:.5}
-.metro-transfer{font-style:normal;font-size:10px;font-weight:700;color:#fff;background:#3d4c44;border-radius:6px;padding:2px 6px}
 .map-heading .map-zoom{margin-left:auto;margin-right:10px;height:32px;font-size:11px}
 .config-flags{display:grid;gap:10px;margin-top:14px}
 .config-flag{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid #eadfd2;border-radius:12px;background:#f6f1e7;cursor:pointer}
@@ -183,3 +176,35 @@ button{touch-action:manipulation}
 .objective-section{border-top:1px solid #e5dbc8;margin-top:16px;padding-top:12px}.objective-section h3,.album-section{margin:16px 0 4px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#b06971}
 .album-empty{font-size:13px;line-height:1.6}
 .key-dot.work{background:#f7c948}
+/* Spec 0111: the subway travel map, in the style of the TTC diagram. White paper, coloured lines, names around the dots. */
+.modal-card:has(.subway-map){width:min(100%,1240px);max-height:94vh;padding:22px 24px;background:#fff}
+.subway-map header{padding-right:44px}
+.subway-map .memory-title{font-size:28px;margin:0}
+.subway-info{margin:2px 0 8px;min-height:20px;font-size:14px;line-height:20px;color:#4d5c53}
+.subway-frame{position:relative}
+.subway-scroll{overflow:auto;max-height:calc(94vh - 120px);touch-action:pan-x pan-y;overscroll-behavior:contain auto}
+.subway-svg{display:block;width:100%;min-width:1060px;height:auto;max-height:calc(94vh - 120px);user-select:none;-webkit-user-select:none}
+.subway-line{fill:none;stroke-width:14;stroke-linecap:round;stroke-linejoin:round}
+.subway-name{font-size:15px;fill:#8a918c}
+.subway-hit{fill:transparent}
+.subway-dot{fill:#fff;stroke:#7d8580;stroke-width:1.5}
+.subway-ring{fill:#fff;stroke:#23282b;stroke-width:2.5}
+.subway-link{stroke:#23282b;stroke-width:9;fill:none}
+.subway-stop{outline:none}
+.subway-stop.available{cursor:pointer}
+.subway-stop.available .subway-name{fill:#1d2326;font-weight:700}
+.subway-stop.available .subway-dot{stroke:#23282b;stroke-width:3}
+.subway-stop.available:hover .subway-name,.subway-stop.available:focus-visible .subway-name{fill:#c8102e;text-decoration:underline}
+.subway-stop.available:hover .subway-dot,.subway-stop.available:focus-visible .subway-dot{fill:#c8102e;stroke:#c8102e}
+.subway-stop.available:focus-visible .subway-hit{stroke:#c8102e;stroke-width:3}
+.subway-stop.current .subway-name{fill:#c8102e;font-weight:700}
+.subway-stop.current .subway-dot{fill:#c8102e;stroke:#fff;stroke-width:2}
+.subway-halo{fill:#c8102e33;stroke:#c8102e;stroke-width:2}
+.subway-legend{list-style:none;margin:0;padding:0;display:grid;gap:5px;position:absolute;right:1%;bottom:1%;font-size:13px;color:#33403a}
+.subway-legend li{display:flex;align-items:center;gap:10px}
+.subway-key{width:30px;height:8px;border-radius:2px}
+.subway-key-dot{width:12px;height:12px;margin:0 9px;border:1.5px solid #7d8580;border-radius:50%;background:#fff}
+.subway-key-dot.open{border:3px solid #23282b}
+.subway-key-dot.here{border-color:#c8102e;background:#c8102e}
+@media(max-width:1130px){.subway-legend{position:static;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px;font-size:12px}.subway-svg{max-height:none}}
+@media(max-width:600px){.modal-layer:has(.subway-map){padding:10px}.modal-card:has(.subway-map){padding:18px 14px}}
