@@ -1,4 +1,4 @@
-// Spec 0107: how the streetcar of the loading screen drives. The measured progress arrives in jumps
+// Spec 0108: how the streetcar of the loading screen drives. The measured progress arrives in jumps
 // and stops while the world is built; a streetcar has mass. So the progress only sets where it has to
 // go: it picks up speed, rolls and brakes, one small step per frame that is really drawn.
 const FOLLOW=1.9;       // how firmly it follows its goal (1/s)

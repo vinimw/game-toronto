@@ -93,8 +93,8 @@ Implementada em `feat/real-loading` (a partir de `origin/main`, que já contém 
 ## Notas posteriores
 *(append-only)*
 - 2026-12-09 · [0014](0014-personagem-sem-serrilhado-nas-costuras.md): depois de decodificar o avatar, um worker limpa o atlas (~0,5 s fora da thread principal) antes de a personagem ficar pronta.
-- 2026-12-22 · [0107](0107-tela-de-carregamento-animada.md): o visual da tela passa a ser a cena de Toronto animada. O progresso continua real (streetcar e sol seguem só a fração); os loops de ambiente não representam progresso.
-- 2026-12-22 · [0107](0107-tela-de-carregamento-animada.md) rev. 2: a cena vetorial da rev. 1 (sol e streetcar sobre a barra) foi substituída pela foto da rua ao pôr do sol em duas camadas; o streetcar escala conforme a fração real e o clareamento também segue a fração. A regra de progresso medido continua a mesma.
+- 2026-12-22 · [0108](0108-tela-de-carregamento-animada.md): o visual da tela passa a ser a cena de Toronto animada. O progresso continua real (streetcar e sol seguem só a fração); os loops de ambiente não representam progresso.
+- 2026-12-22 · [0108](0108-tela-de-carregamento-animada.md) rev. 2: a cena vetorial da rev. 1 (sol e streetcar sobre a barra) foi substituída pela foto da rua ao pôr do sol em duas camadas; o streetcar escala conforme a fração real e o clareamento também segue a fração. A regra de progresso medido continua a mesma.
 
 ## Notas posteriores · 0103
 

@@ -1,4 +1,4 @@
-// Spec 0107: draws the streetcar of the loading screen on a canvas. Used by loading-car-worker.js.
+// Spec 0108: draws the streetcar of the loading screen on a canvas. Used by loading-car-worker.js.
 import {restAt,rideScale,rideSway,stepRide} from './loading-ride.js';
 
 // Pixels of public/assets/loading/street.webp. RAILS is the point where the rails meet, CAR the

@@ -1,4 +1,4 @@
-// Spec 0107: the streetcar runs on its own thread. The main thread stops for seconds while the world
+// Spec 0108: the streetcar runs on its own thread. The main thread stops for seconds while the world
 // is built; a canvas handed to a worker keeps being drawn meanwhile.
 import {createCar} from './loading-car.js';
 

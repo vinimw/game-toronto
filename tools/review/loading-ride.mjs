@@ -1,4 +1,4 @@
-// Spec 0107: what the loading streetcar really does on screen during a load: frame gaps and size steps.
+// Spec 0108: what the loading streetcar really does on screen during a load: frame gaps and size steps.
 // node tools/review/loading-ride.mjs <url> [chrome path] [headed]
 import {createRequire} from 'node:module';
 const require=createRequire(process.cwd()+'/');

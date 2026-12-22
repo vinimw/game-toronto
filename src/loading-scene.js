@@ -1,4 +1,4 @@
-// Spec 0107: the picture behind the loading screen. A 512 streetcar drives towards the player from
+// Spec 0108: the picture behind the loading screen. A 512 streetcar drives towards the player from
 // the end of the street, as far as the measured progress. The street and the streetcar are two
 // images placed in index.html, so the browser asks for them before any script; this file only adds
 // the falling leaves, the tips and the progress. Everything moves with transform/opacity, and

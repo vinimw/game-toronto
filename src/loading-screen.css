@@ -1,4 +1,4 @@
-/* Spec 0107: a Toronto street at sunset, after the owner's picture. --p is the measured progress
+/* Spec 0108: a Toronto street at sunset, after the owner's picture. --p is the measured progress
    (src/loading-scene.js): it moves the bar and the light. The
    streetcar drives to the same progress with its own weight (src/loading-ride.js). */
 #scene-transition {

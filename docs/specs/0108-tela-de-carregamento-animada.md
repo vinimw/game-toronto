@@ -1,4 +1,4 @@
-# 0107 · Tela de carregamento animada
+# 0108 · Tela de carregamento animada
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-22
