@@ -155,7 +155,6 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
       const [l,t]=xy([Math.min(...xs)-160,Math.min(...zs)-160]),[r,b]=xy([Math.max(...xs)+160,Math.max(...zs)+160]);
       ctx.setLineDash([3,4]);ctx.strokeStyle='#8a9a83';ctx.lineWidth=1;ctx.strokeRect(l,t,r-l,b-t);ctx.setLineDash([]);
-      ctx.font='700 9px system-ui';ctx.textAlign='left';ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(d.name,l+3,t-4);ctx.fillStyle='#5d6f58';ctx.fillText(d.name,l+3,t-4);
     }
   }
   ctx.fillStyle='#dce2cd';ctx.fillRect(left,top,right-left,bottom-top);
@@ -287,6 +286,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
       label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4});
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+    }
+    // Spec 0106: district names go through the same overlap check as every other label (lowest priority).
+    if(corridor)for(const d of DISTRICTS){
+      const pts=arrivals.filter(a=>d.stations.includes(a.id)).map(a=>a.entrance);if(!pts.length)continue;
+      label(d.name,[Math.min(...pts.map(p=>p[0]))-160,Math.min(...pts.map(p=>p[1]))-160],{color:'#5d6f58',size:9,align:'left',anywhere:true,priority:0});
     }
     flushLabels();
     // Key of the three states, bottom left.

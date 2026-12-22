@@ -8,6 +8,7 @@ import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
 import {woodlandTrees,isWood,clearOfWoods} from './corridor-woods.js';
+import {sportsPieces} from './corridor-sports.js';
 import {tidyAvenue,widenSidewalks,tidyContext,tidyItems} from './street-tidy.js';
 import {Batch,place} from './toronto-batch.js';
 import {drapeOnGround,groundTile,groundY,activeGround} from './toronto-ground.js';
@@ -18,6 +19,7 @@ import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {buildYongeStreetLife} from './yonge-street-life.js';
+import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
@@ -202,12 +204,32 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   plazas.push([sector.lawns.map(points=>({points})),meadow,.022]);
   // Spec 0095: the floor of a mapped wood is darker and browner than a lawn (shade and leaf litter), on the flat batch.
   // It lies 1.5 cm over the lawns: a wood mapped inside a park at the lawn's own height flickered with it (spec 0099, revisão 2).
-  const woodFloor=new THREE.Color(0x56603a),WOOD_Y=.03;
+  // Spec 0097: only a little darker than the meadow and drawn in the same textured lawn mesh: as a flat dark polygon its hard edge read as a giant
+  // shadow, and where it crossed the slopes of the ravines its border stepped against the lawn.
+  const woodFloor=new THREE.Color(0x5f7c45),WOOD_Y=.03;
   for(const [items,color,y] of [...plazas,[(data.greens??[]).filter(g=>!isWood(g)),meadow,.015],[(data.greens??[]).filter(isWood),woodFloor,WOOD_Y],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
-    const into=color===meadow&&lawnMaterial?lawn:flat;
+    const into=(color===meadow||color===woodFloor)&&lawnMaterial?lawn:flat;
     for(const [i,j,k] of tri)into.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);
+  }
+  // Spec 0097: pitches, play areas and pools of the playable sectors around Sherwood Park, flat on the ground over the lawns.
+  for(const item of data.sports??[]){
+    const {fills,lines}=sportsPieces(item);
+    for(const piece of fills){
+      const ring=normalizeRing(piece.points);if(!ring||ring.length<3)continue;
+      const color=new THREE.Color(piece.color);
+      for(const [i,j,k] of THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]))
+        flat.tri([ring[i][0],piece.y,ring[i][1]],[ring[k][0],piece.y,ring[k][1]],[ring[j][0],piece.y,ring[j][1]],color,[0,1,0]);
+    }
+    for(const line of lines){
+      const color=new THREE.Color(line.color),pts=line.closed?[...line.points,line.points[0]]:line.points;
+      for(let i=1;i<pts.length;i++){
+        const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;
+        const n=[-(b[1]-a[1])/l*line.half,(b[0]-a[0])/l*line.half];
+        flat.quad([a[0]-n[0],line.y,a[1]-n[1]],[b[0]-n[0],line.y,b[1]-n[1]],[b[0]+n[0],line.y,b[1]+n[1]],[a[0]+n[0],line.y,a[1]+n[1]],color,[0,1,0]);
+      }
+    }
   }
   // Rail: ballast and two rails on the surface lines (streetcar rails are on the asphalt).
   const rails=new Batch(),steel=new THREE.Color(0x5b5753),ballast=new THREE.Color(0x766d62);
@@ -354,6 +376,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
+  // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.
+  const sherwood=buildSherwoodDressing(id,data,quality);
+  if(sherwood){root.add(sherwood.root);obstacles.push(...sherwood.obstacles);disposers.push(()=>sherwood.dispose());}
   lap('ground');yield;mark=performance.now();
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
   const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));
@@ -399,7 +424,8 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const mapped=(data.points??[]).filter(p=>p.type==='tree').map(p=>({id:p.osmId,x:p.x,z:p.z,species:p.tags?.species??p.tags?.genus??'',leaf:p.tags?.leaf_type,dbh:null,inScene:true,source:'osm'}));
   const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||
     sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
-    obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1);
+    obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1)||
+    (sherwood?.treeFree??[]).some(c=>Math.hypot(c.x-t.x,c.z-t.z)<c.r);
   const tdFrontageTrees=new Set([12069145634,12069145635,12069145636,659588]);
   // Spec 0095: the mapped woods (Cedarvale Ravine and the other ravines) get an estimated canopy, kept off trails and streets.
   const paths=sector.features.filter(f=>f.kind==='path');
