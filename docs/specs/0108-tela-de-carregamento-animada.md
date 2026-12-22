@@ -59,4 +59,4 @@ O dono pediu uma tela de carregamento mais bonita e mais animada, em relação a
 
 ## Notas posteriores
 *(append-only)*
-- Nenhuma até o momento.
+- 2026-12-22 — [0112](0112-tela-de-viagem-do-metro.md): a viagem de metrô usa uma tela própria. Esta continua na abertura do jogo, no High Park e na balsa.
