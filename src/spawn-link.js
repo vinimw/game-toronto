@@ -8,7 +8,7 @@ import {line5Anchors} from './line-5-condos.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
 import {redpathRoehamptonAnchors} from './redpath-roehampton.js';
 import {chinatownAnchors} from './chinatown.js';
-import {parkwoodAnchors} from './parkwood.js';
+import {parkwoodAnchors,homeEntry} from './parkwood.js';
 import {casaLomaAnchors} from './casa-loma.js';
 import {spadinaAnchors} from './spadina-house.js';
 import {secondCupAnchors} from './second-cup.js';
@@ -31,6 +31,11 @@ export function spawnAnchors(landmarks){
 }
 export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;
+  // Spec 0118 (V20): `?spawn=home` starts inside the apartment (outside it, she stands at its front door).
+  if(id==='home'||id==='parkwood-6:home'){
+    const entry=homeEntry(landmarks?.landmarks);
+    return entry?{id:'parkwood-6:home',label:'the apartment at 6 Parkwood Ave',...entry.exteriorArrival,interior:entry.interiorScene}:null;
+  }
   // Spec 0083 (revisão 3): `?spawn=x,z[,yaw]` starts at those Toronto coordinates (the HUD shows x E and -z N), so a
   // spot from a screenshot can be checked; yaw 0 faces north.
   const at=id.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(-?\d+(?:\.\d+)?))?$/);

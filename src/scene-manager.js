@@ -20,7 +20,7 @@ export class SceneManager {
     // blocking steps. All are optional so the manager stays usable headless.
     Object.assign(this,{manifest,loadRegion,buildScene,avatar,onBusy,onProgress,fade,onActivate,preparePresentation,progress,prepareDownloads,warmup,yieldToPaint});
     this.sharedResources=new Set([...collectResources(avatar.root),...sharedResources]);
-    this.active=null;this.loading=false;
+    this.active=null;this.outside=null;this.loading=false;
     const ids=new Set();
     for(const [id,region] of Object.entries(manifest)){
       if(region.id!==id)throw new Error(`Region ID mismatch: ${id}`);
@@ -131,6 +131,62 @@ export class SceneManager {
       throw error;
     } finally {
       try {await this.fade(false,definition.name);}
+      finally {this.loading=false;this.onBusy(false);}
+    }
+  }
+
+  // Spec 0118 (V20): a small interior opened from the active region. The region stays built, unrendered and unstreamed, so the
+  // way back is immediate; only the interior is created and disposed. `open()` resolves to {world,buildScene,spawn,yaw,name}.
+  async enterInterior(id,name,open) {
+    if(this.loading||!this.active||this.outside)return false;
+    this.loading=true;
+    const {progress}=this,outside=this.active,{root}=this.avatar;
+    const position=[root.position.x,root.position.z],heading=root.rotation.y;
+    let scene=null;
+    try {
+      this.onBusy(true);progress?.reset();
+      await this.fade(true,name);
+      progress?.begin('download');
+      const {world,buildScene,spawn,yaw}=await open();
+      progress?.complete('download');progress?.begin('build',{total:1,detail:'Opening the door'});
+      await this.yieldToPaint();
+      scene=new THREE.Scene();scene.name=`region:${id}`;
+      const instance={id,name,world,portals:[],spawn,yaw,scene,stats:buildScene(scene)};
+      progress?.complete('build');progress?.complete('arrival');
+      this.avatar.root.removeFromParent();
+      this.outside=outside;
+      this.activate(instance);
+      await this.warmup(instance,progress);
+      progress?.finish();
+      return true;
+    } catch(error) {
+      this.avatar.root.removeFromParent();
+      if(scene)disposeScene(scene,this.sharedResources);
+      this.outside=null;this.activate(outside,position,heading);
+      progress?.fail(error);
+      throw error;
+    } finally {
+      try {await this.fade(false,name);}
+      finally {this.loading=false;this.onBusy(false);}
+    }
+  }
+
+  async leaveInterior(position,yaw,prepare=async()=>{}) {
+    if(this.loading||!this.outside)return false;
+    this.loading=true;
+    const {outside,active,progress}=this;
+    try {
+      this.onBusy(true);progress?.reset();
+      await this.fade(true,this.manifest[outside.id].name);
+      await prepare(outside,progress);
+      this.avatar.root.removeFromParent();
+      disposeScene(active.scene,this.sharedResources);
+      this.outside=null;
+      this.activate(outside,position,yaw);
+      progress?.finish();
+      return true;
+    } finally {
+      try {await this.fade(false,this.manifest[outside.id].name);}
       finally {this.loading=false;this.onBusy(false);}
     }
   }

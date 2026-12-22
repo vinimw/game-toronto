@@ -44,3 +44,4 @@ As três tarefas entram numa única PR porque formam uma cadeia de dependência:
 *(append-only)*
 
 - A [spec 0107](0107-mochila-do-personagem-masculino.md) estende o vínculo encomenda/mochila ao homem e mantém a conclusão dos gestos em movimento também nas ações do menu; `whileMoving` continua permitindo iniciar o gesto de entrega sem parar.
+- A [spec 0118](0118-interior-do-apartamento-parkwood-v20.md) adiciona três produtos de entrega ($10), `prepare` (efeito sem compra) e troca o descritor planejado `home-object` por cafeteira, fogão e Uber Eats.

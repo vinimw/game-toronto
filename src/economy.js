@@ -23,6 +23,7 @@ export const MAX_SPEED_FACTOR=3;
 // Products. `policy`: 'consume' (the effect applies as part of the payment: no item, no slot) or 'store' (an item goes to the bag).
 // `done`: the short confirmation. A shop (shops.js) lists product ids; it never carries a price.
 const cafe=(id,name)=>({id,name,price:PRICES.cafeDrink,policy:'consume',effect:'drink-boost',done:`${name} consumed · 2× Speed Boost`});
+const delivery=(id,name)=>({id,name,price:PRICES.meal,policy:'consume',effect:'meal-boost',done:`${name} delivered · 2× Speed Boost`});
 export const PRODUCTS=Object.freeze({
   'coffee':cafe('coffee','Coffee'),
   'iced-coffee':cafe('iced-coffee','Iced Coffee'),
@@ -31,6 +32,10 @@ export const PRODUCTS=Object.freeze({
   'soft-drink':{id:'soft-drink',name:'Soft drink',price:PRICES.softDrink,policy:'store',item:'soft-drink',done:'Soft drink added to your bag'},
   'beer':{id:'beer',name:'Beer',price:PRICES.beer,policy:'consume',effect:'drink-boost',done:'Beer consumed · 2× Speed Boost'},
   'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Meal consumed · 2× Speed Boost'},
+  // Spec 0118 (V20): delivered to the apartment; a delivery costs and feeds like any restaurant meal.
+  'tteokbokki':delivery('tteokbokki','Tteokbokki'),
+  'hot-pot':delivery('hot-pot','Hot pot'),
+  'burger':delivery('burger','Burger'),
   'ferry-ticket':{id:'ferry-ticket',name:'Toronto Islands ticket',price:PRICES.ferry,policy:'store',item:'ferry-ticket',done:'Toronto Islands ticket acquired',
     refuse:gs=>gs.itemCount('ferry-ticket')>0?{code:'already-held',message:'You already have a ferry ticket'}:null},
 });
@@ -148,6 +153,14 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
     });
   }
 
+  // Spec 0118 (V20): something made at home. Free: only its effect applies. No receipt, since nothing was paid.
+  function prepare({eventId,locationId,productId,effect}){
+    if(!eventId||!locationId||!productId||!effects[effect])return fail(FAILURE.invalid);
+    applyEffect(effect);gs.save();
+    emit({type:'consume',transactionId:eventId,locationId,productId,effect,status:'committed'});
+    return {ok:true,balance:state.wallet};
+  }
+
   // Stored consumables: Use takes exactly one piece. Protected and non-usable items refuse with a reason.
   function useItem(itemId){
     const item=catalogue[itemId],actions=itemActions(itemId,{catalogue});
@@ -171,5 +184,5 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
   // Hooks for a future version (hidden money pickups): a credit with a stable event id. Nothing in V16 to V18 places one.
   const grantMoney=(amount,eventId)=>credit(amount,{eventId,reason:'pickup'});
 
-  return {balance,purchase,credit,useItem,discardItem,grantMoney,subscribe,nextEventId,activeEffects,speedFactors,applyEffect,products,effects};
+  return {balance,purchase,prepare,credit,useItem,discardItem,grantMoney,subscribe,nextEventId,activeEffects,speedFactors,applyEffect,products,effects};
 }

@@ -127,10 +127,10 @@ test('demo fixtures are off unless asked for and are labelled synthetic',()=>{
   assert.equal(grantDemoBag(gs,id=>addItem(gs.state.inventory,id)),false,'once only');
 });
 
-test('interaction descriptors cover The Parker, Broadway, Parkwood, Chinatown and a future home object, with no story content',()=>{
+test('interaction descriptors cover The Parker, Broadway, Parkwood, Chinatown and the objects at home, with no story content',()=>{
   const ids=INTERACTION_DESCRIPTORS.map(d=>d.id);
-  for(const need of ['the-parker','parkwood-6','chinatown','home-object'])assert.ok(ids.includes(need),need);
+  for(const need of ['the-parker','parkwood-6','chinatown','home-coffee-machine','home-stove','home-uber-eats'])assert.ok(ids.includes(need),need);
   assert.ok(ids.some(id=>id.startsWith('broadway')));
-  for(const d of INTERACTION_DESCRIPTORS){assert.equal(d.free,true);assert.equal(validateTrigger(d.kind==='object'?{type:'interaction',objectId:'x'}:d.event),null,d.id);}
+  for(const d of INTERACTION_DESCRIPTORS){assert.equal(d.free,d.id!=='home-uber-eats');assert.equal(validateTrigger(d.kind==='object'?{type:'interaction',objectId:'x'}:d.event),null,d.id);}
   assert.ok(!INTERACTION_DESCRIPTORS.some(d=>d.narrative||d.dialogue));
 });

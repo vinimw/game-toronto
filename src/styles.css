@@ -208,3 +208,5 @@ button{touch-action:manipulation}
 .subway-key-dot.here{border-color:#c8102e;background:#c8102e}
 @media(max-width:1130px){.subway-legend{position:static;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px;font-size:12px}.subway-svg{max-height:none}}
 @media(max-width:600px){.modal-layer:has(.subway-map){padding:10px}.modal-card:has(.subway-map){padding:18px 14px}}
+/* Spec 0118: at home the route outside waits. */
+#app[data-region="parkwood-home"] #navigation-hud{display:none}

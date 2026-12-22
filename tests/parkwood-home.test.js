@@ -1,0 +1,75 @@
+// Spec 0118 (V20): the apartment at 6 Parkwood Ave.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWalkTest} from '../src/movement.js';
+import {createGameState} from '../src/game-state.js';
+import {PRODUCTS,createEconomy} from '../src/economy.js';
+import {memories} from '../src/memories.js';
+import {SceneManager} from '../src/scene-manager.js';
+import {spawnPoint} from '../src/spawn-link.js';
+import {readFile} from 'node:fs/promises';
+import {ANCHORS,HOME_BBOX,HOME_ID,HOME_RADIUS,HOME_SPAWN,MEMORY_SPOTS,homeSolids,nearestAnchor,toWorld} from '../src/home/home-layout.js';
+import {COFFEE,DELIVERY,DISHES,HOME_LOCATION,HOME_MENUS,createHomeActions,homeMenuMarkup} from '../src/home/home-actions.js';
+
+const canWalk=createWalkTest(homeSolids(),HOME_BBOX);
+const setup=(clock={t:1_000_000})=>{const data=new Map(),gs=createGameState({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)});return {gs,clock,eco:createEconomy(gs,{now:()=>clock.t})};};
+
+test('from the front door every action and memory can be reached on foot, and nothing leads out of the walls',()=>{
+  const step=.1,key=(x,z)=>Math.round(x/step)+':'+Math.round(z/step),seen=new Map(),queue=[HOME_SPAWN.position];
+  assert.ok(canWalk(...HOME_SPAWN.position,HOME_RADIUS));
+  while(queue.length){
+    const [x,z]=queue.pop(),k=key(x,z);
+    if(seen.has(k)||!canWalk(x,z,HOME_RADIUS))continue;
+    seen.set(k,[x,z]);for(const [dx,dz] of [[step,0],[-step,0],[0,step],[0,-step]])queue.push([x+dx,z+dz]);
+  }
+  const reached=[...seen.values()],within=(at,r)=>reached.some(([x,z])=>Math.hypot(at[0]-x,at[1]-z)<r);
+  for(const [id,a] of Object.entries(ANCHORS)){
+    assert.ok(within(toWorld(a.at),a.radius),id);
+    assert.ok(reached.some(p=>nearestAnchor(p)?.id===id),id+' is offered somewhere');
+  }
+  for(const [id,s] of Object.entries(MEMORY_SPOTS))assert.ok(within(toWorld(s.at),s.radius*.5),id);
+  const [w,n]=toWorld([0,-1.7]),[e,s]=toWorld([4,12.9]);
+  for(const [x,z] of reached)assert.ok(x>w&&x<e&&z>n&&z<s,`${x},${z} is inside`);
+  assert.equal(nearestAnchor(HOME_SPAWN.position),null,'she does not arrive on top of the exit');
+});
+
+test('three provisional memories, at the bathtub, the bed and the balcony, with no photo and no private data',()=>{
+  const home=memories.filter(m=>m.regionId===HOME_ID);
+  assert.deepEqual(home.map(m=>m.homeSpot).sort(),['balcony','bathtub','bed']);
+  for(const m of home){assert.equal(m.demo,true);assert.equal(m.image,null);assert.ok(MEMORY_SPOTS[m.homeSpot]);}
+});
+
+test('coffee and the three dishes are free, take a moment and give the boost',()=>{
+  const {gs,eco,clock}=setup(),actions=createHomeActions(eco),before=eco.balance();
+  assert.deepEqual(DISHES.map(d=>d.id),['shrimp-pasta','pork-rice','chicken-rice']);
+  for(const option of [COFFEE,...DISHES]){
+    assert.ok(actions.start(option).ok);assert.equal(actions.start(COFFEE).ok,false,'one thing at a time');
+    assert.equal(actions.tick(option.seconds-.5),null);
+    const done=actions.tick(1);assert.equal(done.option,option);assert.ok(done.result.ok);
+    assert.equal(eco.balance(),before);clock.t+=1000;
+  }
+  assert.ok(gs);assert.equal(actions.task,null);
+});
+
+test('a delivery is charged once, on arrival; leaving or having no money costs nothing',()=>{
+  const {eco}=setup(),actions=createHomeActions(eco),before=eco.balance();
+  assert.deepEqual(DELIVERY.map(d=>d.id),['tteokbokki','hot-pot','burger']);
+  assert.ok(actions.start(DELIVERY[0]).ok);assert.equal(actions.cancel(),true);assert.equal(actions.tick(99),null);assert.equal(eco.balance(),before);
+  assert.ok(actions.start(DELIVERY[1]).ok);assert.equal(eco.balance(),before,'nothing is charged while waiting');
+  assert.ok(actions.tick(99).result.ok);assert.equal(eco.balance(),before-PRODUCTS['hot-pot'].price);
+  const poor=actions.start(DELIVERY[2]);assert.equal(poor.ok,false);assert.equal(actions.task,null);
+});
+
+test('the menus list every option with its price',()=>{
+  const {eco}=setup();
+  const stove=homeMenuMarkup(HOME_MENUS.stove,{wallet:3,effects:eco.effects}),table=homeMenuMarkup(HOME_MENUS.table,{wallet:3,message:'Not enough money',effects:eco.effects});
+  assert.equal(stove.match(/data-home-option/g).length,3);assert.equal(stove.match(/>Free</g).length,3);
+  for(const d of DELIVERY)assert.ok(table.includes(`data-home-option="${d.id}"`)&&table.includes('$'+PRODUCTS[d.id].price));
+  assert.ok(table.includes('Not enough money'));assert.ok(HOME_LOCATION.startsWith('parkwood-6'));
+});
+
+test('?spawn=home starts at the front door and asks for the interior; the exterior links stay as they were',async()=>{
+  const landmarks=JSON.parse(await readFile(new URL('../public/data/toronto-landmarks.json',import.meta.url),'utf8'));
+  for(const id of ['home','parkwood-6:home'])assert.equal(spawnPoint(landmarks,id).interior,HOME_ID);
+  assert.equal(spawnPoint(landmarks,'parkwood-6').interior,undefined);
+});
