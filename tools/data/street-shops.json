@@ -42,6 +42,41 @@
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 34777212,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+1286682501,
+1417637735,
+1417638594
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 35491424,
+"faces": [
+[
+0.79,
+-0.61
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+1228450440,
+2570654526
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 56057700,
 "faces": [
 [
@@ -166,6 +201,34 @@
 ],
 "street": "Eglinton Avenue East",
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 60510550,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+2790612856
+],
+"street": "St. Clair Avenue East",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 61011671,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+5678642917
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 61738418,
@@ -3640,6 +3703,172 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 105516602,
+"faces": [
+[
+-0.23,
+-0.97
+]
+],
+"nodes": [
+12087943805
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516604,
+"faces": [
+[
+-0.05,
+1.0
+],
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+6550513532
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516612,
+"faces": [
+[
+0.99,
+0.12
+],
+[
+-0.23,
+-0.97
+]
+],
+"nodes": [
+7580701642
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516616,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+-0.08,
+1.0
+]
+],
+"nodes": [
+158713932
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516621,
+"faces": [
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+12087782393,
+12233271404
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516626,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+0.3,
+0.95
+]
+],
+"nodes": [
+6550513533
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516630,
+"faces": [
+[
+-0.23,
+-0.97
+]
+],
+"nodes": [
+7580701649
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516631,
+"faces": [
+[
+-0.23,
+-0.97
+],
+[
+0.99,
+0.17
+]
+],
+"nodes": [
+7580701643
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516633,
+"faces": [
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+7580701651,
+7580701652
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 105516634,
+"faces": [
+[
+0.99,
+0.13
+],
+[
+-0.23,
+-0.97
+]
+],
+"nodes": [
+6550513534
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 105870020,
 "faces": [
 [
@@ -3656,6 +3885,24 @@
 ],
 "street": "Davisville Avenue",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 106100837,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+7881165867
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 106181672,
@@ -3695,6 +3942,96 @@
 "area": "Davenport Rd and Dupont St"
 },
 {
+"osmId": 106971323,
+"faces": [
+[
+0.23,
+0.97
+],
+[
+0.77,
+-0.63
+]
+],
+"nodes": [
+1286668878
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106971324,
+"faces": [
+[
+0.25,
+0.97
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+12087943807
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106971388,
+"faces": [
+[
+0.96,
+-0.27
+],
+[
+0.24,
+0.97
+]
+],
+"nodes": [
+12086491083
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106972672,
+"faces": [
+[
+-0.55,
+0.84
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+158713935
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106972673,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+-0.54,
+0.84
+]
+],
+"nodes": [
+502704897
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 106976705,
 "faces": [
 [
@@ -3710,7 +4047,25 @@
 7578594167
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106976706,
+"faces": [
+[
+0.95,
+-0.3
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+7578594169
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 106976707,
@@ -3724,7 +4079,43 @@
 7578594168
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106976708,
+"faces": [
+[
+0.95,
+-0.3
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+7578594170
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106976710,
+"faces": [
+[
+-0.95,
+0.3
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+7578594165
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 106976716,
@@ -3742,7 +4133,7 @@
 5475965722
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 106976717,
@@ -3760,7 +4151,44 @@
 7578604872
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106976747,
+"faces": [
+[
+0.95,
+-0.3
+],
+[
+-0.3,
+-0.95
+]
+],
+"nodes": [
+7578578721,
+7578578722
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106976942,
+"faces": [
+[
+0.96,
+-0.27
+],
+[
+0.33,
+0.94
+]
+],
+"nodes": [
+2814028501
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 106976943,
@@ -3778,7 +4206,7 @@
 7578594173
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 106976946,
@@ -3792,7 +4220,43 @@
 7578594176
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106976947,
+"faces": [
+[
+0.96,
+-0.27
+],
+[
+0.33,
+0.94
+]
+],
+"nodes": [
+7578594172
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 106976948,
+"faces": [
+[
+-0.96,
+0.26
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+7578594177
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 106976950,
@@ -3806,7 +4270,7 @@
 7578594175
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 108536784,
@@ -4035,6 +4499,75 @@
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 115190565,
+"faces": [
+[
+0.96,
+-0.26
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+1294005832
+],
+"street": "St. Clair Avenue East",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 115190566,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.26
+]
+],
+"nodes": [
+2790612868,
+7811267362,
+12145169401,
+12145169402
+],
+"street": "St. Clair Avenue East",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 115222407,
+"faces": [
+[
+-0.25,
+-0.97
+]
+],
+"nodes": [
+2801524258,
+2801534002
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 115222409,
+"faces": [
+[
+-0.25,
+-0.97
+]
+],
+"nodes": [
+2801534003,
+2801537806
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 116797435,
 "faces": [
 [
@@ -4062,6 +4595,24 @@
 ],
 "street": "Yonge Street",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 124672690,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+3380040331
+],
+"street": "St. Clair Avenue East",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 125308535,
@@ -4365,6 +4916,21 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 244752148,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+209248235,
+2890091572
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 248672690,
 "faces": [
 [
@@ -4435,6 +5001,51 @@
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 250656474,
+"faces": [
+[
+0.31,
+0.95
+]
+],
+"nodes": [
+2816057538,
+5010450586,
+5010480588,
+12087943806
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 250663526,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+502720118
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 250663528,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+2801523961
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 265704863,
 "faces": [
 [
@@ -4448,6 +5059,24 @@
 ],
 "street": "Queen Street West",
 "area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 280534486,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+502049869
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 285098125,
@@ -5427,7 +6056,7 @@
 12086491085
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 598637694,
@@ -5445,7 +6074,7 @@
 7580628757
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 598637695,
@@ -5459,7 +6088,7 @@
 7580628756
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 603723223,
@@ -6234,6 +6863,41 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 662763413,
+"faces": [
+[
+0.95,
+-0.3
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+7578997163
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763543,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+502020460,
+3288799088,
+3288813686,
+7578971615
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 662763551,
 "faces": [
 [
@@ -6248,8 +6912,8 @@
 "nodes": [
 2570609282
 ],
-"street": "Oakwood Avenue",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 662763589,
@@ -6263,7 +6927,7 @@
 7881292655
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 662763590,
@@ -6281,7 +6945,99 @@
 540594638
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763591,
+"faces": [
+[
+0.96,
+-0.27
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+2570624431
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763597,
+"faces": [
+[
+-0.95,
+0.3
+],
+[
+-0.25,
+-0.97
+]
+],
+"nodes": [
+502086088,
+7578997169,
+11236899433
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763722,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+0.3,
+0.95
+]
+],
+"nodes": [
+7578971620
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763724,
+"faces": [
+[
+0.96,
+-0.29
+],
+[
+0.24,
+0.97
+]
+],
+"nodes": [
+2814032401
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763725,
+"faces": [
+[
+0.96,
+-0.29
+],
+[
+0.24,
+0.97
+]
+],
+"nodes": [
+7578997164
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 662763728,
@@ -6295,7 +7051,7 @@
 7578971619
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 662763749,
@@ -6312,8 +7068,90 @@
 "nodes": [
 7578971616
 ],
-"street": "Oakwood Avenue",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763984,
+"faces": [
+[
+0.94,
+-0.34
+],
+[
+0.31,
+0.95
+]
+],
+"nodes": [
+7578613305
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763985,
+"faces": [
+[
+0.31,
+0.95
+],
+[
+0.94,
+-0.34
+]
+],
+"nodes": [
+7578613306
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763989,
+"faces": [
+[
+0.31,
+0.95
+]
+],
+"nodes": [
+7578613303
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763990,
+"faces": [
+[
+0.31,
+0.95
+]
+],
+"nodes": [
+7578613302
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763992,
+"faces": [
+[
+0.31,
+0.95
+],
+[
+0.94,
+-0.34
+]
+],
+"nodes": [
+7578613304
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 662763994,
@@ -6332,7 +7170,125 @@
 7578613301
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662763999,
+"faces": [
+[
+0.96,
+-0.27
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+3841983150
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662764001,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+7578613299
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662764029,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+7578613295
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662764031,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+7578613294
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662764033,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+4975668431
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662764036,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+7578604873
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 662764037,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+7578613297
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 662765847,
@@ -6445,6 +7401,48 @@
 "area": "West of Bathurst St (Dufferin to Bathurst)"
 },
 {
+"osmId": 662766017,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+7581385502
+],
+"street": "Oakwood Avenue",
+"area": "West of Bathurst St (Dufferin to Bathurst)"
+},
+{
+"osmId": 662766020,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+7581385501
+],
+"street": "Oakwood Avenue",
+"area": "West of Bathurst St (Dufferin to Bathurst)"
+},
+{
+"osmId": 662766034,
+"faces": [
+[
+-0.97,
+0.26
+]
+],
+"nodes": [
+7581385487
+],
+"street": "Oakwood Avenue",
+"area": "West of Bathurst St (Dufferin to Bathurst)"
+},
+{
 "osmId": 662964850,
 "faces": [
 [
@@ -6503,6 +7501,112 @@
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 663869177,
+"faces": [
+[
+0.26,
+0.96
+],
+[
+-0.63,
+0.78
+]
+],
+"nodes": [
+1286668098
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870184,
+"faces": [
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+7580623962
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870188,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+7368807941,
+7376842527,
+7376842528
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870190,
+"faces": [
+[
+-0.24,
+-0.97
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7376842529
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870194,
+"faces": [
+[
+0.24,
+0.97
+],
+[
+0.97,
+0.24
+]
+],
+"nodes": [
+7376813157
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870232,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.95,
+-0.3
+]
+],
+"nodes": [
+7580608942
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 663870676,
 "faces": [
 [
@@ -6515,7 +7619,158 @@
 7580591512
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870682,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+158712950,
+14354358614
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870713,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+5473847122
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870715,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+7580591499
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870716,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+5140435747,
+7580591500,
+7580591501
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870719,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+7580535825,
+7881247048,
+7881247049
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870721,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.94,
+-0.34
+]
+],
+"nodes": [
+5140435745
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870722,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+7580535827
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870723,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7580535826
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870725,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+7580535829
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 663870732,
@@ -6530,7 +7785,25 @@
 8864588914
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870735,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+3144748975
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 663870737,
@@ -6549,7 +7822,226 @@
 3144748974
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870816,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+0.95,
+-0.3
+]
+],
+"nodes": [
+6464404750,
+12826169731
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870829,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+5140435746
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870834,
+"faces": [
+[
+-0.95,
+0.3
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+7580535824
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870835,
+"faces": [
+[
+-0.95,
+0.3
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+4236540978
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870837,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+7580535830
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870838,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+12426909657
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870839,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+7580535833
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870840,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+7580535831
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870846,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+2570596056
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870847,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7579051124
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870848,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7579051125
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870849,
+"faces": [
+[
+0.33,
+0.95
+]
+],
+"nodes": [
+7579051123
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870850,
+"faces": [
+[
+0.33,
+0.94
+]
+],
+"nodes": [
+3789085638
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 663870851,
@@ -6564,7 +8056,43 @@
 7579051122
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870864,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+7579051110
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870865,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7579051111
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 663870870,
@@ -6584,7 +8112,64 @@
 7578969247
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870874,
+"faces": [
+[
+0.33,
+0.94
+]
+],
+"nodes": [
+7579051120
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870875,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+7579051118,
+7579051119
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870876,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+7579051117
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870877,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+7579051116
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 663870878,
@@ -6599,7 +8184,7 @@
 5473747825
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 663870879,
@@ -6618,7 +8203,353 @@
 12829468035
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870880,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+7579051113
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 663870881,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+12829468034
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289657,
+"faces": [
+[
+0.2,
+0.98
+]
+],
+"nodes": [
+7580608938
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289658,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+243421095,
+12087934217
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289659,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+7580591508,
+7580591509
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289660,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+7580591511
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289661,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+7580591513
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289662,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+2816240485
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289663,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+5756272221
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289665,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+7580591505
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289666,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+7580591506,
+7580591507
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289667,
+"faces": [
+[
+0.95,
+-0.3
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+5140435749,
+7579051126
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289668,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7579001758
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289670,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+8941500696
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289671,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+3144748971
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289672,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+7579051112
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289674,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+7578969248
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289675,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+7881274564
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289676,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+13396350802
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289677,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+7551758002
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289680,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+7578997178
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 664289681,
@@ -6636,8 +8567,352 @@
 2814031201,
 2814031202
 ],
-"street": "Oakwood Avenue",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289682,
+"faces": [
+[
+0.31,
+0.95
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+3296854684
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289683,
+"faces": [
+[
+0.31,
+0.95
+],
+[
+-0.94,
+0.34
+]
+],
+"nodes": [
+7578971614
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289684,
+"faces": [
+[
+0.31,
+0.95
+],
+[
+-0.94,
+0.34
+]
+],
+"nodes": [
+7578971613
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289685,
+"faces": [
+[
+0.31,
+0.95
+],
+[
+-0.94,
+0.34
+]
+],
+"nodes": [
+7578971612
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664289686,
+"faces": [
+[
+-0.94,
+0.34
+],
+[
+0.31,
+0.95
+]
+],
+"nodes": [
+7578971610
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290013,
+"faces": [
+[
+0.24,
+0.97
+],
+[
+0.94,
+0.34
+]
+],
+"nodes": [
+2570590328
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290014,
+"faces": [
+[
+0.24,
+0.97
+]
+],
+"nodes": [
+7580623964
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290015,
+"faces": [
+[
+0.24,
+0.97
+]
+],
+"nodes": [
+5473747922
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290016,
+"faces": [
+[
+0.24,
+0.97
+]
+],
+"nodes": [
+7580623965
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290018,
+"faces": [
+[
+-0.24,
+-0.97
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7580623961
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290019,
+"faces": [
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+7580623963
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290020,
+"faces": [
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+7580623959
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290021,
+"faces": [
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+7580623958
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290024,
+"faces": [
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+7580608954
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290026,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+7580608953
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290028,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+12352731002
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290029,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+7580608950
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290030,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+7580608949
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290031,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+12087934219
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290033,
+"faces": [
+[
+-0.31,
+-0.95
+]
+],
+"nodes": [
+502704880
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290035,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+7376876377
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290036,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+7580608943
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 664290037,
@@ -6656,7 +8931,25 @@
 12087934218
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290038,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+7580608945
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 664290039,
@@ -6671,7 +8964,25 @@
 7580608947
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 664290041,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+5473925721
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 664727676,
@@ -7855,6 +10166,85 @@
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 1303966934,
+"faces": [
+[
+-0.96,
+0.27
+],
+[
+0.25,
+0.97
+]
+],
+"nodes": [
+12075894640
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 1305157212,
+"faces": [
+[
+-0.23,
+-0.97
+]
+],
+"nodes": [
+7580701645,
+14355300439
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 1305157213,
+"faces": [
+[
+-0.23,
+-0.97
+]
+],
+"nodes": [
+7580701648
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 1305157214,
+"faces": [
+[
+-0.23,
+-0.97
+],
+[
+1.0,
+0.06
+]
+],
+"nodes": [
+7580701644
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 1316038683,
+"faces": [
+[
+0.24,
+0.97
+]
+],
+"nodes": [
+803168349
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
 "osmId": 1343620447,
 "faces": [
 [
@@ -7917,7 +10307,7 @@
 7580608941
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 1374875812,
@@ -7932,7 +10322,7 @@
 7580628759
 ],
 "street": "St. Clair Avenue West",
-"area": "West of Bathurst St (Dufferin to Bathurst)"
+"area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
 "osmId": 1377658343,
@@ -8137,5 +10527,23 @@
 ],
 "street": "Dupont Street",
 "area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1441902337,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+-0.3,
+-0.95
+]
+],
+"nodes": [
+7881307695
+],
+"street": "St. Clair Avenue West",
+"area": "St Clair Ave, Dufferin St to Yonge St"
 }
 ]

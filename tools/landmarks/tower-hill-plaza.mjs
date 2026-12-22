@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {Batch,mat} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
-import {WALL_RUNS,BOULDERS,SHRUBS,SAPLINGS,MULCH,LAMPS,BENCHES,FENCE} from '../../src/tower-hill-plaza.js';
+import {WALL_RUNS,BOULDERS,SHRUBS,MULCH,LAMPS,BENCHES,FENCE} from '../../src/tower-hill-plaza.js';
 
 const M={
   block:mat('stone-block',0xa8a59b,{roughness:.95}),
@@ -13,8 +13,6 @@ const M={
   rock:mat('boulder',0xb9b2a2,{roughness:.95}),
   shrub:mat('shrub',0x48733a,{roughness:1}),
   shrubLight:mat('shrub-light',0x6f9a47,{roughness:1}),
-  crown:mat('sapling-crown',0x9ec25f,{roughness:1}),
-  trunk:mat('sapling-trunk',0x5b4636,{roughness:1}),
   mulch:mat('mulch',0x4a3628,{roughness:1}),
   iron:mat('black-iron',0x1d1f21,{roughness:.5,metalness:.15}),
   lamp:mat('lighting:heritage-lamp',0xffe3b0,{roughness:.4,emissive:0xb08040}),
@@ -42,9 +40,8 @@ export function buildTowerHillPlaza(l,detail='near',{ground=()=>0}={}){
   BOULDERS.forEach(([x,z,s],i)=>put(M.rock,ROCKS[i%3],P([x,z]),s*.22,s*.62,s*.46,s*.5,rand()*6.28));
   // Shrubs: a clump of three lobes.
   for(const [x,z,s] of SHRUBS)for(let k=0;k<3;k++){const o=[(rand()-.5)*s*.9,(rand()-.5)*s*.9];put(k?M.shrubLight:M.shrub,SPH,P([x+o[0],z+o[1]]),s*.4,s*.55,s*.45,s*.55);}
-  // Young trees in mulch beds: a thin trunk and a few light crowns.
+  // Mulch beds; the young trees in them are the sectors' (spec 0099, src/park-dressing.js `dressingTrees`).
   for(const [x,z,a,b] of MULCH)put(M.mulch,CYL,P([x,z]),.03,a/2,.06,b/2,-.25);
-  for(const [x,z] of SAPLINGS){const p=P([x,z]);put(M.trunk,CYL,p,1.2,.035,2.4,.035);for(let k=0;k<4;k++){const o=[(rand()-.5)*.9,(rand()-.5)*.9];put(M.crown,SPH,[p[0]+o[0],p[1]+o[1]],2.4+rand()*.8,.42,.32,.42);}}
   // Black heritage lamp posts: a fluted base, a slim pole and a pair of lanterns on scrolled arms.
   for(const [x,z] of LAMPS){const p=P([x,z]);
     put(M.iron,CYL,p,.35,.2,.7,.2);put(M.iron,CYL,p,2.2,.07,3.6,.07);put(M.iron,BOX,p,3.7,.9,.06,.06);

@@ -37,6 +37,7 @@ MASSING_SOURCE = ROOT / 'tools' / 'data' / 'toronto-massing-v4.json.gz'
 CENTRELINE_SOURCE = ROOT / 'tools' / 'data' / 'toronto-centreline-v4.json.gz'
 SKYLINE_OUTPUT = ROOT / 'public' / 'data' / 'toronto-skyline.json'
 OVERVIEW_OUTPUT = ROOT / 'public' / 'data' / 'toronto-overview.json'
+STREETCAR_OUTPUT = ROOT / 'public' / 'data' / 'toronto-streetcar.json'  # spec 0099
 LANDMARKS_OUTPUT = ROOT / 'public' / 'data' / 'toronto-landmarks.json'
 # Spec 0019: the HRDEM crop under the whole corridor (public/data/toronto-terrain.json).
 TERRAIN_BBOX = (43.6370, -79.4740, 43.6760, -79.3720)
@@ -191,7 +192,7 @@ def north_west_keep(element, nodes):
     return any(n in nodes and outside(nodes[n]) for n in element.get('nodes', []))
 
 
-# Spec 0101: south of Bloor St W, Lansdowne Ave to Spadina Ave, down to the terrain's south edge (tools/fetch_toronto_south.py), merged under
+# Spec 0102: south of Bloor St W, Lansdowne Ave to Spadina Ave, down to the terrain's south edge (tools/fetch_toronto_south.py), merged under
 # everything (first in the `under` list). The V4 corridor tiles (runs of tiles within 750 m of Bloor St) win where they overlap; only what reaches
 # outside them is added.
 SOUTH_SOURCE = ROOT / 'tools' / 'data' / 'toronto-south.osm-source.json.gz'
@@ -1159,6 +1160,10 @@ def main(argv=None):
     if v4:
         from toronto_corridor import straighten_streets
         print('Straightened streets (spec 0095 rev. 1):', straighten_streets(wide, ORIGIN))
+        from toronto_corridor import finish_right_of_way
+        streetcar = finish_right_of_way(wide, ORIGIN)  # spec 0099: St Clair Ave and the 512 streetcar
+        if streetcar:
+            (args.output.parent / STREETCAR_OUTPUT.name).write_text(json.dumps({**streetcar, 'origin': ORIGIN}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     if v4 and MIDTOWN_SOURCE.exists():
         from toronto_corridor import midtown_owner_edits
         midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)
@@ -1172,7 +1177,7 @@ def main(argv=None):
     if FOREST_HILL_TREES.exists():  # spec 0085 (revisão 1): wards 08 and 12, Forest Hill Village
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(FOREST_HILL_TREES.read_bytes()))['trees'] if t['id'] not in seen]
-    if SOUTH_TREES.exists():  # spec 0101: wards 4, 9, 10 and 11, south of Bloor St W
+    if SOUTH_TREES.exists():  # spec 0102: wards 4, 9, 10 and 11, south of Bloor St W
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(SOUTH_TREES.read_bytes()))['trees'] if t['id'] not in seen]
     if WEST_TREES.exists():  # spec 0089 (revisão 2): wards 8, 9, 11 and 12, Dufferin St to Bathurst St

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spec 0101: archive the OSM data south of Bloor St W, from Lansdowne Ave to Spadina Ave (and the strip just east of it) and from Bloor down to the terrain's south edge
+"""Spec 0102: archive the OSM data south of Bloor St W, from Lansdowne Ave to Spadina Ave (and the strip just east of it) and from Bloor down to the terrain's south edge
 (Parkdale east, Little Portugal, Trinity-Bellwoods, Queen West, Liberty Village, Kensington Market, Alexandra Park, Fort York).
 
   python3 tools/fetch_toronto_south.py [osm|trees]
@@ -29,7 +29,7 @@ def main():
         return
     f.fetch_osm_corridor(BOX, OUTPUT, reach=math.inf)
     body = json.loads(gzip.decompress(OUTPUT.read_bytes()))
-    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0101', 'bboxWgs84': list(BOX)})
+    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0102', 'bboxWgs84': list(BOX)})
     OUTPUT.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
     print('South OSM', len(body['elements']), 'elements ->', OUTPUT)
 

@@ -57,3 +57,4 @@ A Cedarvale Ravine (e as outras matas dos setores jogáveis) tem copa e chão de
 *(append-only)*
 - 2026-12-21: a spec 0098 completa as lojas da janela da Eglinton Ave W (esquinas, prédios comerciais sem nome, até 12 lojas e 6 andares).
 - 2026-12-21: a spec 0096 estende o modelo da Eglinton W (reta, 2+2, mobiliário, calçadas, lojas) à Eglinton Ave E até a Bayview e põe carros na Eglinton inteira.
+- 2026-12-21: a [spec 0099](0099-st-clair-e-streetcar-com-embarque.md) aplica as regras de avenida pronta às duas pistas de mão única da St Clair.

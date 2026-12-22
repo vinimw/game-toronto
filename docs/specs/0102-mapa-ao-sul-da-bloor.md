@@ -1,4 +1,4 @@
-# 0101 · Mapa ao sul da Bloor St W: de Lansdowne a Spadina, até a borda sul do relevo
+# 0102 · Mapa ao sul da Bloor St W: de Lansdowne a Spadina, até a borda sul do relevo
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-22
@@ -32,8 +32,8 @@ O dono mandou um print do minimapa em que, ao sul da Bloor St W, entre Lansdowne
 `npm test`; capturas no jogo. Links de teste: ver *Resultado*.
 
 ## Resultado
-- Setores jogáveis: 1 284 (eram 950 antes da faixa; a caixa toda, de Lansdowne a x 5700, não tem mais setor só de contexto: conferido por teste). `toronto-city.osm.json` 1 090 KB (limite do teste de tamanho subiu para 1,2 MB); `public/data/toronto-context` +~12 MB; 100 prédios de loja novos (`shop-*`, 200 GLB).
-- Testes: `npm test` JS 539/539 (novo `tests/south-of-bloor.test.js`; `midtown.test.js` aceita a marca Midtown nas caixas do sul, `toronto-expansion.test.js` o novo tamanho). `PAGES_BASE_PATH=/game-toronto/ npm run build` e `check-pages-dist` ok.
+- Setores jogáveis: 1 286 após a atualização com a main (eram 950 antes da faixa; a caixa toda, de Lansdowne a x 5700, não tem mais setor só de contexto: conferido por teste). `toronto-city.osm.json` 1 090 KB (limite do teste de tamanho subiu para 1,2 MB); `public/data/toronto-context` +~12 MB; 100 prédios de loja novos (`shop-*`, 200 GLB).
+- Testes: `npm test` JS 561/561 (novo `tests/south-of-bloor.test.js`; `midtown.test.js` aceita a marca Midtown nas caixas do sul, `toronto-expansion.test.js` o novo tamanho). `PAGES_BASE_PATH=/game-toronto/ npm run build` e `check-pages-dist` ok.
 - Três lojas (Queen St W em MacDonell Ave, 690972969 e 956436757) ficam sem link `?spawn=shop:` porque o ponto diante da porta cai dentro das faixas de recuo das fachadas vizinhas; o modelo existe (`NO_ANCHOR` em `src/village-shops.js`).
 - Nos GLBs de lojas antigas só entram os novos (os existentes ficam byte a byte como estavam).
 - Links de teste (`?spawn=x,z,yaw`): Queen St W & Ossington `?spawn=3568,930,1.57`; King St W em Liberty Village `?spawn=3826,1275,0`; College St & Bathurst `?spawn=4269,-406,3.1`; Parkdale, MacDonell Ave `?spawn=2175,1263,1.57`.

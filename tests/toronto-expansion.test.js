@@ -61,7 +61,7 @@ test('sectors: stable 200 m ids, the playable box fully covered, one small file 
   }
   // The scene file itself stays around the size of the old one-block snapshot (spec 0085: the sector index of the
   // Casa Loma corridor took it just past 1 MB).
-  assert.ok((await stat(new URL('public/data/toronto-city.osm.json',root))).size<1_200_000); // spec 0087: St Clair east adds more sectors; spec 0101: the box south of Bloor St W adds 300 more
+  assert.ok((await stat(new URL('public/data/toronto-city.osm.json',root))).size<1_200_000); // spec 0087: St Clair east adds more sectors; spec 0102: the box south of Bloor St W adds 300 more
 });
 
 test('sector streaming: loads within 260 m, prefetches ahead, unloads past 340 m, retries failures later',async()=>{
@@ -85,6 +85,39 @@ test('sector streaming: loads within 260 m, prefetches ahead, unloads past 340 m
   await new Promise(resolve=>setTimeout(resolve,20));
   assert.ok(!streaming.has('toronto:5:0'),'no retry storm: it waits before trying again');
   assert.equal(sectorDistance([100,100],[0,0,200,200]),0);
+  streaming.dispose();
+});
+
+// Spec 0101: the empty block on Bathurst St.
+test('sector streaming: failing downloads never hold the other sectors, and the nearest is built first',async()=>{
+  const sectors=Array.from({length:12},(_,i)=>({id:`toronto:${i}:0`,bounds:[i*200,0,i*200+200,200]}));
+  const built=[];let concurrent=0,most=0,release;
+  const stuck=new Promise(resolve=>{release=resolve;});
+  const streaming=createSectorStreaming(sectors,async(sector,data)=>{
+    most=Math.max(most,++concurrent);await new Promise(resolve=>setTimeout(resolve,2));concurrent--;
+    assert.equal(data,'data '+sector.id);built.push(sector.id);return {dispose(){}};
+  },{prepare:async sector=>{if(sector.id==='toronto:0:0')await stuck;return 'data '+sector.id;}});
+  streaming.update([100,100],[50,0]); // 50 m/s: 600 m of look-ahead
+  await new Promise(resolve=>setTimeout(resolve,60));
+  assert.deepEqual(built,['toronto:1:0','toronto:2:0','toronto:3:0','toronto:4:0'],'in the order she reaches them, whole way ahead, with one download stuck');
+  assert.equal(most,1,'one build at a time');
+  assert.ok(streaming.isLoading('toronto:0:0')&&!streaming.isLoading('toronto:1:0')&&!streaming.isLoading('toronto:99:0'));
+  release();await new Promise(resolve=>setTimeout(resolve,20));
+  assert.ok(streaming.has('toronto:0:0'));
+  streaming.dispose();
+});
+
+test('sector streaming: a waiting sector she left behind is dropped, one somebody waits for is not',async()=>{
+  const sectors=Array.from({length:12},(_,i)=>({id:`toronto:${i}:0`,bounds:[i*200,0,i*200+200,200]}));
+  let release;const gate=new Promise(resolve=>{release=resolve;}),built=[];
+  const streaming=createSectorStreaming(sectors,async sector=>{built.push(sector.id);return {dispose(){}};},{prepare:()=>gate});
+  streaming.update([100,100],[0,0]);
+  const awaited=streaming.load(sectors[2],'prime');
+  streaming.update([2100,100],[0,0]);
+  release();assert.ok(await awaited);
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.ok(!built.includes('toronto:0:0')&&!built.includes('toronto:1:0'),'left behind before their turn');
+  assert.ok(streaming.has('toronto:10:0')&&streaming.stats().dropped===2);
   streaming.dispose();
 });
 

@@ -31,3 +31,7 @@ Links de teste: `?spawn=3932,-3474,0`, `?spawn=4044,-3587,0`, `?spawn=5092,-3829
 
 ## Notas
 A estação St Clair em si (x≈5743) fica sob o St Clair Centre; o trilho termina na rua ao lado. O leito e os trilhos do trecho novo usam o mesmo código da 0086.
+
+## Notas posteriores
+*(append-only)*
+- 2026-12-21: a [spec 0099](0099-st-clair-e-streetcar-com-embarque.md) troca os portais simples por uma rampa com túnel e usa esta linha para o streetcar com embarque.
