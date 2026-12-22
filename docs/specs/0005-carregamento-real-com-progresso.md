@@ -93,3 +93,7 @@ Implementada em `feat/real-loading` (a partir de `origin/main`, que já contém 
 ## Notas posteriores
 *(append-only)*
 - 2026-12-09 · [0014](0014-personagem-sem-serrilhado-nas-costuras.md): depois de decodificar o avatar, um worker limpa o atlas (~0,5 s fora da thread principal) antes de a personagem ficar pronta.
+
+## Notas posteriores · 0103
+
+A spec [0103](0103-mochila-da-personagem-feminina.md) acrescenta a mochila ao carregamento e ao tronco da mulher, preservando o GLB original e o avatar compartilhado entre seleção e jogo.

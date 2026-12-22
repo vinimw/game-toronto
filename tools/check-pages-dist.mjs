@@ -16,6 +16,7 @@ const approved=new Set([
   // Spec 0076: the flower bed of the islands (assets/mini-garden of the user, cropped and decimated: 6.6k triangles) and its top-down texture.
   'assets/mini-garden/flower-bed.glb','assets/mini-garden/flower-bed-top.jpg',
   'assets/characters/character_deformacao.glb',
+  'assets/characters/backpack1.glb', // Spec 0103: mobile derivative of the user-supplied backpack.
   // Spec 0065: background of the selection screen (images sent by the user).
   'assets/selection/background-landscape.webp','assets/selection/background-portrait.webp',
   // Spec 0065: the second character of the selection screen (spec 0064).
