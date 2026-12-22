@@ -23,7 +23,8 @@ K = 111320 * math.cos(math.radians(43.65235))
 # (name, west, north, east, south) in local metres.
 # `max_nodes`: a building with more shops than that makes a model over the 900 KB budget (spec 0088's test).
 WINDOWS = [('Davenport Rd and Dupont St', 4280, -2700, 5420, -2390, 6), ('Yonge St, Davisville to Heath St', 5400, -5500, 5620, -4900, 3),
-           ('West of Bathurst St (Dufferin to Bathurst)', 2013, -5694, 3504, -2400, 3)]
+           ('West of Bathurst St (Dufferin to Bathurst)', 2013, -5694, 3504, -2400, 3),
+           ('South of Bloor St W (Lansdowne to Spadina)', 1369, -420, 5155, 1709, 3)]
 # Spec 0095 (revisão 2): the whole of Eglinton Ave W, Dufferin St to Yonge St, is the finished avenue: every building that fronts it with a
 # named shop gets the style (no cap), up to 6 shops a building (the Davenport limit). It wins over the windows above.
 EGLINTON = ('Eglinton Ave W, Dufferin St to Yonge St', 1990, None, 5371, None, 6)
@@ -47,6 +48,8 @@ ST_CLAIR = ('St Clair Ave, Dufferin St to Yonge St', 1990, None, 5940, None, 6)
 ST_CLAIR_STREETS = {'St. Clair Avenue West', 'St. Clair Avenue East'}
 # The west window is big: only the main commercial streets, the richest buildings first, up to this many each.
 WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwood Avenue': 10}
+# Spec 0102: south of Bloor St W only the main commercial streets, the richest buildings first, up to this many each (Bloor itself is V4, approved).
+SOUTH_STREETS = {'Queen Street West': 35, 'College Street': 20, 'Dundas Street West': 20, 'King Street West': 15, 'Ossington Avenue': 10}
 # Left for a later round (same tool, more windows or a higher cap): Yonge St at Summerhill (5800, -3500, 5960, -3090), St Clair Ave W at
 # Wychwood (3500, -3520, 3760, -3290), the rest of the west window's streets.
 # The models weigh about 250 KB each.
@@ -72,7 +75,7 @@ def seg_near(p, a, b):
 
 
 def main():
-    under = [p for p in ((m.SHERWOOD_SOURCE, m.sherwood_keep), (m.EGLINTON_EAST_SOURCE, m.eglinton_east_keep), (m.NORTH_WEST_SOURCE, m.north_west_keep), (m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
+    under = [p for p in ((m.SHERWOOD_SOURCE, m.sherwood_keep), (m.SOUTH_SOURCE, m.south_keep), (m.EGLINTON_EAST_SOURCE, m.eglinton_east_keep), (m.NORTH_WEST_SOURCE, m.north_west_keep), (m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
                          (m.STCLAIR_SOURCE, m.stclair_keep), (m.CASA_LOMA_SOURCE, m.casa_loma_keep), (m.FOREST_HILL_SOURCE, m.forest_hill_keep))]
     wide, _, _ = m.merge_sources([m.SOURCE, m.CONTEXT_SOURCE, m.EAST_SOURCE, m.V4_SOURCE], under=under)
     nodes = {e['id']: e for e in wide['elements'] if e['type'] == 'node'}
@@ -159,9 +162,10 @@ def main():
     keep = []
     for w in WINDOWS + [*EGLINTON_WINDOWS, ST_CLAIR]:
         group = [x for x in out if x['area'] == w[0]]
-        if w[0].startswith('West'):
-            group = [x for x in group if x['street'] in WEST_STREETS]
-            group = [x for street, cap in WEST_STREETS.items()
+        caps = WEST_STREETS if w[0].startswith('West') else SOUTH_STREETS if w[0].startswith('South') else None
+        if caps:
+            group = [x for x in group if x['street'] in caps]
+            group = [x for street, cap in caps.items()
                      for x in sorted((y for y in group if y['street'] == street), key=lambda y: (-len(y['nodes']), y['osmId']))[:cap]]
         keep += group
     out = keep
