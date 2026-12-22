@@ -37,7 +37,7 @@ function loadingScreen(){
 // Resolves to the loaded characters, or null when the player gives up after a failure.
 async function loadCharacters(greeting){
   const progress=loadingScreen();
-  for(const character of characters)for(const path of characterAssets(character))progress.addTotal('download',assets.expectedBytes(path));
+  for(const path of new Set(characters.flatMap(characterAssets)))progress.addTotal('download',assets.expectedBytes(path));
   progress.begin('download',{detail:'Characters'});
   const loaded=characters.map(character=>{
     const loader=characterLoader(character.id);

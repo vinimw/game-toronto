@@ -1317,16 +1317,19 @@ function requestRecenter(){
 }
 let cameraClearance=null,reviewCameraOverride=null;
 let thumbsUpReviewCamera=null;
-const approvedActions=[
+const backpackActions=[
   {id:'btn-backpack-remove',label:'Take off backpack',description:'Take the backpack off gently',available:()=>avatar.canRemoveBackpack,play:()=>avatar.removeBackpack()},
   {id:'btn-backpack-wear',label:'Put on backpack',description:'Put the backpack on your shoulders',available:()=>avatar.canWearBackpack,play:()=>avatar.wearBackpack()},
+];
+const approvedActions=[
+  ...backpackActions,
   {id:'btn-wave',label:'Wave',description:'Wave goodbye',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
   {id:'btn-sit',label:'Sit',description:'Sit down',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
   {id:'btn-thumbs-up',label:'Thumbs up',description:'Give a thumbs up',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
   {id:'btn-sleepy',label:'Sleepy',description:'Make a sleepy gesture',available:()=>avatar.canPlaySleepy,play:()=>avatar.playSleepy()},
 ];
 // Spec 0064: the man's clips replace the approved gestures, one button per clip.
-const manButtons=manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}));
+const manButtons=[...backpackActions,...manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}))];
 manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward on its own',available:()=>true,
   play:()=>{setAutoRun(true);showToast('Auto running · tap or press a key to stop',4000);return true;}});
 manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,
@@ -1617,7 +1620,7 @@ function inspectCameraBody(){
 const viewDirection=new THREE.Vector3(),streetcarPoint=new THREE.Vector3(),NO_TREES=new Set();
 const landmarkFrustum=new THREE.Frustum(),landmarkProjection=new THREE.Matrix4();
 let previous=performance.now(),reviewFrame=0,hudCheckedAt=0;
-// Spec 0106: the woman carries her backpack only while the delivery parcel is in her bag. The first sync of a scene is instant (reload
+// Specs 0106/0107: either character carries the backpack only while the delivery parcel is in her bag. The first sync of a scene is instant (reload
 // with a job in progress keeps the bag on); later changes play the put-on and take-off animations, which keep going while she walks.
 function syncBackpack(){
   if(!jobs||!avatar.hasBackpack)return;
@@ -1625,7 +1628,7 @@ function syncBackpack(){
   if(!backpackSynced){backpackSynced=true;backpackTried=null;backpackWaits=0;avatar.setBackpackWorn(want);return;}
   if(avatar.backpackBusy)return;
   if(avatar.backpackWorn===want){backpackTried=null;backpackWaits=0;return;}
-  // An animation that walking cancelled leaves the old state: snap to the right one at once, never leave her without the bag she carries.
+  // A reset/teleport can interrupt a gesture: restore the parcel state once the action is no longer busy.
   if(backpackTried===want||++backpackWaits>45){avatar.setBackpackWorn(want);backpackTried=null;backpackWaits=0;return;}
   if(want?avatar.wearBackpack({whileMoving:true}):avatar.removeBackpack({whileMoving:true}))backpackTried=want;
 }
