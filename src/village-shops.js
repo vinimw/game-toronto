@@ -63,13 +63,14 @@ export const SHOP={ground:4.1,storey:3.3,parapet:.85,depth:4.6,minUnit:3.4,doorW
 const SIGNS={'excellent custom cleaners':'EXCELLENT CLEANERS','forest hill barber shop':'FOREST HILL BARBER','niro & orna hair design':'NIRO + ORNA HAIR',
   'francesca salon & spa':'FRANCESCA SALON',"tina's health centre":"TINA'S HEALTH",'greenhouse juice co.':'GREENHOUSE JUICE CO.','forest hill cigars':'FOREST HILL CIGARS','fantasy dry cleaning & alteration':'FANTASY CLEANING','evergreen natural foods':'EVERGREEN FOODS','the medicine shoppe':'MEDICINE SHOPPE','gourmet kitchens social catering':'GOURMET KITCHENS','mimi & ri inc.':'MIMI + RI','blue paisley fine rugs':'BLUE PAISLEY FINE RUGS','smilesquad kids dental':'SMILESQUAD KIDS DENTAL',
   'lunaloom boutique':'LUNALOOM','village juicery':'VILLAGE JUICERY','forest hill pets':'FOREST HILL PETS','the village chill':'THE VILLAGE CHILL',
+  'unicorn patisserie & lounge':'UNICORN PATISSERIE',
   // Spec 0098: the long names of Eglinton Ave.
   'herbal magic weight loss & nutrition centres':'HERBAL MAGIC','slavens & associates real estate inc. brokerage':'SLAVENS REAL ESTATE','osuuspankki finnish credit union limited':'FINNISH CREDIT UNION',
   'dr. steven stern dr. jonathan stern':'DR. STERN','central toronto veterinary referral clinic':'CENTRAL TORONTO VET','dr. eric sande periodontics & implant dentistry':'DR. SANDE PERIODONTICS',
   "guillermo's creative hair studio":"GUILLERMO'S HAIR STUDIO",'the act one academy':'ACT ONE ACADEMY','dr. carrie hui, b.h.sc., d.d.s.':'DR. CARRIE HUI',
   'toronto head & neck clinic':'HEAD + NECK CLINIC','m&j jewellery':'M+J JEWELLERY','yonge fresh market':'YONGE FRESH','grand central hair design':'GRAND CENTRAL HAIR',
   'kitchen table':'KITCHEN TABLE','le petit pain':'LE PETIT PAIN','what a bagel!':'WHAT A BAGEL!','type books':'TYPE BOOKS'};
-export const signText=name=>{const key=String(name??'').trim().toLowerCase();return (SIGNS[key]??key.toUpperCase()).replace(/[^A-Z0-9 +.'!-]/g,'').trim();};
+export const signText=name=>{const key=String(name??'').trim().toLowerCase();const plain=key.normalize('NFD').replace(/\p{M}/gu,'');return (SIGNS[key]??SIGNS[plain]??plain.toUpperCase()).replace(/[^A-Z0-9 +.'!-]/g,'').trim();};
 
 export function unitKind(tags={}){
   const {amenity,shop}=tags;
@@ -165,8 +166,8 @@ export function shopPatioObstacles(landmarks){
     out.push({id,kind:'furniture',x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,halfX:l/2+half,halfZ:half,yaw:Math.atan2(-(b[1]-a[1])/l,(b[0]-a[0])/l),height:1.1});};
   for(const l of landmarks??[]){
     const look=SHOP_LOOKS[l.osmId];if(!look)continue;
-    const [f]=villageShopLayout(l).fronts;
-    for(const [i,u] of f.units.entries())if(u.look?.patio)patioLines(u,unitDoor(u),u.look.patio).forEach((line,k)=>bar(`${l.id}:patio:${i}:${k}`,f,line));
+    const {fronts}=villageShopLayout(l),[f]=fronts;
+    fronts.forEach((fr,j)=>{for(const [i,u] of fr.units.entries())if(u.look?.patio)patioLines(u,unitDoor(u),u.look.patio).forEach((line,k)=>bar(`${l.id}:patio:${j?`${j}-`:''}${i}:${k}`,fr,line));});
     kerbPosts(l,f).forEach((t,k)=>bar(`${l.id}:post:${k}`,f,[[t-.05,look.posts],[t+.05,look.posts]],.1));
   }
   return out;

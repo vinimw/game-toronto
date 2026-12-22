@@ -407,6 +407,13 @@ function symbolTexture(){
   return canvasTexture(element,{repeat:false});
 }
 
+// Spec 0109 (revisão 3): the same asphalt and sidewalks as plain shapes, for her feet (street-footing.js).
+export function streetFootprint(world,kerbs){
+  const own=world.features.filter(f=>!f.edge),triangles=[];
+  for(const corner of cornerPlan(world,{half:roadHalf}).corners)for(let i=1;i<corner.arc.length;i++)triangles.push({points:[corner.corner,corner.arc[i-1],corner.arc[i]],height:Y.asphalt});
+  return {kerbs,triangles,strips:[...own.filter(isCarRoad).map(f=>({points:f.points,half:roadHalf(f),height:Y.asphalt})),...own.filter(isPavedWalk).map(f=>({points:f.points,half:walkHalf(f),height:Y.walk}))]};
+}
+
 export function buildStreetSurfaces(world,quality='high',crosswalks=[],{exact=false}={}){
   const drape=exact?g=>drapeOnGround(g,3,{exact:true}):drapeOnGround;
   const size=quality==='low'?256:quality==='balanced'?512:1024;

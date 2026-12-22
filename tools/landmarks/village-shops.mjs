@@ -101,7 +101,7 @@ export function buildVillageShop(l,detail='near',{ground=()=>0,taken=()=>false}=
   const outside=(e,t)=>ground(e.a[0]+e.d[0]*t+e.normal[0]*1.2,e.a[1]+e.d[1]*t+e.normal[1]*1.2);
   const floorAt=(e,t)=>fronted?Math.min(datum,outside(e,t)):datum;
   const Y=y=>floor+y,low=Math.min(...ring.map(p=>ground(...p)))-1;
-  const special=SHOP_LOOKS[l.osmId],wallMat=special?colour('wall',special.wall,{roughness:.88}):podium==='glass'?M.spandrel:podium?M.precast:layout.spec.wall==='siding'?M.siding:l.tags?.['building:colour']==='red'?M.brickRed:M.brick;
+  const special=SHOP_LOOKS[l.osmId]?.wall?SHOP_LOOKS[l.osmId]:null,wallMat=special?colour('wall',special.wall,{roughness:.88}):podium==='glass'?M.spandrel:podium?M.precast:layout.spec.wall==='siding'?M.siding:l.tags?.['building:colour']==='red'?M.brickRed:M.brick;
   const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;
   const finish=()=>{for(const mesh of compact?mergedMeshes(B,l.id,fronted):B.meshes(l.id))root.add(mesh);root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0088'};return root;};
 

@@ -52,6 +52,10 @@ export function unitLook(k){
     cyl(M.metal,e,t,out,Y(2.6),.07,5.2);place(M.metal,BOX,e,t,out,yc,[2.06,1.5,.24],Math.PI/2);place(colour('fascia',back),BOX,e,t,out,yc,[1.94,1.38,.28],Math.PI/2);
     for(const s of [-1,1]){const turned={...e,wallNormal:e.normal,normal:[e.d[0]*s,e.d[1]*s]};text(a,turned,0,yc+.08,.38,colour('letters',front),0,.16,[t,out,s*.145]);text(b,turned,0,yc-.48,.38,colour('letters',front),0,.16,[t,out,s*.145]);}}
   if(look.slats)for(const [a,b] of [[u.t0+.25,dc-dw/2-.2],[dc+dw/2+.2,u.t1-.25]])for(let t=a;t<b;t+=.24)box(colour('timber',look.slats),e,t,.12,Y(.4),[.2,.8,.08]); // timber under the glass
+  if(look.check)for(const [a,b] of [[u.t0+.05,dc-dw/2-.1],[dc+dw/2+.1,u.t1-.05]]){ // a chequered band of tiles under the glass and over it
+    const [back,tile]=look.check,n=Math.max(2,Math.round((b-a)/.26)),s=(b-a)/n;
+    for(const y of [.26,3.4]){box(colour('tiles',back),e,(a+b)/2,.12,Y(y),[b-a,.5,.05]);
+      for(let i=0;i<n;i++)box(colour('tiles',tile),e,a+(i+.5)*s,.15,Y(y+(i%2?.125:-.125)),[s,.25,.03]);}}
   if(look.lanterns)for(const s of [-1,1]){const t=dc+s*(dw/2+.35);box(M.metal,e,t,.22,Y(2.75),[.05,.05,.35]);box(M.lamp,e,t,.38,Y(2.5),[.22,.36,.22]);box(M.metal,e,t,.38,Y(2.71),[.28,.05,.28]);}
   if(look.plants)for(const s of [-1,1]){const t=dc+s*(dw/2+(look.patio?.75:1.5)),o=look.patio?.8:.55;box(M.pot,e,t,o,Y(.27),[.9,.54,.42]);for(const [d,h] of [[-.28,.5],[0,.72],[.28,.55]])box(M.leaf,e,t+d,o,Y(.5+h/2),[.26,h,.32]);}
   const P=look.patio;if(!P)return;

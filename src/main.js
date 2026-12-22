@@ -1726,7 +1726,7 @@ function animate(now){
   if(previewThumbsUp&&still&&playThumbsUpReview(true))previewThumbsUp=false;
   playerActive=false;
   avatar.update(dt,motion.animationSpeed,{sprinting:running,multiplier:player.multiplier,quality,
-    discontinuity:timing.real>.16,terrain:stats.terrain,
+    discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
   updateGestureActions();

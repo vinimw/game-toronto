@@ -25,6 +25,8 @@ ADOPT = {97180148: 31443988}
 LAYOUTS = {
     665169298: {'units': [[13374680248, 4506946762], []], 'cuts': [[.4, 5.8, 11.47], None]},
     665169297: {'units': [[-110059], []]},
+    # Yonge Sheppard Centre: only two of its walls. Five Guys (118A) fills the corner beside Omni Palace; Bonjuk (119) stands north of Omni Palace.
+    111776347: {'patch': {1: ([-110046, 6680640253], [.4, 9.8, 19.26]), 5: ([6680640252, -110045, -110048], [.4, 10, 14.7, 19.35])}},
     661193601: {'units': [[-110063, -110061], []], 'upper': [-110062], 'cuts': [[.4, 5.85, 11.25], None]},
     661193593: {'fronts': [[4419.42, -12488.36, 4459.78, -12500.38]], 'units': [[13785750401, -110013, None, 13785744103, 13785744102]],
                 'cuts': [[.4, 8.6, 20.2, 25.6, 31.2, 41.7]]},
@@ -144,6 +146,12 @@ def storefronts(elements, P, heights, tc, services, inside):
                     **({'podium': podium[1]} if podium else {}), **({'upper': upper} if upper else {}), 'levels': levels, 'street': walls[0]['street'], 'area': 'Yonge St and Sheppard Ave (North York Centre)',
                     'dropped': len(shops) - sum(len(f['units']) for f in walls) - len(upper)})
     for row in out:
-        row.update(LAYOUTS.get(row['osmId'], {}))
+        layout = LAYOUTS.get(row['osmId'], {})
+        if 'patch' in layout:  # `{front: (shops, cuts)}`: the other walls stay as they were filled
+            row['cuts'] = [None] * len(row['fronts'])
+            for i, (units, cuts) in layout['patch'].items():
+                row['units'][i], row['cuts'][i] = units, cuts
+        else:
+            row.update(layout)
         row['nodes'] = sorted([x for f in row['units'] for x in f if x is not None] + row.get('upper', []))
     return out

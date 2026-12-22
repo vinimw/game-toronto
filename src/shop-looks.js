@@ -23,6 +23,9 @@ export const SHOP_LOOKS={
       upper:{wall:0xe9dfc3,windows:[.27,.72],frame:0xffffff,text:['LA VITALITE',.5,.3,0x3f9a96,1.42]},patio:{kind:'fence',depth:2.4,colour:0xc8322b,badge:0xf6f1ea}},
     '-110063':{fascia:0x1f7a3e,edge:0x141516,sign:[['PIZZAIOLO',0xffffff]],signHeight:.56,sub:["THE PIZZA MAKER'S PIZZA",0xffffff],board:1.25,frame:0x141516,umbrella:0x1b1c1e,plants:true,
       upper:{wall:0x26282b,windows:[.24,.76],frame:0xffffff,badge:['S',.5,0xd8d3c4],text:['SEEFU',.5,.34,0xf4f4f0,1.75],sub:['HAIR SALON',.5,.16,0xf4f4f0,1.42]},patio:{kind:'rail',depth:2.4}}}},
+  // 4841 Yonge St (Yonge Sheppard Centre): Five Guys, red board and red and white checks. The rest of the complex keeps its own walls (no `wall`).
+  111776347:{units:{
+    6680640252:{fascia:0xc4161c,sign:[['FIVE GUYS',0xffffff]],signHeight:.68,sub:['BURGERS AND FRIES',0xffffff],board:1.35,frame:0x1d1d1f,check:[0xc4161c,0xf6f3ee],inside:0xc4161c,umbrella:0xc4161c,patio:{kind:'rail',depth:2.2}}}},
   // 39 to 63 Spring Garden Ave: one row of shops at the foot of a parking garage.
   661193593:{wall:0xcfc5b2,upper:'parking',units:{
     13785750401:{fascia:0x2f9a48,sign:[['3RD MOM',0xffffff]],sub:['SPICY HOT POT',0xffffff],board:1.05,frame:0x24452e,awning:0x2f9a48,inside:0x2f8a46},

@@ -4,7 +4,7 @@
 - **Data:** 2026-12-22
 - **Área:** mapa-dados, render, transporte, performance
 - **Depende de:** 0077 (área destacada ligada pelo metrô, `MIDTOWN_BOXES`, relevo HRDEM na mesma malha de 8 m), 0088 e 0098 (vitrines da Forest Hill Village e sua versão compacta), 0089 (`PLAY_BOXES`, `*_keep`, `select_street_shops.py`), 0019 (3D Massing, estações)
-- **Afeta:** `src/toronto-ground.js` e `src/world.js` (retalhos de relevo), `src/village-shops.js` e `tools/landmarks/village-shops.mjs` (`fronts`, `podium`, `upper`), `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `src/ttc-network.js`, `src/metro.js`, `src/toronto-objectives.js`, `src/local-map.js`, dados e modelos gerados `src/shop-looks.js`, `src/crossing-signals.js` (novo), `src/toronto-traffic.js`, `src/toronto-street-art.js`, `src/map-loader.js`, `tools/landmarks/shop-looks.mjs`, `tools/landmarks/letters.mjs` (revisão 1).
+- **Afeta:** `src/toronto-ground.js` e `src/world.js` (retalhos de relevo), `src/village-shops.js` e `tools/landmarks/village-shops.mjs` (`fronts`, `podium`, `upper`), `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `src/ttc-network.js`, `src/metro.js`, `src/toronto-objectives.js`, `src/local-map.js`, dados e modelos gerados `src/shop-looks.js`, `src/crossing-signals.js` e `src/street-footing.js` (novos), `src/world.js`, `src/main.js`, `src/toronto-corridor.js`, `src/toronto-scene.js`, `src/toronto-traffic.js`, `src/toronto-street-art.js`, `src/map-loader.js`, `tools/landmarks/shop-looks.mjs`, `tools/landmarks/letters.mjs` (revisão 1).
 - **Specs lidas antes de começar:** INDEX, 0077, 0088, 0089, 0095, 0096, 0097, 0098, 0102
 
 ## Contexto
@@ -66,6 +66,22 @@ Pedido: a porta da Kamalie Law (Sheppard Ave E) ficava no alto de uma parede; o 
 - **Torres distantes (`src/toronto-skyline.js`):** os blocos que representam prédios ainda não carregados ganharam faixas de janelas, desenhadas no shader (sem textura nem geometria a mais).
 - Alternativa descartada: carros sem sinal, como na Eglinton. Aqui eles atravessariam uns aos outros no cruzamento.
 - Link de teste: `?spawn=4366,-12155,1.35`.
+
+## Revisão 3 (pedido do dono em 2026-12-22: o pé some ao pisar na borda da calçada)
+- **Causa:** o asfalto (4 cm), as calçadas (5,6 cm) e o meio-fio (13 cm) são desenhados sobre o relevo, mas o personagem se apoiava no relevo puro. No meio-fio o pé afundava 13 cm. O defeito existia em toda a cidade, não só aqui.
+- **Correção (`src/street-footing.js`):** cada quadra construída registra o que desenhou (`streetFootprint`), e o jogo lê a altura de volta. Cada pé se apoia na superfície que está embaixo dele (o IK dos pés já existia e agora recebe essa altura); o corpo sobe aos poucos perto do meio-fio, sem solavanco. Em decks, píeres e plataformas vale a altura deles, como antes.
+- Custo: cerca de 0,002 ms por consulta. O High Park não muda (não tem essas ruas).
+- Alternativas descartadas: rebaixar o meio-fio no mapa inteiro (perderia o relevo da rua) ou levantar só o corpo (o pé do asfalto flutuaria).
+- Limite: na qualidade Low não há IK, então o pé ainda entra até uns 3 cm no meio-fio.
+- Link de teste: `?spawn=4389,-12487.1,-1.27`.
+
+## Revisão 4 (pedido do dono em 2026-12-22: falta o Five Guys)
+- **Endereço:** 4841 Yonge St, unidade 118A, no Yonge Sheppard Centre (node 6680640252 do OSM, conferido em dezembro de 2025; inspeção da prefeitura em março de 2026). Fica ao lado do Omni Palace, de frente para a Yonge.
+- **Por que faltava:** o DineSafe registra o Five Guys e o Omni Palace na mesma unidade, e `tools/fetch_yonge_sheppard_places.py` entendia que o mais recente tinha substituído o outro. Agora só vale como troca quando a última inspeção de um é anterior à primeira do outro. A correção também devolveu o Jimmy the Greek, na praça de alimentação. Balcões dentro de supermercados continuam sem fachada própria.
+- **Vitrine:** 9,6 m, a mais larga do trecho, com letreiro vermelho de duas linhas, faixa xadrez e mesas com guarda-sol. O letreiro usa as letras do jogo, sem logotipo. ESTIMADO: a largura, o pátio e o desenho da fachada (não há foto; o OSM diz que há mesas do lado de fora).
+- O Bonjuk (unidade 119) foi para o norte do Omni Palace, no lugar de um trecho de vidro escuro. `LAYOUTS` ganhou `patch`, que muda só algumas paredes de um conjunto.
+- Os letreiros perdiam a letra acentuada ("THA EXPRESS"). `signText` agora troca pela letra sem acento; os 7 modelos com esse caso, 5 deles de outras áreas, foram refeitos.
+- Link de teste: `?spawn=4352,-12257.5,-1.3`.
 
 ## Notas posteriores
 *(append-only)*

@@ -32,6 +32,8 @@ FOOD = {'cafe', 'restaurant', 'fast_food', 'pub', 'bar', 'ice_cream'}
 SHOP_AMENITY = FOOD | {'bank', 'pharmacy'}
 # Kitchens that are not shopfronts.
 SKIP = re.compile(r'SCHOOL|CHILD ?CARE|NURSERY|MONTESSORI|MEALS ON|SENIORS|RETIREMENT|MOTHERCRAFT|ACADEMY|RAWF|PROCTER|TO LIVE|HOTEL|MCKIDS|LEARNING|^BETTER$|NAIL|GAME STATION', re.I)
+# A counter inside a supermarket shares its unit and has no front of its own.
+GROCER = re.compile(r"LONGO|METRO|FOOD BASICS|LOBLAWS|H-MART", re.I)
 GENERIC = {'restaurant', 'cafe', 'the', 'and', 'inc', 'ltd', 'bar', 'grill', 'kitchen', 'house', 'coffee', 'tea', 'of', 'toronto', 'company', 'co', 'yonge', 'sheppard'}
 SMALL = {'and', 'of', 'the', 'de'}
 NAMES = {'h-mart': 'H Mart', "dave's hot chicken": "Dave's Hot Chicken", 'shell select/freshii': 'Shell Select', 'evviva restaurant # 4 corp': 'Evviva', 'old k fried chicken': 'Old K Fried Chicken',
@@ -86,7 +88,7 @@ def main():
     else:
         with urllib.request.urlopen(URL, timeout=120) as response:
             body = response.read()
-    latest = {}
+    latest, first = {}, {}
     for row in csv.DictReader(io.StringIO(body.decode('utf-8-sig'))):
         try:
             lat, lon = float(row['latitude']), float(row['longitude'])
@@ -94,15 +96,17 @@ def main():
             continue
         if BOX[0] < lat < BOX[2] and BOX[1] < lon < BOX[3] and not SKIP.search(row['estName']) and row['inspectionStatus'] != 'Closed':
             seen = latest.get(row['estId'])
+            first[row['estId']] = min(first.get(row['estId'], '9999'), row['inspectionDate'])
             if not seen or row['inspectionDate'] > seen['date']:
-                latest[row['estId']] = {'date': row['inspectionDate'], 'name': row['estName'].strip(), 'address': row['address'], 'lat': lat, 'lon': lon}
+                latest[row['estId']] = {'id': row['estId'], 'date': row['inspectionDate'], 'name': row['estName'].strip(), 'address': row['address'], 'lat': lat, 'lon': lon}
     entries = sorted(latest.values(), key=lambda e: (e['date'], e['name']), reverse=True)
     places = []
     for e in entries:
         e['civic'], e['unit'] = civic(e['address'])
         here = [p for p in places if p['civic'] == e['civic']]
-        # The older record of the same place (a new licence), or a place whose unit has another tenant since.
-        if any(alike(p['name'], e['name']) > .72 or p['unit'] and p['unit'] == e['unit'] or words(p['name'])[:1] == words(e['name'])[:1] and words(e['name'])[0] not in GENERIC for p in here):
+        # The older record of the same place (a new licence), or a place whose unit has another tenant since. Two places inspected over the
+        # same months under one unit number are neighbours, not successive tenants (Five Guys and Omni Palace, both 118A).
+        if any(alike(p['name'], e['name']) > .72 or p['unit'] and p['unit'] == e['unit'] and (e['date'] < first[p['id']] or GROCER.search(p['name'])) or words(p['name'])[:1] == words(e['name'])[:1] and words(e['name'])[0] not in GENERIC for p in here):
             continue
         # Not inspected in 2026 while others at the address were: gone.
         if e['date'] < '2025-12-20' and (here or e['date'] < '2025-08-01'):

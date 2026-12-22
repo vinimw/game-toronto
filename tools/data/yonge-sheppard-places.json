@@ -2,8 +2,8 @@
 "spec": "0109",
 "source": "https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/b6b4f3fb-2e2c-47e7-931d-b87d22806948/resource/af0f5b8a-4b73-4a50-8781-65e949792b40/download/dinesafe.csv",
 "license": "Contains information licensed under the Open Government Licence – Toronto (DineSafe)",
-"latestInspection": "2026-12-17",
-"matched": 111,
+"latestInspection": "2026-12-21",
+"matched": 113,
 "remove": [
 560652229,
 1125195977,
@@ -32,8 +32,6 @@
 6621660671,
 6621660672,
 6680640251,
-6680640252,
-6680696883,
 6680696884,
 6680701486,
 6680701487,
@@ -244,7 +242,7 @@
 "addr:housenumber": "184",
 "addr:street": "Willowdale Ave"
 },
-"inspected": "2026-05-19"
+"inspected": "2026-12-21"
 },
 {
 "id": -110016,

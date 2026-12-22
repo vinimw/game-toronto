@@ -9,6 +9,10 @@ import {landmarkOrigin,landmarkBaseY} from '../src/landmark-frame.js';
 import {SHOP_LOOKS} from '../src/shop-looks.js';
 import {buildVillageShop} from '../tools/landmarks/village-shops.mjs';
 import {crossingTrafficPlan,createTraffic} from '../src/toronto-traffic.js';
+import {createStreetFooting,LIFT} from '../src/street-footing.js';
+import {corridorWorld} from '../src/toronto-corridor.js';
+import {streetPlan} from '../src/city-streets.js';
+import {streetFootprint} from '../src/toronto-street-art.js';
 import {CROSSING,crossingLights} from '../src/crossing-signals.js';
 
 // Spec 0109: North York Centre, Yonge St and Sheppard Ave, Highway 401 to Church Ave.
@@ -58,10 +62,10 @@ test('spec 0109: every storefront building has its model, and each shop fits its
   let total=0;
   for(const s of shops){
     const l=records.get(s.osmId);assert.ok(l,`landmark ${s.osmId}`);
-    const layout=villageShopLayout(l),width=[];
+    const layout=villageShopLayout(l),width=[],auto=[];
     assert.equal(layout.fronts.flatMap(f=>f.units).filter(u=>u.name).length+layout.upper.length,s.nodes.length,`${s.osmId}`);
-    for(const f of layout.fronts)f.units.forEach((u,i)=>{width.push(u.t1-u.t0);assert.ok(u.t0>=.39&&u.t1<=f.length-.39&&(!i||u.t0>=f.units[i-1].t1-1e-6),`${s.osmId} ${u.name}`);});
-    assert.ok(Math.min(...width,9)>2.7&&(!s.podium||Math.max(0,...width)<=PODIUM.maxUnit+1e-6),`${s.osmId}: ${width.map(w=>w.toFixed(1))}`);
+    for(const f of layout.fronts)f.units.forEach((u,i)=>{width.push(u.t1-u.t0);if(!s.cuts?.[u.front])auto.push(u.t1-u.t0);assert.ok(u.t0>=.39&&u.t1<=f.length-.39&&(!i||u.t0>=f.units[i-1].t1-1e-6),`${s.osmId} ${u.name}`);});
+    assert.ok(Math.min(...width,9)>2.7&&(!s.podium||Math.max(0,...auto)<=PODIUM.maxUnit+1e-6),`${s.osmId}: ${width.map(w=>w.toFixed(1))}`);
     for(const d of ['near','far']){const size=statSync(new URL(`../public/assets/landmarks/shop-${s.osmId}-${d}.glb`,import.meta.url)).size;total+=size;assert.ok(size<=900*1024,`shop-${s.osmId}-${d}`);}
   }
   assert.ok(total<20*1024*1024,`${(total/1048576).toFixed(1)} MB`);
@@ -119,7 +123,7 @@ test('spec 0109 (revisão 1): the Mapo Gamjatang and Mujae blocks have their own
   const row=id=>villageShopLayout(records.get(id)).fronts[0].units.map(u=>u.name);
   assert.deepEqual(row(661193593),['3rd Mom Spicy Hot Pot','Mujae Korean Bistro','','Spring Garden Convenience','Pat Spring Garden Mart']);
   assert.deepEqual(row(661193601),['Pizzaiolo','Barburrito']);assert.deepEqual(row(665169298),['Pita Lite','Bake Code']);
-  for(const id of Object.keys(SHOP_LOOKS))for(const u of villageShopLayout(records.get(Number(id))).fronts[0].units)assert.ok(u.look,`${id} ${u.name}`);
+  for(const id of Object.keys(SHOP_LOOKS).filter(k=>SHOP_LOOKS[k].wall))for(const u of villageShopLayout(records.get(Number(id))).fronts[0].units)assert.ok(u.look,`${id} ${u.name}`);
   // The patios are solid, but the way to each door is open and nobody spawns inside one.
   const solid=shopPatioObstacles(landmarks),hit=(x,z,r)=>solid.some(o=>{const c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=x-o.x,dz=z-o.z;return Math.abs(dx*c-dz*s)<o.halfX+r&&Math.abs(dx*s+dz*c)<o.halfZ+r;});
   assert.ok(solid.length>=20);
@@ -153,4 +157,41 @@ test('spec 0109 (revisão 2): cars drive both ways on Yonge and Sheppard, stop f
   }
   assert.ok(waited>300,'cars wait at the light');assert.ok(traffic.cars.length>80,'the streets stay busy');
   for(let t=0;t<60;t+=.5){const [a,b]=crossingLights(t);assert.ok(a==='red'||b==='red');}
+});
+
+test('spec 0109 (revisão 3): her feet stand on the kerbs, the sidewalks and the asphalt, not under them', () => {
+  const world={city,bbox:city.bbox},footing=createStreetFooting();let kerbs=0,most=0;
+  for(const [k,body] of bodies.entries()){
+    if(k%3&&!body.roads.some(r=>r.name==='Spring Garden Avenue'))continue; // every third square, and the street of the report
+    const sector=corridorWorld({...world,features:[]},body),plan=streetPlan(sector,body.bounds),started=performance.now();
+    const drop=footing.add('square',body.bounds,streetFootprint(sector,plan.kerbs));
+    most=Math.max(most,performance.now()-started);
+    for(const run of plan.kerbs)for(let i=0;i<run.points.length;i+=5){const p=run.points[i];
+      const on=[p.x+p.nx*.085,p.z+p.nz*.085];kerbs++;
+      assert.ok(Math.abs(footing.foot(...on)-LIFT.kerb)<1e-9,`a foot on the kerb of ${run.osmId}`);
+      assert.ok(footing.body(...on)>.08&&footing.body(...on)<=LIFT.kerb);}
+    // No jolt: her root moves less than 3 cm for a 5 cm step across a kerb.
+    const p=plan.kerbs.find(r=>r.points.length>8)?.points[4];
+    if(p)for(let d=-1;d<1.2;d+=.05)assert.ok(Math.abs(footing.body(p.x+p.nx*(d+.05),p.z+p.nz*(d+.05))-footing.body(p.x+p.nx*d,p.z+p.nz*d))<.03);
+    drop();
+  }
+  assert.ok(kerbs>1000);assert.ok(most<120,`${most} ms`);
+  assert.equal(footing.foot(4389,-12487),0,'nothing is left behind once a square goes');
+});
+
+test('spec 0109 (revisão 4): Five Guys stands beside Omni Palace on Yonge St, with a wide front', () => {
+  const l=records.get(111776347),names=new Map(l.features.map(f=>[f.osmId,f.tags.name])),layout=villageShopLayout(l);
+  assert.ok(!places.remove.includes(6680640252)&&!places.remove.includes(6680696883),'two open places under one unit number are neighbours');
+  assert.equal(names.get(6680696883),'Jimmy the Greek');
+  const front=layout.fronts.find(f=>f.units.some(u=>u.name==='Five Guys')),u=front.units.find(k=>k.name==='Five Guys');
+  assert.ok(u.t1-u.t0>9);assert.ok(front.normal[0]<-.9,'it faces Yonge St');assert.equal(u.sign,'FIVE GUYS');
+  const [node]=l.features.filter(f=>f.osmId===6680640252),at=[front.a[0]+front.d[0]*u.at,front.a[1]+front.d[1]*u.at];
+  assert.ok(Math.hypot(at[0]-node.point[0],at[1]-node.point[1])<6,'where it is mapped');
+  const other=layout.fronts.find(f=>f.units.some(k=>k.name==='Omni Palace'));
+  assert.ok(Math.hypot(other.b[0]-front.a[0],other.b[1]-front.a[1])<6,'next door to Omni Palace');
+  assert.equal(layout.upper.find(k=>k.osmId===6680701488).sign,'THAI EXPRESS','an accent never eats its letter');
+  // The patio is solid, with a way in, and stands on the sidewalk.
+  const bars=shopPatioObstacles([l]);assert.ok(bars.length>=3);
+  const d=unitDoor(u),door=[front.a[0]+front.d[0]*d,front.a[1]+front.d[1]*d];
+  for(let out=.4;out<4;out+=.2){const p=[door[0]+front.normal[0]*out,door[1]+front.normal[1]*out];for(const b of bars)assert.ok(Math.hypot(b.x-p[0],b.z-p[1])>.3);}
 });

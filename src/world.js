@@ -393,9 +393,13 @@ export function buildWorld(scene,world,portals=[],evidence){
   const ground1=deck?(x,z)=>deck.stand(x,z,ground0(x,z)):ground0;
   // Spec 0099: and on the streetcar platforms and medians of St Clair Ave.
   const tramLine=ground1?world.city?.streetcar:null;
-  const standAt=tramLine?(x,z)=>tramLine.stand(x,z,ground1(x,z)):ground1;
+  const base=tramLine?(x,z)=>tramLine.stand(x,z,ground1(x,z)):ground1;
+  // Spec 0109 (revisão 3): and on what is drawn over the ground: the asphalt, the sidewalks and the kerbs. `footAt` is the same for one foot. Not on
+  // a deck, a pier or a platform, which has its own height.
+  const over=part=>(x,z)=>{const y=base(x,z),streets=world.city?.footing;return streets&&Math.abs(y-ground.at(x,z))<.02?y+streets[part](x,z):y;};
+  const standAt=ground&&base?over('body'):base,footAt=ground&&base?over('foot'):null;
   const walkOn=deck?Object.assign((x,z,radius=.35,current=null)=>deck.walk(x,z,radius,()=>canWalk(x,z,radius,current),(px,pz,r)=>canWalk.inspect(px,pz,r).reason!=='region-boundary'),{inspect:canWalk.inspect}):canWalk;
-  return {terrain:terrain??ground??undefined,standAt,buildingPlacements,streaming,collisionTrace,physicalObstacles,
+  return {terrain:terrain??ground??undefined,standAt,footing:footAt?{at:footAt}:null,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk:walkOn,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};
