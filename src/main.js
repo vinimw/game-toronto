@@ -1615,7 +1615,7 @@ const viewDirection=new THREE.Vector3(),streetcarPoint=new THREE.Vector3(),NO_TR
 const landmarkFrustum=new THREE.Frustum(),landmarkProjection=new THREE.Matrix4();
 let previous=performance.now(),reviewFrame=0,hudCheckedAt=0;
 // Spec 0104: the woman carries her backpack only while the delivery parcel is in her bag. The first sync of a scene is instant (reload
-// with a job in progress keeps the bag on); later changes play the put-on and take-off animations, retried while she is moving.
+// with a job in progress keeps the bag on); later changes play the put-on and take-off animations, which keep going while she walks.
 function syncBackpack(){
   if(!jobs||!avatar.hasBackpack)return;
   const want=gameState.itemCount(PARCEL)>0; // the bag follows the parcel: on with it in the bag, off when it is gone
@@ -1624,7 +1624,7 @@ function syncBackpack(){
   if(avatar.backpackWorn===want){backpackTried=null;backpackWaits=0;return;}
   // An animation that walking cancelled leaves the old state: snap to the right one at once, never leave her without the bag she carries.
   if(backpackTried===want||++backpackWaits>45){avatar.setBackpackWorn(want);backpackTried=null;backpackWaits=0;return;}
-  if(want?avatar.wearBackpack():avatar.removeBackpack())backpackTried=want;
+  if(want?avatar.wearBackpack({whileMoving:true}):avatar.removeBackpack({whileMoving:true}))backpackTried=want;
 }
 function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;

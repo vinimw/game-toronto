@@ -26,9 +26,10 @@ export class BackpackAction {
     this.q=new Quaternion();this.parentQ=new Quaternion();this.deltaQ=new Quaternion();
   }
   get active(){return this.time!==null;}
-  start(puttingOn){
+  // `whileMoving`: the arms keep going while she walks (a delivery pickup never waits for her to stop); otherwise movement cancels gently.
+  start(puttingOn,{whileMoving=false}={}){
     if(this.active||puttingOn===this.worn)return false;
-    this.puttingOn=puttingOn;this.time=0;this.cancel=null;return true;
+    this.whileMoving=whileMoving;this.puttingOn=puttingOn;this.time=0;this.cancel=null;return true;
   }
   // Instant, no animation: the state a scene starts in (spec 0104).
   setWorn(worn){this.worn=Boolean(worn);this.reset();}
@@ -42,7 +43,7 @@ export class BackpackAction {
   }
   step(dt,moving){
     if(!this.active)return;
-    if(moving&&!this.cancel)this.cancel={time:0,...this.pose};
+    if(moving&&!this.whileMoving&&!this.cancel)this.cancel={time:0,...this.pose};
     if(this.cancel){
       this.cancel.time+=dt;const w=smooth(this.cancel.time,0,.3);
       this.pose={reach:this.cancel.reach*(1-w),travel:this.cancel.travel*(1-w),alpha:MathUtils.lerp(this.cancel.alpha,this.worn?1:0,w)};

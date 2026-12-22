@@ -113,3 +113,19 @@ test('a scene can start with the bag off or on instantly (spec 0104: worn only d
   assert.equal(avatar.setBackpackWorn(true),true);
   assert.equal(accessory.visible,true);assert.equal(avatar.backpackWorn,true);
 });
+
+test('a delivery pickup keeps its gesture going while she walks (spec 0104)',async()=>{
+  const [{asset:woman},{asset:bag}]=await Promise.all([
+    read(getCharacter('woman').asset).then(readRigSource),read(backpackAsset).then(readRigSource),
+  ]);
+  const root=new Group(),avatar=prepareApprovedAvatar({...woman,backpack:bag.scene},root,{greeting:{firstDelay:999}});
+  const step=(seconds,speed=0)=>{for(let t=0;t<seconds;t+=1/60)avatar.update(1/60,speed,{terrain:{at:()=>0}});};
+  avatar.setBackpackWorn(false);
+  step(.2,3);
+  assert.equal(avatar.wearBackpack(),false,'the ordinary action still waits for her to stop');
+  assert.equal(avatar.wearBackpack({whileMoving:true}),true,'but a delivery pickup starts while walking');
+  step(3.2,3);
+  assert.equal(avatar.backpackWorn,true,'it finishes on its own, no cancel');
+  assert.equal(avatar.removeBackpack({whileMoving:true}),true);step(3.2,3);
+  assert.equal(avatar.backpackWorn,false);
+});
