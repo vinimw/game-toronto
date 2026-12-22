@@ -4,6 +4,7 @@ import '../selection.css';
 import {createCharacter} from '../character.js';
 import {assets} from '../asset-fetch.js';
 import {LoadingProgress,formatBytes} from '../loading-progress.js';
+import {paintLoadingScene} from '../loading-scene.js';
 import {createRenderer} from '../renderer.js';
 import {disposeScene,collectResources} from '../scene-resources.js';
 import {Group,Scene,PCFShadowMap} from 'three';
@@ -22,6 +23,7 @@ function loadingScreen(){
   const paint=()=>{
     const snapshot=progress.snapshot();
     $('transition-fill').style.transform='scaleX('+snapshot.fraction.toFixed(4)+')';
+    paintLoadingScene(snapshot.fraction);
     $('transition-bar').setAttribute('aria-valuenow',String(snapshot.percent));
     $('transition-percent').textContent=snapshot.percent+'%';
     $('transition-stage').textContent=snapshot.label;
