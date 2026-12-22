@@ -63,3 +63,4 @@ Spec renumerada para **0107**, pois a 0106 passou a identificar a economia já i
 Conflitos resolvidos mantendo os testes de entrega da main e os testes de encaixe/movimento desta PR. Substitui a indicação anterior de que entregas eram somente futuras: as regras de inventário e missão continuam sendo as da spec 0106, sem novas recompensas ou alteração de progresso.
 
 Validação final antes do merge aprovado: **627 testes JavaScript passaram**, build e verificador Pages passaram. Smoke test real da integração: aceitar e cancelar entrega andando, com homem e mulher; ambos terminam o gesto e assumem o estado correto da mochila, sem erros JavaScript (`artifacts/reviews/backpack-delivery-merge/`).
+- 2026-12-22: spec 0108 — na tela de seleção o homem aparece sem a mochila; ela só aparece durante entregas.
