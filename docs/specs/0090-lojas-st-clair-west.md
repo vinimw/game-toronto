@@ -25,3 +25,4 @@ Implementada; testes (510) e build passam. Verificado no navegador: Joe Fresh, H
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-21: a [spec 0099](0099-st-clair-e-streetcar-com-embarque.md) estende o estilo de loja à St Clair inteira, de Dufferin à Yonge.

@@ -109,8 +109,12 @@ export function createAssetFetcher({
       }else{
         buffer=await response.arrayBuffer();received=buffer.byteLength;report(received);
       }
-      if(expected!==undefined&&received!==expected)throw new Error('Incomplete file: '+received+' of '+expected+' bytes');
-      return buffer;
+      if(expected===undefined||received===expected)return {buffer,current:true};
+      // Spec 0101: the server sent all the bytes it announced, so the file is whole and only newer than the manifest (the
+      // dev server embeds the manifest when it starts, and the map data changes under it).
+      const announced=response.headers?.get('content-encoding')?null:response.headers?.get('content-length');
+      if(announced&&Number(announced)===received)return {buffer,current:false};
+      throw new Error('Incomplete file: '+received+' of '+expected+' bytes');
     }catch(error){
       if(received)report(-received); // The next attempt counts these bytes again.
       throw error;
@@ -153,9 +157,9 @@ export function createAssetFetcher({
         try{
           const cached=await fromCache(path,key);
           if(cached){stats.cacheHits++;remember(key,cached);report(cached.byteLength,true);return cached;}
-          const buffer=await download(path,key,report);
-          remember(key,buffer);
-          await store(key,buffer);
+          const {buffer,current}=await download(path,key,report);
+          // A newer file does not belong under the key of the version this build knows.
+          if(current){remember(key,buffer);await store(key,buffer);}
           return buffer;
         }finally{inFlight.delete(key);}
       })();

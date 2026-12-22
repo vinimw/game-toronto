@@ -161,6 +161,15 @@ export function avenueTrafficPlan(drives,{speed=11}={}){
   return {routes,sources,parked:[],lanes:true};
 }
 
+// Spec 0099: cars on St Clair Ave, two lanes on each one-way carriageway beside the streetcar (`carriageways` of toronto-streetcar.json,
+// both listed from west to east). They never share the track, so they need not know the streetcars.
+export function splitAvenuePlan({east,west},{speed=11,lane=1.4}={}){
+  const side=(points,offset)=>points.map((p,i)=>{const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+    return [p[0]-(b[1]-a[1])/l*offset,p[1]+(b[0]-a[0])/l*offset];});
+  const routes=[['east',east],['west',[...(west??[])].reverse()]].filter(([,points])=>points?.length>1).flatMap(([id,points])=>[-1,1].map((k,i)=>route(`stclair-${id}-${i}`,side(points,k*lane),{speed:speed-i*1.2})));
+  return {routes,sources:[...new Set(routes.map(r=>r.id.slice(0,-2)))].map(id=>({routes:[id+'-0',id+'-1'],weights:[1,1]})),parked:[],lanes:true};
+}
+
 // Parallel parking only along ways tagged parking:lane=parallel, clear of junctions,
 // crosswalks, driveways and the scene edge.
 export function parkedCars(world,chains=roadChains(world)){

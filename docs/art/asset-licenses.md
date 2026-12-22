@@ -30,3 +30,5 @@ O estudo do quimono foi derivado do STL `asian-girl-in-kimono.stl` fornecido pel
 - **Créditos no jogo:** quando houver tela de créditos (fim do jogo), listar Enkarra3D e, se o Lux Kit entrar, LUX ART STUDIOS.
 
 - Coyote em assets/coyote, modelo fornecido pelo usuário, autoria e licença de redistribuição não informadas. Derivação local em public/assets/animals/coyote-rig.glb com simplificação, rig de 20 ossos, pesos e ciclos Walk/Run gerados por tools/art/build_coyote.py.
+
+- **Broadway campus (spec 0100):** modelos autorais gerados por `tools/landmarks/broadway-campus.mjs`; contornos OSM já arquivados em `toronto-midtown.osm-source.json.gz` (ODbL, atribuição mantida). Fotos de CS&P Architects e da paróquia St. Monica usadas somente como referência visual, com direitos dos respectivos autores; nenhuma foto é distribuída no jogo. A referência de Oreo Priest no Wikimedia Commons está em domínio público. Não foram usados modelos ou imagens do Google Maps.

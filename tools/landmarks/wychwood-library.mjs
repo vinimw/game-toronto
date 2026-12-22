@@ -58,7 +58,7 @@ export function buildWychwoodLibrary(l,detail='near',{ground=()=>0}={}){
   box(H,M.stone,W/2,.5,.1,W+.2,1,.25);box(H,M.stone,W/2,4.3,.06,W+.1,.22,.2);box(H,M.stone,W/2,EAVE,.1,W+.3,.28,.3);
   for(const t of [.15,W-.15])box(H,M.stone,t,3.5,.05,.35,7,.35); // quoin piers at the corners
   B.add(M.stone,extrude(archShape(4.6,4.2,.55,true),.4),H.at(W/2,0,.02)); // the arched stone surround
-  B.add(M.pane,extrude(archShape(3.5,3.6,0,false),.1),H.at(W/2,.1,-.1));
+  B.add(M.pane,extrude(archShape(3.5,3.6,0,false),.1),H.at(W/2,.1,-.05)); // proud of the brick
   box(H,M.wood,W/2-.85,1.6,.2,.12,3.1,.12);box(H,M.wood,W/2+.85,1.6,.2,.12,3.1,.12);box(H,M.wood,W/2,3.0,.2,3.2,.12,.12);
   box(H,M.stone,W/2,.1,1.1,5.2,.2,1.5);box(H,M.stone,W/2,.25,.6,4.6,.14,.9);
   for(const t of [2.3,W-2.3]){ // ground-floor windows either side
@@ -100,7 +100,12 @@ export function buildWychwoodLibrary(l,detail='near',{ground=()=>0}={}){
       const a=k/7*6.283+hs(i+k),lean=.35+hs(i*3+k)*.3,h=.7+hs(i+k*2)*.5;
       B.add(i%2?M.grass:M.green,new THREE.ConeGeometry(.045,h,3),new THREE.Matrix4().makeTranslation(x+Math.cos(a)*.12,y+h*.45,z+Math.sin(a)*.12).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.sin(a)*lean,0,-Math.cos(a)*lean))));}}
   box(P,M.steel,P.len*.55,1.4,.9,.5,2.4,.22);box(P,M.sign,P.len*.55,1.75,1.02,.34,1.1,.03);
-  const bn=toLandmark(l,BENCH);B.add(M.bench,BOX,new THREE.Matrix4().makeTranslation(bn[0],Y(.5),bn[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(H.n[0],H.n[1])+Math.PI/2)).multiply(new THREE.Matrix4().makeScale(1.8,.12,.5)));
+// The bench stands on the ground (seat, back and iron legs), its back to the library, facing Bathurst.
+  const bn=toLandmark(l,BENCH),seat=new THREE.Matrix4().makeTranslation(bn[0],ground(...bn),bn[1]).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(H.n[0],H.n[1])));
+  const slat=(m,x,y,z,sx,sy,sz)=>B.add(m,BOX,seat.clone().multiply(new THREE.Matrix4().makeTranslation(x,y,z)).multiply(new THREE.Matrix4().makeScale(sx,sy,sz)));
+  for(const x of [-.75,.75]){slat(M.metal,x,.22,0,.07,.44,.46);slat(M.metal,x,.66,-.25,.07,.5,.06);}
+  for(const z of [-.16,0,.16])slat(M.bench,0,.46,z,1.8,.05,.13);
+  for(const y of [.68,.84])slat(M.bench,0,y,-.21,1.8,.12,.04);
   // Young street trees: a forked trunk with a stake, and a crown of seven smooth lumps in two greens.
   [[W/2-3.5,4.4,6.2],[W+2.5,5.8,7.4]].forEach(([t,out,h],n)=>{const [x,z]=world(H,t,out),k=n*7+3,y0=Y(0);
     const m=(px,py,pz,yaw,sc)=>new THREE.Matrix4().makeTranslation(px,py,pz).multiply(new THREE.Matrix4().makeRotationY(yaw)).multiply(new THREE.Matrix4().makeScale(...sc));

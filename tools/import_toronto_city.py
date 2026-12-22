@@ -37,6 +37,7 @@ MASSING_SOURCE = ROOT / 'tools' / 'data' / 'toronto-massing-v4.json.gz'
 CENTRELINE_SOURCE = ROOT / 'tools' / 'data' / 'toronto-centreline-v4.json.gz'
 SKYLINE_OUTPUT = ROOT / 'public' / 'data' / 'toronto-skyline.json'
 OVERVIEW_OUTPUT = ROOT / 'public' / 'data' / 'toronto-overview.json'
+STREETCAR_OUTPUT = ROOT / 'public' / 'data' / 'toronto-streetcar.json'  # spec 0099
 LANDMARKS_OUTPUT = ROOT / 'public' / 'data' / 'toronto-landmarks.json'
 # Spec 0019: the HRDEM crop under the whole corridor (public/data/toronto-terrain.json).
 TERRAIN_BBOX = (43.6370, -79.4740, 43.6760, -79.3720)
@@ -1175,6 +1176,10 @@ def main(argv=None):
     if v4:
         from toronto_corridor import straighten_streets
         print('Straightened streets (spec 0095 rev. 1):', straighten_streets(wide, ORIGIN))
+        from toronto_corridor import finish_right_of_way
+        streetcar = finish_right_of_way(wide, ORIGIN)  # spec 0099: St Clair Ave and the 512 streetcar
+        if streetcar:
+            (args.output.parent / STREETCAR_OUTPUT.name).write_text(json.dumps({**streetcar, 'origin': ORIGIN}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     if v4 and MIDTOWN_SOURCE.exists():
         from toronto_corridor import midtown_owner_edits
         midtown_owner_edits(wide, ORIGIN)  # spec 0078 (revisão 4)

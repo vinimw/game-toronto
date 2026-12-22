@@ -31,7 +31,20 @@ EGLINTON = ('Eglinton Ave W, Dufferin St to Yonge St', 1990, None, 5371, None, 6
 EGLINTON_EAST = ('Eglinton Ave E, Yonge St to Bayview Ave', 5371, None, 7330, None, 6)
 EGLINTON_WINDOWS = (EGLINTON, EGLINTON_EAST)
 EGLINTON_STREETS = {'Eglinton Avenue West', 'Eglinton Avenue East'}
+# Spec 0098: no building on the avenue keeps the old flat shopfront. Corner buildings whose nearest street is the cross street count (their
+# shops stand on Eglinton, `corner`), and so do the shop buildings OSM maps without a named shop: the sign takes the building's own shop name,
+# or stays blank. Up to 12 shops and 6 storeys; the size cap is for the older windows only.
+EGLINTON_MAX_NODES, EGLINTON_LEVELS, EGLINTON_REACH = 12, 6, 35
+SHOP_BUILDINGS = {'retail', 'commercial', 'yes'}
+# Not shops: 53 Division (police), Mount Pleasant station, 2210 Yonge St (Canada Square, src/midtown-facades.js), the office block at Yonge St.
+EGLINTON_SKIP = {25669997, 836633805, 1395034222, 34228021}
+# Corner apartment and office buildings count only with a real shop inside and a known height (a tower must not become a two-storey shop);
+# storeys the game gives an untagged one.
+EGLINTON_BLOCKS, EGLINTON_KNOWN_LEVELS = {'apartments', 'office'}, {1057795533: 4}
 EGLINTON_AMENITY = {'dentist', 'clinic', 'doctors', 'veterinary', 'pharmacy', 'bank', 'post_office', 'dry_cleaning', 'optometrist'}
+# Spec 0099: St Clair Ave, Dufferin St to its loop east of Yonge St, on the same terms.
+ST_CLAIR = ('St Clair Ave, Dufferin St to Yonge St', 1990, None, 5940, None, 6)
+ST_CLAIR_STREETS = {'St. Clair Avenue West', 'St. Clair Avenue East'}
 # The west window is big: only the main commercial streets, the richest buildings first, up to this many each.
 WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwood Avenue': 10}
 # Left for a later round (same tool, more windows or a higher cap): Yonge St at Summerhill (5800, -3500, 5960, -3090), St Clair Ave W at
@@ -39,7 +52,7 @@ WEST_STREETS = {'St. Clair Avenue West': 25, 'Eglinton Avenue West': 20, 'Oakwoo
 # The models weigh about 250 KB each.
 SHOP_AMENITY = ('bank', 'cafe', 'restaurant', 'fast_food', 'pharmacy', 'pub', 'bar', 'ice_cream')
 ROADS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified'}
-EXCLUDE = {'church', 'college', 'university', 'school', 'transportation', 'hospital', 'garage', 'garages', 'house', 'detached'}
+EXCLUDE = {'church', 'college', 'university', 'school', 'transportation', 'hospital', 'garage', 'garages', 'house', 'detached', 'train_station'}  # spec 0099: a station keeps its headhouse
 
 
 def inpoly(p, r):
@@ -77,24 +90,39 @@ def main():
     # Spec 0095 (revisão 2): a landmark's own building (Sake Bar Kushi, EC Toronto…) keeps its model.
     taken |= {l['outline'] for l in tc.LANDMARKS if l.get('outline') and not str(l.get('id', '')).startswith('shop-')}
     eglinton = [line for name, line in roads if name in EGLINTON_STREETS]
+    st_clair = [line for name, line in roads if name in ST_CLAIR_STREETS]
     out = []
     for e in wide['elements']:
         t = e.get('tags', {})
         if e['type'] != 'way' or not t.get('building') or e['id'] in taken or t['building'] in EXCLUDE or not all(n in nodes for n in e['nodes']):
             continue
         levels = t.get('building:levels')
-        if levels and levels.isdigit() and int(levels) > 5:
-            continue
+        storeys = int(levels) if levels and levels.isdigit() else EGLINTON_KNOWN_LEVELS.get(e['id'], 0)
         ring = [P(nodes[n]) for n in e['nodes']]
         c = (sum(p[0] for p in ring[:-1]) / (len(ring) - 1), sum(p[1] for p in ring[:-1]) / (len(ring) - 1))
         window = next((w for w in WINDOWS if w[1] <= c[0] <= w[3] and w[2] <= c[1] <= w[4]), None)
         area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:]))) / 2
         if any(min(seg_near(c, a, b)[0] for a, b in zip(line, line[1:])) <= 30 + math.sqrt(area) / 2 for line in eglinton):
             window = next((w for w in EGLINTON_WINDOWS if w[1] <= c[0] <= w[3]), window)
-        if not window:
+        # Spec 0098: a deep corner lot stands on the avenue by its wall, not by its centre.
+        if window not in EGLINTON_WINDOWS and min(seg_near(p, a, b)[0] for p in ring for line in eglinton for a, b in zip(line, line[1:])) <= EGLINTON_REACH:
+            window = next((w for w in EGLINTON_WINDOWS if w[1] <= c[0] <= w[3]), window)
+        other = window
+        # Spec 0099: St Clair's own window, unless the building stands on Eglinton.
+        if window not in EGLINTON_WINDOWS and ST_CLAIR[1] <= c[0] <= ST_CLAIR[3] and any(min(seg_near(c, a, b)[0] for a, b in zip(line, line[1:])) <= 30 + math.sqrt(area) / 2 for line in st_clair):
+            window = ST_CLAIR
+        on_avenue = window in EGLINTON_WINDOWS
+        if not window or storeys > (EGLINTON_LEVELS if on_avenue else 5) or on_avenue and e['id'] in EGLINTON_SKIP:
             continue
-        inside = sorted(i for i, p in (services if window in EGLINTON_WINDOWS else shops) if inpoly(p, ring))
-        if not inside or len(inside) > window[5] or area > 2600 or max(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ring, ring[1:])) < 4:
+        inside = sorted(i for i, p in (services if window in (*EGLINTON_WINDOWS, ST_CLAIR) else shops) if inpoly(p, ring))
+        # Spec 0098: a shop building right on the avenue with no named shop node: its own name when the building is the shop.
+        extra = []
+        if on_avenue and not inside and t['building'] in SHOP_BUILDINGS and storeys <= 3:
+            wall = min(seg_near(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), p, q)[0] for a, b in zip(ring, ring[1:]) for line in eglinton for p, q in zip(line, line[1:]))
+            shop = t.get('shop') or t.get('amenity') in SHOP_AMENITY
+            if wall < (15 if t['building'] == 'yes' else 18) and (shop or t['building'] != 'yes' or not t.get('name')):
+                extra = [{'name': t.get('name', '') if shop else '', **({'tags': {k: t[k] for k in ('shop', 'amenity') if k in t}} if shop else {})}]
+        if not (inside or extra) or len(inside) > (EGLINTON_MAX_NODES if on_avenue else window[5]) or area > 2600 and not on_avenue or max(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ring, ring[1:])) < 4:
             continue
         near = []
         for name, line in roads:
@@ -111,21 +139,35 @@ def main():
                 break
         if not faces:
             continue
-        out.append({'osmId': e['id'], 'faces': [list(f) for f in faces], 'nodes': inside, 'street': names[0], 'area': window[0]})
+        if on_avenue and names[0] not in EGLINTON_STREETS and t['building'] in EGLINTON_BLOCKS and not (storeys and any(inpoly(p, ring) for _, p in shops)):
+            continue
+        street = names[0]
+        if window == ST_CLAIR:
+            front = next((n for n in names if n in ST_CLAIR_STREETS), None)  # a corner building fronts the avenue too
+            if front:
+                street = front
+            else:  # by the avenue but on a cross street: the older window's choice stands
+                window, inside = other, sorted(i for i, p in shops if inpoly(p, ring))
+                if not window or not inside or len(inside) > window[5]:
+                    continue
+        corner = on_avenue and names[0] not in EGLINTON_STREETS and len(names) > 1 and names[1] in EGLINTON_STREETS
+        if corner:  # the avenue is the front; the cross street is the side
+            faces.reverse(); names.reverse(); street = names[0]
+        out.append({'osmId': e['id'], 'faces': [list(f) for f in faces], 'nodes': inside, **({'extra': extra} if extra else {}), **({'corner': True} if corner else {}),
+                    **({'levels': storeys} if e['id'] in EGLINTON_KNOWN_LEVELS else {}),
+                    'street': street, 'area': window[0]})
     keep = []
-    for w in WINDOWS + list(EGLINTON_WINDOWS):
+    for w in WINDOWS + [*EGLINTON_WINDOWS, ST_CLAIR]:
         group = [x for x in out if x['area'] == w[0]]
         if w[0].startswith('West'):
             group = [x for x in group if x['street'] in WEST_STREETS]
             group = [x for street, cap in WEST_STREETS.items()
                      for x in sorted((y for y in group if y['street'] == street), key=lambda y: (-len(y['nodes']), y['osmId']))[:cap]]
-        if w in EGLINTON_WINDOWS:
-            group = [x for x in group if x['street'] in EGLINTON_STREETS]
         keep += group
     out = keep
     out.sort(key=lambda s: s['osmId'])
     (ROOT / 'tools' / 'data' / 'street-shops.json').write_text(json.dumps(out, indent=0))
-    rows = ',\n'.join(f"  {{osmId:{s['osmId']},faces:{json.dumps(s['faces'], separators=(',', ':'))},nodes:{json.dumps(s['nodes'], separators=(',', ':'))},street:{json.dumps(s['street'])},area:{json.dumps(s['area'])}}}" for s in out)
+    rows = ',\n'.join(f"  {{osmId:{s['osmId']},faces:{json.dumps(s['faces'], separators=(',', ':'))},nodes:{json.dumps(s['nodes'], separators=(',', ':'))},{'extra:' + json.dumps(s['extra'], separators=(',', ':'), ensure_ascii=False) + ',' if s.get('extra') else ''}{'corner:true,' if s.get('corner') else ''}{f"levels:{s['levels']}," if s.get('levels') else ''}street:{json.dumps(s['street'])},area:{json.dumps(s['area'])}}}" for s in out)
     (ROOT / 'src' / 'street-shops.js').write_text('// Generated by tools/select_street_shops.py (docs/specs/0089): the commercial buildings of the Annex, Yorkville, Davenport/Dupont, Yonge St and\n'
                                                  '// Eglinton W that get the Forest Hill Village shopfront treatment. Do not edit by hand. `faces` are the street directions each building looks to.\n'
                                                  f'export const STREET_SHOPS=[\n{rows},\n];\n')

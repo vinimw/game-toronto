@@ -13,6 +13,7 @@ stays OSM's); the Toronto Centreline is only compared with the OSM streets and r
 """
 from __future__ import annotations
 
+import collections
 import json
 import math
 import pathlib
@@ -239,6 +240,9 @@ def estimate_park_trees(parks, walks, avoid, names=None):
             continue
         density = open_park['density'] if open_park else PARK_TREES['dense'].get(osm_id, PARK_TREES['density'])
         xs, zs = [p[0] for p in ring], [p[1] for p in ring]
+        # Only what comes near this park can matter (same result, minutes faster).
+        near_walks, near_avoid = ([l for l in lines if max(q[0] for q in l) > min(xs) - 5 and min(q[0] for q in l) < max(xs) + 5
+                                   and max(q[1] for q in l) > min(zs) - 5 and min(q[1] for q in l) < max(zs) + 5] for lines in (walks, avoid))
         k, step = 0, open_park['step'] if open_park else PARK_TREES['step']
         x = min(xs) + step / 2
         while x < max(xs):
@@ -248,8 +252,8 @@ def estimate_park_trees(parks, walks, avoid, names=None):
                 seed = osm_id % 100003 + k * 31
                 p = (x + (rnd(seed) - .5) * 3.4, z + (rnd(seed + 91) - .5) * 3.4)
                 if rnd(seed + 7) < density and point_in(p, ring + [ring[0]]) and not near_line(p, ring + [ring[0]], 1.2) \
-                        and not any(near_line(p, w, 2.8) for w in walks) \
-                        and not any(point_in(p, a) or near_line(p, a, 2.0) for a in avoid) \
+                        and not any(near_line(p, w, 2.8) for w in near_walks) \
+                        and not any(point_in(p, a) or near_line(p, a, 2.0) for a in near_avoid) \
                         and not any(math.hypot(p[0] - cx, p[1] - cz) < r for cx, cz, r in PARK_TREES['lawns'].get(osm_id, ())):
                     out.append((osm_id, k, round(p[0], 2), round(p[1], 2)))
                 z += step
@@ -373,6 +377,234 @@ def straighten_streets(raw, origin, streets=STRAIGHT_STREETS):
             moved += 1; largest = max(largest, abs(shift))
         report[name] = (round(largest, 2), moved)
     return report
+
+
+# Spec 0099: St Clair Ave, Dufferin St to Yonge St, as the finished right-of-way avenue. OSM draws each block of its two one-way carriageways and its
+# two streetcar tracks by hand (offsets wander 1 to 3 m, a turn lane moves the centre line), so the kerbs waved. Everything along the avenue is
+# laid on one cross-section round the streetcar tracks' own axis (their middle line, with its real bends but without the wobble), in metres
+# from the axis: track centre, carriageway centre and width, sidewalk centre. Between track and carriageway stay 2.2 m for the platforms.
+ROW_STREETS = ('St. Clair Avenue West', 'St. Clair Avenue East')
+ROW_WEST = (530112432, 552152957, 781163005, 781163006, 530303000, 551680885)  # the westbound track, west to east
+ROW_EAST = (32597028, 19931908, 810626771, 781163007, 251833480, 20344006, 551680887)
+ROW_LOOP = (781163071, (1593905995, -1), 781163070, 16264465)  # round St Clair Station, after the eastbound track (-1: against the way)
+ROW_SECTION = {'track': 1.75, 'road': 8.2, 'width': 5.6, 'walk': 12.6}
+ROW_X = (2040, 5700)       # where the section holds, local x
+ROW_FADE = (60, 35)        # metres to the mapped geometry before and after it
+ROW_WOBBLE = 1.1           # the axis may leave the mapped tracks by this much
+ROW_PLATFORMS = {1420258262: 'Tweedsmuir Ave', 1420258263: 'Tweedsmuir Ave', 1420258264: 'Spadina Rd', 1420258265: 'Spadina Rd', 1420258266: 'Russell Hill Rd',
+                 1420258267: 'Russell Hill Rd', 1420258268: 'Dunvegan Rd', 1420258269: 'Dunvegan Rd', 1102760697: 'Avenue Rd', 1102760698: 'Avenue Rd',
+                 1593905572: 'Deer Park Cres', 1593905573: 'Deer Park Cres', 781163013: 'Yonge St', 1386314509: 'St Clair Station'}
+
+
+class RowAxis:
+    """The avenue's axis: a polyline with `project(p) -> (s, r)` (r to the right of eastbound travel, south) and `at(s, r)`."""
+
+    def __init__(self, points):
+        self.points = points
+        self.s = [0.0]
+        for a, b in zip(points, points[1:]):
+            self.s.append(self.s[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+
+    def _segment(self, value, key):
+        lo, hi = 0, len(self.points) - 1
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            lo, hi = (mid, hi) if key(mid) <= value else (lo, mid)
+        return lo
+
+    def project(self, p):
+        i = self._segment(p[0], lambda k: self.points[k][0])
+        best = None
+        for j in range(max(0, i - 6), min(len(self.points) - 1, i + 7)):
+            a, b = self.points[j], self.points[j + 1]
+            l = self.s[j + 1] - self.s[j]
+            u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
+            t = max(0.0, min(l, (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]))
+            q = (a[0] + u[0] * t, a[1] + u[1] * t)
+            d = math.hypot(p[0] - q[0], p[1] - q[1])
+            if best is None or d < best[0]:
+                best = (d, self.s[j] + t, -(p[0] - q[0]) * u[1] + (p[1] - q[1]) * u[0])
+        return best[1], math.copysign(best[0], best[2])
+
+    def at(self, s, r=0.0):
+        i = self._segment(s, lambda k: self.s[k])
+        a, b = self.points[i], self.points[i + 1]
+        l = self.s[i + 1] - self.s[i]
+        u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
+        t = s - self.s[i]
+        return a[0] + u[0] * t - u[1] * r, a[1] + u[1] * t + u[0] * r
+
+
+def row_axis(west, east, x0, x1):
+    """The axis from the two tracks (sorted by x): their middle line, reduced to the few straights that stay within ROW_WOBBLE, its bends eased."""
+    def z(line, x):
+        i = max(1, min(len(line) - 1, next((k for k, p in enumerate(line) if p[0] >= x), len(line) - 1)))
+        a, b = line[i - 1], line[i]
+        return a[1] + (b[1] - a[1]) * (x - a[0]) / ((b[0] - a[0]) or 1)
+    middle = [(float(x), (z(west, x) + z(east, x)) / 2) for x in range(int(x0), int(x1) + 1, 5)]
+
+    def simplify(points):
+        a, b = points[0], points[-1]
+        l = math.hypot(b[0] - a[0], b[1] - a[1])
+        far = max(range(len(points)), key=lambda k: abs((points[k][0] - a[0]) * (b[1] - a[1]) - (points[k][1] - a[1]) * (b[0] - a[0])))
+        off = abs((points[far][0] - a[0]) * (b[1] - a[1]) - (points[far][1] - a[1]) * (b[0] - a[0])) / l
+        return [a, b] if off <= ROW_WOBBLE else simplify(points[:far + 1])[:-1] + simplify(points[far:])
+    bends = simplify(middle)
+    straight = [z(bends, p[0]) for p in middle]
+    reach = 8  # 40 m each way
+    eased = [sum(straight[max(0, i - r)] + straight[min(len(straight) - 1, i + r)] for r in range(reach + 1)) / (2 * reach + 2) for i in range(len(straight))]
+    eased[0], eased[-1] = straight[0], straight[-1]
+    return RowAxis([(p[0], v) for p, v in zip(middle, eased)])
+
+
+def finish_right_of_way(raw, origin):
+    """Spec 0099: lays St Clair Ave on ROW_SECTION, in place, and returns the streetcar line (tracks, platforms, carriageways) for its own file."""
+    lat0, lon0 = origin['lat'], origin['lon']
+    k = 111_320 * math.cos(math.radians(lat0))
+    nodes = {e['id']: e for e in raw['elements'] if e['type'] == 'node'}
+    ways = {e['id']: e for e in raw['elements'] if e['type'] == 'way'}
+    if any(w not in ways for w in (*ROW_WEST, *ROW_EAST)):
+        return None
+    local = lambda n: ((nodes[n]['lon'] - lon0) * k, -(nodes[n]['lat'] - lat0) * 111_320)
+    line = lambda ids: sorted({local(n) for w in ids for n in ways[w]['nodes'] if n in nodes})
+    west, east = line(ROW_WEST), line(ROW_EAST)
+    axis = row_axis(west, east, ROW_X[0] - 200, 5760)
+    tracks = RowAxis([(x, (_z(west, x) + _z(east, x)) / 2) for x in (p[0] for p in axis.points)])
+    outline, member = set(), collections.defaultdict(set)
+    for w in ways.values():
+        t = w.get('tags', {})
+        if any(key in t for key in ('building', 'building:part', 'leisure', 'amenity', 'landuse')) and 'highway' not in t:
+            outline.update(w['nodes'])
+        elif t.get('railway') == 'tram' and w['id'] in (*ROW_WEST, *ROW_EAST):
+            for n in w['nodes']:
+                member[n].add('west' if w['id'] in ROW_WEST else 'east')
+        elif t.get('name') in ROW_STREETS and t.get('highway') in CAR and t.get('oneway') == 'yes':
+            for n in w['nodes']:
+                member[n].add('road')
+        elif t.get('footway') == 'sidewalk':
+            for n in w['nodes']:
+                member[n].add('walk')
+        else:
+            for n in w['nodes']:
+                member[n].add('other')
+    smooth = lambda t: t * t * (3 - 2 * t)
+    S = ROW_SECTION
+    stops = ((0, 0), (S['track'], S['track']), (7.4, S['road']), (12.5, S['walk']), (22, 22))
+    first, last = axis.project((ROW_X[0], tracks.at(tracks.project((ROW_X[0], _z(west, ROW_X[0])))[0])[1]))[0], axis.project((ROW_X[1], _z(west, ROW_X[1])))[0]
+    moved, largest = 0, 0.0
+    for nid, n in nodes.items():
+        kinds = member.get(nid, set())
+        point = any(key in n.get('tags', {}) for key in ('highway', 'railway', 'crossing', 'public_transport'))
+        if nid in outline or not (kinds or point):
+            continue
+        p = local(nid)
+        if not ROW_X[0] - 150 < p[0] < ROW_X[1] + 100 or abs(p[1] - _z(west, p[0])) > 60:
+            continue
+        s, r = axis.project(p)
+        off = tracks.project(p)[1]  # from the mapped tracks' middle line
+        size, sign = abs(off), 1 if off >= 0 else -1
+        if size >= 40:
+            continue
+        ends = smooth(max(0.0, min(1.0, (s - first + ROW_FADE[0]) / ROW_FADE[0], (last + ROW_FADE[1] - s) / ROW_FADE[1])))
+        if 'west' in kinds or 'east' in kinds:
+            goal = -S['track'] if 'west' in kinds else S['track']
+        elif 'road' in kinds and 4 < size < 12:
+            goal = sign * S['road']
+        elif 'walk' in kinds and 10.4 < size < 17:
+            goal = sign * S['walk']
+        elif size < 22:
+            i = next(j for j in range(1, len(stops)) if size <= stops[j][0])
+            (a, fa), (b, fb) = stops[i - 1], stops[i]
+            goal = sign * (fa + (fb - fa) * (size - a) / (b - a))
+        else:
+            goal = r + (off - r) * smooth((40 - size) / 18)
+        shift = (goal - r) * ends
+        if abs(shift) < .01:
+            continue
+        x, z = axis.at(s, r + shift)
+        n['lat'], n['lon'] = lat0 - z / 111_320, lon0 + x / k
+        moved += 1; largest = max(largest, abs(shift))
+    for w in ways.values():
+        t = w.get('tags', {})
+        if t.get('name') in ROW_STREETS and t.get('highway') in CAR and t.get('oneway') == 'yes':
+            x = sum(local(n)[0] for n in w['nodes']) / len(w['nodes'])
+            if ROW_X[0] <= x <= ROW_X[1] + 10:
+                w['tags'] = {**{key: v for key, v in t.items() if not key.startswith('turn:lanes')}, 'lanes': '2', 'width': str(S['width'])}
+    print('Right of way (spec 0099): largest shift', round(largest, 2), 'm,', moved, 'nodes')
+    return row_line(axis, ways, nodes, local)
+
+
+def _z(line, x):
+    i = max(1, min(len(line) - 1, next((k for k, p in enumerate(line) if p[0] >= x), len(line) - 1)))
+    a, b = line[i - 1], line[i]
+    return a[1] + (b[1] - a[1]) * (x - a[0]) / ((b[0] - a[0]) or 1)
+
+
+def row_line(axis, ways, nodes, local):
+    """The 512 streetcar between St Clair West and St Clair stations: `route` out and back round St Clair Station's loop, `platforms` (OSM), `carriageways`."""
+    ordered = lambda w: [local(n) for n in (ways[w]['nodes'] if not isinstance(w, tuple) else ways[w[0]]['nodes'][::-1])]
+    east = [p for w in ROW_EAST for p in ordered(w)]
+    west = [p for w in ROW_WEST for p in ordered(w)]
+    # The straight part follows the section from the tunnel (x 3985) to where it ends, then the mapped track.
+    edge = axis.project(axis.at(axis.project((ROW_X[1] - 40, _z(sorted(west), ROW_X[1] - 40)))[0]))[0]
+    start = axis.project((3985, _z(sorted(west), 3985)))[0]
+    steps = lambda r: [axis.at(start + i * 5, r) for i in range(int((edge - start) / 5) + 1)]
+    out_, back = steps(ROW_SECTION['track']), steps(-ROW_SECTION['track'])
+    route = out_ + sorted(p for p in east if p[0] > out_[-1][0] + 1)
+    for w in ROW_LOOP:
+        route += ordered(w)
+    route += sorted((p for p in west if p[0] > back[-1][0] + 1), reverse=True) + back[::-1]
+    clean = [route[0]]
+    for p in route[1:]:
+        if math.hypot(p[0] - clean[-1][0], p[1] - clean[-1][1]) > .3:
+            clean.append(p)
+    platforms = []
+    for wid, name in ROW_PLATFORMS.items():
+        w = ways[wid]
+        ring = [local(n) for n in w['nodes']]
+        item = {'osmId': wid, 'name': name, 'ref': w['tags'].get('ref'), 'shelter': w['tags'].get('shelter') == 'yes'}
+        if name == 'St Clair Station':
+            item.update(direction='loop', ring=[[round(v, 2) for v in p] for p in ring])
+        else:
+            at = [axis.project(p) for p in ring]
+            item.update(direction='east' if sum(r for _, r in at) > 0 else 'west', s=[round(min(s for s, _ in at), 2), round(max(s for s, _ in at), 2)])
+        platforms.append(item)
+    # Where cross streets, driveways and crosswalks cut the strips between the tracks and the carriageways: [s from, s to] on each side.
+    gaps = {'east': [], 'west': []}
+    for w in ways.values():
+        t = w.get('tags', {})
+        street = t.get('highway') in CAR or t.get('highway') == 'service'
+        if not (street or t.get('footway') == 'crossing') or t.get('name') in ROW_STREETS or not all(n in nodes for n in w['nodes']):
+            continue
+        pts = [local(n) for n in w['nodes']]
+        if max(p[0] for p in pts) < axis.points[0][0] or min(p[0] for p in pts) > axis.points[-1][0] or not any(abs(p[1] - _z(axis.points, p[0])) < 90 for p in pts):
+            continue
+        spots = [axis.project((a[0] + (b[0] - a[0]) * k / 40, a[1] + (b[1] - a[1]) * k / 40)) for a, b in zip(pts, pts[1:]) for k in range(41)]
+        if all(abs(r) < 3.5 for _, r in spots):
+            continue  # a private way drawn on the tracks (spec 0086)
+        reach = 2.2 if not street else 7.5 if t['highway'] in ('primary', 'secondary', 'tertiary') else 5.5 if t['highway'] != 'service' else 4.5
+        for side, sign in (('east', 1), ('west', -1)):
+            hit = [s for s, r in spots if 1 < r * sign < 5.6]
+            if hit:
+                gaps[side].append([round(min(hit) - reach, 1), round(max(hit) + reach, 1)])
+    for side, items in gaps.items():
+        merged = []
+        for a, b in sorted(items):
+            if merged and a <= merged[-1][1] + 3:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        gaps[side] = merged
+    cars = {}
+    for side, keep in (('east', 1), ('west', -1)):
+        lines = sorted({(round(p[0], 2), round(p[1], 2)) for w in ways.values() if w.get('tags', {}).get('name') in ROW_STREETS and w['tags'].get('highway') in CAR and w['tags'].get('oneway') == 'yes'
+                        and (local(w['nodes'][-1])[0] > local(w['nodes'][0])[0]) == (keep > 0) for p in map(local, w['nodes'])})
+        cars[side] = [list(p) for p in lines if p[0] >= ROW_X[0] - 30]
+    two = [list(map(lambda v: round(v, 2), p)) for p in sorted({local(n) for w in ways.values() if w.get('tags', {}).get('name') in ROW_STREETS and w['tags'].get('highway') in CAR and w['tags'].get('oneway') != 'yes' for n in w['nodes']})]
+    r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
+    tunnels = [{'name': 'east', 's': round(axis.project(local(ways[20344006]['nodes'][0]))[0], 2), 'into': -1}, {'name': 'west', 's': round(axis.project(local(ways[810626771]['nodes'][-1]))[0], 2), 'into': 1}]
+    return {'version': 1, 'dataset': 'toronto-streetcar', 'spec': '0099', 'section': ROW_SECTION, 'axis': r2(axis.points), 'route': r2(clean), 'platforms': platforms,
+            'tunnels': tunnels, 'gaps': gaps, 'carriageways': {**cars, 'eastEnd': two}, 'source': '© OpenStreetMap contributors (ODbL)'}
 
 
 def midtown_owner_edits(raw, origin):
@@ -736,6 +968,17 @@ LANDMARKS.append({'id': 'tower-hill-plaza', 'name': 'Tower Hill Plaza', 'address
                   'polygon': [(4160, -3566), (4222, -3573), (4234, -3577), (4232, -3612), (4200, -3624), (4166, -3620), (4156, -3590)]})
 # Spec 0091: Toronto Public Library - Wychwood, 1431 Bathurst St.
 LANDMARKS.append({'id': 'wychwood-library', 'name': 'Toronto Public Library - Wychwood', 'address': '1431 Bathurst St', 'outline': 106976143, 'extra': [], 'entrances': []})
+# Spec 0100: Broadway's existing school, athletics ground and church, from the Midtown OSM archive.
+BROADWAY_CAMPUS = [
+    {'id': 'north-toronto-collegiate', 'name': 'North Toronto Collegiate Institute', 'address': '17 Broadway Ave',
+     'outline': 167925705, 'extra': [], 'entrances': [], 'refs': [34227662, 141532976]},
+    {'id': 'ntci-athletics', 'name': 'North Toronto Collegiate Field', 'address': 'Broadway Ave at North Toronto CI',
+     'outline': 141532976, 'extra': [], 'entrances': [], 'walkable': True, 'keepGround': True,
+     'dressing': [5410, -6420, 5540, -6230]},
+    {'id': 'st-monicas-church', 'name': "St. Monica's Catholic Church", 'address': '44 Broadway Ave',
+     'outline': 43804453, 'extra': [], 'entrances': []},
+]
+LANDMARKS += BROADWAY_CAMPUS
 # Spec 0089: the same shopfronts for the commercial strips of the new areas (tools/select_street_shops.py writes the list).
 _STREET_SHOPS = json.loads((pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').read_text()) if (pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').exists() else []
 LANDMARKS += [{'id': f'shop-{s["osmId"]}', 'name': f'Shopfronts, {s["street"]}', 'outline': s['osmId'], 'extra': [], 'entrances': [], 'nodes': s['nodes']} for s in _STREET_SHOPS]

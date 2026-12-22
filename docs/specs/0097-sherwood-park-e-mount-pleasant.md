@@ -4,7 +4,7 @@
 - **Data:** 2026-12-21
 - **Área:** mapa-dados, render, performance
 - **Depende de:** 0077 (`MIDTOWN_BOXES`, relevo da Midtown), 0078 rev. 2 (árvores estimadas em parques pequenos), 0089 (arquivos mesclados por baixo, `PLAY_BOXES`), 0095 (matas das ravinas, `corridor-woods.js`), 0096 (Eglinton Ave E até a Bayview)
-- **Afeta:** `tools/fetch_toronto_sherwood.py` (novo), `tools/data/toronto-sherwood*.gz` (novos), `tools/import_toronto_city.py` (`sherwood_keep`, `sports`, árvores de quintal), `tools/toronto_corridor.py` (`SHERWOOD_BOX`, `OPEN_PARKS`, `YARD_BOXES`, `SPORTS_BOXES`, `estimate_yard_trees`, `sports_kind`), `tools/select_street_shops.py` (lista de arquivos mesclados), `tools/extend_terrain_midtown.py` (rodado com `--north 43.7215`), `public/data/toronto-terrain.json`, `public/data/toronto-city.osm.json`, `public/data/toronto-overview.json`, `public/data/toronto-context/*`, `src/corridor-sports.js` (novo), `src/toronto-corridor.js`, `tests/corridor-sports.test.js`
+- **Afeta:** `tools/fetch_toronto_sherwood.py` (novo), `tools/data/toronto-sherwood*.gz` (novos), `tools/import_toronto_city.py` (`sherwood_keep`, `sports`, árvores de quintal), `tools/toronto_corridor.py` (`SHERWOOD_BOX`, `OPEN_PARKS`, `YARD_BOXES`, `SPORTS_BOXES`, `estimate_yard_trees`, `sports_kind`), `tools/select_street_shops.py` (lista de arquivos mesclados), `tools/extend_terrain_midtown.py` (rodado com `--north 43.7215`), `public/data/toronto-terrain.json`, `public/data/toronto-city.osm.json`, `public/data/toronto-overview.json`, `public/data/toronto-context/*`, `src/corridor-sports.js` (novo), `src/toronto-corridor.js`, `tests/corridor-sports.test.js`; rev. 1: `src/sherwood-dressing.js` (novo), `src/toronto-corridor.js` (`woodFloor`)
 - **Specs lidas antes de começar:** INDEX, 0077, 0078, 0085, 0089, 0095, 0096
 
 ## Contexto
@@ -15,6 +15,13 @@ O dono pediu para deixar mais realista a parte do mapa em volta da Sake Bar Kush
 - **Parque com campos e piscinas no chão (`src/corridor-sports.js`):** o importador guarda em cada setor da caixa a lista `sports` (campos `leisure=pitch`, playgrounds, splash pad e piscinas). O jogo as desenha como decalques planos: diamante de beisebol com terra, linhas de falta e bases (home plate = canto do contorno mais perto de um ângulo reto), campo de futebol com linhas, quadras de tênis/basquete/bowls, areia do playground, splash pad azul-claro e piscinas azuis com borda branca. Cores ESTIMADAS do tipo de campo; nenhuma foto usada.
 - **Árvores esparsas nos gramados do Sherwood Park e do Blythwood Ravine Park (`OPEN_PARKS`):** parques grandes ficavam de fora da regra da 0078 (máximo de 10 000 m²). Esses dois ganham uma grade de 15 m com 30–34% de ocupação, fora de trilhas, campos, prédios, piscinas e matas (as matas têm suas árvores, 0095).
 - **Árvores de quintal (`estimate_yard_trees`, `YARD_BOXES`):** nos blocos `landuse=residential` da caixa do Sherwood e da faixa da Sake Bar Kushi (x 4430–5010, z −6120 a −5700); a caixa do Sherwood vai de z −7703 a −6120, o que inclui o ponto de câmera do link do Street View (5663 E · 6703 N, olhando ao norte): grade de 13 m alinhada ao mundo, 42% de ocupação, a 6 m do eixo das ruas, 3,6 m dos prédios, fora de piscinas, canteiros e matas. ESTIMADAS (o OSM e a prefeitura não mapeiam árvores de quintal).
+
+### Revisão 1 · Entrada do Sherwood Park, caminho do Keewatin Park e o chão das matas
+O dono conferiu a PR no jogo e no Street View e pediu: o caminho do ponto da câmera (43.7127351, −79.394747, Keewatin Park) igual ao real, a entrada do Sherwood Park (43.7155081, −79.3903301) e as sombras das árvores, que apareciam em blocos serrilhados no vídeo dele.
+- **Sombras:** os blocos escuros com borda reta e degraus eram o chão das matas (`woodFloor`, 0095): um polígono plano e escuro em outra malha, a poucos milímetros do gramado, que no relevo inclinado das ravinas serrilhava. Agora o chão da mata vai na mesma malha do gramado texturizado (`lawn`), só um pouco mais escuro (0x5f7c45), na altura `WOOD_Y` da 0099.
+- **Entrada (`src/sherwood-dressing.js`):** no fim da Sherwood Ave, duas pistas de serviço com dois pares de pilares de pedra com faixa de tijolo e tampo claro, muretas baixas de pedra e um canteiro com meio-fio e flores entre as pistas, com um poste preto. Medidas e cores ESTIMADAS do Street View; nada copiado.
+- **Caminho do Keewatin Park:** as calçadas `105781344` e `105781355` ganham faixa de concreto de 3 m com borda de tijolo e faixas de tijolo cruzando a cada 5 m; ao longo da principal, jardineiras de concreto com arbustos, bancos e postes pretos, alternando os lados. Peças sólidas com obstáculos de colisão.
+- Main (PRs 94, 96, 97 e outras) mesclada na branch; dados do mapa regerados em cima dela (1 049 setores jogáveis, 1 243 no total).
 
 ## Alternativas consideradas
 - Só ampliar o mapa e não desenhar campos: descartado; o parque ficaria um gramado liso com mata, sem o que o define (beisebol, splash pad, quadras).
@@ -35,7 +42,7 @@ O Sherwood Park, o Blythwood Ravine Park e a Mount Pleasant Rd ao norte da Eglin
 
 Verificado em capturas no jogo (renderização por software do contêiner, 1–11 FPS, por isso sem medida de FPS): Sherwood Park de cima e do chão, ruas de casas ao norte e a Eglinton W na Sake Bar Kushi, antes e depois. **Fica de fora:** o diamante de beisebol aparece só em campos grandes o bastante e precisa de conferência visual do dono; lojas na Mount Pleasant (spec 0098 cuida das janelas da Eglinton); medida de FPS em celular real (AGENTS.md pede antes de ampliar).
 
-Links de teste: `?spawn=5900,-7110,0` (Sherwood Ave, ruas de casas), `?spawn=6190,-7160,0` (Sherwood Park), `?spawn=4677,-5840,0` (Sake Bar Kushi, quintais com árvores), `?spawn=5663,-6720,0` (ponto da câmera do Street View, olhando ao norte).
+Links de teste: `?spawn=5900,-7110,0` (Sherwood Ave, ruas de casas), `?spawn=6190,-7160,0` (Sherwood Park), `?spawn=4677,-5840,0` (Sake Bar Kushi, quintais com árvores), `?spawn=5663,-6720,0` (ponto da câmera do Street View, olhando ao norte), `?spawn=5659,-6745,0` (caminho do Keewatin Park), `?spawn=6016,-7027,90` (entrada do Sherwood Park).
 
 ## Notas posteriores
 *(append-only)*

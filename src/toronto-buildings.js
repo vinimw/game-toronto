@@ -26,6 +26,8 @@ export function perimeterMedian(ring,at=groundY){
 const ROADS=new Set(['primary','secondary','tertiary','residential','unclassified']);
 export const STOREY={tower:2.85,walkup:3.1,mainstreet:3.2,house:3.0,civic:4.2}; // civic: tall institutional storeys (spec 0019)
 export const GROUND_SHOP=4.2;
+// Spec 0098: on Eglinton Ave but not shops: 53 Division (police) and a dentist's house. They keep a plain wall at the street.
+const NO_SHOPFRONT=new Set([25669997,164135181]);
 const DEFAULT_LEVELS={apartments:4,house:2,roof:1};
 
 const pointIn=([x,z],ring)=>{
@@ -151,6 +153,7 @@ export function planBuilding(feature,world){
   }
   for(const [index,list] of units){const e=edges[index],d=[(e.b[0]-e.a[0])/(e.length||1),(e.b[1]-e.a[1])/(e.length||1)];
     list.sort((p,q)=>((p.x-e.a[0])*d[0]+(p.z-e.a[1])*d[1])-((q.x-e.a[0])*d[0]+(q.z-e.a[1])*d[1]));}
+  if(NO_SHOPFRONT.has(feature.osmId)){shopEdges.clear();units.clear();} // spec 0098
   const storey=STOREY[type==='canopy'?'mainstreet':type];
   const ground=shopEdges.size||feature.osmId===ST_LOUIS?GROUND_SHOP:storey;
   const height=type==='canopy'?4.8:ground+(levels-1)*storey;
