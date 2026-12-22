@@ -1,3 +1,4 @@
+import {athleticsInside} from './broadway-campus.js';
 import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
@@ -404,10 +405,11 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const paths=sector.features.filter(f=>f.kind==='path');
   const woods=woodlandTrees(data.greens,{quality,bounds:data.bounds,buildings:buildings.map(f=>f.points),
     roads:paths.filter(isCarRoad).map(f=>({points:f.points,half:roadHalf(f)})),walks:paths.filter(f=>!isCarRoad(f)).map(f=>({points:f.points,half:walkHalf(f)}))});
+  const athletics=world.city?.landmarks?.landmarks?.find(l=>l.id==='ntci-athletics');
   const slim=t=>line?line.slim(t):t;
   const candidates=[...mapped.map(slim),...[...lineTrees,...dressingTrees(world.city?.landmarks?.landmarks).filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3])].map(t=>({...t,inScene:true})),...(data.trees??[]).map(t=>({...slim(t),inScene:true})),...woods].filter(t=>{
     const atTd=t.x>5382&&t.x<5425&&t.z>-6091&&t.z<-6067;
-    return (!atTd||tdFrontageTrees.has(Number(t.id)))&&!blocked(t);
+    return (!atTd||tdFrontageTrees.has(Number(t.id)))&&(!athletics||!athleticsInside([t.x,t.z],athletics))&&!blocked(t);
   });
   const trees=thinTrees(candidates,quality==='low'?8:5).kept;
   if(line){

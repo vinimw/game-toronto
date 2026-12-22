@@ -1,3 +1,4 @@
+import {broadwayAnchors} from './broadway-campus.js';
 // Spec 0080 (V13.1): test links that start the game at a landmark. `?spawn=<anchor id>` (for example
 // `?spawn=sake-bar-kushi:entrance`) puts the character on that interaction anchor's safe standing point,
 // facing its subject, in any build (also GitHub Pages), so the owner can check a new place without walking
@@ -20,7 +21,7 @@ import {churchillAnchors} from './park-dressing.js';
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
+  return [...broadwayAnchors(list),...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
     ...parkwoodAnchors(list),...libraryAnchors(list),...casaLomaAnchors(list),...spadinaAnchors(list),...churchillAnchors(list),...secondCupAnchors(list),...loblawsAnchors(list),...noFrillsAnchors(list),...villageShopAnchors(list),...plazaAnchors(list)]; // spec 0085: `?spawn=parkwood-6`, `?spawn=casa-loma`, the route corners
