@@ -5,7 +5,7 @@
 - **Área:** mapa-dados, render, transporte, performance
 - **Depende de:** 0077 e 0109 (área destacada ligada pelo metrô), 0019 (skyline, estações, setores), 0043 (CN Tower fora da neblina, iluminação noturna), 0085 (`LAND_SPANS`), 0088 e 0089 (vitrines da Forest Hill Village, `select_street_shops.py`), 0095 e 0097 (bosques, quintais, quadras)
 - **Afeta:** `src/sunset.js`, `src/riverdale-view.js`, `src/riverdale-park.js`, `tools/fetch_toronto_riverdale.py`, `tools/build_riverdale_view.py`, `tools/build_sunset_sky.py` (novos); `src/world.js`, `src/world-shadows.js`, `src/toronto-scene.js`, `src/toronto-skyline.js`, `src/toronto-ground.js`, `src/toronto-spans.js`, `src/toronto-street-art.js`, `src/ttc-network.js`, `src/metro.js`, `src/subway-travel.js`, `src/toronto-objectives.js`, `src/spawn-link.js`, `src/local-map.js`, `src/map-loader.js`, `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, dados e modelos gerados
-- **Specs lidas antes de começar:** INDEX, 0019, 0043, 0072, 0077, 0085, 0088, 0089, 0095, 0097, 0109, 0112
+- **Specs lidas antes de começar:** INDEX, 0019, 0043, 0072, 0077, 0085, 0088, 0089, 0095, 0097, 0109, 0111, 0112
 
 ## Contexto
 O dono pediu "a parte de Riverdale Park com aquela vista bonita que temos para o pôr do sol" e disse que "o ponto principal é essa vista". O link é do Street View na Broadview Ave (43,67085 N, 79,35426 W), olhando para sudoeste (222,6°): a encosta do parque, o vale do Don e o centro com a CN Tower. O jogo não tinha pôr do sol nem ciclo de dia e noite, e o mapa acabava 1,5 km a oeste dali.
@@ -34,7 +34,11 @@ O dono pediu "a parte de Riverdale Park com aquela vista bonita que temos para o
 - FPS em celular real não medido (sem GPU aqui).
 
 ## Resultado
-*(preencher ao final)*
+- Testes: 670 do jogo e 8 do importador passam; `tests/riverdale-park.test.js` (novo, 12) cobre a área, a estação, o mirante, a vista livre, a troca de luz na ida e na volta, o céu, a passarela, as cercas e as lojas. Build e `check-pages-dist` aprovados.
+- Nada mudou no que já existia: os landmarks e os prédios do skyline de antes são idênticos; 9 setores de borda só ganharam itens.
+- No mirante, qualidade alta: ~670 desenhos e 2,2 milhões de triângulos. A mata e os prédios distantes são dois desenhos.
+- Os gramados desta área seguem o terreno e não sobem no tabuleiro das pontes (`drapeOnGround(..., {land})`); antes cobriam a cabeceira da passarela.
+- Conferido em imagens no computador e em tela de celular (390 × 844), sem GPU. **Falta:** a validação do dono e o FPS em aparelho real.
 
 ## Notas posteriores
 *(append-only)*

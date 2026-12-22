@@ -17,7 +17,7 @@ const GRASS=new Set([0x7aa653,0x72a24c,0x78a653]);
 const QUIET={0x7aa653:0x8f9a5c,0xb88b5b:0xa08463,0xf1efe6:0xd9d2bd,0x3f9fc4:0x5f97a6};
 const TRACK=0x8d5a4c,LANE=0xb98f7c,LANES=6,LANE_WIDTH=1.22,POST=0x5d625f,FENCE_HEIGHT=2.1;
 // The last metres of Riverdale Park Crossing up to the footbridge: OSM ways 14345407 and 870976463 meet the deck in stubs too short for a road.
-const BRIDGE_MOUTH=[[8755.6,-1724.1],[8751.2,-1724.2],[8750.9,-1724.1],[8747.6,-1723.4]],ASPHALT=0x7f797b;
+const BRIDGE_MOUTH=[[8752.8,-1724.3],[8751.2,-1724.2],[8750.9,-1724.1],[8747.6,-1723.4]],ASPHALT=0x625d5b;
 const area=ring=>ring.reduce((t,p,i)=>{const q=ring[(i+1)%ring.length];return t+p[0]*q[1]-q[0]*p[1];},0)/2;
 const vectors=ring=>ring.map(p=>new THREE.Vector2(p[0],p[1]));
 
@@ -45,13 +45,21 @@ function stroke(batch,points,half,y,color,closed){
   }
 }
 
-// The fence line cut into straight bays of about 3 m: {a, b, open}. `open`: on a bridge deck or a street, where no fence is drawn.
+// The fence line cut into straight bays of about 3 m: {a, b, deck, street}, the last two where no fence is drawn. A bay that reaches a bridge
+// deck stops at its edge.
 export function fenceBays(line,{deck=()=>false,roads=[]}={}){
   const bays=[];
   for(let i=1;i<line.length;i++){
     const [ax,az]=line[i-1],[bx,bz]=line[i],l=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(l/3));
     for(let k=0;k<n;k++){
-      const a=[ax+(bx-ax)*k/n,az+(bz-az)*k/n],b=[ax+(bx-ax)*(k+1)/n,az+(bz-az)*(k+1)/n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      let a=[ax+(bx-ax)*k/n,az+(bz-az)*k/n],b=[ax+(bx-ax)*(k+1)/n,az+(bz-az)*(k+1)/n];
+      const on=[deck(...a),deck(...b)];
+      if(on[0]!==on[1]){
+        let off=on[0]?b:a,over=on[0]?a:b;
+        for(let j=0;j<8;j++){const c=[(off[0]+over[0])/2,(off[1]+over[1])/2];if(deck(...c))over=c;else off=c;}
+        if(on[0])a=off;else b=off;
+      }
+      const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
       bays.push({a,b,deck:deck(...m),street:roads.some(r=>r.points.some((q,j)=>j&&nearSegment(m,r.points[j-1],q)<5))});
     }
   }

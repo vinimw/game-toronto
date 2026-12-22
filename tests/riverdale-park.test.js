@@ -124,6 +124,12 @@ test('a fence is not drawn across a street, but still closes it',()=>{
   assert.equal(bays.length,10);assert.ok(bays.some(b=>b.street)&&bays.some(b=>!b.street));
 });
 
+test('a fence stops at the edge of a bridge deck',()=>{
+  const bays=fenceBays([[0,0],[30,0]],{deck:x=>x>13&&x<17.4}).filter(b=>!b.deck);
+  assert.ok(bays.every(b=>b.b[0]<=13.02||b.a[0]>=17.38));
+  assert.ok(Math.max(...bays.filter(b=>b.b[0]<15).map(b=>b.b[0]))>12.9&&Math.min(...bays.filter(b=>b.a[0]>15).map(b=>b.a[0]))<17.5);
+});
+
 test('the distant roofs face outwards and know their square',()=>{
   setActiveGround(null);
   const {geometry,ranges}=roofGeometry([[8,100,100,110,100,110,120,100,120],[8,300,100,300,120,310,120,310,100]]),p=geometry.attributes.position,n=geometry.attributes.normal;
