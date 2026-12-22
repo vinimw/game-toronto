@@ -34,3 +34,7 @@ Pedido do usuário: o personagem caminha até a frente e volta (0,85 m/s, cerca 
 Pedido do usuário: dentro do jogo ele estava sempre correndo, porque a 0064 usava o `run` lento como caminhada. Decisão: sem Correr/Shift toca a marcha de `man-walk.js`, com passada 25% maior que a da seleção e taxa pela velocidade (0,5× a 1,65×); com Correr/Shift toca o `run`, como o personagem feminino escolhe entre `Walk` e `Run`. Substitui, só neste ponto, o item 4 da 0064. Alternativa descartada: acelerar a marcha até a velocidade de caminhada sem limite (passos frenéticos); com o limite os pés deslizam um pouco.
 
 ## Notas posteriores
+
+## Notas posteriores · 0107
+
+A [spec 0107](0107-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.

@@ -45,4 +45,4 @@ export const getCharacter=id=>characters.find(character=>character.id===id)
   ??characters.find(character=>character.id===DEFAULT_CHARACTER_ID);
 
 // Include accessories in real download totals, including retries and selection.
-export const characterAssets=character=>character.id==='woman'?[character.asset,backpackAsset]:[character.asset];
+export const characterAssets=character=>[character.asset,backpackAsset];
