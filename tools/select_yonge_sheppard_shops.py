@@ -129,7 +129,7 @@ def storefronts(elements, P, heights, tc, services, inside):
             elif levels > 1 and t.get('amenity') in FOOD and len(upper) < (MAX_UPPER if podium else 1):
                 upper.append(sid)
         out.append({'osmId': wid, 'faces': [], 'nodes': sorted([x for f in walls for x in f['units']] + upper),
-                    'fronts': [[round(v, 2) for v in (*f['a'], *f['b'])] for f in walls], 'units': [f['units'] for f in walls],
+                    'fronts': [[round(v, 2) for v in (*f['a'], *f['b'])] for f in walls], 'units': [f['units'] for f in walls], 'turn': turn,
                     **({'podium': podium[1]} if podium else {}), **({'upper': upper} if upper else {}), 'levels': levels, 'street': walls[0]['street'], 'area': 'Yonge St and Sheppard Ave (North York Centre)',
                     'dropped': len(shops) - sum(len(f['units']) for f in walls) - len(upper)})
     return out

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {STREET_SHOPS} from '../src/street-shops.js';
-import {villageShopLayout,villageShopAnchors,shopCameraVolumes,PODIUM} from '../src/village-shops.js';
+import {villageShopLayout,villageShopAnchors,shopCameraVolumes,frontedWalls,PODIUM} from '../src/village-shops.js';
 import {torontoGround,groundTile,patchApron} from '../src/toronto-ground.js';
 import {ttcRoute} from '../src/ttc-network.js';
 
@@ -87,4 +87,11 @@ test('spec 0109: the storefront buildings stop the camera', () => {
   const volumes=shopCameraVolumes(landmarks,(x,z)=>ground.at(x,z));
   assert.equal(volumes.length,shops.length);
   for(const v of volumes)assert.ok(v.height-v.minHeight>5&&v.height-v.minHeight<30,`${v.id}: ${v.height-v.minHeight}`);
+});
+
+test('spec 0109: each street wall faces out of its building, so the paving in front of it is outside', () => {
+  const walls=frontedWalls([3400,-13800,5600,-11400]);
+  assert.equal(walls.length,shops.reduce((n,s)=>n+s.fronts.length,0));
+  const inside=([x,z],r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>z)!==(r[j][1]>z)&&x<(r[j][0]-r[i][0])*(z-r[i][1])/(r[j][1]-r[i][1])+r[i][0])hit=!hit;return hit;};
+  for(const w of walls){const [ax,az,bx,bz]=w.line,p=[(ax+bx)/2+w.normal[0],(az+bz)/2+w.normal[1]];assert.ok(!inside(p,records.get(w.osmId).points),`${w.osmId}`);}
 });

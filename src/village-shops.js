@@ -114,7 +114,7 @@ const segPoint=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],n=dx*dx+dz*dz||1,t=Math
 // it is mapped, with plain glazing in between. `upper` shops are upstairs: a sign on the storey above.
 export const PODIUM={ground:4.6,storey:3.6,parapet:1.1,maxUnit:8.6,minUnit:4.2};
 function frontedLayout(l,spec){
-  const ring=edges(l.points),turn=ring.reduce((s,e)=>s+e.a[0]*e.b[1]-e.b[0]*e.a[1],0)>0?1:-1,byNode=new Map((l.features??[]).map(f=>[f.osmId,f]));
+  const {turn}=spec,byNode=new Map((l.features??[]).map(f=>[f.osmId,f]));
   const unit=(f,at)=>({name:f?.tags?.name??'',kind:f?unitKind(f.tags):'shop',osmId:f?.osmId,at,tags:f?.tags??{}});
   const fronts=spec.fronts.map(([ax,az,bx,bz],i)=>{
     const a=[ax,az],b=[bx,bz],length=Math.hypot(bx-ax,bz-az),d=[(bx-ax)/length,(bz-az)/length];
@@ -141,6 +141,17 @@ function frontedLayout(l,spec){
   });
   const upper=(spec.upper??[]).map(id=>byNode.get(id)).filter(Boolean).map(f=>({...unit(f,0),sign:signText(f.tags.name),style:unitStyle(f.tags.name,unitKind(f.tags))}));
   return {spec,fronts:fronts.filter(f=>f.units.length),sides:fronts.filter(f=>!f.units.length),upper};
+}
+
+// Spec 0109: the street walls whose middle lies in `bounds`, each with the normal toward its street. `fronts` runs in the outline's own order, so
+// the selection script's `turn` tells the outside.
+export function frontedWalls([w,n,e,s]){
+  const out=[];
+  for(const shop of STREET_SHOP_LIST)for(const line of shop.fronts??[]){
+    const [ax,az,bx,bz]=line,x=(ax+bx)/2,z=(az+bz)/2;if(x<w||x>=e||z<n||z>=s)continue;
+    const l=Math.hypot(bx-ax,bz-az);out.push({osmId:shop.osmId,line,normal:[(bz-az)/l*shop.turn,-(bx-ax)/l*shop.turn]});
+  }
+  return out;
 }
 
 // Spec 0109: these buildings stop the camera like any other (it used to slip through the glass when she turned her back to a shop).

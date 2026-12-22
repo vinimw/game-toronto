@@ -1,6 +1,7 @@
 import {athleticsInside} from './broadway-campus.js';
 import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
+import {frontedWalls} from './village-shops.js';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf,walkHalf} from './toronto-street-art.js';
 import {buildTorontoBuildings,planBuilding,insideShare} from './toronto-buildings.js';
@@ -199,6 +200,12 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
       const n=[-(c[1]-a[1])/l*half,(c[0]-a[0])/l*half],e=[(c[0]-a[0])/l*2,(c[1]-a[1])/l*2];
       plazas.push([[{points:[[a[0]-n[0]-e[0],a[1]-n[1]-e[1]],[c[0]-n[0]+e[0],c[1]-n[1]+e[1]],[c[0]+n[0]+e[0],c[1]+n[1]+e[1]],[a[0]+n[0]-e[0],a[1]+n[1]-e[1]]]}],paving.concrete,.006]);
     }
+  }
+  // Spec 0109: around Yonge & Sheppard the storefront buildings are landmarks, not in `data.buildings`: the sidewalk in front of their street walls
+  // is paved out to 10 m (it lies under the streets and the mapped walks).
+  for(const wall of frontedWalls(data.bounds)){
+    const [ax,az,bx,bz]=wall.line,[nx,nz]=wall.normal,l=Math.hypot(bx-ax,bz-az),e=[(bx-ax)/l*2,(bz-az)/l*2],o=10;
+    plazas.push([[{points:[[ax-e[0],az-e[1]],[bx+e[0],bz+e[1]],[bx+e[0]+nx*o,bz+e[1]+nz*o],[ax-e[0]+nx*o,az-e[1]+nz*o]]}],paving.concrete,.007]);
   }
   // Spec 0083 (revisão 4): the lawn of the facade setback, over the boulevard paving and under the sidewalks.
   plazas.push([sector.lawns.map(points=>({points})),meadow,.022]);

@@ -166,6 +166,7 @@
 [],
 []
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 4,
 "street": "Sheppard Avenue East",
@@ -244,6 +245,7 @@
 1125385972
 ]
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 3,
 "street": "Yonge Street",
@@ -277,6 +279,7 @@
 ],
 []
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 2,
 "street": "Yonge Street",
@@ -305,6 +308,7 @@
 540294863
 ]
 ],
+"turn": -1,
 "podium": "stone",
 "levels": 2,
 "street": "Harrison Garden Boulevard",
@@ -397,6 +401,7 @@
 ],
 []
 ],
+"turn": -1,
 "podium": "glass",
 "levels": 2,
 "street": "Yonge Street",
@@ -617,6 +622,7 @@
 6680642271
 ]
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 3,
 "street": "Yonge Street",
@@ -733,6 +739,7 @@
 5802396004
 ]
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 3,
 "street": "Sheppard Avenue West",
@@ -973,6 +980,7 @@
 [],
 []
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 3,
 "street": "Sheppard Avenue East",
@@ -1016,6 +1024,7 @@
 ],
 []
 ],
+"turn": -1,
 "levels": 3,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -1049,6 +1058,7 @@
 6075566872
 ]
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 2,
 "street": "Sheppard Avenue East",
@@ -1151,6 +1161,7 @@
 [],
 []
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 2,
 "street": "Yonge Street",
@@ -1227,6 +1238,7 @@
 [],
 []
 ],
+"turn": -1,
 "podium": "stone",
 "levels": 2,
 "street": "Sheppard Avenue East",
@@ -1258,6 +1270,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -1310,6 +1323,7 @@
 ],
 []
 ],
+"turn": -1,
 "levels": 1,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -1340,6 +1354,7 @@
 ],
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -1510,6 +1525,7 @@
 [],
 []
 ],
+"turn": 1,
 "podium": "glass",
 "upper": [
 -110043
@@ -1610,6 +1626,7 @@
 2963641838
 ]
 ],
+"turn": -1,
 "podium": "stone",
 "levels": 3,
 "street": "Yonge Street",
@@ -1637,6 +1654,7 @@
 [],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -5577,6 +5595,7 @@
 13785721801
 ]
 ],
+"turn": -1,
 "upper": [
 -110055
 ],
@@ -5785,6 +5804,7 @@
 [],
 []
 ],
+"turn": -1,
 "podium": "glass",
 "upper": [
 6680697685,
@@ -5815,6 +5835,7 @@
 13785718205
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6236,6 +6257,7 @@
 9139971190
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6270,6 +6292,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 3,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6300,6 +6323,7 @@
 ],
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Greenfield Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6323,6 +6347,7 @@
 540283022
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6362,6 +6387,7 @@
 [],
 []
 ],
+"turn": -1,
 "levels": 1,
 "street": "Greenfield Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6385,6 +6411,7 @@
 7708243587
 ]
 ],
+"turn": -1,
 "levels": 1,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6430,6 +6457,7 @@
 10656055553
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6453,6 +6481,7 @@
 -110023
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6595,6 +6624,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Maplehurst Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6618,6 +6648,7 @@
 -110014
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6648,6 +6679,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Greenfield Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6678,6 +6710,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Alfred Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6780,6 +6813,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6826,6 +6860,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6858,6 +6893,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6877,6 +6913,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6900,6 +6937,7 @@
 2356787666
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6923,6 +6961,7 @@
 13944300601
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6942,6 +6981,7 @@
 "units": [
 []
 ],
+"turn": -1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6965,6 +7005,7 @@
 6164966728
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -6988,6 +7029,7 @@
 6164966727
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -7012,6 +7054,7 @@
 13944300501
 ]
 ],
+"turn": 1,
 "upper": [
 -110095
 ],
@@ -7038,6 +7081,7 @@
 13944300801
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -7065,6 +7109,7 @@
 -110106
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -7102,6 +7147,7 @@
 6164966723
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -7127,6 +7173,7 @@
 6621643593
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -7159,6 +7206,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -7185,6 +7233,7 @@
 [],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -7372,6 +7421,7 @@
 9139972215
 ]
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 3,
 "street": "Yonge Street",
@@ -7444,6 +7494,7 @@
 [],
 []
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 2,
 "street": "Yonge Street",
@@ -7585,6 +7636,7 @@
 [],
 []
 ],
+"turn": -1,
 "levels": 3,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -7833,6 +7885,7 @@
 ],
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8336,6 +8389,7 @@
 -110103
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8364,6 +8418,7 @@
 -110100
 ]
 ],
+"turn": -1,
 "upper": [
 -110099
 ],
@@ -8391,6 +8446,7 @@
 -110098
 ]
 ],
+"turn": -1,
 "upper": [
 -110097
 ],
@@ -8417,6 +8473,7 @@
 -110096
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8440,6 +8497,7 @@
 5589354950
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8470,6 +8528,7 @@
 ],
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8499,6 +8558,7 @@
 10272669587
 ]
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 3,
 "street": "Yonge Street",
@@ -8530,6 +8590,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8549,6 +8610,7 @@
 "units": [
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8572,6 +8634,7 @@
 -110093
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8595,6 +8658,7 @@
 -110085
 ]
 ],
+"turn": -1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8622,6 +8686,7 @@
 -110084
 ]
 ],
+"turn": -1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8641,6 +8706,7 @@
 "units": [
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8664,6 +8730,7 @@
 -110083
 ]
 ],
+"turn": -1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8687,6 +8754,7 @@
 -110082
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8721,6 +8789,7 @@
 ],
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8744,6 +8813,7 @@
 14201705433
 ]
 ],
+"turn": -1,
 "levels": 1,
 "street": "Kingsdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8767,6 +8837,7 @@
 -110078
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8786,6 +8857,7 @@
 "units": [
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8810,6 +8882,7 @@
 -110080
 ]
 ],
+"turn": 1,
 "upper": [
 -110079
 ],
@@ -8836,6 +8909,7 @@
 -110081
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8869,6 +8943,7 @@
 12290702071
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -8913,6 +8988,7 @@
 ],
 []
 ],
+"turn": -1,
 "podium": "stone",
 "levels": 2,
 "street": "Yonge Street",
@@ -9031,6 +9107,7 @@
 [],
 []
 ],
+"turn": -1,
 "podium": "glass",
 "levels": 3,
 "street": "Yonge Street",
@@ -9382,6 +9459,7 @@
 [],
 []
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 3,
 "street": "Yonge Street",
@@ -9413,6 +9491,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9443,6 +9522,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9491,6 +9571,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9528,6 +9609,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9547,6 +9629,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9570,6 +9653,7 @@
 9140140410
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9593,6 +9677,7 @@
 10656055547
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9616,6 +9701,7 @@
 10656055546
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9646,6 +9732,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9676,6 +9763,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9699,6 +9787,7 @@
 9140114435
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9722,6 +9811,7 @@
 10977965711
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9748,6 +9838,7 @@
 [],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9767,6 +9858,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9786,6 +9878,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9805,6 +9898,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9824,6 +9918,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9843,6 +9938,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9880,6 +9976,7 @@
 [],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9903,6 +10000,7 @@
 9140140338
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9922,6 +10020,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9948,6 +10047,7 @@
 [],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -9974,6 +10074,7 @@
 [],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10000,6 +10101,7 @@
 [],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10019,6 +10121,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10038,6 +10141,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10057,6 +10161,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10076,6 +10181,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10095,6 +10201,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10114,6 +10221,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10133,6 +10241,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10156,6 +10265,7 @@
 9140145363
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10179,6 +10289,7 @@
 9140143421
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10202,6 +10313,7 @@
 9140145364
 ]
 ],
+"turn": 1,
 "levels": 3,
 "street": "Sheppard Avenue West",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10245,6 +10357,7 @@
 13785744103
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Spring Garden Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10302,6 +10415,7 @@
 [],
 []
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 2,
 "street": "Yonge Street",
@@ -10337,6 +10451,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10431,6 +10546,7 @@
 -110065
 ]
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 3,
 "street": "Yonge Street",
@@ -10469,6 +10585,7 @@
 13374620745
 ]
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 3,
 "street": "Park Home Avenue",
@@ -10519,6 +10636,7 @@
 ],
 []
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 2,
 "street": "Yonge Street",
@@ -10543,6 +10661,7 @@
 13374639443
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -10607,6 +10726,7 @@
 -110087
 ]
 ],
+"turn": 1,
 "podium": "stone",
 "levels": 2,
 "street": "Yonge Street",
@@ -10633,6 +10753,7 @@
 -110107
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13616,6 +13737,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13646,6 +13768,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13676,6 +13799,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13709,6 +13833,7 @@
 13374680248
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13739,6 +13864,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13776,6 +13902,7 @@
 1125659384
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13802,6 +13929,7 @@
 [],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13826,6 +13954,7 @@
 390080409
 ]
 ],
+"turn": 1,
 "upper": [
 13462892331
 ],
@@ -13852,6 +13981,7 @@
 13785699201
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13875,6 +14005,7 @@
 13785684702
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13898,6 +14029,7 @@
 13785699101
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13917,6 +14049,7 @@
 "units": [
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13940,6 +14073,7 @@
 13785684701
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13963,6 +14097,7 @@
 13785678001
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -13987,6 +14122,7 @@
 13785677802
 ]
 ],
+"turn": 1,
 "upper": [
 13785677901
 ],
@@ -14013,6 +14149,7 @@
 13785677801
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14036,6 +14173,7 @@
 13785718202
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14059,6 +14197,7 @@
 14201675513
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14089,6 +14228,7 @@
 ],
 []
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14112,6 +14252,7 @@
 13785718203
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14135,6 +14276,7 @@
 -110057
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14172,6 +14314,7 @@
 13374565431
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14197,6 +14340,7 @@
 -110056
 ]
 ],
+"turn": -1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14338,6 +14482,7 @@
 6621660670
 ]
 ],
+"turn": -1,
 "levels": 1,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14676,6 +14821,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14699,6 +14845,7 @@
 -110015
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14729,6 +14876,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 1,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14752,6 +14900,7 @@
 12290569951
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14775,6 +14924,7 @@
 5379390985
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14805,6 +14955,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14828,6 +14979,7 @@
 12290597826
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14858,6 +15010,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Alfred Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14888,6 +15041,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 3,
 "street": "Alfred Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14918,6 +15072,7 @@
 ],
 []
 ],
+"turn": 1,
 "levels": 2,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -14991,6 +15146,7 @@
 12290587823
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -15014,6 +15170,7 @@
 12290587824
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Sheppard Avenue East",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -15037,6 +15194,7 @@
 5379390974
 ]
 ],
+"turn": 1,
 "levels": 1,
 "street": "Bonnington Place",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -15615,6 +15773,7 @@
 -110054
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -15650,6 +15809,7 @@
 1125194879
 ]
 ],
+"turn": 1,
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
@@ -15707,6 +15867,7 @@
 11642197348
 ]
 ],
+"turn": 1,
 "podium": "glass",
 "levels": 3,
 "street": "Yonge Street",
@@ -15812,6 +15973,7 @@
 [],
 []
 ],
+"turn": -1,
 "podium": "glass",
 "levels": 3,
 "street": "Yonge Street",
@@ -16220,6 +16382,7 @@
 [],
 []
 ],
+"turn": -1,
 "podium": "glass",
 "levels": 3,
 "street": "Sheppard Avenue West",
