@@ -36,7 +36,7 @@ import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
 import {setFacadeDetail} from './facade-shader.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
-import {coarseGroundGeometry,borderLevel,drapeMesh} from './toronto-ground.js';
+import {coarseGroundGeometry,borderLevel,drapeMesh,patchApron} from './toronto-ground.js';
 import {standingSurface} from './landmark-crossings.js';
 import {parkEnvironment} from './park-environment.js';
 import {createForestPlacements} from './park-forest.js';
@@ -152,6 +152,11 @@ export function buildWorld(scene,world,portals=[],evidence){
       const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground-far';mesh.receiveShadow=false;
       mesh.userData={system:'toronto-ground',source:'HRDEM 2 m DTM averaged to 8 m (Natural Resources Canada, OGL – Canada)'};
       scene.add(mesh);
+      // Spec 0109: the detached patches (Yonge & Sheppard) have their own far ground and an apron around it.
+      for(const patch of ground.patches??[])for(const [kind,shape] of [['far',coarseGroundGeometry(patch,4)],['apron',patchApron(patch)]]){
+        worldUVs(shape,false,real);
+        const far=new THREE.Mesh(shape,plane.material);far.position.y=-.1;far.name=`toronto:ground-${kind}:${patch.name}`;far.userData=mesh.userData;scene.add(far);
+      }
       addGrassDetail(plane.material,{worldMap:true}); // spec 0076: open lawns get blades and patches
       world.city.groundMaterial=plane.material;
     }

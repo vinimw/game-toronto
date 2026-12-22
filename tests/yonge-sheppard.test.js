@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
+import {STREET_SHOPS} from '../src/street-shops.js';
+import {villageShopLayout,villageShopAnchors,shopCameraVolumes,PODIUM} from '../src/village-shops.js';
+import {torontoGround,groundTile,patchApron} from '../src/toronto-ground.js';
+import {ttcRoute} from '../src/ttc-network.js';
+
+// Spec 0109: North York Centre, Yonge St and Sheppard Ave, Highway 401 to Church Ave.
+const read=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url)));
+const city=read('public/data/toronto-city.osm.json'),terrain=read('public/data/toronto-terrain.json');
+const landmarks=read('public/data/toronto-landmarks.json').landmarks,places=read('tools/data/yonge-sheppard-places.json');
+const BOX=[3600,-13600,5400,-11600],inBox=s=>s.bounds[0]>=BOX[0]&&s.bounds[2]<=BOX[2]&&s.bounds[1]>=BOX[1]&&s.bounds[3]<=BOX[3];
+const sectors=city.sectors.filter(s=>s.status==='playable'&&inBox(s)),bodies=sectors.map(s=>read('public/'+s.context));
+const shops=STREET_SHOPS.filter(s=>s.area.startsWith('Yonge St and Sheppard Ave')),records=new Map(landmarks.map(l=>[l.osmId,l]));
+const ground=torontoGround(terrain,city.terrainBox);
+
+test('spec 0109: every sector from Highway 401 to Church Ave is playable, with its streets', () => {
+  assert.equal(sectors.length,90);
+  const names=new Set(bodies.flatMap(b=>b.roads.map(r=>r.name)));
+  for(const n of ['Yonge Street','Sheppard Avenue East','Sheppard Avenue West','Beecroft Road','Doris Avenue','Spring Garden Avenue','Willowdale Avenue','Church Avenue'])assert.ok(names.has(n),n);
+});
+
+test('spec 0109: the ground there is a patch on the same lattice, continuous and at its real height', () => {
+  const [patch]=ground.patches;
+  assert.equal(patch.name,'yonge-sheppard');
+  for(const s of sectors)for(const [x,z] of [[s.bounds[0],s.bounds[1]],[s.bounds[2],s.bounds[3]]])assert.equal(ground.patchAt(x,z),patch);
+  const heights=sectors.map(s=>ground.at(s.bounds[0]+100,s.bounds[1]+100)+terrain.zeroMeters);
+  assert.ok(Math.min(...heights)>130&&Math.max(...heights)<195,'North York stands 130 to 195 m above sea level');
+  assert.equal(ground.at(4328,-12262),patch.at(4328,-12262));
+  const main=torontoGround({...terrain,patches:[]},city.terrainBox);
+  for(const [x,z] of [[5200,-6000],[0,0],[6500,900]])assert.equal(ground.at(x,z),main.at(x,z),'the rest of the city does not move');
+  const tile=groundTile(ground,[4200,-12400,4400,-12200]),p=tile.attributes.position;
+  for(let i=0;i<p.count;i+=37)assert.ok(Math.abs(p.getY(i)-patch.at(p.getX(i),p.getZ(i)))<.01,'the tile is the patch');
+  const n=patchApron(patch).attributes.normal;let up=0;for(let i=0;i<n.count;i++)up+=n.getY(i)>.5;
+  assert.ok(up>n.count*.98,'the apron faces the sky');
+});
+
+test('spec 0109: the restaurants are the ones open today', () => {
+  assert.ok(places.add.length>90&&places.remove.length>30&&places.latestInspection>='2026-12');
+  const shown=new Set(shops.flatMap(s=>s.nodes));
+  const names=new Set(shops.flatMap(s=>(records.get(s.osmId)?.features??[]).map(f=>f.tags.name)));
+  for(const n of ['Kinton Ramen','Han Ba Tang','Nome Izakaya','The Frog','H Mart','Sushi Moto','Panpan Noodle Bar',"Dave's Hot Chicken",'Souper Hot Pot','The Keg','Pho 88 Restaurant'])
+    assert.ok([...names].some(x=>x.toLowerCase().startsWith(n.toLowerCase())),n);
+  for(const id of places.remove)assert.ok(!shown.has(id),`closed place ${id}`);
+  const points=new Set(bodies.flatMap(b=>b.points.map(p=>p.osmId)));
+  for(const id of places.remove)assert.ok(!points.has(id));
+  assert.ok(shown.size>=350,`${shown.size} shops`);
+});
+
+test('spec 0109: every storefront building has its model, and each shop fits its wall', () => {
+  assert.ok(shops.length>=155,`${shops.length} buildings`);
+  let total=0;
+  for(const s of shops){
+    const l=records.get(s.osmId);assert.ok(l,`landmark ${s.osmId}`);
+    const layout=villageShopLayout(l),width=[];
+    assert.equal(layout.fronts.flatMap(f=>f.units).filter(u=>u.name).length+layout.upper.length,s.nodes.length,`${s.osmId}`);
+    for(const f of layout.fronts)f.units.forEach((u,i)=>{width.push(u.t1-u.t0);assert.ok(u.t0>=.39&&u.t1<=f.length-.39&&(!i||u.t0>=f.units[i-1].t1-1e-6),`${s.osmId} ${u.name}`);});
+    assert.ok(Math.min(...width,9)>2.7&&(!s.podium||Math.max(0,...width)<=PODIUM.maxUnit+1e-6),`${s.osmId}: ${width.map(w=>w.toFixed(1))}`);
+    for(const d of ['near','far']){const size=statSync(new URL(`../public/assets/landmarks/shop-${s.osmId}-${d}.glb`,import.meta.url)).size;total+=size;assert.ok(size<=900*1024,`shop-${s.osmId}-${d}`);}
+  }
+  assert.ok(total<20*1024*1024,`${(total/1048576).toFixed(1)} MB`);
+});
+
+test('spec 0109: the complexes keep their towers, standing on the podium', () => {
+  const podiums=shops.filter(s=>s.podium);
+  assert.ok(podiums.length>=25);
+  const towers=bodies.flatMap(b=>b.buildings).filter(b=>Number(b.tags.min_height)>4&&Number(b.tags['building:levels'])>=6);
+  assert.ok(towers.length>=60,`${towers.length} towers`);
+  const inside=([x,z],r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>z)!==(r[j][1]>z)&&x<(r[j][0]-r[i][0])*(z-r[i][1])/(r[j][1]-r[i][1])+r[i][0])hit=!hit;return hit;};
+  for(const id of [111776347,30826663,79418485,34976916,31443988]){
+    const l=records.get(id);assert.ok(towers.some(t=>inside(t.points[0],l.points)),`${id} has a tower`);
+    assert.ok(!bodies.some(b=>b.buildings.some(x=>x.osmId===id)),'its outline is not drawn twice');
+  }
+});
+
+test('spec 0109: both stations are on Line 1 and the shops have spawn links', () => {
+  for(const id of ['sheppard-yonge-station','north-york-centre-station']){
+    const s=city.corridorStations.find(x=>x.id===id);assert.ok(s?.destination,id);
+    assert.ok(ground.patchAt(...s.destination));assert.ok(ttcRoute('union-station',id));
+  }
+  const anchors=villageShopAnchors(landmarks);
+  for(const id of ['shop:kinton-ramen','shop:nome-izakaya'])assert.ok(anchors.some(a=>a.id.startsWith(id)),id);
+});
+
+test('spec 0109: the storefront buildings stop the camera', () => {
+  const volumes=shopCameraVolumes(landmarks,(x,z)=>ground.at(x,z));
+  assert.equal(volumes.length,shops.length);
+  for(const v of volumes)assert.ok(v.height-v.minHeight>5&&v.height-v.minHeight<30,`${v.id}: ${v.height-v.minHeight}`);
+});

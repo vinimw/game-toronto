@@ -10,13 +10,17 @@ import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUt
 import {Batch,mat,prism} from './lib.mjs';
 import {textBoxes} from './letters.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
-import {villageShopLayout,unitDoor,SHOP} from '../../src/village-shops.js';
+import {villageShopLayout,unitDoor,SHOP,PODIUM} from '../../src/village-shops.js';
 
 const M={
   brick:mat('village-brick',0x8e5240,{roughness:.92}),
   brickRed:mat('village-brick-red',0x9a4a3a,{roughness:.92}),
   siding:mat('tan-siding',0xb8a586,{roughness:.8}),
   trim:mat('stone-trim',0xd8cfbd,{roughness:.8}),
+  precast:mat('podium-precast',0xc9bfae,{roughness:.85}),
+  mullion:mat('podium-mullion',0x565c61,{roughness:.5}),
+  curtain:mat('podium-curtain',0x4d6672,{roughness:.2,metalness:.15}),
+  spandrel:mat('podium-spandrel',0x8d979c,{roughness:.6}),
   frame:mat('shopfront-frame',0x2b1d17,{roughness:.55}),
   glass:mat('shop-glass',0x9fb3ba,{roughness:.05,metalness:.15,transparent:true,opacity:.28,depthWrite:false}),
   window:mat('window-glass',0x27333b,{roughness:.15,metalness:.15}),
@@ -48,12 +52,22 @@ const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v
 const solid=r=>area(r)<0?[...r].reverse():r;
 const local=(l,e)=>({...e,a:toLandmark(l,e.a),b:toLandmark(l,e.b),mid:toLandmark(l,e.mid)});
 const same=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05;
+// Spec 0109: a front runs over several outline vertices of the same wall.
+const onFront=(f,a,b)=>[a,b].every(p=>{const x=p[0]-f.a[0],z=p[1]-f.a[1],t=x*f.d[0]+z*f.d[1];return t>-.4&&t<f.length+.4&&Math.abs(x*f.d[1]-z*f.d[0])<.35;});
 const inRing=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
 
 // Spec 0098: with a shop on nearly every lot of the avenue, one mesh per colour was ~25 draw calls a building. The plain
 // materials are merged into one mesh with vertex colours (one more for the two-sided ones); glass and lamps stay apart.
 const SOLID=mat('shop-solid',0xffffff,{roughness:.8,vertexColors:true}),SHEET=mat('shop-sheet',0xffffff,{roughness:.88,vertexColors:true,side:THREE.DoubleSide});
-function mergedMeshes(B,prefix){
+// Spec 0109: a complex with 20 shops would weigh 1.3 MB. Everything here is boxes, so the normals go (GLTFLoader then shades each face flat, from
+// the fragment's own derivatives), a box needs 8 vertices instead of 24, and the colours are bytes.
+function flatten(g){
+  g.deleteAttribute('normal');
+  const from=g.attributes.color;if(!from)return;
+  const to=new Uint8Array(from.count*4);for(let i=0;i<to.length;i++)to[i]=Math.round(from.getComponent(i>>2,i&3)*255);
+  g.setAttribute('color',new THREE.BufferAttribute(to,4,true));
+}
+function mergedMeshes(B,prefix,flat=false){
   const groups=new Map(),out=[];
   for(const [m,list] of B.parts){
     const target=m.transparent||m.name.startsWith('lighting:')?m:m.side===THREE.DoubleSide?SHEET:SOLID;
@@ -64,7 +78,7 @@ function mergedMeshes(B,prefix){
       groups.get(target).push(g);
     }
   }
-  for(const [m,list] of groups){const g=mergeVertices(mergeGeometries(list,false),1e-4);g.computeBoundingBox();g.computeBoundingSphere();const mesh=new THREE.Mesh(g,m);mesh.name=`${prefix}:${m.name}`;out.push(mesh);}
+  for(const [m,list] of groups){const whole=mergeGeometries(list,false);if(flat)flatten(whole);const g=mergeVertices(whole,1e-4);g.computeBoundingBox();g.computeBoundingSphere();const mesh=new THREE.Mesh(g,m);mesh.name=`${prefix}:${m.name}`;out.push(mesh);}
   return out;
 }
 
@@ -72,16 +86,17 @@ export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
   const layout=villageShopLayout(l);
   // Spec 0098: a block with a dozen shops keeps the 900 KB budget with plainer upper windows and fewer small round things. The
   // spec's own buildings (`compact`) are merged by colour and their letters, 4 cm thick, are only the front face.
-  const lean=layout.fronts.reduce((n,f)=>n+f.units.length,0)>8,compact=lean||Boolean(layout.spec.corner||layout.spec.street&&layout.spec.extra);
+  const podium=layout.spec.podium,fronted=Boolean(layout.spec.fronts); // spec 0109
+  const lean=Boolean(podium)||layout.fronts.reduce((n,f)=>n+f.units.length,0)>8,compact=lean||fronted||Boolean(layout.spec.corner||layout.spec.street&&layout.spec.extra);
   const B=new Batch(),ring=solid(l.points.slice(0,-1).map(p=>toLandmark(l,p)));
   const levels=layout.spec.levels??Math.max(1,Number.parseInt(l.tags?.['building:levels'],10)||2);
-  const G=SHOP.ground,TOP=G+(levels-1)*SHOP.storey,PAR=TOP+SHOP.parapet;
+  const size=podium?PODIUM:SHOP,G=size.ground,TOP=G+(levels-1)*size.storey,PAR=TOP+size.parapet;
   const fronts=layout.fronts.map(f=>local(l,f)),sides=layout.sides.map(f=>local(l,f));
   const datum=Math.max(...fronts.flatMap(f=>[f.a,f.b]).map(p=>ground(...p)));
   const Y=y=>datum+y,low=Math.min(...ring.map(p=>ground(...p)))-1;
-  const wallMat=layout.spec.wall==='siding'?M.siding:l.tags?.['building:colour']==='red'?M.brickRed:M.brick;
+  const wallMat=podium==='glass'?M.spandrel:podium?M.precast:layout.spec.wall==='siding'?M.siding:l.tags?.['building:colour']==='red'?M.brickRed:M.brick;
   const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;
-  const finish=()=>{for(const mesh of compact?mergedMeshes(B,l.id):B.meshes(l.id))root.add(mesh);root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0088'};return root;};
+  const finish=()=>{for(const mesh of compact?mergedMeshes(B,l.id,fronted):B.meshes(l.id))root.add(mesh);root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0088'};return root;};
 
   // Shell: a plinth below the street, brick above the shopfronts and a flat roof. Far: just the massing.
   B.add(wallMat,prism(ring,low,datum-.02,{top:false}));
@@ -100,11 +115,29 @@ export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
 
   // Ground-storey party walls on every edge that is not a shopfront (the fronts are glass).
   for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length];
-    if(fronts.some(f=>(same(f.a,a)&&same(f.b,b))||(same(f.a,b)&&same(f.b,a))))continue;
+    if(fronts.some(f=>(same(f.a,a)&&same(f.b,b))||(same(f.a,b)&&same(f.b,a))||fronted&&onFront(f,a,b)))continue;
+    if(podium&&sides.some(f=>onFront(f,a,b)))continue; // glazed below
     const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
     B.add(wallMat,BOX,new THREE.Matrix4().makeTranslation((a[0]+b[0])/2,Y(G/2),(a[1]+b[1])/2).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(b[1]-a[1],b[0]-a[0]))).multiply(new THREE.Matrix4().makeScale(len,G,.3)));}
 
-  for(const e of [...fronts,...sides]){
+  for(const e of podium?[...fronts,...sides]:[]){
+    // Spec 0109: a complex. Stone: strip windows between precast bands; glass: a curtain wall. Mullions every 3 m, and plain glazing at the
+    // sidewalk wherever no shop stands.
+    const long=e.length,glazed=podium==='glass';
+    box(M.trim,e,long/2,.06,Y(G+.02),[long+.1,.3,.24]);box(wallMat,e,long/2,.08,Y(PAR-.25),[long+.2,.5,.3]);
+    for(let k=1;k<levels;k++){const y=G+(k-1)*PODIUM.storey+PODIUM.storey/2+.1,h=glazed?2.9:1.9;
+      box(glazed?M.curtain:M.window,e,long/2,.03,Y(y),[long-.6,h,.08]);
+      const n=Math.max(1,Math.round(long/3));for(let i=0;i<=n;i++)box(glazed?M.mullion:wallMat,e,.3+(long-.6)*i/n,.07,Y(y),[glazed?.08:.5,h,.12]);}
+    let from=.2;
+    for(const u of [...(e.units??[]),{t0:long-.2,t1:long-.2}]){
+      const w=u.t0-from,mid=(u.t0+from)/2;
+      if(w>.25&&w<1.4)box(wallMat,e,mid,-.1,Y(G/2),[w,G,.3]);
+      else if(w>=1.4){
+        box(M.mullion,e,mid,.04,Y(.2),[w,.4,.16]);box(M.window,e,mid,-.04,Y(2.05),[w,3.4,.06]);box(wallMat,e,mid,.02,Y((G+3.7)/2),[w,G-3.7,.2]);
+        const n=Math.max(1,Math.round(w/2));for(let i=0;i<=n;i++)box(M.mullion,e,from+w*i/n,.03,Y(1.9),[.08,3.7,.12]);}
+      from=u.t1;}
+  }
+  for(const e of podium?[]:[...fronts,...sides]){
     // Piers at both ends, a stone course over the shopfronts, the cornice and the upper storeys' windows.
     box(wallMat,e,.2,-.15,Y(G/2),[.4,G,.3]);box(wallMat,e,e.length-.2,-.15,Y(G/2),[.4,G,.3]);
     box(M.trim,e,e.length/2,.06,Y(G+.08),[e.length+.2,.16,.3]);
@@ -166,6 +199,14 @@ export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
         ib(M.wood,mid-w*.2,1.4,Y(.4),[1.2,.8,.8]);}
     }
   };
+
+  // Spec 0109: the shops upstairs: a sign box between the storey's sill and the shopfronts below, spread along the street walls.
+  if(layout.upper?.length){
+    const walls=fronts.filter(e=>e.length>4);let i=0;
+    const slots=walls.flatMap(e=>{const n=Math.max(1,Math.floor(e.length/6.5));return Array.from({length:n},(_,k)=>[e,(k+.5)*e.length/n,e.length/n]);}).slice(0,layout.upper.length);
+    for(const [e,t,room] of slots){const u=layout.upper[i++],w=Math.min(room-.5,5.6),h=fit(u.sign,w,.34);
+      box(colour('fascia',u.style.fascia),e,t,.26,Y(G+.62),[w,.62,.2]);text(u.sign,e,t,Y(G+.62-h/2),h,colour('letters',u.style.letters),.375);}
+  }
 
   // Shopfronts, one per unit: a dark timber frame, a stall riser, tall glass, a transom, mullions, a fascia over them.
   for(const e of fronts)for(const u of e.units){

@@ -72,6 +72,7 @@ const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildR
   'no-frills-mount-pleasant':[buildNoFrills,['near','far']]}; // spec 0096: 755 Mount Pleasant Rd // revisão 2: the store over St Clair West Station // revisão 2: 415 Spadina Rd, its two shopfronts and the room seen through the glass
 // Spec 0088: Forest Hill Village's shopfronts, one model per building (far is the plain massing).
 for(const {id} of ALL_SHOPS)builders[id]=[buildVillageShop,['near','far']];
+for(const s of ALL_SHOPS)if(s.fronts)REGRADED.add(s.id); // spec 0109: the storefronts of Yonge & Sheppard meet the regraded sidewalk
 builders['tower-hill-plaza']=[buildTowerHillPlaza,['near']]; // spec 0088
 builders['north-toronto-collegiate']=[buildNorthTorontoCollegiate,['near','far']];
 builders['ntci-athletics']=[buildNtciAthletics,['near','far']];

@@ -109,9 +109,55 @@ const edgeFor=(l,dir,outer=false)=>{
 };
 const segPoint=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],n=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/n));return {t:t*Math.sqrt(n),d:Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)};};
 
+// Spec 0109: around Yonge & Sheppard the selection script gives each building its street walls (`fronts`, world metres) and the shops of each
+// (`units`). In a small building the shops fill the wall; in a podium (a complex under towers) each is at most `maxUnit` wide and stands where
+// it is mapped, with plain glazing in between. `upper` shops are upstairs: a sign on the storey above.
+export const PODIUM={ground:4.6,storey:3.6,parapet:1.1,maxUnit:8.6,minUnit:4.2};
+function frontedLayout(l,spec){
+  const ring=edges(l.points),turn=ring.reduce((s,e)=>s+e.a[0]*e.b[1]-e.b[0]*e.a[1],0)>0?1:-1,byNode=new Map((l.features??[]).map(f=>[f.osmId,f]));
+  const unit=(f,at)=>({name:f?.tags?.name??'',kind:f?unitKind(f.tags):'shop',osmId:f?.osmId,at,tags:f?.tags??{}});
+  const fronts=spec.fronts.map(([ax,az,bx,bz],i)=>{
+    const a=[ax,az],b=[bx,bz],length=Math.hypot(bx-ax,bz-az),d=[(bx-ax)/length,(bz-az)/length];
+    const units=spec.units[i].map(id=>byNode.get(id)).filter(Boolean).map(f=>unit(f,segPoint(f.point,a,b).t));
+    return {a,b,d,length,mid:[(ax+bx)/2,(az+bz)/2],normal:[d[1]*turn,-d[0]*turn],units};
+  });
+  if(!spec.podium&&!spec.nodes.length){
+    const n=Math.max(1,Math.round(fronts[0].length/8));
+    for(let i=0;i<n;i++)fronts[0].units.push({...unit(null,fronts[0].length*(i+.5)/n),blank:`${l.osmId}-${i}`});
+  }
+  fronts.forEach((fr,fi)=>{
+    const n=fr.units.length,room=fr.length-.8;if(!n)return;
+    fr.units.sort((p,q)=>p.at-q.at||p.osmId-q.osmId);
+    if(spec.podium){
+      const w=Math.min(PODIUM.maxUnit,room/n);
+      fr.units.forEach((u,i)=>{u.t0=Math.max(i?fr.units[i-1].t0+w:.4,Math.min(u.at-w/2,fr.length-.4-w*(n-i)));u.t1=u.t0+w;});
+    }else{
+      const min=Math.min(SHOP.minUnit,room/n),cut=[.4,...fr.units.slice(1).map((u,i)=>(fr.units[i].at+u.at)/2),fr.length-.4];
+      for(let i=1;i<n;i++)cut[i]=Math.max(cut[i],cut[i-1]+min);
+      for(let i=n-1;i>=1;i--)cut[i]=Math.min(cut[i],cut[i+1]-min);
+      fr.units.forEach((u,i)=>{u.t0=cut[i];u.t1=cut[i+1];});
+    }
+    fr.units.forEach(u=>{u.sign=signText(u.name);u.style=u.blank?blankStyle(u.blank):unitStyle(u.name,u.kind);u.front=fi;u.slug=(u.name||`unit-${u.blank??l.osmId}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');});
+  });
+  const upper=(spec.upper??[]).map(id=>byNode.get(id)).filter(Boolean).map(f=>({...unit(f,0),sign:signText(f.tags.name),style:unitStyle(f.tags.name,unitKind(f.tags))}));
+  return {spec,fronts:fronts.filter(f=>f.units.length),sides:fronts.filter(f=>!f.units.length),upper};
+}
+
+// Spec 0109: these buildings stop the camera like any other (it used to slip through the glass when she turned her back to a shop).
+export function shopCameraVolumes(landmarks,at){
+  const out=[];
+  for(const l of landmarks??[]){
+    const spec=shopById(l.id);if(!spec?.fronts)continue;
+    const size=spec.podium?PODIUM:SHOP,points=l.points.slice(0,-1),levels=points.map(p=>at(...p));
+    out.push({kind:'building',id:l.osmId,points,minHeight:Math.min(...levels)-1,height:Math.max(...levels)+size.ground+(spec.levels-1)*size.storey+size.parapet});
+  }
+  return out;
+}
+
 // The street fronts and, on each, the units in order along it (`t0`..`t1` metres from the front's start).
 export function villageShopLayout(l){
   const spec=shopById(l.id);if(!spec)return null;
+  if(spec.fronts)return frontedLayout(l,spec); // spec 0109
   const fronts=[];
   for(const dir of spec.faces){const e=edgeFor(l,dir,Boolean(spec.corner||spec.street&&spec.extra));if(!fronts.some(f=>f.a===e.a&&f.b===e.b))fronts.push({...e,units:[]});}
   // Spec 0098: a corner building's shops stand on the avenue (front 0); only those that do not fit go to the side street,
@@ -154,12 +200,17 @@ export const unitDoor=u=>{const w=u.t1-u.t0;return u.t0+(w<6.2?w/2:Math.min(w/2,
 // Spec 0102: 525624208 (Queen St W at MacDonell Ave), 690972969 and 956436757 stand where the spot in front of their door is
 // inside the setback strips of the street fronts beside them; they keep their model, only the `?spawn=` link is left out.
 const NO_ANCHOR=new Set([525624208,690972969,956436757]);
+// Spec 0109: the same for one shop, by OSM node (the recessed corner of Empress Walk).
+const NO_SHOP_ANCHOR=new Set([6680642266]);
 export function villageShopAnchors(landmarks){
   const out=[],seen=new Set();
-  for(const l of landmarks??[]){
+  // Spec 0109: its shops come last, so a second Dollarama never takes the link of the first.
+  const fronted=l=>Boolean(shopById(l.id)?.fronts);
+  for(const l of [...(landmarks??[]).filter(l=>!fronted(l)),...(landmarks??[]).filter(fronted)]){
     if(!VILLAGE_SHOP_IDS.has(l.id)||NO_ANCHOR.has(l.osmId))continue;
     const L=villageShopLayout(l);if(!L)continue;
     for(const fr of L.fronts)for(const u of fr.units){
+      if(NO_SHOP_ANCHOR.has(u.osmId))continue;
       const door=add(fr.a,fr.d,unitDoor(u)),position=round(add(door,fr.normal,3.2));
       const street=L.spec.street,prefix=street?'shop':'fhv';
       let id=`${prefix}:${u.slug}`;if(seen.has(id))id=`${id}-${l.osmId}`;seen.add(id);

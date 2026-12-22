@@ -1,0 +1,48 @@
+# 0109 · Yonge & Sheppard: North York Centre, da 401 até a Church Ave, com os restaurantes de hoje
+
+- **Status:** implementada (validação do dono pendente)
+- **Data:** 2026-12-22
+- **Área:** mapa-dados, render, transporte, performance
+- **Depende de:** 0077 (área destacada ligada pelo metrô, `MIDTOWN_BOXES`, relevo HRDEM na mesma malha de 8 m), 0088 e 0098 (vitrines da Forest Hill Village e sua versão compacta), 0089 (`PLAY_BOXES`, `*_keep`, `select_street_shops.py`), 0019 (3D Massing, estações)
+- **Afeta:** `src/toronto-ground.js` e `src/world.js` (retalhos de relevo), `src/village-shops.js` e `tools/landmarks/village-shops.mjs` (`fronts`, `podium`, `upper`), `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `src/ttc-network.js`, `src/metro.js`, `src/toronto-objectives.js`, `src/local-map.js`, dados e modelos gerados
+- **Specs lidas antes de começar:** INDEX, 0077, 0088, 0089, 0095, 0096, 0097, 0098, 0102
+
+## Contexto
+O dono mandou um ponto do Street View na Yonge St logo ao norte da Sheppard Ave (43,76248 N, 79,41127 W) e pediu ampliar o mapa ali: "toda a parte da estação e tudo em volta, uma área grande com todos os restaurantes como são de verdade no nosso layout". O endereço do link citava Eglinton, mas a câmera está em Yonge & Sheppard: vale a câmera.
+
+## Decisão
+- **Área:** 1,8 × 2 km, x 3600 a 5400 e z −13600 a −11600 (`YONGE_SHEPPARD_BOX`, 90 setores): da rampa da 401 à Church Ave, da Beecroft Rd e do oeste da Sheppard até a Willowdale Ave. Em volta, uma faixa de cenário até a borda do arquivo de OSM.
+- **Área destacada:** fica 4 km ao norte do fim do mapa (43,7215 N). Chega-se de metrô, como em Midtown na 0077: a Linha 1 ganha Lawrence e York Mills (sem área construída, linha desativada no mapa) e as duas estações novas, **Sheppard–Yonge** e **North York Centre**, com portal em cada entrada de rua mapeada.
+- **Relevo em retalho:** `toronto-terrain.json` ganha `patches`: um pedaço de 377 × 377 vértices do mesmo HRDEM, na mesma malha de 8 m. Estender a grade até lá criaria ~1 milhão de células que ninguém pisa. `torontoGround` responde pelo retalho ao norte da grade; o resto da cidade não muda. O chão distante do retalho tem uma "saia" que leva a altura da borda até a neblina, senão o platô (190 m) pareceria um penhasco.
+- **Restaurantes de hoje:** o OSM está anos atrasado ali. `fetch_yonge_sheppard_places.py` cruza o OSM com as inspeções de alimentos da cidade (DineSafe, Toronto Open Data, atualizado em 21/12/2026): quem está nos dois fica no ponto do OSM; quem só está no DineSafe entra no seu endereço, dentro do prédio; restaurante do OSM sem inspeção sai como fechado. Bancos e demais lojas seguem o OSM. Nenhum nome é inventado; prédio sem loja conhecida fica com letreiro em branco.
+- **Vitrines:** todo prédio comercial de até 3 andares na Yonge e na Sheppard, e os prédios com lojas nas outras ruas, usam o estilo da Forest Hill Village. O script calcula as paredes que dão para a rua (`fronts`) e que loja vai em cada uma (`units`). Restaurante no andar de cima (comum na Yonge) ganha placa no segundo andar (`upper`).
+- **Complexos com torre** (Yonge Sheppard Centre, Hullmark Centre, Emerald Park, Empress Walk, North York Centre, Madison Centre e outros, `YONGE_SHEPPARD_PODIUMS`): o pódio é um modelo com vitrines em várias fachadas e vidro liso entre elas; as torres viram prédios comuns que começam no teto do pódio, com o desenho de torre já aprovado.
+- **Peso:** nos modelos novos as normais saem do GLB (o `GLTFLoader` sombreia cada face pela derivada) e as cores são bytes: o maior pódio caiu de 1,3 MB para ~0,65 MB.
+- **Casas:** o OSM deixa ~1 400 casas da área como `building=yes`; nesta caixa elas passam a `house`.
+
+## Alternativas consideradas
+- Crescer a grade de relevo até lá: +1 milhão de células na memória do celular para uma faixa vazia.
+- Preencher também os 4 km entre a Lawrence e a 401: outra ordem de grandeza de dados; fica para outro pedido.
+- Copiar nomes ou fachadas do Google Maps: proibido pelo `AGENTS.md`. DineSafe e OSM são dados abertos.
+- Usar só o OSM: 44 restaurantes fechados apareceriam e 109 abertos faltariam.
+- Um modelo com a torre inteira por complexo: pesado, e as torres ficariam diferentes das do resto da cidade.
+
+## Impactos e riscos
+- Fachadas, materiais dos pódios, posição exata de cada porta e quais lojas ficam no andar de cima são estimativas; nome, endereço, contorno e altura são dados.
+- O DineSafe traz o endereço, não a porta: em prédios com vários restaurantes no mesmo número, a ordem ao longo da fachada é estimada.
+- Cerca de 60 lojas e serviços que não são restaurantes e ficam dentro dos shoppings (33 no Yonge Sheppard Centre) não têm vitrine para a rua.
+- Mobile/FPS real não medido (sem GPU aqui).
+
+## Resultado
+- 90 setores jogáveis novos (1 425 no total) e a faixa de cenário em volta (77 arquivos). Relevo +0,38 MB, mapa geral +0,36 MB, landmarks +0,13 MB. 163 prédios com vitrine (326 GLB, 13 MB; o maior tem ~0,65 MB, abaixo dos 900 KB da 0088), 28 deles pódios, com 84 torres por cima.
+- DineSafe × OSM: 220 lugares abertos na área; 111 já estavam no OSM, 109 entraram, 44 fechados saíram.
+- **O resto da cidade não mudou:** os 1 410 arquivos de setor anteriores saíram iguais, exceto 1 ponto da Duplex Ave que andou 1 cm; nenhum landmark antigo mudou; os links `?spawn=shop:` antigos continuam nos mesmos lugares.
+- O importador completo caiu para ~7 min: testes de caixa envolvente em `midtown_crossings`, `landmark_layer` e `classify_sectors`, com o mesmo resultado.
+- As portas do metrô que o OSM mapeia dentro dos complexos são trazidas para a parede por onde se sai (`indoor` em `STATIONS`).
+- Os prédios novos seguram a câmera (`shopCameraVolumes`); antes ela atravessava o vidro quando a personagem ficava de costas para a loja.
+- Testes: novo `tests/yonge-sheppard.test.js`; `midtown`, `toronto-corridor`, `toronto-expansion` e `chinatown` aceitam as estações novas. Suíte JS e testes do importador passam; build do Pages e `check-pages-dist` ok. Capturas: `tools/review/yonge-sheppard.mjs`.
+- Links de teste: ponto do dono `?spawn=4328,-12262,0.56`; Mel Lastman Square `?spawn=4185,-12840,0.3`; bloco da 5300 Yonge `?spawn=4110,-13430,0.2`; por loja, `?spawn=shop:nome-izakaya`.
+- Ficou de fora: Linha 4 (Sheppard), o interior dos shoppings e das estações, a pista e a fonte da Mel Lastman Square como modelo próprio, FPS em celular real.
+
+## Notas posteriores
+*(append-only)*

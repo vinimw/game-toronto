@@ -381,7 +381,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('osm-attribution').classList.toggle('hidden',world.mode!=='osm');
     if(stats.terrain){if(!world.city)source.textContent='OSM · PREVIEW';note+=' · HRDEM elevation (Natural Resources Canada)';}
     if(world.city?.sidewalks?.inventory)note+=' · sidewalks: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
-    if(world.city?.corridor)note+=' · heights: Toronto 3D Massing (Open Government Licence – Toronto)';
+    if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
     $('place-name').textContent=regionManifest[active.id].name;
     $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):'TORONTO · HIGH PARK';

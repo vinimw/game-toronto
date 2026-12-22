@@ -1,0 +1,1414 @@
+{
+"spec": "0109",
+"source": "https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/b6b4f3fb-2e2c-47e7-931d-b87d22806948/resource/af0f5b8a-4b73-4a50-8781-65e949792b40/download/dinesafe.csv",
+"license": "Contains information licensed under the Open Government Licence – Toronto (DineSafe)",
+"latestInspection": "2026-12-17",
+"matched": 111,
+"remove": [
+560652229,
+1125195977,
+1125199935,
+1125202810,
+1125362818,
+1125363632,
+1125366418,
+1125622044,
+1125622404,
+1208812337,
+2449567739,
+4352919351,
+4691468384,
+4691471632,
+5345553358,
+5345553365,
+5345553367,
+5368912118,
+5546015595,
+5607825534,
+5607825538,
+5700766641,
+5700766642,
+5790583407,
+6621660671,
+6621660672,
+6680640251,
+6680640252,
+6680696883,
+6680696884,
+6680701486,
+6680701487,
+6680701490,
+7707323696,
+9233960709,
+10977958566,
+12167285877,
+12434334587,
+12661071901,
+13374680247,
+13785721701,
+13832246401,
+14201685255,
+14201690702
+],
+"add": [
+{
+"id": -110000,
+"lat": 43.7742313,
+"lon": -79.4131592,
+"tags": {
+"name": "Bento Sushi",
+"amenity": "fast_food",
+"addr:housenumber": "20",
+"addr:street": "Church Ave"
+},
+"inspected": "2026-04-15"
+},
+{
+"id": -110001,
+"lat": 43.7742227,
+"lon": -79.413156,
+"tags": {
+"name": "Food Basics",
+"shop": "supermarket",
+"addr:housenumber": "20",
+"addr:street": "Church Ave"
+},
+"inspected": "2026-10-05"
+},
+{
+"id": -110002,
+"lat": 43.7742313,
+"lon": -79.4131592,
+"tags": {
+"name": "Metro",
+"shop": "supermarket",
+"addr:housenumber": "20",
+"addr:street": "Church Ave"
+},
+"inspected": "2026-07-23"
+},
+{
+"id": -110003,
+"lat": 43.7629305,
+"lon": -79.4118643,
+"tags": {
+"name": "Nolbu Sushi",
+"amenity": "restaurant",
+"addr:housenumber": "3",
+"addr:street": "Elmhurst Ave"
+},
+"inspected": "2026-10-05"
+},
+{
+"id": -110004,
+"lat": 43.7577632,
+"lon": -79.4090604,
+"tags": {
+"name": "Tim Hortons",
+"amenity": "cafe",
+"addr:housenumber": "12",
+"addr:street": "Harrison Garden"
+},
+"inspected": "2026-03-25"
+},
+{
+"id": -110005,
+"lat": 43.7692594,
+"lon": -79.4143463,
+"tags": {
+"name": "Twilight Cafe",
+"amenity": "cafe",
+"addr:housenumber": "16",
+"addr:street": "Park Home"
+},
+"inspected": "2026-08-06"
+},
+{
+"id": -110006,
+"lat": 43.7717065,
+"lon": -79.4092529,
+"tags": {
+"name": "Mana Healthy Bites",
+"amenity": "restaurant",
+"addr:housenumber": "75",
+"addr:street": "Parkview Ave"
+},
+"inspected": "2026-05-14"
+},
+{
+"id": -110007,
+"lat": 43.7620105,
+"lon": -79.4104481,
+"tags": {
+"name": "Icha Tea",
+"amenity": "cafe",
+"addr:housenumber": "2",
+"addr:street": "Sheppard Ave"
+},
+"inspected": "2026-09-02"
+},
+{
+"id": -110008,
+"lat": 43.7617017,
+"lon": -79.4123618,
+"tags": {
+"name": "Tim Hortons",
+"amenity": "cafe",
+"addr:housenumber": "20",
+"addr:street": "Sheppard Ave"
+},
+"inspected": "2026-02-09"
+},
+{
+"id": -110009,
+"lat": 43.7638413,
+"lon": -79.3992294,
+"tags": {
+"name": "The Peri Peri Shack",
+"amenity": "fast_food",
+"addr:housenumber": "191",
+"addr:street": "Sheppard Ave"
+},
+"inspected": "2026-10-14"
+},
+{
+"id": -110010,
+"lat": 43.7637896,
+"lon": -79.3991094,
+"tags": {
+"name": "Ava Meats",
+"shop": "supermarket",
+"addr:housenumber": "195",
+"addr:street": "Sheppard Ave"
+},
+"inspected": "2026-08-24"
+},
+{
+"id": -110011,
+"lat": 43.764305,
+"lon": -79.4111232,
+"tags": {
+"name": "Mont Katsu",
+"amenity": "restaurant",
+"addr:housenumber": "5",
+"addr:street": "Spring Garden",
+"addr:unit": "100"
+},
+"inspected": "2026-12-01"
+},
+{
+"id": -110012,
+"lat": 43.7642208,
+"lon": -79.4109086,
+"tags": {
+"name": "Chicken Plus the Bar",
+"amenity": "fast_food",
+"addr:housenumber": "7-9",
+"addr:street": "Spring Garden"
+},
+"inspected": "2026-12-02"
+},
+{
+"id": -110013,
+"lat": 43.7645123,
+"lon": -79.409845,
+"tags": {
+"name": "Mujae Korean Bistro",
+"amenity": "restaurant",
+"addr:housenumber": "39-63",
+"addr:street": "Spring Garden",
+"addr:unit": "41"
+},
+"inspected": "2026-12-08"
+},
+{
+"id": -110014,
+"lat": 43.7658778,
+"lon": -79.4007355,
+"tags": {
+"name": "Old K Fried Chicken",
+"amenity": "fast_food",
+"addr:housenumber": "142",
+"addr:street": "Willowdale Ave",
+"addr:unit": "2"
+},
+"inspected": "2026-12-07"
+},
+{
+"id": -110015,
+"lat": 43.7676197,
+"lon": -79.4015061,
+"tags": {
+"name": "The Dumpling",
+"amenity": "restaurant",
+"addr:housenumber": "184",
+"addr:street": "Willowdale Ave"
+},
+"inspected": "2026-05-19"
+},
+{
+"id": -110016,
+"lat": 43.757401,
+"lon": -79.4101877,
+"tags": {
+"name": "Monkey Sushi",
+"amenity": "restaurant",
+"addr:housenumber": "4632",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-28"
+},
+{
+"id": -110017,
+"lat": 43.7579426,
+"lon": -79.4105394,
+"tags": {
+"name": "Allstar Wings and Ribs",
+"amenity": "restaurant",
+"addr:housenumber": "4664",
+"addr:street": "Yonge St",
+"addr:unit": "23"
+},
+"inspected": "2026-07-10"
+},
+{
+"id": -110018,
+"lat": 43.7584461,
+"lon": -79.4098315,
+"tags": {
+"name": "Chillax Eatery",
+"amenity": "restaurant",
+"addr:housenumber": "4679",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-30"
+},
+{
+"id": -110019,
+"lat": 43.7591918,
+"lon": -79.4106971,
+"tags": {
+"name": "Pita Lite Shawarma",
+"amenity": "fast_food",
+"addr:housenumber": "4698",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-08-07"
+},
+{
+"id": -110020,
+"lat": 43.7596332,
+"lon": -79.4098727,
+"tags": {
+"name": "Glow Food",
+"amenity": "cafe",
+"addr:housenumber": "4711",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-08-07"
+},
+{
+"id": -110021,
+"lat": 43.7596418,
+"lon": -79.4098759,
+"tags": {
+"name": "Vanta Coffee",
+"amenity": "cafe",
+"addr:housenumber": "4711",
+"addr:street": "Yonge St",
+"addr:unit": "C102"
+},
+"inspected": "2026-08-26"
+},
+{
+"id": -110022,
+"lat": 43.75938,
+"lon": -79.41072,
+"tags": {
+"name": "Momo Coffee",
+"amenity": "cafe",
+"addr:housenumber": "4714",
+"addr:street": "Yonge St",
+"addr:unit": "2"
+},
+"inspected": "2025-12-24"
+},
+{
+"id": -110023,
+"lat": 43.7595544,
+"lon": -79.4109254,
+"tags": {
+"name": "Shell Select",
+"shop": "convenience",
+"addr:housenumber": "4722",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-08-17"
+},
+{
+"id": -110024,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Fiftylan",
+"amenity": "cafe",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "105"
+},
+"inspected": "2026-07-09"
+},
+{
+"id": -110025,
+"lat": 43.7604738,
+"lon": -79.4110284,
+"tags": {
+"name": "Lobster Factory",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "109-113"
+},
+"inspected": "2026-12-17"
+},
+{
+"id": -110026,
+"lat": 43.7604738,
+"lon": -79.4110284,
+"tags": {
+"name": "Cotti Coffee",
+"amenity": "cafe",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "110&114"
+},
+"inspected": "2026-07-06"
+},
+{
+"id": -110027,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Poke Eats",
+"amenity": "fast_food",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "118"
+},
+"inspected": "2026-10-13"
+},
+{
+"id": -110028,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Hey Niu Niu",
+"amenity": "cafe",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "119"
+},
+"inspected": "2026-06-26"
+},
+{
+"id": -110029,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "La Delight",
+"amenity": "cafe",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "121"
+},
+"inspected": "2026-06-22"
+},
+{
+"id": -110030,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Butter Pup Coffee",
+"amenity": "cafe",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "122"
+},
+"inspected": "2026-08-14"
+},
+{
+"id": -110031,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "A Sushi",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "131"
+},
+"inspected": "2026-08-14"
+},
+{
+"id": -110032,
+"lat": 43.7604738,
+"lon": -79.4110284,
+"tags": {
+"name": "Dubailevant",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "132"
+},
+"inspected": "2026-07-14"
+},
+{
+"id": -110033,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Panpan Noodle Bar",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "133"
+},
+"inspected": "2026-10-09"
+},
+{
+"id": -110034,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Soul Made Patisserie",
+"amenity": "cafe",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "134"
+},
+"inspected": "2026-07-06"
+},
+{
+"id": -110035,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Allwyn's",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "135"
+},
+"inspected": "2026-07-09"
+},
+{
+"id": -110036,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Ms. Shen",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "136"
+},
+"inspected": "2026-08-17"
+},
+{
+"id": -110037,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Da Da Noodles",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "137"
+},
+"inspected": "2026-08-10"
+},
+{
+"id": -110038,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Sanqin Restaurant",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "138"
+},
+"inspected": "2026-08-10"
+},
+{
+"id": -110039,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Big Guy Lamb Noodle",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "140"
+},
+"inspected": "2026-10-13"
+},
+{
+"id": -110040,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Jiangnan Dim Sum",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "142"
+},
+"inspected": "2026-09-04"
+},
+{
+"id": -110041,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Zabardast Biryani",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "143"
+},
+"inspected": "2026-08-11"
+},
+{
+"id": -110042,
+"lat": 43.7604738,
+"lon": -79.4110284,
+"tags": {
+"name": "Pepper Hakka",
+"amenity": "restaurant",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "144"
+},
+"inspected": "2026-07-20"
+},
+{
+"id": -110043,
+"lat": 43.7604824,
+"lon": -79.4110316,
+"tags": {
+"name": "Panda Bubble Tea",
+"amenity": "fast_food",
+"addr:housenumber": "4750",
+"addr:street": "Yonge St",
+"addr:unit": "164"
+},
+"inspected": "2026-06-24"
+},
+{
+"id": -110044,
+"lat": 43.7603607,
+"lon": -79.4103123,
+"tags": {
+"name": "Big Way Hot Pot",
+"amenity": "restaurant",
+"addr:housenumber": "4759-4789",
+"addr:street": "Yonge St",
+"addr:unit": "4775"
+},
+"inspected": "2026-09-17"
+},
+{
+"id": -110045,
+"lat": 43.7622648,
+"lon": -79.4108328,
+"tags": {
+"name": "Imperfect Fresh Eats",
+"amenity": "fast_food",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "117A"
+},
+"inspected": "2026-12-03"
+},
+{
+"id": -110046,
+"lat": 43.7622648,
+"lon": -79.4108328,
+"tags": {
+"name": "Bonjuk",
+"amenity": "restaurant",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "119"
+},
+"inspected": "2026-12-03"
+},
+{
+"id": -110047,
+"lat": 43.7622648,
+"lon": -79.4108328,
+"tags": {
+"name": "Subway",
+"amenity": "fast_food",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "200A"
+},
+"inspected": "2026-07-27"
+},
+{
+"id": -110048,
+"lat": 43.7623952,
+"lon": -79.4107692,
+"tags": {
+"name": "Classic Shanghai",
+"amenity": "restaurant",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "200B"
+},
+"inspected": "2026-10-22"
+},
+{
+"id": -110049,
+"lat": 43.7622648,
+"lon": -79.4108328,
+"tags": {
+"name": "Bourbon St. Grill",
+"amenity": "fast_food",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "202"
+},
+"inspected": "2026-09-24"
+},
+{
+"id": -110050,
+"lat": 43.7622648,
+"lon": -79.4108328,
+"tags": {
+"name": "Mean Poutine",
+"amenity": "fast_food",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "204"
+},
+"inspected": "2026-09-24"
+},
+{
+"id": -110051,
+"lat": 43.7622648,
+"lon": -79.4108328,
+"tags": {
+"name": "Island Caribbean",
+"amenity": "fast_food",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "205"
+},
+"inspected": "2026-10-29"
+},
+{
+"id": -110052,
+"lat": 43.7622648,
+"lon": -79.4108328,
+"tags": {
+"name": "Fresh Slice Pizza",
+"amenity": "fast_food",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "208"
+},
+"inspected": "2026-11-13"
+},
+{
+"id": -110053,
+"lat": 43.7622648,
+"lon": -79.4108328,
+"tags": {
+"name": "Cactus Club Cafe",
+"amenity": "restaurant",
+"addr:housenumber": "4841",
+"addr:street": "Yonge St",
+"addr:unit": "309"
+},
+"inspected": "2026-11-13"
+},
+{
+"id": -110054,
+"lat": 43.7629379,
+"lon": -79.4116368,
+"tags": {
+"name": "Gono Karaoke Plus",
+"amenity": "restaurant",
+"addr:housenumber": "4864",
+"addr:street": "Yonge St",
+"addr:unit": "2nd"
+},
+"inspected": "2026-09-24"
+},
+{
+"id": -110055,
+"lat": 43.7637666,
+"lon": -79.4112206,
+"tags": {
+"name": "Bunsik84",
+"amenity": "restaurant",
+"addr:housenumber": "4895",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-12-16"
+},
+{
+"id": -110056,
+"lat": 43.763968,
+"lon": -79.4112683,
+"tags": {
+"name": "Neway KTV",
+"amenity": "restaurant",
+"addr:housenumber": "4901A",
+"addr:street": "Yonge St",
+"addr:unit": "A"
+},
+"inspected": "2026-09-08"
+},
+{
+"id": -110057,
+"lat": 43.7640935,
+"lon": -79.4113031,
+"tags": {
+"name": "Blondies Pizza",
+"amenity": "fast_food",
+"addr:housenumber": "4903",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-12-01"
+},
+{
+"id": -110058,
+"lat": 43.7642866,
+"lon": -79.4113475,
+"tags": {
+"name": "Chapayon",
+"amenity": "restaurant",
+"addr:housenumber": "4909",
+"addr:street": "Yonge St",
+"addr:unit": "B"
+},
+"inspected": "2026-06-22"
+},
+{
+"id": -110059,
+"lat": 43.764161,
+"lon": -79.4119507,
+"tags": {
+"name": "Busan Deck",
+"amenity": "restaurant",
+"addr:housenumber": "4914",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-10-29"
+},
+{
+"id": -110060,
+"lat": 43.7645391,
+"lon": -79.4114078,
+"tags": {
+"name": "Dave's Hot Chicken",
+"amenity": "fast_food",
+"addr:housenumber": "4917",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-12-09"
+},
+{
+"id": -110061,
+"lat": 43.7642456,
+"lon": -79.4120384,
+"tags": {
+"name": "Barburrito",
+"amenity": "fast_food",
+"addr:housenumber": "4918",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-03-27"
+},
+{
+"id": -110062,
+"lat": 43.7642456,
+"lon": -79.4120384,
+"tags": {
+"name": "Woorijip",
+"amenity": "restaurant",
+"addr:housenumber": "4918",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-11-26"
+},
+{
+"id": -110063,
+"lat": 43.7643324,
+"lon": -79.4119505,
+"tags": {
+"name": "Pizzaiolo",
+"amenity": "fast_food",
+"addr:housenumber": "4920",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-08-10"
+},
+{
+"id": -110064,
+"lat": 43.764384,
+"lon": -79.4119661,
+"tags": {
+"name": "Kosam",
+"amenity": "restaurant",
+"addr:housenumber": "4922",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-01-05"
+},
+{
+"id": -110065,
+"lat": 43.764829,
+"lon": -79.4126792,
+"tags": {
+"name": "Sushi Cho",
+"amenity": "restaurant",
+"addr:housenumber": "4950",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-23"
+},
+{
+"id": -110066,
+"lat": 43.764829,
+"lon": -79.4126793,
+"tags": {
+"name": "XTSC Cafe",
+"amenity": "cafe",
+"addr:housenumber": "4950",
+"addr:street": "Yonge St",
+"addr:unit": "104"
+},
+"inspected": "2026-09-18"
+},
+{
+"id": -110067,
+"lat": 43.764829,
+"lon": -79.4126793,
+"tags": {
+"name": "Druxy's",
+"amenity": "restaurant",
+"addr:housenumber": "4950",
+"addr:street": "Yonge St",
+"addr:unit": "40"
+},
+"inspected": "2026-11-27"
+},
+{
+"id": -110068,
+"lat": 43.7652479,
+"lon": -79.4116287,
+"tags": {
+"name": "Shelby's Shawarma",
+"amenity": "fast_food",
+"addr:housenumber": "4969",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-08-19"
+},
+{
+"id": -110069,
+"lat": 43.7660288,
+"lon": -79.4124472,
+"tags": {
+"name": "Yonge Cafe Bistro",
+"amenity": "cafe",
+"addr:housenumber": "5000",
+"addr:street": "Yonge St",
+"addr:unit": "105"
+},
+"inspected": "2026-01-19"
+},
+{
+"id": -110070,
+"lat": 43.7665124,
+"lon": -79.4118441,
+"tags": {
+"name": "The Keg",
+"amenity": "restaurant",
+"addr:housenumber": "5015",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-12-15"
+},
+{
+"id": -110071,
+"lat": 43.7682888,
+"lon": -79.4122783,
+"tags": {
+"name": "Shinta Japanese BBQ",
+"amenity": "restaurant",
+"addr:housenumber": "5095",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-11-06"
+},
+{
+"id": -110072,
+"lat": 43.7682888,
+"lon": -79.4122783,
+"tags": {
+"name": "Real Fruit Bubble Tea",
+"amenity": "cafe",
+"addr:housenumber": "5095",
+"addr:street": "Yonge St",
+"addr:unit": "A11"
+},
+"inspected": "2026-08-12"
+},
+{
+"id": -110073,
+"lat": 43.7682888,
+"lon": -79.4122783,
+"tags": {
+"name": "Ichiban Asian",
+"amenity": "restaurant",
+"addr:housenumber": "5095",
+"addr:street": "Yonge St",
+"addr:unit": "A9A"
+},
+"inspected": "2026-09-04"
+},
+{
+"id": -110074,
+"lat": 43.7689032,
+"lon": -79.4130349,
+"tags": {
+"name": "Booster Juice",
+"amenity": "fast_food",
+"addr:housenumber": "5150",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-11-30"
+},
+{
+"id": -110075,
+"lat": 43.7689032,
+"lon": -79.4130349,
+"tags": {
+"name": "Sultans Mediterranean Grill",
+"amenity": "fast_food",
+"addr:housenumber": "5150",
+"addr:street": "Yonge St",
+"addr:unit": "F-6"
+},
+"inspected": "2026-09-21"
+},
+{
+"id": -110076,
+"lat": 43.7689032,
+"lon": -79.4130349,
+"tags": {
+"name": "Z-Teca",
+"amenity": "fast_food",
+"addr:housenumber": "5150",
+"addr:street": "Yonge St",
+"addr:unit": "F-7"
+},
+"inspected": "2026-07-15"
+},
+{
+"id": -110077,
+"lat": 43.7689032,
+"lon": -79.4130349,
+"tags": {
+"name": "Subway",
+"amenity": "fast_food",
+"addr:housenumber": "5150",
+"addr:street": "Yonge St",
+"addr:unit": "F3"
+},
+"inspected": "2026-12-14"
+},
+{
+"id": -110078,
+"lat": 43.7698324,
+"lon": -79.4126549,
+"tags": {
+"name": "Kinton Ramen",
+"amenity": "restaurant",
+"addr:housenumber": "5165",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-10-29"
+},
+{
+"id": -110079,
+"lat": 43.7699353,
+"lon": -79.4127825,
+"tags": {
+"name": "Shawarma Max",
+"amenity": "fast_food",
+"addr:housenumber": "5171",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-07-09"
+},
+{
+"id": -110080,
+"lat": 43.7699353,
+"lon": -79.4127825,
+"tags": {
+"name": "The Fry",
+"amenity": "fast_food",
+"addr:housenumber": "5171",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-12-15"
+},
+{
+"id": -110081,
+"lat": 43.7700174,
+"lon": -79.4127536,
+"tags": {
+"name": "Tokyo Grill",
+"amenity": "restaurant",
+"addr:housenumber": "5175",
+"addr:street": "Yonge St",
+"addr:unit": "1"
+},
+"inspected": "2026-12-07"
+},
+{
+"id": -110082,
+"lat": 43.770478,
+"lon": -79.4129034,
+"tags": {
+"name": "Qing Shu Spicy Hotpot",
+"amenity": "restaurant",
+"addr:housenumber": "5195",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-10-29"
+},
+{
+"id": -110083,
+"lat": 43.7705383,
+"lon": -79.4128664,
+"tags": {
+"name": "Pho 88 Restaurant",
+"amenity": "restaurant",
+"addr:housenumber": "5197",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-05-06"
+},
+{
+"id": -110084,
+"lat": 43.7706628,
+"lon": -79.4129481,
+"tags": {
+"name": "Teabydo North York",
+"amenity": "cafe",
+"addr:housenumber": "5203",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-28"
+},
+{
+"id": -110085,
+"lat": 43.7708397,
+"lon": -79.4129825,
+"tags": {
+"name": "Wako Sushi",
+"amenity": "restaurant",
+"addr:housenumber": "5213",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-03-26"
+},
+{
+"id": -110086,
+"lat": 43.7713088,
+"lon": -79.4130946,
+"tags": {
+"name": "Evviva",
+"amenity": "restaurant",
+"addr:housenumber": "5221",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-08"
+},
+{
+"id": -110087,
+"lat": 43.7721299,
+"lon": -79.4129367,
+"tags": {
+"name": "Uptown Cafe & Eatery",
+"amenity": "cafe",
+"addr:housenumber": "5255",
+"addr:street": "Yonge St",
+"addr:unit": "3"
+},
+"inspected": "2026-12-09"
+},
+{
+"id": -110088,
+"lat": 43.7726255,
+"lon": -79.4133468,
+"tags": {
+"name": "Hero Tea",
+"amenity": "cafe",
+"addr:housenumber": "5285",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-11-06"
+},
+{
+"id": -110089,
+"lat": 43.7726255,
+"lon": -79.4133468,
+"tags": {
+"name": "Meataa Seven",
+"amenity": "restaurant",
+"addr:housenumber": "5285",
+"addr:street": "Yonge St",
+"addr:unit": "2"
+},
+"inspected": "2026-06-26"
+},
+{
+"id": -110090,
+"lat": 43.7727489,
+"lon": -79.4134284,
+"tags": {
+"name": "Noodle Legend",
+"amenity": "restaurant",
+"addr:housenumber": "5287",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-21"
+},
+{
+"id": -110091,
+"lat": 43.7727179,
+"lon": -79.4134166,
+"tags": {
+"name": "Tai Mei Lu Wei",
+"amenity": "restaurant",
+"addr:housenumber": "5287",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-10-14"
+},
+{
+"id": -110092,
+"lat": 43.7727489,
+"lon": -79.4134284,
+"tags": {
+"name": "The Pot Home",
+"amenity": "restaurant",
+"addr:housenumber": "5287",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-08-12"
+},
+{
+"id": -110093,
+"lat": 43.7728179,
+"lon": -79.4134377,
+"tags": {
+"name": "M Cha Bar",
+"amenity": "cafe",
+"addr:housenumber": "5291",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-11-10"
+},
+{
+"id": -110094,
+"lat": 43.7732109,
+"lon": -79.4135479,
+"tags": {
+"name": "St. Louis Bar & Grill",
+"amenity": "restaurant",
+"addr:housenumber": "5307",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-11-24"
+},
+{
+"id": -110095,
+"lat": 43.7729943,
+"lon": -79.4141859,
+"tags": {
+"name": "Viet Holic",
+"amenity": "restaurant",
+"addr:housenumber": "5312",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-11-13"
+},
+{
+"id": -110096,
+"lat": 43.7733348,
+"lon": -79.4135476,
+"tags": {
+"name": "Midori Ramen",
+"amenity": "restaurant",
+"addr:housenumber": "5313",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-11"
+},
+{
+"id": -110097,
+"lat": 43.7733897,
+"lon": -79.4135464,
+"tags": {
+"name": "Gyuichi",
+"amenity": "restaurant",
+"addr:housenumber": "5315",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-30"
+},
+{
+"id": -110098,
+"lat": 43.7733897,
+"lon": -79.4135464,
+"tags": {
+"name": "Shiko Pot",
+"amenity": "restaurant",
+"addr:housenumber": "5315",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-06-19"
+},
+{
+"id": -110099,
+"lat": 43.7734763,
+"lon": -79.413667,
+"tags": {
+"name": "Gaima Rice Bowl",
+"amenity": "restaurant",
+"addr:housenumber": "5317",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-10-08"
+},
+{
+"id": -110100,
+"lat": 43.7734763,
+"lon": -79.413667,
+"tags": {
+"name": "General An Potsticker",
+"amenity": "restaurant",
+"addr:housenumber": "5317",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-01-16"
+},
+{
+"id": -110101,
+"lat": 43.7734763,
+"lon": -79.413667,
+"tags": {
+"name": "Machi Machi",
+"amenity": "cafe",
+"addr:housenumber": "5317",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-01-21"
+},
+{
+"id": -110102,
+"lat": 43.7734763,
+"lon": -79.413667,
+"tags": {
+"name": "Mister Wheel",
+"amenity": "restaurant",
+"addr:housenumber": "5317",
+"addr:street": "Yonge St",
+"addr:unit": "B"
+},
+"inspected": "2026-08-17"
+},
+{
+"id": -110103,
+"lat": 43.7735624,
+"lon": -79.4136032,
+"tags": {
+"name": "Mr. Fish",
+"amenity": "restaurant",
+"addr:housenumber": "5321",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-06-11"
+},
+{
+"id": -110104,
+"lat": 43.7736868,
+"lon": -79.4136681,
+"tags": {
+"name": "H Mart",
+"shop": "supermarket",
+"addr:housenumber": "5323",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-06-16"
+},
+{
+"id": -110105,
+"lat": 43.7732443,
+"lon": -79.4142448,
+"tags": {
+"name": "Owl of Minerva",
+"amenity": "restaurant",
+"addr:housenumber": "5324",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-10-07"
+},
+{
+"id": -110106,
+"lat": 43.773493,
+"lon": -79.4143284,
+"tags": {
+"name": "Owl of Minerva Meat Shop",
+"shop": "supermarket",
+"addr:housenumber": "5334",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-08-05"
+},
+{
+"id": -110107,
+"lat": 43.774439,
+"lon": -79.4144731,
+"tags": {
+"name": "Royal Persia",
+"amenity": "restaurant",
+"addr:housenumber": "5372",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-09-11"
+},
+{
+"id": -110108,
+"lat": 43.7744921,
+"lon": -79.4144845,
+"tags": {
+"name": "Horangee Sikdang",
+"amenity": "restaurant",
+"addr:housenumber": "5374",
+"addr:street": "Yonge St"
+},
+"inspected": "2026-01-13"
+}
+]
+}
