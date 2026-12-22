@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {TTC_NAMES,ttcRoute,stationLines} from './ttc-network.js';
+import {TTC_LINES,TTC_NAMES,ttcRoute,stationLines} from './ttc-network.js';
 import {metroMapSvg,metroMapLegend} from './metro-map.js';
 import {buildPortal} from './portal-arch.js';
 import {insideAura} from './regions.js';
@@ -96,6 +96,11 @@ export function portalAura(station){
   const u=[dx-ex,dz-ez],l=Math.hypot(...u)||1;
   return {center:[ex+u[0]/l*1.1,ez+u[1]/l*1.1],yaw:Math.atan2(-u[1]/l,u[0]/l)+Math.PI/2,halfAlong:1.3,halfAcross:.7,height:2.6};
 }
+// The way out of the entrance toward the street (unit vector), which the portal's doorway faces (spec 0115).
+export function portalFacing(station){
+  const [ex,ez]=station.entrance,[dx,dz]=station.destination,l=Math.hypot(dx-ex,dz-ez)||1;
+  return [(dx-ex)/l,(dz-ez)/l];
+}
 export function metroPortalAt(stations,position){
   for(const station of stations){
     if(!station.ready)continue;
@@ -136,7 +141,8 @@ export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}
 export function buildMetroPortals(stations,groundY){
   const root=new THREE.Group();root.name='toronto:metro-portals';
   const auras=stations.filter(s=>s.ready).flatMap(portalSites).map(s=>{
-    const box=portalAura(s),aura=buildPortal({box,variant:'metro',label:'Subway · '+s.name});aura.root.position.y+=groundY(...box.center);aura.root.name='toronto:metro-portal:'+s.id+(s.portals?.length?':'+s.osmEntrance:'');
+    const box=portalAura(s),aura=buildPortal({box,variant:'metro',label:'Subway · '+s.name,facing:portalFacing(s),
+      station:{name:s.name,lines:stationLines(s.id).map(id=>({id,name:TTC_LINES[id].name,color:TTC_LINES[id].color}))}});aura.root.position.y+=groundY(...box.center);aura.root.name='toronto:metro-portal:'+s.id+(s.portals?.length?':'+s.osmEntrance:'');
     root.add(aura.root);return {id:s.id,box,aura};
   });
   return {root,count:auras.length,

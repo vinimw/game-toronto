@@ -15,10 +15,10 @@ test('the label fades in between 24 m and 10 m and never flickers outside', () =
   assert.ok(labelOpacity(14) > labelOpacity(20), 'closer is brighter');
 });
 
-test('every kind of entrance has a variant; only subway and ferry draw a frame', () => {
+test('every kind of entrance has a variant; the ferry has a timber frame, the subway a doorway, the park its own pillars', () => {
   assert.deepEqual(Object.keys(PORTAL_VARIANTS).sort(), ['ferry', 'metro', 'park', 'ring']);
   assert.equal(PORTAL_VARIANTS.park.frame, null, 'the park gate has its own stone pillars');
-  assert.ok(PORTAL_VARIANTS.metro.frame && PORTAL_VARIANTS.ferry.frame);
+  assert.ok(PORTAL_VARIANTS.ferry.frame && PORTAL_VARIANTS.metro.station);
 });
 
 test('the portal tracks touching with the same box the game uses for travel, and hides far away', () => {
@@ -55,4 +55,14 @@ test('the portal draws and never travels: no scene-manager or ticket code in it'
 test('the ticket counter keeps the gold marker only', () => {
   const source = readFileSync(new URL('../src/ferry-service.js', import.meta.url), 'utf8');
   assert.match(source, /t\.kind!=='counter'/);
+});
+
+test('the subway doorway faces the street and carries the station and its lines', async () => {
+  const {portalFacing} = await import('../src/metro.js');
+  const [x, z] = portalFacing({entrance: [0, 0], destination: [3, 4]});
+  assert.ok(Math.abs(x - .6) < 1e-9 && Math.abs(z - .8) < 1e-9, 'unit vector toward the street');
+  assert.ok(PORTAL_VARIANTS.metro.station);
+  assert.ok(!PORTAL_VARIANTS.ferry.station && !PORTAL_VARIANTS.park.station, 'only the subway gets the TTC doorway');
+  const source = readFileSync(new URL('../src/portal-arch.js', import.meta.url), 'utf8');
+  assert.match(source, /SUBWAY · /, 'the sign says Subway · name');
 });

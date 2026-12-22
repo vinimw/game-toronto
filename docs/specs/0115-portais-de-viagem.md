@@ -11,8 +11,9 @@
 O card V19.1 (issue 60) pede portais melhores. Os três tipos (portão do High Park, entradas do metrô, portões da balsa) usavam o mesmo véu azul, e várias entradas de metrô ficavam escondidas (Union, Museum: só sobrava o brilho no chão). Na saída do High Park nada marcava o portal, e o balcão de tickets da balsa tinha azul e dourado juntos. O dono pediu uma PR só de portais. Marcadores de lojas e landmarks ficam para outra tarefa.
 
 ## Decisão
-1. **Um componente só** (`src/portal-arch.js`, `buildPortal`) em volta do véu existente, com variantes: `park` (sem moldura: o portão já tem pilares de pedra), `metro` (moldura de aço), `ferry` (moldura de madeira) e `ring` (círculo em campo aberto).
-2. **Visível de longe:** coluna de luz fina e aditiva, mais alta que as paredes das entradas.
+1. **Um componente só** (`src/portal-arch.js`, `buildPortal`) em volta da aura existente, com variantes: `park` (sem moldura: o portão já tem pilares de pedra), `metro` (porta de estação), `ferry` (moldura de madeira) e `ring` (círculo em campo aberto). O véu agora é um redemoinho translúcido com borda clara (`gate-aura.js`, estilo `swirl`), com contorno de luz e partículas subindo.
+1a. **Porta de estação (revisão 1, pela imagem de referência do dono):** estrutura escura com pilastras, letreiro "SUBWAY · NOME STATION" sobre a porta e na fachada com o círculo TTC, marquise com luzes embutidas, placa vermelha "TTC SUBWAY", totem com as linhas da estação e piso tátil amarelo. É só desenho (sem colisão), fica à frente da entrada, e só é montada quando ela chega a 70 m. A saída da High Park Station foi usada como modelo. O nome da estação e as linhas vêm do registro da TTC.
+2. **Visível de longe:** coluna de luz fina nos portais sem estrutura própria (parque, balsa, saída do parque); no metrô a própria porta, com letreiros, faz esse papel.
 3. **Nome do destino** flutuando sobre o portal ("Subway · Union", "High Park", "Back to Toronto"). Aparece a 24 m e fica inteiro a 10 m. O teste de profundidade o esconde atrás de paredes. O sprite só é criado quando ela chega perto.
 4. **Três estados:** longe, perto (12 m: chão e moldura mais fortes) e tocando (o brilho do véu que já existia).
 5. **Saída do High Park:** o círculo de toque de 5,3 m ganhou o portal `ring`, só no desenho; a interação não muda.
@@ -28,12 +29,14 @@ O card V19.1 (issue 60) pede portais melhores. Os três tipos (portão do High P
 
 ## Impactos e riscos
 - Nenhuma mudança em viagem, ticket, colisão, ids ou save. `portal-arch.js` não conhece o gerenciador de cenas nem a economia (teste).
+- A marquise (3,3 m de altura) pode cruzar a câmera por um instante; é só desenho.
+- A escada atrás da porta da imagem de referência não foi modelada: o redemoinho escuro faz esse papel.
 - Sem medição de FPS em aparelho real; o ambiente roda com render por software.
 
 ## Resultado
 **Arquivos:** `src/portal-arch.js` (novo), `src/metro.js`, `src/ferry-service.js`, `src/toronto-scene.js`, `src/world.js`, `src/local-map.js`, `src/main.js`, `src/styles.css`, `index.html`, `tests/portal-arch.test.js`.
 
-**Verificado:** `node --test tests/*.test.js`: 668 testes passam (6 novos). Chromium com GPU por software: portão do High Park, Union (antes escondido), portão da balsa, saída do High Park e minimapa com os losangos. Não rodados: celular físico, `npm run check:importer`, Safari.
+**Verificado:** `node --test tests/*.test.js`: 681 testes passam (7 novos neste arquivo). Chromium com GPU por software: portão do High Park, Union (antes escondido), portão da balsa, saída do High Park e minimapa com os losangos. Não rodados: celular físico, `npm run check:importer`, Safari.
 
 **Fora desta PR:** marcadores de loja e landmark, filtro por categoria no mapa, preparação para a casa (V20/V21).
 
