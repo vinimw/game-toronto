@@ -35,3 +35,5 @@ Descartados duplicar o GLB, copiar a animação inteira ou usar as coordenadas d
 - Smoke test real por Config → Actions em desktop e viewport mobile: tirar e recolocar concluídos, zero erros JavaScript.
 - Seleção dos dois personagens → jogo com o homem: uma única requisição da mochila, zero erros JavaScript, jogo visível. Evidências locais em `artifacts/reviews/man-backpack-0106/`.
 - **566 testes JavaScript passaram** (`node --test --test-concurrency=4 tests/*.test.js`); `npm run build` e `node tools/check-pages-dist.mjs` passaram. Não foi repetida a reimportação geográfica, pois não há mudança de geografia.
+
+Após incorporar a main com a correção da superfície da St Clair: os 35 testes direcionados de personagem/mochila, build e verificador Pages foram repetidos e passaram. Spec renumerada para 0106 para evitar o ID 0105 já integrado pela outra PR.
