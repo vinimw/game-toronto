@@ -191,3 +191,4 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 
 - 2026-12-20 — [0083](0083-chinatown-v15.md): novos eixos do corredor (Spadina Ave, Dundas St W, Baldwin St, McCaul St) levam o corredor a Chinatown a partir da St Patrick; os setores aprovados da University Ave não mudaram (só `28:0`/`28:1` ganharam prédios que faltavam no download e alguns ganharam a marca `chinatown`).
 - 2026-12-22 — [0112](0112-tela-de-viagem-do-metro.md): a viagem de metrô ganhou tela própria, escrita para a origem e o destino. A escolha da estação e a chegada não mudaram.
+- 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): a Linha 2 segue até Broadview (Sherbourne e Castle Frank só no mapa); Riverdale Park é uma área destacada, e o corredor ganha `OPEN_PARKS` e uma faixa de skyline a leste.

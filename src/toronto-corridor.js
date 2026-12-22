@@ -23,6 +23,7 @@ import {buildYongeStreetLife} from './yonge-street-life.js';
 import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
+import {atSunset} from './sunset.js'; // spec 0114
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
 import {dressingTrees} from './park-dressing.js';
 import {buildStreetcarStops} from './streetcar-stops.js';
@@ -342,7 +343,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   }
   if(!lawn.empty){
     const woods=(data.greens??[]).filter(isWood).map(g=>normalizeRing(g.points)).filter(Boolean);
-    const geometry=clearOfWoods(drapeOnGround(lawn.geometry(),3,{exact}),woods),mesh=new THREE.Mesh(geometry,lawnMaterial);
+    const geometry=clearOfWoods(drapeOnGround(lawn.geometry(),3,{exact,land:atSunset((data.bounds[0]+data.bounds[2])/2,(data.bounds[1]+data.bounds[3])/2)}),woods),mesh=new THREE.Mesh(geometry,lawnMaterial);
     mesh.name='toronto:corridor-lawns';mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();lawnMaterial.dispose();});
   }else lawnMaterial?.dispose();
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){

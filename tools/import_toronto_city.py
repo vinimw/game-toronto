@@ -206,6 +206,20 @@ def yonge_sheppard_keep(element, nodes):
     return element['type'] != 'way' or any(n in nodes and nodes[n]['lat'] >= YONGE_SHEPPARD_SOUTH for n in element.get('nodes', []))
 
 
+# Spec 0114: Riverdale Park, the Don Valley and what its lookout sees (tools/fetch_toronto_riverdale.py), merged under everything. Only what
+# reaches east of the older archives (they end near 79.372 W) is kept.
+RIVERDALE_SOURCE = ROOT / 'tools' / 'data' / 'toronto-riverdale.osm-source.json.gz'
+RIVERDALE_TREES = ROOT / 'tools' / 'data' / 'toronto-riverdale-trees.json.gz'
+RIVERDALE_MASSING = ROOT / 'tools' / 'data' / 'toronto-riverdale-massing.json.gz'
+RIVERDALE_WEST = -79.3715
+
+
+def riverdale_keep(element, nodes):
+    if element['type'] == 'node':
+        return not element.get('tags') or element['lon'] >= RIVERDALE_WEST
+    return element['type'] != 'way' or any(n in nodes and nodes[n]['lon'] >= RIVERDALE_WEST for n in element.get('nodes', []))
+
+
 # Spec 0102: south of Bloor St W, Lansdowne Ave to Spadina Ave, down to the terrain's south edge (tools/fetch_toronto_south.py), merged under
 # everything (first in the `under` list). The V4 corridor tiles (runs of tiles within 750 m of Bloor St) win where they overlap; only what reaches
 # outside them is added.
@@ -1212,7 +1226,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((RIVERDALE_SOURCE, riverdale_keep), (YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and YONGE_SHEPPARD_SOURCE.exists():
         from toronto_corridor import yonge_sheppard_edits
         print('Yonge & Sheppard (spec 0109):', yonge_sheppard_edits(wide, ORIGIN))
@@ -1254,6 +1268,10 @@ def main(argv=None):
     if YONGE_SHEPPARD_TREES.exists():  # spec 0109: ward 18, Highway 401 to Finch Ave
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(YONGE_SHEPPARD_TREES.read_bytes()))['trees'] if t['id'] not in seen]
+    if RIVERDALE_TREES.exists():  # spec 0114: wards 11, 13 and 14, around the Don Valley
+        from toronto_corridor import placed_trees
+        seen = {t['id'] for t in trees_body['trees']}
+        trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(RIVERDALE_TREES.read_bytes()))['trees']) if t['id'] not in seen]
     if ANNEX_TREES.exists():  # spec 0089 (revisão 1): wards 10, 11 and 12, between Casa Loma and Bloor St
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(ANNEX_TREES.read_bytes()))['trees'] if t['id'] not in seen]
@@ -1274,6 +1292,9 @@ def main(argv=None):
         massing = json.loads(gzip.decompress(MASSING_SOURCE.read_bytes())) if MASSING_SOURCE.exists() else None
         if massing and YONGE_SHEPPARD_MASSING.exists():  # spec 0109
             massing['shapes'] += json.loads(gzip.decompress(YONGE_SHEPPARD_MASSING.read_bytes()))['shapes']
+        if massing and RIVERDALE_MASSING.exists():  # spec 0114: only east of the older archives, whose heights stay as they are
+            massing['shapes'] += [s for s in json.loads(gzip.decompress(RIVERDALE_MASSING.read_bytes()))['shapes']
+                                  if min(lon for part in s['parts'] for lon, _ in part) >= RIVERDALE_WEST]
         grid = tc.massing_index(massing, local) if massing else None
         heights = lambda ring: tc.massing_height(ring, grid)
         heights.grid = grid  # spec 0043 (revisão 12): the Massing pieces themselves, for the CN district
@@ -1283,6 +1304,8 @@ def main(argv=None):
             north = max(north, terrain_wgs[2])
         if YONGE_SHEPPARD_SOURCE.exists():
             north = max(north, ORIGIN['lat'] - tc.YONGE_SHEPPARD_CONTEXT[1] / 111_320)  # spec 0109: beyond the terrain grid, on its own patch
+        if RIVERDALE_SOURCE.exists():
+            east = max(east, ORIGIN['lon'] + tc.RIVERDALE_CONTEXT[2] / (111_320 * math.cos(math.radians(ORIGIN['lat']))))  # spec 0114
         lo, hi = local(south, west), local(north, east)
         playable, corridor_context = tc.classify_sectors(axes, output['bbox'], [lo[0], hi[1], hi[0], lo[1]])
         old_context = set(cells(project_bbox(CONTEXT_BBOX)))
@@ -1364,7 +1387,7 @@ def main(argv=None):
         print('Centreline:', {k: v for k, v in (corridor_report['centreline'] or {}).items() if k != 'nameDifferences'})
         region -= waterfront_sectors
         split = {sid: body for sid, body in split.items() if sid not in waterfront_sectors}
-        extent = playable | region
+        extent = playable | region | set(cells(list(tc.RIVERDALE_SKYLINE)))  # spec 0114: and the towers its lookout sees
         skyline = skyline_layer(wide, extent, output['bbox'], heights, landmark_ids_all)
         # Spec 0043: the CN Tower placeholder is gone; the landmarks have their own file and models.
         (args.output.parent / SKYLINE_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-skyline', 'origin': ORIGIN, 'buildings': skyline,
