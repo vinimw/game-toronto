@@ -28,6 +28,7 @@ import {createStreetcarService} from './streetcar-service.js';
 import {createFerryService} from './ferry-service.js';
 import {groundTile} from './toronto-ground.js';
 import {createWaterfront} from './toronto-waterfront.js';
+import {frontStreetPlan} from './front-street.js';
 import {buildGardiner,isElevatedRoad} from './toronto-gardiner.js';
 
 // Art of the real Toronto scene (docs/specs/0015, revision "cena Toronto"): OSM
@@ -232,6 +233,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const avenue=avenueOf(world.city?.overview?.drives?.length?avenueTrafficPlan(world.city.overview.drives):null,{cars:96,prefix:'toronto-avenue-car:',name:'toronto:avenue-traffic'});
   const stClair=avenueOf(line?splitAvenuePlan(line.data.carriageways):null,{cars:48,prefix:'toronto-stclair-car:',name:'toronto:stclair-traffic'});
   const sheppard=avenueOf(world.city?.overview?.crossDrives?.length?crossingTrafficPlan(world.city.overview.crossDrives):null,{cars:112,prefix:'toronto-sheppard-car:',name:'toronto:sheppard-traffic'}); // spec 0109
+  const front=avenueOf(world.city?.corridor?frontStreetPlan():null,{cars:28,prefix:'toronto-front-car:',name:'toronto:front-traffic'}); // spec 0113
   // Spec 0099: the 512 St Clair streetcar. She steps off only where she can stand.
   const streetcar=line?createStreetcarService({scene,line,quality,obstacles:physicalObstacles,canStand:([x,z])=>!physicalObstacles.query(x,z,.38)}):null;
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
@@ -270,7 +272,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
-    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,quayTraffic:quay?.stats??null,avenueTraffic:avenue?.stats??null,stClairTraffic:stClair?.stats??null,sheppardTraffic:sheppard?.stats??null,streetcar:streetcar?.stats??null,furniture:furniture?.stats??null,
+    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,quayTraffic:quay?.stats??null,avenueTraffic:avenue?.stats??null,stClairTraffic:stClair?.stats??null,sheppardTraffic:sheppard?.stats??null,frontTraffic:front?.stats??null,streetcar:streetcar?.stats??null,furniture:furniture?.stats??null,
     sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,landmarks:landmarks?.stats()??null,metroPortals:portals.count,waterfront:waterfront?.stats()??null,streetTreesDropped:streetTrees.dropped.length});
   return {
     update(position,velocity,_view,frame){
@@ -281,7 +283,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         const near=Boolean(position)&&atQuay(position);quay.root.visible=near;
         if(near){quay.update(dt,position);quay.syncObstacles(physicalObstacles,position);}else quay.clearObstacles(physicalObstacles);
       }
-      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);streetcar?.update(dt,position??null);
+      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);front?.update(dt,position??null,now);streetcar?.update(dt,position??null);
       if(position)streaming.update(position,velocity);
       waterfront?.update(position??null,now/1000);
       ferry?.update(dt,position??null);
@@ -307,7 +309,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     // Spec 0101: a playable square of the city that is still on its way (she waits at its edge).
     sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectors.find(s=>s.id===id)?.corridor);},
     landmarkBounds:()=>null,
-    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);stClair?.setQuality(profile);sheppard?.setQuality(profile);streetcar?.setQuality(profile);buildForest();streaming.rebuild();},
+    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);stClair?.setQuality(profile);sheppard?.setQuality(profile);front?.setQuality(profile);streetcar?.setQuality(profile);buildForest();streaming.rebuild();},
     city:state,
     stats:()=>({sectors:[
       ...streaming.stats().sectors,
@@ -321,7 +323,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();ferry?.dispose();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();streetcar?.dispose();streaming.dispose();furniture?.dispose();
+      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();front?.dispose();streetcar?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
   };
