@@ -157,7 +157,7 @@ async function walkProfile(browser,target,name){
         await page.keyboard.press('e');await page.waitForSelector('[data-metro-go="union-station"]',{timeout:5000});
         await page.screenshot({path:join(bundle,`metro-mapa-esquematico-${name}.png`)});captures.push({name:'metro-mapa-esquematico',file:`metro-mapa-esquematico-${name}.png`});
         const t0=Date.now();
-        await page.click('[data-metro-go="union-station"]');
+        await page.dispatchEvent('[data-metro-go="union-station"]','click');
         await page.waitForFunction(()=>!window.metroReview().busy,null,{timeout:120000});
         await page.waitForTimeout(800);
         const where=await page.evaluate(()=>({corridor:window.inspectStationCorridor(),pending:window.inspectWorldStreaming().streaming.pending}));

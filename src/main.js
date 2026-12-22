@@ -9,6 +9,7 @@ import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
+import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
 import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
@@ -1021,7 +1022,7 @@ function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
   void preloadSubwayTravel(); // spec 0112
   showModal(metroMarkup(metroStations,from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
-  for(const button of $('modal-content').querySelectorAll('[data-metro-go]'))button.onclick=()=>travelMetro(from.id,button.dataset.metroGo);
+  bindMetroMap($('modal-content'),{onTravel:to=>travelMetro(from.id,to)});
 }
 // Spec 0112: the trip has its own screen, written for the two stations.
 const subwayTravel=createSubwayTravel($('app'));

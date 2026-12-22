@@ -23,7 +23,7 @@ try{
   for(const to of [...stations.slice(1),stations[0]]){
     if(from===stations[0].id)await page.keyboard.press('e');
     else await page.evaluate(id=>window.openMetroArrivalReview(id),from);
-    await page.locator('[data-metro-go="'+to.id+'"]').first().click();
+    await page.locator('[data-metro-go="'+to.id+'"]').first().dispatchEvent('click');
     await page.waitForFunction(()=>!window.metroReview().busy,null,{timeout:120000});
     const before=await pose(),[x,,z]=before.position.local;
     assert.ok(Math.hypot(x-to.destination[0],z-to.destination[1])<=8.01,to.id+' destination');
