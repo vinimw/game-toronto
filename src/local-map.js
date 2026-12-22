@@ -199,24 +199,37 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   // Spec 0106: labels are queued and drawn by priority; one that would overlap a label already placed, or repeat
   // a name already on the map, is dropped. At any zoom the most useful names stay readable.
   const queued=[];
-  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false,priority=1}={})=>{
+  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false,priority=1,marker=null}={})=>{
     const [x,y]=xy(point);if(!anywhere&&(x<left||x>right||y<top||y>bottom))return;
-    queued.push({text,x,y,color,size,align,angle,priority,order:queued.length});
+    queued.push({text,x,y,color,size,align,angle,priority,order:queued.length,marker:marker&&xy(marker)});
   };
   const flushLabels=()=>{
     // Spec 0106: icons are obstacles too: labels never sit on the player, a station square or a place marker.
     const icon=([px,py],r=9)=>[px-r,py-r,px+r,py+r];
-    const placed=[icon(xy(position),10),...portals.map(p=>icon(xy(p.position))),...arrivals.map(a=>icon(xy(a.entrance),8))],seen=new Set();
+    const icons=[icon(xy(position),10),...portals.map(p=>icon(xy(p.position))),...arrivals.map(a=>icon(xy(a.entrance),8))],placed=[],seen=new Set();
+    const hits=(rect,list)=>list.some(r=>rect[0]<r[2]&&rect[2]>r[0]&&rect[1]<r[3]&&rect[3]>r[1]);
     for(const item of queued.sort((a,b)=>b.priority-a.priority||a.order-b.order)){
-      const {text,x,y,color,size,align,angle,priority}=item;
+      const {text,color,size,angle,priority,marker}=item;
       const name=text.replace(/^✓ /,'');
-      if(x<-40||x>width+40||y<-20||y>height+20||seen.has(name))continue;
+      if(item.x<-40||item.x>width+40||item.y<-20||item.y>height+20||seen.has(name))continue;
       ctx.font=`700 ${size}px system-ui`;
       const w=(ctx.measureText(text)?.width??text.length*size*.6)+4,h=size+3;
-      const x0=align==='right'?x-w:align==='left'?x:x-w/2,rect=[x0,y-h,x0+w,y+2];
-      if(priority<6&&placed.some(r=>rect[0]<r[2]&&rect[2]>r[0]&&rect[1]<r[3]&&rect[3]>r[1]))continue;
-      placed.push(rect);seen.add(name);
-      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;
+      // A place's name tries above its icon, then below, then to either side, before it is dropped.
+      const spots=[[item.x,item.y,item.align]];
+      if(marker){const [mx,my]=marker;spots.push([mx,my+8+size,'center'],[mx+10,my+4,'left'],[mx-10,my+4,'right']);}
+      let spot=null;
+      // Pass 0 avoids labels and icons; pass 1 (stations and landmarks only) accepts sitting beside an icon, never over a label.
+      for(const pass of priority>=4?[0,1]:[0]){
+        for(const [x,y,align] of spots){
+          const x0=align==='right'?x-w:align==='left'?x:x-w/2,rect=[x0,y-h,x0+w,y+2];
+          if(priority<6&&(hits(rect,placed)||pass===0&&hits(rect,icons)))continue;
+          spot={x,y,align,rect};break;
+        }
+        if(spot)break;
+      }
+      if(!spot)continue;
+      placed.push(spot.rect);seen.add(name);
+      ctx.save();ctx.translate(spot.x,spot.y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=spot.align;
       ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
     }
     queued.length=0;
@@ -268,14 +281,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       if(arrival.place){
         // Spec 0072: a place of the waterfront, a teal dot.
         ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fillStyle='#2f7d86';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
-        if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true,priority:arrival.next?5:3});
+        if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true,priority:arrival.next?5:3,marker:arrival.entrance});
         continue;
       }
       if(arrival.landmark){
         // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
         ctx.beginPath();ctx.moveTo(sx,sy-11);ctx.lineTo(sx+6,sy+5);ctx.lineTo(sx-6,sy+5);ctx.closePath();
         ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
-        label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true,priority:arrival.next?5:4});
+        label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true,priority:arrival.next?5:4,marker:arrival.entrance});
         if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,10,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
         continue;
       }
@@ -283,11 +296,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
         // The main destination: a larger marker with a star.
         ctx.beginPath();ctx.arc(sx,sy,9,0,Math.PI*2);ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
         ctx.fillStyle='#fffaf0';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText('★',sx,sy+4);
-        label((arrival.reached?'✓ ':'')+'Union Station',[arrival.entrance[0],arrival.entrance[1]-16/scale],{color:'#93475b',size:11,anywhere:true,priority:6});
+        label((arrival.reached?'✓ ':'')+'Union Station',[arrival.entrance[0],arrival.entrance[1]-16/scale],{color:'#93475b',size:11,anywhere:true,priority:6,marker:arrival.entrance});
         continue;
       }
       ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
-      label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4});
+      label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4,marker:arrival.entrance});
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
     // Spec 0106: district names go through the same overlap check as every other label (lowest priority).
