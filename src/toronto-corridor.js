@@ -18,6 +18,7 @@ import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {buildYongeStreetLife} from './yonge-street-life.js';
+import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
@@ -194,11 +195,13 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0083 (revisão 4): the lawn of the facade setback, over the boulevard paving and under the sidewalks.
   plazas.push([sector.lawns.map(points=>({points})),meadow,.022]);
   // Spec 0095: the floor of a mapped wood is darker and browner than a lawn (shade and leaf litter), on the flat batch.
-  const woodFloor=new THREE.Color(0x56603a);
+  // Spec 0097: only a little darker than the meadow and drawn in the same textured lawn mesh: as a flat dark polygon its hard edge read as a giant
+  // shadow, and where it crossed the slopes of the ravines its border stepped against the lawn (two meshes at nearly the same height).
+  const woodFloor=new THREE.Color(0x5f7c45);
   for(const [items,color,y] of [...plazas,[(data.greens??[]).filter(g=>!isWood(g)),meadow,.015],[(data.greens??[]).filter(isWood),woodFloor,.015],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
-    const into=color===meadow&&lawnMaterial?lawn:flat;
+    const into=(color===meadow||color===woodFloor)&&lawnMaterial?lawn:flat;
     for(const [i,j,k] of tri)into.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);
   }
   // Spec 0097: pitches, play areas and pools of the playable sectors around Sherwood Park, flat on the ground over the lawns.
@@ -348,6 +351,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
+  // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.
+  const sherwood=buildSherwoodDressing(id,data,quality);
+  if(sherwood){root.add(sherwood.root);obstacles.push(...sherwood.obstacles);disposers.push(()=>sherwood.dispose());}
   lap('ground');yield;mark=performance.now();
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
   const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));
