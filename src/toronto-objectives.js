@@ -1,3 +1,4 @@
+import {broadwayAnchors} from './broadway-campus.js';
 import {parkerEntrance} from './the-parker.js';
 import {line5Entrance} from './line-5-condos.js';
 import {parkwoodEntrance} from './parkwood.js';
@@ -119,12 +120,16 @@ export const TORONTO_ARRIVALS=[
     reached:"Ward's Island Beach discovered: a quiet beach looking out to the lake."},
   {id:'centre-island-beach',name:'Centre Island Beach',full:'Centre Island Beach',discovery:true,place:true,address:'Centre Island, Toronto Islands',
     reached:'Centre Island Beach discovered: sand, umbrellas and Lake Ontario to the horizon.'},
+  {id:'north-toronto-collegiate',name:'North Toronto CI',full:'North Toronto Collegiate Institute',place:true,discovery:true,address:'17 Broadway Ave',reached:'North Toronto Collegiate Institute discovered.'},
+  {id:'ntci-athletics',name:'North Toronto Field',full:'North Toronto Collegiate Field',place:true,discovery:true,address:'Broadway Ave',reached:'North Toronto Collegiate Field discovered.'},
+  {id:'st-monicas-church',name:"St. Monica's Church",full:"St. Monica's Catholic Church",place:true,discovery:true,address:'44 Broadway Ave',reached:"St. Monica's Catholic Church discovered."},
 ];
 
 // The arrivals with their places in this world, in order; those without a place are left out.
 export function torontoArrivals(city){
   if(!city)return [];
-  const places={'high-park-station':city.station,...Object.fromEntries((city.ttcStations??[]).map(s=>[s.id,s])),
+  const places={...Object.fromEntries(broadwayAnchors(city.landmarks?.landmarks).map(a=>[a.landmark,{entrance:a.position,destination:a.position,arrivalRadius:7}])),
+    'high-park-station':city.station,...Object.fromEntries((city.ttcStations??[]).map(s=>[s.id,s])),
     ...Object.fromEntries((city.corridorStations??[]).map(s=>[s.id,{...s,entrance:s.entrances.find(e=>e.main)?.position,arrivalRadius:4}])),
     // Spec 0043: a landmark's arrival is its mapped entrance (reached within 7 m, from outside).
     // Spec 0078: The Parker has no mapped entrance node: its lobby door comes from its outline (the-parker.js).

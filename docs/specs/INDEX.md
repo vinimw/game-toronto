@@ -103,3 +103,4 @@ Ler este arquivo **antes** de qualquer task. Regras em [README.md](README.md).
 Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e seguem reservados.
 
 | [0092](0092-coyote-rig-demo.md) | Coyotes animados na Montclair Avenue e cartografia detalhada de todo o mapa | implementada | assets, personagem, render, performance | 0011, 0005 |
+| [0100](0100-broadway-escola-campo-igreja.md) | Broadway Avenue: North Toronto Collegiate, campo com pista e St. Monica's Church | implementada | mapa-dados, render, colisão, assets, performance | 0043, 0077, 0078, 0079, 0092 |
