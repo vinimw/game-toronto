@@ -7,7 +7,9 @@ import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.
 import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
+import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
+import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
 import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
@@ -37,6 +39,7 @@ import './mobile-hud.css';
 import './memory.css';
 import './map-hud.css';
 import './loading-screen.css';
+import './subway-travel.css';
 import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
 import {loadRegion} from './scenes/load-region.js';
@@ -1017,21 +1020,24 @@ async function travelFerry(terminalId,destinationId){
 // Spec 0019: the metro, from a station's portal to another station already reached on foot.
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
+  void preloadSubwayTravel(); // spec 0112
   showModal(metroMarkup(metroStations,from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
-  for(const button of $('modal-content').querySelectorAll('[data-metro-go]'))button.onclick=()=>travelMetro(from.id,button.dataset.metroGo);
+  bindMetroMap($('modal-content'),{onTravel:to=>travelMetro(from.id,to)});
 }
+// Spec 0112: the trip has its own screen, written for the two stations.
+const subwayTravel=createSubwayTravel($('app'));
 async function travelMetro(fromId,toId){
   const to=metroStations.find(s=>s.id===toId);
-  if(!to||metroBusy||manager.loading)return;
+  const trip=to&&subwayTrip(fromId,toId,Object.fromEntries(metroStations.map(s=>[s.id,s.name])));
+  if(!trip||metroBusy||manager.loading)return;
   metroBusy=true;closeModal();controls.reset();hideToast();
   $('action-wrap').classList.add('hidden');nearMetro=null;
   let message;
   const streaming=stats.streaming;
   try{
-    await manager.fade(true,'Subway · '+to.name);
-    $('transition-stage').textContent='Preparing the station exit';
+    await subwayTravel.open(trip);
     // The sectors around the exit are built before she stands there (no pop-in, no void).
-    await streaming?.primeSurroundings?.(to.destination,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparing the exit · ${done} of ${total} sections`;}});
+    await streaming?.primeSurroundings?.(to.destination,{report:subwayTravel.report});
     const bloorExit=to.source==='0018';
     const arrivalYaw=bloorExit?to.heading+Math.PI/2:to.heading;
     const canopy=to.id==='high-park-station'&&world.features.find(f=>f.stationPart==='canopy');
@@ -1053,10 +1059,11 @@ async function travelMetro(fromId,toId){
     Object.assign(view,current);recentering.reset();coupledRig.reset(arrivalYaw);cameraClearance=null;
     streaming?.update?.([x,z],[0,0]);
     gameState.save();
+    await subwayTravel.arrive();
     message=`Arrived at ${to.name}.`;
   }catch(error){console.error('Metro travel failed:',error);message='The subway trip is not available right now. Try again.';}
   finally{
-    try{await manager.fade(false,'Subway');}finally{metroBusy=false;}
+    try{await subwayTravel.close();}finally{metroBusy=false;}
     showToast(message,4000);
   }
 }

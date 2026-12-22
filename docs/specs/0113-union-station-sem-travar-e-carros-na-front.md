@@ -35,7 +35,7 @@ Causas encontradas:
 - Preparar o setor `34:4`: de 5 679 ms para 16 ms (Node); `32:4`: de 777 para 20 ms; `33:4`: de 392 para 2 ms. No navegador, a mesma etapa foi de 3 746 para 15 ms.
 - Custo por quadro na vista do print, com a fachada nova e os carros: de 233 para 239 chamadas de desenho e de 1,23 para 1,30 milhão de triângulos.
 - Os 56 setores comparados têm os mesmos volumes de antes.
-- 654 testes do jogo e 17 do importador passaram; build passou. Novos testes em `tests/union-station.test.js`.
+- 662 testes do jogo (já com as PRs 108 e 109) e 17 do importador passaram; build passou. Novos testes em `tests/union-station.test.js`.
 - **Não medido:** FPS em aparelho real. As medições usaram renderização por software.
 
 ## Notas posteriores
