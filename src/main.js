@@ -581,7 +581,7 @@ function toggleMap(force){
   $('map-backdrop').classList.toggle('hidden',!open);
   for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){mapCenter=null;mapRadius=800;mapZoom='corridor';syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  if(open){mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
   else if(!manager.loading){
     const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
     trigger.focus({preventScroll:true});
@@ -1232,7 +1232,7 @@ $('map-recenter').addEventListener('click',()=>{
 });
 function syncMapZoom(){
   const zoom=mapZoom;
-  $('map-zoom').textContent=zoom==='local'?'Whole corridor':'Near you';
+  $('map-zoom').textContent=zoom==='local'?'Whole map':'Near you';
   $('map-zoom').setAttribute('aria-pressed',String(zoom==='corridor'));
   drawExpandedMap();
 }
@@ -1244,18 +1244,47 @@ expandedCanvas.addEventListener('click',event=>{
   const rect=expandedCanvas.getBoundingClientRect();
   const target=mapView.targetAt(event.clientX-rect.left,event.clientY-rect.top);
   if(!target)return;
+  selectMapTarget(target,{toggle:true});
+});
+function selectMapTarget(target,{toggle=false}={}){
   stopNavigationWorker();
-  navigation=navigation?.target.id===target.id?null:{target,points:null,steps:['Calculating route…']};
+  navigation=toggle&&navigation?.target.id===target.id?null:{target,points:null,steps:['Calculating route…']};
   navigationAt=null;minimapFrame=null;
   renderNavigationSteps();
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
+}
+// Spec 0108: a searchable list of places (nearest first), so the map never needs a lucky click on a tiny marker.
+function renderMapPlaces(){
+  const query=$('map-search').value.trim().toLowerCase(),[px,pz]=[avatar.root.position.x,avatar.root.position.z];
+  const rows=arrivalList.filter(a=>!query||(a.full+' '+(a.address??'')).toLowerCase().includes(query))
+    .map(a=>({a,d:Math.hypot(a.entrance[0]-px,a.entrance[1]-pz)})).sort((x,y)=>x.d-y.d).slice(0,query?40:10);
+  const items=rows.map(({a,d})=>{
+    const item=document.createElement('li'),button=document.createElement('button');
+    button.type='button';button.dataset.id=a.id;
+    const name=document.createElement('span');name.textContent=(hasArrived(a.id)?'✓ ':'')+a.full;
+    const far=document.createElement('small');far.textContent=d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1)+' km';
+    button.append(name,far);item.append(button);return item;
+  });
+  if(!items.length){const empty=document.createElement('li');empty.className='empty';empty.textContent='No place matches.';items.push(empty);}
+  $('map-places').replaceChildren(...items);
+}
+$('map-search').addEventListener('input',renderMapPlaces);
+$('map-places').addEventListener('click',event=>{
+  const target=arrivalList.find(a=>a.id===event.target.closest('button')?.dataset.id);
+  if(!target)return;
+  mapCenter=[...target.entrance];mapRadius=450;
+  selectMapTarget(target);
+  setMapZoom('local');
 });
 function zoomMap(factor,point){
   if(!mapView||!world.city?.corridor)return;
   const rect=expandedCanvas.getBoundingClientRect();
+  const fromButton=!point;
   point??=mapView.pointAt(rect.width/2,rect.height/2);
   if(!point||mapZoom==='corridor'&&factor>=1)return;
+  // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
+  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(18000,mapView.radius*factor));setMapZoom('local');return;}
   const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
   if(radius>=18000){setMapZoom('corridor');return;}
   const ratio=radius/mapView.radius;
@@ -1292,14 +1321,16 @@ function drawExpandedMap(){
 }
 const minimapButton=$('minimap-button'),minimapCanvas=$('minimap-canvas');
 const minimapLayout=matchMedia('(min-width: 901px) and (min-height: 480px) and (pointer: fine)');
-let minimapFrame=null,minimapNextUpdate=0;
+let minimapFrame=null,minimapNextUpdate=0,minimapReadyAt=null;
 minimapLayout.addEventListener('change',()=>{minimapFrame=null;});
 new ResizeObserver(()=>{minimapFrame=null;}).observe(minimapCanvas);
 function updateMinimap(time){
   const visible=minimapLayout.matches&&!manager.loading;
   minimapButton.classList.toggle('hidden',!visible);
   if(!visible||modalOpen||mapOpen||time<minimapNextUpdate)return;
-  ensureMapDetail(world,refreshMapDetail);
+  // Spec 0108: the 11 MB map layer waits until the scene has been running a few seconds (the overview streets draw meanwhile).
+  minimapReadyAt??=time+5000;
+  if(time>=minimapReadyAt)ensureMapDetail(world,refreshMapDetail);
   minimapNextUpdate=time+125;
   const {x,z}=avatar.root.position,yaw=avatar.root.rotation.y;
   updateNavigation([x,z]);
