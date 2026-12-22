@@ -1,5 +1,6 @@
 import {sinkUnderRamps} from './streetcar-tunnel.js';
 import {createCharacterShadow} from './world-shadows.js';
+import {createSunset} from './sunset.js';
 import {corridorTreeObstacles} from './park-corridor-trees.js';
 import {cherryPlacements} from './cherry-hill-art.js';
 import {createObstacleGrid} from './world-obstacles.js';
@@ -127,6 +128,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   const hemi=new THREE.HemisphereLight(style.hemisphere.sky,style.hemisphere.ground,style.hemisphere.strength);scene.add(hemi);
   const sun=new THREE.DirectionalLight(style.sun.color,style.sun.strength);sun.position.set(...style.sun.position);scene.add(sun);
   const characterShadow=createCharacterShadow(scene,sun,world.terrain?new THREE.Vector3(-44,63,-32):null);
+  if(world.city?.riverdale)world.city.sunset=createSunset(scene,{hemi,sun,shadow:characterShadow}); // spec 0115
   const {terrain}=world;
   // Spec 0018: the Toronto scene's HRDEM ground (not world.terrain, which drives the park's own art).
   const ground=world.dataset==='toronto-city'?world.city?.ground??null:null;
@@ -367,7 +369,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   const memoryPoints=resolveMemoryPoints(regionId,world,canWalk);
   const animateMarkers=addMemoryMarkers(scene,memoryPoints,terrain);
   const animateMemoryMarkers=clock=>{animateMarkers(clock);for(const pond of ponds)pond.update(clock);};
-  // Spec 0114: in the real park the way back to Toronto is a plain circle of touch; it gets a ring portal (glow, column of light and
+  // Spec 0115: in the real park the way back to Toronto is a plain circle of touch; it gets a ring portal (glow, column of light and
   // the name), so the exit reads as a way out like the gate does from the city. Drawn only; the interaction circle is unchanged.
   const exitPortals=world.mode==='osm'?portals.filter(portal=>!portal.aura).map(portal=>{
     const [px,pz]=portal.position,drawn=buildPortal({box:{center:[px,pz],yaw:0,halfAlong:portal.radius,halfAcross:portal.radius,height:.1},variant:'ring',radius:portal.radius,label:portal.label});

@@ -10,6 +10,7 @@ import {casaLomaEntrance} from './casa-loma.js';
 import {plazaArrival} from './tower-hill-plaza.js';
 import {spadinaEntrance} from './spadina-house.js';
 import {izakayaEntrance} from './baldwin-23.js';
+import {LOOKOUT} from './riverdale-park.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
 // discovery in `progress.arrivals` (never in the album); the objective points at the first one
@@ -39,6 +40,11 @@ export const TORONTO_ARRIVALS=[
     reached:'Sheppard–Yonge station discovered, at Yonge St and Sheppard Ave. The restaurants of Yonge St run north from here, past Mel Lastman Square; Emerald Park is just south.'},
   {id:'north-york-centre-station',name:'North York Centre',full:'North York Centre Station',discovery:true,
     reached:'North York Centre station discovered, at Empress Walk. Mel Lastman Square is across Yonge St, and more restaurants line the street north to Church Ave.'},
+  // Spec 0114: Riverdale, reached by subway: Broadview Station, and the lookout of the park (a place discovery).
+  {id:'broadview-station',name:'Broadview',full:'Broadview Station',discovery:true,
+    reached:'Broadview station discovered. Riverdale Park is a ten-minute walk south on Broadview Ave; Danforth Ave and its restaurants start at the corner.'},
+  {id:'riverdale-park',name:'Riverdale Park',full:'Riverdale Park · Sunset view',discovery:true,place:true,address:'Broadview Ave at Riverdale Park East',
+    reached:'You reached the top of Riverdale Park. Downtown and the CN Tower stand across the Don Valley, right where the sun goes down.'},
   // Spec 0078 (V12): The Parker, a landmark discovery at its lobby on Redpath Ave (exterior only).
   {id:'the-parker',name:'The Parker',full:'The Parker',discovery:true,landmark:'the-parker',address:'200 Redpath Ave',
     reached:'You reached The Parker, at 200 Redpath Ave: 39 storeys of pale precast and glass, finished in 2022. Redpath Avenue Parkette is north along Redpath Ave, at Erskine Ave.'},
@@ -158,6 +164,7 @@ export function torontoArrivals(city){
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    ...(city.riverdale?{'riverdale-park':{destination:[LOOKOUT.x,LOOKOUT.z],entrance:[LOOKOUT.x,LOOKOUT.z],arrivalRadius:14}}:{}), // spec 0115
     ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};
   return TORONTO_ARRIVALS.filter(a=>places[a.landmark??a.id]?.destination).map(a=>{
     const place=places[a.landmark??a.id];

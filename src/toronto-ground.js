@@ -62,7 +62,15 @@ export const LAND_SPANS=[{name:'Spadina Road bridge (Nordheimer Ravine)',ways:[
   {name:'Eglinton Avenue West bridge',ways:[
   {osmId:35565933,points:[[3776.77,-5590.41],[3746.38,-5582.01]],half:8},
   {osmId:42786669,points:[[3739.12,-5589.08],[3768.6,-5597.33]],half:2.5},
-  {osmId:42786671,points:[[3786.19,-5582.8],[3754.74,-5573.83]],half:2.5}]}];
+  {osmId:42786671,points:[[3786.19,-5582.8],[3754.74,-5573.83]],half:2.5}]},
+  // Spec 0114: over the Don Valley: the Riverdale Park footbridge (the parkway, the river, the railway and Bayview Ave pass under it), the Lower
+  // Don trail over the river, and Bloor St on the Prince Edward Viaduct.
+  {name:'Riverdale Park footbridge',approach:.6,drop:.03,ways:[
+  {osmId:14345428,points:[[8600.4,-1690.8],[8750.5,-1724.0]],half:2.2}]},
+  {name:'Prince Edward Viaduct',ways:[
+  {osmId:4282643,points:[[8370.7,-2609.4],[7917.5,-2485.8]],half:9},
+  {osmId:43654690,points:[[8374.0,-2597.0],[7921.3,-2473.9]],half:2},
+  {osmId:43654691,points:[[8368.0,-2619.0],[7915.2,-2496.5]],half:2}]}];
 const onSpan=(road,spans)=>spans.some(span=>road.points.every(p=>span.ways.some(w=>w.points.slice(1).some((q,i)=>segmentDistance(p,w.points[i],q)<3))));
 export function fillPits(terrain,data,fills=GROUND_FILLS){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;
@@ -198,7 +206,9 @@ export const STREET_CLASSES={primary:9,trunk:9,secondary:8,tertiary:7,residentia
 // of every street are smoothed together (Gaussian over `window` metres, whatever way they belong to) and a cell takes a
 // distance-weighted blend of the nearby samples, so the grade runs on through joins and junctions. Elsewhere nothing changes.
 // Spec 0109: and the streets around Yonge & Sheppard, whose wide sidewalks and short OSM ways showed the same steps.
-export const SMOOTH_ZONES=[{box:[4470,-6110,5400,-5780],window:64,verge:16,walks:8},{box:[3400,-13800,5600,-11400],window:48,verge:12,walks:6}];
+// Spec 0114: and Broadview Ave with the streets east of it, along the rim of the valley.
+export const SMOOTH_ZONES=[{box:[4470,-6110,5400,-5780],window:64,verge:16,walks:8},{box:[3400,-13800,5600,-11400],window:48,verge:12,walks:6},
+  {box:[8860,-3000,9200,-1600],window:48,verge:10,walks:6}];
 const zoneOf=(road,zones)=>{const p=road.points[Math.floor(road.points.length/2)];return zones.find(({box:[w,n,e,s]})=>p[0]>=w&&p[0]<=e&&p[1]>=n&&p[1]<=s);};
 const resample=(points,step)=>{
   const pts=[];let carried=0;
@@ -560,9 +570,11 @@ export function drapeExact(geometry,ground){
 
 // A flat surface built by a batch: draped on the active ground (the input is disposed). `exact`
 // (the CN Tower district, spec 0043) follows the ground's triangles exactly.
-export function drapeOnGround(geometry,maxEdge=3,{exact=false}={}){
+// `land` (spec 0115): on the land itself, never lifted onto a bridge deck, for a lawn that runs on under a bridge.
+export function drapeOnGround(geometry,maxEdge=3,{exact=false,land=false}={}){
   if(!active)return geometry;
-  const draped=exact?drapeExact(geometry,active):drapeGeometry(geometry,active,maxEdge);
+  const surface=land?{...active,at:active.land}:active;
+  const draped=exact?drapeExact(geometry,surface):drapeGeometry(geometry,surface,maxEdge);
   if(draped!==geometry)geometry.dispose();
   return draped;
 }

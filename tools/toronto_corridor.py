@@ -151,8 +151,13 @@ SOUTH_PLAY_BOX = (1369, -1800, 5700, 1709)
 # ground is a patch of the terrain file.
 YONGE_SHEPPARD_BOX = (3600, -13600, 5400, -11600)
 YONGE_SHEPPARD_CONTEXT = (3200, -13800, 5600, -11000)  # the scenery around it, to the edge of the archive (Highway 401 on the south)
-PLAY_BOXES = (YONGE_SHEPPARD_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
-MIDTOWN_BOXES = (YONGE_SHEPPARD_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
+# Spec 0114: Riverdale Park and its view: Broadview Station to just north of Gerrard St E, the east side of Broadview Ave to the west rim of the Don
+# Valley. A detached area on the main terrain grid (tools/fetch_toronto_riverdale.py), inset from the sector lines so only whole sectors play.
+RIVERDALE_BOX = (8210, -2990, 9190, -1610)
+RIVERDALE_CONTEXT = (7810, -3390, 9590, -1210)  # the scenery around it
+RIVERDALE_SKYLINE = (6200, -3400, 9600, 480)    # the towers between the valley and the older archives, for the distant skyline
+PLAY_BOXES = (YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
+MIDTOWN_BOXES = (YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
                  FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX, EGLINTON_EAST_BOX, *SOUTH_BOXES, SHERWOOD_BOX,  # spec 0102: south of Bloor St W; spec 0096: Eglinton Ave E to Bayview Ave; spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
@@ -170,11 +175,14 @@ MIDTOWN_OWNER = {1555870758: {'building': 'apartments', 'building:levels': '4', 
 # the mapped walks, 2 m off playgrounds/pitches and buildings and out of the open lawns seen in the aerial imagery;
 # `density` is the share of grid points that get a tree (the parkette's canopy is dense).
 PARK_TREES = {'min_area': 300, 'max_area': 10000, 'step': 7.0, 'density': .55,
-              'dense': {115224384: .95}, 'lawns': {115224384: ((5702, -6684, 9), (5703, -6662, 5.5))}}
+              'dense': {115224384: .95}, 'lawns': {115224384: ((5702, -6684, 9), (5703, -6662, 5.5)),
+                        # Spec 0114: the open slope of Riverdale Park East, below the lookout: nothing stands between it and the skyline.
+                        14345393: ((8905, -2050, 75), (8850, -1985, 85), (8790, -1915, 95), (8720, -1840, 95), (8930, -1950, 60), (8800, -2050, 60))}}
 # Spec 0097: the big lawns of Sherwood Park (any size, by name) get a sparse scatter of mature trees: the open meadow stays open, the trees
 # gather in loose groups (a second, coarser grid decides which groups are planted). The mapped woods keep their own trees (corridor-woods.js).
 OPEN_PARKS = {'Sherwood Park': {'step': 15.0, 'density': .34}, 'Blythwood Ravine Park': {'step': 15.0, 'density': .3},
-              'Keewatin Park lawn': {'step': 9.0, 'density': .5}}
+              'Keewatin Park lawn': {'step': 9.0, 'density': .5},
+              'Riverdale Park East': {'step': 16.0, 'density': .3}, 'Riverdale Park West': {'step': 13.0, 'density': .42}}
 # The lawn of Keewatin Park (landuse=grass, no park tag): it takes the OPEN_PARKS rule under this name.
 OPEN_GRASS = {122480059: 'Keewatin Park lawn'}
 # Spec 0097: where the pitches, play areas and pools are drawn on the ground (their `sports` list in the sector): Sherwood Park and its streets.
@@ -196,8 +204,15 @@ def sports_kind(tags):
 
 # Spec 0097: back and front yards. The City inventory only lists street trees, so the lots of the houses around Sherwood Park and Sake Bar Kushi
 # were bare lawn between rows of roofs. ESTIMATED yard trees: a jittered grid inside the residential blocks, off the streets, the walls and the pools.
-YARD_BOXES = (YONGE_SHEPPARD_BOX, (5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
+YARD_BOXES = (YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
 YARD_TREES = {'step': 13.0, 'density': .42, 'road': 6.0, 'building': 3.6}
+
+
+def placed_trees(trees):
+    """Spec 0114: the City's inventory puts the trees it has no position for on one point of their address; three or more on the same spot are
+    those, not trees that stand there (one such pile stood in front of the Riverdale lookout)."""
+    spots = collections.Counter((t['lat'], t['lon']) for t in trees)
+    return [t for t in trees if spots[(t['lat'], t['lon'])] < 3]
 
 
 def estimate_yard_trees(blocks, walks, avoid):
@@ -851,7 +866,7 @@ def midtown_crossings(raw, origin, new_node):
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
     fill, serial_fill = FILL_BOX, [-88000]
-    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX and b is not RIVERDALE_BOX]
     annex, serial_annex = ANNEX_BOX, [-89000]
     west, serial_west = WEST_BOX, [-90000]
     north_west, serial_north_west = NORTH_WEST_BOX, [-91000]  # spec 0095
@@ -860,7 +875,8 @@ def midtown_crossings(raw, origin, new_node):
     sherwood, serial_sherwood = SHERWOOD_BOX, [-94000]  # spec 0097
     inside = lambda b, p: b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3]
     yonge_sheppard, serial_yonge_sheppard = YONGE_SHEPPARD_BOX, [-95000]  # spec 0109: touches no other box
-    pick = lambda p: serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
+    riverdale, serial_riverdale = RIVERDALE_BOX, [-96000]  # spec 0114: touches no other box
+    pick = lambda p: serial_riverdale if inside(riverdale, p) else serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
@@ -1363,7 +1379,7 @@ def classify_sectors(axes, scene_bounds, extent):
             # is gone: Yonge St between St Clair and Davisville is archived now and plays like the rest.
             if any(bounds[0] < e and bounds[2] > w and bounds[1] < s and bounds[3] > n for w, n, e, s in PLAY_BOXES):
                 playable.add(sid)  # spec 0089 (revisão 2): the west archive covers these whole
-            elif bounds[0] < YONGE_SHEPPARD_CONTEXT[2] and bounds[2] > YONGE_SHEPPARD_CONTEXT[0] and bounds[1] < YONGE_SHEPPARD_CONTEXT[3] and bounds[3] > YONGE_SHEPPARD_CONTEXT[1]:
+            elif any(bounds[0] < e and bounds[2] > w and bounds[1] < s and bounds[3] > n for w, n, e, s in (YONGE_SHEPPARD_CONTEXT, RIVERDALE_CONTEXT)):
                 context.add(sid)  # spec 0109: no corridor street near it, so its surroundings are a box too
             elif near <= PLAY_REACH:
                 playable.add(sid)
@@ -1552,6 +1568,8 @@ STATIONS = [
      'entrances': [4316214947, 3501591758, 272329435, 927183316, 927183343, 5802396020, 11285040601]},
     {'id': 'north-york-centre-station', 'name': 'North York Centre', 'line': 1, 'main': 540270520, 'indoor': True,
      'entrances': [540270520, 859545361, 6230972945]},
+    # Spec 0114: the street entrance on Broadview Ave (OSM, wheelchair=yes).
+    {'id': 'broadview-station', 'name': 'Broadview', 'line': 2, 'main': 4315857202, 'entrances': [4315857202]},
 ]
 UNION_BUILDING = 14744491
 

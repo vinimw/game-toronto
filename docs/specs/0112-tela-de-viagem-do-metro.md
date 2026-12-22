@@ -58,3 +58,4 @@ O dono pediu uma segunda tela de carregamento, para quando o jogador muda de est
 ## Notas posteriores
 *(append-only)*
 - Nenhuma até o momento.
+- 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): Broadview ganha foto e dica na tela de viagem.

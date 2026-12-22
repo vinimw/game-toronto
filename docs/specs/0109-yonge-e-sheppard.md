@@ -85,3 +85,4 @@ Pedido: a porta da Kamalie Law (Sheppard Ave E) ficava no alto de uma parede; o 
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): `SMOOTH_ZONES` ganha a Broadview Ave; Broadview entra em `REMOTE_STATIONS`.

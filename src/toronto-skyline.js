@@ -43,20 +43,32 @@ function cnPlaceholder(item){
 
 // Spec 0109 (revisão 2): bands of windows on the distant prisms, so a tower whose square is still loading does not read as a blank wall. Painted
 // by the fragment shader (no texture, no geometry) and faded out where a storey is thinner than a couple of pixels.
+// Spec 0114: `glow` (0 by day, 1 at the sunset of Riverdale Park) lights part of the windows. Seen from 3 km a storey is about a pixel, so the lit
+// panes blend into the mean light of their patch of wall, and larger patches keep some variety.
 function skylineMaterial(){
-  const material=new THREE.MeshLambertMaterial({vertexColors:true});
+  const material=new THREE.MeshLambertMaterial({vertexColors:true}),glow={value:0};
+  material.userData.glow=glow;
   material.onBeforeCompile=shader=>{
+    shader.uniforms.uGlow=glow;
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vTower;varying vec3 vSide;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvTower=(modelMatrix*vec4(position,1.0)).xyz;vSide=normal;');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTower;varying vec3 vSide;')
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTower;varying vec3 vSide;uniform float uGlow;\nfloat lampHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}')
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      totalEmissiveRadiance+=lamps*uGlow;`)
       .replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 lamps=vec3(0.);
       if(abs(vSide.y)<.5){
         vec2 wall=vec2(dot(vTower.xz,normalize(vec2(-vSide.z,vSide.x)))/3.2,vTower.y/3.5),cell=fract(wall),size=fwidth(wall);
         float pane=step(.12,cell.x)*step(.3,cell.y),seen=1.-smoothstep(.2,.5,max(size.x,size.y));
         diffuseColor.rgb*=1.-.45*mix(.62,pane,seen);
+        if(uGlow>0.){
+          float near=pane*step(.80,lampHash(floor(wall))),patchy=lampHash(floor(wall/vec2(3.,4.))),far=.15+.16*patchy*patchy;
+          float clear=1.-smoothstep(.2,.6,max(size.x,size.y)*.28);
+          lamps=mix(vec3(1.,.55,.20),vec3(1.,.70,.36),patchy)*mix(mix(.2,far,clear),near,seen)*.6;
+        }
       }`);
   };
-  material.customProgramCacheKey=()=>'toronto-skyline-windows';
+  material.customProgramCacheKey=()=>'toronto-skyline-windows-glow';
   return material;
 }
 
@@ -80,6 +92,7 @@ export function buildSkyline(data){
   for(const p of placeholders)root.add(p.root);
   return {root,placeholders:placeholders.map(p=>p.root.userData),
     stats:{buildings:data.buildings?.length??0,sectors:groups.size},
+    setGlow(value){material.userData.glow.value=value;},
     // Hide a sector's prisms while it is built in detail.
     sync(isActive){for(const [id,mesh] of meshes)mesh.visible=!isActive(id);},
     dispose(){root.removeFromParent();for(const item of owned)item.dispose();for(const p of placeholders)p.dispose();}};

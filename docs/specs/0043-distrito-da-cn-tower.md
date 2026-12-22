@@ -149,6 +149,7 @@ Tudo no mesmo mundo contínuo, com rota a pé real Union → CN Tower → aquár
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): a luz noturna da CN Tower e as janelas do skyline acendem só na área do pôr do sol (`src/sunset.js`); no resto do jogo é dia.
 
 ## Nota de revisão visual (2026-12-10, pedido do usuário: "deixe essa área exatamente igual ao que é")
 
