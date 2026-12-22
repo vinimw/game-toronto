@@ -988,6 +988,15 @@ BROADWAY_CAMPUS = [
      'outline': 43804453, 'extra': [], 'entrances': []},
 ]
 LANDMARKS += BROADWAY_CAMPUS
+# Spec 0104: The Bishop Strachan School, 298 Lonsdale Rd. OSM maps the building as a multipolygon (relation 312479) whose tags are on
+# the relation, so the generic pipeline (closed ways only) never drew it. Outer way 43886053; inner ways 43805372 and 1119099420 are the
+# courtyards; the north wing is two building parts outside the outline. The rest is the forecourt, the field and the courts.
+LANDMARKS.append({'id': 'bishop-strachan', 'name': 'The Bishop Strachan School', 'address': '298 Lonsdale Rd', 'outline': 43886053,
+                  'entrances': [10235038286],
+                  'extra': [43805372, 1119099420, 1119099476, 1119099477, 1118986262, 1118986263, 1119099467, 1119099471,
+                            1118986265, 1119099432, 1119099465, 1119099466, 1118986273, 1119099433, 1119099437, 1119099439, 1118986274,
+                            1118986275, 87481961, 1118986241, 1118986242, 1119099473],
+                  'refs': [280033097, 1118986264, 1119099472], 'dressing': [4395, -4435, 4600, -4135]})
 # Spec 0089: the same shopfronts for the commercial strips of the new areas (tools/select_street_shops.py writes the list).
 _STREET_SHOPS = json.loads((pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').read_text()) if (pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').exists() else []
 LANDMARKS += [{'id': f'shop-{s["osmId"]}', 'name': f'Shopfronts, {s["street"]}', 'outline': s['osmId'], 'extra': [], 'entrances': [], 'nodes': s['nodes']} for s in _STREET_SHOPS]
