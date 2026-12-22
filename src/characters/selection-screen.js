@@ -46,7 +46,7 @@ async function loadCharacters(greeting){
   });
   for(;;){
     const ok=await Promise.all(loaded.map(entry=>entry.avatar.ready));
-    // Spec 0109: the man stands on the selection screen without his backpack; he only wears it carrying a delivery.
+    // Spec 0110: the man stands on the selection screen without his backpack; he only wears it carrying a delivery.
     if(ok.every(Boolean)){loaded.forEach(({character,avatar})=>{if(character.id==='man')avatar.setBackpackWorn(false);});return loaded;}
     $('transition-stage').textContent=text.failed;
     const retry=$('transition-retry'),skip=$('transition-alt');
