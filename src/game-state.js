@@ -3,7 +3,10 @@ import {MEMORY_ID} from './memories.js';
 import {addItem as bagAdd,removeItem as bagRemove,countOf} from './inventory.js';
 
 const SAVE_KEY='toronto-live-progress-v1';
-const SAVE_VERSION=2;
+const SAVE_VERSION=3;
+// Spec 0106 (V16): the wallet is whole CAD dollars. A save without one (every save before V16) starts with the new-game $10 once.
+export const START_WALLET=10;
+const cleanWallet=v=>v===undefined||v===null?START_WALLET:Number.isFinite(Number(v))?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(Number(v)))):START_WALLET;
 // Keys from before the project was renamed. They are only read, never written,
 // so progress saved under the previous name survives. See docs/specs/0003.
 const LEGACY_SAVE_KEY='game-love-progress-v1';
@@ -27,6 +30,8 @@ export function createGameState(storage) {
     discoveredMemories:cleanIds(saved?.discoveredMemories),
     unlockedMemories:cleanIds(saved?.unlockedMemories),
     inventory:Array.isArray(saved?.inventory)?saved.inventory.filter(v=>typeof v==='string'&&v):[],
+    wallet:cleanWallet(saved?.wallet),
+    achievements:saved?.achievements&&typeof saved.achievements==='object'&&!Array.isArray(saved.achievements)?{...saved.achievements}:{},
     progress:saved?.progress && typeof saved.progress==='object' && !Array.isArray(saved.progress)?saved.progress:{},
   };
   try {
