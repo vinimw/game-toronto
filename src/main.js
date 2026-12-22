@@ -50,7 +50,7 @@ import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-pr
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {regionAssets,shouldPrefetch} from './preload-plan.js';
-import {getCharacter,isCharacterId} from './characters/registry.js';
+import {getCharacter,isCharacterId,characterAssets} from './characters/registry.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
 import {takeHandoff} from './characters/handoff.js';
@@ -105,7 +105,7 @@ let chosen=null;try{chosen=savedCharacterChoice(localStorage);}catch{/* storage 
 const character=getCharacter(isCharacterId(requested)?requested:chosen);
 const characterFiles=characterLoader(character.id);
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
-if(!handoff)progress.addTotal('download',assets.expectedBytes(character.asset));
+if(!handoff)for(const path of characterAssets(character))progress.addTotal('download',assets.expectedBytes(path));
 // Review-only shortcut (?idle-first=1&idle-repeat=3) to shorten the idle action waits in dev.
 const greetingTiming={};
 if(import.meta.env.DEV){
@@ -187,7 +187,7 @@ async function ensureAvatar(){
       [{id:'retry',label:'Try again'},{id:'simple',label:'Continue with the simple character'}]);
     if(choice==='simple'){avatarSettled=true;return;}
     progress.reset();
-    progress.addTotal('download',assets.expectedBytes(character.asset));
+    for(const path of characterAssets(character))progress.addTotal('download',assets.expectedBytes(path));
     $('transition-label').textContent='Loading Toronto…';
     avatar.retryApproved();
   }
@@ -1117,6 +1117,8 @@ function requestRecenter(){
 let cameraClearance=null,reviewCameraOverride=null;
 let thumbsUpReviewCamera=null;
 const approvedActions=[
+  {id:'btn-backpack-remove',label:'Take off backpack',description:'Take the backpack off gently',available:()=>avatar.canRemoveBackpack,play:()=>avatar.removeBackpack()},
+  {id:'btn-backpack-wear',label:'Put on backpack',description:'Put the backpack on your shoulders',available:()=>avatar.canWearBackpack,play:()=>avatar.wearBackpack()},
   {id:'btn-wave',label:'Wave',description:'Wave goodbye',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
   {id:'btn-sit',label:'Sit',description:'Sit down',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
   {id:'btn-thumbs-up',label:'Thumbs up',description:'Give a thumbs up',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
@@ -1170,6 +1172,8 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
 if(reviewCapture){
   window.inspectCharacterRig=()=>avatar.rig?{joints:avatar.rig.joints,controls:avatar.rig.controls}:null;
   window.setCharacterRigPose=pose=>avatar.rig?.setPose(pose);
+  window.reviewBackpack=putOn=>putOn?avatar.wearBackpack():avatar.removeBackpack();
+  window.inspectBackpack=()=>avatar.diagnostics().backpack;
   window.reviewCharacterBlink=amount=>avatar.reviewBlink(amount);
   window.reviewManRun=time=>avatar.reviewRunAt(time);
   window.reviewManLayers=layers=>avatar.reviewLayers(layers);

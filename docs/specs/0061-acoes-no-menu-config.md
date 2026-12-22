@@ -22,3 +22,7 @@ Config ganhou a seção recolhida Ações. Os botões Joia e Sono saíram do HUD
 ## Notas posteriores
 
 - [0062 · Ações ociosas aleatórias](0062-acoes-ociosas-aleatorias.md). Acrescenta Sentar e Dar tchau.
+
+## Notas posteriores · 0103
+
+A [spec 0103](0103-mochila-da-personagem-feminina.md) acrescenta tirar/colocar a mochila às ações da mulher, respeitando exclusão entre gestos e interrupção por movimento.
