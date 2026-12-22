@@ -4,6 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
 import {attachBackpack,loadBackpack} from '../approved-character/backpack.js';
+import {fitMaleBackpack} from './backpack-fit.js';
 import {BackpackAction} from '../approved-character/backpack-action.js';
 import {addArmholeCaps} from './armpit-caps.js';
 import {cleanAvatarAtlas} from '../approved-character/atlas-seams.js';
@@ -93,7 +94,8 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
   model.position.y=-bounds.min.y;
   visual.add(model);
   const accessory=backpack?attachBackpack(model,model.getObjectByName('mixamorigSpine2'),backpack,
-    {name:'man-backpack',scale:.30,position:[0,.49,-.15]}):null;
+    {name:'man-backpack',scale:.30,position:[0,.55,-.12]}):null;
+  if(accessory)fitMaleBackpack(accessory);
   const actionBones=new Map(['Left','Right'].flatMap((side,i)=>['Arm','ForeArm','Hand'].map((part,j)=>
     [['UpperArm','Forearm','Hand'][j]+'.'+['L','R'][i],model.getObjectByName('mixamorig'+side+part)])));
   const backpackAction=accessory?new BackpackAction(accessory,actionBones,visual,{gripX:.105,gripY:.74,gripZ:.025,bendX:.3,bendY:-1,bendZ:.35,followHandle:true}):null;

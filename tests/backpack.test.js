@@ -115,7 +115,15 @@ test('male backpack follows Mixamo, supports both actions and remains independen
   const maleBag=root.getObjectByName('man-backpack'),femaleBag=femaleRoot.getObjectByName('woman-backpack');
   assert.equal(maleBag.parent.name,'mixamorigSpine2');
   const maleMesh=maleBag.getObjectByProperty('isMesh',true),femaleMesh=femaleBag.getObjectByProperty('isMesh',true);
-  assert.equal(maleMesh.geometry,femaleMesh.geometry);
+  assert.notEqual(maleMesh.geometry,femaleMesh.geometry,'male strap fit owns its geometry');
+  assert.deepEqual(femaleMesh.geometry.attributes.position.array,bag.scene.getObjectByProperty('isMesh',true).geometry.attributes.position.array,'female/source strap geometry remains unchanged');
+  const fitted=maleMesh.geometry.attributes.position,original=bag.scene.getObjectByProperty('isMesh',true).geometry.attributes.position;
+  let changed=0;
+  for(let i=0;i<fitted.count;i++){
+    if(original.getZ(i)>=-.18)assert.deepEqual([fitted.getX(i),fitted.getY(i),fitted.getZ(i)],[original.getX(i),original.getY(i),original.getZ(i)],'bag shell remains unchanged');
+    else if(fitted.getZ(i)!==original.getZ(i))changed++;
+  }
+  assert.ok(changed>100,'straps are fitted around the torso');
   assert.notEqual(maleMesh.material,femaleMesh.material);
   const local=maleBag.matrix.clone();
   const step=(seconds,speed=0,options={})=>{for(let t=0;t<seconds;t+=1/60){root.position.x+=speed/60;root.rotation.y+=speed*.001;avatar.update(1/60,speed,options);}};

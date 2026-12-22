@@ -21,8 +21,8 @@ Descartados duplicar o GLB, copiar a animação inteira ou usar as coordenadas d
 
 ## Resultado
 
-- Mesmo GLB de 15.981 triângulos da spec 0103, sem cópia ou alteração do binário. O loader compartilhado faz uma decodificação e fornece a mesma geometria/texturas aos dois personagens; cada um mantém material de fade e estado próprios.
-- Encaixe no `mixamorigSpine2`, em escala 0,30 e posição de bind `[0, 0.49, -0.15]`. Corpo medido antes do acessório, preservando a escala 1,91 m e o enquadramento.
+- Mesmo GLB de 15.981 triângulos da spec 0103, sem cópia ou alteração do binário. O loader compartilhado faz uma decodificação e fornece as texturas aos dois personagens; o homem mantém uma cópia da geometria para ajustar as alças, e cada um mantém material de fade e estado próprios.
+- Encaixe no `mixamorigSpine2`, em escala 0,30 e posição de bind `[0, 0.55, -0.12]`. Corpo medido antes do acessório, preservando a escala 1,91 m e o enquadramento.
 - Mapeamento dos braços Mixamo para o controlador comum; alvos das mãos ajustados à altura masculina, cotovelos baixos e mão direita seguindo a alça real para não esticar a regata.
 - Ações em Config → Actions e API `removeBackpack()` / `wearBackpack()` compatíveis com os futuros trabalhos de entrega. Interrupção por movimento, reset e sombras por qualidade preservados. Não há botão temporário na tela.
 - Seleção conta os bytes da mochila uma única vez. Ao descartar o personagem não escolhido, geometria/texturas compartilhadas do escolhido permanecem vivas.
@@ -37,3 +37,11 @@ Descartados duplicar o GLB, copiar a animação inteira ou usar as coordenadas d
 - **566 testes JavaScript passaram** (`node --test --test-concurrency=4 tests/*.test.js`); `npm run build` e `node tools/check-pages-dist.mjs` passaram. Não foi repetida a reimportação geográfica, pois não há mudança de geografia.
 
 Após incorporar a main com a correção da superfície da St Clair: os 35 testes direcionados de personagem/mochila, build e verificador Pages foram repetidos e passaram. Spec renumerada para 0106 para evitar o ID 0105 já integrado pela outra PR.
+
+## Revisão · Altura e alças no homem
+
+Após avaliação do dono, elevar a mochila de y=0,49 para 0,55 em espaço do modelo (cerca de 11,5 cm no jogo) e aproximá-la das costas (z de −0,15 para −0,12). As alças do scan estavam achatadas contra a mochila vazia: `backpack-fit.js` adapta apenas o arco dianteiro delas, abrindo espaço para o tronco, ajustando altura/largura e o contorno sobre ombros/peito.
+
+A geometria ajustada passa a ser própria do homem; texturas, material fonte e GLB continuam compartilhados. O corpo da mochila, UVs e número de triângulos são preservados. A geometria feminina e o asset fonte não são alterados. Sem tiras sobrepostas ou nova mochila procedural.
+
+Validação do encaixe revisado: 28 testes direcionados passaram, incluindo preservação da geometria fonte/feminina e do corpo da mochila. Build e verificador Pages passaram. Vistas frontal/lateral/traseira e smoke test das ações em desktop/mobile concluídos sem erros; evidências em `artifacts/reviews/man-backpack-0106-fit/`.
