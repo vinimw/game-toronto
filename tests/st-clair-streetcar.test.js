@@ -250,3 +250,12 @@ test('a lawn is not drawn under a wood, and keeps its border', () => {
   clearOfWoods(geometry,[[[0,0],[10,0],[10,10],[0,10]]]);
   assert.equal(geometry.attributes.position.count,6);assert.deepEqual([...geometry.attributes.position.array.slice(0,3)],[9.5,0,5]);
 });
+
+test('spec 0105: over the tunnels she stands on the street, never on the tracks below it', () => {
+  for(const tunnel of line.tunnels)for(let d=0;d<=TUNNEL.length+TUNNEL.inside+10;d+=1)for(let r=-5;r<=5;r+=.5){
+    const p=line.axis.at(tunnel.top-tunnel.dir*d,r),y=line.stand(p.x,p.z,20);
+    assert.ok(y>=20&&y<=20+PLATFORM.height,`${tunnel.name}: ${y.toFixed(2)} at ${d} m, ${r} m from the axis`);
+  }
+  // The covered part does pass under her: the cars keep their own height there.
+  const t=line.tunnels[0],under=line.axis.at(t.portal-t.dir*20);assert.ok(line.rampHeight(under.x,under.z)<-4);
+});

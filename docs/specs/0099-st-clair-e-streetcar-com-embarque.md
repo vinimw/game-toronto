@@ -50,3 +50,5 @@ Pedido: o chão pisca na área das árvores (4153 E, 3515 N); o streetcar pisca 
 **Alternativas:** visão da cabine em primeira pessoa (não mostraria a porta nem a parada); manter a câmera a pé com suavização (ainda esconderia árvores e saltaria em cada obstáculo); só mudar o banco apontado (os outros móveis da avenida continuariam sem regra).
 
 **Validação:** cinco testes novos em `tests/st-clair-streetcar.test.js` e o jogo no Chromium (renderização por software): distância entre câmera e carro constante na aceleração, com quadros irregulares; embarque, viagem e descida; os três lugares revistos. Celular real não medido.
+
+- **2026-12-22, spec 0105:** a altura dos trilhos no trecho coberto do túnel deixou de valer para os pés dela; ela caía da rua para dentro do túnel.
