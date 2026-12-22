@@ -132,7 +132,7 @@ const demoFixtures=demoEnabled(location.search);
 const albumMemories=demoFixtures?[...memories,...DEMO_MEMORIES]:memories;
 const albumAchievements=demoFixtures?DEMO_ACHIEVEMENTS:[];
 const progression=createProgression(gameState,{memories:albumMemories,achievements:albumAchievements});
-let backpackSynced=false,jobs=null,worldMarkers=null,placedShops=[],jobPositions={},worldMarkerList=[],nearWorld=null,lastWorldAction=0,previousNavigation=null;
+let backpackSynced=false,backpackTried=null,backpackWaits=0,jobs=null,worldMarkers=null,placedShops=[],jobPositions={},worldMarkerList=[],nearWorld=null,lastWorldAction=0,previousNavigation=null;
 const money=n=>'$'+n;
 const inputs={keys:new Set(),joystickX:0,joystickY:0,runMode:false};
 const runModeButtons=[$('btn-run-mode'),$('mobile-run')];
@@ -793,7 +793,7 @@ function refreshWorld(){
   minimapFrame=null;updateJobHud();if(mapOpen)drawExpandedMap();
 }
 function setupWorldInteractions(city,scene){
-  worldMarkers?.dispose();worldMarkers=null;placedShops=[];jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;
+  worldMarkers?.dispose();worldMarkers=null;placedShops=[];jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;backpackTried=null;backpackWaits=0;
   renderWallet();applyEffects(true);
   if(!city?.landmarks||!scene){updateJobHud();return;}
   const anchors=spawnAnchors(city.landmarks);
@@ -1619,9 +1619,12 @@ let previous=performance.now(),reviewFrame=0,hudCheckedAt=0;
 function syncBackpack(){
   if(!jobs||!avatar.hasBackpack)return;
   const want=gameState.itemCount(PARCEL)>0; // the bag follows the parcel: on with it in the bag, off when it is gone
-  if(!backpackSynced){backpackSynced=true;avatar.setBackpackWorn(want);return;}
-  if(avatar.backpackBusy||avatar.backpackWorn===want)return;
-  if(want)avatar.wearBackpack();else avatar.removeBackpack();
+  if(!backpackSynced){backpackSynced=true;backpackTried=null;backpackWaits=0;avatar.setBackpackWorn(want);return;}
+  if(avatar.backpackBusy)return;
+  if(avatar.backpackWorn===want){backpackTried=null;backpackWaits=0;return;}
+  // An animation that walking cancelled leaves the old state: snap to the right one at once, never leave her without the bag she carries.
+  if(backpackTried===want||++backpackWaits>45){avatar.setBackpackWorn(want);backpackTried=null;backpackWaits=0;return;}
+  if(want?avatar.wearBackpack():avatar.removeBackpack())backpackTried=want;
 }
 function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
