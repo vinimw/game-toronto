@@ -45,3 +45,5 @@ Após avaliação do dono, elevar a mochila de y=0,49 para 0,55 em espaço do mo
 A geometria ajustada passa a ser própria do homem; texturas, material fonte e GLB continuam compartilhados. O corpo da mochila, UVs e número de triângulos são preservados. A geometria feminina e o asset fonte não são alterados. Sem tiras sobrepostas ou nova mochila procedural.
 
 Validação do encaixe revisado: 28 testes direcionados passaram, incluindo preservação da geometria fonte/feminina e do corpo da mochila. Build e verificador Pages passaram. Vistas frontal/lateral/traseira e smoke test das ações em desktop/mobile concluídos sem erros; evidências em `artifacts/reviews/man-backpack-0106-fit/`.
+
+Após incorporar os merges paralelos de Sherwood Park/Bishop Strachan da main, resolver apenas o índice das specs preservando todas as entradas; 28 testes direcionados, build e verificador Pages passaram novamente.
