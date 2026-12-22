@@ -28,7 +28,7 @@ export const STATION_TIPS={
   'eglinton-station':'*Yonge St* and *Eglinton Ave* are full of shops and restaurants to discover.',
   'st-clair-west-station':'The *512* streetcar stops here, and *Casa Loma* is a walk to the south.',
   'sheppard-yonge-station':'*Yonge St* is lined with restaurants in both directions.',
-  'north-york-centre-station':'*Mel Lastman Square* is a short walk south along *Yonge St*.',
+  'north-york-centre-station':'*Mel Lastman Square* is just across *Yonge St*.',
 };
 export const GENERAL_TIP='Use *subway stations* to move quickly around *Toronto*.';
 
