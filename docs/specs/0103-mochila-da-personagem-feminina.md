@@ -52,6 +52,6 @@ Botão temporário removido após avaliação do dono. As ações permanecem em 
 
 Validação após remoção do botão: 15 testes de mochila/seleção passaram; build e verificador Pages passaram. Referências ao botão e seu CSS removidos integralmente.
 
-## Notas posteriores · 0105
+## Notas posteriores · 0106
 
-A [spec 0105](0105-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.
+A [spec 0106](0106-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.

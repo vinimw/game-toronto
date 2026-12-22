@@ -110,4 +110,4 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 
 | [0103](0103-mochila-da-personagem-feminina.md) | Mochila fornecida nas costas da personagem feminina | implementada | personagem, assets, render, performance | 0005, 0014, 0063, 0065 |
 
-| [0105](0105-mochila-do-personagem-masculino.md) | Mesma mochila e ações de tirar/colocar no personagem masculino | implementada | personagem, assets, render, performance, ui | 0064, 0065, 0066, 0103 |
+| [0106](0106-mochila-do-personagem-masculino.md) | Mesma mochila e ações de tirar/colocar no personagem masculino | implementada | personagem, assets, render, performance, ui | 0064, 0065, 0066, 0103 |

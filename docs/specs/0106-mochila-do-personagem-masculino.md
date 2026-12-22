@@ -1,4 +1,4 @@
-# 0105 · Mochila no personagem masculino
+# 0106 · Mochila no personagem masculino
 
 - Status: implementada
 - Área: personagem, assets, render, performance, ui
@@ -33,5 +33,5 @@ Descartados duplicar o GLB, copiar a animação inteira ou usar as coordenadas d
 - 35 testes direcionados passaram durante a adaptação: mochila, personagens, caminhada e seleção, incluindo escala, cancelamento, isolamento de material e descarte do personagem não escolhido.
 - Revisão visual frontal/lateral/traseira e momentos de tirar/colocar; calibração dos cotovelos refeita após observar estiramento da regata na primeira pose.
 - Smoke test real por Config → Actions em desktop e viewport mobile: tirar e recolocar concluídos, zero erros JavaScript.
-- Seleção dos dois personagens → jogo com o homem: uma única requisição da mochila, zero erros JavaScript, jogo visível. Evidências locais em `artifacts/reviews/man-backpack-0105/`.
+- Seleção dos dois personagens → jogo com o homem: uma única requisição da mochila, zero erros JavaScript, jogo visível. Evidências locais em `artifacts/reviews/man-backpack-0106/`.
 - **566 testes JavaScript passaram** (`node --test --test-concurrency=4 tests/*.test.js`); `npm run build` e `node tools/check-pages-dist.mjs` passaram. Não foi repetida a reimportação geográfica, pois não há mudança de geografia.

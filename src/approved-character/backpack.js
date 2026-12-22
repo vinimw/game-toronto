@@ -4,7 +4,7 @@ import {assetUrl} from '../asset-url.js';
 import {backpackAsset} from '../preload-plan.js';
 export {backpackAsset} from '../preload-plan.js';
 
-// Spec 0105: both avatars share the source mesh/textures; each action clones its material.
+// Spec 0106: both avatars share the source mesh/textures; each action clones its material.
 let source;
 export function loadBackpack({onBytes,signal}={}){
   return source??=assets.load(backpackAsset,{onBytes,signal})
