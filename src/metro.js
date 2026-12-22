@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {TTC_LINES,TTC_NAMES,ttcRoute,stationLines} from './ttc-network.js';
+import {TTC_NAMES,ttcRoute,stationLines} from './ttc-network.js';
+import {metroMapSvg,metroMapLegend} from './metro-map.js';
 import {buildGateAura} from './gate-aura.js';
 import {insideAura} from './regions.js';
 
@@ -117,24 +118,18 @@ export function routeText(from,to){
   return legs.map(l=>`Line ${l.line} to ${TTC_NAMES[l.to]??l.to}`).join(' · ');
 }
 
-// Schematic map (not geographic): Line 2 west to east, then Line 1 in its own order (spec 0077: the whole U, from St Clair
-// West down to Union and up Yonge to Eglinton; the interchanges appear on both lines).
+// The travel screen (spec 0111): the whole subway diagram, with the stations she can travel to standing out.
 export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}){
-  const list=metroDestinations(stations,from,hasArrived,{requireDiscovery}),byId=new Map(list.map(s=>[s.id,s]));
-  const row=(id,line)=>{
-    const s=byId.get(id),name=TTC_NAMES[id]??id;
-    if(!s)return `<li class="metro-stop absent" data-line="${line}"><span class="metro-dot"></span><span>${name}</span><small>not part of this walk</small></li>`;
-    const state=s.current?'you are here':s.available?routeText(from,id):!s.discovered?'not discovered yet':'unavailable';
-    const transfer=stationLines(id).length>1?'<em class="metro-transfer">transfer 1 · 2</em>':'';
-    return `<li class="metro-stop${s.current?' current':''}${s.available?' available':''}" data-line="${line}">`+
-      `<button type="button" ${s.available?`data-metro-go="${id}"`:'disabled'}><span class="metro-dot"></span><span class="metro-name">${name}</span>${transfer}<small>${state}</small></button></li>`;
+  const byId=new Map(metroDestinations(stations,from,hasArrived,{requireDiscovery}).map(s=>[s.id,s]));
+  const stateOf=id=>{
+    const s=byId.get(id);
+    if(!s)return {text:'not in the game yet'};
+    const text=s.current?'you are here':s.available?routeText(from,id):requireDiscovery&&!s.discovered?'not discovered yet':'unavailable';
+    return {current:s.current,available:s.available,text};
   };
-  const line2=TTC_LINES[2].stations.map(id=>row(id,2)).join(''),line1=TTC_LINES[1].stations.map(id=>row(id,1)).join('');
-  return `<p class="eyebrow">TTC SUBWAY · SCHEMATIC MAP</p><h2 id="modal-title" class="memory-title">Where to?</h2>`+
-    `<p class="memory-copy">${requireDiscovery?'Only stations you have already reached on foot are available.':'Every built station is available (Config).'} The trip is underground; you come out on the sidewalk, in front of the entrance.</p>`+
-    `<div class="metro-map"><section><h3 class="metro-line l2">Line 2 · Bloor–Danforth</h3><ol>${line2}</ol></section>`+
-    `<section><h3 class="metro-line l1">Line 1 · Yonge–University</h3><ol>${line1}</ol></section></div>`+
-    `<p class="map-note">Simplified diagram (not the geographic map). Station order: OpenStreetMap route relations (TTC Lines 1 and 2).</p>`;
+  return `<div class="subway-map"><header><h2 id="modal-title" class="memory-title">Where to?</h2>`+
+    `<p class="subway-info" aria-live="polite">${requireDiscovery?'Pick a station you have already reached on foot.':'Pick a station in bold to travel there.'}</p></header>`+
+    `<div class="subway-frame"><div class="subway-scroll">${metroMapSvg(stateOf)}</div>${metroMapLegend()}</div></div>`;
 }
 
 // The portals' auras, all in one group (one small veil per portal), on the ground at their places.
