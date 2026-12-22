@@ -36,7 +36,8 @@ Causas encontradas:
 - Custo por quadro na vista do print, com a fachada nova e os carros: de 233 para 239 chamadas de desenho e de 1,23 para 1,30 milhão de triângulos.
 - Os 56 setores comparados têm os mesmos volumes de antes.
 - 662 testes do jogo (já com as PRs 108 e 109) e 17 do importador passaram; build passou. Novos testes em `tests/union-station.test.js`.
-- **Não medido:** FPS em aparelho real. As medições usaram renderização por software.
+- Medido num MacBook Pro (M4 Pro, Chrome, 2 rodadas por versão, percurso pela Front St a 9 m/s): o maior quadro ao chegar à Union caiu de 3,1–3,8 s para 0,1–0,3 s, e os quadros acima de 250 ms caíram de 22 para 3 por rodada. O FPS contínuo variou demais entre rodadas para comparar.
+- **Fica de fora:** um engasgo de 0,6–0,7 s em (6171, 924), a oeste da Union, que já existia: a orla monta cada zona em um só quadro (`buildZone`, `src/toronto-waterfront.js`). Ao carregar setores ainda há quadros de 0,1 a 0,3 s. Celular não medido.
 
 ## Notas posteriores
 *(append-only)*
