@@ -13,7 +13,7 @@ O Vinicius pediu uma melhoria só do mapa: mais leve e mais intuitivo, mantendo 
 ## Decisão
 **Mais leve**
 - A camada de 11 MB (3,5 MB comprimida) passou a ser carregada 5 s depois de o minimapa aparecer, para não competir com a cena. Até lá as ruas do overview desenham o minimapa. O diálogo do mapa continua pedindo a camada ao abrir.
-- A cartografia desenha uma vez por camada (um caminho e uma pintura), e não um polígono por vez: a visão geral caiu de ~1,28 milhão de chamadas ao canvas para ~159 mil (138 → 28 ms num contexto simulado, em Node).
+- A cartografia continua desenhando um polígono por vez. Juntar cada camada num único caminho (tentado primeiro) reduziu as chamadas ao canvas, mas congelou o primeiro zoom por ~8 s numa GPU real; medido no Mac, o polígono a polígono volta a 0,17 s.
 - Camadas finas demais para a escala são puladas: prédios e praças abaixo de 0,09 px/m, caminhos abaixo de 0,2 e calçadas e ruas locais do overview abaixo de 0,12.
 
 **Mais intuitivo**
@@ -23,7 +23,7 @@ O Vinicius pediu uma melhoria só do mapa: mais leve e mais intuitivo, mantendo 
 - "Whole corridor" virou "Whole map"; o texto de ajuda diz como arrastar e dar zoom.
 
 ## Alternativas consideradas
-- Reduzir a precisão dos dados da camada (menos bytes): mexe no gerador e no teste que compara com o OSM; a espera de 5 s e o desenho em lote já tiram o custo do início e do arrasto.
+- Reduzir a precisão dos dados da camada (menos bytes): mexe no gerador e no teste que compara com o OSM; a espera de 5 s e o corte de camadas finas já tiram o custo do início e do arrasto.
 - Renderizar o mapa em WebGL: dependência e complexidade sem necessidade.
 - Esconder todos os rótulos de lugares na visão geral: perde o sentido de orientação; a fila por prioridade mantém os principais.
 

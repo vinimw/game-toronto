@@ -123,18 +123,16 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     const minimumScale={building:.09,landmark:.09,path:.2,plaza:.09};
     for(const kind of ['green','water','plaza','building','landmark','road','path','rail']){
       if(scale<(minimumScale[kind]??0))continue;
-      ctx.beginPath();let any=false;
+      // One path per polygon: a single giant path per layer made the first zoom freeze for seconds on a real GPU canvas.
       for(const tile of tiles)for(const points of tile.layers[kind]??[]){
-        any=true;
+        ctx.beginPath();
         for(let i=0;i<points.length;i+=2){const p=xy([points[i],points[i+1]]);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);}
-        if(detailFills[kind])ctx.closePath();
-      }
-      if(!any)continue;
-      if(detailFills[kind]){ctx.fillStyle=detailFills[kind];ctx.fill();}
-      else{
-        ctx.strokeStyle=kind==='rail'?'#a18b78':'#fcf7e6';
-        ctx.lineWidth=kind==='road'?Math.max(.8,Math.min(3,9*scale)):kind==='path'?Math.max(.5,Math.min(1.4,2*scale)):.7;
-        ctx.stroke();
+        if(detailFills[kind]){ctx.closePath();ctx.fillStyle=detailFills[kind];ctx.fill();}
+        else{
+          ctx.strokeStyle=kind==='rail'?'#a18b78':'#fcf7e6';
+          ctx.lineWidth=kind==='road'?Math.max(.8,Math.min(3,9*scale)):kind==='path'?Math.max(.5,Math.min(1.4,2*scale)):.7;
+          ctx.stroke();
+        }
       }
     }
     if(!compact&&scale>.15){
