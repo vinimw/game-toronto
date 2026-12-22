@@ -2,14 +2,12 @@ import * as THREE from 'three';
 import {Batch,place,canvas,canvasTexture} from './toronto-batch.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {normalizeRing,centroid} from './building-shape.js';
-import {isCarRoad} from './toronto-street-art.js';
-import {nearSegment} from './geo.js';
 
 // Union Station's exterior (docs/specs/0019, decision 7). The form is OSM's: the station outline
 // (way 14744491) and its mapped building:part pieces — the Front St colonnade (column parts, 12 m),
 // the Great Hall and the east and west wings with their heights, and the canopies. Over that:
 // pale limestone walls with tall recessed window bays, string courses and a deep cornice, round
-// columns with plinths and capitals, and the name on the frieze above the colonnade. Window
+// columns with plinths and capitals, the head house behind them (spec 0113), and the name on the frieze above the colonnade. Window
 // rhythm, mouldings and tones are illustrative of the Beaux-Arts facade, not a survey; the 2026
 // state of the ongoing revitalization (hoarding, temporary entrances) is not shown. No interior.
 
@@ -18,10 +16,41 @@ const unit=new THREE.BoxGeometry(1,1,1);
 
 function nameTexture(text){
   const [element,ctx]=canvas(1024,128);
-  ctx.fillStyle='#d6cdb9';ctx.fillRect(0,0,1024,128);
+  ctx.clearRect(0,0,1024,128); // only the letters: they sit on the frieze's own stone
   ctx.fillStyle='#4a4136';ctx.font='600 78px Georgia, "Times New Roman", serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(text.split('').join(String.fromCharCode(8202)),512,70,990);
   return canvasTexture(element,{repeat:false});
+}
+
+// Spec 0113: the station behind its colonnade. OSM gives the outline and the pieces that stand on top of it (from 12, 14 and 17 m
+// up), not the building that carries them, so they floated over open ground. The head house is the outline's band along
+// Front St, as tall as the lowest piece on its roof; the rest is the lower train shed.
+export const HEAD_HOUSE_DEPTH=24,LOGGIA_DEPTH=6;
+// The part of a ring with `depth(p)` on one side of a limit (one straight cut; the winding is kept).
+export function cutRing(ring,depth,limit,front){
+  const out=[],keep=p=>front?depth(p)<=limit:depth(p)>=limit;
+  ring.forEach((a,i)=>{
+    const b=ring[(i+1)%ring.length];if(keep(a))out.push(a);
+    if(keep(a)!==keep(b)){const t=(limit-depth(a))/(depth(b)-depth(a));out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
+  });
+  return out.length>2?out:null;
+}
+// Colonnade frame: s along the columns, depth behind them (negative toward Front St).
+export function colonnadeFrame(centres,towards){
+  let best=null;for(const a of centres)for(const b of centres){const d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!best||d>best.d)best={a,b,d};}
+  const u=[(best.b[0]-best.a[0])/best.d,(best.b[1]-best.a[1])/best.d],mid=[(best.a[0]+best.b[0])/2,(best.a[1]+best.b[1])/2];
+  let n=[u[1],-u[0]];if((towards[0]-mid[0])*n[0]+(towards[1]-mid[1])*n[1]<0)n=[-n[0],-n[1]];
+  return {u,n,mid,length:best.d,along:p=>(p[0]-mid[0])*u[0]+(p[1]-mid[1])*u[1],depth:p=>-((p[0]-mid[0])*n[0]+(p[1]-mid[1])*n[1]),
+    at:(s,d)=>[mid[0]+u[0]*s-n[0]*d,mid[1]+u[1]*s-n[1]*d]};
+}
+// The head house: the front band of the outline, with the wall behind the columns set back to leave the loggia open.
+export function headHouse(ring,frame){
+  const front=cutRing(ring,frame.depth,HEAD_HOUSE_DEPTH,true);if(!front)return null;
+  const open=p=>frame.depth(p)>-3&&frame.depth(p)<LOGGIA_DEPTH&&Math.abs(frame.along(p))<frame.length/2+8;
+  const start=front.findIndex((p,i)=>open(p)&&!open(front[(i+front.length-1)%front.length]));if(start<0)return front;
+  const turned=[...front.slice(start),...front.slice(0,start)];let count=0;while(count<turned.length&&open(turned[count]))count++;
+  const back=p=>frame.at(frame.along(p),LOGGIA_DEPTH);
+  return [back(turned[0]),back(turned[count-1]),...turned.slice(count)];
 }
 
 export function buildUnionStation(world,feature,quality='high'){
@@ -53,8 +82,9 @@ export function buildUnionStation(world,feature,quality='high'){
       if(y1-y0>6){ledge(a,b,[nx,nz],y0+1.1,.25,.35,LIME_DARK);ledge(a,b,[nx,nz],y1-.6,.9,.7,LIME_DARK);ledge(a,b,[nx,nz],y1-1.6,.35,.25,LIME_DARK);}
       if(!windows||l<5||y1-y0<6||quality==='low')continue;
       const bays=Math.max(1,Math.floor(l/4.2)),u=[(b[0]-a[0])/l,(b[1]-a[1])/l],w=Math.min(2,l/bays*.5);
-      const top=y1-2.4,bottom=y0+2.2;
-      for(let k=0;k<bays;k++){
+      // Two storeys of openings on a tall wall, one on the attics.
+      const rows=y1-y0>13?[[y0+1.8,y0+7.4],[y0+9.2,y1-2.6]]:[[y0+2.2,y1-2.4]];
+      for(const [bottom,top] of rows)for(let k=0;k<bays;k++){
         const t=(k+.5)*l/bays,x=a[0]+u[0]*t+nx*.03,z=a[1]+u[1]*t+nz*.03;
         dark.add(unit,place(x,(top+bottom)/2,z,-Math.atan2(u[1],u[0]),[w,top-bottom,.06]),SHADOW);
         stone.add(unit,place(x+nx*.06,top+.2,z+nz*.06,-Math.atan2(u[1],u[0]),[w+.5,.4,.16]),LIME_DARK);
@@ -64,19 +94,26 @@ export function buildUnionStation(world,feature,quality='high'){
   };
   // The station outline (train shed and concourses) at its Massing height, then the mapped halls.
   const shed=Number(feature.massingHeight)>0?Number(feature.massingHeight):9;
-  // Its walls stop where a mapped hall stands on the same line (no doubled wall) and along the
-  // colonnade, which stays open to Front St.
-  const near=(a,b,q)=>nearSegment(q,a,b);
-  const columnCentres=columns.map(c=>centroid(normalizeRing(c.points)??c.points));
-  const hallRings=halls.map(p=>normalizeRing(p.points)).filter(Boolean);
-  const skip=(a,b)=>{const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-    return columnCentres.some(c=>near(a,b,c)<8)||hallRings.some(r=>r.some((q,i)=>near(q,r[(i+1)%r.length],m)<1.5));};
-  mass(ring,0,shed,{windows:false,skip});
-  for(const part of halls){
-    const r=normalizeRing(part.points);if(!r)continue;
-    const top=part.height??(part.levels?part.levels*4.5:12),bottom=part.minHeight??0;
-    mass(r,bottom,top);
-  }
+  const centres=columns.map(c=>centroid(normalizeRing(c.points)??c.points));
+  // Front St is on the side of the columns away from the building. (The nearest road of this sector may lie behind it.)
+  let frame=null;
+  if(centres.length>1){const mid=centroid(centres),inner=centroid(ring);frame=colonnadeFrame(centres,[2*mid[0]-inner[0],2*mid[1]-inner[1]]);}
+  const hallRings=halls.map(part=>({part,ring:normalizeRing(part.points)})).filter(h=>h.ring);
+  // The roof the attics stand on: the lowest mapped bottom above the shed that is not one of the pieces over the colonnade.
+  const carried=hallRings.filter(({part,ring:r})=>(part.minHeight??0)>shed&&(!frame||r.some(p=>frame.depth(p)>HEAD_HOUSE_DEPTH/2)&&(part.minHeight??0)>=(columns[0]?.height??12)+4));
+  const roof=carried.length?Math.min(...carried.map(h=>h.part.minHeight)):null;
+  const head=frame&&roof?headHouse(ring,frame):null;
+  if(head){
+    mass(head,0,roof);
+    const back=cutRing(ring,frame.depth,HEAD_HOUSE_DEPTH,false);if(back)mass(back,0,shed);
+    // The Great Hall runs deeper than the head house: its walls come down to the shed's roof.
+    for(const {part,ring:r} of carried)if(part.minHeight===roof){const deep=cutRing(r,frame.depth,HEAD_HOUSE_DEPTH,false);if(deep)mass(deep,shed,roof);}
+    // The loggia's ceiling, from the columns to the wall behind them.
+    const y=(columns[0].height??12)-.02,half=frame.length/2+3,q=[[-half,-1.5],[half,-1.5],[half,LOGGIA_DEPTH],[-half,LOGGIA_DEPTH]].map(([along,depth])=>frame.at(along,depth));
+    const cross=(q[1][1]-q[0][1])*(q[2][0]-q[0][0])-(q[1][0]-q[0][0])*(q[2][1]-q[0][1]);
+    stone.quad(...(cross<0?q:[...q].reverse()).map(([x,z])=>[x,y,z]),LIME_DARK,[0,-1,0]);
+  }else mass(ring,0,shed,{windows:false});
+  for(const {part,ring:r} of hallRings)mass(r,part.minHeight??0,part.height??(part.levels?part.levels*4.5:12));
   for(const part of canopies){
     const r=normalizeRing(part.points);if(!r)continue;
     const y=part.minHeight??4.2;slab(r,y+.35,COPPER);slab(r,y,ROOF);
@@ -96,19 +133,15 @@ export function buildUnionStation(world,feature,quality='high'){
   // Entablature over the colonnade and the name on its frieze, facing Front St.
   let signs=null;
   if(columnTops.length>=2){
-    const xs=columnTops.map(t=>t.c);
-    let best=null;for(const a of xs)for(const b of xs){const d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!best||d>best.d)best={a,b,d};}
-    const u=[(best.b[0]-best.a[0])/best.d,(best.b[1]-best.a[1])/best.d],mid=[(best.a[0]+best.b[0])/2,(best.a[1]+best.b[1])/2];
-    let n=[u[1],-u[0]];
-    // Toward the nearest street (Front St W).
-    let road=null;for(const f of world.features)if(isCarRoad(f))for(let i=1;i<f.points.length;i++){const d=nearSegment(mid,f.points[i-1],f.points[i]);if(!road||d<road.d)road={d,p:f.points[i]};}
-    if(road&&((road.p[0]-mid[0])*n[0]+(road.p[1]-mid[1])*n[1])<0)n=[-n[0],-n[1]];
+    const {u,n,mid,length}=frame;
     const h=Math.max(...columnTops.map(t=>t.h));
-    stone.add(unit,place(mid[0],h+1.1,mid[1],-Math.atan2(u[1],u[0]),[best.d+4,2.2,3.2]),LIME);
-    stone.add(unit,place(mid[0]+n[0]*.2,h+2.45,mid[1]+n[1]*.2,-Math.atan2(u[1],u[0]),[best.d+5,.5,3.8]),LIME_DARK);
+    stone.add(unit,place(mid[0],h+1.1,mid[1],-Math.atan2(u[1],u[0]),[length+4,2.2,3.2]),LIME);
+    stone.add(unit,place(mid[0]+n[0]*.2,h+2.45,mid[1]+n[1]*.2,-Math.atan2(u[1],u[0]),[length+5,.5,3.8]),LIME_DARK);
     if(typeof document!=='undefined'){
-      const texture=nameTexture('UNION STATION'),material=new THREE.MeshBasicMaterial({map:texture}),geometry=new THREE.PlaneGeometry(Math.min(28,best.d*.6),1.6);
-      const sign=new THREE.Mesh(geometry,material);sign.position.set(mid[0]+n[0]*1.62,base+h+1.1,mid[1]+n[1]*1.62);sign.rotation.y=Math.atan2(n[0],n[1]);
+      // Clear of the mapped pieces over the colonnade, which stand further out than the frieze and used to hide the name.
+      const out=Math.max(1.6,...hallRings.filter(({part})=>(part.minHeight??0)<h+1.9&&(part.height??0)>h+.3&&(part.minHeight??0)>=h).flatMap(({ring:r})=>r.filter(p=>Math.abs(frame.along(p))<length/2+2).map(p=>-frame.depth(p))))+.12;
+      const texture=nameTexture('UNION STATION'),material=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false}),geometry=new THREE.PlaneGeometry(Math.min(28,length*.6),1.6);
+      const sign=new THREE.Mesh(geometry,material);sign.position.set(mid[0]+n[0]*out,base+h+1.1,mid[1]+n[1]*out);sign.rotation.y=Math.atan2(n[0],n[1]);
       sign.name='toronto:union-station-name';root.add(sign);owned.push(texture,material,geometry);signs=sign;
     }
   }
