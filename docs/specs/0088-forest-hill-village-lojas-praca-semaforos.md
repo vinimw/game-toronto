@@ -33,3 +33,4 @@ Implementado; `npm test` e `npm run build` passam. Testes: `tests/village-shops.
 *(append-only)*
 - 2026-12-21: a [spec 0099](0099-st-clair-e-streetcar-com-embarque.md) tira do modelo da Tower Hill Plaza as mudas, que viraram árvores dos setores.
 - 2026-12-21: a spec 0098 muda o seletor de lojas nas janelas da Eglinton (esquinas, prédios comerciais sem nome, até 12 lojas e 6 andares) e o layout dos 143 prédios novos; os 231 anteriores ficam iguais.
+- 2026-12-22 · [0109](0109-yonge-e-sheppard.md): `village-shops` aceita `fronts`, `podium` e `upper` e grava os modelos novos sem normais.

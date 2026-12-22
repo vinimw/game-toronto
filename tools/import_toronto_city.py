@@ -192,6 +192,20 @@ def north_west_keep(element, nodes):
     return any(n in nodes and outside(nodes[n]) for n in element.get('nodes', []))
 
 
+# Spec 0109: Yonge St and Sheppard Ave (North York Centre), 4 km north of the Midtown archives (tools/fetch_toronto_yonge_sheppard.py), merged
+# under all of them. Nothing overlaps; only what lies north of Highway 401 is kept.
+YONGE_SHEPPARD_SOURCE = ROOT / 'tools' / 'data' / 'toronto-yonge-sheppard.osm-source.json.gz'
+YONGE_SHEPPARD_TREES = ROOT / 'tools' / 'data' / 'toronto-yonge-sheppard-trees.json.gz'
+YONGE_SHEPPARD_MASSING = ROOT / 'tools' / 'data' / 'toronto-yonge-sheppard-massing.json.gz'
+YONGE_SHEPPARD_SOUTH = 43.7520
+
+
+def yonge_sheppard_keep(element, nodes):
+    if element['type'] == 'node':
+        return element['lat'] >= YONGE_SHEPPARD_SOUTH
+    return element['type'] != 'way' or any(n in nodes and nodes[n]['lat'] >= YONGE_SHEPPARD_SOUTH for n in element.get('nodes', []))
+
+
 # Spec 0102: south of Bloor St W, Lansdowne Ave to Spadina Ave, down to the terrain's south edge (tools/fetch_toronto_south.py), merged under
 # everything (first in the `under` list). The V4 corridor tiles (runs of tiles within 750 m of Bloor St) win where they overlap; only what reaches
 # outside them is added.
@@ -296,7 +310,7 @@ def building_parts(raw, nodes, inside):
     return parts
 
 
-from toronto_corridor import MIDTOWN_BOXES, OPEN_UNDERPASSES, V5_PAVING_BOX, PAVED_SURFACES, SPORTS_BOXES, sports_kind  # noqa: E402  (spec 0043, 0077)
+from toronto_corridor import MIDTOWN_BOXES, YONGE_SHEPPARD_BOX, OPEN_UNDERPASSES, V5_PAVING_BOX, PAVED_SURFACES, SPORTS_BOXES, sports_kind  # noqa: E402  (spec 0043, 0077)
 
 
 def underground(tags):
@@ -603,6 +617,7 @@ def project_bbox(box):
 
 # Spec 0096: the avenues with moving cars (src/toronto-traffic.js `avenueTrafficPlan`).
 AVENUE_TRAFFIC = ('Eglinton Avenue West', 'Eglinton Avenue East')
+CROSS_TRAFFIC = ('Yonge Street', 'Sheppard Avenue West', 'Sheppard Avenue East')  # spec 0109 (revisão 2), inside YONGE_SHEPPARD_BOX
 
 
 def overview(context, corridor=None):
@@ -631,12 +646,15 @@ def overview(context, corridor=None):
                 item['layer'] = str(road['layer'])  # spec 0043: an elevated walk is not a ground route
         roads.append(item)
     # Spec 0096: the carriageways of the finished avenues (src/street-tidy.js), at full precision with their tags, for the cars that drive them.
-    drives = []
+    drives, cross = [], []
+    bw, bn, be, bs = YONGE_SHEPPARD_BOX
     for _, body in sorted((corridor or {}).items()):
         for road in body['roads']:
+            if road.get('name') in CROSS_TRAFFIC and road['highway'] in ('primary', 'secondary') and len(road['points']) >= 2 and all(bw <= x <= be and bn <= z <= bs for x, z in road['points']):
+                cross.append({'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points')}, 'points': road['points']})
             if road.get('name') in AVENUE_TRAFFIC and road['highway'] in ('primary', 'secondary') and road.get('oneway') != 'yes' and len(road['points']) >= 2:
                 drives.append({'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points')}, 'points': road['points']})
-    return {'roads': roads, **({'drives': drives} if drives else {})}
+    return {'roads': roads, **({'drives': drives} if drives else {}), **({'crossDrives': cross} if cross else {})}
 
 
 def sidewalk_index(body):
@@ -1194,7 +1212,10 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    if v4 and YONGE_SHEPPARD_SOURCE.exists():
+        from toronto_corridor import yonge_sheppard_edits
+        print('Yonge & Sheppard (spec 0109):', yonge_sheppard_edits(wide, ORIGIN))
     if v4:
         from toronto_corridor import straighten_streets
         print('Straightened streets (spec 0095 rev. 1):', straighten_streets(wide, ORIGIN))
@@ -1230,6 +1251,9 @@ def main(argv=None):
     if NORTH_WEST_TREES.exists():  # spec 0095: wards 5, 8, 12 and 15, north of the west and fill archives
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(NORTH_WEST_TREES.read_bytes()))['trees'] if t['id'] not in seen]
+    if YONGE_SHEPPARD_TREES.exists():  # spec 0109: ward 18, Highway 401 to Finch Ave
+        seen = {t['id'] for t in trees_body['trees']}
+        trees_body['trees'] += [t for t in json.loads(gzip.decompress(YONGE_SHEPPARD_TREES.read_bytes()))['trees'] if t['id'] not in seen]
     if ANNEX_TREES.exists():  # spec 0089 (revisão 1): wards 10, 11 and 12, between Casa Loma and Bloor St
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(ANNEX_TREES.read_bytes()))['trees'] if t['id'] not in seen]
@@ -1248,6 +1272,8 @@ def main(argv=None):
         nodes = {e['id']: e for e in wide['elements'] if e['type'] == 'node'}
         local = lambda lat, lon: project(lat, lon, ORIGIN, rounded=False)
         massing = json.loads(gzip.decompress(MASSING_SOURCE.read_bytes())) if MASSING_SOURCE.exists() else None
+        if massing and YONGE_SHEPPARD_MASSING.exists():  # spec 0109
+            massing['shapes'] += json.loads(gzip.decompress(YONGE_SHEPPARD_MASSING.read_bytes()))['shapes']
         grid = tc.massing_index(massing, local) if massing else None
         heights = lambda ring: tc.massing_height(ring, grid)
         heights.grid = grid  # spec 0043 (revisão 12): the Massing pieces themselves, for the CN district
@@ -1255,6 +1281,8 @@ def main(argv=None):
         south, west, north, east = TERRAIN_BBOX
         if terrain_wgs:
             north = max(north, terrain_wgs[2])
+        if YONGE_SHEPPARD_SOURCE.exists():
+            north = max(north, ORIGIN['lat'] - tc.YONGE_SHEPPARD_CONTEXT[1] / 111_320)  # spec 0109: beyond the terrain grid, on its own patch
         lo, hi = local(south, west), local(north, east)
         playable, corridor_context = tc.classify_sectors(axes, output['bbox'], [lo[0], hi[1], hi[0], lo[1]])
         old_context = set(cells(project_bbox(CONTEXT_BBOX)))

@@ -34,6 +34,11 @@ export const TORONTO_ARRIVALS=[
     reached:'Eglinton station discovered, at Yonge and Eglinton. Redpath Ave and Broadway Ave are to the northeast; 124 Eglinton Ave W is a short walk west.'},
   {id:'st-clair-west-station',name:'St Clair West',full:'St Clair West Station',discovery:true,
     reached:'St Clair West station discovered, on St Clair Ave W. Parkwood Ave is east along St Clair, past Spadina Rd.'},
+  // Spec 0109: North York Centre, reached by subway like Midtown.
+  {id:'sheppard-yonge-station',name:'Sheppard–Yonge',full:'Sheppard–Yonge Station',discovery:true,
+    reached:'Sheppard–Yonge station discovered, at Yonge St and Sheppard Ave. The restaurants of Yonge St run north from here, past Mel Lastman Square; Emerald Park is just south.'},
+  {id:'north-york-centre-station',name:'North York Centre',full:'North York Centre Station',discovery:true,
+    reached:'North York Centre station discovered, at Empress Walk. Mel Lastman Square is across Yonge St, and more restaurants line the street north to Church Ave.'},
   // Spec 0078 (V12): The Parker, a landmark discovery at its lobby on Redpath Ave (exterior only).
   {id:'the-parker',name:'The Parker',full:'The Parker',discovery:true,landmark:'the-parker',address:'200 Redpath Ave',
     reached:'You reached The Parker, at 200 Redpath Ave: 39 storeys of pale precast and glass, finished in 2022. Redpath Avenue Parkette is north along Redpath Ave, at Erskine Ave.'},

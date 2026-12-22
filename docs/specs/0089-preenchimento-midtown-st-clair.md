@@ -49,3 +49,4 @@ Rev. 1: a região vai de Heath St a Eglinton Ave e da Casa Loma à Bloor/Queen's
 *(append-only)*
 - 0095: as matas dos setores jogáveis ganham árvores estimadas; novo arquivo ao norte do `WEST_BOX` (`NORTH_WEST_BOX`, travessias −91000) e janela de lojas da Eglinton Ave W.
 - 2026-12-22 — [0104](0104-bishop-strachan-school.md): a relação multipolígono 312479 (Bishop Strachan School), que o importador não lia, vira landmark nesta PR.
+- 2026-12-22 · [0109](0109-yonge-e-sheppard.md): a caixa de Yonge & Sheppard entra em `PLAY_BOXES`; a seleção de lojas dali fica em `select_yonge_sheppard_shops.py`.

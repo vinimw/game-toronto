@@ -386,7 +386,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('osm-attribution').classList.toggle('hidden',world.mode!=='osm');
     if(stats.terrain){if(!world.city)source.textContent='OSM · PREVIEW';note+=' · HRDEM elevation (Natural Resources Canada)';}
     if(world.city?.sidewalks?.inventory)note+=' · sidewalks: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
-    if(world.city?.corridor)note+=' · heights: Toronto 3D Massing (Open Government Licence – Toronto)';
+    if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
     $('place-name').textContent=regionManifest[active.id].name;
     $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):'TORONTO · HIGH PARK';
@@ -1290,7 +1290,7 @@ function zoomMap(factor,point){
   point??=mapView.pointAt(rect.width/2,rect.height/2);
   if(!point||mapZoom==='corridor'&&factor>=1)return;
   // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
-  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(18000,mapView.radius*factor));setMapZoom('local');return;}
+  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(3000,mapView.radius*factor));setMapZoom('local');return;} // spec 0109: 3 km, the step it had before the map reached Sheppard
   const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
   if(radius>=18000){setMapZoom('corridor');return;}
   const ratio=radius/mapView.radius;
@@ -1732,7 +1732,7 @@ function animate(now){
   if(previewThumbsUp&&still&&playThumbsUpReview(true))previewThumbsUp=false;
   playerActive=false;
   avatar.update(dt,motion.animationSpeed,{sprinting:running,multiplier:player.multiplier,quality,
-    discontinuity:timing.real>.16,terrain:stats.terrain,
+    discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
   updateGestureActions();

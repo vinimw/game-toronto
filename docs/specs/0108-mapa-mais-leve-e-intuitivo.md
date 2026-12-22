@@ -35,3 +35,4 @@ Arquivos: `src/local-map.js`, `src/main.js`, `index.html`, `src/map-hud.css`, `t
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-22 (0109): o primeiro "+" a partir do mapa inteiro fica limitado a 3 km em volta da personagem, porque o mapa cresceu até North York.

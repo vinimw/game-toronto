@@ -28,7 +28,7 @@ const sectorOf=([x,z])=>`toronto:${Math.floor(x/200)}:${Math.floor(z/200)}`;
 
 test('Midtown stations are on the real Line 1 and reached from the old network',async()=>{
   assert.equal(TTC_LINES[1].stations[0],'st-clair-west-station');
-  assert.equal(TTC_LINES[1].stations.at(-1),'eglinton-station');
+  assert.equal(TTC_LINES[1].stations.at(-1),'north-york-centre-station');
   assert.deepEqual(ttcRoute('union-station','eglinton-station').map(l=>[l.line,l.from,l.to]),[[1,'union-station','eglinton-station']]);
   assert.deepEqual(ttcRoute('high-park-station','st-clair-west-station').map(l=>[l.line,l.from,l.to]),
     [[2,'high-park-station','st-george-station'],[1,'st-george-station','st-clair-west-station']]);

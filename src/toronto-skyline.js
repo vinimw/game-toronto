@@ -41,9 +41,28 @@ function cnPlaceholder(item){
   return {root,dispose(){root.removeFromParent();root.traverse(o=>o.geometry?.dispose());material.dispose();}};
 }
 
+// Spec 0109 (revisão 2): bands of windows on the distant prisms, so a tower whose square is still loading does not read as a blank wall. Painted
+// by the fragment shader (no texture, no geometry) and faded out where a storey is thinner than a couple of pixels.
+function skylineMaterial(){
+  const material=new THREE.MeshLambertMaterial({vertexColors:true});
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vTower;varying vec3 vSide;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvTower=(modelMatrix*vec4(position,1.0)).xyz;vSide=normal;');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTower;varying vec3 vSide;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+      if(abs(vSide.y)<.5){
+        vec2 wall=vec2(dot(vTower.xz,normalize(vec2(-vSide.z,vSide.x)))/3.2,vTower.y/3.5),cell=fract(wall),size=fwidth(wall);
+        float pane=step(.12,cell.x)*step(.3,cell.y),seen=1.-smoothstep(.2,.5,max(size.x,size.y));
+        diffuseColor.rgb*=1.-.45*mix(.62,pane,seen);
+      }`);
+  };
+  material.customProgramCacheKey=()=>'toronto-skyline-windows';
+  return material;
+}
+
 export function buildSkyline(data){
   const root=new THREE.Group();root.name='toronto:skyline';
-  const material=new THREE.MeshLambertMaterial({vertexColors:true});
+  const material=skylineMaterial();
   const groups=new Map();
   for(const b of data.buildings??[]){
     if(!b.points||b.points.length<3)continue;
