@@ -11,6 +11,7 @@
 | grass_medium_01-*.jpg | [Poly Haven · Grass Medium 01](https://polyhaven.com/a/grass_medium_01) | CC0. Diffuse, normal GL e ARM de 1K reamostrados para 512 px. |
 | high-park-gates-sookie.jpg | [“High park gates.jpg”, sookie, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:High_park_gates.jpg) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Foto de referência, arquivo original sem alteração e fora dos assets do jogo. |
 | Apresentação municipal p. 12 | [City of Toronto · High Park Movement Strategy](https://www.toronto.ca/wp-content/uploads/2026/04/95bc-Presentation-1HPMS-Road-Redesign-Phase-2-Public-MeetingAODA033026.pdf#page=12) | Consultada como referência, sem redistribuição e sem uso como textura. |
+| `public/assets/loading/street.webp` e `streetcar.webp` | Imagem de referência enviada pelo dono do projeto em 2026-12-22 (rua ao pôr do sol, Second Cup, bordos, CN Tower, streetcar 512), separada em duas camadas: cenário sem textos, logo e bonde (1672×941) e recorte do bonde com transparência (480×310). Spec [0107](../specs/0107-tela-de-carregamento-animada.md). | Autoria, fonte e licença de redistribuição não informadas pelo dono. Uso na tela de carregamento; a alteração se limita à separação em camadas e ao preenchimento descritos na spec 0107. |
 
 Os arquivos de Poly Haven usam a [licença CC0](https://polyhaven.com/license). As
 folhas, a placa do jogo e a arquitetura são originais. AmbientCG e Sapling

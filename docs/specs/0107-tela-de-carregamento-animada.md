@@ -2,53 +2,55 @@
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-22
-- **Área:** ui, render, performance
+- **Área:** ui, render, performance, assets
 - **Depende de:** 0005 (progresso real e fases), 0040 (sem top-level await na entrada), 0065 (entrada em `boot.js` e tela de seleção)
-- **Afeta:** 0005 (visual da tela de carregamento), 0065 (o carregamento das personagens usa a mesma tela); `index.html`, `src/loading-screen.css`, `src/loading-scene.js`, `src/boot.js`, `src/main.js`, `src/characters/selection-screen.js`
+- **Afeta:** 0005 (visual da tela de carregamento), 0065 (o carregamento das personagens usa a mesma tela); `index.html`, `src/loading-screen.css`, `src/loading-scene.js`, `src/boot.js`, `src/main.js`, `src/characters/selection-screen.js`, `public/assets/loading/`, `tools/check-pages-dist.mjs`
 - **Specs lidas antes de começar:** 0005, 0040, 0065
 
 ## Contexto
-O dono pediu uma tela de carregamento mais bonita e mais animada, em relação ao jogo de hoje. A anterior era um cartão claro com uma barra fina.
+O dono pediu uma tela de carregamento mais bonita e mais animada, em relação ao jogo atual. A rev. 1 era uma cena vetorial noite→manhã. Em 2026-12-22 o dono enviou uma imagem de referência (rua ao pôr do sol, Second Cup, bordos, CN Tower, streetcar 512) e pediu esse estilo, com o streetcar andando conforme o carregamento. A rev. 2 substitui a cena vetorial.
 
-## Decisão
-1. **Cena de Toronto em tela cheia.** A noite vira manhã conforme o progresso medido. Um streetcar 512 cruza a tela sobre a barra de progresso, que faz o papel de trilho, com uma parada no fim de cada fase de `LOADING_PHASES`.
-2. **Começa à noite e termina de dia.** A noite continua o visual da tela de seleção; o dia fecha a transição para o jogo.
-3. **Progresso só pela fração real.** Streetcar, sol, céu e luzes seguem apenas a fração medida, como a 0005 exige. Ruas, nuvens, folhas e estrelas se movem em loop como ambiente, não como progresso. Depois de uma falha, tudo para.
-4. **Desenho gerado por código.** SVG gerado por código com semente fixa: sem imagem para baixar e sem dependência nova. As fachadas seguem o estilo das lojas da Forest Hill Village (0090, 0088).
-5. **Animação barata para o compositor.** Os loops usam só `transform` e `opacity`, para que sigam rodando enquanto `buildWorld` ocupa a thread principal (etapa síncrona da 0005).
-6. **Dicas de controle** trocam a cada 6 s e são diferentes para toque e para teclado.
-7. **High Park** troca as folhas de bordo por pétalas de cerejeira.
-8. **`prefers-reduced-motion`** desliga os loops, as transições e as folhas.
-9. **Ocultação.** A cena fica com `display:none` enquanto a seleção de personagem está aberta e depois que o jogo abre.
+## Decisão (rev. 2)
+1. **Imagem do dono, em duas camadas.** `public/assets/loading/street.webp` é o cenário (1672×941, ~235 KB) e `streetcar.webp` é o recorte do bonde com transparência (480×310, ~31 KB). No cenário foram apagados textos, logo e o bonde. O trecho atrás do bonde foi preenchido repetindo a fachada em escala menor em direção ao ponto de fuga, e o asfalto foi refeito com a faixa ao lado. Usar a própria imagem mantém o estilo pedido sem desenhar cena nova.
+2. **O bonde vem do fundo da rua.** Ele escala em torno do ponto de fuga dos trilhos (x 1565, y 601 da imagem), de 0,2 a 1,28 (celular em pé: 0,32 a 0,86), ligado à fração real `--p`. Sem progresso ele fica parado. A barra tem um marcador na mesma fração. O progresso continua medido, como a 0005 exige.
+3. **Imagens no `index.html`, pedidas antes de qualquer script.** Os arquivos baixam em paralelo com os do jogo. Enquanto baixam, aparece um gradiente nas cores do pôr do sol, para que o primeiro quadro não fique vazio (0005, item 4).
+4. **Ambiente em loop, só com `transform` e `opacity`.** Folhas caindo, brilho dos postes e faróis e luz da CN Tower. A cena clareia um pouco conforme o progresso. No High Park, pétalas no lugar das folhas. Os loops são ambiente, não progresso. `prefers-reduced-motion` desliga os loops. Em falha, tudo para.
+5. **Celular em pé.** O recorte mostra a CN Tower e os trilhos.
+6. **Dicas de controle** com os termos destacados.
+7. **Ocultação.** A cena fica com `display:none` enquanto a seleção de personagem está aberta e depois que o jogo abre.
 
 ## Alternativas consideradas
-- **Cena 3D em Three.js:** disputaria GPU e memória com o carregamento e exigiria baixar algo antes do primeiro quadro. Descartada.
-- **Vídeo ou imagem:** peso extra antes do primeiro quadro. Descartada.
-- **Barra animada por tempo:** proibida pela 0005 (animação falsa de progresso). Descartada.
+- **Manter a cena vetorial da rev. 1:** não tem o estilo pedido pelo dono. Descartada.
+- **Redesenhar em SVG no estilo da imagem:** não chega ao mesmo realismo. Descartada.
+- **Vídeo:** pesado, e não acompanha o progresso. Descartada.
+- **Cena 3D:** disputaria GPU e memória com o carregamento. Descartada.
+- **Barra animada por tempo:** proibida pela 0005. Descartada.
 
 ## Impactos e riscos
-- A composição de camadas custa GPU durante a compilação de shaders (0005, fase de compilação). **Não medido em celular físico.**
-- A regra da 0005 (progresso medido, sem barra por tempo) é mantida; os loops de ambiente não representam progresso.
-- Quem mexer em `index.html` ou no CSS da tela precisa manter a tela visível no primeiro quadro (0005, item 4) e a ocultação na seleção (0065).
+- ~266 KB a mais na primeira visita, em paralelo com os arquivos do jogo.
+- **Não medido em celular físico.**
+- O recorte do bonde é ampliado até 1,28x, com leve perda de nitidez.
+- A regra da 0005 (progresso medido, sem barra por tempo) é mantida. Os loops de ambiente não representam progresso.
+- Quem mexer em `index.html`, nas imagens em `public/assets/loading/` ou no CSS precisa manter a tela visível no primeiro quadro (0005, item 4), a ocultação na seleção (0065) e o `tools/check-pages-dist.mjs` passando.
 
 ## Resultado
 *(verificado em 2026-12-22)*
 
-**Arquivos tocados:** `index.html`, `src/loading-screen.css`, `src/loading-scene.js`, `src/boot.js`, `src/main.js`, `src/characters/selection-screen.js`, `tests/loading-scene.test.js` (4 testes novos). Documentação: `docs/LOADING.md` (linha "Peças" para a cena).
+**Arquivos tocados (rev. 2, principais):** `public/assets/loading/street.webp`, `public/assets/loading/streetcar.webp`, `index.html`, `src/loading-scene.js`, `src/loading-screen.css`, `tools/check-pages-dist.mjs`, `tests/loading-scene.test.js` (4 testes), `docs/LOADING.md`, `docs/art/asset-licenses.md`.
 
 **Verificado**
-- Chromium headless com GPU por software, em 1440×810, 390×844 e 844×390, com imagens em várias frações de progresso.
-- Carregamento real de Toronto até o jogo abrir com `?character=man`.
-- Falha simulada com `?fail=character` mostra a mensagem e os botões.
-- Pétalas do High Park e aviso de conexão lenta vistos com estado simulado.
-- Movimento reduzido visto em 390×844.
-- 569 testes JS passam, incluindo os 4 novos. `vite build` e `tools/check-pages-dist.mjs` passam.
+- Chromium headless com GPU por software, em 1440×810, 390×844 e 844×390, com a cena em várias frações de progresso.
+- Movimento reduzido em 390×844.
+- Pétalas do High Park e aviso de conexão lenta, com estado simulado.
+- Carregamento real de Toronto até o jogo abrir.
+- Falha simulada: tudo para.
+- Testes JS passam, incluindo os 4 de `tests/loading-scene.test.js`. `vite build` e `tools/check-pages-dist.mjs` passam.
 
 **Fora da validação**
-- Medição em celular físico (Safari iOS, Chrome Android), inclusive o custo de GPU na compilação de shaders.
+- Celular físico (Safari iOS, Chrome Android).
 - Viagem real até o High Park (só estado simulado).
 - Validação visual pelo dono pendente.
 
 ## Notas posteriores
 *(append-only)*
-- 2026-12-22, [0107](0107-tela-de-carregamento-animada.md): a tela de carregamento passa a ser a cena de Toronto animada (noite para manhã, streetcar sobre a barra); o cartão claro com barra fina deixa de existir.
+- Nenhuma até o momento.
