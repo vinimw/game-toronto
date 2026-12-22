@@ -3,6 +3,7 @@
 // room seen through the glass. Shared by the generator (tools/landmarks/village-shops.mjs), the importer's landmark list
 // (tools/toronto_corridor.py `VILLAGE_SHOPS`), the runtime and the tests. World metres (x east, z south).
 // Each building is one landmark (`fhv-<OSM way>`): its outline and the OSM shop nodes inside it. Houses are not touched.
+import {SHOP_LOOKS,shopLook,patioLines} from './shop-looks.js';
 import {edges} from './the-parker.js';
 import {STREET_SHOPS} from './street-shops.js';
 
@@ -62,13 +63,14 @@ export const SHOP={ground:4.1,storey:3.3,parapet:.85,depth:4.6,minUnit:3.4,doorW
 const SIGNS={'excellent custom cleaners':'EXCELLENT CLEANERS','forest hill barber shop':'FOREST HILL BARBER','niro & orna hair design':'NIRO + ORNA HAIR',
   'francesca salon & spa':'FRANCESCA SALON',"tina's health centre":"TINA'S HEALTH",'greenhouse juice co.':'GREENHOUSE JUICE CO.','forest hill cigars':'FOREST HILL CIGARS','fantasy dry cleaning & alteration':'FANTASY CLEANING','evergreen natural foods':'EVERGREEN FOODS','the medicine shoppe':'MEDICINE SHOPPE','gourmet kitchens social catering':'GOURMET KITCHENS','mimi & ri inc.':'MIMI + RI','blue paisley fine rugs':'BLUE PAISLEY FINE RUGS','smilesquad kids dental':'SMILESQUAD KIDS DENTAL',
   'lunaloom boutique':'LUNALOOM','village juicery':'VILLAGE JUICERY','forest hill pets':'FOREST HILL PETS','the village chill':'THE VILLAGE CHILL',
+  'unicorn patisserie & lounge':'UNICORN PATISSERIE',
   // Spec 0098: the long names of Eglinton Ave.
   'herbal magic weight loss & nutrition centres':'HERBAL MAGIC','slavens & associates real estate inc. brokerage':'SLAVENS REAL ESTATE','osuuspankki finnish credit union limited':'FINNISH CREDIT UNION',
   'dr. steven stern dr. jonathan stern':'DR. STERN','central toronto veterinary referral clinic':'CENTRAL TORONTO VET','dr. eric sande periodontics & implant dentistry':'DR. SANDE PERIODONTICS',
   "guillermo's creative hair studio":"GUILLERMO'S HAIR STUDIO",'the act one academy':'ACT ONE ACADEMY','dr. carrie hui, b.h.sc., d.d.s.':'DR. CARRIE HUI',
   'toronto head & neck clinic':'HEAD + NECK CLINIC','m&j jewellery':'M+J JEWELLERY','yonge fresh market':'YONGE FRESH','grand central hair design':'GRAND CENTRAL HAIR',
   'kitchen table':'KITCHEN TABLE','le petit pain':'LE PETIT PAIN','what a bagel!':'WHAT A BAGEL!','type books':'TYPE BOOKS'};
-export const signText=name=>{const key=String(name??'').trim().toLowerCase();return (SIGNS[key]??key.toUpperCase()).replace(/[^A-Z0-9 +.'!-]/g,'').trim();};
+export const signText=name=>{const key=String(name??'').trim().toLowerCase();const plain=key.normalize('NFD').replace(/\p{M}/gu,'');return (SIGNS[key]??SIGNS[plain]??plain.toUpperCase()).replace(/[^A-Z0-9 +.'!-]/g,'').trim();};
 
 export function unitKind(tags={}){
   const {amenity,shop}=tags;
@@ -109,9 +111,84 @@ const edgeFor=(l,dir,outer=false)=>{
 };
 const segPoint=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],n=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/n));return {t:t*Math.sqrt(n),d:Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)};};
 
+// Spec 0109: around Yonge & Sheppard the selection script gives each building its street walls (`fronts`, world metres) and the shops of each
+// (`units`). In a small building the shops fill the wall; in a podium (a complex under towers) each is at most `maxUnit` wide and stands where
+// it is mapped, with plain glazing in between. `upper` shops are upstairs: a sign on the storey above.
+export const PODIUM={ground:4.6,storey:3.6,parapet:1.1,maxUnit:8.6,minUnit:4.2};
+function frontedLayout(l,spec){
+  const {turn}=spec,byNode=new Map((l.features??[]).map(f=>[f.osmId,f]));
+  const unit=(f,at)=>({name:f?.tags?.name??'',kind:f?unitKind(f.tags):'shop',osmId:f?.osmId,at,tags:f?.tags??{}});
+  const fronts=spec.fronts.map(([ax,az,bx,bz],i)=>{
+    const a=[ax,az],b=[bx,bz],length=Math.hypot(bx-ax,bz-az),d=[(bx-ax)/length,(bz-az)/length];
+    const cuts=spec.cuts?.[i]; // revisão 1: a row whose shops were placed one by one (`null`: a shop with no known name)
+    const units=cuts?spec.units[i].map((id,k)=>({...unit(id===null?null:byNode.get(id),(cuts[k]+cuts[k+1])/2),t0:cuts[k],t1:cuts[k+1],...(id===null?{blank:`${l.osmId}-${k}`}:{})}))
+      :spec.units[i].map(id=>byNode.get(id)).filter(Boolean).map(f=>unit(f,segPoint(f.point,a,b).t));
+    return {a,b,d,length,mid:[(ax+bx)/2,(az+bz)/2],normal:[d[1]*turn,-d[0]*turn],units};
+  });
+  if(!spec.podium&&!spec.nodes.length){
+    const n=Math.max(1,Math.round(fronts[0].length/8));
+    for(let i=0;i<n;i++)fronts[0].units.push({...unit(null,fronts[0].length*(i+.5)/n),blank:`${l.osmId}-${i}`});
+  }
+  fronts.forEach((fr,fi)=>{
+    const n=fr.units.length,room=fr.length-.8;if(!n)return;
+    fr.units.sort((p,q)=>p.at-q.at||p.osmId-q.osmId);
+    if(spec.cuts?.[fi]);
+    else if(spec.podium){
+      const w=Math.min(PODIUM.maxUnit,room/n);
+      fr.units.forEach((u,i)=>{u.t0=Math.max(i?fr.units[i-1].t0+w:.4,Math.min(u.at-w/2,fr.length-.4-w*(n-i)));u.t1=u.t0+w;});
+    }else{
+      const min=Math.min(SHOP.minUnit,room/n),cut=[.4,...fr.units.slice(1).map((u,i)=>(fr.units[i].at+u.at)/2),fr.length-.4];
+      for(let i=1;i<n;i++)cut[i]=Math.max(cut[i],cut[i-1]+min);
+      for(let i=n-1;i>=1;i--)cut[i]=Math.min(cut[i],cut[i+1]-min);
+      fr.units.forEach((u,i)=>{u.t0=cut[i];u.t1=cut[i+1];});
+    }
+    fr.units.forEach((u,i)=>{u.look=shopLook(l.osmId,u,i);u.sign=signText(u.name);u.style=u.blank?blankStyle(u.blank):unitStyle(u.name,u.kind);u.front=fi;u.slug=(u.name||`unit-${u.blank??l.osmId}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');});
+  });
+  const upper=(spec.upper??[]).map(id=>byNode.get(id)).filter(Boolean).map(f=>({...unit(f,0),sign:signText(f.tags.name),style:unitStyle(f.tags.name,unitKind(f.tags))}));
+  return {spec,fronts:fronts.filter(f=>f.units.length),sides:fronts.filter(f=>!f.units.length),upper};
+}
+
+// Spec 0109: the street walls whose middle lies in `bounds`, each with the normal toward its street. `fronts` runs in the outline's own order, so
+// the selection script's `turn` tells the outside.
+export function frontedWalls([w,n,e,s]){
+  const out=[];
+  for(const shop of STREET_SHOP_LIST)for(const line of shop.fronts??[]){
+    const [ax,az,bx,bz]=line,x=(ax+bx)/2,z=(az+bz)/2;if(x<w||x>=e||z<n||z>=s)continue;
+    const l=Math.hypot(bx-ax,bz-az);out.push({osmId:shop.osmId,line,normal:[(bz-az)/l*shop.turn,-(bx-ax)/l*shop.turn]});
+  }
+  return out;
+}
+
+// Spec 0109 (revisão 1): what the two memory blocks put on the sidewalk is solid: the patios' fences and the timber posts by the kerb.
+export function shopPatioObstacles(landmarks){
+  const out=[];
+  const bar=(id,f,[p,q],half=.08)=>{const [a,b]=[p,q].map(([t,o])=>add(add(f.a,f.d,t),f.normal,o)),l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    out.push({id,kind:'furniture',x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,halfX:l/2+half,halfZ:half,yaw:Math.atan2(-(b[1]-a[1])/l,(b[0]-a[0])/l),height:1.1});};
+  for(const l of landmarks??[]){
+    const look=SHOP_LOOKS[l.osmId];if(!look)continue;
+    const {fronts}=villageShopLayout(l),[f]=fronts;
+    fronts.forEach((fr,j)=>{for(const [i,u] of fr.units.entries())if(u.look?.patio)patioLines(u,unitDoor(u),u.look.patio).forEach((line,k)=>bar(`${l.id}:patio:${j?`${j}-`:''}${i}:${k}`,fr,line));});
+    kerbPosts(l,f).forEach((t,k)=>bar(`${l.id}:post:${k}`,f,[[t-.05,look.posts],[t+.05,look.posts]],.1));
+  }
+  return out;
+}
+export const kerbPosts=(l,f)=>{const look=SHOP_LOOKS[l.osmId],n=look?.posts?Math.max(1,Math.round(f.length/2.9)):0;return Array.from({length:n},(_,i)=>(i+.5)*f.length/n);};
+
+// Spec 0109: these buildings stop the camera like any other (it used to slip through the glass when she turned her back to a shop).
+export function shopCameraVolumes(landmarks,at){
+  const out=[];
+  for(const l of landmarks??[]){
+    const spec=shopById(l.id);if(!spec?.fronts)continue;
+    const size=spec.podium?PODIUM:SHOP,points=l.points.slice(0,-1),levels=points.map(p=>at(...p));
+    out.push({kind:'building',id:l.osmId,points,minHeight:Math.min(...levels)-1,height:Math.max(...levels)+size.ground+(spec.levels-1)*size.storey+size.parapet});
+  }
+  return out;
+}
+
 // The street fronts and, on each, the units in order along it (`t0`..`t1` metres from the front's start).
 export function villageShopLayout(l){
   const spec=shopById(l.id);if(!spec)return null;
+  if(spec.fronts)return frontedLayout(l,spec); // spec 0109
   const fronts=[];
   for(const dir of spec.faces){const e=edgeFor(l,dir,Boolean(spec.corner||spec.street&&spec.extra));if(!fronts.some(f=>f.a===e.a&&f.b===e.b))fronts.push({...e,units:[]});}
   // Spec 0098: a corner building's shops stand on the avenue (front 0); only those that do not fit go to the side street,
@@ -154,13 +231,18 @@ export const unitDoor=u=>{const w=u.t1-u.t0;return u.t0+(w<6.2?w/2:Math.min(w/2,
 // Spec 0102: 525624208 (Queen St W at MacDonell Ave), 690972969 and 956436757 stand where the spot in front of their door is
 // inside the setback strips of the street fronts beside them; they keep their model, only the `?spawn=` link is left out.
 const NO_ANCHOR=new Set([525624208,690972969,956436757]);
+// Spec 0109: the same for one shop, by OSM node (the recessed corner of Empress Walk).
+const NO_SHOP_ANCHOR=new Set([6680642266]);
 export function villageShopAnchors(landmarks){
   const out=[],seen=new Set();
-  for(const l of landmarks??[]){
+  // Spec 0109: its shops come last, so a second Dollarama never takes the link of the first.
+  const fronted=l=>Boolean(shopById(l.id)?.fronts);
+  for(const l of [...(landmarks??[]).filter(l=>!fronted(l)),...(landmarks??[]).filter(fronted)]){
     if(!VILLAGE_SHOP_IDS.has(l.id)||NO_ANCHOR.has(l.osmId))continue;
     const L=villageShopLayout(l);if(!L)continue;
     for(const fr of L.fronts)for(const u of fr.units){
-      const door=add(fr.a,fr.d,unitDoor(u)),position=round(add(door,fr.normal,3.2));
+      if(NO_SHOP_ANCHOR.has(u.osmId))continue;
+      const door=add(fr.a,fr.d,unitDoor(u)),position=round(add(door,fr.normal,u.look?.patio?u.look.patio.depth+1.3:3.2));
       const street=L.spec.street,prefix=street?'shop':'fhv';
       let id=`${prefix}:${u.slug}`;if(seen.has(id))id=`${id}-${l.osmId}`;seen.add(id);
       out.push({id,label:`${u.name||'Shop'} · ${street??'Spadina Rd'}`,landmark:l.id,position,yaw:Math.round(yawTo(position,door)*1000)/1000,content:'pending'});

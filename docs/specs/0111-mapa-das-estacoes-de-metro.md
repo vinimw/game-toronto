@@ -11,7 +11,7 @@
   - 0077: o mapa passa a mostrar a rede inteira em diagrama;
   - 0082/0083: portais, sem mudança de comportamento;
   - `src/metro.js`, `src/metro-map.js` (novo), `src/styles.css`, `src/main.js` (`showMetro`), `tools/review`.
-- **Specs lidas antes de começar:** INDEX, README, 0019, 0077, 0108. A spec 0109 está na PR 106, ainda aberta.
+- **Specs lidas antes de começar:** INDEX, README, 0019, 0077, 0108. A spec 0109 entrou na main antes desta (PR 106).
 
 ## Contexto
 Ao viajar de metrô, o mapa das estações era duas listas verticais (Linha 2 e Linha 1). O dono pediu que ele seja parecido com o diagrama da TTC (imagem de 2018 que ele enviou).
@@ -27,7 +27,7 @@ Ao viajar de metrô, o mapa das estações era duas listas verticais (Linha 2 e 
 - **Rota no texto do topo:** passar o mouse ou focar uma estação mostra a rota no texto do topo.
 - **Viagem:** clique, toque, Enter ou Espaço viajam na hora, como antes. Não há confirmação em segundo toque.
 - **Celular:** o mapa tem largura mínima de 1060 px, rola para os lados e abre centralizado na estação atual.
-- **Disponibilidade:** continua vindo de `metroDestinations`. Uma estação nova só precisa do mesmo id em `ttc-network.js`. As estações da PR 106 (Sheppard-Yonge e North York Centre) já estão desenhadas.
+- **Disponibilidade:** continua vindo de `metroDestinations`. Uma estação nova só precisa do mesmo id em `ttc-network.js`. As estações da spec 0109 (Sheppard–Yonge e North York Centre) já aparecem como destinos.
 - **Estilos:** os `.metro-*` que as telas da balsa usam foram mantidos; os sem uso foram removidos.
 
 Nomes "Eglinton West" e "Dundas" seguem a referência e o jogo. Os nomes oficiais desde dez/2025 são Cedarvale e TMU; a troca fica para outra spec.

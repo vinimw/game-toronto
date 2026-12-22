@@ -174,7 +174,7 @@ test('arrivals: in walking order, recorded apart from memories, any order reache
   // Spec 0019: the corridor's stations follow, then Union Station, the objective.
   assert.deepEqual(arrivals.slice(0,3).map(a=>a.id),['high-park-station','keele-station','dundas-west-station']);
   assert.equal(arrivals.at(-1).id,'union-station');
-  assert.equal(arrivals.length,18); // spec 0077: + Eglinton and St Clair West
+  assert.equal(arrivals.length,20); // spec 0077: + Eglinton and St Clair West; spec 0109: + two at North York
   const storage=new Map(),store={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   const state=createGameState(store);
   const has=id=>state.hasArrived(id);

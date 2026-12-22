@@ -192,3 +192,4 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - 2026-12-19: spec 0077 (V11) estende a rede: Line 1 em U até St Clair West e Eglinton, Line 2 até Bloor–Yonge (baldeação ativa); Eglinton e St Clair West são destinos jogáveis; o terreno cresce ao norte (`northRows`).
 
 - 2026-12-20 — [0083](0083-chinatown-v15.md): novos eixos do corredor (Spadina Ave, Dundas St W, Baldwin St, McCaul St) levam o corredor a Chinatown a partir da St Patrick; os setores aprovados da University Ave não mudaram (só `28:0`/`28:1` ganharam prédios que faltavam no download e alguns ganharam a marca `chinatown`).
+- 2026-12-22 — [0112](0112-tela-de-viagem-do-metro.md): a viagem de metrô ganhou tela própria, escrita para a origem e o destino. A escolha da estação e a chegada não mudaram.

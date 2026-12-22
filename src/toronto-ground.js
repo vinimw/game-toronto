@@ -91,6 +91,32 @@ export function expandTerrain(data){
   return {...rest,heightsCm:north.concat(data.heightsCm),northRowsExpanded:extra.rows};
 }
 
+// Spec 0109: a detached area north of the grid (Yonge & Sheppard, 4 km past its edge) is a patch on the same 8 m lattice (`col0`, `row0`:
+// lattice indices of its north-west vertex), so the grid does not grow by a million cells nobody walks on. Each patch is a small
+// terrain of its own ({xAt, zAt, get, at, width, height, bounds}) with its streets regraded like the rest.
+export function terrainPatches(data,terrain,roads=[]){
+  const zero=data.zeroMeters??0,x0=terrain.xAt(0),z0=terrain.zAt(0),dx=terrain.xAt(1)-x0,dz=terrain.zAt(1)-z0;
+  return (data.patches??[]).map(p=>{
+    if(p.encoding!=='uint16-le-base64')throw new Error('Terrain: unknown patch encoding.');
+    const bin=typeof atob==='function'?atob(p.data):Buffer.from(p.data,'base64').toString('binary'),{width,height}=p;
+    if(bin.length!==width*height*2)throw new Error('Terrain: patch size mismatch.');
+    const heightsCm=new Uint16Array(width*height);
+    for(let i=0;i<heightsCm.length;i++)heightsCm[i]=bin.charCodeAt(2*i)|bin.charCodeAt(2*i+1)<<8;
+    const west=x0+p.col0*dx,north=z0+p.row0*dz,xAt=c=>west+c*dx,zAt=r=>north+r*dz,get=(c,r)=>heightsCm[r*width+c]/100-zero;
+    const at=(x,z)=>{
+      const col=Math.min(width-1,Math.max(0,(x-west)/dx)),row=Math.min(height-1,Math.max(0,(z-north)/dz));
+      const i=Math.min(width-2,Math.floor(col)),j=Math.min(height-2,Math.floor(row)),u=col-i,v=row-j;
+      const a=get(i,j),b=get(i+1,j),c=get(i,j+1),d=get(i+1,j+1);
+      return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
+    };
+    const patch={name:p.name,width,height,xAt,zAt,get,at,bounds:[west,north,xAt(width-1),zAt(height-1)]};
+    const inside=roads.filter(r=>r.points?.some(q=>inPatch(patch,q[0],q[1])));
+    if(inside.length)regradeStreets(patch,{heightsCm,zeroMeters:zero},inside);
+    return patch;
+  });
+}
+const inPatch=(p,x,z)=>x>=p.bounds[0]&&x<=p.bounds[2]&&z>=p.bounds[1]&&z<=p.bounds[3];
+
 export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null,roads=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
   data=expandTerrain(data);
@@ -103,7 +129,8 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   if(lake)shoreGround(terrain,data,lake);
   fillPits(terrain,data); // spec 0078 (revisão 7)
   // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
-  if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)),lake); // spec 0085: a bridge way is the deck's
+  const patches=terrainPatches(data,terrain,roads),patchAt=(x,z)=>patches.find(p=>inPatch(p,x,z)); // spec 0109
+  if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)&&!(patches.length&&r.points?.length&&patchAt(...r.points[0]))),lake); // spec 0085: a bridge way is the deck's
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
@@ -114,12 +141,14 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   const land=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
   // Spec 0072: bridge decks are ground too; `land` is what lies under them.
   const spans=spanDecks([...(water?.spans??[]),...LAND_SPANS],land); // spec 0085: the land bridges too
-  const at=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
+  const main=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
+  // Spec 0109: only points north of the grid look for a patch.
+  const north=terrain.zAt(0),at=patches.length?(x,z)=>{const p=z<north?patchAt(x,z):null;return p?p.at(x,z):main(x,z);}:main;
   const surface={...terrain,at};
   return {
-    ...terrain,at,land,spans,trenches,water:lake,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,at,land,spans,trenches,water:lake,patches,patchAt,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
-    grade(points){const {high,low}=buildingGrade(surface,points);return {high,low};},
+    grade(points){const {high,low}=buildingGrade(patchAt(...points[0])??surface,points);return {high,low};},
   };
 }
 
@@ -168,7 +197,8 @@ export const STREET_CLASSES={primary:9,trunk:9,secondary:8,tertiary:7,residentia
 // way on its own left a plateau per way with a 2 m drop at every join (a staircase). In a zone the centreline samples
 // of every street are smoothed together (Gaussian over `window` metres, whatever way they belong to) and a cell takes a
 // distance-weighted blend of the nearby samples, so the grade runs on through joins and junctions. Elsewhere nothing changes.
-export const SMOOTH_ZONES=[{box:[4470,-6110,5400,-5780],window:64,verge:16,walks:8}];
+// Spec 0109: and the streets around Yonge & Sheppard, whose wide sidewalks and short OSM ways showed the same steps.
+export const SMOOTH_ZONES=[{box:[4470,-6110,5400,-5780],window:64,verge:16,walks:8},{box:[3400,-13800,5600,-11400],window:48,verge:12,walks:6}];
 const zoneOf=(road,zones)=>{const p=road.points[Math.floor(road.points.length/2)];return zones.find(({box:[w,n,e,s]})=>p[0]>=w&&p[0]<=e&&p[1]>=n&&p[1]<=s);};
 const resample=(points,step)=>{
   const pts=[];let carried=0;
@@ -290,6 +320,7 @@ export function groundGeometry(ground){
 // Spec 0019: the ground of one sector, the same vertices and diagonal as `at()` (the crop
 // is too big for one mesh). The tile covers the sector's cells plus one, so neighbours meet.
 export function groundTile(ground,[w,n,e,s]){
+  ground=ground.patchAt?.((w+e)/2,(n+s)/2)??ground; // spec 0109
   const dx=ground.xAt(1)-ground.xAt(0),dz=ground.zAt(1)-ground.zAt(0);
   const c0=Math.max(0,Math.floor((w-ground.xAt(0))/dx)),c1=Math.min(ground.width-1,Math.ceil((e-ground.xAt(0))/dx));
   const r0=Math.max(0,Math.floor((n-ground.zAt(0))/dz)),r1=Math.min(ground.height-1,Math.ceil((s-ground.zAt(0))/dz));
@@ -354,6 +385,27 @@ export function coarseGroundGeometry(ground,step=4){
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
   geometry.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
+  geometry.setIndex(index);geometry.computeVertexNormals();
+  return geometry;
+}
+
+// Spec 0109: a patch stands far above the flat far plane, so its edge would read as a cliff. An apron carries the border heights on
+// for `reach` metres (the fog hides the rest). Same shape rule as the coarse ground: one vertex every `step` cells, 0.5 m lower.
+export function patchApron(patch,step=4,reach=3200){
+  const {width,height}=patch,ring=[],positions=[],uvs=[],index=[];
+  const push=(c,r,ox,oz)=>ring.push([patch.xAt(c),patch.get(c,r)-.5,patch.zAt(r),ox,oz]);
+  const along=(n,visit)=>{for(let i=0;i<n;i+=step)visit(Math.min(i,n));};
+  push(0,0,-1,-1);along(width-1,c=>push(c,0,0,-1));push(width-1,0,0,-1);push(width-1,0,1,-1);
+  along(height-1,r=>push(width-1,r,1,0));push(width-1,height-1,1,0);push(width-1,height-1,1,1);
+  along(width-1,c=>push(width-1-c,height-1,0,1));push(0,height-1,0,1);push(0,height-1,-1,1);
+  along(height-1,r=>push(0,height-1-r,-1,0));push(0,0,-1,0);push(0,0,-1,-1);
+  const mean=ring.reduce((t,v)=>t+v[1],0)/ring.length;
+  // It starts 24 m inside the border and 2 m lower, so no sky shows through the seam.
+  for(const [x,y,z,ox,oz] of ring){positions.push(x-ox*24,y-2,z-oz*24,x+ox*reach,mean,z+oz*reach);uvs.push(x/6,-z/6,(x+ox*reach)/6,-(z+oz*reach)/6);}
+  for(let i=0;i<ring.length-1;i++){const a=i*2;index.push(a,a+2,a+1,a+2,a+3,a+1);}
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   geometry.setIndex(index);geometry.computeVertexNormals();
   return geometry;
 }

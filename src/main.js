@@ -7,6 +7,7 @@ import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.
 import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
+import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
@@ -38,6 +39,7 @@ import './mobile-hud.css';
 import './memory.css';
 import './map-hud.css';
 import './loading-screen.css';
+import './subway-travel.css';
 import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
 import {loadRegion} from './scenes/load-region.js';
@@ -385,7 +387,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('osm-attribution').classList.toggle('hidden',world.mode!=='osm');
     if(stats.terrain){if(!world.city)source.textContent='OSM · PREVIEW';note+=' · HRDEM elevation (Natural Resources Canada)';}
     if(world.city?.sidewalks?.inventory)note+=' · sidewalks: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
-    if(world.city?.corridor)note+=' · heights: Toronto 3D Massing (Open Government Licence – Toronto)';
+    if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
     $('place-name').textContent=regionManifest[active.id].name;
     $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):'TORONTO · HIGH PARK';
@@ -1018,21 +1020,24 @@ async function travelFerry(terminalId,destinationId){
 // Spec 0019: the metro, from a station's portal to another station already reached on foot.
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
+  void preloadSubwayTravel(); // spec 0112
   showModal(metroMarkup(metroStations,from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
   bindMetroMap($('modal-content'),{onTravel:to=>travelMetro(from.id,to)});
 }
+// Spec 0112: the trip has its own screen, written for the two stations.
+const subwayTravel=createSubwayTravel($('app'));
 async function travelMetro(fromId,toId){
   const to=metroStations.find(s=>s.id===toId);
-  if(!to||metroBusy||manager.loading)return;
+  const trip=to&&subwayTrip(fromId,toId,Object.fromEntries(metroStations.map(s=>[s.id,s.name])));
+  if(!trip||metroBusy||manager.loading)return;
   metroBusy=true;closeModal();controls.reset();hideToast();
   $('action-wrap').classList.add('hidden');nearMetro=null;
   let message;
   const streaming=stats.streaming;
   try{
-    await manager.fade(true,'Subway · '+to.name);
-    $('transition-stage').textContent='Preparing the station exit';
+    await subwayTravel.open(trip);
     // The sectors around the exit are built before she stands there (no pop-in, no void).
-    await streaming?.primeSurroundings?.(to.destination,{report:({done,total})=>{if(total)$('transition-stage').textContent=`Preparing the exit · ${done} of ${total} sections`;}});
+    await streaming?.primeSurroundings?.(to.destination,{report:subwayTravel.report});
     const bloorExit=to.source==='0018';
     const arrivalYaw=bloorExit?to.heading+Math.PI/2:to.heading;
     const canopy=to.id==='high-park-station'&&world.features.find(f=>f.stationPart==='canopy');
@@ -1054,10 +1059,11 @@ async function travelMetro(fromId,toId){
     Object.assign(view,current);recentering.reset();coupledRig.reset(arrivalYaw);cameraClearance=null;
     streaming?.update?.([x,z],[0,0]);
     gameState.save();
+    await subwayTravel.arrive();
     message=`Arrived at ${to.name}.`;
   }catch(error){console.error('Metro travel failed:',error);message='The subway trip is not available right now. Try again.';}
   finally{
-    try{await manager.fade(false,'Subway');}finally{metroBusy=false;}
+    try{await subwayTravel.close();}finally{metroBusy=false;}
     showToast(message,4000);
   }
 }
@@ -1285,7 +1291,7 @@ function zoomMap(factor,point){
   point??=mapView.pointAt(rect.width/2,rect.height/2);
   if(!point||mapZoom==='corridor'&&factor>=1)return;
   // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
-  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(18000,mapView.radius*factor));setMapZoom('local');return;}
+  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(3000,mapView.radius*factor));setMapZoom('local');return;} // spec 0109: 3 km, the step it had before the map reached Sheppard
   const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
   if(radius>=18000){setMapZoom('corridor');return;}
   const ratio=radius/mapView.radius;
@@ -1727,7 +1733,7 @@ function animate(now){
   if(previewThumbsUp&&still&&playThumbsUpReview(true))previewThumbsUp=false;
   playerActive=false;
   avatar.update(dt,motion.animationSpeed,{sprinting:running,multiplier:player.multiplier,quality,
-    discontinuity:timing.real>.16,terrain:stats.terrain,
+    discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
   updateGestureActions();

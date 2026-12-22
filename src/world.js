@@ -36,7 +36,7 @@ import {terrainBuildingBatches} from './terrain-buildings.js';
 import {makeFacadeBuilding} from './building-facade.js';
 import {setFacadeDetail} from './facade-shader.js';
 import {addTerrainChunks,densify} from './high-park-terrain.js';
-import {coarseGroundGeometry,borderLevel,drapeMesh} from './toronto-ground.js';
+import {coarseGroundGeometry,borderLevel,drapeMesh,patchApron} from './toronto-ground.js';
 import {standingSurface} from './landmark-crossings.js';
 import {parkEnvironment} from './park-environment.js';
 import {createForestPlacements} from './park-forest.js';
@@ -152,6 +152,11 @@ export function buildWorld(scene,world,portals=[],evidence){
       const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground-far';mesh.receiveShadow=false;
       mesh.userData={system:'toronto-ground',source:'HRDEM 2 m DTM averaged to 8 m (Natural Resources Canada, OGL – Canada)'};
       scene.add(mesh);
+      // Spec 0109: the detached patches (Yonge & Sheppard) have their own far ground and an apron around it.
+      for(const patch of ground.patches??[])for(const [kind,shape] of [['far',coarseGroundGeometry(patch,4)],['apron',patchApron(patch)]]){
+        worldUVs(shape,false,real);
+        const far=new THREE.Mesh(shape,plane.material);far.position.y=-.1;far.name=`toronto:ground-${kind}:${patch.name}`;far.userData=mesh.userData;scene.add(far);
+      }
       addGrassDetail(plane.material,{worldMap:true}); // spec 0076: open lawns get blades and patches
       world.city.groundMaterial=plane.material;
     }
@@ -388,9 +393,13 @@ export function buildWorld(scene,world,portals=[],evidence){
   const ground1=deck?(x,z)=>deck.stand(x,z,ground0(x,z)):ground0;
   // Spec 0099: and on the streetcar platforms and medians of St Clair Ave.
   const tramLine=ground1?world.city?.streetcar:null;
-  const standAt=tramLine?(x,z)=>tramLine.stand(x,z,ground1(x,z)):ground1;
+  const base=tramLine?(x,z)=>tramLine.stand(x,z,ground1(x,z)):ground1;
+  // Spec 0109 (revisão 3): and on what is drawn over the ground: the asphalt, the sidewalks and the kerbs. `footAt` is the same for one foot. Not on
+  // a deck, a pier or a platform, which has its own height.
+  const over=part=>(x,z)=>{const y=base(x,z),streets=world.city?.footing;return streets&&Math.abs(y-ground.at(x,z))<.02?y+streets[part](x,z):y;};
+  const standAt=ground&&base?over('body'):base,footAt=ground&&base?over('foot'):null;
   const walkOn=deck?Object.assign((x,z,radius=.35,current=null)=>deck.walk(x,z,radius,()=>canWalk(x,z,radius,current),(px,pz,r)=>canWalk.inspect(px,pz,r).reason!=='region-boundary'),{inspect:canWalk.inspect}):canWalk;
-  return {terrain:terrain??ground??undefined,standAt,buildingPlacements,streaming,collisionTrace,physicalObstacles,
+  return {terrain:terrain??ground??undefined,standAt,footing:footAt?{at:footAt}:null,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk:walkOn,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};
