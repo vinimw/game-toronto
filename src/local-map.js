@@ -20,7 +20,7 @@ const DISTRICTS=[
   {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden','love-park','harbour-square','jack-layton-ferry-terminal']}, // spec 0072
 ];
 
-// Spec 0106: bounds of everything playable, with a margin, clamped to the extract.
+// Spec 0108: bounds of everything playable, with a margin, clamped to the extract.
 function wholeFrame(world,city,sectors){
   const full=[...(city?.context?.bbox??world.bbox)];
   const playable=sectors.filter(sector=>sector.status==='playable');
@@ -44,7 +44,7 @@ function mapIntersects(points,frame){
   return bounds[0]<=frame[2]&&bounds[2]>=frame[0]&&bounds[1]<=frame[3]&&bounds[3]>=frame[1];
 }
 
-export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null}={}){
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null,jobMarkers=[]}={}){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const compact=zoom==='minimap';
@@ -60,7 +60,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const around=(b,c,m)=>[Math.max(c[0],b[0]-m),Math.max(c[1],b[1]-m),Math.min(c[2],b[2]+m),Math.min(c[3],b[3]+m)];
   const corridor=Boolean(city&&world.city.corridor);
   const sectors=corridor?world.city.sectors:[];
-  // Spec 0106: the whole-map view frames the playable sectors (plus a margin), not the empty extract around them.
+  // Spec 0108: the whole-map view frames the playable sectors (plus a margin), not the empty extract around them.
   const extent=compact?null:wholeFrame(world,city,sectors);
   const padding=compact?0:17;
   const aspect=(height-2*padding)/(width-2*padding);
@@ -110,7 +110,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       for(const pier of waterfront.piers)if(pier.walkable)shape(pier.points,'#b98c5e');
     }
     for(const road of city.overview.roads){
-      // Spec 0106: sidewalks and side streets are sub-pixel when the whole map is on screen.
+      // Spec 0108: sidewalks and side streets are sub-pixel when the whole map is on screen.
       if(scale<.12&&(road.walk||!['primary','secondary','tertiary'].includes(road.highway)))continue;
       if(!mapIntersects(road.points,frame))continue;
       ctx.beginPath();road.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
@@ -119,7 +119,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     // Spec 0092: one cartographic style for every imported playable sector.
     const tiles=(city.mapDetail?.tiles??[]).filter(tile=>tile.bounds[0]<=east&&tile.bounds[2]>=west&&tile.bounds[1]<=south&&tile.bounds[3]>=north);
     const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',landmark:'#baaa97',plaza:'#e3ddcc'};
-    // Spec 0106: one path and one paint per layer (not per polygon), and layers too fine for the zoom are skipped.
+    // Spec 0108: layers too fine for the zoom are skipped.
     const minimumScale={building:.09,landmark:.09,path:.2,plaza:.09};
     for(const kind of ['green','water','plaza','building','landmark','road','path','rail']){
       if(scale<(minimumScale[kind]??0))continue;
@@ -194,7 +194,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       baseCache.set(canvas,{world,detail:city?.mapDetail,key:cacheKey,canvas:surface});
     }
   }
-  // Spec 0106: labels are queued and drawn by priority; one that would overlap a label already placed, or repeat
+  // Spec 0108: labels are queued and drawn by priority; one that would overlap a label already placed, or repeat
   // a name already on the map, is dropped. At any zoom the most useful names stay readable.
   const queued=[];
   const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false,priority=1,marker=null}={})=>{
@@ -202,7 +202,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     queued.push({text,x,y,color,size,align,angle,priority,order:queued.length,marker:marker&&xy(marker)});
   };
   const flushLabels=()=>{
-    // Spec 0106: icons are obstacles too: labels never sit on the player, a station square or a place marker.
+    // Spec 0108: icons are obstacles too: labels never sit on the player, a station square or a place marker.
     const icon=([px,py],r=9)=>[px-r,py-r,px+r,py+r];
     const icons=[icon(xy(position),10),...portals.map(p=>icon(xy(p.position))),...arrivals.map(a=>icon(xy(a.entrance),8))],placed=[],seen=new Set();
     const hits=(rect,list)=>list.some(r=>rect[0]<r[2]&&rect[2]>r[0]&&rect[1]<r[3]&&rect[3]>r[1]);
@@ -301,7 +301,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4,marker:arrival.entrance});
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
-    // Spec 0106: district names go through the same overlap check as every other label (lowest priority).
+    // Spec 0108: district names go through the same overlap check as every other label (lowest priority).
     if(corridor)for(const d of DISTRICTS){
       const pts=arrivals.filter(a=>d.stations.includes(a.id)).map(a=>a.entrance);if(!pts.length)continue;
       label(d.name,[Math.min(...pts.map(p=>p[0]))-160,Math.min(...pts.map(p=>p[1]))-160],{color:'#5d6f58',size:9,align:'left',anywhere:true,priority:0});
@@ -359,6 +359,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     offset:close(portal.position,position,18)?17:0});
   for(const point of memories)marker(point,{color:'#b95164',radius:5,
     offset:close(point,position,18)||portals.some(portal=>close(portal.position,point,14))?-17:0});
+  // Spec 0106 (V18): delivery jobs. A gold "?" is someone with work; the gold square with a check is where the parcel goes.
+  for(const job of jobMarkers){
+    const [x,y]=xy(job.at);if(x<-12||x>width+12||y<-12||y>height+12)continue;
+    const r=compact?6:8;
+    ctx.beginPath();if(job.kind==='receiver')ctx.rect(x-r,y-r,2*r,2*r);else ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle='#f7c948';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#5b3b08';ctx.font=`900 ${r+3}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(job.kind==='receiver'?'✓':'?',x,y+.5);ctx.textBaseline='alphabetic';
+  }
   // Spec 0018: the character's dot carries a pointer toward where she faces (north is up).
   const [playerX,playerY]=xy(position);
   const showPlayer=playerX>=0&&playerX<=width&&playerY>=0&&playerY<=height;

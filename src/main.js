@@ -10,7 +10,15 @@ import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
-import {bagMarkup,FERRY_TICKET} from './inventory.js';
+import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
+import {createEconomy,formatClock,PRICES} from './economy.js';
+import {createProgression,achievementsMarkup} from './progression.js';
+import {createJobs} from './delivery-jobs.js';
+import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
+import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
+import {spawnAnchors} from './spawn-link.js';
+import {createWorldMarkers} from './world-markers.js';
+import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
 import {waitLabel} from './streetcar-ride.js';
@@ -118,6 +126,14 @@ const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
+// Specs 0106 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
+const economy=createEconomy(gameState);
+const demoFixtures=demoEnabled(location.search);
+const albumMemories=demoFixtures?[...memories,...DEMO_MEMORIES]:memories;
+const albumAchievements=demoFixtures?DEMO_ACHIEVEMENTS:[];
+const progression=createProgression(gameState,{memories:albumMemories,achievements:albumAchievements});
+let backpackSynced=false,backpackTried=null,backpackWaits=0,jobs=null,worldMarkers=null,placedShops=[],jobPositions={},worldMarkerList=[],nearWorld=null,lastWorldAction=0,previousNavigation=null;
+const money=n=>'$'+n;
 const inputs={keys:new Set(),joystickX:0,joystickY:0,runMode:false};
 const runModeButtons=[$('btn-run-mode'),$('mobile-run')];
 const current={yaw:Math.PI*.55,pitch:cameraSettings.pitch,distance:cameraSettings.distance,lookUp:0};
@@ -330,7 +346,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     controls.reset();
     if(busy)montclairCoyotes.detach();
     if(busy&&ridingStreetcar()){streetcarService().ride.cancel();endStreetcarRide();} // spec 0099
-    if(busy){transitionStarted=performance.now();firstImageMs=movementReadyMs=firstLandmarkVisibleMs=firstLandmarkDetailedMs=null;gameState.save();hideToast();closeModal();toggleMap(false);nearPortal=null;nearMemory=null;$('action-wrap').classList.add('hidden');}
+    if(busy){transitionStarted=performance.now();firstImageMs=movementReadyMs=firstLandmarkVisibleMs=firstLandmarkDetailedMs=null;gameState.save();hideToast();closeModal();toggleMap(false);nearPortal=null;nearMemory=null;nearWorld=null;$('action-wrap').classList.add('hidden');}
     if(!busy&&manager.active)movementReadyMs=performance.now()-transitionStarted;
     $('app').setAttribute('aria-busy',String(busy));
   },
@@ -381,7 +397,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
 updateMemoryProgress();
 function updateMemoryProgress(){
   const count=memories.filter(memory=>isUnlocked(memory.id)).length;
-  $('album-count').textContent=count+'/'+memories.length;
+  $('album-count').textContent=albumMemories.filter(memory=>isUnlocked(memory.id)).length+'/'+albumMemories.length;
   $('mission-progress').textContent=count+'/'+memories.length;
   $('mission-progress').setAttribute('aria-label',count+' of '+memories.length+' memories');
   if(memories.length&&count===memories.length)completeMission();
@@ -407,7 +423,7 @@ function showStationObjective(city,scene=null){
     marker.setVisited(hasArrived(a.id));scene.add(marker.root);return {id:a.id,marker};});
   metroStations=metroRegistry(city);
   ferryTerminals=stats.streaming?.ferry?.terminals??ferryRegistry(city); // specs 0073/0074: terminals, anchors and routes (same water as the scene)
-  reconcileOnLoad(gameState);setupFerry();syncGateBarriers(true);renderBagCount();
+  reconcileOnLoad(gameState);setupFerry();syncGateBarriers(true);renderBagCount();setupWorldInteractions(city,scene);
   stationObjective=arrivalList.length?city:null;
   $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
@@ -429,7 +445,9 @@ const ttcLineText=id=>{const lines=stationLines(id);return lines.length?'TTC · 
 function updateStationObjective(position){
   if(!stationObjective)return;
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
-    gameState.markArrival(arrival.id);renderObjective();showToast(arrival.reached,arrival.discovery?4200:6500);
+    gameState.markArrival(arrival.id);renderObjective();
+    const unlocked=progression.handle({type:'arrival',id:arrival.id});if(unlocked.memories.length)updateMemoryProgress();
+    showToast(arrival.reached+unlockText(unlocked),arrival.discovery?4200:6500);
     discoveryMarkers.find(m=>m.id===arrival.id)?.marker.setVisited(true);
   }
   for(const m of discoveryMarkers)m.marker.update(performance.now()/1000);
@@ -487,11 +505,11 @@ function showMemory(memory,firstOpening=false){
 }
 function showAlbum(){
   if(manager.loading||modalOpen||mapOpen)return;
-  showModal(albumMarkup(memories,gameState.state));
+  showModal(albumMarkup(albumMemories,gameState.state)+achievementsMarkup(albumAchievements,gameState.state));
   showPhotoFallbacks($('modal-content'));
   for(const button of $('modal-content').querySelectorAll('[data-open-memory]')){
     button.onclick=()=>{
-      const memory=memories.find(entry=>entry.id===button.dataset.openMemory);
+      const memory=albumMemories.find(entry=>entry.id===button.dataset.openMemory);
       if(memory&&isUnlocked(memory.id))showMemory(memory);
     };
   }
@@ -524,7 +542,7 @@ function showToast(msg,duration=3000){
   showToast.timer=setTimeout(hideToast,duration);
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
-$('btn-album').addEventListener('click',showAlbum);$('btn-bag').addEventListener('click',showBag);renderBagCount();$('btn-help').addEventListener('click',showHelp);
+$('btn-album').addEventListener('click',showAlbum);$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();$('btn-help').addEventListener('click',showHelp);
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;
@@ -576,6 +594,7 @@ async function interact(){
   if(streetcarAction){streetcarAction.run();return;}
   if(nearMetro&&!nearPortal){showMetro(nearMetro);return;}
   if(nearFerry&&!nearPortal){showFerry(nearFerry);return;}
+  if(nearWorld&&!nearPortal){runWorldInteraction(nearWorld);return;}
   if(nearPortal){
     try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
@@ -682,15 +701,194 @@ function rideFerry(dt){
   $('ferry-skip').disabled=snap.state!==FERRY_STATES.travelling||snap.skipping;
 }
 function ferryTickets(){return gameState.itemCount(FERRY_TICKET);}
-function renderBagCount(){const n=gameState.state.inventory.length;$('bag-count').textContent=n;$('btn-bag').classList.toggle('has-items',n>0);}
-function showBag(){showModal(bagMarkup(gameState.state.inventory));}
-// The ticket counter: tickets go into the bag (free here; the game has no money yet).
-function showCounter(){
-  showModal(counterMarkup(ticketStatus(gameState)));
-  for(const button of $('modal-content').querySelectorAll('[data-ticket-buy]'))button.onclick=()=>{
-    if(buyTicket(gameState)){renderBagCount();syncGateBarriers();showToast('Ticket added to your bag.',2500);}
-    showCounter();
+function renderBagCount(){const n=slotsOf(gameState.state.inventory).length;$('bag-count').textContent=n;$('btn-bag').classList.toggle('has-items',n>0);}
+// Spec 0106 (V16): the 30-slot bag. Selecting a slot shows what it is and what may be done with it; Use and Throw away go through the economy.
+function showBag(selected=null,message=''){
+  showModal(bagMarkup(gameState.state.inventory,{selected,wallet:economy.balance()})+(message?`<p class="shop-message" role="status">${message}</p>`:''));
+  const box=$('modal-content');
+  for(const button of box.querySelectorAll('[data-bag-slot]'))button.onclick=()=>showBag(Number(button.dataset.bagSlot));
+  box.querySelector('.bag-slot.selected')?.focus({preventScroll:true});
+  const id=selected!==null?slotsOf(gameState.state.inventory)[selected]?.id:null;
+  if(!id)return;
+  box.querySelector('[data-bag-use]').onclick=()=>{
+    const result=economy.useItem(id);
+    renderBagCount();renderWallet();applyEffects(true);
+    showBag(null,result.ok?result.message:result.message);
   };
+  box.querySelector('[data-bag-discard]').onclick=()=>{
+    box.querySelector('.bag-actions').outerHTML=`<div class="confirm-row" role="group" aria-label="Confirm"><span class="bag-reason">Throw away one ${ITEMS[id]?.name??id}?</span><button type="button" class="danger" data-confirm-discard>Yes, throw away</button><button type="button" data-keep>Keep it</button></div>`;
+    box.querySelector('[data-confirm-discard]').onclick=()=>{const result=economy.discardItem(id,1);renderBagCount();showBag(null,result.message);};
+    box.querySelector('[data-keep]').onclick=()=>showBag(selected);
+    box.querySelector('[data-keep]').focus({preventScroll:true});
+  };
+}
+// The ticket counter (spec 0106): approaching shows "Buy Toronto Islands ticket ($2)"; one deliberate activation pays and adds the ticket.
+function buyFerryTicket(){
+  const result=economy.purchase({eventId:economy.nextEventId('ferry-counter'),locationId:'jack-layton-ferry-terminal:counter',productId:'ferry-ticket'});
+  if(result.ok){renderBagCount();renderWallet();syncGateBarriers();}
+  showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?3200:3500);
+}
+// ---- Specs 0106 (V16 to V18): wallet, effects, shops, jobs and the Objectives screen -------------------------------------
+// Unlocks (memories, achievements) come from the economy's committed events; they are announced in the same toast as the action.
+let unlockNotes=[];
+const unlockText=result=>[...result.achievements.map(a=>`Achievement unlocked: ${a.name}`),
+  ...result.memories.map(m=>`New memory: ${m.title} (open the album, I)`)].map(t=>' · '+t).join('');
+const flushUnlocks=()=>{const out=unlockNotes;unlockNotes=[];return {achievements:out.flatMap(r=>r.achievements),memories:out.flatMap(r=>r.memories)};};
+economy.subscribe(event=>{
+  const results=[];
+  if(event.type==='purchase'){
+    results.push(progression.handle(event));
+    if(event.itemId)results.push(progression.handle({type:'item',action:'possess',itemId:event.itemId}));
+  }else if(event.type==='consume'&&event.itemId)results.push(progression.handle({type:'item',action:'consume',itemId:event.itemId}));
+  for(const r of results)if(r.memories.length||r.achievements.length){unlockNotes.push(r);if(r.memories.length)updateMemoryProgress();}
+});
+// One deliberate action at a time: a double tap or a held key never repeats a purchase, an acceptance or a delivery.
+function frozenAction(){const t=performance.now();if(t-lastWorldAction<400)return true;lastWorldAction=t;return false;}
+function renderWallet(){
+  const chip=$('wallet-chip'),text=money(economy.balance());
+  if($('wallet-amount').textContent!==text){$('wallet-amount').textContent=text;chip.classList.remove('flash');void chip.offsetWidth;chip.classList.add('flash');}
+  chip.setAttribute('aria-label',`Wallet: ${economy.balance()} dollars`);
+}
+const effectBadge=e=>Number.isInteger(e.multiplier)?e.multiplier+'×':(e.multiplier>1?'+':'−')+Math.round(Math.abs(e.multiplier-1)*100)+'%';
+let effectShown='';
+function applyEffects(force=false){
+  const list=economy.activeEffects();
+  player.setBoost(economy.speedFactors());
+  const text=list.map(e=>`${e.label} · ${effectBadge(e)} · ${formatClock(e.remaining)}`).join('  |  ');
+  if(text!==effectShown||force){effectShown=text;$('effect-hud').classList.toggle('hidden',!text);$('effect-label').textContent=text;}
+}
+// Navigation: the delivery's destination is pinned on the existing map and route planner; the previous target comes back afterwards.
+function setJobNavigation(){
+  const target=jobs?.target();if(!target)return;
+  if(navigation&&!navigation.target.job)previousNavigation=navigation.target;
+  stopNavigationWorker();
+  navigation={target,points:null,steps:['Calculating route…']};navigationAt=null;minimapFrame=null;
+  renderNavigationSteps();updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  if(mapOpen)drawExpandedMap();
+}
+function clearJobNavigation(){
+  if(!navigation?.target.job)return;
+  stopNavigationWorker();
+  navigation=previousNavigation?{target:previousNavigation,points:null,steps:['Calculating route…']}:null;previousNavigation=null;
+  navigationAt=null;minimapFrame=null;renderNavigationSteps();
+  if(navigation)updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  if(mapOpen)drawExpandedMap();
+}
+function routeMetres(){
+  const pts=navigation?.target.job?navigation.points:null;if(!pts||pts.length<2)return null;
+  let total=0;for(let i=1;i<pts.length;i++)total+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  return Math.round(total);
+}
+let jobHudShown='';
+function updateJobHud(){
+  const job=jobs?.summary();
+  const text=job?`Deliver the parcel to ${job.receiverName}`+(routeMetres()!==null?` · ${routeMetres()} m`:''):'';
+  if(text!==jobHudShown){jobHudShown=text;$('job-hud').classList.toggle('hidden',!text);$('job-hud-text').textContent=text;}
+  $('objectives-count').hidden=!job;
+}
+// Rebuilds what depends on the job state: the "?" markers (none but the receiver while a job is active), the waypoint and the HUD.
+function refreshWorld(){
+  worldMarkerList=jobs?.markers()??[];
+  if(jobs?.active())setJobNavigation();else clearJobNavigation();
+  minimapFrame=null;updateJobHud();if(mapOpen)drawExpandedMap();
+}
+function setupWorldInteractions(city,scene){
+  worldMarkers?.dispose();worldMarkers=null;placedShops=[];jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;backpackTried=null;backpackWaits=0;
+  renderWallet();applyEffects(true);
+  if(!city?.landmarks||!scene){updateJobHud();return;}
+  const anchors=spawnAnchors(city.landmarks);
+  placedShops=resolveShops(anchors);
+  const stations=(city.corridorStations??[]).map(s=>({id:s.id,destination:s.destination}));
+  for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
+  jobs=createJobs(gameState,economy,{positions:jobPositions});
+  const notice=jobs.reconcile();renderBagCount();
+  worldMarkers=createWorldMarkers();
+  for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
+  const counter=ferryTerminals.find(t=>t.kind==='counter');
+  if(counter)worldMarkers.add({id:'ferry-counter',kind:'counter',at:counter.anchor});
+  for(const p of JOB_POINTS)if(p.giver&&jobPositions[p.id])worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
+  worldMarkers.add({id:'receiver',kind:'receiver',at:[0,0],badge:'check'});
+  scene.add(worldMarkers.root);
+  refreshWorld();
+  if(notice)setTimeout(()=>showToast(notice,5000),1200);
+}
+function markerWanted(id){
+  if(id.startsWith('giver:'))return worldMarkerList.some(m=>m.kind==='giver'&&'giver:'+m.pointId===id);
+  if(id==='receiver'){const r=worldMarkerList.find(m=>m.kind==='receiver');if(r)worldMarkers.move('receiver',r.at);return Boolean(r);}
+  return true;
+}
+// What the action key does here, if anything: a shop (one product buys at once, several open a menu), a job-giver or a receiver.
+function worldInteraction([x,z]){
+  if(!placedShops.length&&!worldMarkerList.length)return null;
+  const found=[],shop=nearestShop(placedShops,[x,z]);
+  if(shop)found.push({d:shop.d,kind:'shop',shop:shop.shop,label:shopAction(shop.shop).label});
+  for(const m of worldMarkerList){
+    const d=Math.hypot(m.at[0]-x,m.at[1]-z);
+    if(d<=SHOP_RADIUS)found.push({d,kind:m.kind,pointId:m.pointId,label:m.kind==='giver'?`Ask about work (+${money(PRICES.delivery)})`:`Deliver package (+${money(PRICES.delivery)})`});
+  }
+  return found.sort((a,b)=>a.d-b.d)[0]??null;
+}
+function runWorldInteraction(action){
+  if(frozenAction())return;
+  if(action.kind==='shop'){
+    const choice=shopAction(action.shop);
+    if(choice.mode==='direct')buyProduct(action.shop,choice.productId);else showShopMenu(action.shop);
+  }else if(action.kind==='giver')showJobOffer(action.pointId);
+  else if(action.kind==='receiver')deliverParcel(action.pointId);
+}
+function buyProduct(shop,productId,{fromMenu=false}={}){
+  const result=economy.purchase({eventId:economy.nextEventId(`${shop.id}:${productId}`),locationId:shop.id,productId});
+  if(result.ok){renderWallet();renderBagCount();applyEffects(true);}
+  const notes=result.ok?unlockText(flushUnlocks()):'';
+  if(fromMenu&&!result.ok){showShopMenu(shop,result.message);return;}
+  if(fromMenu)closeModal();
+  showToast(result.message+notes,result.ok?3600:3200);
+}
+function showShopMenu(shop,message=null){
+  showModal(shopMenuMarkup(shop,{wallet:economy.balance(),message,effects:economy.effects}));
+  for(const button of $('modal-content').querySelectorAll('[data-buy]'))button.onclick=()=>{if(!frozenAction())buyProduct(shop,button.dataset.buy,{fromMenu:true});};
+  $('modal-content').querySelector('[data-buy]')?.focus({preventScroll:true});
+}
+function showJobOffer(pointId,message=''){
+  const offer=jobs?.offerFor(pointId);
+  if(!offer){showToast('There is no work here right now.',2500);return;}
+  showModal(`<p class="eyebrow">DELIVERY JOB</p><h2 id="modal-title" class="memory-title">${offer.title}</h2><div class="job-card"><p class="memory-copy">${offer.request}</p>`+
+    `<dl><dt>Item</dt><dd>Parcel (1)</dd><dt>Reward</dt><dd>${money(offer.reward)}</dd><dt>Destination</dt><dd>${offer.receiverName}</dd><dt>On foot</dt><dd>about ${Math.round(offer.metres/10)*10} m</dd></dl>`+
+    `<div class="job-actions"><button type="button" class="primary" data-job-accept>Accept</button><button type="button" data-job-decline>Decline</button></div>`+
+    `<p class="shop-message" role="alert">${message}</p></div>`);
+  $('modal-content').querySelector('[data-job-accept]').onclick=()=>{
+    if(frozenAction())return;
+    const result=jobs.accept(pointId);
+    if(!result.ok){showJobOffer(pointId,result.message);return;}
+    closeModal();renderBagCount();refreshWorld();showToast(`${result.message} · the parcel is in your bag. Follow the route to ${offer.receiverName}.`,5200);
+  };
+  $('modal-content').querySelector('[data-job-decline]').onclick=closeModal;
+  $('modal-content').querySelector('[data-job-accept]').focus({preventScroll:true});
+}
+function deliverParcel(pointId){
+  const result=jobs.deliver(pointId);
+  if(!result.ok){showToast(result.message,3200);return;}
+  renderWallet();renderBagCount();refreshWorld();showToast(result.message,3600);
+}
+function showObjectives(confirming=false,message=''){
+  if(manager.loading||mapOpen)return;
+  const job=jobs?.summary();
+  const delivery=job?`<div class="job-card"><b>${job.title}</b><p class="memory-copy">${job.request}</p><dl><dt>Cargo</dt><dd>Parcel (1)</dd><dt>Destination</dt><dd>${job.receiverName}</dd>`+
+    `<dt>Reward</dt><dd>${money(job.reward)}</dd><dt>Route</dt><dd>${routeMetres()!==null?routeMetres()+' m from here':'about '+Math.round(job.metres/10)*10+' m'}</dd></dl>`+
+    (confirming?`<div class="confirm-row" role="group" aria-label="Confirm"><span class="bag-reason">Cancel this job? The parcel goes back and you get no payment.</span><button type="button" class="danger" data-job-cancel-yes>Yes, cancel job</button><button type="button" data-job-keep>Keep job</button></div>`
+      :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`
+    :`<p class="memory-copy">No delivery job right now. Look for a gold <b>?</b> on the map or in the streets: it marks someone with a parcel to deliver.</p>`;
+  const walk=$('objective').classList.contains('hidden')?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
+  showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2><div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
+    (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
+  const box=$('modal-content');
+  box.querySelector('[data-job-track]')?.addEventListener('click',()=>{setJobNavigation();closeModal();toggleMap(true);});
+  box.querySelector('[data-job-cancel]')?.addEventListener('click',()=>showObjectives(true));
+  box.querySelector('[data-job-keep]')?.addEventListener('click',()=>showObjectives(false));
+  box.querySelector('[data-job-cancel-yes]')?.addEventListener('click',()=>{
+    const result=jobs.cancel();renderBagCount();refreshWorld();showObjectives(false,result.message);
+  });
+  box.querySelector('[data-job-keep],[data-job-track]')?.focus({preventScroll:true});
 }
 // The barrier of each gate is solid unless she holds a ticket not yet used outbound (and the route runs).
 let barriersOpen=null;
@@ -703,7 +901,7 @@ function syncGateBarriers(force=false){
 }
 function showFerry(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy)return;
-  if(from.kind==='counter'){showCounter();return;}
+  if(from.kind==='counter'){if(frozenAction())return;buyFerryTicket();return;}
   // A gate lets her through only with a valid ticket, and only to an island that is running.
   if(from.kind==='gate'){
     if(!from.available){showToast(GATE_ROUTE_CLOSED(from.name),4000);return;}
@@ -883,7 +1081,7 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(speedPanel.shortcut(e))return;
-  if(key==='i'){showAlbum();return;}if(key==='b'){showBag();return;}if(key==='m'){if(!e.repeat)toggleMap();return;}
+  if(key==='i'){showAlbum();return;}if(key==='b'){showBag();return;}if(key==='o'){showObjectives();return;}if(key==='m'){if(!e.repeat)toggleMap();return;}
   if(key==='c'){if(!e.repeat)requestRecenter();return;}
   if(key==='e'){if(!e.repeat)void interact();return;}
   inputs.keys.add(key);
@@ -1053,7 +1251,7 @@ function selectMapTarget(target,{toggle=false}={}){
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
 }
-// Spec 0106: a searchable list of places (nearest first), so the map never needs a lucky click on a tiny marker.
+// Spec 0108: a searchable list of places (nearest first), so the map never needs a lucky click on a tiny marker.
 function renderMapPlaces(){
   const query=$('map-search').value.trim().toLowerCase(),[px,pz]=[avatar.root.position.x,avatar.root.position.z];
   const rows=arrivalList.filter(a=>!query||(a.full+' '+(a.address??'')).toLowerCase().includes(query))
@@ -1082,7 +1280,7 @@ function zoomMap(factor,point){
   const fromButton=!point;
   point??=mapView.pointAt(rect.width/2,rect.height/2);
   if(!point||mapZoom==='corridor'&&factor>=1)return;
-  // Spec 0106: the first + on the whole map zooms in on the character, not on the middle of the city.
+  // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
   if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(18000,mapView.radius*factor));setMapZoom('local');return;}
   const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
   if(radius>=18000){setMapZoom('corridor');return;}
@@ -1112,7 +1310,7 @@ function drawExpandedMap(){
   const position=[avatar.root.position.x,avatar.root.position.z];
   updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation});
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList});
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
 
   if(mapCenter&&mapView?.center)mapCenter=mapView.center;
@@ -1127,7 +1325,7 @@ function updateMinimap(time){
   const visible=minimapLayout.matches&&!manager.loading;
   minimapButton.classList.toggle('hidden',!visible);
   if(!visible||modalOpen||mapOpen||time<minimapNextUpdate)return;
-  // Spec 0106: the 11 MB map layer waits until the scene has been running a few seconds (the overview streets draw meanwhile).
+  // Spec 0108: the 11 MB map layer waits until the scene has been running a few seconds (the overview streets draw meanwhile).
   minimapReadyAt??=time+5000;
   if(time>=minimapReadyAt)ensureMapDetail(world,refreshMapDetail);
   minimapNextUpdate=time+125;
@@ -1135,7 +1333,7 @@ function updateMinimap(time){
   updateNavigation([x,z]);
   if(minimapFrame?.world===world&&Math.hypot(x-minimapFrame.x,z-minimapFrame.z)<.5&&
     Math.abs(Math.atan2(Math.sin(yaw-minimapFrame.yaw),Math.cos(yaw-minimapFrame.yaw)))<.04)return;
-  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap',navigation});
+  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList});
   minimapFrame={world,x,z,yaw};
 }
 function requestRecenter(){
@@ -1147,16 +1345,19 @@ function requestRecenter(){
 }
 let cameraClearance=null,reviewCameraOverride=null;
 let thumbsUpReviewCamera=null;
-const approvedActions=[
+const backpackActions=[
   {id:'btn-backpack-remove',label:'Take off backpack',description:'Take the backpack off gently',available:()=>avatar.canRemoveBackpack,play:()=>avatar.removeBackpack()},
   {id:'btn-backpack-wear',label:'Put on backpack',description:'Put the backpack on your shoulders',available:()=>avatar.canWearBackpack,play:()=>avatar.wearBackpack()},
+];
+const approvedActions=[
+  ...backpackActions,
   {id:'btn-wave',label:'Wave',description:'Wave goodbye',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
   {id:'btn-sit',label:'Sit',description:'Sit down',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
   {id:'btn-thumbs-up',label:'Thumbs up',description:'Give a thumbs up',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
   {id:'btn-sleepy',label:'Sleepy',description:'Make a sleepy gesture',available:()=>avatar.canPlaySleepy,play:()=>avatar.playSleepy()},
 ];
 // Spec 0064: the man's clips replace the approved gestures, one button per clip.
-const manButtons=manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}));
+const manButtons=[...backpackActions,...manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}))];
 manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward on its own',available:()=>true,
   play:()=>{setAutoRun(true);showToast('Auto running · tap or press a key to stop',4000);return true;}});
 manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,
@@ -1308,6 +1509,10 @@ if(reviewCapture){
     recentering.reset();
   };
 }
+// Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
+if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
+  get nearWorld(){return nearWorld;},player,refreshWorld,applyEffects,showBag,showObjectives,albumMemories,albumAchievements};
+if(demoFixtures)grantDemoBag(gameState,id=>bagAddItem(gameState.state.inventory,id));
 if(import.meta.env.DEV||reviewCapture)window.inspectLoading=()=>({...progress.snapshot(),error:progress.error?.message??null,
   timings:progress.timings(),fetch:{...assets.stats},avatar:avatar.diagnostics().state??'approved',avatarError:avatar.loadError?.message??null,warmUp:warmUpStats,programs:renderer.info.programs?.length??0,programNames:(renderer.info.programs??[]).map(program=>program.name+':'+program.cacheKey.length)});
 if(reviewCapture)window.prepareReviewPresentation=()=>stats.streaming?.primeArrival([avatar.root.position.x,avatar.root.position.z]);
@@ -1442,10 +1647,23 @@ function inspectCameraBody(){
 }
 const viewDirection=new THREE.Vector3(),streetcarPoint=new THREE.Vector3(),NO_TREES=new Set();
 const landmarkFrustum=new THREE.Frustum(),landmarkProjection=new THREE.Matrix4();
-let previous=performance.now(),reviewFrame=0;
+let previous=performance.now(),reviewFrame=0,hudCheckedAt=0;
+// Specs 0106/0107: either character carries the backpack only while the delivery parcel is in her bag. The first sync of a scene is instant (reload
+// with a job in progress keeps the bag on); later changes play the put-on and take-off animations, which keep going while she walks.
+function syncBackpack(){
+  if(!jobs||!avatar.hasBackpack)return;
+  const want=gameState.itemCount(PARCEL)>0; // the bag follows the parcel: on with it in the bag, off when it is gone
+  if(!backpackSynced){backpackSynced=true;backpackTried=null;backpackWaits=0;avatar.setBackpackWorn(want);return;}
+  if(avatar.backpackBusy)return;
+  if(avatar.backpackWorn===want){backpackTried=null;backpackWaits=0;return;}
+  // A reset/teleport can interrupt a gesture: restore the parcel state once the action is no longer busy.
+  if(backpackTried===want||++backpackWaits>45){avatar.setBackpackWorn(want);backpackTried=null;backpackWaits=0;return;}
+  if(want?avatar.wearBackpack({whileMoving:true}):avatar.removeBackpack({whileMoving:true}))backpackTried=want;
+}
 function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
   if(!manager.active)return;
+  syncBackpack();
   if(!manager.loading){
     coyoteDemo?.update(dt);
     montclairCoyotes.update(dt,manager.active.id==='toronto'?manager.active.scene:null,avatar.root.position,
@@ -1515,6 +1733,8 @@ function animate(now){
   }
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock);
+  worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
+  if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}
 
   // Translate the whole orbit with the avatar. Smoothing its world position
   // would temporarily rotate the view after sideways motion.
@@ -1576,10 +1796,11 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   nearPortal=manager.nearbyPortal([avatar.root.position.x,avatar.root.position.z]);
   nearMetro=!blocked&&!nearPortal&&!metroBusy&&!ferryBusy&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
   nearFerry=!blocked&&!nearPortal&&!nearMetro&&ferryTerminals.length?ferryTerminalAt(ferryTerminals,[avatar.root.position.x,avatar.root.position.z]):null;
-  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry)||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy);
+  nearWorld=!blocked&&!nearPortal&&!nearMetro&&!nearFerry?worldInteraction([avatar.root.position.x,avatar.root.position.z]):null;
+  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry&&!nearWorld)||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy);
   updateStreetcarHud(dt,blocked);
   if(streetcarAction){$('action-wrap').classList.remove('hidden');$('action-label').textContent=streetcarAction.label;}
-  else if(nearPortal||nearMetro||nearFerry||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?interactionLabel(nearFerry):nearMemory.memory.shortTitle);
+  else if(nearPortal||nearMetro||nearFerry||nearWorld||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?(nearFerry.kind==='counter'?`Buy Toronto Islands ticket ($${PRICES.ferry})`:interactionLabel(nearFerry)):nearWorld?nearWorld.label:nearMemory.memory.shortTitle);
   $('compass').textContent=(((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))<Math.PI/4||((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))>Math.PI*1.75)?'N':Math.sin(cameraYaw)>0?'O':'L';
   accum+=timing.real;frameCounter++;
   if(accum>.45){const metrics=frameMetrics(frameCounter,accum);frameCounter=0;accum=0;

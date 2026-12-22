@@ -9,7 +9,10 @@ export function backpackPose(time,puttingOn=false){
 }
 
 export class BackpackAction {
-  constructor(backpack,bones,visual){
+  constructor(backpack,bones,visual,{gripX=.105,gripY=.79,gripZ=.025,bendX=1,bendY=.1,bendZ=.55,followHandle=false}={}){
+    this.gripX=gripX;this.gripY=gripY;this.gripZ=gripZ;
+    this.bendX=bendX;this.bendY=bendY;this.bendZ=bendZ;this.followHandle=followHandle;
+    this.handleTarget=new Vector3();
     this.backpack=backpack;this.visual=visual;
     this.arms=['L','R'].map(side=>['UpperArm','Forearm','Hand'].map(part=>bones.get(part+'.'+side)));
     this.saved=this.arms.flat().map(()=>new Quaternion());
@@ -28,24 +31,21 @@ export class BackpackAction {
   get active(){return this.time!==null;}
   start(puttingOn){
     if(this.active||puttingOn===this.worn)return false;
-    this.puttingOn=puttingOn;this.time=0;this.cancel=null;return true;
+    this.puttingOn=puttingOn;this.time=0;return true;
   }
+  // Spec 0106: restore the delivery/save state without playing an animation.
+  setWorn(worn){this.worn=Boolean(worn);this.reset();}
   restore(){
     if(!this.applied)return;
     this.arms.flat().forEach((bone,i)=>bone.quaternion.copy(this.saved[i]));this.applied=false;
   }
   reset(){
-    this.restore();this.time=null;this.cancel=null;
+    this.restore();this.time=null;
     this.pose={reach:0,travel:0,alpha:this.worn?1:0};this.place();
   }
-  step(dt,moving){
+  // Once started, the upper-body action finishes while locomotion keeps running.
+  step(dt){
     if(!this.active)return;
-    if(moving&&!this.cancel)this.cancel={time:0,...this.pose};
-    if(this.cancel){
-      this.cancel.time+=dt;const w=smooth(this.cancel.time,0,.3);
-      this.pose={reach:this.cancel.reach*(1-w),travel:this.cancel.travel*(1-w),alpha:MathUtils.lerp(this.cancel.alpha,this.worn?1:0,w)};
-      this.place();if(w===1)this.reset();return;
-    }
     this.time=Math.min(backpackDuration,this.time+dt);
     this.pose=backpackPose(this.time,this.puttingOn);this.place();
     if(this.time===backpackDuration){this.worn=this.puttingOn;this.reset();}
@@ -73,11 +73,16 @@ export class BackpackAction {
       upper.getWorldPosition(this.a);fore.getWorldPosition(this.b);hand.getWorldPosition(this.c);
       const l1=this.a.distanceTo(this.b),l2=this.b.distanceTo(this.c);
       // Left hand releases the strap first; the right guides the bag to the hip.
-      this.target.set(side*(.105+(i?travel*.15:0)),.79-(i?travel*.19:0),.025+travel*.025);
+      this.target.set(side*(this.gripX+(i?travel*.15:0)),this.gripY-(i?travel*.19:0),this.gripZ+travel*.025);
       this.visual.localToWorld(this.target);
+      if(i&&this.followHandle){
+        this.backpack.updateWorldMatrix(true,false);
+        this.backpack.localToWorld(this.handleTarget.set(0,.90,0));
+        this.target.lerp(this.handleTarget,travel);
+      }
       this.direction.subVectors(this.target,this.a);const distance=MathUtils.clamp(this.direction.length(),Math.abs(l1-l2)+.001,(l1+l2)*.97);
       this.direction.normalize();this.target.copy(this.a).addScaledVector(this.direction,distance);
-      this.bend.set(side,.1,.55).transformDirection(this.visual.matrixWorld).projectOnPlane(this.direction).normalize();
+      this.bend.set(side*this.bendX,this.bendY,this.bendZ).transformDirection(this.visual.matrixWorld).projectOnPlane(this.direction).normalize();
       const along=(l1*l1+distance*distance-l2*l2)/(2*distance);
       this.elbow.copy(this.a).addScaledVector(this.direction,along).addScaledVector(this.bend,Math.sqrt(Math.max(0,l1*l1-along*along)));
       const weight=reach*(i?1:1-.85*travel);

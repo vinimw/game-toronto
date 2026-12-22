@@ -4,7 +4,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
 import {BackpackAction} from './backpack-action.js';
-import {attachBackpack, backpackAsset} from './backpack.js';
+import {attachBackpack, loadBackpack} from './backpack.js';
 import {FootIK} from './foot-ik.js';
 import {GroundSit} from './ground-sit.js';
 import {GroundSitPlayback} from './ground-sit-playback.js';
@@ -29,13 +29,11 @@ let asset, atlasReport=null;
 export const avatarAtlasReport=()=>atlasReport;
 // The first caller decides who sees byte progress; later callers share the promise.
 export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
-  return asset ??= Promise.all(['assets/characters/character_deformacao.glb',backpackAsset]
-    .map(path=>assets.load(path,{onBytes,signal})))
-    .then(files=>{
-      onDecode?.();
-      return Promise.all(files.map(bytes=>new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'))));
-    })
-    .then(([gltf,backpack])=>({...gltf,backpack:backpack.scene}))
+  return asset ??= Promise.all([
+    assets.load('assets/characters/character_deformacao.glb',{onBytes,signal})
+      .then(bytes=>{onDecode?.();return new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'));}),
+    loadBackpack({onBytes,signal}),
+  ]).then(([gltf,backpack])=>({...gltf,backpack}))
     .then(async gltf=>{
       // Clean the atlas gutter once, before the first upload (spec 0014).
       // On failure the original textures stay in use.
@@ -201,6 +199,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
   }
   let selectWave=false;
   const canPlayGesture=()=>!backpackAction?.active&&!manualGesture&&!manualIdle&&!sit.active&&!greeting.active&&lastSpeed<.05;
+  const canPlayGestureMoving=()=>!backpackAction?.active&&!manualGesture&&!manualIdle&&!sit.active&&!greeting.active;
   const startExternal=action=>queueGesture(action==='thumbs-up'?thumbsUp:sleepy);
   function playAction(action){
     if(!canPlayGesture())return false;
@@ -220,8 +219,11 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
     get backpackBusy(){return backpackAction?.active??false;},
     get canRemoveBackpack(){return Boolean(backpackAction?.worn&&canPlayGesture());},
     get canWearBackpack(){return Boolean(backpackAction&&!backpackAction.worn&&canPlayGesture());},
-    removeBackpack(){return this.canRemoveBackpack&&backpackAction.start(false);},
-    wearBackpack(){return this.canWearBackpack&&backpackAction.start(true);},
+    get hasBackpack(){return Boolean(backpackAction);},
+    setBackpackWorn(worn){if(!backpackAction)return false;backpackAction.setWorn(worn);return true;},
+    // `whileMoving` (spec 0106): deliveries start and finish the gesture while she walks; only a sit, a greeting or another gesture blocks it.
+    removeBackpack(options){return (options?.whileMoving?Boolean(backpackAction?.worn&&canPlayGestureMoving()):this.canRemoveBackpack)&&backpackAction.start(false,options);},
+    wearBackpack(options){return (options?.whileMoving?Boolean(backpackAction&&!backpackAction.worn&&canPlayGestureMoving()):this.canWearBackpack)&&backpackAction.start(true,options);},
     reviewBlink(amount){
       if(!blink)return;
       if(amount===null)blink.reset();
@@ -251,7 +253,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
     update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y,footwork=true,walkRate=0,reverse=false}={}) {
       backpackAction?.restore();
       const actualSpeed = speed*multiplier;
-      backpackAction?.step(dt,actualSpeed>=.05);
+      backpackAction?.step(dt);
       const teleportDistance = Math.max(6,actualSpeed*dt+2);
       const teleported=initialized&&root.position.distanceToSquared(previous)>teleportDistance**2;
       if(teleported){

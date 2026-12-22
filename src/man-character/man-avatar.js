@@ -3,6 +3,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
+import {attachBackpack,loadBackpack} from '../approved-character/backpack.js';
+import {fitMaleBackpack} from './backpack-fit.js';
+import {BackpackAction} from '../approved-character/backpack-action.js';
 import {addArmholeCaps} from './armpit-caps.js';
 import {cleanAvatarAtlas} from '../approved-character/atlas-seams.js';
 import {
@@ -51,8 +54,11 @@ function shadeInside(material) {
 
 let asset;
 export function loadManAvatar({onBytes,onDecode,signal}={}) {
-  return asset ??= assets.load(manAvatarAsset,{onBytes,signal})
-    .then(bytes=>{onDecode?.();return new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'));})
+  return asset ??= Promise.all([
+    assets.load(manAvatarAsset,{onBytes,signal})
+      .then(bytes=>{onDecode?.();return new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'));}),
+    loadBackpack({onBytes,signal}),
+  ]).then(([gltf,backpack])=>({...gltf,backpack}))
     .then(async gltf=>{
       // Same fragmented atlas as the approved character (spec 0014).
       await cleanAvatarAtlas(gltf).catch(()=>null);
@@ -66,7 +72,7 @@ export function releaseManAvatar(){asset=undefined;}
 
 const none=()=>false;
 
-export function prepareManAvatar({scene,animations}, root, {height:targetHeight=MAN_HEIGHT,headScale=1,groundOffset=0}={}) {
+export function prepareManAvatar({scene,animations,backpack}, root, {height:targetHeight=MAN_HEIGHT,headScale=1,groundOffset=0}={}) {
   const model=clone(scene);
   const meshes=[];
   let hips=null;
@@ -87,6 +93,14 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
   visual.scale.setScalar(scale);
   model.position.y=-bounds.min.y;
   visual.add(model);
+  const accessory=backpack?attachBackpack(model,model.getObjectByName('mixamorigSpine2'),backpack,
+    {name:'man-backpack',scale:.30,position:[0,.55,-.12]}):null;
+  if(accessory)fitMaleBackpack(accessory);
+  const actionBones=new Map(['Left','Right'].flatMap((side,i)=>['Arm','ForeArm','Hand'].map((part,j)=>
+    [['UpperArm','Forearm','Hand'][j]+'.'+['L','R'][i],model.getObjectByName('mixamorig'+side+part)])));
+  const backpackAction=accessory?new BackpackAction(accessory,actionBones,visual,{gripX:.105,gripY:.74,gripZ:.025,bendX:.3,bendY:-1,bendZ:.35,followHandle:true}):null;
+  const shadowMeshes=[...meshes];
+  accessory?.traverse(o=>{if(o.isMesh)shadowMeshes.push(o);});
   let triangles=0;
   for (const mesh of meshes) {
     mesh.frustumCulled=false;
@@ -163,6 +177,7 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
     holding=false;
   }
   function reset() {
+    backpackAction?.reset();
     resets++;
     mixer.stopAllAction();
     idling=false;
@@ -177,7 +192,8 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
     lastSpeed=0;
     initialized=false;
   }
-  const canPlayAction=()=>Boolean(!current && lastSpeed<.05);
+  const canPlayAction=()=>Boolean(!backpackAction?.active&&!holdRun&&!current && lastSpeed<.05);
+  const canPlayBackpackMoving=()=>!backpackAction?.active&&!current;
   function playAction(id) {
     const action=actions.get(id);
     if (!action || !canPlayAction()) return false;
@@ -194,11 +210,19 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
   reset();
   return {
     rig:null,
+    get backpackWorn(){return backpackAction?.worn??false;},
+    get backpackBusy(){return backpackAction?.active??false;},
+    get canRemoveBackpack(){return Boolean(backpackAction?.worn&&canPlayAction());},
+    get canWearBackpack(){return Boolean(backpackAction&&!backpackAction.worn&&canPlayAction());},
+    get hasBackpack(){return Boolean(backpackAction);},
+    setBackpackWorn(worn){if(!backpackAction)return false;backpackAction.setWorn(worn);return true;},
+    removeBackpack(options){return (options?.whileMoving?Boolean(backpackAction?.worn&&canPlayBackpackMoving()):this.canRemoveBackpack)&&backpackAction.start(false);},
+    wearBackpack(options){return (options?.whileMoving?Boolean(backpackAction&&!backpackAction.worn&&canPlayBackpackMoving()):this.canWearBackpack)&&backpackAction.start(true);},
     actions:manActions,
     canPlayAction,
     playAction,
     // Spec 0064: review aid. Keeps the run clip playing without moving so it can be photographed.
-    toggleHoldRun(){holdRun=!holdRun;return holdRun;},
+    toggleHoldRun(){if(backpackAction?.active)return holdRun;holdRun=!holdRun;return holdRun;},
     // Review aid: hold the run clip at a fixed time (seconds) so the same pose can be compared; null resumes.
     reviewRunAt(time){
       frozen=Number.isFinite(time)?time:null;
@@ -270,7 +294,9 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
     reset,
     advanceSit:none,
     update(dt,speed,{multiplier=1,castShadow=false,quality='high',discontinuity=false,sprinting=false,walkRate=0,reverse=false}={}) {
+      backpackAction?.restore();
       const actualSpeed=speed*multiplier;
+      backpackAction?.step(dt);
       const teleportDistance=Math.max(6,actualSpeed*dt+2);
       const teleported=initialized && root.position.distanceToSquared(previous)>teleportDistance**2;
       if (discontinuity || teleported) reset();
@@ -315,12 +341,14 @@ export function prepareManAvatar({scene,animations}, root, {height:targetHeight=
       setIdle(!gait && (!current || fading), current ? ACTION_FADE : .2);
       mixer.update(dt);
       sizeHead();
+      root.updateWorldMatrix(true,true);
+      backpackAction?.apply();
       const nextShadow=castShadow && quality!=='low';
       if (nextShadow!==shadows) {
         shadows=nextShadow;
-        for (const mesh of meshes) mesh.castShadow=shadows;
+        for (const mesh of shadowMeshes) mesh.castShadow=shadows;
       }
     },
-    diagnostics() {return {state,model:'man',rate,resets,triangles,scale,holdRun};},
+    diagnostics() {return {backpack:backpackAction?.snapshot()??null,state,model:'man',rate,resets,triangles,scale,holdRun};},
   };
 }

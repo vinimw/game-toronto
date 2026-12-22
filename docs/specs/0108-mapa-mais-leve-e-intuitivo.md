@@ -1,4 +1,4 @@
-# 0106 · Mapa mais leve e mais intuitivo
+# 0108 · Mapa mais leve e mais intuitivo
 
 - **Status:** implementada
 - **Data:** 2026-12-22
