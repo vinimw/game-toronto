@@ -1,3 +1,4 @@
+import {schoolArrival} from './bishop-strachan.js';
 import {broadwayAnchors} from './broadway-campus.js';
 import {parkerEntrance} from './the-parker.js';
 import {line5Entrance} from './line-5-condos.js';
@@ -123,12 +124,15 @@ export const TORONTO_ARRIVALS=[
   {id:'north-toronto-collegiate',name:'North Toronto CI',full:'North Toronto Collegiate Institute',place:true,discovery:true,address:'17 Broadway Ave',reached:'North Toronto Collegiate Institute discovered.'},
   {id:'ntci-athletics',name:'North Toronto Field',full:'North Toronto Collegiate Field',place:true,discovery:true,address:'Broadway Ave',reached:'North Toronto Collegiate Field discovered.'},
   {id:'st-monicas-church',name:"St. Monica's Church",full:"St. Monica's Catholic Church",place:true,discovery:true,address:'44 Broadway Ave',reached:"St. Monica's Catholic Church discovered."},
+  // Spec 0104: a discovery on the way, never an objective.
+  {id:'bishop-strachan',name:'Bishop Strachan',full:'The Bishop Strachan School',place:true,discovery:true,address:'298 Lonsdale Rd',reached:'The Bishop Strachan School discovered, a grand stone school around its forecourt garden.'},
 ];
 
 // The arrivals with their places in this world, in order; those without a place are left out.
 export function torontoArrivals(city){
   if(!city)return [];
   const places={...Object.fromEntries(broadwayAnchors(city.landmarks?.landmarks).map(a=>[a.landmark,{entrance:a.position,destination:a.position,arrivalRadius:7}])),
+    ...(schoolArrival(city.landmarks?.landmarks)?{'bishop-strachan':schoolArrival(city.landmarks.landmarks)}:{}),
     'high-park-station':city.station,...Object.fromEntries((city.ttcStations??[]).map(s=>[s.id,s])),
     ...Object.fromEntries((city.corridorStations??[]).map(s=>[s.id,{...s,entrance:s.entrances.find(e=>e.main)?.position,arrivalRadius:4}])),
     // Spec 0043: a landmark's arrival is its mapped entrance (reached within 7 m, from outside).

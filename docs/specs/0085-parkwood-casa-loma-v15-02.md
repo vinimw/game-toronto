@@ -223,3 +223,4 @@ O dono pediu as trilhas de caminhada do Churchill Park, que faltavam, gráficos 
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-22 — [0104](0104-bishop-strachan-school.md): o campo e a praça da Bishop Strachan School usam `park-dressing.mjs` (drape/run/ribbon e a opção `trails`).
