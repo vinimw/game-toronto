@@ -1,6 +1,6 @@
 # 0100 · Broadway: escola, campo e igreja
 
-- **Status:** implementada (validação visual do dono pendente)
+- **Status:** implementada (visual aprovado pelo dono)
 - **Área:** mapa-dados, render, colisão, assets, performance
 - **Depende de:** 0043 (landmarks), 0077/0078/0079 (Midtown), 0092 (cartografia detalhada).
 - **Afeta:** importador de landmarks, modelos da Broadway Avenue, colisão e links de teste.
@@ -37,3 +37,9 @@ Validação: 535 testes JavaScript da suíte completa aprovados; 14 testes direc
 Link principal: `?character=woman&spawn=broadway-campus`. Igreja: `?character=woman&spawn=st-monicas-church:broadway-view`.
 
 A numeração inicial 0099 foi reservada por outra PR aberta; este trabalho usa 0100 para preservar as decisões e a numeração paralela.
+
+## Fechamento para merge
+
+O usuário aprovou o resultado visual e autorizou o merge. A reconstrução completa revelou que o refresh incremental havia retirado os dois prédios genéricos dos setores sem descontá-los no resumo `corridor.buildings` da cena. Corrigir `buildings` e `levelsOnly` a partir dos registros reais removidos; manter o refresh idempotente e acrescentar regressão para impedir novo desconto quando não houver remoções. Os 535 testes JavaScript passaram novamente; os dois testes Python focados e o verificador Pages passaram. A comparação dos snapshots gerados pelo importador oficial é a verificação final desta rodada.
+
+A comparação integral também identificou uma substituição acidental em três IDs OSM do importador durante a renumeração 0099→0100: as referências de Redpath e dois ajustes de altura. Restaurar exatamente os IDs da main (1024100992/93/94) e retirar quebras de linha extras nos dois setores incrementais. Repetir a geração canônica antes de integrar.

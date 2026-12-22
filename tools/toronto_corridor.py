@@ -211,7 +211,7 @@ MIDTOWN_EDITS = {
     # Revisão 6: the aisle 208295496 stops at the court behind 150 Redpath (way id → nodes kept).
     'truncate': {208295496: 4},
     'extend': {208293365: [(5719.4, -6252.0), (5722.6, -6241.0), (5724.0, -6236.0)]},
-    'tags': {208293365: {'width': '3.2', 'lanes': '1'}, 1024101003: {'min_height': '7'}, 1024101004: {'min_height': '7'}},
+    'tags': {208293365: {'width': '3.2', 'lanes': '1'}, 1024100993: {'min_height': '7'}, 1024100994: {'min_height': '7'}},
     'add': [
         # Revisão 5: the paved court behind 150 Redpath down to the buildings on Eglinton and the Eglinton lot
         # (satellite); the lawn with big trees south of The Radley stays green.
@@ -583,7 +583,7 @@ LANDMARKS = [
     # two sculptures; drawn as original stand-ins) and the paved corner of 177 Redpath (seat steps, a planting bed).
     {'id': 'redpath-roehampton', 'name': 'Construction site', 'outline': 1422571402, 'extra': [], 'entrances': [],
      'address': 'Redpath Ave & Roehampton Ave', 'keepGround': True,
-     'refs': [1024101002, 1024101003, 1024101004, 1464993564, 1464993560, 1179807418, 56495110]},
+     'refs': [1024100992, 1024100993, 1024100994, 1464993564, 1464993560, 1179807418, 56495110]},
     # Spec 0079 (V13): Line 5 Condos, 117 and 127 Broadway Ave (the owner's "122 Broadway Ave": two completed towers, 114 m
     # and 106 m, by IBI Group for Reserve and Westdale). The outline is the 117 Broadway tower (north), the extra the 127
     # Broadway tower (south); both are solid. The footprints were mapped by OSM contributors; heights and facade come from
