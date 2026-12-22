@@ -1,4 +1,4 @@
-# 0108 · Personagem masculino sem mochila na tela de seleção
+# 0109 · Personagem masculino sem mochila na tela de seleção
 
 - **Status:** implementada
 - **Data:** 2026-12-22
