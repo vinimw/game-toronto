@@ -20,6 +20,16 @@ const DISTRICTS=[
   {name:'Chinatown · Spadina & Dundas · Baldwin St',stations:['chinatown','street-grill-bar','japanese-yakitori-izakaya']}, // spec 0083
   {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden','love-park','harbour-square','jack-layton-ferry-terminal']}, // spec 0072
 ];
+
+// Spec 0108: bounds of everything playable, with a margin, clamped to the extract.
+function wholeFrame(world,city,sectors){
+  const full=[...(city?.context?.bbox??world.bbox)];
+  const playable=sectors.filter(sector=>sector.status==='playable');
+  if(!playable.length)return full;
+  const box=playable.reduce((b,s)=>[Math.min(b[0],s.bounds[0]),Math.min(b[1],s.bounds[1]),Math.max(b[2],s.bounds[2]),Math.max(b[3],s.bounds[3])],[...world.bbox]);
+  const margin=250;
+  return [Math.max(full[0],box[0]-margin),Math.max(full[1],box[1]-margin),Math.min(full[2],box[2]+margin),Math.min(full[3],box[3]+margin)];
+}
 const mapBounds=new WeakMap();
 const baseCache=new WeakMap();
 function mapIntersects(points,frame){
@@ -51,13 +61,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const around=(b,c,m)=>[Math.max(c[0],b[0]-m),Math.max(c[1],b[1]-m),Math.min(c[2],b[2]+m),Math.min(c[3],b[3]+m)];
   const corridor=Boolean(city&&world.city.corridor);
   const sectors=corridor?world.city.sectors:[];
-  const extent=compact?null:sectors.reduce((b,s)=>[Math.min(b[0],s.bounds[0]),Math.min(b[1],s.bounds[1]),Math.max(b[2],s.bounds[2]),Math.max(b[3],s.bounds[3])],[...(city?.context?.bbox??world.bbox)]);
+  // Spec 0108: the whole-map view frames the playable sectors (plus a margin), not the empty extract around them.
+  const extent=compact?null:wholeFrame(world,city,sectors);
   const padding=compact?0:17;
   const aspect=(height-2*padding)/(width-2*padding);
   const [x,z]=position,miniRadius=115;
   const localCenter=corridor&&zoom==='local'?center:null;
   const frame=compact?[x-miniRadius,z-miniRadius*aspect,x+miniRadius,z+miniRadius*aspect]:!corridor?(city?.context?.bbox?around(world.bbox,city.context.bbox,140):world.bbox):
-    zoom==='corridor'?[world.bbox[0]-150,extent[1],extent[2],extent[3]]:
+    zoom==='corridor'?extent:
     [localCenter[0]-radius,localCenter[1]-radius*aspect,localCenter[0]+radius,localCenter[1]+radius*aspect];
   const [west,north,east,south]=frame;
   const scale=Math.max(.01,Math.min((width-2*padding)/(east-west),(height-2*padding)/(south-north)));
@@ -100,6 +111,8 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       for(const pier of waterfront.piers)if(pier.walkable)shape(pier.points,'#b98c5e');
     }
     for(const road of city.overview.roads){
+      // Spec 0108: sidewalks and side streets are sub-pixel when the whole map is on screen.
+      if(scale<.12&&(road.walk||!['primary','secondary','tertiary'].includes(road.highway)))continue;
       if(!mapIntersects(road.points,frame))continue;
       ctx.beginPath();road.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
       ctx.strokeStyle=road.walk?'#e3e1d3':'#cfd1c2';ctx.lineWidth=(road.walk?.7:['primary','secondary'].includes(road.highway)?2.6:1.1)*roadScale;ctx.stroke();
@@ -107,7 +120,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     // Spec 0092: one cartographic style for every imported playable sector.
     const tiles=(city.mapDetail?.tiles??[]).filter(tile=>tile.bounds[0]<=east&&tile.bounds[2]>=west&&tile.bounds[1]<=south&&tile.bounds[3]>=north);
     const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',landmark:'#baaa97',plaza:'#e3ddcc'};
+    // Spec 0108: layers too fine for the zoom are skipped.
+    const minimumScale={building:.09,landmark:.09,path:.2,plaza:.09};
     for(const kind of ['green','water','plaza','building','landmark','road','path','rail']){
+      if(scale<(minimumScale[kind]??0))continue;
+      // One path per polygon: a single giant path per layer made the first zoom freeze for seconds on a real GPU canvas.
       for(const tile of tiles)for(const points of tile.layers[kind]??[]){
         ctx.beginPath();
         for(let i=0;i<points.length;i+=2){const p=xy([points[i],points[i+1]]);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);}
@@ -137,7 +154,6 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
       const [l,t]=xy([Math.min(...xs)-160,Math.min(...zs)-160]),[r,b]=xy([Math.max(...xs)+160,Math.max(...zs)+160]);
       ctx.setLineDash([3,4]);ctx.strokeStyle='#8a9a83';ctx.lineWidth=1;ctx.strokeRect(l,t,r-l,b-t);ctx.setLineDash([]);
-      ctx.font='700 9px system-ui';ctx.textAlign='left';ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(d.name,l+3,t-4);ctx.fillStyle='#5d6f58';ctx.fillText(d.name,l+3,t-4);
     }
   }
   ctx.fillStyle='#dce2cd';ctx.fillRect(left,top,right-left,bottom-top);
@@ -179,10 +195,43 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       baseCache.set(canvas,{world,detail:city?.mapDetail,key:cacheKey,canvas:surface});
     }
   }
-  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false}={})=>{
+  // Spec 0108: labels are queued and drawn by priority; one that would overlap a label already placed, or repeat
+  // a name already on the map, is dropped. At any zoom the most useful names stay readable.
+  const queued=[];
+  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false,priority=1,marker=null}={})=>{
     const [x,y]=xy(point);if(!anywhere&&(x<left||x>right||y<top||y>bottom))return;
-    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;
-    ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
+    queued.push({text,x,y,color,size,align,angle,priority,order:queued.length,marker:marker&&xy(marker)});
+  };
+  const flushLabels=()=>{
+    // Spec 0108: icons are obstacles too: labels never sit on the player, a station square or a place marker.
+    const icon=([px,py],r=9)=>[px-r,py-r,px+r,py+r];
+    const icons=[icon(xy(position),10),...portals.map(p=>icon(xy(p.position))),...arrivals.map(a=>icon(xy(a.entrance),8))],placed=[],seen=new Set();
+    const hits=(rect,list)=>list.some(r=>rect[0]<r[2]&&rect[2]>r[0]&&rect[1]<r[3]&&rect[3]>r[1]);
+    for(const item of queued.sort((a,b)=>b.priority-a.priority||a.order-b.order)){
+      const {text,color,size,angle,priority,marker}=item;
+      const name=text.replace(/^✓ /,'');
+      if(item.x<-40||item.x>width+40||item.y<-20||item.y>height+20||seen.has(name))continue;
+      ctx.font=`700 ${size}px system-ui`;
+      const w=(ctx.measureText(text)?.width??text.length*size*.6)+4,h=size+3;
+      // A place's name tries above its icon, then below, then to either side, before it is dropped.
+      const spots=[[item.x,item.y,item.align]];
+      if(marker){const [mx,my]=marker;spots.push([mx,my+8+size,'center'],[mx+10,my+4,'left'],[mx-10,my+4,'right']);}
+      let spot=null;
+      // Pass 0 avoids labels and icons; pass 1 (stations and landmarks only) accepts sitting beside an icon, never over a label.
+      for(const pass of priority>=4?[0,1]:[0]){
+        for(const [x,y,align] of spots){
+          const x0=align==='right'?x-w:align==='left'?x:x-w/2,rect=[x0,y-h,x0+w,y+2];
+          if(priority<6&&(hits(rect,placed)||pass===0&&hits(rect,icons)))continue;
+          spot={x,y,align,rect};break;
+        }
+        if(spot)break;
+      }
+      if(!spot)continue;
+      placed.push(spot.rect);seen.add(name);
+      ctx.save();ctx.translate(spot.x,spot.y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=spot.align;
+      ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
+    }
+    queued.length=0;
   };
   if(!compact&&world.city&&!city){
     // Older snapshot without the sector overview (spec 0015 layout).
@@ -192,6 +241,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     const [sx,sy]=xy(station.entrance.position);
     ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
     label('High Park station',[station.entrance.position[0]-4,station.entrance.position[1]-9],{color:'#9b2418',align:'right'});
+    flushLabels();
   }
   if(city&&!compact){
     const named=world.features.filter(f=>f.kind==='path'&&f.tags?.name&&['primary','secondary','tertiary','residential'].includes(f.tags.highway))
@@ -217,27 +267,27 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       if(l.id==='skywalk'){ctx.setLineDash([2,2]);ctx.strokeStyle='#7f8f99';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);continue;}
       ctx.closePath();ctx.fillStyle=l.walkable?'#b9d3a4':l.id==='rod-robbie-bridge'?'#c9ccc0':'#cbc6b8';ctx.fill();ctx.strokeStyle='#8f8a7c';ctx.lineWidth=1;ctx.stroke();
       if(l.id==='cn-tower'||l.id==='rod-robbie-bridge'||l.id==='the-parker')continue; // spec 0078: The Parker is named by its discovery marker
-      if(/^Shopfronts\b/i.test(l.name)&&(zoom==='corridor'||scale<.6))continue;
+      if(/shopfronts/i.test(l.name))continue; // spec 0105: dozens of unnamed strips, one label each, buried the map
       const c=l.points.slice(0,-1).reduce((m,p,_,r)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]);
-      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor});
+      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor,priority:2});
     }
     if(world.city.waterfront){
-      label('Lake Ontario',[position[0],2050],{color:'#2d6076',size:11,anywhere:true});
-      label('Queens Quay W',[6330,1505],{angle:-.25,size:9,anywhere:true});
+      label('Lake Ontario',[position[0],2050],{color:'#2d6076',size:11,anywhere:true,priority:6});
+      label('Queens Quay W',[6330,1505],{angle:-.25,size:9,anywhere:true,priority:2});
     }
     for(const arrival of arrivals){
       const [sx,sy]=xy(arrival.entrance);
       if(arrival.place){
         // Spec 0072: a place of the waterfront, a teal dot.
         ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fillStyle='#2f7d86';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
-        if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true});
+        if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true,priority:arrival.next?5:3,marker:arrival.entrance});
         continue;
       }
       if(arrival.landmark){
         // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
         ctx.beginPath();ctx.moveTo(sx,sy-11);ctx.lineTo(sx+6,sy+5);ctx.lineTo(sx-6,sy+5);ctx.closePath();
         ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
-        label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true});
+        label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true,priority:arrival.next?5:4,marker:arrival.entrance});
         if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,10,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
         continue;
       }
@@ -245,13 +295,19 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
         // The main destination: a larger marker with a star.
         ctx.beginPath();ctx.arc(sx,sy,9,0,Math.PI*2);ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
         ctx.fillStyle='#fffaf0';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText('★',sx,sy+4);
-        label((arrival.reached?'✓ ':'')+'Union Station',[arrival.entrance[0],arrival.entrance[1]-16/scale],{color:'#93475b',size:11,anywhere:true});
+        label((arrival.reached?'✓ ':'')+'Union Station',[arrival.entrance[0],arrival.entrance[1]-16/scale],{color:'#93475b',size:11,anywhere:true,priority:6,marker:arrival.entrance});
         continue;
       }
       ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
-      label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor});
+      label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4,marker:arrival.entrance});
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
+    // Spec 0108: district names go through the same overlap check as every other label (lowest priority).
+    if(corridor)for(const d of DISTRICTS){
+      const pts=arrivals.filter(a=>d.stations.includes(a.id)).map(a=>a.entrance);if(!pts.length)continue;
+      label(d.name,[Math.min(...pts.map(p=>p[0]))-160,Math.min(...pts.map(p=>p[1]))-160],{color:'#5d6f58',size:9,align:'left',anywhere:true,priority:0});
+    }
+    flushLabels();
     // Key of the three states, bottom left.
     const key=[['#dce2cd','Playable area'],['#eceee2','Visual context'],...(world.city.landmarks?[['#cbc6b8','Landmarks']]:[]),[null,'Not built yet']];
     ctx.font='600 9px system-ui';ctx.textAlign='left';

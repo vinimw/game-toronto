@@ -19,6 +19,8 @@ const approved=new Set([
   'assets/characters/backpack1.glb', // Spec 0103: mobile derivative of the user-supplied backpack.
   // Spec 0065: background of the selection screen (images sent by the user).
   'assets/selection/background-landscape.webp','assets/selection/background-portrait.webp',
+  // Spec 0108: street and streetcar of the loading screen, cut from an image sent by the user.
+  'assets/loading/street.webp','assets/loading/streetcar.webp',
   // Spec 0065: the second character of the selection screen (spec 0064).
   'assets/characters/man.glb',
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.
