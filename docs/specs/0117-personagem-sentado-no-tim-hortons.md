@@ -34,7 +34,8 @@ INDEX, 0005, 0018, 0082; pipeline de assets e `docs/art/asset-licenses.md`. Imag
 
 - 19 testes focados passaram: orçamento de malha/arquivo/texturas, props High/Low, ativação seletiva, posição, colisão e descarte único dos recursos.
 - 662 testes JavaScript passaram via `npm test`; a fase demorada de reimportação geográfica foi interrompida antes de incorporar novos dados da main. Não é declarado passe da suíte Python completa; esta PR não modifica geografia.
-- Build de produção e verificador Pages passaram.
+- Main incorporada até `073decf` (Union/performance e Riverdale), preservando os novos spawns. Após a integração, **678 testes JavaScript passaram**, sem falhas.
+- Build de produção e verificador Pages passaram novamente após integrar a main.
 - Revisão comparativa original/otimizado, frontal/lateral/traseira. Desktop e viewport mobile: um único NPC, spawn caminhável, colisão válida, zero erros JavaScript e de assets nas vistas finais. Evidências em `artifacts/reviews/street-resident-0115/`.
 - Streaming no navegador: oito recursos liberados ao sair do bairro; uma única instância ao voltar. Sem duplicação. FPS observado nas capturas: ~54–56 no desktop com viewport mobile emulado; não é medição em aparelho móvel físico.
 - Não foram alterados diálogos, missões, entregas, inventário, mapas ou animações do jogador.
