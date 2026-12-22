@@ -45,3 +45,7 @@ Diagnóstico: o MSAA já está ligado (0010) e a malha tem 176 mil triângulos c
 
 - 2026-12-11 · [0063](0063-rig-completo-da-personagem.md) — O rig adicional preserva o GLB e os atlas originais.
 - 2026-12-11 · A [spec 0064](0064-novo-personagem-v3-tripo.md) propõe um segundo personagem (v3 do Tripo) que reaproveita esta camada; o personagem aprovado continua padrão.
+
+## Notas posteriores · 0103
+
+A spec [0103](0103-mochila-da-personagem-feminina.md) acrescenta a mochila ao carregamento e ao tronco da mulher, preservando o GLB original e o avatar compartilhado entre seleção e jogo.

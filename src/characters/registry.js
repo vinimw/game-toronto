@@ -1,6 +1,6 @@
 // Spec 0065: the single source of truth about the playable characters, for the selection screen
 // and for gameplay. Pure data (loaders live in loaders.js), so it can be tested in Node.
-import {avatarAsset} from '../preload-plan.js';
+import {avatarAsset,backpackAsset} from '../preload-plan.js';
 import {PLAYER_RADIUS} from '../movement.js';
 
 // Order is the order on the selection screen: left to right.
@@ -43,3 +43,6 @@ export const isCharacterId=id=>characters.some(character=>character.id===id);
 // Missing, invalid or outdated ids fall back to the default.
 export const getCharacter=id=>characters.find(character=>character.id===id)
   ??characters.find(character=>character.id===DEFAULT_CHARACTER_ID);
+
+// Include accessories in real download totals, including retries and selection.
+export const characterAssets=character=>character.id==='woman'?[character.asset,backpackAsset]:[character.asset];

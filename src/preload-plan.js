@@ -3,6 +3,7 @@ import {cherryHill} from './cherry-hill-manifest.js';
 
 // Which public files each region needs before the player is released. Files
 // outside these lists still load lazily through the streaming code.
+export const backpackAsset='assets/characters/backpack1.glb';
 export const avatarAsset='assets/characters/character_deformacao.glb';
 
 export function parkAssets({expanded,quality='high'}){
