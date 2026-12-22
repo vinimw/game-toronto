@@ -618,9 +618,10 @@ def project_bbox(box):
 # Spec 0096: the avenues with moving cars (src/toronto-traffic.js `avenueTrafficPlan`).
 AVENUE_TRAFFIC = ('Eglinton Avenue West', 'Eglinton Avenue East')
 CROSS_TRAFFIC = ('Yonge Street', 'Sheppard Avenue West', 'Sheppard Avenue East')  # spec 0109 (revisão 2), inside YONGE_SHEPPARD_BOX
+BLOOR_TRAFFIC = ('Bloor Street West', 'Bloor Street East')  # spec 0114: outside the scene's own box, whose stretch is in `features`
 
 
-def overview(context, corridor=None):
+def overview(context, corridor=None, surroundings=None):
     """Named streets of the surroundings for the global map, simplified to about 3 m.
     Spec 0019: also the V4 corridor's streets and walks (`walk: true`), for the map."""
     roads = []
@@ -654,7 +655,12 @@ def overview(context, corridor=None):
                 cross.append({'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points')}, 'points': road['points']})
             if road.get('name') in AVENUE_TRAFFIC and road['highway'] in ('primary', 'secondary') and road.get('oneway') != 'yes' and len(road['points']) >= 2:
                 drives.append({'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points')}, 'points': road['points']})
-    return {'roads': roads, **({'drives': drives} if drives else {}), **({'crossDrives': cross} if cross else {})}
+    # The surroundings overlap the corridor and lack its cycle lane tags: each sector gives its own clipped piece, the corridor's where it has one.
+    sectors = {**(surroundings or {}), **(corridor or {})}
+    bloor = [{'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points') and not k.startswith('inventory')}, 'points': road['points']}
+             for _, body in sorted(sectors.items()) for road in body['roads']
+             if road.get('name') in BLOOR_TRAFFIC and road['highway'] == 'primary' and road.get('oneway') != 'yes' and len(road['points']) >= 2]
+    return {'roads': roads, **({'drives': drives} if drives else {}), **({'crossDrives': cross} if cross else {}), **({'bloorDrives': bloor} if bloor else {})}
 
 
 def sidewalk_index(body):
@@ -1380,7 +1386,7 @@ def main(argv=None):
     output['sectors'] = sector_manifest(output['bbox'], context['bbox'], set(split) | corridor_files, playable=playable, region=region, reserved=reserved)
     if v4:
         # Spec 0019: the map's streets are their own file (the corridor made them ~850 KB).
-        (args.output.parent / OVERVIEW_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-overview', **overview(context, corridor=layer)},
+        (args.output.parent / OVERVIEW_OUTPUT.name).write_text(json.dumps({'version': 1, 'dataset': 'toronto-overview', **overview(context, corridor=layer, surroundings=split)},
                                               ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         output['overview'] = {'file': 'data/toronto-overview.json'}
         terrain_box = terrain_wgs or (TERRAIN_SOUTH_V8, TERRAIN_BBOX[1], TERRAIN_BBOX[2], TERRAIN_EAST_V10)

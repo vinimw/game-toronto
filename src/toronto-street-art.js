@@ -138,8 +138,10 @@ const taperedFields=['leftEdge','rightEdge','centre','laneWidth'];
 const pieceAt=(chain,s)=>{let i=chain.pieces.findIndex(p=>s<p.end);return chain.pieces[i<0?chain.pieces.length-1:i];};
 export function sectionAt(chain,s){
   const piece=pieceAt(chain,s),base={...piece.section};
-  for(const key of taperedFields)base[key]=chain.pieces[0].section[key];
-  for(let i=1;i<chain.pieces.length;i++){
+  // Joins already passed in full add up to the last piece's own section, so start there (Bloor St has over a hundred pieces, spec 0114).
+  let first=0,hi=chain.pieces.length-1;while(first<hi){const mid=(first+hi+1)>>1;if(chain.pieces[mid].start+TAPER<=s)first=mid;else hi=mid-1;}
+  for(const key of taperedFields)base[key]=chain.pieces[first].section[key];
+  for(let i=first+1;i<chain.pieces.length;i++){
     const {start,section}=chain.pieces[i];
     const t=Math.min(1,(s-start+TAPER)/(2*TAPER));
     if(t<=0)break;

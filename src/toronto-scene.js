@@ -49,7 +49,9 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const furnishing={...furniturePlan(world,plan,canopies,corridorPolyline(world)),lamps:plan.lamps,docks:plan.docks};
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
   // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
-  obstacles.push(...parkedObstacles(trafficPlan(world).parked));
+  // Spec 0114: with the overview file, its Bloor routes run the whole street, the cars spread along it and drawn only around her.
+  const streetTraffic=trafficPlan(world),wholeBloor=streetTraffic.sources.some(s=>s.spacing);
+  obstacles.push(...parkedObstacles(streetTraffic.parked));
   let traffic=null,edgeModels=null,treePack=null;
   // Iteration 3: City of Toronto street trees inside the scene are solid; the surroundings are a backdrop.
   // Trees already drawn by the park edge (0016), the entrance and the OSM wood keep their place.
@@ -136,7 +138,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     streets=buildStreets(grounded,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
     surfaces=buildStreetSurfaces(world,quality,plan.paint);scene.add(surfaces.root);
     furniture=buildStreetFurniture(world,furnishing,quality);scene.add(furniture.root);
-    traffic=buildTraffic(world,quality);scene.add(traffic.root);
+    traffic=buildTraffic(world,quality,{plan:streetTraffic,...(wholeBloor?{cars:84,warm:5,scatter:true,drawRadius:420}:{})});scene.add(traffic.root);
   };
   buildStreetArt();
   const skyline=world.city?.skyline?buildSkyline(world.city.skyline):null;if(skyline)scene.add(skyline.root);
