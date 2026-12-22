@@ -1,6 +1,6 @@
 # 0114 · Riverdale Park: o mirante da Broadview com o pôr do sol sobre o centro
 
-- **Status:** implementada (validação do dono pendente)
+- **Status:** implementada (aprovada pelo dono em 2026-12-22)
 - **Data:** 2026-12-22
 - **Área:** mapa-dados, render, transporte, performance
 - **Depende de:** 0077 e 0109 (área destacada ligada pelo metrô), 0019 (skyline, estações, setores), 0043 (CN Tower fora da neblina, iluminação noturna), 0085 (`LAND_SPANS`), 0088 e 0089 (vitrines da Forest Hill Village, `select_street_shops.py`), 0095 e 0097 (bosques, quintais, quadras)
@@ -34,11 +34,11 @@ O dono pediu "a parte de Riverdale Park com aquela vista bonita que temos para o
 - FPS em celular real não medido (sem GPU aqui).
 
 ## Resultado
-- Testes: 670 do jogo e 8 do importador passam; `tests/riverdale-park.test.js` (novo, 12) cobre a área, a estação, o mirante, a vista livre, a troca de luz na ida e na volta, o céu, a passarela, as cercas e as lojas. Build e `check-pages-dist` aprovados.
+- Testes: 674 do jogo e 8 do importador passam; `tests/riverdale-park.test.js` (novo, 12) cobre a área, a estação, o mirante, a vista livre, a troca de luz na ida e na volta, o céu, a passarela, as cercas e as lojas. Build e `check-pages-dist` aprovados.
 - Nada mudou no que já existia: os landmarks e os prédios do skyline de antes são idênticos; 9 setores de borda só ganharam itens.
 - No mirante, qualidade alta: ~670 desenhos e 2,2 milhões de triângulos. A mata e os prédios distantes são dois desenhos.
 - Os gramados desta área seguem o terreno e não sobem no tabuleiro das pontes (`drapeOnGround(..., {land})`); antes cobriam a cabeceira da passarela.
-- Conferido em imagens no computador e em tela de celular (390 × 844), sem GPU. **Falta:** a validação do dono e o FPS em aparelho real.
+- Conferido em imagens no computador e em tela de celular (390 × 844), sem GPU. **Falta:** o FPS em celular real.
 
 ## Notas posteriores
 *(append-only)*
