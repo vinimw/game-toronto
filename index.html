@@ -73,13 +73,16 @@
         <p data-configured></p>
       </div>
     </aside>
-    <div id="scene-transition" class="scene-transition" style="opacity:1"><div class="transition-content"><span class="loading-brand">Toronto Live</span>
+    <div id="scene-transition" class="scene-transition" style="opacity:1"><div id="loading-scene" aria-hidden="true"></div>
+      <div class="loading-brand"><strong>Toronto</strong><span>Live</span></div>
+      <div class="transition-content">
+      <div id="transition-bar" class="load-bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="transition-fill" class="load-fill"></span><div id="transition-stops"></div></div>
       <strong id="transition-label">Loading Toronto…</strong>
       <span id="transition-stage" role="status" aria-live="polite">Preparing</span>
-      <div id="transition-bar" class="load-bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="transition-fill" class="load-fill"></span></div>
       <span id="transition-percent" class="load-percent">0%</span>
       <small id="transition-bytes"></small>
       <small id="transition-hint"></small>
+      <span id="transition-tip"></span>
       <div class="transition-actions">
         <button id="transition-retry" class="close-button" type="button" hidden>Try again</button>
         <button id="transition-alt" class="close-button secondary" type="button" hidden></button>

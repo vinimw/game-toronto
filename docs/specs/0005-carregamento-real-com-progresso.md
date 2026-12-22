@@ -93,6 +93,7 @@ Implementada em `feat/real-loading` (a partir de `origin/main`, que já contém 
 ## Notas posteriores
 *(append-only)*
 - 2026-12-09 · [0014](0014-personagem-sem-serrilhado-nas-costuras.md): depois de decodificar o avatar, um worker limpa o atlas (~0,5 s fora da thread principal) antes de a personagem ficar pronta.
+- 2026-12-22 · [0105](0105-tela-de-carregamento-animada.md): o visual da tela passa a ser a cena de Toronto animada. O progresso continua real (streetcar e sol seguem só a fração); os loops de ambiente não representam progresso.
 
 ## Notas posteriores · 0103
 
