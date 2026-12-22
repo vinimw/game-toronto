@@ -41,6 +41,7 @@ O dono mandou um ponto do Street View na Yonge St logo ao norte da Sheppard Ave 
 - As portas do metrô que o OSM mapeia dentro dos complexos são trazidas para a parede por onde se sai (`indoor` em `STATIONS`).
 - Os prédios novos seguram a câmera (`shopCameraVolumes`); antes ela atravessava o vidro quando a personagem ficava de costas para a loja.
 - O piso em frente às vitrines vai até a parede (`frontedWalls`, 10 m por fora de cada fachada de rua); antes sobrava uma faixa de grama entre a calçada e as lojas.
+- Mapa novo (0108): o mapa inteiro agora vai até a Church Ave e ficou bem mais alto; o primeiro "+" abre no máximo 3 km em volta da personagem, o passo que tinha antes da região nova.
 - Testes: novo `tests/yonge-sheppard.test.js`; `midtown`, `toronto-corridor`, `toronto-expansion` e `chinatown` aceitam as estações novas. Suíte JS e testes do importador passam; build do Pages e `check-pages-dist` ok. Capturas: `tools/review/yonge-sheppard.mjs`.
 - Links de teste: ponto do dono `?spawn=4328,-12262,0.56`; Mel Lastman Square `?spawn=4185,-12840,0.3`; bloco da 5300 Yonge `?spawn=4110,-13430,0.2`; por loja, `?spawn=shop:nome-izakaya`.
 - Ficou de fora: Linha 4 (Sheppard), o interior dos shoppings e das estações, a pista e a fonte da Mel Lastman Square como modelo próprio, FPS em celular real.

@@ -1284,7 +1284,7 @@ function zoomMap(factor,point){
   point??=mapView.pointAt(rect.width/2,rect.height/2);
   if(!point||mapZoom==='corridor'&&factor>=1)return;
   // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
-  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(18000,mapView.radius*factor));setMapZoom('local');return;}
+  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(3000,mapView.radius*factor));setMapZoom('local');return;} // spec 0109: 3 km, the step it had before the map reached Sheppard
   const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
   if(radius>=18000){setMapZoom('corridor');return;}
   const ratio=radius/mapView.radius;
