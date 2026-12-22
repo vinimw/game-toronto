@@ -310,7 +310,7 @@ def building_parts(raw, nodes, inside):
     return parts
 
 
-from toronto_corridor import MIDTOWN_BOXES, OPEN_UNDERPASSES, V5_PAVING_BOX, PAVED_SURFACES, SPORTS_BOXES, sports_kind  # noqa: E402  (spec 0043, 0077)
+from toronto_corridor import MIDTOWN_BOXES, YONGE_SHEPPARD_BOX, OPEN_UNDERPASSES, V5_PAVING_BOX, PAVED_SURFACES, SPORTS_BOXES, sports_kind  # noqa: E402  (spec 0043, 0077)
 
 
 def underground(tags):
@@ -617,6 +617,7 @@ def project_bbox(box):
 
 # Spec 0096: the avenues with moving cars (src/toronto-traffic.js `avenueTrafficPlan`).
 AVENUE_TRAFFIC = ('Eglinton Avenue West', 'Eglinton Avenue East')
+CROSS_TRAFFIC = ('Yonge Street', 'Sheppard Avenue West', 'Sheppard Avenue East')  # spec 0109 (revisão 2), inside YONGE_SHEPPARD_BOX
 
 
 def overview(context, corridor=None):
@@ -645,12 +646,15 @@ def overview(context, corridor=None):
                 item['layer'] = str(road['layer'])  # spec 0043: an elevated walk is not a ground route
         roads.append(item)
     # Spec 0096: the carriageways of the finished avenues (src/street-tidy.js), at full precision with their tags, for the cars that drive them.
-    drives = []
+    drives, cross = [], []
+    bw, bn, be, bs = YONGE_SHEPPARD_BOX
     for _, body in sorted((corridor or {}).items()):
         for road in body['roads']:
+            if road.get('name') in CROSS_TRAFFIC and road['highway'] in ('primary', 'secondary') and len(road['points']) >= 2 and all(bw <= x <= be and bn <= z <= bs for x, z in road['points']):
+                cross.append({'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points')}, 'points': road['points']})
             if road.get('name') in AVENUE_TRAFFIC and road['highway'] in ('primary', 'secondary') and road.get('oneway') != 'yes' and len(road['points']) >= 2:
                 drives.append({'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points')}, 'points': road['points']})
-    return {'roads': roads, **({'drives': drives} if drives else {})}
+    return {'roads': roads, **({'drives': drives} if drives else {}), **({'crossDrives': cross} if cross else {})}
 
 
 def sidewalk_index(body):

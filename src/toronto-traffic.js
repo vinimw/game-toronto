@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {Batch,place} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
+import {crossingLights,showLights} from './crossing-signals.js';
 import {roadChains,sectionAt,isCarRoad,roadHalf,measure,at,project,roadSection} from './toronto-street-art.js';
 
 // Cars of the Toronto scene (docs/specs/0017, iteration 2). Behaviour, not geography,
@@ -170,6 +171,67 @@ export function splitAvenuePlan({east,west},{speed=11,lane=1.4}={}){
   return {routes,sources:[...new Set(routes.map(r=>r.id.slice(0,-2)))].map(id=>({routes:[id+'-0',id+'-1'],weights:[1,1]})),parked:[],lanes:true};
 }
 
+// Spec 0109 (revisão 2): Yonge St and Sheppard Ave around their crossing. `drives` (overview file) mixes two-way ways and one-way carriageways, so
+// each direction of each street is the shortest way along them, end to end; two lanes per direction, counted from the kerb (the turn lanes are on
+// the other side). The lateral offset is eased over 30 m where the number of lanes changes. The two streets meet at one signalled crossing.
+const CROSS_STREETS=[{id:'yonge',axis:1,names:['Yonge Street']},{id:'sheppard',axis:0,names:['Sheppard Avenue West','Sheppard Avenue East']}];
+export function crossingTrafficPlan(drives,{speed=11}={}){
+  const routes=[],sources=[],key=p=>p.map(v=>Math.round(v*10)).join(',');
+  for(const [phase,street] of CROSS_STREETS.entries()){
+    const edges=new Map(),nodes=new Map();
+    for(const way of drives??[]){
+      if(!street.names.includes(way.tags?.name))continue;
+      const x=roadSection({tags:way.tags}),length=measure(way.points).at(-1);
+      const add=(points,offset)=>{const from=key(points[0]),to=key(points.at(-1));nodes.set(from,points[0]);nodes.set(to,points.at(-1));
+        if(!edges.has(from))edges.set(from,[]);edges.get(from).push({to,length,points,offset});};
+      // OSM counts up to seven lanes in ten metres of asphalt: the cars keep two lanes they fit in, on their own side of the painted centre line.
+      const wide=room=>Math.min(room/2,Math.max(CAR_LANE,Math.min(x.laneWidth,3.4))),oneway=way.tags.oneway==='yes';
+      const fwd=wide(x.rightEdge-(oneway?x.leftEdge:x.centre)),back=wide(x.centre-x.leftEdge);
+      add(way.points,k=>x.rightEdge-fwd*(k+.5));
+      if(!oneway)add([...way.points].reverse(),k=>-x.leftEdge-back*(k+.5));
+    }
+    // The few metres between the two carriageways of the other street belong to no way of this one: straight across.
+    for(const [node,p] of nodes){
+      if(edges.has(node))continue;
+      const last=[...edges.values()].flat().find(e=>e.to===node),q=last.points.at(-2),d=[p[0]-q[0],p[1]-q[1]];
+      const next=[...edges.keys()].filter(k=>{const v=[nodes.get(k)[0]-p[0],nodes.get(k)[1]-p[1]],l=Math.hypot(...v);return l<22&&(v[0]*d[0]+v[1]*d[1])>.8*l*Math.hypot(...d);})
+        .sort((a,b)=>Math.hypot(nodes.get(a)[0]-p[0],nodes.get(a)[1]-p[1])-Math.hypot(nodes.get(b)[0]-p[0],nodes.get(b)[1]-p[1]))[0];
+      if(next)edges.set(node,[{to:next,length:Math.hypot(nodes.get(next)[0]-p[0],nodes.get(next)[1]-p[1]),points:[p,nodes.get(next)],offset:last.offset}]);
+    }
+    const byAxis=[...nodes.keys()].sort((a,b)=>nodes.get(a)[street.axis]-nodes.get(b)[street.axis]);if(!byAxis.length)continue;
+    const near=(list,end)=>list.filter(k=>Math.abs(nodes.get(k)[street.axis]-nodes.get(end)[street.axis])<80);
+    const low=near(byAxis,byAxis[0]),high=near([...byAxis].reverse(),byAxis.at(-1));
+    const reach=from=>{ // Dijkstra over a few dozen nodes
+      const best=new Map([[from,{length:0}]]),open=new Set([from]);
+      while(open.size){const node=[...open].reduce((a,b)=>best.get(b).length<best.get(a).length?b:a);open.delete(node);
+        for(const edge of edges.get(node)??[]){const length=best.get(node).length+edge.length;
+          if(length<(best.get(edge.to)?.length??Infinity)){best.set(edge.to,{length,back:node,edge});open.add(edge.to);}}}
+      return best;
+    };
+    for(const [name,starts,ends] of [['up',low,high],['down',high,low]]){
+      const found=starts.flatMap(a=>{const best=reach(a),b=ends.find(k=>best.get(k)?.edge);return b?[{best,b}]:[];})[0];if(!found)continue;
+      const chain=[];for(let n=found.b;found.best.get(n).edge;n=found.best.get(n).back)chain.unshift(found.best.get(n).edge);
+      for(const k of [0,1]){
+        const raw=chain.flatMap((edge,i)=>{const cum=measure(edge.points),out=[];for(let s=i?STEP:0;s<=cum.at(-1);s+=STEP){const q=at(edge.points,cum,s);out.push({x:q.x,z:q.z,o:edge.offset(k)});}return out;});
+        const n=Math.round(SMOOTH/2/STEP),m=Math.round(4/STEP);
+        const mean=(i,f)=>{let sum=0,c=0;for(let j=Math.max(0,i-n);j<=Math.min(raw.length-1,i+n);j+=4){sum+=f(raw[j]);c++;}return sum/c;};
+        const line=raw.map((r,i)=>{const a=raw[Math.max(0,i-m)],b=raw[Math.min(raw.length-1,i+m)],l=Math.hypot(b.x-a.x,b.z-a.z)||1,o=mean(i,q=>q.o);return [r.x-(b.z-a.z)/l*o,r.z+(b.x-a.x)/l*o];});
+        const points=line.map((p,i)=>{const j=Math.min(6,i,line.length-1-i),w=line.slice(i-j,i+j+1);return [0,1].map(c=>w.reduce((sum,q)=>sum+q[c],0)/w.length);}); // no kinks where two ways meet
+        routes.push({...route(`${street.id}-${name}-${k}`,points,{speed:speed-k*1.2}),phase});
+      }
+      sources.push({routes:[`${street.id}-${name}-0`,`${street.id}-${name}-1`],weights:[1,1]});
+    }
+  }
+  // Where each lane stops for the light: short of the crosswalk before the first lane of the other street it meets.
+  for(const r of routes){
+    const others=routes.filter(o=>o.phase!==r.phase).map(o=>o.points.filter((_,i)=>i%6===0));
+    const hit=r.points.findIndex((p,i)=>i%2===0&&others.some(line=>line.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<2.5)));
+    if(hit>0)r.stop=r.cum[hit]-STOP_BACK;
+  }
+  return {routes,sources,parked:[],lanes:true,signals:true,every:[2,5]};
+}
+const STOP_BACK=11,CAR_LANE=2.5;
+
 // Parallel parking only along ways tagged parking:lane=parallel, clear of junctions,
 // crosswalks, driveways and the scene edge.
 export function parkedCars(world,chains=roadChains(world)){
@@ -210,7 +272,8 @@ export function carDistance(car,[x,z]){
 }
 export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
   const random=seeded(seed),routes=new Map(plan.routes.map(r=>[r.id,r]));
-  const cars=[];let nextId=0;
+  const every=plan.every??[4,9]; // seconds between two cars entering from one end
+  const cars=[];let nextId=0,clock=0,lights=crossingLights(0);
   const timers=plan.sources.map(()=>random()*3);
   const pose=(car)=>{
     const r=routes.get(car.route),p=at(r.points,r.cum,car.s);
@@ -230,8 +293,9 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
   const gapAhead=(car,avatar)=>{
     let gap=Infinity;
     for(const other of cars){
-      if(other===car||plan.lanes&&other.route!==car.route)continue; // spec 0096: an avenue's lanes never cross
+      if(other===car||plan.lanes&&other.route!==car.route&&!(plan.signals&&routes.get(other.route).phase!==routes.get(car.route).phase))continue; // spec 0096: an avenue's lanes never cross
       const rx=other.x-car.x,rz=other.z-car.z,along=rx*car.dx+rz*car.dz,side=Math.abs(rx*car.dz-rz*car.dx);
+      if(plan.signals&&other.route!==car.route){if(along>0&&along<14&&side<3)gap=Math.min(gap,along-LENGTH/2-2);continue;} // spec 0109: a car of the other street still in the crossing
       if(along>0&&along<40&&side<1.8&&other.dx*car.dx+other.dz*car.dz>-.2)gap=Math.min(gap,along-LENGTH);
     }
     if(avatar&&Math.abs(avatar[0]-car.x)<32&&Math.abs(avatar[1]-car.z)<32){
@@ -246,6 +310,9 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
     }
     // A car turning onto Bloor waits at the merge while traffic there is close.
     const r=routes.get(car.route);
+    // Spec 0109: the light. A car too close to brake at a comfortable rate when it turns amber goes on through.
+    if(r.stop&&lights[r.phase]!=='green'){const left=r.stop-car.s-LENGTH/2;
+      if(left>-1&&left<60&&(car.v*car.v/(2*4.5)<left+1.5||lights[r.phase]==='red'&&left>=0))gap=Math.min(gap,left+1.5);}
     if(r.merge!==null&&car.s<r.slow[0]+4){ // committed once it reaches the wait point
       const m=at(r.points,r.cum,r.merge);
       const busy=cars.some(o=>o!==car&&o.route!==car.route&&o.dx*m.dx+o.dz*m.dz>.5&&(m.x-o.x)*m.dx+(m.z-o.z)*m.dz>-6&&(m.x-o.x)*m.dx+(m.z-o.z)*m.dz<45&&Math.abs((o.x-m.x)*m.dz-(o.z-m.z)*m.dx)<3);
@@ -260,10 +327,12 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
       pose(car);cars.push(car);}}
   return {
     cars,
+    get lights(){return lights;},
     step(dt,avatar=null){
+      if(plan.signals){clock+=dt;lights=crossingLights(clock);}
       plan.sources.forEach((source,i)=>{
         timers[i]-=dt;
-        if(timers[i]<=0&&cars.length<maxCars){if(spawn(source,avatar))timers[i]=4+random()*9;else timers[i]=1;}
+        if(timers[i]<=0&&cars.length<maxCars){if(spawn(source,avatar))timers[i]=every[0]+random()*every[1];else timers[i]=1;}
       });
       for(const car of cars){
         const r=routes.get(car.route),gap=gapAhead(car,avatar);
@@ -437,7 +506,7 @@ export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:
   return {
     root,plan,traffic,
     obstacles:parkedObstacles(plan.parked),
-    update(dt,avatar){if(drawRadius<Infinity)viewer=avatar;traffic.step(Math.min(dt,.1),avatar);draw();},
+    update(dt,avatar){if(drawRadius<Infinity)viewer=avatar;traffic.step(Math.min(dt,.1),avatar);if(plan.signals)showLights(traffic.lights);draw();},
     // Keeps one obstacle per moving car in the scene's obstacle grid.
     syncObstacles(grid,avatar=null){
       const live=new Set();

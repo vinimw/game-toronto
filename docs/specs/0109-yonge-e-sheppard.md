@@ -4,7 +4,7 @@
 - **Data:** 2026-12-22
 - **Área:** mapa-dados, render, transporte, performance
 - **Depende de:** 0077 (área destacada ligada pelo metrô, `MIDTOWN_BOXES`, relevo HRDEM na mesma malha de 8 m), 0088 e 0098 (vitrines da Forest Hill Village e sua versão compacta), 0089 (`PLAY_BOXES`, `*_keep`, `select_street_shops.py`), 0019 (3D Massing, estações)
-- **Afeta:** `src/toronto-ground.js` e `src/world.js` (retalhos de relevo), `src/village-shops.js` e `tools/landmarks/village-shops.mjs` (`fronts`, `podium`, `upper`), `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `src/ttc-network.js`, `src/metro.js`, `src/toronto-objectives.js`, `src/local-map.js`, dados e modelos gerados `src/shop-looks.js`, `tools/landmarks/shop-looks.mjs`, `tools/landmarks/letters.mjs` (revisão 1).
+- **Afeta:** `src/toronto-ground.js` e `src/world.js` (retalhos de relevo), `src/village-shops.js` e `tools/landmarks/village-shops.mjs` (`fronts`, `podium`, `upper`), `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `src/ttc-network.js`, `src/metro.js`, `src/toronto-objectives.js`, `src/local-map.js`, dados e modelos gerados `src/shop-looks.js`, `src/crossing-signals.js` (novo), `src/toronto-traffic.js`, `src/toronto-street-art.js`, `src/map-loader.js`, `tools/landmarks/shop-looks.mjs`, `tools/landmarks/letters.mjs` (revisão 1).
 - **Specs lidas antes de começar:** INDEX, 0077, 0088, 0089, 0095, 0096, 0097, 0098, 0102
 
 ## Contexto
@@ -56,6 +56,16 @@ Pedido: a porta da Kamalie Law (Sheppard Ave E) ficava no alto de uma parede; o 
 - Um volume de um andar que o OSM desenha no Yonge Sheppard Centre (parte 1207440019) atravessava as vitrines que desceram; saiu da importação (`YONGE_SHEPPARD_DROP`).
 - Links de teste: Mapo `?spawn=4289,-12456,1.75`; Mujae `?spawn=4430.5,-12502,3.3`; Kamalie Law `?spawn=4436,-12174,3.3`.
 - Alternativas: baixar o prédio inteiro ao ponto mais baixo (enterraria as portas do lado alto) ou degraus até a porta (não existem no lugar).
+
+## Revisão 2 (pedido do dono em 2026-12-22: paredes que faltam e carros nas ruas)
+- **Causa do prédio flutuando:** o conjunto da esquina sudoeste de Yonge com Sheppard (way 1502245958) é o único sem loja mapeada. O nível do chão do modelo saía só das paredes com loja, então virava infinito e o arquivo saía vazio; a torre ficava no ar. Agora conta também as paredes sem loja. Um teste confere que nenhum modelo da região está vazio.
+- A torre dessa esquina é de vidro, como o embasamento (era tijolo, por ser baixa). As duas torres do Emerald Park estavam mapeadas duas vezes no OSM; fica uma de cada.
+- **Paredes lisas:** nos conjuntos, todas as fachadas têm vidro e montantes, não só as da rua. Nos prédios pequenos, as laterais e os fundos sem vizinho encostado têm janelas e uma porta de serviço (estimadas).
+- **Carros (`crossingTrafficPlan`):** 112 carros (56 no Low), duas faixas por sentido na Yonge e na Sheppard, do limite sul ao norte e do oeste ao leste da região. As pistas vêm do OSM (`crossDrives` no overview). Como na 0096, só andam com o jogador perto, são desenhados a até 420 m e param para ele.
+- **Sinal do cruzamento (`src/crossing-signals.js`):** as duas ruas se cruzam, então os carros param no vermelho e as lentes dos semáforos dali acendem no mesmo relógio (18 s verde, 3 s amarelo, 3 s tudo vermelho; tempos ilustrativos). Os outros semáforos da região seguem sempre verdes e os carros passam por eles sem parar.
+- **Torres distantes (`src/toronto-skyline.js`):** os blocos que representam prédios ainda não carregados ganharam faixas de janelas, desenhadas no shader (sem textura nem geometria a mais).
+- Alternativa descartada: carros sem sinal, como na Eglinton. Aqui eles atravessariam uns aos outros no cruzamento.
+- Link de teste: `?spawn=4366,-12155,1.35`.
 
 ## Notas posteriores
 *(append-only)*

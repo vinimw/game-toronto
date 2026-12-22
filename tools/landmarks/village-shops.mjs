@@ -84,7 +84,7 @@ function mergedMeshes(B,prefix,flat=false){
   return out;
 }
 
-export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
+export function buildVillageShop(l,detail='near',{ground=()=>0,taken=()=>false}={}){
   const layout=villageShopLayout(l);
   // Spec 0098: a block with a dozen shops keeps the 900 KB budget with plainer upper windows and fewer small round things. The
   // spec's own buildings (`compact`) are merged by colour and their letters, 4 cm thick, are only the front face.
@@ -94,7 +94,7 @@ export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
   const levels=layout.spec.levels??Math.max(1,Number.parseInt(l.tags?.['building:levels'],10)||2);
   const size=podium?PODIUM:SHOP,G=size.ground,TOP=G+(levels-1)*size.storey,PAR=TOP+size.parapet;
   const fronts=layout.fronts.map(f=>local(l,f)),sides=layout.sides.map(f=>local(l,f));
-  const datum=Math.max(...fronts.flatMap(f=>[f.a,f.b]).map(p=>ground(...p)));
+  const datum=Math.max(...[...fronts,...sides].flatMap(f=>[f.a,f.b]).map(p=>ground(...p)));
   // Spec 0109 (revisão 1): on a sloping street the storeys above stay level (`datum`) but every shop has its own floor, at the sidewalk in front of its
   // door, and so has the glazing between them: before, one floor for the whole complex left doors up to 3.9 m above the sidewalk.
   let floor=datum;
@@ -125,14 +125,22 @@ export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
   const wall=(m,e,t,w,y0,y1,out=special?-.13:-.15,deep=.3)=>{if(y1-y0>.01)box(m,e,t,out,(y0+y1)/2,[w,y1-y0,deep]);};
   const under=(e,t0,t1)=>wall(wallMat,e,(t0+t1)/2,t1-t0,low,floor,-.02,.3);
 
+  // Spec 0109 (revisão 2): the walls that look to no street are not blank either, unless another building stands against them (`taken`): in a
+  // complex they are glazed like the rest; in a small building they have plain windows and a service door.
+  const blind=[];
   // Ground-storey party walls on every edge that is not a shopfront (the fronts are glass).
   for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length];
     if(fronts.some(f=>(same(f.a,a)&&same(f.b,b))||(same(f.a,b)&&same(f.b,a))||fronted&&onFront(f,a,b,special?.upper?1.4:.35)))continue;
     if(podium&&sides.some(f=>onFront(f,a,b)))continue; // glazed below
     const len=Math.hypot(b[0]-a[0],b[1]-a[1]),base=fronted?low:datum;
+    if(fronted&&!special&&len>=(podium?3:4)&&!sides.some(f=>onFront(f,a,b))){
+      const d=[(b[0]-a[0])/len,(b[1]-a[1])/len],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],k=inRing([mid[0]+d[1]*.3,mid[1]-d[0]*.3],ring)?-1:1,normal=[d[1]*k,-d[0]*k];
+      const free=[.2,.5,.8].filter(t=>!taken(a[0]+d[0]*len*t+normal[0]*1.6,a[1]+d[1]*len*t+normal[1]*1.6)).length;
+      if(free>1){blind.push({a,b,d,length:len,mid,normal,units:[]});if(podium)continue;}
+    }
     B.add(wallMat,BOX,new THREE.Matrix4().makeTranslation((a[0]+b[0])/2,(base+datum+G)/2,(a[1]+b[1])/2).multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(b[1]-a[1],b[0]-a[0]))).multiply(new THREE.Matrix4().makeScale(len,datum+G-base,.3)));}
 
-  for(const e of podium?[...fronts,...sides]:[]){
+  for(const e of podium?[...fronts,...sides,...blind]:[]){
     // Spec 0109: a complex. Stone: strip windows between precast bands; glass: a curtain wall. Mullions every 3 m, and plain glazing at the
     // sidewalk wherever no shop stands.
     const long=e.length,glazed=podium==='glass';
@@ -168,6 +176,14 @@ export function buildVillageShop(l,detail='near',{ground=()=>0}={}){
       for(let i=0;i<n;i++){const t=.5+(i+.5)*(e.length-1)/n;
         box(M.trim,e,t,.04,Y(cy),[1.25,2.05,.1]);box(M.window,e,t,.09,Y(cy),[1.05,1.85,.06]);if(lean)continue;box(M.trim,e,t,.13,Y(cy),[1.05,.05,.04]);
         box(M.trim,e,t,.1,Y(cy-1.05),[1.4,.1,.22]);box(M.trim,e,t,.08,Y(cy+1.13),[1.45,.22,.16]);}}
+  }
+
+  for(const e of podium||!fronted||special?[]:[...blind,...sides]){
+    const n=Math.max(1,Math.floor((e.length-1)/3.4)),pitch=(e.length-1)/n,door=e.length>6&&blind.includes(e)?Math.floor(n/2):-1;
+    for(let i=0;i<n;i++){const t=.5+(i+.5)*pitch,y=floorAt(e,t);
+      if(i===door){box(M.metal,e,t,.17,y+1.05,[1.05,2.1,.06]);box(M.trim,e,t,.17,y+2.2,[1.3,.12,.1]);}
+      else{box(M.trim,e,t,.16,y+2.3,[1.5,1.15,.08]);box(M.window,e,t,.19,y+2.3,[1.3,.95,.06]);}
+      if(blind.includes(e))for(let k=1;k<levels;k++){const cy=Y(G+(k-1)*SHOP.storey+1.75);box(M.trim,e,t,.04,cy,[1.25,1.75,.1]);box(M.window,e,t,.09,cy,[1.05,1.55,.06]);}}
   }
 
   // The room of one unit, seen through the glass: partitions, floor, ceiling, back wall, then its furniture.

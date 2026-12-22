@@ -8,6 +8,8 @@ import {ttcRoute} from '../src/ttc-network.js';
 import {landmarkOrigin,landmarkBaseY} from '../src/landmark-frame.js';
 import {SHOP_LOOKS} from '../src/shop-looks.js';
 import {buildVillageShop} from '../tools/landmarks/village-shops.mjs';
+import {crossingTrafficPlan,createTraffic} from '../src/toronto-traffic.js';
+import {CROSSING,crossingLights} from '../src/crossing-signals.js';
 
 // Spec 0109: North York Centre, Yonge St and Sheppard Ave, Highway 401 to Church Ave.
 const read=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url)));
@@ -125,4 +127,30 @@ test('spec 0109 (revisão 1): the Mapo Gamjatang and Mujae blocks have their own
     const a=villageShopAnchors(landmarks).find(x=>x.id===id);assert.ok(a,id);
     for(let d=0;d<=4;d+=.25)assert.ok(!hit(a.position[0]-Math.sin(a.yaw)*Math.min(d,2.6),a.position[1]-Math.cos(a.yaw)*Math.min(d,2.6),.35),`${id} at ${d} m`);
   }
+});
+
+test('spec 0109 (revisão 2): every storefront model has a body, also the complex with no shop', () => {
+  for(const shop of shops)for(const detail of ['near','far']){
+    const bytes=readFileSync(new URL(`../public/assets/landmarks/shop-${shop.osmId}-${detail}.glb`,import.meta.url));
+    const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
+    assert.ok(json.meshes?.length,`${shop.osmId} ${detail}`);
+    for(const mesh of json.meshes)for(const p of mesh.primitives){const {min,max}=json.accessors[p.attributes.POSITION];
+      assert.ok(max.some((v,i)=>v>min[i]),`${shop.osmId} ${detail}: an empty model`);}
+  }
+});
+
+test('spec 0109 (revisão 2): cars drive both ways on Yonge and Sheppard, stop for the light and never meet in the crossing', () => {
+  const {crossDrives}=read('public/data/toronto-overview.json'),plan=crossingTrafficPlan(crossDrives);
+  assert.equal(plan.routes.length,8);
+  for(const r of plan.routes){assert.ok(r.length>1700,`${r.id} ${r.length}`);assert.ok(r.stop>300&&r.stop<r.length-300,`${r.id} stops at ${r.stop}`);}
+  const ahead=(id,axis)=>{const p=plan.routes.find(r=>r.id===id).points;return Math.sign(p.at(-1)[axis]-p[0][axis]);};
+  assert.equal(ahead('yonge-up-0',1),1);assert.equal(ahead('yonge-down-0',1),-1);assert.equal(ahead('sheppard-up-0',0),1);assert.equal(ahead('sheppard-down-0',0),-1);
+  const traffic=createTraffic(plan,{maxCars:112,scatter:true}),phase=new Map(plan.routes.map(r=>[r.id,r.phase]));let waited=0;
+  for(let i=0;i<3000;i++){
+    traffic.step(.1);waited+=traffic.cars.some(c=>c.v===0)?1:0;
+    if(i>100&&i%5===0){const here=traffic.cars.filter(c=>Math.hypot(c.x-CROSSING.x,c.z-CROSSING.z)<40);
+      for(const a of here)for(const b of here)if(phase.get(a.route)<phase.get(b.route))assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>2.4,`${a.route} and ${b.route} at step ${i}`);}
+  }
+  assert.ok(waited>300,'cars wait at the light');assert.ok(traffic.cars.length>80,'the streets stay busy');
+  for(let t=0;t<60;t+=.5){const [a,b]=crossingLights(t);assert.ok(a==='red'||b==='red');}
 });

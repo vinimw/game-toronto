@@ -656,7 +656,8 @@ YONGE_SHEPPARD_PODIUMS = {
     256389473: (2, 'stone', 'apartments', 0),   # Food Basics and Metro, 20 Church Ave
 }
 # The old outline of 4860-4866 Yonge St, which OSM keeps under the lots mapped one by one, and the glass roofs drawn on top of two podiums.
-YONGE_SHEPPARD_DROP = {61842999, 946976386, 947312163, 1207440019}  # the last: a one-storey part drawn across the shops of Yonge Sheppard Centre
+YONGE_SHEPPARD_DROP = {61842999, 946976386, 947312163, 1207440019,  # the last: a one-storey part drawn across the shops of Yonge Sheppard Centre
+                        610916821, 610916822}  # Emerald Park's towers, each mapped twice
 PODIUM_GROUND, PODIUM_STOREY = 4.6, 3.6         # src/village-shops.js PODIUM
 
 
@@ -686,7 +687,7 @@ def yonge_sheppard_towers(raw, nodes, to_local, to_node):
         base = PODIUM_GROUND + (podium - 1) * PODIUM_STOREY - 1.2
         way['nodes'] = [to_node(p) for p in inset_ring(ring, .35)]
         way['nodes'].append(way['nodes'][0])
-        way['tags'] = {'building': use, 'building:levels': str(int(levels)), 'min_height': f'{base:.1f}', **({'building:material': 'glass'} if use == 'apartments' and YONGE_SHEPPARD_PODIUMS[way['podium']][1] == 'glass' else {})}
+        way['tags'] = {'building': use, 'building:levels': str(int(levels)), 'min_height': f'{base:.1f}', **({'building:material': 'glass'} if (use == 'apartments' or levels < 7) and YONGE_SHEPPARD_PODIUMS[way['podium']][1] == 'glass' else {})}
         del way['podium']
     for e in ways:
         t = e.get('tags', {})
