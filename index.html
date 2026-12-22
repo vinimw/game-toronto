@@ -77,11 +77,18 @@
         <p data-configured></p>
       </div>
     </aside>
-    <div id="scene-transition" class="scene-transition" style="opacity:1"><div class="transition-content"><span class="loading-brand">Toronto Live</span>
+    <div id="scene-transition" class="scene-transition" style="opacity:1"><div id="loading-scene" aria-hidden="true"><div class="ls-picture">
+        <img class="ls-street" src="/assets/loading/street.webp" width="1672" height="941" alt="" fetchpriority="high"/>
+        <i class="ls-dusk"></i><i class="ls-lamp" style="left:31.6%;top:33%"></i><i class="ls-lamp near" style="left:91.1%;top:19%"></i><i class="ls-beacon"></i>
+        <div class="ls-car"><i class="ls-shine"></i><i class="ls-shine right"></i><img src="/assets/loading/streetcar.webp" width="480" height="310" alt="" fetchpriority="high"/><i class="ls-headlight"></i><i class="ls-headlight right"></i></div>
+      </div></div>
+      <div class="loading-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2 4 2.4-1.2-.9 6 3.3-3.4.8 2.2 3-.5-1.4 4.4 1.3 1-5.3 4.3.6 2.1-4.6-.7.2 3.8h-.8l.2-3.8-4.6.7.6-2.1L3.5 14.5l1.3-1L3.4 9.1l3 .5.8-2.2 3.3 3.4-.9-6L12 6z"/></svg><strong>Toronto</strong><span>Live</span></div>
+      <div class="transition-content">
       <strong id="transition-label">Loading Toronto…</strong>
-      <span id="transition-stage" role="status" aria-live="polite">Preparing</span>
-      <div id="transition-bar" class="load-bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="transition-fill" class="load-fill"></span></div>
       <span id="transition-percent" class="load-percent">0%</span>
+      <span id="transition-stage" role="status" aria-live="polite">Preparing</span>
+      <div id="transition-bar" class="load-bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="transition-fill" class="load-fill"></span><i class="load-knob"></i></div>
+      <div class="loading-tip"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v.5"/></svg><span id="transition-tip"></span></div>
       <small id="transition-bytes"></small>
       <small id="transition-hint"></small>
       <div class="transition-actions">

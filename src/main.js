@@ -54,6 +54,7 @@ import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 
 import {drawLocalMap} from './local-map.js';
+import {paintLoadingScene} from './loading-scene.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
@@ -155,6 +156,7 @@ function paintProgress(snapshot=progress.snapshot()){
   if('failed' in content.dataset)return; // An error message is showing; keep it.
   const percent=snapshot.percent;
   fill.style.transform='scaleX('+snapshot.fraction.toFixed(4)+')';
+  paintLoadingScene(snapshot.fraction);
   bar.setAttribute('aria-valuenow',String(percent));
   bar.setAttribute('aria-valuetext',percent+'% · '+snapshot.label);
   $('transition-percent').textContent=percent+'%';
@@ -354,6 +356,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   async fade(opaque,name){
     const alreadyOpaque=opaque&&!transition.classList.contains('hidden')&&transition.style.opacity==='1';
     transition.classList.remove('hidden');
+    transition.dataset.place=name; // High Park swaps the maple leaves for cherry petals
     $('transition-label').textContent=`Loading ${name}…`;
     if(alreadyOpaque)return; // First load: the page already starts on the loading screen.
     const animation=transition.animate([{opacity:opaque?0:1},{opacity:opaque?1:0}],
