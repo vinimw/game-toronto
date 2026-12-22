@@ -45,7 +45,7 @@ function mapIntersects(points,frame){
   return bounds[0]<=frame[2]&&bounds[2]>=frame[0]&&bounds[1]<=frame[3]&&bounds[3]>=frame[1];
 }
 
-export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null,jobMarkers=[]}={}){
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null,jobMarkers=[],travelMarkers=[]}={}){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const compact=zoom==='minimap';
@@ -358,6 +358,13 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const close=(a,b,pixels)=>Math.hypot(a[0]-b[0],a[1]-b[1])*scale<pixels;
   for(const portal of portals)marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
     offset:close(portal.position,position,18)?17:0});
+  // Spec 0114: the travel portals (subway entrances, ferry gates, the park gate) as blue diamonds, on the map and the minimap.
+  for(const travel of travelMarkers){
+    const [x,y]=xy(travel.at);if(x<-8||x>width+8||y<-8||y>height+8)continue;
+    const r=compact?5:6;
+    ctx.beginPath();ctx.moveTo(x,y-r-1);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r+1);ctx.lineTo(x-r,y);ctx.closePath();
+    ctx.fillStyle='#3d82d6';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.8;ctx.stroke();
+  }
   for(const point of memories)marker(point,{color:'#b95164',radius:5,
     offset:close(point,position,18)||portals.some(portal=>close(portal.position,point,14))?-17:0});
   // Spec 0106 (V18): delivery jobs. A gold "?" is someone with work; the gold square with a check is where the parcel goes.

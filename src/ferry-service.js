@@ -2,8 +2,7 @@
 // boat lies; the transport state machine (ferry-transport.js) and main.js drive it through `pose`
 // and `dock`. Geometry of the docks comes from centre-island.js, the routes from ferry.js.
 import * as THREE from 'three';
-import {buildGateAura} from './gate-aura.js';
-import {insideAura} from './regions.js';
+import {buildPortal} from './portal-arch.js';
 import {createFerryVessel} from './ferry-vessel.js';
 import {ferryRegistry} from './ferry.js';
 import {headingYaw} from './ferry-route.js';
@@ -12,8 +11,9 @@ export function createFerryService({scene,city,ground,groundY,standY,waterY,qual
   // The registry sees the same water as the waterfront module, so the berth is on the same side in both.
   const terminals=ferryRegistry({...city,ground});
   const docks=terminals.find(t=>t.docks)?.docks??null;
-  const auras=terminals.filter(t=>t.ready&&t.aura).map(t=>{
-    const aura=buildGateAura(t.aura);aura.root.position.y+=standY(...t.aura.center);aura.root.name='toronto:ferry-aura:'+t.id;scene.add(aura.root);
+  // Spec 0114: the ticket counter is a shop-like action (gold marker, spec 0106), not a travel portal: no blue aura there.
+  const auras=terminals.filter(t=>t.ready&&t.aura&&t.kind!=='counter').map(t=>{
+    const aura=buildPortal({box:t.aura,variant:'ferry',label:t.kind==='dock'?'Back to Toronto':null});aura.root.position.y+=standY(...t.aura.center);aura.root.name='toronto:ferry-aura:'+t.id;scene.add(aura.root);
     return {id:t.id,box:t.aura,aura};
   });
   // Spec 0075 (V9): each boarding gate has a barrier arm across its opening. It lies closed (red, solid) unless she holds a
@@ -44,7 +44,7 @@ export function createFerryService({scene,city,ground,groundY,standY,waterY,qual
     rider(){return vessel?.riderAt()??null;},
     update(dt,position){
       time+=dt;
-      for(const a of auras)a.aura.setTouching(Boolean(position)&&insideAura(position,a.box)),a.aura.tick(dt);
+      for(const a of auras)a.aura.update(dt,position??null);
       if(vessel&&!sailing&&docked)vessel.setPose({...dockPose(docked),y:waterY},time,0,false);
       if(vessel&&position){
         const d=Math.hypot(vessel.root.position.x-position[0],vessel.root.position.z-position[1]);

@@ -5,7 +5,7 @@ import {entranceGate,entranceTrees} from './north-entrance-art.js';
 import {EDGE_VARIANTS,buildEdgeForest,parkEdgeObstacles,parkEdgeTrees,selectEdgeTrees} from './toronto-park-edge.js';
 import {buildParkSign,parkSign} from './toronto-park-sign.js';
 import {activeGround,groundY,setActiveGround} from './toronto-ground.js';
-import {buildGateAura} from './gate-aura.js';
+import {buildPortal} from './portal-arch.js';
 import {GATE_AURA,insideAura} from './regions.js';
 import {streetFootprint,buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees,setBenchTrees} from './toronto-street-art.js';
 import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
@@ -157,7 +157,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   obstacles.push(...parkEdgeObstacles(edgeTrees,world.bbox));
   const sign=buildParkSign();sign.root.position.y+=groundY(parkSign.x,parkSign.z);scene.add(sign.root);obstacles.push(...sign.obstacles);
   // The bluish aura in the gate's arch: touching it offers the way into High Park (regions.js).
-  const aura=buildGateAura(GATE_AURA);aura.root.position.y+=groundY(...GATE_AURA.center);scene.add(aura.root);
+  const aura=buildPortal({box:GATE_AURA,variant:'park',label:'High Park'});aura.root.position.y+=groundY(...GATE_AURA.center);scene.add(aura.root);
   let lastTick=performance.now();
   let forest=null;
   // Other mapped trees (natural=tree) keep a plain trunk and crown; the entrance trees are drawn with the park models.
@@ -275,7 +275,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   return {
     update(position,velocity,_view,frame){
       const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
-      if(position)aura.setTouching(insideAura(position));aura.tick(dt);portals.update(dt,position??null);
+      aura.update(dt,position??null);portals.update(dt,position??null);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
       if(quay){
         const near=Boolean(position)&&atQuay(position);quay.root.visible=near;

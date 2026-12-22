@@ -8,7 +8,7 @@ import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
-import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
+import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
@@ -1320,11 +1320,22 @@ function drawExpandedMap(){
   const position=[avatar.root.position.x,avatar.root.position.z];
   updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList});
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
 
   if(mapCenter&&mapView?.center)mapCenter=mapView.center;
   $('map-recenter').classList.toggle('hidden',!mapCenter||!mapView?.center);
+}
+// Spec 0114: where the travel portals stand, for the map: ready subway entrances, the ferry gates and docks, and the park gate.
+let travelMarkerCache=null;
+function travelMarkers(){
+  if(travelMarkerCache?.world===world&&travelMarkerCache.ferry===ferryTerminals.length)return travelMarkerCache.list;
+  const list=[];
+  if(world.city){
+    for(const s of metroStations)if(s.ready)for(const site of portalSites(s))list.push({at:portalAura(site).center,kind:'subway'});
+    for(const t of ferryTerminals)if(t.aura&&t.ready&&(t.kind==='gate'||t.kind==='dock'))list.push({at:t.anchor,kind:'ferry'});
+  }
+  travelMarkerCache={world,ferry:ferryTerminals.length,list};return list;
 }
 const minimapButton=$('minimap-button'),minimapCanvas=$('minimap-canvas');
 const minimapLayout=matchMedia('(min-width: 901px) and (min-height: 480px) and (pointer: fine)');
@@ -1343,7 +1354,7 @@ function updateMinimap(time){
   updateNavigation([x,z]);
   if(minimapFrame?.world===world&&Math.hypot(x-minimapFrame.x,z-minimapFrame.z)<.5&&
     Math.abs(Math.atan2(Math.sin(yaw-minimapFrame.yaw),Math.cos(yaw-minimapFrame.yaw)))<.04)return;
-  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList});
+  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
   minimapFrame={world,x,z,yaw};
 }
 function requestRecenter(){
@@ -1743,6 +1754,7 @@ function animate(now){
   }
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock);
+  stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}
 

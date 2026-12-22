@@ -34,6 +34,7 @@ button{touch-action:manipulation}
 
 .scene-transition{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:#e8dfc9;color:#354639;font-size:14px;opacity:0;touch-action:none;padding:calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
 .key-dot.portal{background:#b58749;border-radius:2px}
+.key-dot.travel{background:#3d82d6;border-radius:1px;transform:rotate(45deg) scale(.8)}
 .map-key{flex-wrap:wrap}
 
 .speed-panel{position:absolute;z-index:4;right:calc(36px + env(safe-area-inset-right));bottom:calc(80px + env(safe-area-inset-bottom));width:242px;padding:10px 14px;background:#fffaf0f5;border:1px solid #fff9;border-radius:13px;box-shadow:0 8px 28px #20312524;color:#354639}

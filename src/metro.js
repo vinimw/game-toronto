@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {TTC_NAMES,ttcRoute,stationLines} from './ttc-network.js';
 import {metroMapSvg,metroMapLegend} from './metro-map.js';
-import {buildGateAura} from './gate-aura.js';
+import {buildPortal} from './portal-arch.js';
 import {insideAura} from './regions.js';
 
 // Minimal TTC metro of the Toronto scene (docs/specs/0019, decision 6). One registry for every
@@ -136,10 +136,12 @@ export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}
 export function buildMetroPortals(stations,groundY){
   const root=new THREE.Group();root.name='toronto:metro-portals';
   const auras=stations.filter(s=>s.ready).flatMap(portalSites).map(s=>{
-    const box=portalAura(s),aura=buildGateAura(box);aura.root.position.y+=groundY(...box.center);aura.root.name='toronto:metro-portal:'+s.id+(s.portals?.length?':'+s.osmEntrance:'');
+    const box=portalAura(s),aura=buildPortal({box,variant:'metro',label:'Subway · '+s.name});aura.root.position.y+=groundY(...box.center);aura.root.name='toronto:metro-portal:'+s.id+(s.portals?.length?':'+s.osmEntrance:'');
     root.add(aura.root);return {id:s.id,box,aura};
   });
   return {root,count:auras.length,
-    update(dt,position){for(const a of auras){a.aura.setTouching(Boolean(position)&&insideAura(position,a.box));a.aura.tick(dt);}},
+    update(dt,position){for(const a of auras)a.aura.update(dt,position);},
+    // Where each portal stands (spec 0114: the map marks them).
+    sites:()=>auras.map(a=>({id:a.id,at:a.box.center})),
     dispose(){root.removeFromParent();for(const a of auras)a.aura.dispose();}};
 }

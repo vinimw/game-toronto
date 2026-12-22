@@ -10,6 +10,7 @@ import {buildingPlacement,addBuildingFoundation} from './building-grounding.js';
 import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
 import {tennisBlocks} from './park-sports.js';
+import {buildPortal} from './portal-arch.js';
 import {pondWater} from './grenadier-pond.js';
 import {buildWaterEdge,smoothOutline} from './water-edge.js';
 import {hillSurface,cherrySky} from './cherry-hill-surfaces.js';
@@ -366,6 +367,13 @@ export function buildWorld(scene,world,portals=[],evidence){
   const memoryPoints=resolveMemoryPoints(regionId,world,canWalk);
   const animateMarkers=addMemoryMarkers(scene,memoryPoints,terrain);
   const animateMemoryMarkers=clock=>{animateMarkers(clock);for(const pond of ponds)pond.update(clock);};
+  // Spec 0114: in the real park the way back to Toronto is a plain circle of touch; it gets a ring portal (glow, column of light and
+  // the name), so the exit reads as a way out like the gate does from the city. Drawn only; the interaction circle is unchanged.
+  const exitPortals=world.mode==='osm'?portals.filter(portal=>!portal.aura).map(portal=>{
+    const [px,pz]=portal.position,drawn=buildPortal({box:{center:[px,pz],yaw:0,halfAlong:portal.radius,halfAcross:portal.radius,height:.1},variant:'ring',radius:portal.radius,label:portal.label});
+    drawn.root.position.y=terrain?.at(px,pz)??0;drawn.root.name='portal:'+portal.id;scene.add(drawn.root);return drawn;
+  }):[];
+  const updatePortals=(dt,position)=>{for(const p of exitPortals)p.update(dt,position);};
   for(const portal of world.mode==='osm'?[]:portals){
     const gate=new THREE.Group();gate.name=portal.id;gate.position.set(portal.position[0],0,portal.position[1]);
     const gateMaterial=material(0x85664c);
@@ -400,7 +408,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   const standAt=ground&&base?over('body'):base,footAt=ground&&base?over('foot'):null;
   const walkOn=deck?Object.assign((x,z,radius=.35,current=null)=>deck.walk(x,z,radius,()=>canWalk(x,z,radius,current),(px,pz,r)=>canWalk.inspect(px,pz,r).reason!=='region-boundary'),{inspect:canWalk.inspect}):canWalk;
   return {terrain:terrain??ground??undefined,standAt,footing:footAt?{at:footAt}:null,buildingPlacements,streaming,collisionTrace,physicalObstacles,
-    updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk:walkOn,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,trees,
+    updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk:walkOn,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,updatePortals,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};
 }
