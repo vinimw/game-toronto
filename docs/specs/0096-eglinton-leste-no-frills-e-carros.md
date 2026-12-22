@@ -41,3 +41,4 @@ A Eglinton Ave E é jogável e reta até a Bayview, com o mesmo acabamento da Eg
 - 2026-12-21: a [spec 0099](0099-st-clair-e-streetcar-com-embarque.md) repete o modelo na St Clair, com carros próprios ao lado do streetcar.
 - 2026-12-21: a spec 0098 completa as lojas da janela da Eglinton Ave E (esquinas, prédios comerciais sem nome, até 12 lojas e 6 andares).
 - 2026-12-21: a spec 0101 separa o download da fila de construção dos setores e constrói primeiro o que ela alcança primeiro.
+- 2026-12-21: a spec 0097 estende o mapa jogável ao norte (até 43.7215 N) com Sherwood Park, Mount Pleasant Rd e árvores de quintal.
