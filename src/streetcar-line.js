@@ -125,8 +125,9 @@ export function createLine(data,ground=()=>0){
     const q=axis.project([x,z]),r=Math.abs(q.r);
     return r>MEDIAN.inner&&r<MEDIAN.outer&&medianAt(q.s,Math.sign(q.r))?MEDIAN.height:0;
   };
-  // Where she stands: the ramp floor, a platform, or the ground.
-  const stand=(x,z,y)=>x<box[0]||x>box[2]||z<box[1]||z>box[3]?y:rampHeight(x,z)??y+raised(x,z);
+  // Where she stands: a platform, a median or the ground. Never the tracks' own height under the street (`rampHeight`): the ramp is walled
+  // off, and past its mouth the tunnel runs under a street she walks on (spec 0105).
+  const stand=(x,z,y)=>x<box[0]||x>box[2]||z<box[1]||z>box[3]?y:y+raised(x,z);
   return {data,ground,axis,route,tunnels,stops,platforms,height,inside,rampHeight,platformAt,medians,medianAt,poles,trees,slim,from,to,stand,near,box};
 }
 

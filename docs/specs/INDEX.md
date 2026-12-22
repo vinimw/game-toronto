@@ -107,6 +107,7 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0092](0092-coyote-rig-demo.md) | Coyotes animados na Montclair Avenue e cartografia detalhada de todo o mapa | implementada | assets, personagem, render, performance | 0011, 0005 |
 | [0100](0100-broadway-escola-campo-igreja.md) | Broadway Avenue: North Toronto Collegiate, campo com pista e St. Monica's Church | implementada | mapa-dados, render, colisão, assets, performance | 0043, 0077, 0078, 0079, 0092 |
 | [0102](0102-mapa-ao-sul-da-bloor.md) | Mapa ao sul da Bloor St W: Lansdowne a Spadina até a borda sul, tudo jogável, lojas no estilo da Forest Hill Village | proposta | mapa-dados, render, performance | 0019, 0077, 0083, 0088, 0089; `tools/fetch_toronto_south.py`, `tools/toronto_corridor.py` (`SOUTH_BOXES`), importador |
+| [0105](0105-superficie-sobre-o-tunel-da-st-clair.md) | Superfície sobre o túnel do streetcar na St Clair: ela não cai mais nos trilhos | implementada | transporte, colisão | 0099 |
 
 | [0103](0103-mochila-da-personagem-feminina.md) | Mochila fornecida nas costas da personagem feminina | implementada | personagem, assets, render, performance | 0005, 0014, 0063, 0065 |
 
