@@ -46,7 +46,7 @@ const EFFECT_NOTE=(product,effects)=>{
 // The compact menu: wallet, one button per product (name, price, effect), a close button is the modal's own. `message`: the last refusal.
 export function shopMenuMarkup(shop,{wallet,message=null,products=PRODUCTS,effects={}}={}){
   const rows=shop.products.map(id=>{
-    const p=products[id],note=p.id==='coffee'||p.effect==='cafe-boost'?'Consumed now · 2× speed for 5 min':EFFECT_NOTE(p,effects);
+    const p=products[id],note=p.id==='coffee'||p.effect==='drink-boost'?'Consumed now · 2× speed for 5 min':p.effect==='meal-boost'?'Consumed now · 2× speed for 10 min':EFFECT_NOTE(p,effects);
     return `<li><button type="button" class="shop-item" data-buy="${esc(p.id)}"><span class="shop-name">${esc(p.name)}</span><small>${esc(note)}</small><b class="shop-price">$${p.price}</b></button></li>`;
   }).join('');
   return `<p class="eyebrow">${esc(shop.kind.toUpperCase())}</p><h2 id="modal-title" class="memory-title">${esc(shop.name)}</h2>`+

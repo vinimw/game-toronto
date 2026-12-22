@@ -10,28 +10,27 @@ export const isDollars=n=>Number.isSafeInteger(n)&&n>=0;
 export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10});
 export const CAFE_BOOST_SECONDS=300;
 
-// Temporary effects. `stat`: 'speed' (walk and run) or 'run-speed'. Same effect again = refresh the countdown (never stack,
-// never add duration). The café boost is the approved one (2× for 300 s); the other three are proposed defaults pending the owner.
+// Temporary effects (owner rules, 2026-12-22). Every drink (café drinks, soft drink, beer) gives the same drink boost: 2× for 5 minutes.
+// A meal gives the meal boost: 2× for 10 minutes. The same effect again refreshes its countdown (never stacks, never adds duration),
+// and a drink with a meal multiplies to 3× only while both are active. `stat`: 'speed' (walk and run) or 'run-speed'.
 export const EFFECTS=Object.freeze({
-  'cafe-boost':{id:'cafe-boost',label:'Speed Boost',stat:'speed',multiplier:2,seconds:CAFE_BOOST_SECONDS,approved:true},
-  'soft-drink':{id:'soft-drink',label:'Soft drink',stat:'speed',multiplier:1.05,seconds:45,approved:false},
-  'beer':{id:'beer',label:'Beer',stat:'run-speed',multiplier:.95,seconds:30,approved:false},
-  'meal':{id:'meal',label:'Full meal',stat:'speed',multiplier:1.1,seconds:90,approved:false},
+  'drink-boost':{id:'drink-boost',label:'Drink boost',stat:'speed',multiplier:2,seconds:CAFE_BOOST_SECONDS,approved:true},
+  'meal-boost':{id:'meal-boost',label:'Meal boost',stat:'speed',multiplier:2,seconds:600,approved:true},
 });
-// No combination of effects ever moves her faster than this (the café boost is exactly this).
-export const MAX_SPEED_FACTOR=2;
+// The most she can ever move: a drink and a meal together.
+export const MAX_SPEED_FACTOR=3;
 
 // Products. `policy`: 'consume' (the effect applies as part of the payment: no item, no slot) or 'store' (an item goes to the bag).
 // `done`: the short confirmation. A shop (shops.js) lists product ids; it never carries a price.
-const cafe=(id,name)=>({id,name,price:PRICES.cafeDrink,policy:'consume',effect:'cafe-boost',done:`${name} consumed · 2× Speed Boost`});
+const cafe=(id,name)=>({id,name,price:PRICES.cafeDrink,policy:'consume',effect:'drink-boost',done:`${name} consumed · 2× Speed Boost`});
 export const PRODUCTS=Object.freeze({
   'coffee':cafe('coffee','Coffee'),
   'iced-coffee':cafe('iced-coffee','Iced Coffee'),
   'iced-americano':cafe('iced-americano','Iced Americano'),
   'matcha':cafe('matcha','Matcha'),
   'soft-drink':{id:'soft-drink',name:'Soft drink',price:PRICES.softDrink,policy:'store',item:'soft-drink',done:'Soft drink added to your bag'},
-  'beer':{id:'beer',name:'Beer',price:PRICES.beer,policy:'consume',effect:'beer',done:'Beer consumed'},
-  'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal',done:'Meal consumed'},
+  'beer':{id:'beer',name:'Beer',price:PRICES.beer,policy:'consume',effect:'drink-boost',done:'Beer consumed · 2× Speed Boost'},
+  'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Meal consumed · 2× Speed Boost'},
   'ferry-ticket':{id:'ferry-ticket',name:'Toronto Islands ticket',price:PRICES.ferry,policy:'store',item:'ferry-ticket',done:'Toronto Islands ticket acquired',
     refuse:gs=>gs.itemCount('ferry-ticket')>0?{code:'already-held',message:'You already have a ferry ticket'}:null},
 });

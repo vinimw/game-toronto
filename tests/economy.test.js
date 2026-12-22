@@ -17,7 +17,7 @@ test('approved prices are exact whole dollars and live in one place',()=>{
   assert.equal(PRODUCTS['soft-drink'].price,4);assert.equal(PRODUCTS.beer.price,4);assert.equal(PRODUCTS.meal.price,10);assert.equal(PRODUCTS['ferry-ticket'].price,2);
   for(const p of Object.values(PRODUCTS))assert.ok(isDollars(p.price),p.id);
   assert.equal(isDollars(1.5),false);assert.equal(isDollars(-1),false);assert.equal(isDollars(NaN),false);
-  assert.equal(EFFECTS['cafe-boost'].multiplier,2);assert.equal(EFFECTS['cafe-boost'].seconds,300);
+  assert.equal(EFFECTS['drink-boost'].multiplier,2);assert.equal(EFFECTS['drink-boost'].seconds,300);assert.equal(EFFECTS['meal-boost'].multiplier,2);assert.equal(EFFECTS['meal-boost'].seconds,600);
 });
 
 test('inventory: exactly 30 slots, stacks, caps and no silent overflow',()=>{
@@ -124,13 +124,18 @@ test('café boost: $3, 2× for 300 s, immediate, no item, refresh not stack, exp
   gs.state.wallet=1;const left=eco.activeEffects().length;buy(eco,'coffee');assert.equal(eco.activeEffects().length,left,'a failed purchase never refreshes');
 });
 
-test('combined effects are capped at 2× and the boost survives a reload without resetting',()=>{
+test('a drink and a meal together reach 3× only while both last; the boost survives a reload without resetting',()=>{
   const clock={t:9_000_000},{gs,eco,storage}=setup(clock);
-  buy(eco,'coffee');buy(eco,'meal','x');assert.deepEqual(eco.speedFactors(),{walk:2,run:2},'2 × 1.1 is capped at 2');
+  buy(eco,'coffee');assert.deepEqual(eco.speedFactors(),{walk:2,run:2});
+  gs.state.wallet=100;buy(eco,'meal','x');assert.deepEqual(eco.speedFactors(),{walk:3,run:3},'a drink and a meal: 3×');
+  buy(eco,'beer','bar');assert.deepEqual(eco.speedFactors(),{walk:3,run:3},'two drinks never add up');
   clock.t+=100_000;
   const gs2=createGameState(storage),eco2=createEconomy(gs2,{now:()=>clock.t});
-  assert.equal(Math.round(eco2.activeEffects().find(e=>e.id==='cafe-boost').remaining),200,'the same countdown after a reload');
-  const solo=setup(clock);buy(solo.eco,'beer','bar');assert.deepEqual(solo.eco.speedFactors(),{walk:1,run:.95},'beer slows running only');
+  assert.equal(Math.round(eco2.activeEffects().find(e=>e.id==='drink-boost').remaining),200,'the same countdown after a reload');
+  clock.t+=201_000;assert.deepEqual(eco.speedFactors(),{walk:2,run:2},'the drink ended: the meal alone is 2×');
+  clock.t+=300_000;assert.deepEqual(eco.speedFactors(),{walk:1,run:1});
+  const solo=setup(clock);solo.gs.state.wallet=100;buy(solo.eco,'beer','bar');assert.deepEqual(solo.eco.speedFactors(),{walk:2,run:2},'beer is an ordinary drink');
+  buy(solo.eco,'meal','y');buy(solo.eco,'meal','z');assert.deepEqual(solo.eco.speedFactors(),{walk:3,run:3},'two meals never add up');
 });
 
 test('the player moves at exactly 2× of the normal parameters while boosted, never on top of the debug multiplier',()=>{
@@ -147,7 +152,7 @@ test('the player moves at exactly 2× of the normal parameters while boosted, ne
 test('stored consumables: Use removes exactly one; protected items cannot be used or discarded; discard asks for an ordinary item',()=>{
   const clock={t:1},{gs,eco}=setup(clock);
   gs.state.inventory.push('soft-drink','soft-drink','ferry-ticket','delivery-parcel');
-  assert.equal(eco.useItem('soft-drink').ok,true);assert.equal(gs.itemCount('soft-drink'),1);assert.equal(eco.activeEffects()[0].id,'soft-drink');
+  assert.equal(eco.useItem('soft-drink').ok,true);assert.equal(gs.itemCount('soft-drink'),1);assert.equal(eco.activeEffects()[0].id,'drink-boost');
   assert.equal(eco.useItem('ferry-ticket').ok,false);assert.equal(gs.itemCount('ferry-ticket'),1);
   assert.equal(eco.useItem('delivery-parcel').ok,false);assert.equal(eco.discardItem('delivery-parcel').ok,false);assert.equal(eco.discardItem('ferry-ticket').ok,false);
   assert.equal(eco.discardItem('soft-drink').ok,true);assert.equal(gs.itemCount('soft-drink'),0);assert.equal(eco.useItem('soft-drink').ok,false);
