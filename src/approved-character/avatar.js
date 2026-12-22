@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
+import {attachBackpack, backpackAsset} from './backpack.js';
 import {FootIK} from './foot-ik.js';
 import {GroundSit} from './ground-sit.js';
 import {GroundSitPlayback} from './ground-sit-playback.js';
@@ -27,8 +28,13 @@ let asset, atlasReport=null;
 export const avatarAtlasReport=()=>atlasReport;
 // The first caller decides who sees byte progress; later callers share the promise.
 export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
-  return asset ??= assets.load('assets/characters/character_deformacao.glb',{onBytes,signal})
-    .then(bytes=>{onDecode?.();return new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'));})
+  return asset ??= Promise.all(['assets/characters/character_deformacao.glb',backpackAsset]
+    .map(path=>assets.load(path,{onBytes,signal})))
+    .then(files=>{
+      onDecode?.();
+      return Promise.all(files.map(bytes=>new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'))));
+    })
+    .then(([gltf,backpack])=>({...gltf,backpack:backpack.scene}))
     .then(async gltf=>{
       // Clean the atlas gutter once, before the first upload (spec 0014).
       // On failure the original textures stay in use.
@@ -41,7 +47,7 @@ export function loadApprovedAvatar({onBytes,onDecode,signal}={}) {
 // Spec 0065: drop the cached file of a character that was not chosen.
 export function releaseApprovedAvatar(){asset=undefined;}
 
-export function prepareApprovedAvatar({scene, animations}, root, {greeting:greetingTiming,height:targetHeight=1.98,headScale=1,groundOffset=0}={}) {
+export function prepareApprovedAvatar({scene, animations, backpack}, root, {greeting:greetingTiming,height:targetHeight=1.98,headScale=1,groundOffset=0}={}) {
   const model = clone(scene);
   const secondary = ['hair','cloth'].flatMap(group=>physics[group].chains.flat());
   const bones = new Map();
@@ -70,6 +76,10 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
   visual.scale.setScalar(scale);
   model.position.y=-bounds.min.y;
   visual.add(model);
+  // Spec 0103: attach after body measurements; accessories never change avatar scale.
+  const accessory=backpack?attachBackpack(model,bones.get('Spine'),backpack):null;
+  const shadowMeshes=[...meshes];
+  accessory?.traverse(object=>{if(object.isMesh)shadowMeshes.push(object);});
   let triangles=0;
   for (const mesh of meshes) {
     mesh.frustumCulled=false;
@@ -305,7 +315,7 @@ export function prepareApprovedAvatar({scene, animations}, root, {greeting:greet
       const nextShadow = castShadow && quality!=='low';
       if (nextShadow!==shadows) {
         shadows=nextShadow;
-        for (const mesh of meshes) mesh.castShadow=shadows;
+        for (const mesh of shadowMeshes) mesh.castShadow=shadows;
       }
     },
     diagnostics() {return {state:active,rate,bodyYaw:wrap(root.rotation.y+visual.rotation.y-Math.PI),footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.active?greeting.phase:'waiting',greetingCount:greeting.count,idleAction:greeting.phase,idleNext:greeting.next,lastIdleAction:greeting.lastAction,turnSteps:turnSteps.steps,sitting:sit.phase,sitSupport:sit.supportDiagnostics(),sitLap:sit.lapClearance,wristVolumeScale:wristSupport[0]?.midpointScale??1};},

@@ -50,7 +50,7 @@ import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-pr
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {regionAssets,shouldPrefetch} from './preload-plan.js';
-import {getCharacter,isCharacterId} from './characters/registry.js';
+import {getCharacter,isCharacterId,characterAssets} from './characters/registry.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
 import {takeHandoff} from './characters/handoff.js';
@@ -105,7 +105,7 @@ let chosen=null;try{chosen=savedCharacterChoice(localStorage);}catch{/* storage 
 const character=getCharacter(isCharacterId(requested)?requested:chosen);
 const characterFiles=characterLoader(character.id);
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
-if(!handoff)progress.addTotal('download',assets.expectedBytes(character.asset));
+if(!handoff)for(const path of characterAssets(character))progress.addTotal('download',assets.expectedBytes(path));
 // Review-only shortcut (?idle-first=1&idle-repeat=3) to shorten the idle action waits in dev.
 const greetingTiming={};
 if(import.meta.env.DEV){
@@ -187,7 +187,7 @@ async function ensureAvatar(){
       [{id:'retry',label:'Try again'},{id:'simple',label:'Continue with the simple character'}]);
     if(choice==='simple'){avatarSettled=true;return;}
     progress.reset();
-    progress.addTotal('download',assets.expectedBytes(character.asset));
+    for(const path of characterAssets(character))progress.addTotal('download',assets.expectedBytes(path));
     $('transition-label').textContent='Loading Toronto…';
     avatar.retryApproved();
   }
