@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const approved=new Set([
   'data/toronto-map-detail.json',
   'data/high-park.osm.json','data/high-park-expanded.osm.json','data/high-park-terrain.json',
-  'data/toronto-city.osm.json','data/toronto-park-edge.json','data/toronto-terrain.json','data/toronto-overview.json','data/toronto-skyline.json','data/toronto-landmarks.json','data/toronto-streetcar.json','data/toronto-waterfront.json','assets/north-entrance/high-park-station.glb',
+  'data/toronto-city.osm.json','data/toronto-park-edge.json','data/toronto-terrain.json','data/toronto-overview.json','data/toronto-skyline.json','data/toronto-landmarks.json','data/toronto-streetcar.json','data/toronto-waterfront.json','data/toronto-riverdale.json','assets/sunset/riverdale-sky.webp','assets/north-entrance/high-park-station.glb',
   ...['asphalt_track','concrete_pavement','stone_wall','grass_medium_01']
     .flatMap(name=>['Diffuse','nor_gl','arm'].map(kind=>'assets/north-entrance/'+name+'-'+kind+'.jpg')),
   'assets/north-entrance/north-gate.glb','assets/north-entrance/devongreen.glb','assets/north-entrance/toronto-tree-pack.glb',
@@ -24,7 +24,7 @@ const approved=new Set([
   // Spec 0112: the subway trip, its platform (cut from an image sent by the user) and one picture per station.
   'assets/subway/platform.webp',
   ...['high-park','keele','dundas-west','lansdowne','dufferin','ossington','christie','bathurst','spadina','st-george','museum',
-    'queens-park','st-patrick','osgoode','st-andrew','union','eglinton','st-clair-west','sheppard-yonge','north-york-centre'].map(id=>'assets/subway/stations/'+id+'-station.webp'),
+    'queens-park','st-patrick','osgoode','st-andrew','union','eglinton','st-clair-west','sheppard-yonge','north-york-centre','broadview'].map(id=>'assets/subway/stations/'+id+'-station.webp'),
   // Spec 0065: the second character of the selection screen (spec 0064).
   'assets/characters/man.glb',
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.

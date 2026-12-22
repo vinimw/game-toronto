@@ -1660,6 +1660,24 @@
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 103246037,
+"faces": [
+[
+-0.19,
+0.98
+],
+[
+0.98,
+0.19
+]
+],
+"nodes": [
+281913067
+],
+"street": "Pretoria Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
 "osmId": 104060166,
 "faces": [
 [
@@ -5157,6 +5175,713 @@
 "area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
+"osmId": 105789045,
+"faces": [
+[
+0.96,
+-0.27
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+10155708537
+],
+"street": "Arundel Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789046,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+10155708536
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789047,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+10155708534
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789049,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.97,
+0.26
+]
+],
+"nodes": [
+10155708532,
+13953080604
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789050,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+2451211523
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789051,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+10155708533
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789052,
+"faces": [
+[
+-0.97,
+0.26
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+13021796633
+],
+"street": "Chester Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789053,
+"faces": [
+[
+0.96,
+-0.27
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+8921496372
+],
+"street": "Arundel Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789358,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+4378209733
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789362,
+"faces": [
+[
+0.97,
+-0.26
+],
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+48553517
+],
+"street": "Playter Boulevard",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789363,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+48553513,
+4378209737
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789366,
+"faces": [
+[
+0.97,
+-0.26
+],
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+286546730
+],
+"street": "Playter Boulevard",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789367,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [
+12173906752
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105789467,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10649373450,
+13947983297
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105790051,
+"faces": [
+[
+0.97,
+-0.26
+],
+[
+0.26,
+0.96
+]
+],
+"nodes": [
+13021796663
+],
+"street": "Chester Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105790054,
+"faces": [
+[
+0.26,
+0.96
+]
+],
+"nodes": [
+13021848974
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105790055,
+"faces": [
+[
+0.26,
+0.96
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [
+13021796665,
+13021848972,
+13953080607
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105790056,
+"faces": [
+[
+0.97,
+-0.26
+],
+[
+0.26,
+0.96
+]
+],
+"nodes": [
+12173946076,
+13021796662
+],
+"street": "Chester Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105790058,
+"faces": [
+[
+0.26,
+0.96
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [
+13021796664
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105790814,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025831402
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105792810,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025831406
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105794531,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025820697
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105794533,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025820694
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105794539,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13947983294
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105794542,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025820695
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105794551,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025820696
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105794552,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+4378209730
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105794564,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+4378209741
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105794568,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+4378209726
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105802530,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+12173929044
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105802533,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+12173849699
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105802534,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+12173937401
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105802536,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+12173937402
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105804766,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+10938875908
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105804767,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+3884149557,
+12173901804
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105804768,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+12173916139
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105804771,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+12173927765
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105804772,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+4907912011
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105804774,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+4378209727
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105805315,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+1894016980
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105805317,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+12173849675
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105805321,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+-0.98,
+-0.19
+]
+],
+"nodes": [
+13025831407
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105805322,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+10649389535
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105805326,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+4907912006
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105805330,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+10649389534
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 105805331,
+"faces": [
+[
+-0.99,
+-0.12
+],
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+277120905
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
 "osmId": 105870020,
 "faces": [
 [
@@ -5228,6 +5953,356 @@
 ],
 "street": "Dupont Street",
 "area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 106194579,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.26,
+-0.96
+]
+],
+"nodes": [
+4378209735
+],
+"street": "Hampton Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194580,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+10885293435
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194583,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+4378209736
+],
+"street": "Bowden Street",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194585,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10885250289,
+10885250290
+],
+"street": "Bowden Street",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194588,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10885293440
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194589,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10885293437
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194590,
+"faces": [
+[
+-0.26,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+4378209738
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194592,
+"faces": [
+[
+-0.26,
+-0.96
+]
+],
+"nodes": [
+10885293441
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194593,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10885293436
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194595,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10885293438
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194597,
+"faces": [
+[
+-0.26,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+13953132488
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194599,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.26,
+-0.96
+]
+],
+"nodes": [
+10885293443
+],
+"street": "Hampton Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194600,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+10885250292
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194601,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.26,
+-0.96
+]
+],
+"nodes": [
+48553537
+],
+"street": "Hampton Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194602,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10885250291
+],
+"street": "Bowden Street",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106194603,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10885293439
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106201320,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+10885293068
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106201321,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+10885293067
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106201332,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+13951193826,
+13951193827
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106201337,
+"faces": [
+[
+-0.26,
+-0.96
+]
+],
+"nodes": [
+10159822811
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106201341,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+13951193824
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 106201342,
+"faces": [
+[
+-0.26,
+-0.96
+]
+],
+"nodes": [
+10159822810
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
 },
 {
 "osmId": 106971323,
@@ -7536,6 +8611,25 @@ null
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 264858407,
+"faces": [
+[
+-0.84,
+0.55
+],
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+2721219352,
+13025831416
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
 "osmId": 265704863,
 "faces": [
 [
@@ -7924,6 +9018,34 @@ null
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
+},
+{
+"osmId": 499549451,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025831408
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 499549452,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025831409
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
 },
 {
 "osmId": 521308286,
@@ -14628,6 +15750,20 @@ null
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 761909756,
+"faces": [
+[
+-0.98,
+-0.19
+]
+],
+"nodes": [
+699224215
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
 "osmId": 790237405,
 "faces": [
 [
@@ -15177,6 +16313,277 @@ null
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 802227954,
+"faces": [
+[
+-0.26,
+-0.96
+],
+[
+-0.84,
+0.55
+]
+],
+"nodes": [
+4922951508,
+13023358520,
+13890608076
+],
+"street": "Fairview Boulevard",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802228003,
+"faces": [
+[
+-0.25,
+-0.97
+]
+],
+"nodes": [
+4378209742,
+13021848978,
+13021848979
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802228005,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+4973678599,
+13021848975,
+13021848976
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230798,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025831410
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230800,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025831412,
+13025831413
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230801,
+"faces": [
+[
+-0.26,
+-0.97
+],
+[
+-0.84,
+0.55
+]
+],
+"nodes": [
+3383888393,
+4378209729,
+5452217107
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230830,
+"faces": [
+[
+-0.19,
+0.98
+],
+[
+-0.98,
+-0.19
+]
+],
+"nodes": [
+5427073221
+],
+"street": "Pretoria Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230858,
+"faces": [
+[
+0.83,
+-0.55
+]
+],
+"nodes": [
+5426989322,
+5438173121,
+5438198821
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230859,
+"faces": [
+[
+-0.83,
+0.55
+]
+],
+"nodes": [
+4922951501,
+4922951502
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230864,
+"faces": [
+[
+0.98,
+0.18
+]
+],
+"nodes": [
+13032427976,
+13890595609
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230932,
+"faces": [
+[
+-0.98,
+-0.19
+],
+[
+-0.18,
+0.98
+]
+],
+"nodes": [
+13783643479
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230937,
+"faces": [
+[
+0.26,
+0.96
+],
+[
+-0.83,
+0.56
+]
+],
+"nodes": [
+13168564943
+],
+"street": "Dearbourne Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230939,
+"faces": [
+[
+-0.83,
+0.56
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+410801773
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230941,
+"faces": [
+[
+-0.83,
+0.55
+]
+],
+"nodes": [
+4922951503,
+4922951504
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230942,
+"faces": [
+[
+-0.83,
+0.55
+],
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+4907912001,
+4922951500
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 802230945,
+"faces": [
+[
+0.83,
+-0.55
+]
+],
+"nodes": [
+10164765325
+],
+"street": "Broadview Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
 "osmId": 802231408,
 "faces": [],
 "nodes": [
@@ -15247,6 +16654,20 @@ null
 "levels": 1,
 "street": "Bonnington Place",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
+},
+{
+"osmId": 803397649,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025831404
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
 },
 {
 "osmId": 804478300,
@@ -15597,6 +17018,26 @@ null
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 805171369,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+0.26,
+0.96
+]
+],
+"nodes": [
+420542932,
+7530424754,
+12173940194
+],
+"street": "Jackman Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
 "osmId": 806506813,
 "faces": [
 [
@@ -15716,6 +17157,34 @@ null
 ],
 "street": "Dundas Street West",
 "area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 917191243,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+4907911997
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 917191244,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+420542936
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
 },
 {
 "osmId": 956436757,
@@ -15864,6 +17333,20 @@ null
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 1047364215,
+"faces": [
+[
+-0.24,
+-0.97
+]
+],
+"nodes": [
+4378209734
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
 "osmId": 1057795533,
 "faces": [
 [
@@ -15921,6 +17404,21 @@ null
 "levels": 3,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
+},
+{
+"osmId": 1136510658,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+10594573944,
+13947983298
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
 },
 {
 "osmId": 1273952441,
@@ -16390,6 +17888,132 @@ null
 ],
 "street": "Dupont Street",
 "area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 1417069799,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+10159822803
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417069800,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+10159822804
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417069801,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+10159822805
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417069802,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+10159822806
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417069803,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+6873597400
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417069804,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+6100776585
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417069806,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+10159822808
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417069807,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+10159822809
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417442930,
+"faces": [
+[
+-0.26,
+-0.97
+]
+],
+"nodes": [
+13025831401
+],
+"street": "Danforth Avenue",
+"area": "Broadview Ave and Danforth Ave (Riverdale)"
 },
 {
 "osmId": 1441902337,

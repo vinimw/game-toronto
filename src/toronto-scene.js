@@ -7,7 +7,10 @@ import {buildParkSign,parkSign} from './toronto-park-sign.js';
 import {activeGround,groundY,setActiveGround} from './toronto-ground.js';
 import {buildGateAura} from './gate-aura.js';
 import {GATE_AURA,insideAura} from './regions.js';
-import {streetFootprint,buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees,setBenchTrees} from './toronto-street-art.js';
+import {streetFootprint,buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees,setBenchTrees,setBenchBearings} from './toronto-street-art.js';
+import {buildRiverdaleView} from './riverdale-view.js';
+import {buildRiverdalePark} from './riverdale-park.js';
+import {atSunset} from './sunset.js';
 import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
 import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,splitAvenuePlan,crossingTrafficPlan,parkedObstacles} from './toronto-traffic.js';
@@ -77,7 +80,8 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     const {assets}=await import('./asset-fetch.js');
     const data=JSON.parse(new TextDecoder().decode(await assets.load(sector.context)));
     // Spec 0072: motorway ways are the Gardiner module's (deck and ground ramps).
-    if(world.city?.waterfront)for(const key of ['roads','edge'])if(data[key])data[key]=data[key].filter(road=>!isElevatedRoad(road));
+    // Spec 0114: the Don Valley Parkway lies on the ground.
+    if(world.city?.waterfront&&!atSunset(sector.bounds[0],sector.bounds[1]))for(const key of ['roads','edge'])if(data[key])data[key]=data[key].filter(road=>!isElevatedRoad(road));
     return data;
   };
   // One step per frame (spec 0018): a sector never costs one long frame while she walks.
@@ -143,6 +147,22 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const skyline=world.city?.skyline?buildSkyline(world.city.skyline):null;if(skyline)scene.add(skyline.root);
   const evening=Boolean(import.meta.env?.DEV&&new URLSearchParams(globalThis.location?.search).has('evening'));
   const landmarks=world.city?.landmarks?buildLandmarks(world.city.landmarks,{groundY,evening}):null;if(landmarks)scene.add(landmarks.root);
+  // Spec 0114: Riverdale Park, its view and its sunset.
+  // Built the first time she is there: the rest of the city does not pay for it.
+  const riverdaleData=ground?world.city?.riverdale??null:null;let riverdale=null;
+  if(riverdaleData)setBenchBearings(riverdaleData.benches);
+  const syncRiverdale=position=>{
+    const near=Boolean(riverdaleData&&position)&&atSunset(...position);
+    if(near&&!riverdale){
+      const roads=(world.city.overview?.roads??[]).filter(r=>!r.walk&&r.points?.some(p=>atSunset(...p)));
+      riverdale={park:buildRiverdalePark(riverdaleData,{spans:ground.spans,roads}),view:buildRiverdaleView(riverdaleData,quality)};
+      scene.add(riverdale.park.root,riverdale.view.root);for(const obstacle of riverdale.park.obstacles)physicalObstacles.add(obstacle);
+    }
+    if(!riverdale)return;
+    riverdale.view.root.visible=riverdale.park.root.visible=near;
+    if(near)riverdale.view.sync(id=>streaming.isActive(id)); // a square that is built takes its far trees and roofs away
+  };
+  world.city?.sunset?.attach({skyline,landmarks});
   // Spec 0043: `?evening` (dev only) is a still preview of the landmarks' lighting at dusk: the same
   // lights dimmed and a dusk sky. Not a day/night cycle; the game itself stays in daylight.
   if(evening){const dusk=new THREE.Color(0x2a3350);scene.background=dusk;if(scene.fog)scene.fog.color=dusk;
@@ -283,18 +303,20 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       }
       avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);front?.update(dt,position??null,now);streetcar?.update(dt,position??null);
       if(position)streaming.update(position,velocity);
+      world.city?.sunset?.update(position,frame?.camera??null);
       waterfront?.update(position??null,now/1000);
       ferry?.update(dt,position??null);
       landmarks?.update(position);
       if(frame?.camera)landmarks?.skyline(frame.camera.position.toArray(),scene.fog?.color??null);
-      if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);}
+      if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);
+        syncRiverdale(position);}
     },
     ferry,streetcar,
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
       // Spec 0018: every sector within the load radius of the spawn is built before the screen opens.
       const wanted=sectors.filter(s=>sectorDistance(spawn,s.bounds)<=260),total=wanted.length+1;
-      let done=0;report?.({done,total});
+      let done=0;report?.({done,total});syncRiverdale(spawn);
       await Promise.all([ready.catch(()=>{}),...wanted.map(s=>streaming.load(s,'prime').then(()=>report?.({done:++done,total,sector:s.id})))]);
       waterfront?.prime(spawn);
       report?.({done:total,total,sector:'toronto:station'});
@@ -307,7 +329,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     // Spec 0101: a playable square of the city that is still on its way (she waits at its edge).
     sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectors.find(s=>s.id===id)?.corridor);},
     landmarkBounds:()=>null,
-    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);stClair?.setQuality(profile);sheppard?.setQuality(profile);front?.setQuality(profile);streetcar?.setQuality(profile);buildForest();streaming.rebuild();},
+    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);riverdale?.view.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);stClair?.setQuality(profile);sheppard?.setQuality(profile);front?.setQuality(profile);streetcar?.setQuality(profile);buildForest();streaming.rebuild();},
     city:state,
     stats:()=>({sectors:[
       ...streaming.stats().sectors,
@@ -320,7 +342,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       disposed=true;if(activeGround()===ground)setActiveGround(null);
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
-      gate?.removeFromParent();ferry?.dispose();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
+      gate?.removeFromParent();ferry?.dispose();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();riverdale?.park.dispose();riverdale?.view.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
       surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();front?.dispose();streetcar?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },

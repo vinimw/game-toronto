@@ -66,6 +66,9 @@ export async function loadTorontoCity(onProgress=()=>{}){
   if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads,drives:overview.drives??[],crossDrives:overview.crossDrives??[]}:{roads:[],drives:[],crossDrives:[]}; // specs 0096 and 0109: the carriageways cars drive on
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
   // Spec 0019: the crop covers the whole V4 corridor (`terrainBox`), not only the 0018 context.
+  // Spec 0114: what the lookout of Riverdale Park sees (scenery: without it the area is still there, in daylight).
+  const riverdale=data.corridor?await readGeography('data/toronto-riverdale.json',report).catch(error=>{console.warn('Toronto: Riverdale view unavailable.',error);return null;}):null;
+  if(riverdale?.origin?.lat===world.origin.lat&&riverdale.origin.lon===world.origin.lon)world.city.riverdale=riverdale;
   // Spec 0072: the waterfront (shore, decks, parks). Without it the scene has no lake.
   const waterfront=data.waterfront?.file?await readGeography(data.waterfront.file,report).catch(error=>{console.warn('Toronto: waterfront unavailable.',error);return null;}):null;
   const valid=waterfront?.origin?.lat===world.origin.lat&&waterfront.origin.lon===world.origin.lon&&waterfront.water?.length>3;
