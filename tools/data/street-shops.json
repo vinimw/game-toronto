@@ -85,6 +85,22 @@
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 56689044,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+11839427484,
+11839427485,
+13357603672
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 60116989,
 "faces": [
 [
@@ -202,6 +218,26 @@
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 76699189,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+6386975402,
+6386975403,
+6386975404
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
 "osmId": 84806885,
@@ -3788,6 +3824,55 @@
 "area": "Davenport Rd and Dupont St"
 },
 {
+"osmId": 112648347,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+14499518044
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 112757720,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+6184565098,
+11581977439,
+11581977441
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 112757861,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+1733864947,
+10874898246
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 113438132,
 "faces": [
 [
@@ -4031,6 +4116,25 @@
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 127685221,
+"faces": [
+[
+-0.25,
+-0.97
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+8829669231,
+8829669232
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 164255442,
 "faces": [
 [
@@ -4143,6 +4247,21 @@
 "area": "Yonge St, Davisville to Heath St"
 },
 {
+"osmId": 194171602,
+"faces": [
+[
+0.04,
+-1.0
+]
+],
+"nodes": [
+6240358465,
+6240358467
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 201643838,
 "faces": [
 [
@@ -4198,6 +4317,20 @@
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 225511408,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+5720834523
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 236260772,
 "faces": [
 [
@@ -4230,6 +4363,125 @@
 "corner": true,
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 248672690,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+5854876538
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 248673578,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+11281682422
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 248673579,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+12290447943
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 248673580,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+14499662114
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 248673581,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+14499662113
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 265704863,
+"faces": [
+[
+0.25,
+0.97
+]
+],
+"nodes": [
+6845991722,
+9233704235
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 285098125,
+"faces": [
+[
+0.26,
+0.96
+],
+[
+0.97,
+-0.25
+]
+],
+"nodes": [
+5270099358,
+13241420482,
+13241420483
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 290779462,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+5717968631
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
 "osmId": 296368461,
@@ -4324,6 +4576,569 @@
 "area": "Davenport Rd and Dupont St"
 },
 {
+"osmId": 332619922,
+"faces": [
+[
+-0.09,
+1.0
+],
+[
+-0.7,
+-0.72
+]
+],
+"nodes": [
+3397681077,
+3397681080,
+12952757619
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 363365639,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+-0.97,
+0.26
+]
+],
+"nodes": [
+2807162821,
+4440600891,
+5431819322
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 363389963,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+5720987323,
+5721100921
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 363390193,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+5020901822,
+5721156622
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 363390236,
+"faces": [
+[
+0.25,
+0.97
+]
+],
+"nodes": [
+5431847323,
+9158301335
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 363527241,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+5717999221,
+5721034133,
+5721112421
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 371377332,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+5717951721,
+5720795523
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 396459288,
+"faces": [
+[
+-0.13,
+-0.99
+],
+[
+-0.97,
+0.23
+]
+],
+"nodes": [
+2807160932,
+12759828809
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 401126210,
+"faces": [
+[
+0.04,
+-1.0
+]
+],
+"nodes": [
+4035832189,
+6240358462
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 521308286,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.26
+]
+],
+"nodes": [
+5508838727,
+6495425601,
+11704668237
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 521680597,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6481876644,
+6481876645
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525031416,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+2286883370,
+4610695188
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525031845,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+6493366625,
+12070327233
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525031846,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+4610699781,
+6493366624
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525622760,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+6482625773,
+6845991718
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525624208,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [
+6482625780,
+6493349393
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525682487,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+6493338043,
+6493338044
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525682488,
+"faces": [
+[
+0.26,
+0.97
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+6493338045,
+6493338046
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525736838,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+5465313121,
+5794366166
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 525985082,
+"faces": [
+[
+0.25,
+0.97
+]
+],
+"nodes": [
+6493214399,
+9233704233
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 527571898,
+"faces": [
+[
+-0.09,
+1.0
+]
+],
+"nodes": [
+13971311587,
+13971311589
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 535650297,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+6181451964,
+6181451965
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 536502836,
+"faces": [
+[
+-0.97,
+0.25
+]
+],
+"nodes": [
+4919963779,
+6201102940
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 537480649,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+4538706285,
+14391956106
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 539243708,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6201102898,
+6201102899
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 540086993,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+5225565380,
+5225565381,
+5225571351
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 540752931,
+"faces": [
+[
+0.19,
+0.98
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+5459447321,
+6201097784,
+6201102885
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 540752936,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+6201102889,
+9249322441
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 541409428,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6201102927,
+6201102928
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 541414389,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+4562876825,
+4569869566
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 541414390,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+4569866291,
+4569872167
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 541415600,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+4554883381,
+6358218858,
+6358218859
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 541415609,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+6358218862,
+6358218863,
+14057070403
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 552173331,
 "faces": [
 [
@@ -4358,6 +5173,243 @@
 ],
 "street": "Howland Avenue",
 "area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 557060474,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+728032357,
+6369142351
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 557062783,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+0.96,
+-0.26
+]
+],
+"nodes": [
+527229212,
+4636332137,
+6358218802
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 588188536,
+"faces": [
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+6240358439,
+13475362801
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597030898,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6240358448,
+6240358449,
+6240358450
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597030913,
+"faces": [
+[
+0.04,
+-1.0
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+6240358455,
+6240358456,
+6240358457
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597103077,
+"faces": [
+[
+0.04,
+-1.0
+]
+],
+"nodes": [
+4213240884,
+6240358471
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597103078,
+"faces": [
+[
+0.04,
+-1.0
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+6240358472,
+6240358473
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597384722,
+"faces": [
+[
+-0.04,
+1.0
+]
+],
+"nodes": [
+6240358484,
+6240360485
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597384727,
+"faces": [
+[
+-0.04,
+1.0
+]
+],
+"nodes": [
+6240358483,
+6240360486
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597389588,
+"faces": [
+[
+-0.97,
+0.26
+]
+],
+"nodes": [
+6240360488,
+6240360489
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597842012,
+"faces": [
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+12906402156,
+12906402157
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 597846653,
+"faces": [
+[
+0.97,
+-0.25
+]
+],
+"nodes": [
+6240358398,
+6240358399
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 598225193,
+"faces": [
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+1329978502,
+6848476891
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 598225195,
+"faces": [
+[
+0.96,
+-0.27
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+6376098272,
+6376098273
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
 "osmId": 598637692,
@@ -4408,6 +5460,67 @@
 ],
 "street": "St. Clair Avenue West",
 "area": "West of Bathurst St (Dufferin to Bathurst)"
+},
+{
+"osmId": 603723223,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+5437639921,
+10920716537
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 646378281,
+"faces": [
+[
+0.26,
+0.97
+]
+],
+"nodes": [
+5120625022,
+6419955859
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 646378283,
+"faces": [
+[
+0.26,
+0.96
+]
+],
+"nodes": [
+5120659721,
+13878929126
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 646378292,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+5120616222,
+5120625021,
+5120625023
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
 "osmId": 661895065,
@@ -5681,6 +6794,200 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 678313002,
+"faces": [
+[
+-0.03,
+-1.0
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+4804929629,
+12759828811
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 678313003,
+"faces": [
+[
+-0.05,
+-1.0
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+12759828812,
+12759828813
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 678313004,
+"faces": [
+[
+-0.11,
+-0.99
+]
+],
+"nodes": [
+12759828810,
+12759828814
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 690972962,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+6358218806,
+6358218808
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 690972969,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+0.65,
+-0.76
+]
+],
+"nodes": [
+343275015,
+6483221079,
+6483221080
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 726568054,
+"faces": [
+[
+-0.04,
+1.0
+]
+],
+"nodes": [
+6810272356,
+6810272357
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 747849236,
+"faces": [
+[
+0.97,
+-0.26
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6240358424,
+6240358425
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 747850774,
+"faces": [
+[
+-0.97,
+0.26
+],
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6240360520,
+13475365601
+],
+"street": "Ossington Avenue",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 750117608,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+6304072704,
+13970715032
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 750117610,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+2392212248,
+5437649825
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 790237405,
+"faces": [
+[
+0.09,
+-1.0
+]
+],
+"nodes": [
+13944221881,
+13944221882
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 797142344,
 "faces": [
 [
@@ -5883,6 +7190,95 @@
 "area": "Davenport Rd and Dupont St"
 },
 {
+"osmId": 802225110,
+"faces": [
+[
+-0.2,
+0.98
+],
+[
+-1.0,
+-0.04
+]
+],
+"nodes": [
+4277492301,
+5431874821,
+5721034443
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 802226509,
+"faces": [
+[
+-0.2,
+0.98
+]
+],
+"nodes": [
+5720863223,
+12759718659
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 802226858,
+"faces": [
+[
+0.2,
+-0.98
+]
+],
+"nodes": [
+9167461918,
+9167461926
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 804478300,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+5718084521,
+5723546121,
+5736625421
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 804478411,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+5718128321,
+13475396801
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 804492471,
 "faces": [
 [
@@ -6081,6 +7477,83 @@
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 804618046,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+2796392969,
+12786079877
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 804618138,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+3070145657,
+13971482552
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 804681030,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+6848315607,
+6848315608
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 804681035,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+6848315609,
+6848315610,
+6848315611
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 804686106,
 "faces": [
 [
@@ -6098,6 +7571,70 @@
 ],
 "street": "Davenport Road",
 "area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 804707551,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+13927345788,
+13927345789
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 806506813,
+"faces": [
+[
+0.04,
+-1.0
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+13970598797,
+13970598798,
+13970598799
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 806544566,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6184565142
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 806544598,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+992145953,
+6184565146
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
 "osmId": 808193256,
@@ -6152,6 +7689,102 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 813190204,
+"faces": [
+[
+0.09,
+-1.0
+],
+[
+-0.97,
+0.26
+]
+],
+"nodes": [
+13944221892,
+13944221893,
+13970666907
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 956436757,
+"faces": [
+[
+-0.27,
+-0.96
+]
+],
+"nodes": [
+5750547495,
+6358218170,
+6358218171
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 972114689,
+"faces": [
+[
+-0.27,
+-0.96
+],
+[
+-0.96,
+0.3
+]
+],
+"nodes": [
+5462637237,
+6419859638,
+6419859639
+],
+"street": "Queen Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 988442378,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+4922343577,
+4922343579,
+11658426852
+],
+"street": "Dundas Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 992216727,
+"faces": [
+[
+0.2,
+-0.98
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+5720727521,
+5721515621,
+5723793621
+],
+"street": "College Street",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
 "osmId": 1057795533,
 "faces": [
 [
@@ -6202,6 +7835,70 @@
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 1283447722,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+3600956704
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 1343620447,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6184565144
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 1343620448,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+6184565150
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 1343620450,
+"faces": [
+[
+0.27,
+0.96
+],
+[
+-0.96,
+0.27
+]
+],
+"nodes": [
+6184565139
+],
+"street": "King Street West",
+"area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
 "osmId": 1363151053,
