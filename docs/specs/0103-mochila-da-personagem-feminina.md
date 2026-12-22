@@ -32,4 +32,14 @@ Specs 0005, 0014, 0063 e 0065; pipeline de assets e registro de licenças.
 - Exportação visual local em `artifacts/reviews/backpack-0103/`: idle, caminhada e corrida no jogo em 1440×900 e 390×844, além da seleção; zero erros JavaScript. Chrome desktop: 60 FPS ao final da captura; viewport mobile emulado: 38 FPS. Esses números não representam medição em aparelho móvel físico.
 - Smoke test seleção → jogo: mulher selecionada, mochila requisitada uma única vez, jogo visível e zero erros JavaScript.
 - Nenhuma expansão do mapa ou alteração da geografia. Comparação visual frontal, lateral e traseira com o modelo fornecido; GLB e animações originais da mulher preservados.
-- `npm test`: JavaScript concluído; importador geográfico ainda em execução ao preparar a PR.
+- `npm test`: 564 testes JavaScript passaram na implementação inicial. A reimportação completa da geografia foi interrompida nesta revisão para liberar recursos do preview; não houve mudanças geográficas. Não é declarado passe da suíte Python completa.
+
+## Revisão · Tirar e colocar a mochila
+
+Pedido adicional na mesma PR: ações `Take off backpack` e `Put on backpack` em Config → Actions. Movimento curto das mãos até as alças, deslocamento da mochila até a lateral e desaparecimento progressivo; colocar percorre o movimento inverso. Materiais clonados por personagem para não alterar a mochila de outra instância. Sem objetos inventados de onde retirar a mochila, clipe externo ou dependência adicional. Caminhar cancela a ação em 0,3 s, retornando ao estado anterior sem troca abrupta. Outras ações e gestos ociosos aguardam o término. Depende também de 0061/0062 (ações e interrupção dos gestos).
+
+Botão temporário `Test: take off backpack` / `Test: put on backpack` na tela da mulher, solicitado para validar o movimento. Alterna conforme o estado, bloqueia disparos sobrepostos e respeita modais/transporte. Marcado no código e CSS para remoção após aprovação; as ações em Config permanecem.
+
+Validação da revisão: 31 testes direcionados de personagem/mochila passaram, incluindo caminho inverso, fade contínuo, interrupção suave, estado após reset e isolamento de material. Smoke test real pelo botão temporário em desktop e viewport mobile: tirar e recolocar concluídos, zero erros JavaScript; capturas e vídeos locais em `artifacts/reviews/backpack-0103/`.
+
+Validação final desta revisão: **565 testes JavaScript passaram** (`node --test --test-concurrency=4 tests/*.test.js`); build e verificador Pages passaram. A execução paralela sem limite foi interrompida durante a concorrência com a reimportação geográfica; a repetição limitada concluiu sem falhas. O botão temporário foi validado por clique em desktop e viewport mobile, nas duas direções.

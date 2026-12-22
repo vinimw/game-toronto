@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetUrl} from '../asset-url.js';
 import {assets} from '../asset-fetch.js';
+import {BackpackAction} from './backpack-action.js';
 import {attachBackpack, backpackAsset} from './backpack.js';
 import {FootIK} from './foot-ik.js';
 import {GroundSit} from './ground-sit.js';
@@ -127,6 +128,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
   const gesture = new GreetingBones(bones);
   const thumbsUp=rig?new ThumbsUp(bones,visual,rig):null;
   const sleepy=rig?new SleepyGesture(bones.get('Head'),rig):null;
+  const backpackAction=accessory?new BackpackAction(accessory,bones,visual):null;
   const blink=rig?new Blink():null;
   const smile = createSmile(bones.get('Head'));
   let facing = 0;
@@ -154,6 +156,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
     resets++;
     manualGesture=null;
     manualIdle=null;
+    backpackAction?.reset();
     thumbsUp?.reset();
     sleepy?.reset();
     blink?.reset();
@@ -197,7 +200,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
     return THREE.MathUtils.smoothstep(turn.progress,0,1)*turn.facing;
   }
   let selectWave=false;
-  const canPlayGesture=()=>!manualGesture&&!manualIdle&&!sit.active&&!greeting.active&&lastSpeed<.05;
+  const canPlayGesture=()=>!backpackAction?.active&&!manualGesture&&!manualIdle&&!sit.active&&!greeting.active&&lastSpeed<.05;
   const startExternal=action=>queueGesture(action==='thumbs-up'?thumbsUp:sleepy);
   function playAction(action){
     if(!canPlayGesture())return false;
@@ -213,6 +216,12 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
   reset();
   return {
     rig,
+    get backpackWorn(){return backpackAction?.worn??false;},
+    get backpackBusy(){return backpackAction?.active??false;},
+    get canRemoveBackpack(){return Boolean(backpackAction?.worn&&canPlayGesture());},
+    get canWearBackpack(){return Boolean(backpackAction&&!backpackAction.worn&&canPlayGesture());},
+    removeBackpack(){return this.canRemoveBackpack&&backpackAction.start(false);},
+    wearBackpack(){return this.canWearBackpack&&backpackAction.start(true);},
     reviewBlink(amount){
       if(!blink)return;
       if(amount===null)blink.reset();
@@ -240,7 +249,9 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
     reset() {sit.reset();rig?.reset();rig?.setSupport(false);for(const skin of wristSupport)skin.update(0);reset();greeting.reset();selectWave=false;visual.rotation.y=Math.PI;setSmile(smile,0);},
     advanceSit(dt,moving){return sit.advance(dt,moving);},
     update(dt,speed,{terrain,sprinting=false,multiplier=1,quality='high',castShadow=false,discontinuity=false,still=false,faceYaw=root.rotation.y,footwork=true,walkRate=0,reverse=false}={}) {
+      backpackAction?.restore();
       const actualSpeed = speed*multiplier;
+      backpackAction?.step(dt,actualSpeed>=.05);
       const teleportDistance = Math.max(6,actualSpeed*dt+2);
       const teleported=initialized&&root.position.distanceToSquared(previous)>teleportDistance**2;
       if(teleported){
@@ -263,7 +274,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
       const requested=manualIdle;
       manualIdle=null;
       const startRequested=requested&&actualSpeed<.05;
-      const pose = greeting.update(dt,still&&!startRequested,sit.phase,Boolean(manualGesture),startExternal);
+      const pose = greeting.update(dt,still&&!startRequested,sit.phase,Boolean(manualGesture)||Boolean(backpackAction?.active),startExternal);
       if(startRequested){
         greeting.start(requested);
         // Already facing the camera there: skip the turn and raise the hand at once.
@@ -298,6 +309,7 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
         setSmile(smile,pose.smile);
       } else if (smile.visible) setSmile(smile,0);
       for(const gesture of gestures)gesture.apply();
+      backpackAction?.apply();
       // At traversal speeds far beyond the calibrated clip stride, horizontal
       // locks release sooner. Vertical IK remains planted to the sampled grade.
       const lockStrength = strideSpeed ? .5*Math.min(1,strideSpeed/Math.max(actualSpeed,.001)) : 0;
@@ -318,6 +330,6 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
         for (const mesh of shadowMeshes) mesh.castShadow=shadows;
       }
     },
-    diagnostics() {return {state:active,rate,bodyYaw:wrap(root.rotation.y+visual.rotation.y-Math.PI),footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.active?greeting.phase:'waiting',greetingCount:greeting.count,idleAction:greeting.phase,idleNext:greeting.next,lastIdleAction:greeting.lastAction,turnSteps:turnSteps.steps,sitting:sit.phase,sitSupport:sit.supportDiagnostics(),sitLap:sit.lapClearance,wristVolumeScale:wristSupport[0]?.midpointScale??1};},
+    diagnostics() {return {backpack:backpackAction?.snapshot()??null,state:active,rate,bodyYaw:wrap(root.rotation.y+visual.rotation.y-Math.PI),footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.active?greeting.phase:'waiting',greetingCount:greeting.count,idleAction:greeting.phase,idleNext:greeting.next,lastIdleAction:greeting.lastAction,turnSteps:turnSteps.steps,sitting:sit.phase,sitSupport:sit.supportDiagnostics(),sitLap:sit.lapClearance,wristVolumeScale:wristSupport[0]?.midpointScale??1};},
   };
 }
