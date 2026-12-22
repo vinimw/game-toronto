@@ -19,6 +19,16 @@ const DISTRICTS=[
   {name:'Chinatown · Spadina & Dundas · Baldwin St',stations:['chinatown','street-grill-bar','japanese-yakitori-izakaya']}, // spec 0083
   {name:'Waterfront · Queens Quay W',stations:['harbourfront-centre','hto-park','toronto-music-garden','love-park','harbour-square','jack-layton-ferry-terminal']}, // spec 0072
 ];
+
+// Spec 0105: bounds of everything playable, with a margin, clamped to the extract.
+function wholeFrame(world,city,sectors){
+  const full=[...(city?.context?.bbox??world.bbox)];
+  const playable=sectors.filter(sector=>sector.status==='playable');
+  if(!playable.length)return full;
+  const box=playable.reduce((b,s)=>[Math.min(b[0],s.bounds[0]),Math.min(b[1],s.bounds[1]),Math.max(b[2],s.bounds[2]),Math.max(b[3],s.bounds[3])],[...world.bbox]);
+  const margin=250;
+  return [Math.max(full[0],box[0]-margin),Math.max(full[1],box[1]-margin),Math.min(full[2],box[2]+margin),Math.min(full[3],box[3]+margin)];
+}
 const mapBounds=new WeakMap();
 const baseCache=new WeakMap();
 function mapIntersects(points,frame){
@@ -50,13 +60,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const around=(b,c,m)=>[Math.max(c[0],b[0]-m),Math.max(c[1],b[1]-m),Math.min(c[2],b[2]+m),Math.min(c[3],b[3]+m)];
   const corridor=Boolean(city&&world.city.corridor);
   const sectors=corridor?world.city.sectors:[];
-  const extent=compact?null:sectors.reduce((b,s)=>[Math.min(b[0],s.bounds[0]),Math.min(b[1],s.bounds[1]),Math.max(b[2],s.bounds[2]),Math.max(b[3],s.bounds[3])],[...(city?.context?.bbox??world.bbox)]);
+  // Spec 0105: the whole-map view frames the playable sectors (plus a margin), not the empty extract around them.
+  const extent=compact?null:wholeFrame(world,city,sectors);
   const padding=compact?0:17;
   const aspect=(height-2*padding)/(width-2*padding);
   const [x,z]=position,miniRadius=115;
   const localCenter=corridor&&zoom==='local'?center:null;
   const frame=compact?[x-miniRadius,z-miniRadius*aspect,x+miniRadius,z+miniRadius*aspect]:!corridor?(city?.context?.bbox?around(world.bbox,city.context.bbox,140):world.bbox):
-    zoom==='corridor'?[world.bbox[0]-150,extent[1],extent[2],extent[3]]:
+    zoom==='corridor'?extent:
     [localCenter[0]-radius,localCenter[1]-radius*aspect,localCenter[0]+radius,localCenter[1]+radius*aspect];
   const [west,north,east,south]=frame;
   const scale=Math.max(.01,Math.min((width-2*padding)/(east-west),(height-2*padding)/(south-north)));
@@ -99,6 +110,8 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       for(const pier of waterfront.piers)if(pier.walkable)shape(pier.points,'#b98c5e');
     }
     for(const road of city.overview.roads){
+      // Spec 0105: sidewalks and side streets are sub-pixel when the whole map is on screen.
+      if(scale<.12&&(road.walk||!['primary','secondary','tertiary'].includes(road.highway)))continue;
       if(!mapIntersects(road.points,frame))continue;
       ctx.beginPath();road.points.forEach((point,i)=>i?ctx.lineTo(...xy(point)):ctx.moveTo(...xy(point)));
       ctx.strokeStyle=road.walk?'#e3e1d3':'#cfd1c2';ctx.lineWidth=(road.walk?.7:['primary','secondary'].includes(road.highway)?2.6:1.1)*roadScale;ctx.stroke();
@@ -106,16 +119,22 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     // Spec 0092: one cartographic style for every imported playable sector.
     const tiles=(city.mapDetail?.tiles??[]).filter(tile=>tile.bounds[0]<=east&&tile.bounds[2]>=west&&tile.bounds[1]<=south&&tile.bounds[3]>=north);
     const detailFills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',plaza:'#e3ddcc'};
+    // Spec 0105: one path and one paint per layer (not per polygon), and layers too fine for the zoom are skipped.
+    const minimumScale={building:.09,path:.2,plaza:.09};
     for(const kind of ['green','water','plaza','building','road','path','rail']){
+      if(scale<(minimumScale[kind]??0))continue;
+      ctx.beginPath();let any=false;
       for(const tile of tiles)for(const points of tile.layers[kind]??[]){
-        ctx.beginPath();
+        any=true;
         for(let i=0;i<points.length;i+=2){const p=xy([points[i],points[i+1]]);if(i)ctx.lineTo(...p);else ctx.moveTo(...p);}
-        if(detailFills[kind]){ctx.closePath();ctx.fillStyle=detailFills[kind];ctx.fill();}
-        else{
-          ctx.strokeStyle=kind==='rail'?'#a18b78':'#fcf7e6';
-          ctx.lineWidth=kind==='road'?Math.max(.8,Math.min(3,9*scale)):kind==='path'?Math.max(.5,Math.min(1.4,2*scale)):.7;
-          ctx.stroke();
-        }
+        if(detailFills[kind])ctx.closePath();
+      }
+      if(!any)continue;
+      if(detailFills[kind]){ctx.fillStyle=detailFills[kind];ctx.fill();}
+      else{
+        ctx.strokeStyle=kind==='rail'?'#a18b78':'#fcf7e6';
+        ctx.lineWidth=kind==='road'?Math.max(.8,Math.min(3,9*scale)):kind==='path'?Math.max(.5,Math.min(1.4,2*scale)):.7;
+        ctx.stroke();
       }
     }
     if(!compact&&scale>.15){
@@ -178,10 +197,27 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       baseCache.set(canvas,{world,detail:city?.mapDetail,key:cacheKey,canvas:surface});
     }
   }
-  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false}={})=>{
+  // Spec 0105: labels are queued and drawn by priority; one that would overlap a label already placed, or repeat
+  // a name already on the map, is dropped. At any zoom the most useful names stay readable.
+  const queued=[];
+  const label=(text,point,{color='#3e5346',size=10,align='center',angle=0,anywhere=false,priority=1}={})=>{
     const [x,y]=xy(point);if(!anywhere&&(x<left||x>right||y<top||y>bottom))return;
-    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;
-    ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
+    queued.push({text,x,y,color,size,align,angle,priority,order:queued.length});
+  };
+  const flushLabels=()=>{
+    const placed=[],seen=new Set();
+    for(const item of queued.sort((a,b)=>b.priority-a.priority||a.order-b.order)){
+      const {text,x,y,color,size,align,angle,priority}=item;
+      if(x<-40||x>width+40||y<-20||y>height+20||seen.has(text))continue;
+      ctx.font=`700 ${size}px system-ui`;
+      const w=(ctx.measureText(text)?.width??text.length*size*.6)+4,h=size+3;
+      const x0=align==='right'?x-w:align==='left'?x:x-w/2,rect=[x0,y-h,x0+w,y+2];
+      if(priority<6&&placed.some(r=>rect[0]<r[2]&&rect[2]>r[0]&&rect[1]<r[3]&&rect[3]>r[1]))continue;
+      placed.push(rect);seen.add(text);
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;
+      ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
+    }
+    queued.length=0;
   };
   if(!compact&&world.city&&!city){
     // Older snapshot without the sector overview (spec 0015 layout).
@@ -191,6 +227,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     const [sx,sy]=xy(station.entrance.position);
     ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
     label('High Park station',[station.entrance.position[0]-4,station.entrance.position[1]-9],{color:'#9b2418',align:'right'});
+    flushLabels();
   }
   if(city&&!compact){
     const named=world.features.filter(f=>f.kind==='path'&&f.tags?.name&&['primary','secondary','tertiary','residential'].includes(f.tags.highway))
@@ -216,27 +253,27 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       if(l.id==='skywalk'){ctx.setLineDash([2,2]);ctx.strokeStyle='#7f8f99';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);continue;}
       ctx.closePath();ctx.fillStyle=l.walkable?'#b9d3a4':l.id==='rod-robbie-bridge'?'#c9ccc0':'#cbc6b8';ctx.fill();ctx.strokeStyle='#8f8a7c';ctx.lineWidth=1;ctx.stroke();
       if(l.id==='cn-tower'||l.id==='rod-robbie-bridge'||l.id==='the-parker')continue; // spec 0078: The Parker is named by its discovery marker
-      if(/^Shopfronts\b/i.test(l.name)&&(zoom==='corridor'||scale<.6))continue;
+      if(/shopfronts/i.test(l.name))continue; // spec 0105: dozens of unnamed strips, one label each, buried the map
       const c=l.points.slice(0,-1).reduce((m,p,_,r)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]);
-      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor});
+      label(l.id==='roundhouse'?'Roundhouse':l.id==='ripleys-aquarium'?"Ripley's":l.name,c,{color:l.walkable?'#3f6b4c':'#6d6658',size:9,anywhere:corridor,priority:2});
     }
     if(world.city.waterfront){
-      label('Lake Ontario',[position[0],2050],{color:'#2d6076',size:11,anywhere:true});
-      label('Queens Quay W',[6330,1505],{angle:-.25,size:9,anywhere:true});
+      label('Lake Ontario',[position[0],2050],{color:'#2d6076',size:11,anywhere:true,priority:6});
+      label('Queens Quay W',[6330,1505],{angle:-.25,size:9,anywhere:true,priority:2});
     }
     for(const arrival of arrivals){
       const [sx,sy]=xy(arrival.entrance);
       if(arrival.place){
         // Spec 0072: a place of the waterfront, a teal dot.
         ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fillStyle='#2f7d86';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
-        if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true});
+        if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true,priority:arrival.next?5:3});
         continue;
       }
       if(arrival.landmark){
         // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
         ctx.beginPath();ctx.moveTo(sx,sy-11);ctx.lineTo(sx+6,sy+5);ctx.lineTo(sx-6,sy+5);ctx.closePath();
         ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
-        label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true});
+        label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true,priority:arrival.next?5:4});
         if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,10,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
         continue;
       }
@@ -244,13 +281,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
         // The main destination: a larger marker with a star.
         ctx.beginPath();ctx.arc(sx,sy,9,0,Math.PI*2);ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
         ctx.fillStyle='#fffaf0';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText('★',sx,sy+4);
-        label((arrival.reached?'✓ ':'')+'Union Station',[arrival.entrance[0],arrival.entrance[1]-16/scale],{color:'#93475b',size:11,anywhere:true});
+        label((arrival.reached?'✓ ':'')+'Union Station',[arrival.entrance[0],arrival.entrance[1]-16/scale],{color:'#93475b',size:11,anywhere:true,priority:6});
         continue;
       }
       ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
-      label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor});
+      label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4});
       if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
+    flushLabels();
     // Key of the three states, bottom left.
     const key=[['#dce2cd','Playable area'],['#eceee2','Visual context'],...(world.city.landmarks?[['#cbc6b8','Landmarks']]:[]),[null,'Not built yet']];
     ctx.font='600 9px system-ui';ctx.textAlign='left';
