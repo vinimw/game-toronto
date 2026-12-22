@@ -27,6 +27,8 @@ export const STATION_TIPS={
   'union-station':'The *CN Tower* and the ferry to the *Toronto Islands* are within walking distance.',
   'eglinton-station':'*Yonge St* and *Eglinton Ave* are full of shops and restaurants to discover.',
   'st-clair-west-station':'The *512* streetcar stops here, and *Casa Loma* is a walk to the south.',
+  'sheppard-yonge-station':'*Yonge St* is lined with restaurants in both directions.',
+  'north-york-centre-station':'*Mel Lastman Square* is a short walk south along *Yonge St*.',
 };
 export const GENERAL_TIP='Use *subway stations* to move quickly around *Toronto*.';
 
@@ -119,11 +121,12 @@ export function createSubwayTravel(host){
     const text=(key,value)=>{find(`[data-${key}]`).textContent=value;};
     const station=trip.to.name+' Station';
     root.style.setProperty('--line',trip.color);
-    root.style.setProperty('--sign-fit',fitText(station,15).toFixed(3));
+    root.style.setProperty('--sign-fit',fitText(station,13.5).toFixed(3));
     root.style.setProperty('--display-fit',fitText(trip.to.name,7).toFixed(3));
     root.style.setProperty('--title-fit',fitText(station,17).toFixed(3));
     text('sign',station);text('display',trip.to.name);text('title',station);
     text('origin',`From ${trip.from.name} Station`+(trip.transfers.length?`, change at ${trip.transfers.join(' and ')}`:''));
+    for(const side of ['from','to'])find(`.st-end.${side}`).style.setProperty('--name-fit',fitText(trip[side].name,14.5).toFixed(3));
     text('from',trip.from.name);text('to',trip.to.name);
     paintPhoto('from',trip.from.id);paintPhoto('to',trip.to.id);
     find('[data-tip]').replaceChildren(...trip.tip.split('*').map((part,index)=>{

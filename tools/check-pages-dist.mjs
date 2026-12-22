@@ -24,7 +24,7 @@ const approved=new Set([
   // Spec 0112: the subway trip, its platform (cut from an image sent by the user) and one picture per station.
   'assets/subway/platform.webp',
   ...['high-park','keele','dundas-west','lansdowne','dufferin','ossington','christie','bathurst','spadina','st-george','museum',
-    'queens-park','st-patrick','osgoode','st-andrew','union','eglinton','st-clair-west'].map(id=>'assets/subway/stations/'+id+'-station.webp'),
+    'queens-park','st-patrick','osgoode','st-andrew','union','eglinton','st-clair-west','sheppard-yonge','north-york-centre'].map(id=>'assets/subway/stations/'+id+'-station.webp'),
   // Spec 0065: the second character of the selection screen (spec 0064).
   'assets/characters/man.glb',
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.
