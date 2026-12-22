@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Box3,Vector3} from 'three';
 import {readRigSource} from '../tools/art/export-character-rig.mjs';
-import {STREET_RESIDENT,RESIDENT_ASSET,buildStreetResident,residentProps,residentBytes,residentTestSpawn} from '../src/street-resident.js';
-import {buildYongeStreetLife} from '../src/yonge-street-life.js';
+import {STREET_RESIDENT,RESIDENT_ASSET,buildStreetResident,residentProps,residentBytes,residentTestSpawn,buildStreetResidents,residentPlacements} from '../src/street-resident.js';
+import {TIM_HORTONS_RESIDENTS} from '../src/tim-hortons-residents.js';
 import {collectResources} from '../src/scene-resources.js';
 import {assets} from '../src/asset-fetch.js';
 import {sectorId} from '../src/toronto-sectors.js';
@@ -34,7 +34,7 @@ test('seated NPC retains its silhouette within the mobile mesh, texture and file
   }
 });
 
-test('only the Broadway sector downloads the resident; unrelated sectors request nothing',async context=>{
+test('only sectors containing Tim Hortons download the resident; unrelated sectors request nothing',async context=>{
   const calls=[],expected=new ArrayBuffer(8);
   context.mock.method(assets,'load',async path=>{calls.push(path);return expected;});
   assert.equal(await residentBytes('toronto:26:-31'),null);assert.deepEqual(calls,[]);
@@ -56,7 +56,8 @@ test('belongings are finite, grounded and batched within a small geometry budget
 
 test('Broadway replaces the old primitive person and owns every resource until the sector unloads',async()=>{
   const {asset}=await readRigSource(await bytes());
-  const built=buildYongeStreetLife(STREET_RESIDENT.sector,'high',{residentModel:asset.scene});
+  const sector=buildStreetResidents(STREET_RESIDENT.sector,asset.scene,'high');
+  const built={...sector,mesh:sector.mesh.children[0]};
   assert.equal(built.mesh.name,'yonge:broadway-resident');
   assert.equal(built.mesh.children.length,2,'one character and one merged prop mesh');
   assert.equal(asset.scene.parent,built.mesh);
@@ -66,4 +67,29 @@ test('Broadway replaces the old primitive person and owns every resource until t
   built.dispose();assert.ok([...counts.values()].every(n=>n===1),'GPU resources released once');
   const empty=buildStreetResident(null,'low');assert.equal(empty.mesh.children.length,1,'standalone builders never draw a fabricated substitute');empty.dispose();
   const spawn=residentTestSpawn();assert.ok(Math.hypot(spawn.position[0]-STREET_RESIDENT.x,spawn.position[1]-STREET_RESIDENT.z)>2);assert.ok(Number.isFinite(spawn.yaw));
+});
+
+test('all imported Tim Hortons have one stable placement, with the approved Broadway composition preserved',()=>{
+  assert.equal(TIM_HORTONS_RESIDENTS.length,76);
+  assert.equal(new Set(TIM_HORTONS_RESIDENTS.map(p=>p.id)).size,76);
+  for(const p of TIM_HORTONS_RESIDENTS){
+    assert.ok([p.x,p.z,p.yaw].every(Number.isFinite));
+    assert.equal(p.sector,sectorId(p.x,p.z));
+    assert.ok(residentPlacements(p.sector).includes(p));
+  }
+  const p=TIM_HORTONS_RESIDENTS.find(p=>p.id===524113889);
+  assert.deepEqual([p.x,p.z,p.yaw],[STREET_RESIDENT.x,STREET_RESIDENT.z,STREET_RESIDENT.yaw]);
+});
+
+test('multiple shops in a sector share character and prop buffers, then dispose each resource once',async()=>{
+  const {asset}=await readRigSource(await bytes());
+  const placements=residentPlacements('toronto:35:2');assert.equal(placements.length,2);
+  const built=buildStreetResidents('toronto:35:2',asset.scene,'low');
+  assert.equal(built.mesh.children.length,2);assert.equal(new Set(built.obstacles.map(o=>o.id)).size,2);
+  const a=built.mesh.children[0],b=built.mesh.children[1];
+  assert.notEqual(a.children[1],b.children[1]);
+  assert.equal(a.children[0].geometry,b.children[0].geometry);
+  let ga,gb;a.children[1].traverse(o=>{if(o.isMesh)ga=o.geometry});b.children[1].traverse(o=>{if(o.isMesh)gb=o.geometry});assert.equal(ga,gb);
+  const counts=new Map();for(const r of collectResources(built.mesh)){counts.set(r,0);r.addEventListener('dispose',()=>counts.set(r,counts.get(r)+1));}
+  built.dispose();assert.ok([...counts.values()].every(n=>n===1));
 });

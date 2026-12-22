@@ -1,3 +1,4 @@
+import {TIM_HORTONS_RESIDENTS} from './tim-hortons-residents.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -10,7 +11,8 @@ import {collectResources,disposeScene} from './scene-resources.js';
 // Spec 0117: fictional set dressing; the geography and the existing frontage stay unchanged.
 export const STREET_RESIDENT=Object.freeze({sector:'toronto:26:-32',x:5332.9,z:-6352.5,yaw:-1.35,height:1.10});
 export const RESIDENT_ASSET='assets/characters/street-resident.glb';
-export const residentBytes=sector=>sector===STREET_RESIDENT.sector?assets.load(RESIDENT_ASSET):Promise.resolve(null);
+export const residentPlacements=sector=>TIM_HORTONS_RESIDENTS.filter(p=>p.sector===sector);
+export const residentBytes=sector=>residentPlacements(sector).length?assets.load(RESIDENT_ASSET):Promise.resolve(null);
 export async function parseResident(bytes){
   if(!bytes)return null;
   const {scene}=await new GLTFLoader().parseAsync(bytes,assetUrl('assets/characters/'));
@@ -101,20 +103,33 @@ export function residentProps(quality='high'){
   return mesh;
 }
 
-export function buildStreetResident(model,quality='high'){
-  const {x,z,yaw}=STREET_RESIDENT;
-  const mesh=new THREE.Group();mesh.name='yonge:broadway-resident';
+export function buildStreetResident(model,quality='high',placement=STREET_RESIDENT,props=null){
+  const {x,z,yaw}=placement;
+  const id=placement.id&&placement.id!==524113889?`tim-hortons:resident:${placement.id}`:'yonge:broadway-resident';
+  const mesh=new THREE.Group();mesh.name=id;
   mesh.position.set(x,groundY(x,z)+.14,z);mesh.rotation.y=yaw;
-  mesh.add(residentProps(quality));
+  mesh.add(props??residentProps(quality));
   if(model){
     model.position.y=.018;
     model.traverse(o=>{if(o.isMesh){o.castShadow=quality!=='low';o.receiveShadow=true;}});
     mesh.add(model);
   }
   let triangles=0;mesh.traverse(o=>{if(o.isMesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
-  return {mesh,triangles,obstacles:[{id:'yonge:broadway-resident',x,z,radius:.78,height:1.15,kind:'furniture'}],
+  return {mesh,triangles,obstacles:[{id,x,z,radius:.78,height:1.15,kind:'furniture'}],
     dispose(){mesh.removeFromParent();disposeResident(mesh);}};
 }
 
 export const residentTestSpawn=()=>({id:'tim-hortons-resident',landmark:'tim-hortons-resident',label:'Tim Hortons · seated resident',
   position:[5329.6,-6353.3],yaw:Math.atan2(-(STREET_RESIDENT.x-5329.6),-(STREET_RESIDENT.z+6353.3))+.30});
+
+// One decoded character and one prop mesh per sector; clones share GPU resources.
+export function buildStreetResidents(sector,model,quality='high'){
+  const placements=residentPlacements(sector);if(!placements.length)return null;
+  const mesh=new THREE.Group();mesh.name='tim-hortons:residents:'+sector;
+  const props=residentProps(quality),obstacles=[];let triangles=0;
+  for(const [i,placement] of placements.entries()){
+    const instance=buildStreetResident(i?model?.clone(true):model,quality,placement,i?props.clone():props);
+    mesh.add(instance.mesh);obstacles.push(...instance.obstacles);triangles+=instance.triangles;
+  }
+  return {mesh,obstacles,triangles,dispose(){mesh.removeFromParent();disposeResident(mesh);}};
+}

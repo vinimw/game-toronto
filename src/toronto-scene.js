@@ -1,4 +1,4 @@
-import {residentBytes,parseResident,disposeResident} from './street-resident.js';
+import {residentBytes,parseResident,disposeResident,buildStreetResidents} from './street-resident.js';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {createStreetFooting} from './street-footing.js';
 import {placeStation,stationMassing,stationModelKey} from './high-park-station.js';
@@ -116,13 +116,18 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     if(data.playable)return buildCorridor(sector,data,timing,bytes);
     const root=new THREE.Group();root.name='toronto:sector:'+sector.id;
     const parts=[];let context=null;
+    const residentObstacles=[];
     const handle={sector,root,timing,get context(){return context;},
       get stats(){return {buildings:buildings.length,houses:houses.length,...(context?.stats??{})};},
-      dispose(){root.removeFromParent();for(const part of parts)part.dispose();}};
+      dispose(){root.removeFromParent();for(const o of residentObstacles)physicalObstacles.remove(o.id);for(const part of parts)part.dispose();}};
     const own=sector.id==='toronto:scene';
     const buildings=own?cityBuildings.filter(f=>!housePlans.has(f)):sectorBuildings.get(sector.id)??[];
     const houses=own?[...sectorHouses.values()].flat():sectorHouses.get(sector.id)??[];
     try{
+      const model=await parseResident(bytes);
+      if(model){const residents=buildStreetResidents(sector.id,model,quality);
+        if(residents){root.add(residents.mesh);parts.push(residents);residentObstacles.push(...residents.obstacles);for(const o of residents.obstacles)physicalObstacles.add(o);}
+        else disposeResident(model);}
       // Spec 0019: the detailed ground of this sector (the far ground is coarse).
       const tileGeometry=ground&&world.city?.groundMaterial?groundTile(ground,sector.bounds):null;
       if(tileGeometry){const tile=new THREE.Mesh(tileGeometry,world.city.groundMaterial);tile.position.y=-.1;tile.receiveShadow=true;tile.name='toronto:ground-tile';root.add(tile);parts.push({dispose:()=>tileGeometry.dispose()});}

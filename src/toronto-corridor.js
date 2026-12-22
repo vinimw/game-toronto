@@ -1,3 +1,4 @@
+import {buildStreetResidents} from './street-resident.js';
 import {athleticsInside} from './broadway-campus.js';
 import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
@@ -397,12 +398,14 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0043: steps, walls, planting beds and food stands of the CN Tower district.
   const details=buildCnDistrictDetails(data,{sectorId:id,buildings:data.buildings,landmarks:world.city?.landmarks?.landmarks??[],trenches:world.city?.ground?.trenches??[]});
   root.add(details.root);disposers.push(()=>details.dispose());obstacles.push(...details.obstacles); // low pieces: the camera passes over them
-  const streetLife=buildYongeStreetLife(id,quality,{residentModel});
+  const streetLife=buildYongeStreetLife(id,quality);
   if(streetLife){
     root.add(streetLife.mesh);
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
+  const residents=buildStreetResidents(id,residentModel,quality);
+  if(residents){root.add(residents.mesh);obstacles.push(...residents.obstacles);disposers.push(()=>residents.dispose());}
   // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.
   const sherwood=buildSherwoodDressing(id,data,quality);
   if(sherwood){root.add(sherwood.root);obstacles.push(...sherwood.obstacles);disposers.push(()=>sherwood.dispose());}
@@ -478,7 +481,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   for(const o of obstacles)if(!String(o.id).startsWith('corridor:'))o.id=`corridor:${id}:${o.id}`;
   root.userData={system:'toronto-corridor',sector:id,representation:'OSM geometry, City 3D Massing heights and street trees; facades, lamps between mapped ones and colours are illustrative'};
   return {root,obstacles,cameraObstacles,timing,attachTreePack:pack=>species.attach(pack),
-    stats:{buildings:others.length,houses:houses.length,trees:trees.length,woodTrees:trees.filter(t=>t.source==='wood').length,triangles:built.stats.triangles+(homes?.triangles??0)+(union?.triangles??0)+(streetLife?.triangles??0),
+    stats:{buildings:others.length,houses:houses.length,trees:trees.length,woodTrees:trees.filter(t=>t.source==='wood').length,triangles:built.stats.triangles+(homes?.triangles??0)+(union?.triangles??0)+(residents?.triangles??0),
       kerbRuns:plan.kerbs.length,lamps:plan.lamps.length,entrances:entrances.stats.entrances},
     dispose(){root.removeFromParent();for(const d of disposers)d();}};
 }

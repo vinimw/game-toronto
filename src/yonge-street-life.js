@@ -1,15 +1,12 @@
-import {buildStreetResident} from './street-resident.js';
 import * as THREE from 'three';
 import {Batch,place} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
 
 // Spec 0082. Plaza dressing and a fictional resident in the Broadway sector.
-export function buildYongeStreetLife(sector,quality,{residentModel=null}={}){
+export function buildYongeStreetLife(sector,quality){
   const plaza = sector === 'toronto:26:-31';
-  const broadway = sector === 'toronto:26:-32';
   const manor = sector === 'toronto:27:-28';
-  if(!plaza&&!broadway&&!manor)return null;
-  if(broadway)return buildStreetResident(residentModel,quality);
+  if(!plaza&&!manor)return null;
   const batch=new Batch(),obstacles=[];
   const box=new THREE.BoxGeometry(1,1,1);
   const sphere=new THREE.SphereGeometry(1,quality==='low'?8:12,8);
