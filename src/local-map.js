@@ -204,15 +204,18 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     queued.push({text,x,y,color,size,align,angle,priority,order:queued.length});
   };
   const flushLabels=()=>{
-    const placed=[],seen=new Set();
+    // Spec 0106: icons are obstacles too: labels never sit on the player, a station square or a place marker.
+    const icon=([px,py],r=9)=>[px-r,py-r,px+r,py+r];
+    const placed=[icon(xy(position),10),...portals.map(p=>icon(xy(p.position))),...arrivals.map(a=>icon(xy(a.entrance),8))],seen=new Set();
     for(const item of queued.sort((a,b)=>b.priority-a.priority||a.order-b.order)){
       const {text,x,y,color,size,align,angle,priority}=item;
-      if(x<-40||x>width+40||y<-20||y>height+20||seen.has(text))continue;
+      const name=text.replace(/^✓ /,'');
+      if(x<-40||x>width+40||y<-20||y>height+20||seen.has(name))continue;
       ctx.font=`700 ${size}px system-ui`;
       const w=(ctx.measureText(text)?.width??text.length*size*.6)+4,h=size+3;
       const x0=align==='right'?x-w:align==='left'?x:x-w/2,rect=[x0,y-h,x0+w,y+2];
       if(priority<6&&placed.some(r=>rect[0]<r[2]&&rect[2]>r[0]&&rect[1]<r[3]&&rect[3]>r[1]))continue;
-      placed.push(rect);seen.add(text);
+      placed.push(rect);seen.add(name);
       ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;
       ctx.lineWidth=3;ctx.strokeStyle='#fbf8eecc';ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
     }

@@ -27,3 +27,20 @@ test('map labels skip shopfront strips, repeats and overlaps',()=>{
   assert.equal(texts.filter(t=>t==='Library').length,1);
   assert.equal(texts.includes('Library Annex'),false,'an overlapping label is dropped');
 });
+
+test('a visited place is not written twice (arrival and landmark outline) nor under the player',()=>{
+  globalThis.devicePixelRatio=1;
+  const texts=[];
+  const ctx=new Proxy({}, {set(){return true;},get(_,key){
+    if(key==='fillText')return text=>texts.push(text);
+    if(key==='measureText')return text=>({width:text.length*6});
+    return ()=>{};
+  }});
+  const ring=[[250,240],[260,240],[260,250],[250,250],[250,240]];
+  const world={bbox:[0,0,500,500],features:[],city:{corridor:true,overview:{roads:[]},context:{bbox:[0,0,500,500]},
+    sectors:[],station:{entrance:{position:[0,0]}},landmarks:{landmarks:[{id:'x',name:'Casa Loma',points:ring}]}}};
+  const arrivals=[{id:'casa-loma',name:'Casa Loma',full:'Casa Loma',landmark:'casa-loma',reached:true,entrance:[255,245],destination:[255,245]}];
+  const canvas={getBoundingClientRect:()=>({width:900,height:500}),getContext:()=>ctx,ownerDocument:{createElement:()=>({getContext:()=>({drawImage(){}})})}};
+  drawLocalMap(canvas,world,[],[255,245],[],arrivals,0,{zoom:'local',center:[255,245],radius:300});
+  assert.equal(texts.filter(t=>/^(✓ )?Casa Loma$/.test(t)).length,1,texts.join('|'));
+});
