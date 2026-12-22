@@ -183,7 +183,7 @@ def sports_kind(tags):
 
 # Spec 0097: back and front yards. The City inventory only lists street trees, so the lots of the houses around Sherwood Park and Sake Bar Kushi
 # were bare lawn between rows of roofs. ESTIMATED yard trees: a jittered grid inside the residential blocks, off the streets, the walls and the pools.
-YARD_BOXES = ((5371, -7703, 7328, -6807), (4430, -6120, 5010, -5700))
+YARD_BOXES = ((5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
 YARD_TREES = {'step': 13.0, 'density': .42, 'road': 6.0, 'building': 3.6}
 
 
