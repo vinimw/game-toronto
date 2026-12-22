@@ -1,4 +1,4 @@
-// Spec 0105: the picture behind the loading screen. Night turns into morning over Toronto while a
+// Spec 0107: the picture behind the loading screen. Night turns into morning over Toronto while a
 // 512 streetcar crosses the screen. The streetcar, the sun and the light follow the measured
 // progress; only the scenery (street, clouds, leaves) moves on its own.
 // Everything is drawn here as SVG: no image to download before the first picture. Layers move with

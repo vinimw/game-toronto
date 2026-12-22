@@ -1,4 +1,4 @@
-/* Spec 0105: Toronto at sunrise. The scene fills the space above, the panel holds the text.
+/* Spec 0107: Toronto at sunrise. The scene fills the space above, the panel holds the text.
    --p, --dawn and --day come from the measured progress (src/loading-scene.js). */
 #scene-transition {
   --edge: max(24px, 5vw, env(safe-area-inset-left), env(safe-area-inset-right));

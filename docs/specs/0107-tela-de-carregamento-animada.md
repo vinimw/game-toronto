@@ -1,4 +1,4 @@
-# 0105 · Tela de carregamento animada
+# 0107 · Tela de carregamento animada
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-22
@@ -51,4 +51,4 @@ O dono pediu uma tela de carregamento mais bonita e mais animada, em relação a
 
 ## Notas posteriores
 *(append-only)*
-- 2026-12-22, [0105](0105-tela-de-carregamento-animada.md): a tela de carregamento passa a ser a cena de Toronto animada (noite para manhã, streetcar sobre a barra); o cartão claro com barra fina deixa de existir.
+- 2026-12-22, [0107](0107-tela-de-carregamento-animada.md): a tela de carregamento passa a ser a cena de Toronto animada (noite para manhã, streetcar sobre a barra); o cartão claro com barra fina deixa de existir.
