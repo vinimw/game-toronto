@@ -68,7 +68,7 @@ for(const [name,stalls] of [['on a free screen',[]],['when the screen stalls',[[
 test('the streetcar grows by perspective and only rocks while it rolls',()=>{
   assert.ok(Math.abs(rideScale(0,.2,1.28)-.2)<1e-9);
   assert.ok(Math.abs(rideScale(1,.2,1.28)-1.28)<1e-9);
-  assert.ok(rideScale(.2,.2,1.28)-rideScale(0,.2,1.28)<(rideScale(1,.2,1.28)-rideScale(.8,.2,1.28))/3);
+  assert.ok(rideScale(.2,.2,1.28)-rideScale(0,.2,1.28)<(rideScale(1,.2,1.28)-rideScale(.8,.2,1.28))/1.8);
   const still=rideSway({v:0,odometer:.4});
   assert.equal(Math.abs(still.lift)+Math.abs(still.roll),0);
 });

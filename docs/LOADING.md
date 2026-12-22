@@ -37,7 +37,7 @@ fecha na hora e a barra pula para o restante.
 | `SceneManager` | Chama `prepareDownloads`, monta, `preparePresentation`, `warmup`; a falha de download deixa a cena atual intacta. |
 | `highParkStreaming.primeSurroundings` | Monta todos os setores com `distância ≤ loadRadius` na chegada (mesmo critério do streaming), com até 2 novas tentativas por setor. |
 | `WorldStreaming` (`precompile`) | Compila em paralelo (`compileAsync`) os programas de cada setor antes de montá-lo. |
-| `src/loading-scene.js` + `src/loading-ride.js` + `src/loading-screen.css` | Fundo animado do loading com a foto da rua ao pôr do sol em duas camadas (`public/assets/loading/street.webp` e `streetcar.webp`, spec [0107](specs/0107-tela-de-carregamento-animada.md)): o streetcar vem do fundo da rua até a fração real, com aceleração e freada próprias (`loading-ride.js`), loops só com transform/opacity, `prefers-reduced-motion` desliga os loops. |
+| `src/loading-scene.js` + `src/loading-ride.js` + `src/loading-car.js` + `src/loading-car-worker.js` + `src/loading-screen.css` | Fundo animado do loading com a foto da rua ao pôr do sol em duas camadas (`public/assets/loading/street.webp` e `streetcar.webp`, spec [0107](specs/0107-tela-de-carregamento-animada.md)): o streetcar vem do fundo da rua até a fração real, com aceleração e freada próprias (`loading-ride.js`), desenhado num worker para não travar com a montagem do mundo, loops só com transform/opacity, `prefers-reduced-motion` desliga os loops. |
 
 ## Cache entre visitas
 
