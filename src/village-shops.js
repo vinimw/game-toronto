@@ -3,6 +3,7 @@
 // room seen through the glass. Shared by the generator (tools/landmarks/village-shops.mjs), the importer's landmark list
 // (tools/toronto_corridor.py `VILLAGE_SHOPS`), the runtime and the tests. World metres (x east, z south).
 // Each building is one landmark (`fhv-<OSM way>`): its outline and the OSM shop nodes inside it. Houses are not touched.
+import {SHOP_LOOKS,shopLook,patioLines} from './shop-looks.js';
 import {edges} from './the-parker.js';
 import {STREET_SHOPS} from './street-shops.js';
 
@@ -118,7 +119,9 @@ function frontedLayout(l,spec){
   const unit=(f,at)=>({name:f?.tags?.name??'',kind:f?unitKind(f.tags):'shop',osmId:f?.osmId,at,tags:f?.tags??{}});
   const fronts=spec.fronts.map(([ax,az,bx,bz],i)=>{
     const a=[ax,az],b=[bx,bz],length=Math.hypot(bx-ax,bz-az),d=[(bx-ax)/length,(bz-az)/length];
-    const units=spec.units[i].map(id=>byNode.get(id)).filter(Boolean).map(f=>unit(f,segPoint(f.point,a,b).t));
+    const cuts=spec.cuts?.[i]; // revisão 1: a row whose shops were placed one by one (`null`: a shop with no known name)
+    const units=cuts?spec.units[i].map((id,k)=>({...unit(id===null?null:byNode.get(id),(cuts[k]+cuts[k+1])/2),t0:cuts[k],t1:cuts[k+1],...(id===null?{blank:`${l.osmId}-${k}`}:{})}))
+      :spec.units[i].map(id=>byNode.get(id)).filter(Boolean).map(f=>unit(f,segPoint(f.point,a,b).t));
     return {a,b,d,length,mid:[(ax+bx)/2,(az+bz)/2],normal:[d[1]*turn,-d[0]*turn],units};
   });
   if(!spec.podium&&!spec.nodes.length){
@@ -128,7 +131,8 @@ function frontedLayout(l,spec){
   fronts.forEach((fr,fi)=>{
     const n=fr.units.length,room=fr.length-.8;if(!n)return;
     fr.units.sort((p,q)=>p.at-q.at||p.osmId-q.osmId);
-    if(spec.podium){
+    if(spec.cuts?.[fi]);
+    else if(spec.podium){
       const w=Math.min(PODIUM.maxUnit,room/n);
       fr.units.forEach((u,i)=>{u.t0=Math.max(i?fr.units[i-1].t0+w:.4,Math.min(u.at-w/2,fr.length-.4-w*(n-i)));u.t1=u.t0+w;});
     }else{
@@ -137,7 +141,7 @@ function frontedLayout(l,spec){
       for(let i=n-1;i>=1;i--)cut[i]=Math.min(cut[i],cut[i+1]-min);
       fr.units.forEach((u,i)=>{u.t0=cut[i];u.t1=cut[i+1];});
     }
-    fr.units.forEach(u=>{u.sign=signText(u.name);u.style=u.blank?blankStyle(u.blank):unitStyle(u.name,u.kind);u.front=fi;u.slug=(u.name||`unit-${u.blank??l.osmId}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');});
+    fr.units.forEach((u,i)=>{u.look=shopLook(l.osmId,u,i);u.sign=signText(u.name);u.style=u.blank?blankStyle(u.blank):unitStyle(u.name,u.kind);u.front=fi;u.slug=(u.name||`unit-${u.blank??l.osmId}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');});
   });
   const upper=(spec.upper??[]).map(id=>byNode.get(id)).filter(Boolean).map(f=>({...unit(f,0),sign:signText(f.tags.name),style:unitStyle(f.tags.name,unitKind(f.tags))}));
   return {spec,fronts:fronts.filter(f=>f.units.length),sides:fronts.filter(f=>!f.units.length),upper};
@@ -153,6 +157,21 @@ export function frontedWalls([w,n,e,s]){
   }
   return out;
 }
+
+// Spec 0109 (revisão 1): what the two memory blocks put on the sidewalk is solid: the patios' fences and the timber posts by the kerb.
+export function shopPatioObstacles(landmarks){
+  const out=[];
+  const bar=(id,f,[p,q],half=.08)=>{const [a,b]=[p,q].map(([t,o])=>add(add(f.a,f.d,t),f.normal,o)),l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    out.push({id,kind:'furniture',x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,halfX:l/2+half,halfZ:half,yaw:Math.atan2(-(b[1]-a[1])/l,(b[0]-a[0])/l),height:1.1});};
+  for(const l of landmarks??[]){
+    const look=SHOP_LOOKS[l.osmId];if(!look)continue;
+    const [f]=villageShopLayout(l).fronts;
+    for(const [i,u] of f.units.entries())if(u.look?.patio)patioLines(u,unitDoor(u),u.look.patio).forEach((line,k)=>bar(`${l.id}:patio:${i}:${k}`,f,line));
+    kerbPosts(l,f).forEach((t,k)=>bar(`${l.id}:post:${k}`,f,[[t-.05,look.posts],[t+.05,look.posts]],.1));
+  }
+  return out;
+}
+export const kerbPosts=(l,f)=>{const look=SHOP_LOOKS[l.osmId],n=look?.posts?Math.max(1,Math.round(f.length/2.9)):0;return Array.from({length:n},(_,i)=>(i+.5)*f.length/n);};
 
 // Spec 0109: these buildings stop the camera like any other (it used to slip through the glass when she turned her back to a shop).
 export function shopCameraVolumes(landmarks,at){
@@ -222,7 +241,7 @@ export function villageShopAnchors(landmarks){
     const L=villageShopLayout(l);if(!L)continue;
     for(const fr of L.fronts)for(const u of fr.units){
       if(NO_SHOP_ANCHOR.has(u.osmId))continue;
-      const door=add(fr.a,fr.d,unitDoor(u)),position=round(add(door,fr.normal,3.2));
+      const door=add(fr.a,fr.d,unitDoor(u)),position=round(add(door,fr.normal,u.look?.patio?u.look.patio.depth+1.3:3.2));
       const street=L.spec.street,prefix=street?'shop':'fhv';
       let id=`${prefix}:${u.slug}`;if(seen.has(id))id=`${id}-${l.osmId}`;seen.add(id);
       out.push({id,label:`${u.name||'Shop'} · ${street??'Spadina Rd'}`,landmark:l.id,position,yaw:Math.round(yawTo(position,door)*1000)/1000,content:'pending'});

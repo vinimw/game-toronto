@@ -4,7 +4,7 @@
 - **Data:** 2026-12-22
 - **Área:** mapa-dados, render, transporte, performance
 - **Depende de:** 0077 (área destacada ligada pelo metrô, `MIDTOWN_BOXES`, relevo HRDEM na mesma malha de 8 m), 0088 e 0098 (vitrines da Forest Hill Village e sua versão compacta), 0089 (`PLAY_BOXES`, `*_keep`, `select_street_shops.py`), 0019 (3D Massing, estações)
-- **Afeta:** `src/toronto-ground.js` e `src/world.js` (retalhos de relevo), `src/village-shops.js` e `tools/landmarks/village-shops.mjs` (`fronts`, `podium`, `upper`), `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `src/ttc-network.js`, `src/metro.js`, `src/toronto-objectives.js`, `src/local-map.js`, dados e modelos gerados
+- **Afeta:** `src/toronto-ground.js` e `src/world.js` (retalhos de relevo), `src/village-shops.js` e `tools/landmarks/village-shops.mjs` (`fronts`, `podium`, `upper`), `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `src/ttc-network.js`, `src/metro.js`, `src/toronto-objectives.js`, `src/local-map.js`, dados e modelos gerados `src/shop-looks.js`, `tools/landmarks/shop-looks.mjs`, `tools/landmarks/letters.mjs` (revisão 1).
 - **Specs lidas antes de começar:** INDEX, 0077, 0088, 0089, 0095, 0096, 0097, 0098, 0102
 
 ## Contexto
@@ -45,6 +45,17 @@ O dono mandou um ponto do Street View na Yonge St logo ao norte da Sheppard Ave 
 - Testes: novo `tests/yonge-sheppard.test.js`; `midtown`, `toronto-corridor`, `toronto-expansion` e `chinatown` aceitam as estações novas. Suíte JS e testes do importador passam; build do Pages e `check-pages-dist` ok. Capturas: `tools/review/yonge-sheppard.mjs`.
 - Links de teste: ponto do dono `?spawn=4328,-12262,0.56`; Mel Lastman Square `?spawn=4185,-12840,0.3`; bloco da 5300 Yonge `?spawn=4110,-13430,0.2`; por loja, `?spawn=shop:nome-izakaya`.
 - Ficou de fora: Linha 4 (Sheppard), o interior dos shoppings e das estações, a pista e a fonte da Mel Lastman Square como modelo próprio, FPS em celular real.
+
+## Revisão 1 (2026-12-22, revisão do Vinicius)
+Pedido: a porta da Kamalie Law (Sheppard Ave E) ficava no alto de uma parede; o Mujae e o Mapo Gamjatang são lugares de memória e precisam de um trecho de rua parecido com o real. O conteúdo das memórias fica para depois.
+
+- **Portas na calçada.** Cada complexo tinha um piso único, no ponto mais alto do terreno, e nas ruas inclinadas a vitrine subia: 120 das 393 lojas estavam mais de 30 cm acima da calçada e 37 mais de 1 m (até 3,9 m). Agora cada loja tem o piso no nível da calçada em frente à sua porta; os andares de cima continuam nivelados, e a diferença vira parede com janelas ou vidro mais alto. Vale para os 163 prédios da região; os das outras áreas não mudam. Os modelos passaram a usar o terreno com as ruas niveladas, o mesmo do jogo.
+- **Aparência própria por prédio** (`src/shop-looks.js` diz o quê, `tools/landmarks/shop-looks.mjs` desenha): cor do andar de cima, letreiros com mais de uma cor e segunda linha, pátios, guarda-sóis, mourões. Os pátios são sólidos (`shopPatioObstacles`), com passagem até a porta.
+- **Mapo Gamjatang, 4910 a 4920 Yonge St.** Referência: foto de junho de 2025 enviada pelo Vinicius; nada dela foi copiado para o repositório. Letreiro em coreano (o nome oficial, `name:ko` no OSM), pátio de madeira com telhado, e os vizinhos com as cores da foto. Diferenças de propósito: o Mr. Greek da foto hoje é o Busan Deck (inspeção de outubro de 2026); o painel no telhado fica em branco, porque o anúncio da foto tem nome e telefone de uma pessoa. O Woorijip divide o número 4918 e virou uma placa pendurada.
+- **Mujae, 39 a 63 Spring Garden Ave.** As lojas seguem a ordem dos números (antes o Mujae estava fora de lugar) e o Pat Spring Garden Mart entrou. ESTIMADO: não há foto da fachada; o prédio é uma garagem no OSM, por isso o andar de cima é de estacionamento. O letreiro usa o nome e as cores públicas do restaurante.
+- Um volume de um andar que o OSM desenha no Yonge Sheppard Centre (parte 1207440019) atravessava as vitrines que desceram; saiu da importação (`YONGE_SHEPPARD_DROP`).
+- Links de teste: Mapo `?spawn=4289,-12456,1.75`; Mujae `?spawn=4430.5,-12502,3.3`; Kamalie Law `?spawn=4436,-12174,3.3`.
+- Alternativas: baixar o prédio inteiro ao ponto mais baixo (enterraria as portas do lado alto) ou degraus até a porta (não existem no lugar).
 
 ## Notas posteriores
 *(append-only)*

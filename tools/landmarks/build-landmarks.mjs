@@ -26,7 +26,7 @@ import {buildLoblaws} from './loblaws.mjs';
 import {buildNoFrills} from './no-frills.mjs';
 import {buildVillageShop} from './village-shops.mjs';
 import {buildWychwoodLibrary} from './wychwood-library.mjs';
-import {ALL_SHOPS} from '../../src/village-shops.js';
+import {ALL_SHOPS,shopById} from '../../src/village-shops.js';
 import {buildTowerHillPlaza} from './tower-hill-plaza.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
 import {torontoGround} from '../../src/toronto-ground.js';
@@ -83,7 +83,7 @@ const only=process.argv[2],some=only?.includes(',')?new Set(only.split(',')):nul
 for(const [id,[build,details]] of Object.entries(builders)){
   if(some?!some.has(id):only&&only!==id&&!(only.endsWith('*')&&id.startsWith(only.slice(0,-1))))continue; // spec 0089: `shop-*` builds every street shop
   for(const detail of details){
-    const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
+    const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)||shopById(id)?.fronts?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
     scene.add(await build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0}));
     const bytes=await exportGlb(scene,`public/assets/landmarks/${id}-${detail}.glb`);
     console.log(id,detail,triangles(scene),'triangles',(bytes/1024).toFixed(0),'KB');

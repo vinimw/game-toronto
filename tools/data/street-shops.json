@@ -10323,44 +10323,41 @@
 "faces": [],
 "nodes": [
 -110013,
+13785744102,
 13785744103,
 13785750401
 ],
 "fronts": [
 [
-4432.94,
--12491.77,
-4436.56,
--12493.0
-],
-[
-4419.56,
--12487.88,
-4423.11,
--12488.88
-],
-[
-4427.14,
--12490.1,
-4430.84,
--12491.11
+4419.42,
+-12488.36,
+4459.78,
+-12500.38
 ]
 ],
 "units": [
 [
--110013
-],
-[
-13785750401
-],
-[
-13785744103
+13785750401,
+-110013,
+null,
+13785744103,
+13785744102
 ]
 ],
 "turn": 1,
 "levels": 2,
 "street": "Spring Garden Avenue",
-"area": "Yonge St and Sheppard Ave (North York Centre)"
+"area": "Yonge St and Sheppard Ave (North York Centre)",
+"cuts": [
+[
+0.4,
+8.6,
+20.2,
+25.6,
+31.2,
+41.7
+]
+]
 },
 {
 "osmId": 661193594,
@@ -10446,15 +10443,25 @@
 "units": [
 [
 -110063,
--110061,
--110062
+-110061
 ],
 []
 ],
 "turn": 1,
 "levels": 2,
 "street": "Yonge Street",
-"area": "Yonge St and Sheppard Ave (North York Centre)"
+"area": "Yonge St and Sheppard Ave (North York Centre)",
+"upper": [
+-110062
+],
+"cuts": [
+[
+0.4,
+5.85,
+11.25
+],
+null
+]
 },
 {
 "osmId": 661193603,
@@ -13808,8 +13815,7 @@
 "osmId": 665169297,
 "faces": [],
 "nodes": [
--110059,
-13374680248
+-110059
 ],
 "fronts": [
 [
@@ -13829,9 +13835,7 @@
 [
 -110059
 ],
-[
-13374680248
-]
+[]
 ],
 "turn": 1,
 "levels": 2,
@@ -13842,7 +13846,8 @@
 "osmId": 665169298,
 "faces": [],
 "nodes": [
-4506946762
+4506946762,
+13374680248
 ],
 "fronts": [
 [
@@ -13860,6 +13865,7 @@
 ],
 "units": [
 [
+13374680248,
 4506946762
 ],
 []
@@ -13867,7 +13873,15 @@
 "turn": 1,
 "levels": 2,
 "street": "Yonge Street",
-"area": "Yonge St and Sheppard Ave (North York Centre)"
+"area": "Yonge St and Sheppard Ave (North York Centre)",
+"cuts": [
+[
+0.4,
+5.8,
+11.47
+],
+null
+]
 },
 {
 "osmId": 665169299,

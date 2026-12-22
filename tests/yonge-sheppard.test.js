@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {STREET_SHOPS} from '../src/street-shops.js';
-import {villageShopLayout,villageShopAnchors,shopCameraVolumes,frontedWalls,PODIUM} from '../src/village-shops.js';
+import {villageShopLayout,villageShopAnchors,shopCameraVolumes,frontedWalls,shopPatioObstacles,unitDoor,PODIUM} from '../src/village-shops.js';
 import {torontoGround,groundTile,patchApron} from '../src/toronto-ground.js';
 import {ttcRoute} from '../src/ttc-network.js';
+import {landmarkOrigin,landmarkBaseY} from '../src/landmark-frame.js';
+import {SHOP_LOOKS} from '../src/shop-looks.js';
+import {buildVillageShop} from '../tools/landmarks/village-shops.mjs';
 
 // Spec 0109: North York Centre, Yonge St and Sheppard Ave, Highway 401 to Church Ave.
 const read=path=>JSON.parse(readFileSync(new URL('../'+path,import.meta.url)));
@@ -94,4 +97,32 @@ test('spec 0109: each street wall faces out of its building, so the paving in fr
   assert.equal(walls.length,shops.reduce((n,s)=>n+s.fronts.length,0));
   const inside=([x,z],r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>z)!==(r[j][1]>z)&&x<(r[j][0]-r[i][0])*(z-r[i][1])/(r[j][1]-r[i][1])+r[i][0])hit=!hit;return hit;};
   for(const w of walls){const [ax,az,bx,bz]=w.line,p=[(ax+bx)/2+w.normal[0],(az+bz)/2+w.normal[1]];assert.ok(!inside(p,records.get(w.osmId).points),`${w.osmId}`);}
+});
+
+test('spec 0109 (revisão 1): on a sloping street every shop stands on its own sidewalk', () => {
+  const at=(x,z)=>ground.at(x,z);let steep=0;
+  for(const id of [30826663,32333513,111776347,79418485]){
+    const l=records.get(id),[ox,oz]=landmarkOrigin(l),y0=landmarkBaseY(l,at),layout=villageShopLayout(l);
+    const glass=[];buildVillageShop(l,'near',{ground:(x,z)=>at(x+ox,z+oz)-y0}).traverse(o=>{if(o.isMesh&&o.name.endsWith(':shop-glass')){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)glass.push([p.getX(i)+ox,p.getY(i)+y0,p.getZ(i)+oz]);}});
+    for(const f of layout.fronts)for(const u of f.units){
+      const t=unitDoor(u),x=f.a[0]+f.d[0]*t,z=f.a[1]+f.d[1]*t,g=at(x+f.normal[0]*1.2,z+f.normal[1]*1.2);
+      const foot=Math.min(...glass.filter(p=>Math.hypot(p[0]-x,p[2]-z)<1.3).map(p=>p[1]))-g;
+      assert.ok(foot>-.6&&foot<.35,`${u.name}: its door is ${foot.toFixed(2)} m over the sidewalk`);steep++;
+    }
+  }
+  assert.ok(steep>=40,`${steep} shops`);
+});
+
+test('spec 0109 (revisão 1): the Mapo Gamjatang and Mujae blocks have their own look, in the order of their numbers', () => {
+  const row=id=>villageShopLayout(records.get(id)).fronts[0].units.map(u=>u.name);
+  assert.deepEqual(row(661193593),['3rd Mom Spicy Hot Pot','Mujae Korean Bistro','','Spring Garden Convenience','Pat Spring Garden Mart']);
+  assert.deepEqual(row(661193601),['Pizzaiolo','Barburrito']);assert.deepEqual(row(665169298),['Pita Lite','Bake Code']);
+  for(const id of Object.keys(SHOP_LOOKS))for(const u of villageShopLayout(records.get(Number(id))).fronts[0].units)assert.ok(u.look,`${id} ${u.name}`);
+  // The patios are solid, but the way to each door is open and nobody spawns inside one.
+  const solid=shopPatioObstacles(landmarks),hit=(x,z,r)=>solid.some(o=>{const c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=x-o.x,dz=z-o.z;return Math.abs(dx*c-dz*s)<o.halfX+r&&Math.abs(dx*s+dz*c)<o.halfZ+r;});
+  assert.ok(solid.length>=20);
+  for(const id of ['shop:mapo-gamjatang','shop:mujae-korean-bistro','shop:pizzaiolo']){
+    const a=villageShopAnchors(landmarks).find(x=>x.id===id);assert.ok(a,id);
+    for(let d=0;d<=4;d+=.25)assert.ok(!hit(a.position[0]-Math.sin(a.yaw)*Math.min(d,2.6),a.position[1]-Math.cos(a.yaw)*Math.min(d,2.6),.35),`${id} at ${d} m`);
+  }
 });

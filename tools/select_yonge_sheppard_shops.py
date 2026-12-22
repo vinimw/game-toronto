@@ -19,6 +19,17 @@ FOOD = {'cafe', 'restaurant', 'fast_food', 'pub', 'bar', 'ice_cream'}
 # 5160 Yonge St holds the Novotel's shops too.
 ADOPT = {97180148: 31443988}
 
+# Revisão 1: the two blocks that hold a memory (src/shop-looks.js) are laid out by hand. `cuts`: metres along the front where a shop ends and the
+# next begins; `None`: a shop with no known name. Yonge St by its house numbers (Pita Lite is 4912, in the brick building; Woorijip shares 4918,
+# so it is a hanging sign); Spring Garden Ave from 39 to 63, one straight front over the garage's shallow bays.
+LAYOUTS = {
+    665169298: {'units': [[13374680248, 4506946762], []], 'cuts': [[.4, 5.8, 11.47], None]},
+    665169297: {'units': [[-110059], []]},
+    661193601: {'units': [[-110063, -110061], []], 'upper': [-110062], 'cuts': [[.4, 5.85, 11.25], None]},
+    661193593: {'fronts': [[4419.42, -12488.36, 4459.78, -12500.38]], 'units': [[13785750401, -110013, None, 13785744103, 13785744102]],
+                'cuts': [[.4, 8.6, 20.2, 25.6, 31.2, 41.7]]},
+}
+
 
 def simple_ring(ring, tolerance=.25):
     """The closed ring without the vertices that lie on a straight wall."""
@@ -132,4 +143,7 @@ def storefronts(elements, P, heights, tc, services, inside):
                     'fronts': [[round(v, 2) for v in (*f['a'], *f['b'])] for f in walls], 'units': [f['units'] for f in walls], 'turn': turn,
                     **({'podium': podium[1]} if podium else {}), **({'upper': upper} if upper else {}), 'levels': levels, 'street': walls[0]['street'], 'area': 'Yonge St and Sheppard Ave (North York Centre)',
                     'dropped': len(shops) - sum(len(f['units']) for f in walls) - len(upper)})
+    for row in out:
+        row.update(LAYOUTS.get(row['osmId'], {}))
+        row['nodes'] = sorted([x for f in row['units'] for x in f if x is not None] + row.get('upper', []))
     return out

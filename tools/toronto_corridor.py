@@ -656,7 +656,7 @@ YONGE_SHEPPARD_PODIUMS = {
     256389473: (2, 'stone', 'apartments', 0),   # Food Basics and Metro, 20 Church Ave
 }
 # The old outline of 4860-4866 Yonge St, which OSM keeps under the lots mapped one by one, and the glass roofs drawn on top of two podiums.
-YONGE_SHEPPARD_DROP = {61842999, 946976386, 947312163}
+YONGE_SHEPPARD_DROP = {61842999, 946976386, 947312163, 1207440019}  # the last: a one-storey part drawn across the shops of Yonge Sheppard Centre
 PODIUM_GROUND, PODIUM_STOREY = 4.6, 3.6         # src/village-shops.js PODIUM
 
 
