@@ -10,7 +10,7 @@ import {createDiscoveryMarker} from './discovery-marker.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura} from './metro.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
-import {bagMarkup,FERRY_TICKET,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
+import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
 import {createEconomy,formatClock,PRICES} from './economy.js';
 import {createProgression,achievementsMarkup} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
@@ -1614,11 +1614,11 @@ function inspectCameraBody(){
 const viewDirection=new THREE.Vector3(),streetcarPoint=new THREE.Vector3(),NO_TREES=new Set();
 const landmarkFrustum=new THREE.Frustum(),landmarkProjection=new THREE.Matrix4();
 let previous=performance.now(),reviewFrame=0,hudCheckedAt=0;
-// Spec 0104: the woman carries her backpack only while a delivery is in progress. The first sync of a scene is instant (reload
+// Spec 0104: the woman carries her backpack only while the delivery parcel is in her bag. The first sync of a scene is instant (reload
 // with a job in progress keeps the bag on); later changes play the put-on and take-off animations, retried while she is moving.
 function syncBackpack(){
   if(!jobs||!avatar.hasBackpack)return;
-  const want=Boolean(jobs.active());
+  const want=gameState.itemCount(PARCEL)>0; // the bag follows the parcel: on with it in the bag, off when it is gone
   if(!backpackSynced){backpackSynced=true;avatar.setBackpackWorn(want);return;}
   if(avatar.backpackBusy||avatar.backpackWorn===want)return;
   if(want)avatar.wearBackpack();else avatar.removeBackpack();
