@@ -7,7 +7,7 @@ import {LoadingProgress,formatBytes} from '../loading-progress.js';
 import {createRenderer} from '../renderer.js';
 import {disposeScene,collectResources} from '../scene-resources.js';
 import {Group,Scene,PCFShadowMap} from 'three';
-import {characters} from './registry.js';
+import {characters,characterAssets} from './registry.js';
 import {characterLoader} from './loaders.js';
 import {loadCharacterChoice,saveCharacterChoice} from './selection-store.js';
 import {selectionText as text} from './selection-config.js';
@@ -35,7 +35,7 @@ function loadingScreen(){
 // Resolves to the loaded characters, or null when the player gives up after a failure.
 async function loadCharacters(greeting){
   const progress=loadingScreen();
-  for(const character of characters)progress.addTotal('download',assets.expectedBytes(character.asset));
+  for(const character of characters)for(const path of characterAssets(character))progress.addTotal('download',assets.expectedBytes(path));
   progress.begin('download',{detail:'Characters'});
   const loaded=characters.map(character=>{
     const loader=characterLoader(character.id);
