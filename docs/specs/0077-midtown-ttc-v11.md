@@ -90,4 +90,5 @@ Fachadas detalhadas de The Parker, 122 Broadway, EC Toronto e Parkwood (V12, V13
 - 2026-12-20: spec 0085 (revisão 1) acrescenta, por baixo deste arquivo, o de Forest Hill Village (`tools/fetch_toronto_forest_hill.py`), só ao norte de 43,6885 N; os setores do Midtown só ganham dados na borda norte.
 - 2026-12-22: spec 0106 (V16–V18) — TTC permanece gratuito na economia; a nova tela Objectives e os marcadores de entrega convivem com a ação de metrô e bonde (prioridade em `interact()`).
 - 2026-12-21: a spec 0097 estende o mapa jogável ao norte (até 43.7215 N) com Sherwood Park, Mount Pleasant Rd e árvores de quintal.
+- 2026-12-22 — [0111](0111-mapa-das-estacoes-de-metro.md): o mapa do metrô passa a ser um diagrama da rede (Linhas 1, 2 e 4), com Eglinton e St Clair West em negrito como destinos. A regra de destinos não muda.
 - 2026-12-22 · [0109](0109-yonge-e-sheppard.md): a Linha 1 segue até North York Centre e o relevo ganha retalhos destacados (`patches`) fora da grade.

@@ -118,7 +118,7 @@ async function metroTrip(page,name,controls,from,to,bundleFiles){
   await page.waitForTimeout(300);
   if(!await page.evaluate(()=>window.metroReview().near))return {from,to,status:'no-portal',portalWalk:approach.status};
   await page.keyboard.press('e');await page.waitForSelector(`[data-metro-go="${to}"]`,{timeout:5000});
-  const t0=Date.now();await page.click(`[data-metro-go="${to}"]`);
+  const t0=Date.now();await page.dispatchEvent(`[data-metro-go="${to}"]`,'click');
   await page.waitForFunction(()=>!window.metroReview().busy,null,{timeout:120000});await page.waitForTimeout(800);
   const where=await page.evaluate(()=>window.inspectStationCorridor());
   const file=`metro-${from}-${to}-${name}.png`;await page.screenshot({path:join(bundle,file)});bundleFiles.push(file);
