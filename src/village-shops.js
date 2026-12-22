@@ -151,10 +151,13 @@ export function villageShopLayout(l){
 export const unitDoor=u=>{const w=u.t1-u.t0;return u.t0+(w<6.2?w/2:Math.min(w/2,w*.34+.4));};
 
 // Stable ids for `?spawn=`: `fhv:<slug>` stands on the walk in front of that shop, looking at its door.
+// Spec 0102: 525624208 (Queen St W at MacDonell Ave), 690972969 and 956436757 stand where the spot in front of their door is
+// inside the setback strips of the street fronts beside them; they keep their model, only the `?spawn=` link is left out.
+const NO_ANCHOR=new Set([525624208,690972969,956436757]);
 export function villageShopAnchors(landmarks){
   const out=[],seen=new Set();
   for(const l of landmarks??[]){
-    if(!VILLAGE_SHOP_IDS.has(l.id))continue;
+    if(!VILLAGE_SHOP_IDS.has(l.id)||NO_ANCHOR.has(l.osmId))continue;
     const L=villageShopLayout(l);if(!L)continue;
     for(const fr of L.fronts)for(const u of fr.units){
       const door=add(fr.a,fr.d,unitDoor(u)),position=round(add(door,fr.normal,3.2));
