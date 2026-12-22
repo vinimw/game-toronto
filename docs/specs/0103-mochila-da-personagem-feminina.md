@@ -43,3 +43,11 @@ Botão temporário `Test: take off backpack` / `Test: put on backpack` na tela d
 Validação da revisão: 31 testes direcionados de personagem/mochila passaram, incluindo caminho inverso, fade contínuo, interrupção suave, estado após reset e isolamento de material. Smoke test real pelo botão temporário em desktop e viewport mobile: tirar e recolocar concluídos, zero erros JavaScript; capturas e vídeos locais em `artifacts/reviews/backpack-0103/`.
 
 Validação final desta revisão: **565 testes JavaScript passaram** (`node --test --test-concurrency=4 tests/*.test.js`); build e verificador Pages passaram. A execução paralela sem limite foi interrompida durante a concorrência com a reimportação geográfica; a repetição limitada concluiu sem falhas. O botão temporário foi validado por clique em desktop e viewport mobile, nas duas direções.
+
+## Aprovação · Uso futuro em trabalhos de entrega
+
+Botão temporário removido após avaliação do dono. As ações permanecem em Config → Actions e na API da personagem: `removeBackpack()` / `wearBackpack()`, com `canRemoveBackpack` / `canWearBackpack` para verificar disponibilidade e `backpackBusy` / `backpackWorn` para acompanhar conclusão e estado.
+
+**Notação para entregas futuras:** reutilizar essas ações ao retirar/guardar encomendas. A tarefa deve aguardar `backpackBusy === false` antes de avançar e conferir `backpackWorn` para distinguir conclusão de cancelamento por movimento. Tirar/colocar a mochila é apenas uma animação; não modifica inventário, entrega, recompensa ou progresso. A integração com trabalhos de entrega fica para a respectiva spec, sem adicionar regras de missão nesta PR.
+
+Validação após remoção do botão: 15 testes de mochila/seleção passaram; build e verificador Pages passaram. Referências ao botão e seu CSS removidos integralmente.

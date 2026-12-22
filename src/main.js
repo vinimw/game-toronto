@@ -1132,31 +1132,7 @@ manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running
   play:()=>{const on=avatar.toggleHoldRun();showToast(on?'Running in place · open Actions and tap again to stop':'Running stopped',3500);return true;}});
 const gestureActions=character.actions==='clips'?manButtons:approvedActions;
 const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||ridingStreetcar();
-// TEMP · spec 0103: direct on-screen trigger for the owner's animation review.
-// Remove this button and its CSS after the motion is approved; Config → Actions remains.
-const backpackTestButton=character.id==='woman'?document.createElement('button'):null;
-if(backpackTestButton){
-  backpackTestButton.id='btn-backpack-test';
-  backpackTestButton.type='button';
-  backpackTestButton.className='small-button backpack-test-button';
-  backpackTestButton.textContent='Test: take off backpack';
-  backpackTestButton.addEventListener('click',()=>{
-    if(gestureBlocked())return;
-    if(avatar.canRemoveBackpack)avatar.removeBackpack();
-    else if(avatar.canWearBackpack)avatar.wearBackpack();
-    updateGestureActions();
-  });
-  $('app').append(backpackTestButton);
-}
-
 function updateGestureActions(){
-  if(backpackTestButton){
-    backpackTestButton.hidden=gestureBlocked();
-    const disabled=!avatar.canRemoveBackpack&&!avatar.canWearBackpack;
-    if(backpackTestButton.disabled!==disabled)backpackTestButton.disabled=disabled;
-    const label=avatar.backpackBusy?'Backpack animation…':avatar.backpackWorn?'Test: take off backpack':'Test: put on backpack';
-    if(backpackTestButton.textContent!==label)backpackTestButton.textContent=label;
-  }
   if(!modalOpen)return;
   for(const {id,available} of gestureActions){
     const button=$(id);
