@@ -58,7 +58,7 @@ import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-pr
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {regionAssets,shouldPrefetch} from './preload-plan.js';
-import {getCharacter,isCharacterId} from './characters/registry.js';
+import {getCharacter,isCharacterId,characterAssets} from './characters/registry.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
 import {takeHandoff} from './characters/handoff.js';
@@ -113,7 +113,7 @@ let chosen=null;try{chosen=savedCharacterChoice(localStorage);}catch{/* storage 
 const character=getCharacter(isCharacterId(requested)?requested:chosen);
 const characterFiles=characterLoader(character.id);
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
-if(!handoff)progress.addTotal('download',assets.expectedBytes(character.asset));
+if(!handoff)for(const path of characterAssets(character))progress.addTotal('download',assets.expectedBytes(path));
 // Review-only shortcut (?idle-first=1&idle-repeat=3) to shorten the idle action waits in dev.
 const greetingTiming={};
 if(import.meta.env.DEV){
@@ -126,13 +126,13 @@ const player=new PlayerController();
 let storage;try{storage=localStorage;}catch{}
 const gameState=createGameState(storage);
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
-// Specs 0103 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
+// Specs 0104 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
 const economy=createEconomy(gameState);
 const demoFixtures=demoEnabled(location.search);
 const albumMemories=demoFixtures?[...memories,...DEMO_MEMORIES]:memories;
 const albumAchievements=demoFixtures?DEMO_ACHIEVEMENTS:[];
 const progression=createProgression(gameState,{memories:albumMemories,achievements:albumAchievements});
-let jobs=null,worldMarkers=null,placedShops=[],jobPositions={},worldMarkerList=[],nearWorld=null,lastWorldAction=0,previousNavigation=null;
+let backpackSynced=false,jobs=null,worldMarkers=null,placedShops=[],jobPositions={},worldMarkerList=[],nearWorld=null,lastWorldAction=0,previousNavigation=null;
 const money=n=>'$'+n;
 const inputs={keys:new Set(),joystickX:0,joystickY:0,runMode:false};
 const runModeButtons=[$('btn-run-mode'),$('mobile-run')];
@@ -203,7 +203,7 @@ async function ensureAvatar(){
       [{id:'retry',label:'Try again'},{id:'simple',label:'Continue with the simple character'}]);
     if(choice==='simple'){avatarSettled=true;return;}
     progress.reset();
-    progress.addTotal('download',assets.expectedBytes(character.asset));
+    for(const path of characterAssets(character))progress.addTotal('download',assets.expectedBytes(path));
     $('transition-label').textContent='Loading Toronto…';
     avatar.retryApproved();
   }
@@ -702,7 +702,7 @@ function rideFerry(dt){
 }
 function ferryTickets(){return gameState.itemCount(FERRY_TICKET);}
 function renderBagCount(){const n=slotsOf(gameState.state.inventory).length;$('bag-count').textContent=n;$('btn-bag').classList.toggle('has-items',n>0);}
-// Spec 0103 (V16): the 30-slot bag. Selecting a slot shows what it is and what may be done with it; Use and Throw away go through the economy.
+// Spec 0104 (V16): the 30-slot bag. Selecting a slot shows what it is and what may be done with it; Use and Throw away go through the economy.
 function showBag(selected=null,message=''){
   showModal(bagMarkup(gameState.state.inventory,{selected,wallet:economy.balance()})+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
@@ -722,13 +722,13 @@ function showBag(selected=null,message=''){
     box.querySelector('[data-keep]').focus({preventScroll:true});
   };
 }
-// The ticket counter (spec 0103): approaching shows "Buy Toronto Islands ticket ($2)"; one deliberate activation pays and adds the ticket.
+// The ticket counter (spec 0104): approaching shows "Buy Toronto Islands ticket ($2)"; one deliberate activation pays and adds the ticket.
 function buyFerryTicket(){
   const result=economy.purchase({eventId:economy.nextEventId('ferry-counter'),locationId:'jack-layton-ferry-terminal:counter',productId:'ferry-ticket'});
   if(result.ok){renderBagCount();renderWallet();syncGateBarriers();}
   showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?3200:3500);
 }
-// ---- Specs 0103 (V16 to V18): wallet, effects, shops, jobs and the Objectives screen -------------------------------------
+// ---- Specs 0104 (V16 to V18): wallet, effects, shops, jobs and the Objectives screen -------------------------------------
 // Unlocks (memories, achievements) come from the economy's committed events; they are announced in the same toast as the action.
 let unlockNotes=[];
 const unlockText=result=>[...result.achievements.map(a=>`Achievement unlocked: ${a.name}`),
@@ -793,7 +793,7 @@ function refreshWorld(){
   minimapFrame=null;updateJobHud();if(mapOpen)drawExpandedMap();
 }
 function setupWorldInteractions(city,scene){
-  worldMarkers?.dispose();worldMarkers=null;placedShops=[];jobPositions={};worldMarkerList=[];jobs=null;
+  worldMarkers?.dispose();worldMarkers=null;placedShops=[];jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;
   renderWallet();applyEffects(true);
   if(!city?.landmarks||!scene){updateJobHud();return;}
   const anchors=spawnAnchors(city.landmarks);
@@ -1315,6 +1315,8 @@ function requestRecenter(){
 let cameraClearance=null,reviewCameraOverride=null;
 let thumbsUpReviewCamera=null;
 const approvedActions=[
+  {id:'btn-backpack-remove',label:'Take off backpack',description:'Take the backpack off gently',available:()=>avatar.canRemoveBackpack,play:()=>avatar.removeBackpack()},
+  {id:'btn-backpack-wear',label:'Put on backpack',description:'Put the backpack on your shoulders',available:()=>avatar.canWearBackpack,play:()=>avatar.wearBackpack()},
   {id:'btn-wave',label:'Wave',description:'Wave goodbye',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
   {id:'btn-sit',label:'Sit',description:'Sit down',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
   {id:'btn-thumbs-up',label:'Thumbs up',description:'Give a thumbs up',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
@@ -1368,6 +1370,8 @@ if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
 if(reviewCapture){
   window.inspectCharacterRig=()=>avatar.rig?{joints:avatar.rig.joints,controls:avatar.rig.controls}:null;
   window.setCharacterRigPose=pose=>avatar.rig?.setPose(pose);
+  window.reviewBackpack=putOn=>putOn?avatar.wearBackpack():avatar.removeBackpack();
+  window.inspectBackpack=()=>avatar.diagnostics().backpack;
   window.reviewCharacterBlink=amount=>avatar.reviewBlink(amount);
   window.reviewManRun=time=>avatar.reviewRunAt(time);
   window.reviewManLayers=layers=>avatar.reviewLayers(layers);
@@ -1471,8 +1475,8 @@ if(reviewCapture){
     recentering.reset();
   };
 }
-// Dev-only test handle for the browser checks of spec 0103 (stripped from production builds).
-if(import.meta.env.DEV)window.torontoGame={gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
+// Dev-only test handle for the browser checks of spec 0104 (stripped from production builds).
+if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
   get nearWorld(){return nearWorld;},player,refreshWorld,applyEffects,showBag,showObjectives,albumMemories,albumAchievements};
 if(demoFixtures)grantDemoBag(gameState,id=>bagAddItem(gameState.state.inventory,id));
 if(import.meta.env.DEV||reviewCapture)window.inspectLoading=()=>({...progress.snapshot(),error:progress.error?.message??null,
@@ -1610,9 +1614,19 @@ function inspectCameraBody(){
 const viewDirection=new THREE.Vector3(),streetcarPoint=new THREE.Vector3(),NO_TREES=new Set();
 const landmarkFrustum=new THREE.Frustum(),landmarkProjection=new THREE.Matrix4();
 let previous=performance.now(),reviewFrame=0,hudCheckedAt=0;
+// Spec 0104: the woman carries her backpack only while a delivery is in progress. The first sync of a scene is instant (reload
+// with a job in progress keeps the bag on); later changes play the put-on and take-off animations, retried while she is moving.
+function syncBackpack(){
+  if(!jobs||!avatar.hasBackpack)return;
+  const want=Boolean(jobs.active());
+  if(!backpackSynced){backpackSynced=true;avatar.setBackpackWorn(want);return;}
+  if(avatar.backpackBusy||avatar.backpackWorn===want)return;
+  if(want)avatar.wearBackpack();else avatar.removeBackpack();
+}
 function animate(now){
   const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
   if(!manager.active)return;
+  syncBackpack();
   if(!manager.loading){
     coyoteDemo?.update(dt);
     montclairCoyotes.update(dt,manager.active.id==='toronto'?manager.active.scene:null,avatar.root.position,

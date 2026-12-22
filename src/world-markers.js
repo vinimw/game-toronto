@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Spec 0103 (V16/V18): the lightweight interaction aura. A soft golden glow on the ground and a faint column of light mark a place you can
+// Spec 0104 (V16/V18): the lightweight interaction aura. A soft golden glow on the ground and a faint column of light mark a place you can
 // use (a ticket counter, a shop, a job-giver, a parcel's receiver); job points also carry a floating "?" (work) or "✓" (hand over).
 // Blue stays the travel portals' colour. No animation assets, no new rigs: a few shared meshes, one shared pulse, hidden when far away.
 // Everything is shared geometry and material, so a marker costs two small meshes (plus one sprite for jobs) and nothing to build per frame.

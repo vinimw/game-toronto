@@ -1,4 +1,4 @@
-// Spec 0103 (V18): shops, delivery jobs (offers, accept, deliver, cancel, recovery), route distances on the real walk network.
+// Spec 0104 (V18): shops, delivery jobs (offers, accept, deliver, cancel, recovery), route distances on the real walk network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

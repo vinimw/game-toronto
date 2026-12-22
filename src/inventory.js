@@ -1,8 +1,8 @@
-// Spec 0074 (V8) and spec 0103 (V16): the bag. A 30-slot grid over a plain list of item ids.
+// Spec 0074 (V8) and spec 0104 (V16): the bag. A 30-slot grid over a plain list of item ids.
 // The save keeps one id per piece in `gameState.state.inventory` (already part of the save file, so
 // older saves load unchanged); a slot is a stack of the same id up to its `stack` cap. Pure functions: no DOM, no storage.
 export const MAX_SLOTS=30;
-// Catalogue (spec 0103). Caps are implementation defaults, not owner decisions.
+// Catalogue (spec 0104). Caps are implementation defaults, not owner decisions.
 //   stack: pieces per slot · max: pieces she may hold in total (optional) · category: ticket | consumable | key | keepsake | delivery
 //   protected: never used, discarded or sold by the ordinary actions · discard: may be thrown away after a confirmation
 //   use: {effect} makes the piece usable (stored consumables) · keyFor: lock ids a key opens (reusable unless `singleUse`)

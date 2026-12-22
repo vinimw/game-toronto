@@ -7,7 +7,7 @@ export {WALK_SPEED,RUN_SPEED,MAX_MULTIPLIER,SPEED_STEP} from './player-speed-set
 // One controller for the persistent avatar, independent of region and saved progress.
 export class PlayerController {
   constructor(){this.multiplier=1;this.boost={walk:1,run:1};}
-  // Spec 0103 (V16): temporary effects (the café 2× boost) as factors of her normal speed. They never stack on the debug multiplier:
+  // Spec 0104 (V16): temporary effects (the café 2× boost) as factors of her normal speed. They never stack on the debug multiplier:
   // while the debug multiplier is above 1 it alone decides the speed, otherwise the effects do.
   setBoost({walk=1,run=1}={}){this.boost={walk:Number.isFinite(walk)&&walk>0?walk:1,run:Number.isFinite(run)&&run>0?run:1};return this.boost;}
   effectiveMultiplier(running=false){return this.multiplier>1?this.multiplier:(running?this.boost.run:this.boost.walk);}

@@ -55,4 +55,4 @@ Task V9 do board (issue #44): estender a Centre Island do V8 até Centreville, o
 ## Notas posteriores
 *(append-only)*
 - Spec 0076 (V10): o contorno sul passa a ser a relação 1740345 inteira (os cortes artificiais da janela `SOUTH_WINDOW` deixam de existir), `OPEN_ROUTES` abre as três rotas e a ilha ganha as zonas de Hanlan's Point e Ward's Island. O contrato do ticket não mudou.
-- 2026-12-22: spec 0103 (V16–V18) — o ticket de ida e volta passa a custar $2; máximo de 1 mantido.
+- 2026-12-22: spec 0104 (V16–V18) — o ticket de ida e volta passa a custar $2; máximo de 1 mantido.

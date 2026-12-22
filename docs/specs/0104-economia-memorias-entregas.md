@@ -1,9 +1,9 @@
-# 0103 · Economia, memórias e entregas (V16, V17, V18)
+# 0104 · Economia, memórias e entregas (V16, V17, V18)
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-22
 - **Área:** economia, memórias, inventário, interação, mapa, persistência
-- **Depende de:** 0043, 0074, 0075, 0076, 0077, 0083, 0088
+- **Depende de:** 0043, 0074, 0075, 0076, 0077, 0083, 0088, 0103 (mochila da personagem feminina)
 - **Afeta:** 0074/0075/0076 (ticket da balsa passa a custar $2), 0077 (TTC segue gratuito), save em `localStorage` (versão 2 → 3), HUD e mapa local
 - **Specs lidas antes de começar:** 0043, 0074, 0075, 0076, 0077, 0083, 0088
 
@@ -18,10 +18,11 @@ As três tarefas entram numa única PR porque formam uma cadeia de dependência:
 **Contratos.**
 - *Carteira e inventário:* `src/economy.js` é uma fábrica pura sobre `gameState`. O inventário continua uma lista plana de ids; os espaços são calculados como pilhas (máximo 30). Ids legados desconhecidos ocupam um espaço por unidade e nunca são descartados.
 - *Transação:* `purchase({eventId, locationId, productId})` valida saldo, capacidade e a recusa "já tem ticket de balsa", é idempotente por `eventId` (recibos, limite 200) e atômica (snapshot e rollback). Emite eventos tipados `purchase` e, para consumíveis, `consume` encadeado.
-- *Efeitos:* guardados como expiração em ms (`progress.effects`); fator de velocidade limitado a 2×; o multiplicador de debug, quando maior que 1, decide sozinho e não acumula com o bônus. Valores PROPOSTOS (refrigerante +5%/45 s, cerveja −5% só na corrida/30 s, refeição +10%/90 s) aguardam o dono.
-- *Memórias e conquistas (V17):* `src/progression.js`, gatilhos declarativos (chegada, interação, compra com estabelecimento E produto exatos, item, memória pré-requisito), desbloqueio único, persistência em `achievements`, álbum e tela de conquistas. Só fixtures sintéticas (`?demo-fixtures=1`); conteúdo real é do dono.
+- *Efeitos (regras do dono, 2026-12-22):* toda bebida (cafés, matcha, refrigerante e cerveja) dá o mesmo `drink-boost`: 2× andando e correndo por 5 min. Refeição dá `meal-boost`: 2× por 10 min. Não acumulam entre si: repetir bebida (ou refeição) só renova a contagem. Bebida e refeição juntas multiplicam para 3×, só enquanto as duas estão ativas; quando uma termina, resta 2× pelo tempo da outra (`MAX_SPEED_FACTOR=3`). Guardados como expiração em ms (`progress.effects`). O multiplicador de debug, quando maior que 1, decide sozinho e não acumula com o bônus. A cerveja deixou de reduzir a corrida.
+- *Memórias e conquistas (V17):* conteúdo real fica para uma próxima etapa (decisão do dono); nesta PR só a infraestrutura e fixtures. `src/progression.js`, gatilhos declarativos (chegada, interação, compra com estabelecimento E produto exatos, item, memória pré-requisito), desbloqueio único, persistência em `achievements`, álbum e tela de conquistas. Só fixtures sintéticas (`?demo-fixtures=1`); conteúdo real é do dono.
 - *Lojas (V18):* `src/shops.js`; Second Cup com 4 bebidas a $3 (aprovado). Vínculos de bar e restaurante são PROVISÓRIOS (Kushi, Yakitori Izakaya, Street Grill Bar) e precisam ser trocados pelo dono.
 - *Entregas (V18):* `src/delivery-jobs.js`, `src/job-points.js`; ~30 pontos, 10 doadores fixos com marcador "?" no mapa e em 3D, rota a pé ≤ 1 km (tabela gerada por `tools/build-job-routes.mjs` sobre a rede de calçadas, com `--check`), um trabalho ativo, +$10 uma única vez (id `${job}:reward`), cancelamento com confirmação pelo menu Objectives (tecla O), persistência e recuperação.
+- *Mochila (personagem feminina):* a mochila da spec 0103-mochila fica guardada fora de missões. Ao aceitar uma entrega ela é vestida com a animação existente (`wearBackpack`); ao entregar ou cancelar, é retirada (`removeBackpack`). O primeiro estado de cada cena é instantâneo (`setBackpackWorn`), então recarregar com missão ativa mantém a mochila nas costas. Se ela estiver se movendo ou em outro gesto, a troca é repetida até poder tocar a animação.
 - *Interação:* aura dourada (disco e coluna aditivos) para ações contextuais; azul segue reservado a portais. Prioridade em `interact()`: bonde, metrô, balsa, mundo (lojas e entregas), portal, memória; trava de 400 ms contra ativação dupla.
 
 ## Alternativas consideradas
@@ -37,7 +38,7 @@ As três tarefas entram numa única PR porque formam uma cadeia de dependência:
 ## Resultado
 `node --test tests/*.test.js`: 607 testes passam (46 novos em economy, progression e delivery-jobs); build de Pages verificado. Navegador (Playwright): início com $10 e doador no spawn; aceitar, rota e cancelar entrega; grade de 30 espaços; menu da Second Cup, compra, efeito 2× e desbloqueios; balsa a $2 em viewport móvel com recusa de ticket duplicado. Não rodados: `npm run check:importer`.
 
-**Validação do dono (pendente):** preços e efeitos propostos; textos de memórias e conquistas reais; vínculos reais de bar e restaurante; pontos de entrega; desempenho em celular.
+**Validação do dono (pendente):** textos de memórias e conquistas reais (adiados); vínculos reais de bar e restaurante; pontos de entrega; desempenho em celular.
 
 ## Notas posteriores
 *(append-only)*

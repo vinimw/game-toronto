@@ -1,4 +1,4 @@
-// Spec 0103 (V18): delivery jobs. Fixed job-giver points offer a parcel to a rotating receiver at most 1,000 m away on foot;
+// Spec 0104 (V18): delivery jobs. Fixed job-giver points offer a parcel to a rotating receiver at most 1,000 m away on foot;
 // one job at a time; delivering pays exactly once (+$10); cancelling pays nothing and gives the offers back at once.
 // Pure state machine over a game state and the economy (economy.js): no DOM, no scene. Saved in `progress.jobs`:
 //   {status:'idle'|'active', seed, counter, completed, cancelled, active:{id,giverId,receiverId,metres,reward,item,acceptedAt}|null,

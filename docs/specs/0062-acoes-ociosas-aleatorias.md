@@ -18,3 +18,7 @@ Sortear durante uma animação poderia sobrepor gestos ou encurtar a pausa de So
 ## Resultado
 
 O sorteio usa as quatro ações disponíveis para o avatar aprovado. A escolha anterior continua excluída mesmo após movimento. Depois de sentar, a personagem usa a subida existente antes de iniciar outra espera. Os testes verificam os intervalos, a exclusão da ação anterior e a suspensão do sorteio enquanto um gesto está ativo.
+
+## Notas posteriores · 0103
+
+A [spec 0103](0103-mochila-da-personagem-feminina.md) acrescenta tirar/colocar a mochila às ações da mulher, respeitando exclusão entre gestos e interrupção por movimento.

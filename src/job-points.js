@@ -1,4 +1,4 @@
-// Spec 0103 (V18): the authored points of the delivery jobs. A point is a public pedestrian spot that already exists in the game:
+// Spec 0104 (V18): the authored points of the delivery jobs. A point is a public pedestrian spot that already exists in the game:
 // an interaction anchor of a landmark (`anchor`, the safe standing point of spawn-link.js), a TTC station arrival (`station`)
 // or a sidewalk spot on the mapped walk network (`xz`, snapped to a footway node by tools/build-job-routes.mjs).
 // Nothing here is a private building, a person or a relationship: a giver is a fixed spot with a "?", a receiver is a spot
