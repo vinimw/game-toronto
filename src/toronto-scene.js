@@ -9,7 +9,7 @@ import {GATE_AURA,insideAura} from './regions.js';
 import {buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees,setBenchTrees} from './toronto-street-art.js';
 import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
-import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,parkedObstacles} from './toronto-traffic.js';
+import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,splitAvenuePlan,parkedObstacles} from './toronto-traffic.js';
 import * as THREE from 'three';
 import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto-context.js';
 import {createSectorStreaming,sectorId,sectorDistance} from './toronto-sectors.js';
@@ -22,6 +22,7 @@ import {buildSpans} from './toronto-spans.js';
 import {crossingObstacles,deckCeiling,underBridge} from './landmark-crossings.js';
 import {buildTrenches} from './trenches.js';
 import {buildMetroPortals,metroRegistry} from './metro.js';
+import {createStreetcarService} from './streetcar-service.js';
 import {createFerryService} from './ferry-service.js';
 import {groundTile} from './toronto-ground.js';
 import {createWaterfront} from './toronto-waterfront.js';
@@ -202,15 +203,28 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const atQuay=([x,z])=>x>5100&&x<7500&&z>1000&&z<2200;
   // Spec 0096: a few cars on Eglinton Ave (W and E), built the first time she comes within 350 m of it (the warm-up fills the
   // whole avenue, so it is not paid at start), moved and drawn only while she is near.
-  const avenuePlan=world.city?.overview?.drives?.length?avenueTrafficPlan(world.city.overview.drives):null;
-  const avenueProbe=avenuePlan?.routes[0]?.points.filter((_,i)=>i%40===0)??[];
-  let avenue=null,avenueLevel=quality,avenueNear=false,avenueCheck=0;
-  const buildAvenue=level=>{avenueLevel=level;
-    avenue?.clearObstacles(physicalObstacles);avenue?.dispose();avenue=null;
-    if(!avenueNear||!avenuePlan?.routes.length)return;
-    avenue=buildTraffic(world,level,{plan:avenuePlan,cars:96,warm:2,scatter:true,drawRadius:420,prefix:'toronto-avenue-car:',name:'toronto:avenue-traffic'});scene.add(avenue.root);
+  // Spec 0099: the same on St Clair Ave, whose cars run beside the streetcar.
+  const avenueOf=(plan,{cars,prefix,name})=>{
+    if(!plan?.routes.length)return null;
+    const probe=plan.routes[0].points.filter((_,i)=>i%40===0);let built=null,level=quality,near=false,check=0;
+    const drop=()=>{built?.clearObstacles(physicalObstacles);built?.dispose();built=null;};
+    const build=()=>{drop();built=buildTraffic(world,level,{plan,cars,warm:2,scatter:true,drawRadius:420,prefix,name});scene.add(built.root);};
+    return {
+      get stats(){return built?.stats??null;},
+      update(dt,position,now){
+        if(position&&now-check>500){check=now;near=probe.some(p=>Math.abs(p[0]-position[0])<350&&Math.abs(p[1]-position[1])<350&&Math.hypot(p[0]-position[0],p[1]-position[1])<350);if(near&&!built)build();}
+        if(!built)return;built.root.visible=near;
+        if(near&&position){built.update(dt,position);built.syncObstacles(physicalObstacles,position);}else built.clearObstacles(physicalObstacles);
+      },
+      setQuality(next){level=next;if(built)build();},
+      dispose:drop,
+    };
   };
-  const nearAvenue=([x,z])=>avenueProbe.some(p=>Math.abs(p[0]-x)<350&&Math.abs(p[1]-z)<350&&Math.hypot(p[0]-x,p[1]-z)<350);
+  const line=world.city?.streetcar??null;
+  const avenue=avenueOf(world.city?.overview?.drives?.length?avenueTrafficPlan(world.city.overview.drives):null,{cars:96,prefix:'toronto-avenue-car:',name:'toronto:avenue-traffic'});
+  const stClair=avenueOf(line?splitAvenuePlan(line.data.carriageways):null,{cars:48,prefix:'toronto-stclair-car:',name:'toronto:stclair-traffic'});
+  // Spec 0099: the 512 St Clair streetcar. She steps off only where she can stand.
+  const streetcar=line?createStreetcarService({scene,line,quality,obstacles:physicalObstacles,canStand:([x,z])=>!physicalObstacles.query(x,z,.38)}):null;
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
   if(gardiner){scene.add(gardiner.root);obstacles.push(...gardiner.obstacles);world.city.gardinerWalker=gardiner.walker;} // spec 0072: walkable deck
   if(bridges){scene.add(bridges.root);obstacles.push(...bridges.obstacles);}
@@ -247,7 +261,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
-    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,quayTraffic:quay?.stats??null,avenueTraffic:avenue?.stats??null,furniture:furniture?.stats??null,
+    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,quayTraffic:quay?.stats??null,avenueTraffic:avenue?.stats??null,stClairTraffic:stClair?.stats??null,streetcar:streetcar?.stats??null,furniture:furniture?.stats??null,
     sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,landmarks:landmarks?.stats()??null,metroPortals:portals.count,waterfront:waterfront?.stats()??null,streetTreesDropped:streetTrees.dropped.length});
   return {
     update(position,velocity,_view,frame){
@@ -258,10 +272,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         const near=Boolean(position)&&atQuay(position);quay.root.visible=near;
         if(near){quay.update(dt,position);quay.syncObstacles(physicalObstacles,position);}else quay.clearObstacles(physicalObstacles);
       }
-      if(avenuePlan&&position&&now-avenueCheck>500){avenueCheck=now;const near=nearAvenue(position);
-        if(near!==avenueNear){avenueNear=near;if(near&&!avenue)buildAvenue(avenueLevel);}}
-      if(avenue){avenue.root.visible=avenueNear;
-        if(avenueNear&&position){avenue.update(dt,position);avenue.syncObstacles(physicalObstacles,position);}else avenue.clearObstacles(physicalObstacles);}
+      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);streetcar?.update(dt,position??null);
       if(position)streaming.update(position,velocity);
       waterfront?.update(position??null,now/1000);
       ferry?.update(dt,position??null);
@@ -269,7 +280,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       if(frame?.camera)landmarks?.skyline(frame.camera.position.toArray(),scene.fog?.color??null);
       if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);}
     },
-    ferry,
+    ferry,streetcar,
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
       // Spec 0018: every sector within the load radius of the spawn is built before the screen opens.
@@ -287,7 +298,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     // Spec 0101: a playable square of the city that is still on its way (she waits at its edge).
     sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectors.find(s=>s.id===id)?.corridor);},
     landmarkBounds:()=>null,
-    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildQuay(profile);if(avenue)buildAvenue(profile);else avenueLevel=profile;buildForest();streaming.rebuild();},
+    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);stClair?.setQuality(profile);streetcar?.setQuality(profile);buildForest();streaming.rebuild();},
     city:state,
     stats:()=>({sectors:[
       ...streaming.stats().sectors,
@@ -301,7 +312,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();ferry?.dispose();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();avenue?.clearObstacles(physicalObstacles);avenue?.dispose();streaming.dispose();furniture?.dispose();
+      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();avenue?.dispose();stClair?.dispose();streetcar?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
   };

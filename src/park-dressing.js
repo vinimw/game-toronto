@@ -8,6 +8,7 @@
 // - floodlight masts (`man_made=mast`) and the playground's swing and play structures (nodes);
 // - trees on the `refs` lawns: neither OSM nor the City's street-tree inventory maps park trees, so they are ESTIMATED: a
 //   jittered 9 m grid, kept 3 m off the mapped paths and 2.5 m off beds, courts and the lawn's edge.
+import {PLAZA_ID,SAPLINGS} from './tower-hill-plaza.js';
 import {polygonObstacle} from './world-obstacles.js';
 
 const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;
@@ -82,6 +83,14 @@ export function dressingLayout(l){
     }
   }
   return out;
+}
+// Spec 0099: the trees of the dressed lawns on St Clair Ave (Churchill Park's estimated ones and Tower Hill Plaza's saplings), drawn by the
+// sectors with the same species models as the street trees.
+export function dressingTrees(landmarks){
+  const park=landmarks?.find(l=>l.id==='churchill-park'),plaza=landmarks?.some(l=>l.id===PLAZA_ID),species={shade:['maple','oak','honey locust','elm'],conifer:['spruce','white pine']};
+  return [...(park?dressingLayout(park).trees:[]).map((t,i)=>({id:'park-tree:'+i,x:t.point[0],z:t.point[1],species:species[t.kind][i%species[t.kind].length],
+    leaf:t.kind==='conifer'?'needleleaved':'broadleaved',dbh:Math.round((t.height-4.5)*5),source:'park'})),
+    ...(plaza?SAPLINGS:[]).map(([x,z],i)=>({id:'plaza-tree:'+i,x,z,species:'serviceberry',leaf:'broadleaved',dbh:9,source:'park'}))];
 }
 // What blocks her: fences, walls of 0.9 m or more and hedges (their runs), masts, trunks, fountain basins, play structures
 // and the swing frame. Courts, beds and lawns are ground.

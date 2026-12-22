@@ -227,7 +227,7 @@ export function addDressing(B,l,ground,{near=true,courtFence=3.2,fence=1.2,rail=
   // Floodlight masts: a 12 m pole with a head of lamps (lit in the evening).
   for(const m of L.masts){const c=P(m),g=ground(...c);B.add(DM.post,new THREE.CylinderGeometry(.09,.14,12,6),mtx(c[0],g+6,c[1]));
     if(near){B.add(DM.post,BOX,mtx(c[0],g+12,c[1],0,[1.2,.25,.25]));B.add(DM.lamp,BOX,mtx(c[0],g+11.8,c[1],0,[1.1,.18,.3]));}}
-  for(const t of L.trees)tree(B,P(t.point),ground,t.height,t.kind);
+  // Spec 0099: the lawn's trees are species models of the sectors (src/park-dressing.js `dressingTrees`), no longer lumps in this file.
   return L;
 }
 // Montclair Avenue Parkette, 48 Montclair Ave (Forest Hill Village, Spadina Rd): its two OSM beds (901401403, 901401404) as

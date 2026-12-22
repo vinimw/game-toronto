@@ -78,6 +78,12 @@ export function place(x,y,z,yaw=0,scale=[1,1,1],pitch=0,roll=0){
   return matrix.compose(new THREE.Vector3(x,y,z),quaternion,new THREE.Vector3(...scale)).clone();
 }
 
+// Spec 0099: the matrix of a unit box stretched into a bar of the given thickness from a to b ([x, y, z]), whatever its slope.
+export function bar(a,b,thick){
+  const p=new THREE.Vector3(...a),q=new THREE.Vector3(...b),length=p.distanceTo(q);
+  return matrix.compose(p.clone().add(q).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),q.sub(p).normalize()),new THREE.Vector3(thick,thick,length+thick*.6)).clone();
+}
+
 // Texture from a painted RGB canvas plus a separate mask canvas stored in alpha.
 // Canvas alpha is premultiplied, so the mask travels through a DataTexture.
 export function maskedTexture(paint,mask,{repeat=true,anisotropy=8}={}){
