@@ -251,7 +251,7 @@ test('a lawn is not drawn under a wood, and keeps its border', () => {
   assert.equal(geometry.attributes.position.count,6);assert.deepEqual([...geometry.attributes.position.array.slice(0,3)],[9.5,0,5]);
 });
 
-test('spec 0104: over the tunnels she stands on the street, never on the tracks below it', () => {
+test('spec 0105: over the tunnels she stands on the street, never on the tracks below it', () => {
   for(const tunnel of line.tunnels)for(let d=0;d<=TUNNEL.length+TUNNEL.inside+10;d+=1)for(let r=-5;r<=5;r+=.5){
     const p=line.axis.at(tunnel.top-tunnel.dir*d,r),y=line.stand(p.x,p.z,20);
     assert.ok(y>=20&&y<=20+PLATFORM.height,`${tunnel.name}: ${y.toFixed(2)} at ${d} m, ${r} m from the axis`);
