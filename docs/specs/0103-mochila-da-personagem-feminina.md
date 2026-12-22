@@ -51,3 +51,7 @@ Botão temporário removido após avaliação do dono. As ações permanecem em 
 **Notação para entregas futuras:** reutilizar essas ações ao retirar/guardar encomendas. A tarefa deve aguardar `backpackBusy === false` antes de avançar e conferir `backpackWorn` para distinguir conclusão de cancelamento por movimento. Tirar/colocar a mochila é apenas uma animação; não modifica inventário, entrega, recompensa ou progresso. A integração com trabalhos de entrega fica para a respectiva spec, sem adicionar regras de missão nesta PR.
 
 Validação após remoção do botão: 15 testes de mochila/seleção passaram; build e verificador Pages passaram. Referências ao botão e seu CSS removidos integralmente.
+
+## Notas posteriores · 0105
+
+A [spec 0105](0105-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.

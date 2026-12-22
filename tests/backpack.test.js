@@ -9,9 +9,9 @@ import {backpackAsset} from '../src/preload-plan.js';
 
 const read=path=>readFile(new URL('../public/'+path,import.meta.url));
 
-test('female loading includes the backpack; male loading stays independent',()=>{
+test('both character downloads include the same backpack',()=>{
   assert.ok(characterAssets(getCharacter('woman')).includes(backpackAsset));
-  assert.deepEqual(characterAssets(getCharacter('man')),['assets/characters/man.glb']);
+  assert.deepEqual(characterAssets(getCharacter('man')),['assets/characters/man.glb',backpackAsset]);
 });
 
 test('backpack export stays within the mobile geometry and download budget',async()=>{
@@ -99,4 +99,36 @@ test('take-off and put-on fade continuously, reverse their path, and cancel gent
   assert.equal(accessory.visible,true);assert.equal(material.opacity,1);
   assert.equal(avatar.diagnostics().backpack.worn,true);
   assert.equal(original.opacity,1);
+});
+
+test('male backpack follows Mixamo, supports both actions and remains independent from the woman',async()=>{
+  const {prepareManAvatar}=await import('../src/man-character/man-avatar.js');
+  const {collectResources,disposeScene}=await import('../src/scene-resources.js');
+  const [{asset:man},{asset:woman},{asset:bag}]=await Promise.all([
+    read(getCharacter('man').asset).then(readRigSource),read(getCharacter('woman').asset).then(readRigSource),read(backpackAsset).then(readRigSource),
+  ]);
+  const root=new Group(),femaleRoot=new Group();
+  const baseline=prepareManAvatar(man,new Group(),{height:1.91,headScale:1.14});
+  const avatar=prepareManAvatar({...man,backpack:bag.scene},root,{height:1.91,headScale:1.14});
+  prepareApprovedAvatar({...woman,backpack:bag.scene},femaleRoot,{greeting:{firstDelay:999}});
+  assert.equal(avatar.diagnostics().scale,baseline.diagnostics().scale);
+  const maleBag=root.getObjectByName('man-backpack'),femaleBag=femaleRoot.getObjectByName('woman-backpack');
+  assert.equal(maleBag.parent.name,'mixamorigSpine2');
+  const maleMesh=maleBag.getObjectByProperty('isMesh',true),femaleMesh=femaleBag.getObjectByProperty('isMesh',true);
+  assert.equal(maleMesh.geometry,femaleMesh.geometry);
+  assert.notEqual(maleMesh.material,femaleMesh.material);
+  const local=maleBag.matrix.clone();
+  const step=(seconds,speed=0,options={})=>{for(let t=0;t<seconds;t+=1/60){root.position.x+=speed/60;root.rotation.y+=speed*.001;avatar.update(1/60,speed,options);}};
+  step(1,2);step(1,5,{sprinting:true});root.updateMatrixWorld(true);
+  assert.ok(maleBag.matrixWorld.elements.every((v,i)=>Math.abs(v-new Matrix4().multiplyMatrices(maleBag.parent.matrixWorld,local).elements[i])<1e-6));
+  assert.equal(avatar.removeBackpack(),false,'cannot start while moving');
+  step(.1);assert.equal(avatar.removeBackpack(),true);assert.equal(avatar.playAction('dance'),false);
+  step(1.8);const alpha=maleMesh.material.opacity;
+  assert.ok(alpha>0&&alpha<1);assert.equal(femaleMesh.material.opacity,1);
+  step(.4,1);assert.equal(avatar.backpackWorn,true);assert.equal(maleMesh.material.opacity,1);
+  step(.1);assert.equal(avatar.removeBackpack(),true);step(3);assert.equal(maleBag.visible,false);
+  assert.equal(femaleBag.visible,true);assert.equal(avatar.wearBackpack(),true);step(3);assert.equal(maleBag.visible,true);
+  avatar.update(.01,0,{quality:'low',castShadow:true});assert.equal(maleMesh.castShadow,false);
+  let disposed=false;maleMesh.geometry.addEventListener('dispose',()=>{disposed=true;});
+  disposeScene(femaleRoot,collectResources(root));assert.equal(disposed,false,'unchosen female must not dispose shared chosen backpack geometry');
 });

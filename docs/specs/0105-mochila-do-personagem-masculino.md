@@ -1,0 +1,37 @@
+# 0105 · Mochila no personagem masculino
+
+- Status: implementada
+- Área: personagem, assets, render, performance, ui
+- Depende de: 0064 (rig Mixamo), 0065 (seleção/handoff), 0066 (proporção e caminhada), 0103 (mochila e ações).
+- Afeta: carregamento dos personagens, encaixe e ações da mochila, Config → Actions.
+
+## Decisão e motivo
+
+Usar no homem o mesmo GLB otimizado da mochila da mulher, com encaixe e alvos de mãos calibrados para o rig Mixamo. Reutilizar a sequência de tirar/colocar e a mesma API para futuros trabalhos de entrega. Disponibilizar as ações em Config → Actions, sem recriar o botão temporário já removido.
+
+Compartilhar a carga e os recursos gráficos da mochila na seleção, com materiais de fade e estado independentes por avatar. Contar o download compartilhado uma única vez. Medir o corpo antes de acrescentar o acessório para preservar altura/câmera/colisões.
+
+## Alternativas
+
+Descartados duplicar o GLB, copiar a animação inteira ou usar as coordenadas da mulher sem adaptação. A diferença entre os esqueletos exige apenas mapeamento dos braços, ajuste do encaixe e dos alvos das mãos.
+
+## Referências lidas
+
+0064, 0065, 0066, 0103; README das specs e implementação atual das duas personagens.
+
+## Resultado
+
+- Mesmo GLB de 15.981 triângulos da spec 0103, sem cópia ou alteração do binário. O loader compartilhado faz uma decodificação e fornece a mesma geometria/texturas aos dois personagens; cada um mantém material de fade e estado próprios.
+- Encaixe no `mixamorigSpine2`, em escala 0,30 e posição de bind `[0, 0.49, -0.15]`. Corpo medido antes do acessório, preservando a escala 1,91 m e o enquadramento.
+- Mapeamento dos braços Mixamo para o controlador comum; alvos das mãos ajustados à altura masculina, cotovelos baixos e mão direita seguindo a alça real para não esticar a regata.
+- Ações em Config → Actions e API `removeBackpack()` / `wearBackpack()` compatíveis com os futuros trabalhos de entrega. Interrupção por movimento, reset e sombras por qualidade preservados. Não há botão temporário na tela.
+- Seleção conta os bytes da mochila uma única vez. Ao descartar o personagem não escolhido, geometria/texturas compartilhadas do escolhido permanecem vivas.
+- Não altera geografia, missões, inventário ou assets fonte.
+
+## Validação
+
+- 35 testes direcionados passaram durante a adaptação: mochila, personagens, caminhada e seleção, incluindo escala, cancelamento, isolamento de material e descarte do personagem não escolhido.
+- Revisão visual frontal/lateral/traseira e momentos de tirar/colocar; calibração dos cotovelos refeita após observar estiramento da regata na primeira pose.
+- Smoke test real por Config → Actions em desktop e viewport mobile: tirar e recolocar concluídos, zero erros JavaScript.
+- Seleção dos dois personagens → jogo com o homem: uma única requisição da mochila, zero erros JavaScript, jogo visível. Evidências locais em `artifacts/reviews/man-backpack-0105/`.
+- **566 testes JavaScript passaram** (`node --test --test-concurrency=4 tests/*.test.js`); `npm run build` e `node tools/check-pages-dist.mjs` passaram. Não foi repetida a reimportação geográfica, pois não há mudança de geografia.

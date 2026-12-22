@@ -1116,16 +1116,19 @@ function requestRecenter(){
 }
 let cameraClearance=null,reviewCameraOverride=null;
 let thumbsUpReviewCamera=null;
-const approvedActions=[
+const backpackActions=[
   {id:'btn-backpack-remove',label:'Take off backpack',description:'Take the backpack off gently',available:()=>avatar.canRemoveBackpack,play:()=>avatar.removeBackpack()},
   {id:'btn-backpack-wear',label:'Put on backpack',description:'Put the backpack on your shoulders',available:()=>avatar.canWearBackpack,play:()=>avatar.wearBackpack()},
+];
+const approvedActions=[
+  ...backpackActions,
   {id:'btn-wave',label:'Wave',description:'Wave goodbye',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playWave()},
   {id:'btn-sit',label:'Sit',description:'Sit down',available:()=>avatar.canPlayIdleAction,play:()=>avatar.playSit()},
   {id:'btn-thumbs-up',label:'Thumbs up',description:'Give a thumbs up',available:()=>avatar.canPlayThumbsUp,play:()=>avatar.playThumbsUp()},
   {id:'btn-sleepy',label:'Sleepy',description:'Make a sleepy gesture',available:()=>avatar.canPlaySleepy,play:()=>avatar.playSleepy()},
 ];
 // Spec 0064: the man's clips replace the approved gestures, one button per clip.
-const manButtons=manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}));
+const manButtons=[...backpackActions,...manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}))];
 manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward on its own',available:()=>true,
   play:()=>{setAutoRun(true);showToast('Auto running · tap or press a key to stop',4000);return true;}});
 manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,

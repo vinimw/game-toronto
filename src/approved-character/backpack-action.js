@@ -9,7 +9,10 @@ export function backpackPose(time,puttingOn=false){
 }
 
 export class BackpackAction {
-  constructor(backpack,bones,visual){
+  constructor(backpack,bones,visual,{gripX=.105,gripY=.79,gripZ=.025,bendX=1,bendY=.1,bendZ=.55,followHandle=false}={}){
+    this.gripX=gripX;this.gripY=gripY;this.gripZ=gripZ;
+    this.bendX=bendX;this.bendY=bendY;this.bendZ=bendZ;this.followHandle=followHandle;
+    this.handleTarget=new Vector3();
     this.backpack=backpack;this.visual=visual;
     this.arms=['L','R'].map(side=>['UpperArm','Forearm','Hand'].map(part=>bones.get(part+'.'+side)));
     this.saved=this.arms.flat().map(()=>new Quaternion());
@@ -73,11 +76,16 @@ export class BackpackAction {
       upper.getWorldPosition(this.a);fore.getWorldPosition(this.b);hand.getWorldPosition(this.c);
       const l1=this.a.distanceTo(this.b),l2=this.b.distanceTo(this.c);
       // Left hand releases the strap first; the right guides the bag to the hip.
-      this.target.set(side*(.105+(i?travel*.15:0)),.79-(i?travel*.19:0),.025+travel*.025);
+      this.target.set(side*(this.gripX+(i?travel*.15:0)),this.gripY-(i?travel*.19:0),this.gripZ+travel*.025);
       this.visual.localToWorld(this.target);
+      if(i&&this.followHandle){
+        this.backpack.updateWorldMatrix(true,false);
+        this.backpack.localToWorld(this.handleTarget.set(0,.90,0));
+        this.target.lerp(this.handleTarget,travel);
+      }
       this.direction.subVectors(this.target,this.a);const distance=MathUtils.clamp(this.direction.length(),Math.abs(l1-l2)+.001,(l1+l2)*.97);
       this.direction.normalize();this.target.copy(this.a).addScaledVector(this.direction,distance);
-      this.bend.set(side,.1,.55).transformDirection(this.visual.matrixWorld).projectOnPlane(this.direction).normalize();
+      this.bend.set(side*this.bendX,this.bendY,this.bendZ).transformDirection(this.visual.matrixWorld).projectOnPlane(this.direction).normalize();
       const along=(l1*l1+distance*distance-l2*l2)/(2*distance);
       this.elbow.copy(this.a).addScaledVector(this.direction,along).addScaledVector(this.bend,Math.sqrt(Math.max(0,l1*l1-along*along)));
       const weight=reach*(i?1:1-.85*travel);

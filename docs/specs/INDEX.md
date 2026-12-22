@@ -109,3 +109,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0102](0102-mapa-ao-sul-da-bloor.md) | Mapa ao sul da Bloor St W: Lansdowne a Spadina até a borda sul, tudo jogável, lojas no estilo da Forest Hill Village | proposta | mapa-dados, render, performance | 0019, 0077, 0083, 0088, 0089; `tools/fetch_toronto_south.py`, `tools/toronto_corridor.py` (`SOUTH_BOXES`), importador |
 
 | [0103](0103-mochila-da-personagem-feminina.md) | Mochila fornecida nas costas da personagem feminina | implementada | personagem, assets, render, performance | 0005, 0014, 0063, 0065 |
+
+| [0105](0105-mochila-do-personagem-masculino.md) | Mesma mochila e ações de tirar/colocar no personagem masculino | implementada | personagem, assets, render, performance, ui | 0064, 0065, 0066, 0103 |
