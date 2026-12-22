@@ -34,7 +34,7 @@ function mapIntersects(points,frame){
   return bounds[0]<=frame[2]&&bounds[2]>=frame[0]&&bounds[1]<=frame[3]&&bounds[3]>=frame[1];
 }
 
-export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null}={}){
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null,jobMarkers=[]}={}){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const compact=zoom==='minimap';
@@ -303,6 +303,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     offset:close(portal.position,position,18)?17:0});
   for(const point of memories)marker(point,{color:'#b95164',radius:5,
     offset:close(point,position,18)||portals.some(portal=>close(portal.position,point,14))?-17:0});
+  // Spec 0103 (V18): delivery jobs. A gold "?" is someone with work; the gold square with a check is where the parcel goes.
+  for(const job of jobMarkers){
+    const [x,y]=xy(job.at);if(x<-12||x>width+12||y<-12||y>height+12)continue;
+    const r=compact?6:8;
+    ctx.beginPath();if(job.kind==='receiver')ctx.rect(x-r,y-r,2*r,2*r);else ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle='#f7c948';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#5b3b08';ctx.font=`900 ${r+3}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(job.kind==='receiver'?'✓':'?',x,y+.5);ctx.textBaseline='alphabetic';
+  }
   // Spec 0018: the character's dot carries a pointer toward where she faces (north is up).
   const [playerX,playerY]=xy(position);
   const showPlayer=playerX>=0&&playerX<=width&&playerY>=0&&playerY<=height;

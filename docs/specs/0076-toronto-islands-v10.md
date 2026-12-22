@@ -75,3 +75,4 @@ Task V10 do board (issue #45): abrir Ward's Island e Hanlan's Point como destino
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-22: spec 0103 (V16–V18) — a compra do ticket das ilhas passa pelo serviço de transações (evento `purchase`, id idempotente).

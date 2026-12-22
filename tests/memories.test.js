@@ -41,7 +41,7 @@ test('migration, discovery and explicit unlock persist once without duplicating 
   assert.equal(game.unlockMemory(MEMORY_ID),false);
   game.save();
   assert.equal(writes,2);
-  assert.equal(JSON.parse(values.get(key)).version,2);
+  assert.equal(JSON.parse(values.get(key)).version,3);
   assert.deepEqual(createGameState(storage).state,game.state);
   assert.deepEqual(game.state.inventory,['item']);
   assert.deepEqual(game.state.progress,{task:1});
@@ -58,7 +58,7 @@ test('progress saved under the previous project name migrates to the new key and
   assert.deepEqual(game.state.progress,{task:1});
   assert.equal(values.has(current),false);
   game.save();
-  assert.equal(JSON.parse(values.get(current)).version,2);
+  assert.equal(JSON.parse(values.get(current)).version,3);
   assert.equal(values.get(legacy),legacyRaw,'legacy key is read-only');
   values.set(current,JSON.stringify({version:2,discoveredMemories:[],unlockedMemories:[],inventory:['new'],progress:{}}));
   assert.deepEqual(createGameState(storage).state.inventory,['new']);
