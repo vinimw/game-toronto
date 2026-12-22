@@ -1026,7 +1026,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         out[sid]['trees'].append({'source': 'toronto', 'id': tree['id'], 'x': round(x, 2), 'z': round(z, 2), 'leaf': None,
                                   'species': tree['species'], 'dbh': number(tree['dbh'])})
     # Spec 0078 (revisão 2): estimated trees in Midtown's small parks (no open dataset maps park trees).
-    from toronto_corridor import estimate_park_trees, estimate_yard_trees, YARD_BOXES
+    from toronto_corridor import estimate_park_trees, estimate_yard_trees, YARD_BOXES, OPEN_GRASS
     parks, walks, avoid, yards, park_names = [], [], [], [], {}
     for element in (e for e in raw['elements'] if e['type'] == 'way'):
         tags, ids = element.get('tags', {}), element.get('nodes', [])
@@ -1039,6 +1039,9 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
         if tags.get('leisure') == 'park' and ids[0] == ids[-1]:
             parks.append((element['id'], pts))
             park_names[element['id']] = tags.get('name')
+        elif element['id'] in OPEN_GRASS and ids[0] == ids[-1]:
+            parks.append((element['id'], pts))  # spec 0097 (revisão 2): Keewatin Park's lawn
+            park_names[element['id']] = OPEN_GRASS[element['id']]
         elif tags.get('landuse') == 'residential' and ids[0] == ids[-1] and any(w <= cx <= e and n <= cz <= s for w, n, e, s in YARD_BOXES):
             yards.append((element['id'], pts))  # spec 0097
         elif ids[0] == ids[-1] and (tags.get('natural') in ('wood', 'scrub') or tags.get('leisure') in ('swimming_pool', 'garden')):

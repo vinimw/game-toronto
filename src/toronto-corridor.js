@@ -424,7 +424,8 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const mapped=(data.points??[]).filter(p=>p.type==='tree').map(p=>({id:p.osmId,x:p.x,z:p.z,species:p.tags?.species??p.tags?.genus??'',leaf:p.tags?.leaf_type,dbh:null,inScene:true,source:'osm'}));
   const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||
     sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
-    obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1);
+    obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1)||
+    (sherwood?.treeFree??[]).some(c=>Math.hypot(c.x-t.x,c.z-t.z)<c.r);
   const tdFrontageTrees=new Set([12069145634,12069145635,12069145636,659588]);
   // Spec 0095: the mapped woods (Cedarvale Ravine and the other ravines) get an estimated canopy, kept off trails and streets.
   const paths=sector.features.filter(f=>f.kind==='path');

@@ -23,6 +23,15 @@ O dono conferiu a PR no jogo e no Street View e pediu: o caminho do ponto da câ
 - **Caminho do Keewatin Park:** as calçadas `105781344` e `105781355` ganham faixa de concreto de 3 m com borda de tijolo e faixas de tijolo cruzando a cada 5 m; ao longo da principal, jardineiras de concreto com arbustos, bancos e postes pretos, alternando os lados. Peças sólidas com obstáculos de colisão.
 - Main (PRs 94, 96, 97 e outras) mesclada na branch; dados do mapa regerados em cima dela (1 049 setores jogáveis, 1 243 no total).
 
+### Revisão 2 · Banco da trilha, playground e Keewatin Park mais detalhado
+O dono pediu um banco virado para o gramado na trilha (6162 L · 7140 N), um playground para crianças ao lado da piscina infantil (6265 L · 7246 N) e gráficos melhores no Keewatin Park (5657 L · 6722 N), "mais como a foto" (arbustos densos, bancos de metal, tijolo texturizado, pilares com grade de ferro, árvores).
+- **`src/sherwood-dressing.js` reescrito** (por coordenada, não por setor): arbustos em aglomerados de blobs com flores no lugar das esferas lisas; postes de ferro fundido com lanterna; bancos de parque com ripas, braços e laterais fundidas; concreto com juntas, borda de tijolo em tons variados e faixas cruzadas (sem borda perto de outras calçadas, para não desalinhar nos cruzamentos); jardineiras com arbustos densos; pilares de tijolo com grade de ferro na boca da rua.
+- **Banco da trilha:** perto de (6169, −7141), ao lado da calçada `34387893`, virado para o gramado.
+- **Playground:** em (6272, −7250): piso de cavacos, meio-fio, estrutura com escorregador, escada e parede de escalada, balanços, brinquedos de mola, caixa de areia e banco. As árvores estimadas ficam fora da área (`treeFree`).
+- **Mais árvores no Keewatin Park:** o gramado `122480059` entra como parque aberto (`OPEN_GRASS`) com árvores estimadas mais densas.
+- Main (PR 98, spec 0102) mesclada; os dados foram regerados pelo importador. O serial dos cruzamentos do Sherwood passou a −94000 (o −93000 ficou com o sul da Bloor).
+- Alternativa descartada: modelo GLB por brinquedo; a geometria procedural é leve e fica em um só grupo.
+
 ## Alternativas consideradas
 - Só ampliar o mapa e não desenhar campos: descartado; o parque ficaria um gramado liso com mata, sem o que o define (beisebol, splash pad, quadras).
 - Um landmark de parque gerado em Node (como o Churchill Park, 0085): descartado; é um modelo por parque e o Sherwood Park cruza vários setores.
@@ -42,7 +51,7 @@ O Sherwood Park, o Blythwood Ravine Park e a Mount Pleasant Rd ao norte da Eglin
 
 Verificado em capturas no jogo (renderização por software do contêiner, 1–11 FPS, por isso sem medida de FPS): Sherwood Park de cima e do chão, ruas de casas ao norte e a Eglinton W na Sake Bar Kushi, antes e depois. **Fica de fora:** o diamante de beisebol aparece só em campos grandes o bastante e precisa de conferência visual do dono; lojas na Mount Pleasant (spec 0098 cuida das janelas da Eglinton); medida de FPS em celular real (AGENTS.md pede antes de ampliar).
 
-Links de teste: `?spawn=5900,-7110,0` (Sherwood Ave, ruas de casas), `?spawn=6190,-7160,0` (Sherwood Park), `?spawn=4677,-5840,0` (Sake Bar Kushi, quintais com árvores), `?spawn=5663,-6720,0` (ponto da câmera do Street View, olhando ao norte), `?spawn=5659,-6745,0` (caminho do Keewatin Park), `?spawn=6016,-7027,90` (entrada do Sherwood Park).
+Links de teste (revisão 2: `?spawn=6162,-7140,0` banco, `?spawn=6265,-7246,0` playground, `?spawn=5657,-6722,0` Keewatin): `?spawn=5900,-7110,0` (Sherwood Ave, ruas de casas), `?spawn=6190,-7160,0` (Sherwood Park), `?spawn=4677,-5840,0` (Sake Bar Kushi, quintais com árvores), `?spawn=5663,-6720,0` (ponto da câmera do Street View, olhando ao norte), `?spawn=5659,-6745,0` (caminho do Keewatin Park), `?spawn=6016,-7027,90` (entrada do Sherwood Park).
 
 ## Notas posteriores
 *(append-only)*

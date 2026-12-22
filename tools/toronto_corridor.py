@@ -169,7 +169,10 @@ PARK_TREES = {'min_area': 300, 'max_area': 10000, 'step': 7.0, 'density': .55,
               'dense': {115224384: .95}, 'lawns': {115224384: ((5702, -6684, 9), (5703, -6662, 5.5))}}
 # Spec 0097: the big lawns of Sherwood Park (any size, by name) get a sparse scatter of mature trees: the open meadow stays open, the trees
 # gather in loose groups (a second, coarser grid decides which groups are planted). The mapped woods keep their own trees (corridor-woods.js).
-OPEN_PARKS = {'Sherwood Park': {'step': 15.0, 'density': .34}, 'Blythwood Ravine Park': {'step': 15.0, 'density': .3}}
+OPEN_PARKS = {'Sherwood Park': {'step': 15.0, 'density': .34}, 'Blythwood Ravine Park': {'step': 15.0, 'density': .3},
+              'Keewatin Park lawn': {'step': 9.0, 'density': .5}}
+# The lawn of Keewatin Park (landuse=grass, no park tag): it takes the OPEN_PARKS rule under this name.
+OPEN_GRASS = {122480059: 'Keewatin Park lawn'}
 # Spec 0097: where the pitches, play areas and pools are drawn on the ground (their `sports` list in the sector): Sherwood Park and its streets.
 SPORTS_BOXES = ((5371, -7703, 7328, -6807),)
 
