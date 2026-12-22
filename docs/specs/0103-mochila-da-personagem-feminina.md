@@ -30,5 +30,6 @@ Specs 0005, 0014, 0063 e 0065; pipeline de assets e registro de licenças.
 - 564 testes JavaScript passaram; os 30 testes de personagem/mochila foram repetidos após a exportação final e passaram.
 - `npm run build` e `node tools/check-pages-dist.mjs` passaram.
 - Exportação visual local em `artifacts/reviews/backpack-0103/`: idle, caminhada e corrida no jogo em 1440×900 e 390×844, além da seleção; zero erros JavaScript. Chrome desktop: 60 FPS ao final da captura; viewport mobile emulado: 38 FPS. Esses números não representam medição em aparelho móvel físico.
+- Smoke test seleção → jogo: mulher selecionada, mochila requisitada uma única vez, jogo visível e zero erros JavaScript.
 - Nenhuma expansão do mapa ou alteração da geografia. Comparação visual frontal, lateral e traseira com o modelo fornecido; GLB e animações originais da mulher preservados.
 - `npm test`: JavaScript concluído; importador geográfico ainda em execução ao preparar a PR.
