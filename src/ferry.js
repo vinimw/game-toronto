@@ -158,7 +158,7 @@ export function ferryMarkup(terminal){
     `<p class="map-note">Routes: OpenStreetMap route relations of the City of Toronto's island ferries.</p>`;
 }
 
-// The ticket counter: free in this prototype (there is no money in the game yet). One ticket is one round trip
+// The ticket counter: the ferry ticket costs $2 (spec 0106). One ticket is one round trip
 // and she holds at most one: no second purchase while one is held, outbound or not.
 export function counterMarkup(status){
   const none=status==='none';
@@ -166,7 +166,7 @@ export function counterMarkup(status){
   return `<p class="eyebrow">TORONTO ISLAND FERRY</p><h2 id="modal-title" class="memory-title">Ferry ticket counter</h2>`+
     `<p class="memory-copy">One ticket is one round trip to the Toronto Islands: you board at a gate, and the same ticket brings you back. You can hold one at a time.</p>`+
     `<div class="metro-map"><section><ol><li class="metro-stop${none?' available':''}"><button type="button" ${none?'data-ticket-buy="ferry-ticket"':'disabled'}><span class="metro-dot"></span>`+
-    `<span class="metro-name">Island ferry ticket</span><small>${none?'free':status==='valid'?'already in your bag':'in use'}</small></button></li></ol></section></div>`+
+    `<span class="metro-name">Island ferry ticket</span><small>${none?'$2':status==='valid'?'already in your bag':'in use'}</small></button></li></ol></section></div>`+
     `<p class="map-note">${note} Press B to open the bag.</p>`;
 }
 // A route's portal, beyond its gate: the confirmation for this one island.

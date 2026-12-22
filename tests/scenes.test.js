@@ -163,7 +163,7 @@ test('inventory, memory and progress survive scene lifetimes and storage reload'
 test('disabled or corrupt storage does not block in-session progress',()=>{
   const game=createGameState({getItem(){throw new Error('disabled');},setItem(){throw new Error('disabled');}});
   game.unlockMemory(MEMORY_ID);assert.deepEqual(game.state.unlockedMemories,[MEMORY_ID]);
-  assert.deepEqual(createGameState({getItem:()=>'{bad json'}).state,{discoveredMemories:[],unlockedMemories:[],inventory:[],progress:{}});
+  assert.deepEqual(createGameState({getItem:()=>'{bad json'}).state,{discoveredMemories:[],unlockedMemories:[],inventory:[],progress:{},wallet:10,achievements:{}});
 });
 
 test('manifest IDs are unique and invalid geographic references never activate',async()=>{
