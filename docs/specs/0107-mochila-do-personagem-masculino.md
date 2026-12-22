@@ -2,12 +2,12 @@
 
 - Status: implementada
 - Área: personagem, assets, render, performance, ui
-- Depende de: 0064 (rig Mixamo), 0065 (seleção/handoff), 0066 (proporção e caminhada), 0103 (mochila e ações).
+- Depende de: 0064 (rig Mixamo), 0065 (seleção/handoff), 0066 (proporção e caminhada), 0103 (mochila e ações), 0106 (economia e entregas).
 - Afeta: carregamento dos personagens, encaixe e ações da mochila, Config → Actions.
 
 ## Decisão e motivo
 
-Usar no homem o mesmo GLB otimizado da mochila da mulher, com encaixe e alvos de mãos calibrados para o rig Mixamo. Reutilizar a sequência de tirar/colocar e a mesma API para futuros trabalhos de entrega. Disponibilizar as ações em Config → Actions, sem recriar o botão temporário já removido.
+Usar no homem o mesmo GLB otimizado da mochila da mulher, com encaixe e alvos de mãos calibrados para o rig Mixamo. Reutilizar a sequência de tirar/colocar e a mesma API para os trabalhos de entrega da spec 0106. Disponibilizar as ações em Config → Actions, sem recriar o botão temporário já removido.
 
 Compartilhar a carga e os recursos gráficos da mochila na seleção, com materiais de fade e estado independentes por avatar. Contar o download compartilhado uma única vez. Medir o corpo antes de acrescentar o acessório para preservar altura/câmera/colisões.
 
@@ -17,7 +17,7 @@ Descartados duplicar o GLB, copiar a animação inteira ou usar as coordenadas d
 
 ## Referências lidas
 
-0064, 0065, 0066, 0103; README das specs e implementação atual das duas personagens.
+0064, 0065, 0066, 0103, 0106; README das specs e implementação atual das duas personagens.
 
 ## Resultado
 
@@ -61,3 +61,5 @@ Validação desta regra: 36 testes direcionados passaram, incluindo início de c
 Spec renumerada para **0107**, pois a 0106 passou a identificar a economia já integrada. Incorporar `hasBackpack`, `setBackpackWorn` e a opção `whileMoving` da nova main também no homem: a mochila segue a posse da encomenda nos dois personagens, com estado inicial instantâneo e animações ao pegar/entregar/cancelar. A opção permite iniciar um gesto de entrega andando; qualquer gesto já iniciado termina ao andar/correr, conforme aprovado nesta PR. O encaixe e as alças masculinas permanecem preservados.
 
 Conflitos resolvidos mantendo os testes de entrega da main e os testes de encaixe/movimento desta PR. Substitui a indicação anterior de que entregas eram somente futuras: as regras de inventário e missão continuam sendo as da spec 0106, sem novas recompensas ou alteração de progresso.
+
+Validação final antes do merge aprovado: **627 testes JavaScript passaram**, build e verificador Pages passaram. Smoke test real da integração: aceitar e cancelar entrega andando, com homem e mulher; ambos terminam o gesto e assumem o estado correto da mochila, sem erros JavaScript (`artifacts/reviews/backpack-delivery-merge/`).
