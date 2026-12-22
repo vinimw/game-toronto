@@ -117,7 +117,7 @@ export function kerbsOffTracks(kerbs,tracks,clear=2.2){
 // them while she runs: one sector at a time no longer stalls the frame for the whole build. Tests and tools run it in one go.
 export function buildCorridorSector(...args){const steps=corridorSectorSteps(...args);let r;while(!(r=steps.next()).done);return r.value;}
 export async function buildCorridorSectorStepped(pause,...args){const steps=corridorSectorSteps(...args);let r;while(!(r=steps.next()).done)await pause();return r.value;}
-function* corridorSectorSteps(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set()}={}){
+function* corridorSectorSteps(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set(),residentModel=null}={}){
   const root=new THREE.Group();root.name='toronto:corridor:'+data.sector;
   const disposers=[],timing={};let mark=performance.now();
   const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
@@ -378,7 +378,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0043: steps, walls, planting beds and food stands of the CN Tower district.
   const details=buildCnDistrictDetails(data,{sectorId:id,buildings:data.buildings,landmarks:world.city?.landmarks?.landmarks??[],trenches:world.city?.ground?.trenches??[]});
   root.add(details.root);disposers.push(()=>details.dispose());obstacles.push(...details.obstacles); // low pieces: the camera passes over them
-  const streetLife=buildYongeStreetLife(id,quality);
+  const streetLife=buildYongeStreetLife(id,quality,{residentModel});
   if(streetLife){
     root.add(streetLife.mesh);
     obstacles.push(...streetLife.obstacles);
@@ -459,7 +459,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   for(const o of obstacles)if(!String(o.id).startsWith('corridor:'))o.id=`corridor:${id}:${o.id}`;
   root.userData={system:'toronto-corridor',sector:id,representation:'OSM geometry, City 3D Massing heights and street trees; facades, lamps between mapped ones and colours are illustrative'};
   return {root,obstacles,cameraObstacles,timing,attachTreePack:pack=>species.attach(pack),
-    stats:{buildings:others.length,houses:houses.length,trees:trees.length,woodTrees:trees.filter(t=>t.source==='wood').length,triangles:built.stats.triangles+(homes?.triangles??0)+(union?.triangles??0),
+    stats:{buildings:others.length,houses:houses.length,trees:trees.length,woodTrees:trees.filter(t=>t.source==='wood').length,triangles:built.stats.triangles+(homes?.triangles??0)+(union?.triangles??0)+(streetLife?.triangles??0),
       kerbRuns:plan.kerbs.length,lamps:plan.lamps.length,entrances:entrances.stats.entrances},
     dispose(){root.removeFromParent();for(const d of disposers)d();}};
 }

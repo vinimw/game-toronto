@@ -1,13 +1,15 @@
+import {buildStreetResident} from './street-resident.js';
 import * as THREE from 'three';
 import {Batch,place} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
 
 // Spec 0082. Plaza dressing and a fictional resident in the Broadway sector.
-export function buildYongeStreetLife(sector,quality){
+export function buildYongeStreetLife(sector,quality,{residentModel=null}={}){
   const plaza = sector === 'toronto:26:-31';
   const broadway = sector === 'toronto:26:-32';
   const manor = sector === 'toronto:27:-28';
   if(!plaza&&!broadway&&!manor)return null;
+  if(broadway)return buildStreetResident(residentModel,quality);
   const batch=new Batch(),obstacles=[];
   const box=new THREE.BoxGeometry(1,1,1);
   const sphere=new THREE.SphereGeometry(1,quality==='low'?8:12,8);
@@ -68,47 +70,10 @@ export function buildYongeStreetLife(sector,quality){
     deck(.47,2.51,-2.8,1.08,.37,.44,0x782530);
     obstacles.push({id:'yonge:st-louis-patio',x,z,yaw:angle,halfX:1.03,halfZ:3.3,height:.91,kind:'furniture'});
   }
-  if(broadway){
-    const x=5332.9,z=-6352.5,y=groundY(x,z)+.14;
-    const yaw=-1.35;
-    const pose=(a,b,c)=>[x+a*Math.cos(yaw)+c*Math.sin(yaw),y+b,z-a*Math.sin(yaw)+c*Math.cos(yaw)];
-    const oval=(a,b,c,w,h,d,color,pitch=0,roll=0)=>
-      batch.add(sphere,place(...pose(a,b,c),yaw,[w,h,d],pitch,roll),color);
-    const limb=(a,b,r,color)=>{
-      const start=new THREE.Vector3(...pose(...a)),end=new THREE.Vector3(...pose(...b));
-      const delta=end.clone().sub(start),mid=start.clone().lerp(end,.5);
-      const rotation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize());
-      batch.add(sphere,new THREE.Matrix4().compose(mid,rotation,new THREE.Vector3(r,delta.length()/2+r*.62,r)),color);
-    };
-    const coat=0x3f5957,jeans=0x393f4b,skin=0x9c735b;
-    batch.add(box,place(...pose(0,.017,.14),yaw,[.58,.034,.75]),0x736455);
-    oval(0,.22,.015,.23,.19,.17,jeans);
-    oval(0,.48,.045,.246,.32,.166,coat,.12);
-    oval(0,.79,.066,.158,.151,.125,0x2b3839);
-    oval(0,.82,.123,.105,.138,.091,skin);
-    oval(0,.92,.114,.121,.073,.103,0x454248);
-    oval(0,.894,.166,.114,.022,.083,0x38363b);
-    oval(0,.737,.169,.082,.047,.047,0x513d31);
-    for(const side of [-1,1]){
-      const hip=[side*.13,.24,.05],knee=[side*.17,.42,.43],ankle=[side*.18,.105,.57];
-      limb(hip,knee,.105,jeans);
-      limb(knee,ankle,.084,jeans);
-      oval(side*.18,.067,.64,.082,.067,.146,0x372f2b);
-      const elbow=[side*.235,.47,.26],hand=[side*.13,.46,.46];
-      limb([side*.18,.64,.05],elbow,.079,coat);
-      limb(elbow,hand,.065,coat);
-      oval(...hand,.057,.035,.062,skin);
-    }
-    oval(.46,.18,.06,.17,.18,.14,0x715241);
-    limb([.35,.21,.15],[.47,.34,.11],.023,0x473b35);
-    batch.add(box,place(...pose(-.39,.07,.39),yaw,[.078,.14,.078]),0xc4a58b);
-    batch.add(box,place(...pose(-.39,.146,.39),yaw,[.087,.018,.087]),0xd9ccc0);
-    obstacles.push({id:'yonge:broadway-resident',x,z,radius:.53,height:1,kind:'furniture'});
-  }
   box.dispose();
   sphere.dispose();
   const mesh=new THREE.Mesh(batch.geometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.87}));
-  mesh.name=plaza?'yonge:centre-plaza':'yonge:broadway-resident';
+  mesh.name=plaza?'yonge:centre-plaza':'yonge:st-louis-patio';
   mesh.receiveShadow=true;
   mesh.castShadow=quality!=='low';
   return {mesh,obstacles,dispose(){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();}};

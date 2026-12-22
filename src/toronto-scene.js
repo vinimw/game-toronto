@@ -1,3 +1,4 @@
+import {residentBytes,parseResident,disposeResident} from './street-resident.js';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {createStreetFooting} from './street-footing.js';
 import {placeStation,stationMassing,stationModelKey} from './high-park-station.js';
@@ -85,9 +86,13 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   // Spec 0019: a playable corridor sector is a whole street block of the walk, built from its file.
   const corridorStations=world.city?.corridorStations??[],unionBuilding=world.city?.corridor?.unionBuilding??null;
   const overhead=new Set((world.city?.landmarks?.landmarks??[]).flatMap(l=>l.overhead??[])); // spec 0043
-  const buildCorridor=async(sector,data,timing)=>{
+  const buildCorridor=async(sector,data,timing,bytes)=>{
     await nextFrame();
-    const built=await buildCorridorSectorStepped(nextFrame,world,data,quality,{material:world.city?.groundMaterial,stations:corridorStations,unionBuilding,overhead}); // spec 0096
+    const residentModel=await parseResident(bytes);
+    if(disposed){if(residentModel)disposeResident(residentModel);return null;}
+    let built;
+    try{built=await buildCorridorSectorStepped(nextFrame,world,data,quality,{material:world.city?.groundMaterial,stations:corridorStations,unionBuilding,overhead,residentModel});}
+    catch(error){if(residentModel)disposeResident(residentModel);throw error;}
     Object.assign(timing,built.timing);
     if(disposed){built.dispose();return null;}
     for(const o of built.obstacles)physicalObstacles.add(o);
@@ -99,11 +104,11 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         for(const c of built.cameraObstacles){const i=cameraObstacles.indexOf(c);if(i>=0)cameraObstacles.splice(i,1);}
         built.dispose();}};
   };
-  const buildSector=async(sector,{data,fetchMs})=>{
+  const buildSector=async(sector,{data,fetchMs,residentBytes:bytes})=>{
     const timing={fetch:fetchMs};let mark=performance.now();
     const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
     if(disposed)return null;
-    if(data.playable)return buildCorridor(sector,data,timing);
+    if(data.playable)return buildCorridor(sector,data,timing,bytes);
     const root=new THREE.Group();root.name='toronto:sector:'+sector.id;
     const parts=[];let context=null;
     const handle={sector,root,timing,get context(){return context;},
@@ -127,7 +132,11 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     return handle;
   };
   const streaming=createSectorStreaming(sectors,buildSector,{
-    prepare:async sector=>{const started=performance.now(),data=await loadContext(sector);return {data,fetchMs:Math.round(performance.now()-started)};}}); // spec 0101
+    prepare:async sector=>{
+      const started=performance.now();
+      const [data,bytes]=await Promise.all([loadContext(sector),residentBytes(sector.id)]);
+      return {data,residentBytes:bytes,fetchMs:Math.round(performance.now()-started)};
+    }}); // spec 0101
   const contexts=()=>streaming.handles().map(h=>h.context).filter(Boolean);
   const sectorSummary=()=>{const handles=streaming.handles();const sum=key=>handles.reduce((t,h)=>t+(h.stats[key]??0),0);
     return {active:handles.length,buildings:sum('buildings'),houses:sum('houses')+sum('small'),contextBuildings:sum('others'),trees:sum('trees'),packTrees:sum('packTrees'),parkModelsDrawn:sum('parkModelsDrawn'),triangles:sum('triangles'),speciesTriangles:sum('speciesTriangles'),parkTriangles:sum('parkTriangles'),parkModelTrees:sum('parkModelTrees')};};

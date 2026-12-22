@@ -27,6 +27,7 @@ const approved=new Set([
     'queens-park','st-patrick','osgoode','st-andrew','union','eglinton','st-clair-west','sheppard-yonge','north-york-centre'].map(id=>'assets/subway/stations/'+id+'-station.webp'),
   // Spec 0065: the second character of the selection screen (spec 0064).
   'assets/characters/man.glb',
+  'assets/characters/street-resident.glb', // Spec 0116: seated NPC supplied by the owner, optimized.
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.
   'assets/animals/coyote-rig.glb',
   // Spec 0043: the CN Tower district's landmarks (tools/landmarks/build-landmarks.mjs).
