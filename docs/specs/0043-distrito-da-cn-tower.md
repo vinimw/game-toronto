@@ -149,6 +149,7 @@ Tudo no mesmo mundo contínuo, com rota a pé real Union → CN Tower → aquár
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): a luz noturna da CN Tower e as janelas do skyline acendem só na área do pôr do sol (`src/sunset.js`); no resto do jogo é dia.
 
 ## Nota de revisão visual (2026-12-10, pedido do usuário: "deixe essa área exatamente igual ao que é")
 
@@ -310,3 +311,4 @@ Esses prédios são marcados com `source: toronto-3d-massing` e `osmId` 9e12 + �
 
 - 2026-12-17 (spec 0072, revisão das pontes): os muros do fosso param sob os tabuleiros da Spadina e da Blue Jays Way (`src/toronto-spans.js`).
 - 2026-12-19 — [0078](0078-the-parker-v12.md): o pipeline de landmarks passa a ter landmarks fora do distrito (The Parker, Midtown) e um landmark `walkable` (o parque de 100 Broadway Ave: o contorno não é parede); pisos de landmark com `polygonOffset` −2 em `toronto-landmarks.js`.
+- 2026-12-22: a [spec 0113](0113-union-station-sem-travar-e-carros-na-front.md): os volumes que pertencem a um marco passam por um teste de caixa antes da amostragem; o resultado é o mesmo.

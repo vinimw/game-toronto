@@ -23,6 +23,7 @@ import {buildYongeStreetLife} from './yonge-street-life.js';
 import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
+import {atSunset} from './sunset.js'; // spec 0114
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
 import {dressingTrees} from './park-dressing.js';
 import {buildStreetcarStops} from './streetcar-stops.js';
@@ -37,6 +38,16 @@ import {tramWays,trackRoadIds,trackIndex,buildTracks,carriagewayHalf,portals,KER
 const ROADS=new Set(['primary','secondary','tertiary','residential','unclassified']);
 const asPath=(item,edge=false)=>({kind:'path',osmId:item.osmId,edge,tags:{...item,points:undefined},points:item.points});
 
+const ringBox=points=>points.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);
+const boxesApart=(a,b)=>a[2]<=b[0]||b[2]<=a[0]||a[3]<=b[1]||b[3]<=a[1];
+// The outlines, parts and building extras of every landmark with their boxes, worked out once per landmark list.
+const ringsOf=new WeakMap();
+function landmarkRings(list){
+  if(!list)return [];
+  if(!ringsOf.has(list))ringsOf.set(list,list.flatMap(l=>[l.points,...(l.parts??[]).map(p=>p.points),...(l.extras??[]).filter(e=>e.tags?.building||e.tags?.['building:part']).map(e=>e.points)]).map(points=>({points,box:ringBox(points)})));
+  return ringsOf.get(list);
+}
+
 // The sector as a small world for the street and building builders.
 export function corridorWorld(world,data){
   // Spec 0086: the private service ways OSM draws on top of the streetcar tracks are not streets.
@@ -49,8 +60,9 @@ export function corridorWorld(world,data){
   const walks=widenSidewalks(data.walks.map(r=>asPath(r)),avenues);
   // Spec 0043: in the CN Tower district a generic volume mostly inside a landmark's outline, part or
   // extra is the landmark's own (the SkyWalk's glass segments): the landmark model draws it.
-  const rings=data.district==='cn-tower'?(world.city?.landmarks?.landmarks??[]).flatMap(l=>[l.points,...(l.parts??[]).map(p=>p.points),...(l.extras??[]).filter(e=>e.tags?.building||e.tags?.['building:part']).map(e=>e.points)]):[];
-  const own=b=>rings.some(r=>insideShare(b.points,r)>=.4);
+  // Spec 0113: the city now has thousands of these outlines, so only those whose box overlaps are sampled.
+  const rings=data.district==='cn-tower'?landmarkRings(world.city?.landmarks?.landmarks):[];
+  const own=b=>{if(!rings.length)return false;const box=ringBox(b.points);return rings.some(r=>!boxesApart(box,r.box)&&insideShare(b.points,r.points)>=.4);};
   const buildings=data.buildings.filter(b=>!own(b)).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
   const features=[...roads,...walks,...edge,...buildings];
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
@@ -71,6 +83,11 @@ export function corridorWorld(world,data){
   return {features,containers,facing,lawns,trams,tracks:trackIndex(trams),bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
+
+// Spec 0113: the Financial District and Union Station (Simcoe St to Yonge St, down to the rail corridor). Its open ground is
+// paving, not grass; mapped lawns are still drawn over it.
+const DOWNTOWN=[6400,0,7200,1000];
+const inDowntown=([w,n,e,s])=>w>=DOWNTOWN[0]&&n>=DOWNTOWN[1]&&e<=DOWNTOWN[2]&&s<=DOWNTOWN[3];
 
 const pointIn=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
 
@@ -124,10 +141,12 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const sector=corridorWorld(world,data);
   const id=data.sector,obstacles=[],cameraObstacles=[];
   const ground=activeGround();
+  const downtown=inDowntown(data.bounds); // spec 0113
   // Ground tile with the very triangles of `at()`.
   if(ground&&material){
     const geometry=groundTile(ground,data.bounds);
-    if(geometry){const mesh=new THREE.Mesh(geometry,material);mesh.position.y=-.1;mesh.receiveShadow=true;mesh.name='toronto:ground-tile';root.add(mesh);disposers.push(()=>geometry.dispose());}
+    const paved=downtown?new THREE.MeshStandardMaterial({color:0xb8b4ab,roughness:.95}):null;if(paved)disposers.push(()=>paved.dispose());
+    if(geometry){const mesh=new THREE.Mesh(geometry,paved??material);mesh.position.y=-.1;mesh.receiveShadow=true;mesh.name='toronto:ground-tile';root.add(mesh);disposers.push(()=>geometry.dispose());}
   }
   // Streets: kerbs and crosswalks, surfaces and paint, then furniture at mapped nodes.
   sector.city.points=[...sector.city.points,...lampPoints(sector,sector.city.points)];
@@ -209,7 +228,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     plazas.push([[{points:[[ax-e[0],az-e[1]],[bx+e[0],bz+e[1]],[bx+e[0]+nx*o,bz+e[1]+nz*o],[ax-e[0]+nx*o,az-e[1]+nz*o]]}],paving.concrete,.007]);
   }
   // Spec 0083 (revisão 4): the lawn of the facade setback, over the boulevard paving and under the sidewalks.
-  plazas.push([sector.lawns.map(points=>({points})),meadow,.022]);
+  plazas.push([sector.lawns.map(points=>({points})),downtown?paving.concrete:meadow,.022]);
   // Spec 0095: the floor of a mapped wood is darker and browner than a lawn (shade and leaf litter), on the flat batch.
   // It lies 1.5 cm over the lawns: a wood mapped inside a park at the lawn's own height flickered with it (spec 0099, revisão 2).
   // Spec 0097: only a little darker than the meadow and drawn in the same textured lawn mesh: as a flat dark polygon its hard edge read as a giant
@@ -342,7 +361,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   }
   if(!lawn.empty){
     const woods=(data.greens??[]).filter(isWood).map(g=>normalizeRing(g.points)).filter(Boolean);
-    const geometry=clearOfWoods(drapeOnGround(lawn.geometry(),3,{exact}),woods),mesh=new THREE.Mesh(geometry,lawnMaterial);
+    const geometry=clearOfWoods(drapeOnGround(lawn.geometry(),3,{exact,land:atSunset((data.bounds[0]+data.bounds[2])/2,(data.bounds[1]+data.bounds[3])/2)}),woods),mesh=new THREE.Mesh(geometry,lawnMaterial);
     mesh.name='toronto:corridor-lawns';mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();lawnMaterial.dispose();});
   }else lawnMaterial?.dispose();
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){

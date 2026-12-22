@@ -7,7 +7,7 @@ import {Batch,place} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
 import {collectResources,disposeScene} from './scene-resources.js';
 
-// Spec 0116: fictional set dressing; the geography and the existing frontage stay unchanged.
+// Spec 0117: fictional set dressing; the geography and the existing frontage stay unchanged.
 export const STREET_RESIDENT=Object.freeze({sector:'toronto:26:-32',x:5332.9,z:-6352.5,yaw:-1.35,height:1.10});
 export const RESIDENT_ASSET='assets/characters/street-resident.glb';
 export const residentBytes=sector=>sector===STREET_RESIDENT.sector?assets.load(RESIDENT_ASSET):Promise.resolve(null);

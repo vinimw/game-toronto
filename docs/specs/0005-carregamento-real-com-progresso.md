@@ -100,6 +100,6 @@ Implementada em `feat/real-loading` (a partir de `origin/main`, que já contém 
 
 A spec [0103](0103-mochila-da-personagem-feminina.md) acrescenta a mochila ao carregamento e ao tronco da mulher, preservando o GLB original e o avatar compartilhado entre seleção e jogo.
 
-## Notas posteriores · 0116
+## Notas posteriores · 0117
 
-A [spec 0116](0116-personagem-sentado-no-tim-hortons.md) substitui a figura procedural ambiental junto ao Tim Hortons pelo personagem sentado fornecido pelo dono e pertences autorais, carregados e descartados com o setor da Broadway.
+A [spec 0117](0117-personagem-sentado-no-tim-hortons.md) substitui a figura procedural ambiental junto ao Tim Hortons pelo personagem sentado fornecido pelo dono e pertences autorais, carregados e descartados com o setor da Broadway.

@@ -9,7 +9,9 @@
 export const TTC_LINES={
   2:{id:2,name:'Line 2 Bloor–Danforth',short:'Line 2',color:'#00923f',
     stations:['high-park-station','keele-station','dundas-west-station','lansdowne-station','dufferin-station','ossington-station',
-      'christie-station','bathurst-station','spadina-station','st-george-station','bay-station','bloor-yonge-station']},
+      'christie-station','bathurst-station','spadina-station','st-george-station','bay-station','bloor-yonge-station',
+      // Spec 0114: on east to Riverdale. Sherbourne and Castle Frank have no playable area yet.
+      'sherbourne-station','castle-frank-station','broadview-station']},
   // Spec 0077 (V11): Line 1 is the real "U": up the Spadina branch to St Clair West, down University to Union and
   // up Yonge to North York Centre (spec 0109; OSM route relations). Only stations with a playable arrival area are destinations.
   1:{id:1,name:'Line 1 Yonge–University',short:'Line 1',color:'#ffc41e',
@@ -40,7 +42,7 @@ export const TTC_NAMES={
   'king-station':'King','queen-station':'Queen','dundas-station':'Dundas','college-station':'College','wellesley-station':'Wellesley',
   'rosedale-station':'Rosedale','summerhill-station':'Summerhill','st-clair-station':'St Clair','davisville-station':'Davisville',
   'eglinton-station':'Eglinton','lawrence-station':'Lawrence','york-mills-station':'York Mills','sheppard-yonge-station':'Sheppard–Yonge',
-  'north-york-centre-station':'North York Centre',
+  'north-york-centre-station':'North York Centre','sherbourne-station':'Sherbourne','castle-frank-station':'Castle Frank','broadview-station':'Broadview',
 };
 
 export const stationLines=id=>Object.values(TTC_LINES).filter(line=>line.stations.includes(id)).map(line=>line.id);

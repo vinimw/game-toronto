@@ -531,10 +531,15 @@ function roadFrame(point,world){
 
 // Spec 0076 (V10): trees planted elsewhere (the islands) that a bench must also keep its back to.
 let extraTrees=[];
+// Spec 0114: benches whose direction OSM gives (node id → compass bearing): on the edge of Riverdale Park they face the city, not the sidewalk.
+const benchBearings=new Map();
+export const setBenchBearings=list=>{benchBearings.clear();for(const [id,bearing] of list)benchBearings.set(id,bearing);};
 export const setBenchTrees=list=>{extraTrees=list;};
 // A bench faces the nearest walk or street (within 14 m); if a tree stands in front of it (within 5 m, ahead) it turns round, and
 // with no walk about it faces away from the nearest tree (within 4.5 m), so the seat never looks at a trunk. Otherwise the nearest road.
 function benchYaw(p,world,trees,yawToward){
+  const bearing=benchBearings.get(p.osmId);
+  if(bearing!==undefined)return yawToward([Math.sin(bearing*Math.PI/180),-Math.cos(bearing*Math.PI/180)]);
   const walks=world.features.filter(f=>f.kind==='path'&&f.points?.length>1);
   let best=Infinity,toward=null;
   for(const w of walks)for(let i=1;i<w.points.length;i++){

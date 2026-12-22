@@ -57,6 +57,6 @@ Usar as capturas anexadas para interpretar materiais e volumes, com geometria or
 
 Resultado: o pavilhão de Canada Square ganhou vidro modulado, embasamento e coroamento mineral. Os volumes OSM do Cube e do cinema receberam fachadas envidraçadas, com painéis metálicos e sinalização em relevo no Centre. As paredes de 2149 Yonge distinguem os letreiros e a base comercial da malha de sacadas. Na Manor, uma entrada residencial separa as composições comerciais, com madeira escura e trepadeira estilizada. O St. Louis ganhou letreiro alto, marquise e terraço com guarda-corpo. As novas peças usam os lotes existentes. Build, pacote Pages e testes focados passaram. Foram inspecionadas vistas no Chrome desktop e mobile emulado. A medição em celular físico segue pendente.
 
-## Notas posteriores · 0116
+## Notas posteriores · 0117
 
-A [spec 0116](0116-personagem-sentado-no-tim-hortons.md) substitui a figura procedural ambiental junto ao Tim Hortons pelo personagem sentado fornecido pelo dono e pertences autorais, carregados e descartados com o setor da Broadway.
+A [spec 0117](0117-personagem-sentado-no-tim-hortons.md) substitui a figura procedural ambiental junto ao Tim Hortons pelo personagem sentado fornecido pelo dono e pertences autorais, carregados e descartados com o setor da Broadway.

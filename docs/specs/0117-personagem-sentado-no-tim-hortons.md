@@ -1,4 +1,4 @@
-# 0116 · Personagem sentado em frente ao Tim Hortons
+# 0117 · Personagem sentado em frente ao Tim Hortons
 
 - Status: implementada
 - Área: personagem, assets, render, performance

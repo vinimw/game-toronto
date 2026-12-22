@@ -13,22 +13,23 @@ export function spanDecks(spans,at){
   const decks=(spans??[]).map(span=>{
     const main=span.ways.reduce((a,b)=>reach(b.points)>reach(a.points)?b:a),p=main.points[0],q=main.points.at(-1);
     const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l],n=[-u[1],u[0]];
+    const approach=span.approach??APPROACH; // spec 0114: a footbridge starts right on its bank, its deck drawn from the first step (`drop`)
     const all=span.ways.flatMap(w=>w.points.map(([x,z])=>({s:(x-p[0])*u[0]+(z-p[1])*u[1],o:(x-p[0])*n[0]+(z-p[1])*n[1],half:w.half})));
     const s0=Math.min(...all.map(a=>a.s)),s1=Math.max(...all.map(a=>a.s));
     const o0=Math.min(...all.map(a=>a.o-a.half)),o1=Math.max(...all.map(a=>a.o+a.half));
     const point=(s,o)=>[p[0]+u[0]*s+n[0]*o,p[1]+u[1]*s+n[1]*o];
-    const abutment=(s,out)=>Math.max(...[0,.5,1].flatMap(f=>[0,.25,.5,.75,1].map(k=>at(...point(s+out*APPROACH*f,o0+(o1-o0)*k)))));
-    return {name:span.name,p,u,n,s0:s0-APPROACH,s1:s1+APPROACH,o0,o1,y0:abutment(s0,-1),y1:abutment(s1,1),point};
+    const abutment=(s,out)=>Math.max(...[0,.5,1].flatMap(f=>[0,.25,.5,.75,1].map(k=>at(...point(s+out*approach*f,o0+(o1-o0)*k)))));
+    return {name:span.name,approach,drop:span.drop??DROP,p,u,n,s0:s0-approach,s1:s1+approach,o0,o1,y0:abutment(s0,-1),y1:abutment(s1,1),point};
   });
   const local=(d,x,z)=>[(x-d.p[0])*d.u[0]+(z-d.p[1])*d.u[1],(x-d.p[0])*d.n[0]+(z-d.p[1])*d.n[1]];
   const height=(d,s)=>d.y0+(d.y1-d.y0)*Math.max(0,Math.min(1,(s-d.s0)/(d.s1-d.s0)));
   const find=(x,z,margin=0)=>decks.find(d=>{const [s,o]=local(d,x,z);return s>=d.s0-margin&&s<=d.s1+margin&&o>=d.o0-margin&&o<=d.o1+margin;});
   return {decks,height,contains:(x,z,margin=0)=>Boolean(find(x,z,margin)),
-    // The ground over the deck. Across its first and last APPROACH metres it rises from the land
+    // The ground over the deck. Across its first and last `approach` metres it rises from the land
     // to the deck's own level, so a street does not climb a step at the deck's edge.
     at:(x,z)=>{
       const d=find(x,z,.5);if(!d)return -Infinity;
-      const [s]=local(d,x,z),y=height(d,s),edge=Math.min(s-d.s0,d.s1-s)/APPROACH;
+      const [s]=local(d,x,z),y=height(d,s),edge=Math.min(s-d.s0,d.s1-s)/d.approach;
       return edge>=1?y:Math.max(0,edge)*y+(1-Math.max(0,edge))*at(x,z);
     }};
 }
@@ -44,8 +45,8 @@ export function buildSpans({decks,height},under){
     for(let i=0;i<n;i++){
       const a=d.s0+step*i,b=a+step,mid=(a+b)/2,ya=height(d,a),yb=height(d,b),y=height(d,mid);
       // The approaches are ground the street climbs on; the slab starts where the deck is level.
-      if(mid-d.s0<APPROACH||d.s1-mid<APPROACH)continue;
-      const over=o=>y-under(...d.point(mid,o))>DROP;
+      if(mid-d.s0<d.approach||d.s1-mid<d.approach)continue;
+      const over=o=>y-under(...d.point(mid,o))>d.drop;
       // The slab hangs under the streets drawn on the deck.
       if(!over((d.o0+d.o1)/2)&&!over(d.o0)&&!over(d.o1))continue;
       batch.quad(v(a,d.o0,ya-.12),v(b,d.o0,yb-.12),v(b,d.o1,yb-.12),v(a,d.o1,ya-.12),paving,[0,1,0]);

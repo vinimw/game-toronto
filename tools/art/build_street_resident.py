@@ -1,4 +1,4 @@
-"""Spec 0116: blender --background --python tools/art/build_street_resident.py -- INPUT.glb OUTPUT.glb
+"""Spec 0117: blender --background --python tools/art/build_street_resident.py -- INPUT.glb OUTPUT.glb
 Bake the dense scan's tiny UV islands onto a new mobile UV atlas before export.
 """
 import bpy,sys

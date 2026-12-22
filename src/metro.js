@@ -16,7 +16,7 @@ import {insideAura} from './regions.js';
 
 // Spec 0077 (V11): the Midtown stations cannot be reached on foot from the rest of the world (the areas are islands of
 // playable sectors), so the "only stations reached on foot" setting never hides them.
-export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station','sheppard-yonge-station','north-york-centre-station']);
+export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station','sheppard-yonge-station','north-york-centre-station','broadview-station']);
 // Spec 0083 (revisão 2): stations with a metro portal at every street entrance, not only the main one (St Patrick: the
 // walk to Chinatown and Baldwin Village starts at any of its four corners). Each extra portal stands 2.4 m from its
 // entrance toward the nearest car road (`toRoad`, tools/toronto_corridor.py); the trip still ends at the main exit.
