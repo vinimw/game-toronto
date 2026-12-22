@@ -12,7 +12,10 @@ import {buildTunnel,rampOpening,inOpening,cutOpening,sinkUnderRamps} from '../sr
 import {splitAvenuePlan,createTraffic} from '../src/toronto-traffic.js';
 import {createObstacleGrid} from '../src/world-obstacles.js';
 import {dressingTrees} from '../src/park-dressing.js';
-import {tidyAvenue} from '../src/street-tidy.js';
+import {tidyAvenue,tidyContext,tidyItems,blocked} from '../src/street-tidy.js';
+import {createStreetcarView,STREETCAR_VIEW} from '../src/streetcar-camera.js';
+import {clearOfWoods} from '../src/corridor-woods.js';
+import {isCarRoad,roadHalf,walkHalf} from '../src/toronto-street-art.js';
 
 const read=path=>JSON.parse(readFileSync(new URL('../public/data/'+path,import.meta.url),'utf8'));
 const data=read('toronto-streetcar.json'),landmarks=read('toronto-landmarks.json').landmarks;
@@ -184,4 +187,66 @@ test('St Clair follows the finished-avenue rules and its parks have real trees',
   const models=new Set(readdirSync(new URL('../public/assets/landmarks/',import.meta.url)));
   assert.ok(shops.length>150,`${shops.length} shop buildings on St Clair`);
   for(const s of shops)for(const lod of ['near','far'])assert.ok(models.has(`shop-${s.osmId}-${lod}.glb`),`shop-${s.osmId}`);
+});
+
+// Revisão 2: the owner's test of the finished avenue.
+test('aboard, the camera keeps one distance from the drawn car however uneven the frames are', () => {
+  const service=createStreetcarService({scene:new THREE.Scene(),line,obstacles:createObstacleGrid()}),car=service.sim.cars[0],stop=line.stops[1];
+  Object.assign(car,{s:stop.s,v:0,door:1,state:'open',stop,next:1,timer:1});
+  const [x,z]=doorPoint(line,car,1,1.6);service.update(.01,[x,z]);assert.ok(service.ride.board([x,z]));
+  const view=createStreetcarView(),pose=()=>{const p=carPose(line,car.s);return {x:p.x,y:p.y,z:p.z,heading:Math.atan2(p.dx,p.dz)};};
+  view.start(pose());const at={yaw:view.heading+Math.PI+STREETCAR_VIEW.side,pitch:STREETCAR_VIEW.pitch,distance:STREETCAR_VIEW.distance};
+  let last=null,moved=0;
+  for(let i=0;i<600;i++){
+    const dt=i%3?.008:.05;service.advance(dt);service.ride.step(dt);at.yaw+=view.follow(pose(),dt);
+    const {position}=view.place(pose(),at);service.update(.1-dt,[x,z]); // the scene's own clock must not move the car again
+    const p=carPose(line,car.s),d=Math.hypot(position[0]-p.x,position[2]-p.z);
+    if(last!==null&&car.v>1){moved++;assert.ok(Math.abs(d-last)<.01,`the camera jumps ${(d-last).toFixed(3)} m`);}last=d;
+  }
+  assert.ok(moved>100);
+});
+
+test('the streetcar view stays over the street, above the traffic, however she turns it', () => {
+  const view=createStreetcarView(),car={x:0,y:10,z:0,heading:0};view.start(car);
+  for(let yaw=0;yaw<6.3;yaw+=.2)for(const pitch of [0,.3,1.2])for(const distance of [3,25,60]){
+    const {position,target}=view.place(car,{yaw,pitch,distance});
+    assert.ok(Math.abs(position[0])<=STREETCAR_VIEW.lateral);assert.ok(position[1]>=car.y+STREETCAR_VIEW.clear);assert.ok(target.every(Number.isFinite));
+  }
+});
+
+test('no two faces of the car share a plane in different colours', () => {
+  const model=createStreetcarModel({capacity:1});
+  for(const mesh of model.root.children.filter(m=>/:(front|door|middle|rear)$/.test(m.name))){
+    const p=mesh.geometry.attributes.position.array,c=mesh.geometry.attributes.color.array,sides=new Map();
+    for(let t=0;t<p.length;t+=9)if(Math.abs(p[t]-p[t+3])<1e-5&&Math.abs(p[t]-p[t+6])<1e-5&&Math.abs(p[t])>1.2){ // upright faces on the car's sides
+      const key=p[t].toFixed(4),range=k=>[Math.min(p[t+k],p[t+3+k],p[t+6+k]),Math.max(p[t+k],p[t+3+k],p[t+6+k])];
+      if(!sides.has(key))sides.set(key,[]);sides.get(key).push({y:range(1),z:range(2),color:[c[t],c[t+1],c[t+2]].map(v=>v.toFixed(3)).join()});
+    }
+    const over=(a,b)=>Math.min(a[1],b[1])-Math.max(a[0],b[0]);
+    for(const faces of sides.values())for(const a of faces)for(const b of faces)
+      assert.ok(a.color===b.color||over(a.y,b.y)<.002||over(a.z,b.z)<.002,`${mesh.name}: ${JSON.stringify([a,b])}`);
+  }
+  model.dispose();
+});
+
+test('no mapped bench, bin, rack or post box stands on St Clair, as OSM spells it', () => {
+  assert.equal(tidyAvenue({name:'St. Clair Avenue West',oneway:'yes'}),true);
+  let benches=0,checked=0;
+  for(const file of readdirSync(new URL('../public/data/toronto-context/',import.meta.url))){
+    const [,ix,iz]=file.match(/^toronto_(-?\d+)_(-?\d+)\.json$/)??[];if(!ix)continue;
+    const x=ix*200+100,z=iz*200+100;if(!line.near([x,z],200))continue;
+    const sector=read('toronto-context/'+file),path=f=>({kind:'path',points:f.points,tags:{...f.tags,highway:f.highway??f.tags?.highway,name:f.name??f.tags?.name,oneway:f.oneway??f.tags?.oneway,lanes:f.lanes??f.tags?.lanes,width:f.width??f.tags?.width,footway:f.footway??f.tags?.footway}});
+    const context=tidyContext([...sector.roads??[],...sector.walks??[]].map(path),{isCar:isCarRoad,carHalf:roadHalf,walkHalf});if(!context)continue;
+    const items=(sector.points??[]).filter(p=>['bench','bin','post_box','bicycle_parking'].includes(p.type)&&context.near([p.x,p.z]));
+    const {kept}=tidyItems(items,context,{trees:line.trees});checked++;benches+=kept.filter(p=>p.type==='bench').length;
+    for(const p of kept)assert.equal(blocked([p.x,p.z],context,{trees:line.trees}),null,`${p.type} ${p.osmId}`);
+  }
+  assert.ok(checked>10,`${checked} sectors`);assert.ok(benches>0);
+});
+
+test('a lawn is not drawn under a wood, and keeps its border', () => {
+  const tri=(x,z)=>[x,0,z,x,0,z+1,x+1,0,z],geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute([...tri(5,5),...tri(9.5,5),...tri(20,5)],3));
+  clearOfWoods(geometry,[[[0,0],[10,0],[10,10],[0,10]]]);
+  assert.equal(geometry.attributes.position.count,6);assert.deepEqual([...geometry.attributes.position.array.slice(0,3)],[9.5,0,5]);
 });

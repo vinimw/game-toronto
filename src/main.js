@@ -14,6 +14,8 @@ import {bagMarkup,FERRY_TICKET} from './inventory.js';
 import {ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
 import {waitLabel} from './streetcar-ride.js';
+import {carPose} from './streetcar-line.js';
+import {createStreetcarView,angleDelta,STREETCAR_VIEW} from './streetcar-camera.js';
 import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
@@ -583,32 +585,37 @@ async function interact(){
 $('action-btn').addEventListener('click',interact);
 // Spec 0099: the 512 St Clair streetcar. streetcar-ride.js decides when she may step in or out; this moves her with the car, turns the
 // camera with it and writes the labels. Riding locks her movement, not the camera.
-let streetcarAction=null,streetcarHeading=null,streetcarCheck=0,streetcarSaved=null;
+let streetcarAction=null,streetcarCheck=0,streetcarSaved=null;
 const streetcarService=()=>stats?.streaming?.streetcar??null;
 const ridingStreetcar=()=>Boolean(streetcarService()?.ride.active);
-const STREETCAR_CAMERA={distance:15,max:32,pitch:.3,side:.62}; // behind the car and off to its door side, over the street
+// The streetcar's own view (streetcar-camera.js): `streetcarBlend` goes to 1 as she steps in and back to 0 (her camera) once she is out.
+const streetcarView=createStreetcarView();
+let streetcarBlend=0,streetcarShot=null;
+const riddenCar=service=>{const p=carPose(service.line,service.ride.car.s);return {x:p.x,y:p.y,z:p.z,heading:Math.atan2(p.dx,p.dz)};};
 function boardStreetcar(service){
   if(!service.ride.board([avatar.root.position.x,avatar.root.position.z]))return;
   controls.reset();hideToast();avatar.resetMotion();
-  const car=service.ride.car,p=service.line.route.at(car.s),heading=Math.atan2(p.dx,p.dz);
+  const car=riddenCar(service);streetcarView.start(car);
   streetcarSaved={distance:current.distance,max:cameraSettings.maxDistance,pitch:current.pitch};
-  cameraSettings.maxDistance=Math.max(cameraSettings.maxDistance,STREETCAR_CAMERA.max);
-  current.distance=STREETCAR_CAMERA.distance;current.pitch=STREETCAR_CAMERA.pitch;
-  const yaw=heading+Math.PI+STREETCAR_CAMERA.side;
-  current.yaw=view.yaw+Math.atan2(Math.sin(yaw-view.yaw),Math.cos(yaw-view.yaw));streetcarHeading=heading;
+  cameraSettings.maxDistance=Math.max(cameraSettings.maxDistance,STREETCAR_VIEW.max);
+  current.distance=STREETCAR_VIEW.distance;current.pitch=STREETCAR_VIEW.pitch;current.lookUp=0;
+  current.yaw=view.yaw+angleDelta(car.heading+Math.PI+STREETCAR_VIEW.side,view.yaw); // behind the car, off to its door side
 }
 function endStreetcarRide(){
   if(streetcarSaved){current.distance=streetcarSaved.distance;cameraSettings.maxDistance=streetcarSaved.max;current.pitch=streetcarSaved.pitch;streetcarSaved=null;}
-  streetcarHeading=null;recentering.reset();coupledRig.reset(view.yaw);
+  // Her own camera again: straight behind her, along the platform.
+  if(streetcarView.heading!==null)current.yaw=view.yaw+angleDelta(streetcarView.heading+Math.PI,view.yaw);
+  streetcarView.reset();recentering.reset();coupledRig.reset(view.yaw);
 }
 function rideStreetcar(dt){
-  const service=streetcarService(),stop=service.ride.next,pose=service.ride.step(dt);
+  const service=streetcarService();service.advance(dt);
+  const stop=service.ride.next,pose=service.ride.step(dt);
   if(!pose){endStreetcarRide();return;}
   avatar.root.position.set(pose.x,pose.y,pose.z);
   avatar.root.rotation.y=pose.walking?pose.heading:advanceCameraYaw(avatar.root.rotation.y,pose.heading,dt,{rate:6});
-  if(!pose.walking){
-    const turn=Math.atan2(Math.sin(pose.heading-streetcarHeading),Math.cos(pose.heading-streetcarHeading));
-    current.yaw+=turn;view.yaw+=turn;streetcarHeading=pose.heading;
+  if(service.ride.active){
+    const car=riddenCar(service),turn=streetcarView.follow(car,dt);
+    current.yaw+=turn;view.yaw+=turn;streetcarShot=streetcarView.place(car,view);
   }
   if(pose.done){endStreetcarRide();showToast(`${stop?.name??'St Clair Ave'} · St Clair streetcar`,3500);}
 }
@@ -1394,7 +1401,7 @@ function inspectCameraBody(){
   }
   return {inFrame,lineOfSight};
 }
-const viewDirection=new THREE.Vector3();
+const viewDirection=new THREE.Vector3(),streetcarPoint=new THREE.Vector3(),NO_TREES=new Set();
 const landmarkFrustum=new THREE.Frustum(),landmarkProjection=new THREE.Matrix4();
 let previous=performance.now(),reviewFrame=0;
 function animate(now){
@@ -1475,8 +1482,17 @@ function animate(now){
   target.set(avatar.root.position.x,avatar.root.position.y+character.cameraTargetHeight,avatar.root.position.z);
   // On the crossing the camera frames the whole boat, from afar (she is aboard, in the frame).
   if(ferryBusy&&['travelling','arriving'].includes(ferryTransport?.state)){const boat=stats.streaming?.ferry?.vessel?.root;if(boat)target.set(boat.position.x,boat.position.y+3.4,boat.position.z);}
-  cameraClearance=resolveGameplayCamera(target.toArray(),view,stats,cameraClearance,dt,cameraSettings);
+  const riding=ridingStreetcar();
+  streetcarBlend=!streetcarShot||manager.loading?0:Math.max(0,Math.min(1,streetcarBlend+(riding?dt:-dt)/.9));
+  if(!riding&&!streetcarBlend)streetcarShot=null;
+  // Fully in the streetcar's view the on-foot camera rests, and hides no trees.
+  if(streetcarBlend<1)cameraClearance=resolveGameplayCamera(target.toArray(),view,stats,cameraClearance,dt,cameraSettings);
+  else stats.setCameraOccluders?.(NO_TREES);
   camera.position.fromArray(cameraClearance.position);
+  if(streetcarBlend){
+    const k=streetcarBlend*streetcarBlend*(3-2*streetcarBlend);
+    camera.position.lerp(streetcarPoint.fromArray(streetcarShot.position),k);target.lerp(streetcarPoint.fromArray(streetcarShot.target),k);
+  }
   keepCameraOutOfBoat();
   camera.lookAt(target);
   if(view.lookUp>.001)camera.rotateX(view.lookUp);

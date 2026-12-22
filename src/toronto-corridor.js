@@ -6,7 +6,7 @@ import {buildTorontoBuildings,planBuilding,insideShare} from './toronto-building
 import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
-import {woodlandTrees,isWood} from './corridor-woods.js';
+import {woodlandTrees,isWood,clearOfWoods} from './corridor-woods.js';
 import {tidyAvenue,widenSidewalks,tidyContext,tidyItems} from './street-tidy.js';
 import {Batch,place} from './toronto-batch.js';
 import {drapeOnGround,groundTile,groundY,activeGround} from './toronto-ground.js';
@@ -145,14 +145,18 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
   lap('surfaces');yield;mark=performance.now();
   const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
-  if(tidy)for(const key of ['bins','postBoxes','benches','racks'])furnishing[key]=tidyItems(furnishing[key],tidy).kept; // spec 0095 (revisão 2)
+  // The trees St Clair plants along its kerbs (spec 0099); benches keep off their trunks.
+  const line=world.city?.streetcar??null,lineTrees=line?line.trees.filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3]):[];
+  if(tidy)for(const key of ['bins','postBoxes','benches','racks'])furnishing[key]=tidyItems(furnishing[key],tidy,key==='benches'?{trees:lineTrees}:{}).kept; // spec 0095 (revisão 2)
   const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());
   obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));
   lap('streets');yield;mark=performance.now();
   // Greens (parks, lawns) and rail land, flat and draped on the ground.
   // Spec 0076: lawns are drawn with the ground's own material (same picture, colour and grass), so a mapped lawn and the open ground
   // beside it read as one lawn with no seam; plazas and rail land stay on the vertex-coloured batch.
-  const lawn=new Batch(),lawnMaterial=material?addGrassDetail(Object.assign(material.clone(),{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),{worldMap:true}):null;
+  // The layers are told apart by their heights alone: a slope-scaled offset (factor −1) pulled the lower layer through the upper one
+  // wherever the ground folds away from the camera, as thin lines that flickered while she moved (spec 0099, revisão 2).
+  const lawn=new Batch(),lawnMaterial=material?addGrassDetail(Object.assign(material.clone(),{polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-1}),{worldMap:true}):null;
   const flat=new Batch(),meadow=new THREE.Color(0x6f8f4e),gravel=new THREE.Color(0x8a8378);
   // Spec 0043: paved ground of the CN Tower district (pedestrian areas, squares, surface parking),
   // over the greens: a plaza mapped inside a park (Roundhouse Park) is paved there, and the small
@@ -196,8 +200,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0083 (revisão 4): the lawn of the facade setback, over the boulevard paving and under the sidewalks.
   plazas.push([sector.lawns.map(points=>({points})),meadow,.022]);
   // Spec 0095: the floor of a mapped wood is darker and browner than a lawn (shade and leaf litter), on the flat batch.
-  const woodFloor=new THREE.Color(0x56603a);
-  for(const [items,color,y] of [...plazas,[(data.greens??[]).filter(g=>!isWood(g)),meadow,.015],[(data.greens??[]).filter(isWood),woodFloor,.015],[data.railLand??[],gravel,railY]])for(const item of items){
+  // It lies 1.5 cm over the lawns: a wood mapped inside a park at the lawn's own height flickered with it (spec 0099, revisão 2).
+  const woodFloor=new THREE.Color(0x56603a),WOOD_Y=.03;
+  for(const [items,color,y] of [...plazas,[(data.greens??[]).filter(g=>!isWood(g)),meadow,.015],[(data.greens??[]).filter(isWood),woodFloor,WOOD_Y],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
     const into=color===meadow&&lawnMaterial?lawn:flat;
@@ -250,7 +255,6 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   }
   // Spec 0099: St Clair's streetcar line: platforms, planted medians, overhead line; at the St Clair West portals a real ramp and tunnel,
   // under a street cut open there (below, once every surface is built).
-  const line=world.city?.streetcar??null,lineTrees=line?line.trees.filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3]):[];
   const openings=[];
   if(line)for(const tunnel of line.tunnels){
     const opening=rampOpening(line,tunnel);if(!openingTouches(opening,data.bounds))continue;
@@ -306,12 +310,13 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     disposers.push(()=>{g.dispose();m.dispose();});box.dispose();
   }
   if(!lawn.empty){
-    const geometry=drapeOnGround(lawn.geometry(),3,{exact}),mesh=new THREE.Mesh(geometry,lawnMaterial);
+    const woods=(data.greens??[]).filter(isWood).map(g=>normalizeRing(g.points)).filter(Boolean);
+    const geometry=clearOfWoods(drapeOnGround(lawn.geometry(),3,{exact}),woods),mesh=new THREE.Mesh(geometry,lawnMaterial);
     mesh.name='toronto:corridor-lawns';mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();lawnMaterial.dispose();});
   }else lawnMaterial?.dispose();
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;
-    const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-1});
     const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
   }
   // Spec 0099: the ground and every street surface open over the streetcar ramps.

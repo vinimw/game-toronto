@@ -45,3 +45,24 @@ export function woodlandTrees(greens,{quality='high',bounds=null,roads=[],walks=
   const seen=new Set();
   return out.filter(t=>!seen.has(t.id)&&seen.add(t.id));
 }
+
+// Leaves out the triangles of a draped lawn that lie wholly under a wood (spec 0099, revisão 2): the wood has its own floor there, and
+// two floors 1.5 cm apart showed through each other where the slope folds. `geometry`: triangles without an index; changed in place.
+export function clearOfWoods(geometry,rings){
+  if(!rings.length)return geometry;
+  const boxes=rings.map(r=>[Math.min(...r.map(p=>p[0])),Math.min(...r.map(p=>p[1])),Math.max(...r.map(p=>p[0])),Math.max(...r.map(p=>p[1]))]);
+  const p=geometry.attributes.position.array,keep=[];
+  const under=t=>{
+    const [a,b,c]=[0,3,6].map(k=>[p[t+k],p[t+k+2]]),mid=(u,v)=>[(u[0]+v[0])/2,(u[1]+v[1])/2];
+    const samples=[a,b,c,mid(a,b),mid(b,c),mid(c,a),[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3]];
+    return rings.some((ring,i)=>a[0]>=boxes[i][0]&&a[0]<=boxes[i][2]&&a[1]>=boxes[i][1]&&a[1]<=boxes[i][3]&&samples.every(q=>inRing(q,ring))&&!ring.some(q=>inRing(q,[a,b,c])));
+  };
+  for(let t=0;t<p.length;t+=9)if(!under(t))keep.push(t/3);
+  if(keep.length*9===p.length)return geometry;
+  for(const attribute of Object.values(geometry.attributes)){
+    const n=attribute.itemSize,from=attribute.array,to=new from.constructor(keep.length*3*n);
+    keep.forEach((v,i)=>to.set(from.subarray(v*n,(v+3)*n),i*3*n));
+    attribute.array=to;attribute.count=keep.length*3;
+  }
+  return geometry;
+}

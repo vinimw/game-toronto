@@ -21,7 +21,7 @@ function buildSection(kind,quality){
   // Side walls: skirt, red panel, window band, white band. The door leaves its own hole in the right-hand wall.
   const wall=(side,a,b,whole=true)=>{
     if(b-a<.02)return;const x=side*(W-.04),m=(a+b)/2,l=b-a;
-    add(x,.46,m,[.08,.3,l],SKIRT);if(whole)add(x,.88,m,[.08,.62,l],RED);
+    add(x,.44,m,[.08,.26,l],SKIRT);if(whole)add(x,.88,m,[.08,.62,l],RED);
     add(x,(HEAD+CEIL)/2,m,[.08,CEIL-HEAD,l],RED);
     // Window posts about every 1.5 m, with glass between them.
     const count=Math.max(1,Math.round(l/1.5));
@@ -34,7 +34,7 @@ function buildSection(kind,quality){
   if(doorAt===null)wall(-1,z0,z1);
   else{wall(-1,z0,Math.min(z1,doorAt-DOOR_HALF));wall(-1,Math.max(z0,doorAt+DOOR_HALF),z1);
     add(-W+.04,(HEAD+CEIL)/2,doorAt,[.08,CEIL-HEAD,DOOR_HALF*2],RED);add(-W+.02,DECK-.03,doorAt,[.1,.08,DOOR_HALF*2],POLE);
-    for(const s of [-1,1])add(-W+.05,(DECK+HEAD)/2,doorAt+s*(DOOR_HALF+.03),[.1,HEAD-DECK,.06],DARK);}
+    for(const s of [-1,1])add(-W+.046,(DECK+HEAD)/2,doorAt+s*(DOOR_HALF+.03),[.1,HEAD-DECK,.06],DARK);}
   // Floor, ceiling, roof and the boxes on it.
   const m=(z0+z1)/2,l=z1-z0;
   add(0,DECK-.06,m,[W*2-.1,.1,l],FLOOR);add(0,.24,m,[W*2-.5,.24,l-.1],DARK);

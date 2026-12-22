@@ -37,3 +37,16 @@ Arquivos novos: `src/streetcar-{line,ride,service,stops,tunnel,vehicle}.js`, `pu
 
 ## Notas posteriores
 *(append-only)*
+
+### Revisão 2 (2026-12-22): teste do usuário na avenida pronta
+Pedido: o chão pisca na área das árvores (4153 E, 3515 N); o streetcar pisca com ela dentro, "talvez fazer visão para o streetcar em si, e quando sair volta à personagem"; um banco na rua (4194 E, 3560 N); algo flutuando na biblioteca Wychwood.
+
+1. **Chão da mata.** O piso da mata e o gramado do parque ficavam na mesma altura (1,5 cm). O piso subiu para 3 cm, o gramado deixou de ser desenhado debaixo da mata (`clearOfWoods`) e o gramado e o piso dos setores perderam o fator de inclinação do `polygonOffset`, que nas dobras do terreno puxava a camada de baixo para cima.
+2. **Streetcar em movimento.** O carro avançava no fim do quadro, com outro relógio, e ficava a uma distância variável dela e da câmera. A bordo, `service.advance` move os carros antes de posicionar as duas. Duas peças do modelo com faces no mesmo plano e cores diferentes (saia e batente) foram separadas.
+3. **Visão do streetcar (`src/streetcar-camera.js`, pura).** A câmera orbita o carro, fica sempre sobre a rua e acima dos carros, e não usa as colisões da câmera a pé, que encurtavam a distância e escondiam árvores a cada poste. Arrasto e zoom continuam livres. Entra e sai em 0,9 s. A bordo ela anda até a terceira porta, onde o abrigo não cobre a câmera na descida.
+4. **Banco na rua.** O OSM escreve "St. Clair" com ponto; as regras de avenida pronta (0095) procuravam sem ponto e nunca valeram na St Clair. Agora valem para bancos, lixeiras, caixas de correio, paraciclos, postes e largura de calçada, e os bancos ficam a pelo menos 1,6 m dos troncos.
+5. **Biblioteca.** O banco era uma tábua sem pés na altura do piso do prédio. Virou um banco completo apoiado no chão; o vidro da porta, no mesmo plano do tijolo, foi para a frente.
+
+**Alternativas:** visão da cabine em primeira pessoa (não mostraria a porta nem a parada); manter a câmera a pé com suavização (ainda esconderia árvores e saltaria em cada obstáculo); só mudar o banco apontado (os outros móveis da avenida continuariam sem regra).
+
+**Validação:** cinco testes novos em `tests/st-clair-streetcar.test.js` e o jogo no Chromium (renderização por software): distância entre câmera e carro constante na aceleração, com quadros irregulares; embarque, viagem e descida; os três lugares revistos. Celular real não medido.

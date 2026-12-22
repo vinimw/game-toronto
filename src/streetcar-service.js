@@ -6,7 +6,7 @@ import {createStreetcarRide,waitingAt} from './streetcar-ride.js';
 const DRAW=420,SOLID=60,AVATAR=.35;
 export function createStreetcarService({scene,line,quality='high',obstacles,canStand=null}){
   const sim=createStreetcars(line),ride=createStreetcarRide(line,sim.cars,{landing:canStand});
-  let model=null,level=quality,near=false,check=1,solid=new Set();
+  let model=null,level=quality,near=false,check=1,solid=new Set(),advanced=false;
   // Spread the cars out as in service before she sees them.
   for(let i=0;i<900;i++)sim.step(.1);
   const clear=()=>{for(const id of solid)obstacles.remove(id);solid=new Set();};
@@ -16,8 +16,11 @@ export function createStreetcarService({scene,line,quality='high',obstacles,canS
     waitingAt:position=>near?waitingAt(line,position):null,
     offer:position=>near?ride.offer(position):null,
     setQuality(next){if(next===level)return;level=next;model?.dispose();model=null;},
+    // Aboard, main.js moves the cars before it places her and the camera, so all three are drawn at the same instant (stepping them
+    // later in the frame, on another clock, left the car a varying distance behind the camera: it seemed to flicker as it moved).
+    advance(dt){sim.step(Math.min(dt,.1),null);advanced=true;},
     update(dt,position){
-      sim.step(Math.min(dt,.1),ride.active?null:position??null);
+      if(!advanced)sim.step(Math.min(dt,.1),ride.active?null:position??null);advanced=false;
       check+=dt;if(position&&check>.4){check=0;near=line.near(position,DRAW);}
       if(!near||!position){if(model)model.root.visible=false;clear();return;}
       if(!model){model=createStreetcarModel({capacity:sim.cars.length,quality:level});scene.add(model.root);}

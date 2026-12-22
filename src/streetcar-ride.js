@@ -4,15 +4,18 @@
 import {boardable,nearestDoor,doorPoint,carPose,DOORS,PLATFORM} from './streetcar-line.js';
 
 const STEP_IN=.9,FLOOR=.38,AISLE=.25; // seconds to step through a door; the car's floor; where she stands, metres right of its middle
+// Aboard she walks to the third door: the shelter stands between the second and the third, so there the camera behind her sees her get off.
+const SPOT=2,WALK=2.5; // the door, and her pace in the car (m/s)
 const mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t);
 
 export function createStreetcarRide(line,cars,{landing=null}={}){
-  let car=null,phase=null,timer=0,from=null,to=null,boardedAt=null,place=1;
+  let car=null,phase=null,timer=0,from=null,to=null,boardedAt=null,place=1,along=0;
   const aboardAt=(s,r)=>{const p=line.route.at(s,r);return {x:p.x,z:p.z,y:carPose(line,car.s).y+FLOOR,heading:Math.atan2(p.dx,p.dz)};};
-  const seat=()=>aboardAt(car.s+DOORS[place]-.2,AISLE);
+  const seat=()=>aboardAt(car.s+along-.2,AISLE);
   // Where she steps off: in front of the nearest door the platform has room at (`landing` checks a point), any door otherwise.
   const exit=()=>{
-    const order=[place,...[1,2,0,3].filter(k=>k!==place)];
+    place=DOORS.reduce((best,at,k)=>Math.abs(at-along)<Math.abs(DOORS[best]-along)?k:best,0);
+    const order=[place,...[2,1,3,0].filter(k=>k!==place)];
     for(const out of [2.45,2.1,2.8])for(const k of order){const p=doorPoint(line,car,k,out);if(!landing||landing(p))return {door:k,point:p};}
     return {door:place,point:doorPoint(line,car,place,2.1)};
   };
@@ -22,7 +25,7 @@ export function createStreetcarRide(line,cars,{landing=null}={}){
     offer(position){return car?null:boardable(line,cars,position);},
     board(position){
       const found=this.offer(position);if(!found)return false;
-      car=found.car;boardedAt=found.stop;place=nearestDoor(line,car,position);phase='boarding';timer=0;from={x:position[0],z:position[1]};
+      car=found.car;boardedAt=found.stop;place=nearestDoor(line,car,position);along=DOORS[place];phase='boarding';timer=0;from={x:position[0],z:position[1]};
       return true;
     },
     // She may get off now: doors fully open, standing still, at a stop other than the one she got on at.
@@ -47,6 +50,7 @@ export function createStreetcarRide(line,cars,{landing=null}={}){
         return pose;
       }
       if(car.stop!==boardedAt)boardedAt=null;
+      along+=Math.max(-WALK*dt,Math.min(WALK*dt,DOORS[SPOT]-along));
       if(car.stop?.last&&this.canAlight){this.alight();}
       return seat();
     },

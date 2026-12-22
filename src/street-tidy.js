@@ -9,7 +9,8 @@ import {nearSegment} from './geo.js';
 export const TIDY_STREETS=new Set(['Eglinton Avenue West','Eglinton Avenue East', // spec 0096: and east to Bayview Ave
   'St Clair Avenue West','St Clair Avenue East']); // spec 0099: and St Clair, two one-way carriageways beside the streetcar
 // A one-way piece belongs to a finished avenue only on St Clair (Eglinton's split pieces keep the 0095 rule).
-export const tidyAvenue=tags=>TIDY_STREETS.has(tags?.name)&&(tags.oneway!=='yes'||tags.name.startsWith('St Clair'));
+// OSM writes "St. Clair" with a full stop; both spellings count.
+export const tidyAvenue=tags=>{const name=tags?.name?.replace(/^St\. /,'St ');return TIDY_STREETS.has(name)&&(tags.oneway!=='yes'||name.startsWith('St Clair'));};
 export const SIDEWALK_WIDTH=3.2;
 export const REACH=30; // how far from the avenue's centreline the rules apply
 const BAND=.45; // furniture sits this far inside the sidewalk's street-side edge
@@ -53,11 +54,13 @@ export function widenSidewalks(walks,avenues){
   });
 }
 
-export function blocked(p,context,{crossingClear=CROSSING_CLEAR}={}){
+// `trees` ({x, z}): what is `treeClear` m or nearer to a trunk is blocked too (a bench is 1.8 m long).
+export function blocked(p,context,{crossingClear=CROSSING_CLEAR,trees=[],treeClear=1.6}={}){
   const {cars,cycles,crossings,sidewalks}=context;
   if(cars.some(r=>lineDistance(p,r.points)<r.half+CARRIAGEWAY_CLEAR))return 'carriageway';
   if(cycles.some(r=>lineDistance(p,r.points)<r.half+CYCLE_CLEAR))return 'cycle track';
   if(crossings.some(c=>lineDistance(p,c)<crossingClear))return 'crosswalk';
+  if(trees.some(t=>Math.hypot(t.x-p[0],t.z-p[1])<treeClear))return 'tree';
   // The walking band: the middle of the sidewalk, all but the edge bands.
   if(sidewalks.some(s=>lineDistance(p,s.points)<s.half-BAND*2+.05))return 'walking band';
   return null;
