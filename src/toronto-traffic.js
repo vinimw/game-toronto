@@ -56,14 +56,25 @@ const route=(id,points,{slow=null,merge=null,mergeInto=null,speed=11}={})=>{
   return {id,points:sampled,cum,length:cum.at(-1),slow,merge,mergeInto,speed};
 };
 
+// Spec 0115: Bloor St beyond the scene's own box, from the west edge of the map to its east edge (`bloorDrives` of the overview file, clipped by
+// sector), joined to the stretch inside it. It is one street to the cars, so Bloor St E takes the same name.
+const BLOOR='Bloor Street West';
+const BLOOR_SPACING=200; // metres between two cars going the same way: fewer than on Eglinton (115 m) and on Yonge (65 m)
+const BLOOR_EVERY=[14,9]; // seconds between two entering at an end: the same spacing at 11 m/s
+function wholeBloor(world,drives){
+  const own=world.features.filter(f=>isCarRoad(f)&&f.tags.name===BLOOR);
+  const rest=drives.map(d=>({kind:'path',osmId:d.osmId,tags:{...d.tags,name:BLOOR},points:d.points}));
+  return roadChains({features:[...own,...rest]}).reduce((a,b)=>b.length>a.length?b:a);
+}
 export function trafficPlan(world){
-  const chains=roadChains(world);
-  const bloor=chains.find(c=>c.name==='Bloor Street West'),avenue=chains.find(c=>c.name==='High Park Avenue');
+  const chains=roadChains(world),drives=world.city?.overview?.bloorDrives??[];
+  const bloor=drives.length?wholeBloor(world,drives):chains.find(c=>c.name===BLOOR),avenue=chains.find(c=>c.name==='High Park Avenue');
   const routes=[],sources=[];
   if(bloor){
     const west=lanePath(bloor,1),east=lanePath(bloor,-1);
     routes.push(route('bloor-a',west),route('bloor-b',east));
-    sources.push({routes:['bloor-a'],weights:[1]},{routes:['bloor-b'],weights:[1]});
+    const flow=drives.length?{spacing:BLOOR_SPACING,every:BLOOR_EVERY}:{};
+    sources.push({routes:['bloor-a'],weights:[1],...flow},{routes:['bloor-b'],weights:[1],...flow});
     if(avenue){
       const down=lanePath(avenue,1),up=lanePath(avenue,-1);
       // The avenue ends at Bloor: of its lanes, the one leaving Bloor and the one reaching it.
@@ -273,16 +284,21 @@ export function carDistance(car,[x,z]){
 export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
   const random=seeded(seed),routes=new Map(plan.routes.map(r=>[r.id,r]));
   const every=plan.every??[4,9]; // seconds between two cars entering from one end
+  // Spec 0115: a source may set its own `every`, and a `spacing` in metres; both stretch when `maxCars` is too few for it (Low quality).
+  const wanted=plan.sources.reduce((n,s)=>n+(s.spacing?routes.get(s.routes[0]).length/s.spacing:0),0),thin=Math.max(1,wanted/(maxCars*.9));
   const cars=[];let nextId=0,clock=0,lights=crossingLights(0);
   const timers=plan.sources.map(()=>random()*3);
   const pose=(car)=>{
     const r=routes.get(car.route),p=at(r.points,r.cum,car.s);
     car.x=p.x;car.z=p.z;car.dx=p.dx;car.dz=p.dz;
   };
-  const spawn=(source,avatar)=>{
+  const choose=source=>{
     let pick=random()*source.weights.reduce((a,b)=>a+b,0),index=0;
     while(pick>source.weights[index]&&index<source.weights.length-1){pick-=source.weights[index];index++;}
-    const r=routes.get(source.routes[index]);
+    return routes.get(source.routes[index]);
+  };
+  const spawn=(source,avatar)=>{
+    const r=choose(source);
     const start=r.points[0];
     if(cars.some(c=>Math.hypot(c.x-start[0],c.z-start[1])<LENGTH*3))return false;
     if(avatar&&Math.hypot(avatar[0]-start[0],avatar[1]-start[1])<12)return false;
@@ -321,7 +337,16 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
     return gap;
   };
   // Spec 0096: a long avenue starts with its cars spread along every route (a warm-up would take minutes of traffic).
-  if(scatter){const each=Math.floor(maxCars/plan.routes.length);
+  // Spec 0115: routes that share a lane are filled together, by source, so no two cars start in one place.
+  const spaced=plan.sources.filter(s=>s.spacing);
+  if(scatter)for(const source of spaced){
+    const gap=source.spacing*thin,end=routes.get(source.routes[0]).length;
+    for(let s=gap*random();s<end-LENGTH;s+=gap*(.6+random()*.8)){
+      const r=choose(source);if(s>=r.length-LENGTH)continue;
+      const car={id:nextId++,route:r.id,s,v:r.speed,model:Math.floor(random()*4),tone:Math.floor(random()*PAINTS.length)};
+      pose(car);cars.push(car);}
+  }
+  if(scatter&&!spaced.length){const each=Math.floor(maxCars/plan.routes.length);
     for(const r of plan.routes)for(let k=0;k<each;k++){
       const car={id:nextId++,route:r.id,s:(k+.2+random()*.6)*r.length/each,v:r.speed,model:Math.floor(random()*4),tone:Math.floor(random()*PAINTS.length)};
       pose(car);cars.push(car);}}
@@ -332,7 +357,7 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
       if(plan.signals){clock+=dt;lights=crossingLights(clock);}
       plan.sources.forEach((source,i)=>{
         timers[i]-=dt;
-        if(timers[i]<=0&&cars.length<maxCars){if(spawn(source,avatar))timers[i]=every[0]+random()*every[1];else timers[i]=1;}
+        if(timers[i]<=0&&cars.length<maxCars){if(spawn(source,avatar)){const [least,more]=source.every??every;timers[i]=(least+random()*more)*(source.spacing?thin:1);}else timers[i]=1;}
       });
       for(const car of cars){
         const r=routes.get(car.route),gap=gapAhead(car,avatar);

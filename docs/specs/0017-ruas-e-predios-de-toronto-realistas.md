@@ -379,3 +379,5 @@ O usuário pediu para trocar as árvores procedurais "meio quadradas" pelos mode
 - Nota (2026-12-10, spec 0043, revisão 5): volumes OSM repetidos não são mais desenhados em duplicidade (`trimNested`), volumes elevados (`building:min_level`/`min_height`) começam na altura deles e o plano próximo da câmera no corredor passa a 0,3 m (paredes piscando). Decisões desta spec mantidas.
 
 - Nota (2026-12-11, spec 0043, revisão 7): `building:colour` e `building:material` (glass/concrete) do OSM têm precedência sobre a paleta ilustrativa; prédios contidos em prédios de outro setor são desenhados uma vez (`containers`). Decisões desta spec mantidas.
+
+- 2026-12-22: a [spec 0115](0115-carros-na-bloor.md) leva os carros da Bloor de uma ponta à outra do mapa, um a cada 200 m por sentido.
