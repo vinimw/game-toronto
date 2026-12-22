@@ -1079,8 +1079,11 @@ $('map-places').addEventListener('click',event=>{
 function zoomMap(factor,point){
   if(!mapView||!world.city?.corridor)return;
   const rect=expandedCanvas.getBoundingClientRect();
+  const fromButton=!point;
   point??=mapView.pointAt(rect.width/2,rect.height/2);
   if(!point||mapZoom==='corridor'&&factor>=1)return;
+  // Spec 0106: the first + on the whole map zooms in on the character, not on the middle of the city.
+  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(18000,mapView.radius*factor));setMapZoom('local');return;}
   const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
   if(radius>=18000){setMapZoom('corridor');return;}
   const ratio=radius/mapView.radius;
