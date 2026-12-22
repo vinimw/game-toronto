@@ -1,4 +1,4 @@
-# 0106 · Mochila no personagem masculino
+# 0107 · Mochila no personagem masculino
 
 - Status: implementada
 - Área: personagem, assets, render, performance, ui

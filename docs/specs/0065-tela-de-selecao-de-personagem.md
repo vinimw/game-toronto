@@ -103,6 +103,6 @@ Pedido do usuário: ao ser selecionado, o homem cruza os braços e a mulher dá 
 
 A spec [0103](0103-mochila-da-personagem-feminina.md) acrescenta a mochila ao carregamento e ao tronco da mulher, preservando o GLB original e o avatar compartilhado entre seleção e jogo.
 
-## Notas posteriores · 0106
+## Notas posteriores · 0107
 
-A [spec 0106](0106-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.
+A [spec 0107](0107-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.

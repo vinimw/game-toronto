@@ -111,6 +111,6 @@ O v3.2 segmentado (Blender) melhorou o buraco do ombro, mas a regata ficou manch
 - Decisão do usuário para a PR: a personagem feminina (aprovada) segue como principal e padrão. O homem só carrega com `?character=man`; sem o parâmetro, o `man.glb` não é baixado. A escolha de personagem no jogo vai ser uma spec nova, depois do merge.
 - 0066: o personagem ganhou caminhada própria; o `run` lento deixou de ser usado como andar (item 4).
 
-## Notas posteriores · 0106
+## Notas posteriores · 0107
 
-A [spec 0106](0106-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.
+A [spec 0107](0107-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.

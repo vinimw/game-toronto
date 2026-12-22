@@ -1,6 +1,6 @@
 import {MathUtils} from 'three';
 
-// Spec 0106: the scan's straps were flattened against the empty backpack.
+// Spec 0107: the scan's straps were flattened against the empty backpack.
 // Open only their forward arc around this torso; retain the bag shell and UVs.
 // Own the fitted geometry so neither the woman nor the cached GLB is modified.
 export function fitMaleBackpack(backpack){
