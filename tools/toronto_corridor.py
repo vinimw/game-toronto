@@ -300,6 +300,10 @@ def estimate_park_trees(parks, walks, avoid, names=None):
 #   extend/tags: the lane west of 150 Redpath (208293365) runs on, one narrow lane, to the parking behind the tower;
 #   add: that parking (the lawn between the lane, the Radley and the shops: cars in the imagery);
 #   tags: 150 Redpath's two 7-storey east wings stand over an open plaza (columns, recessed ground floor).
+# Spec 0130: bridge buildings (OSM layer 1 and 2) that cross a street, with no height in OSM: Mount Pleasant Rd at
+# Elm Ave (1002170070) and Elizabeth St at the hospitals (1364392677). The street runs under them, so they start
+# above the traffic (way id → tags added before anything is read; tests/bridge-buildings.test.js).
+BRIDGE_BUILDINGS = {1002170070: {'height': '9', 'min_height': '5'}, 1364392677: {'height': '11', 'min_height': '6'}}
 MIDTOWN_EDITS = {
     # Revisão 5: 1422572229 (landuse=construction around The Corner on Broadway) is finished: Untitled Toronto.
     # Revisão 6: 167925771 is a Bing-traced loop through the lawn north of Roehampton (satellite: grass and trees).
@@ -831,6 +835,8 @@ def midtown_owner_edits(raw, origin):
             e['nodes'] = e['nodes'][:MIDTOWN_EDITS['truncate'][e['id']]]
         if e['id'] in MIDTOWN_EDITS['tags']:
             e['tags'] = {**e.get('tags', {}), **MIDTOWN_EDITS['tags'][e['id']]}
+        if e['id'] in BRIDGE_BUILDINGS:
+            e['tags'] = {**e.get('tags', {}), **BRIDGE_BUILDINGS[e['id']]}
     for item in MIDTOWN_EDITS['add']:  # revisão 5: buildings and parts too
         ids = [node(*p) for p in item['ring']]
         raw['elements'].append({'type': 'way', 'id': item['id'], 'nodes': ids if item.get('closed') is False else ids + [ids[0]], 'tags': dict(item['tags'])})
