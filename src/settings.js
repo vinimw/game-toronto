@@ -5,11 +5,13 @@ export const SETTINGS_KEY='toronto-live-settings-v1';
 export const FLAGS={
   metroAllStations:{default:true,label:'Subway to every station',
     note:'On: the subway goes to any built station, even one you have not walked to. Off: only to stations already discovered on foot.'},
-  sounds:{default:true,label:'Sounds',note:'On: footsteps, kitchen, coffee and doorbell at home. Off: silence.'},
+  sounds:{default:true,label:'Sounds',note:'On: footsteps, birds outside, and the kitchen, coffee and doorbell at home. Off: none of these.'},
+  music:{default:true,label:'Music',note:'On: quiet music while you explore. Off: only the sounds.'}, // spec 0121
 };
 // Settings that are an amount from 0 to 1, shown as sliders.
 export const LEVELS={
-  soundVolume:{default:.7,label:'Volume'},
+  soundVolume:{default:.7,label:'Sound volume',flag:'sounds'}, // `flag`: the switch that turns it off
+  musicVolume:{default:.5,label:'Music volume',flag:'music'},
 };
 const ALL={...FLAGS,...LEVELS};
 const valid=(key,value)=>key in LEVELS?Number.isFinite(value)&&value>=0&&value<=1:typeof value==='boolean';

@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as synth from '../src/home/home-sound-synth.js';
-import {STEP_CLIPS,createStepClock,cutSteps,placeSound} from '../src/home/home-sounds.js';
+import {placeSound} from '../src/home/home-sounds.js';
+import {STEP_CLIPS,STEP_CLIP_SECONDS,createStepClock,cutClips} from '../src/audio-output.js';
 import {FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
 import {COFFEE,DISHES} from '../src/home/home-actions.js';
 
@@ -48,13 +49,13 @@ test('standing, starting and changing clips make no extra step',()=>{
 
 test('the balcony steps are clean cuts of the recording: they start at once and end in silence',async()=>{
   const file=await readFile(new URL('../public/assets/home/balcony-steps.wav',import.meta.url));
-  const steps=cutSteps(file.buffer.slice(file.byteOffset,file.byteOffset+file.length));
+  const steps=cutClips(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),STEP_CLIPS,STEP_CLIP_SECONDS);
   assert.equal(steps.length,STEP_CLIPS);assert.ok(file.length<50_000);
   for(const {rate,data} of steps){
     const peak=data.reduce((m,v)=>Math.max(m,Math.abs(v)),0);assert.ok(peak>.5&&peak<=.9);
     assert.ok(data.findIndex(v=>Math.abs(v)>peak*.3)/rate<.012);assert.ok(Math.abs(data.at(-1))<1e-3);
   }
-  assert.throws(()=>cutSteps(file.buffer.slice(file.byteOffset,file.byteOffset+1044)),/incomplete/);
+  assert.throws(()=>cutClips(file.buffer.slice(file.byteOffset,file.byteOffset+1044),STEP_CLIPS,STEP_CLIP_SECONDS),/incomplete/);
 });
 
 test('sounds get quieter with distance and come from their side',()=>{

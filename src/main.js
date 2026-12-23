@@ -33,6 +33,7 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {FLAGS,LEVELS,createSettings} from './settings.js';
+import {createStreetSounds} from './street-sounds.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
@@ -563,7 +564,9 @@ function showConfig(){
   if(manager.loading)return;
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
-  }</div><label class="config-level"><span>${LEVELS.soundVolume.label}</span><input id="config-volume" type="range" min="0" max="1" step="0.05" value="${settings.get('soundVolume')}"${settings.get('sounds')?'':' disabled'}></label><p class="map-note">Saved in this browser, separately from progress and memories.</p>
+  }</div>${
+    Object.entries(LEVELS).map(([key,level])=>`<label class="config-level"><span>${level.label}</span><input data-level="${key}" type="range" min="0" max="1" step="0.05" value="${settings.get(key)}"${settings.get(level.flag)?'':' disabled'}></label>`).join('')
+  }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
   <details class="config-actions">
     <summary>Actions</summary>
@@ -577,9 +580,10 @@ function showConfig(){
   };
   for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>{
     settings.set(input.dataset.flag,input.checked);
-    if(input.dataset.flag==='sounds'){$('config-volume').disabled=!input.checked;applyVolume();}
+    for(const slider of $('modal-content').querySelectorAll('[data-level]'))slider.disabled=!settings.get(LEVELS[slider.dataset.level].flag);
+    applyVolume();
   };
-  $('config-volume').oninput=e=>{settings.set('soundVolume',e.target.valueAsNumber);applyVolume();};
+  for(const slider of $('modal-content').querySelectorAll('[data-level]'))slider.oninput=()=>{settings.set(slider.dataset.level,slider.valueAsNumber);applyVolume();};
   for(const {id,play} of gestureActions){
     $(id).onclick=()=>{
       if(!manager.loading&&!metroBusy&&play()){
@@ -896,7 +900,12 @@ function useHomeCamera(on){
     Object.assign(cameraSettings,outdoorCamera.settings);Object.assign(current,{distance:outdoorCamera.distance,pitch:outdoorCamera.pitch,lookUp:0});outdoorCamera=null;
   }
 }
-const applyVolume=()=>stats?.home?.sounds?.setVolume(settings.get('sounds')?settings.get('soundVolume'):0);
+const streetSounds=createStreetSounds(); // spec 0121
+const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
+function applyVolume(){
+  stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
+  streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
+}
 async function enterHome(){
   if(manager.loading||world?.home)return;
   try{await manager.enterInterior(HOME_ID,HOME_NAME,async()=>(await import('./home/home-scene.js')).openHome());}
@@ -1651,6 +1660,7 @@ if(reviewCapture){
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
+if(import.meta.env.DEV)window.streetSoundReview=()=>streetSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
 if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
@@ -1871,7 +1881,10 @@ function animate(now){
     discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
-  stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride:motion.speed>.3?avatar.stride:null});
+  const stride=motion.speed>.3?avatar.stride:null;
+  stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride});
+  streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',
+    surfaceAt:()=>stats.surfaceAt?.(avatar.root.position.x,avatar.root.position.z)??'pavement'});
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
