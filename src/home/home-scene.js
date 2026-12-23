@@ -8,7 +8,7 @@ import {addMemoryMarkers} from '../memory-markers.js';
 import {memories} from '../memories.js';
 import {createWorldMarkers} from '../world-markers.js';
 import {buildHomeArt} from './home-art.js';
-import {ANCHORS,HOME_BBOX,HOME_ID,HANGING,HOME_RADIUS,HOME_SCALE,HOME_SPAWN,MEMORY_SPOTS,homeCameraWalls,homeSolids,nearestAnchor,toWorld} from './home-layout.js';
+import {ANCHORS,HOME_BBOX,HOME_ID,HANGING,HOME_RADIUS,HOME_SCALE,HOME_SPAWN,MEMORY_SPOTS,homeCameraWalls,homeSolids,nearestAnchor,placed,toWorld} from './home-layout.js';
 
 export const homeMemoryPoints=()=>memories.filter(m=>m.regionId===HOME_ID)
   .map(m=>({memory:{...m,radius:MEMORY_SPOTS[m.homeSpot].radius},position:toWorld(MEMORY_SPOTS[m.homeSpot].at)}));
@@ -38,7 +38,7 @@ function buildHome(scene,world){
   const canWalk=createWalkTest(world.features,world.bbox);
   let quality='high',served=null;
   const show=(name,on)=>{if(art.items[name])art.items[name].visible=on;};
-  const steamOver={coffee:[.5,1.02,.88],pan:[.46,.97,1.36]};
+  const [dishX,dishZ]=placed([2.78,1.62]),steamOver={coffee:[.5,1.02,.88],pan:[.46,.97,1.36],table:[dishX,.82,dishZ]};
   return {
     playerRadius:HOME_RADIUS,canWalk,cameraObstacles:homeCameraWalls(),cameraVolumes:HANGING.map(({id,at:[x,z],y,radii})=>({id,kind:'tree',center:[toWorld([x,z])[0],y*HOME_SCALE,toWorld([x,z])[1]],radii:radii.map(r=>r*HOME_SCALE)})),
     setCameraOccluders:hidden=>{for(const {id} of HANGING)art.hung[id].visible=!hidden.has(id);},physicalObstacles:createObstacleGrid(),memoryPoints,
@@ -54,7 +54,7 @@ function buildHome(scene,world){
         show('pan',false);
         if(name==='coffee'){show('coffee',true);art.setSteam(steamOver.coffee);return;}
         if(served)show(served,false);
-        served=name;show(name,true);show('delivery-bag',['tteokbokki','hot-pot','burger'].includes(name));art.setSteam([2.78,.82,1.62]);
+        served=name;show(name,true);show('delivery-bag',['tteokbokki','hot-pot','burger'].includes(name));art.setSteam(steamOver.table);
       },
     },
   };

@@ -29,8 +29,30 @@ test('from the front door every action and memory can be reached on foot, and no
   }
   for(const [id,s] of Object.entries(MEMORY_SPOTS))assert.ok(within(toWorld(s.at),s.radius*.5),id);
   const [w,n]=toWorld([0,-1.7]),[e,s]=toWorld([4,12.9]);
-  for(const [x,z] of reached)assert.ok(x>w&&x<e&&z>n&&z<s,`${x},${z} is inside`);
+  for(const [x,z] of reached)assert.ok(x>w-.8&&x<e&&z>n&&z<s,`${x},${z} is inside`);
   assert.equal(nearestAnchor(HOME_SPAWN.position),null,'she does not arrive on top of the exit');
+});
+
+test('there is room to walk: a body half as wide again still goes from the door to every room',()=>{
+  const step=.1,seen=new Set(),queue=[HOME_SPAWN.position.map(v=>Math.round(v/step))];
+  while(queue.length){
+    const [i,j]=queue.pop(),k=i+':'+j;
+    if(seen.has(k)||!canWalk(i*step,j*step,.4))continue;
+    seen.add(k);queue.push([i+1,j],[i-1,j],[i,j+1],[i,j-1]);
+  }
+  const near=([x,z],r)=>[...seen].some(k=>{const [i,j]=k.split(':');return Math.hypot(i*step-x,j*step-z)<r;});
+  for(const s of Object.values(MEMORY_SPOTS))assert.ok(near(toWorld(s.at),.6));
+  for(const id of ['door','coffee','stove'])assert.ok(near(toWorld(ANCHORS[id].at),.6),id);
+});
+
+test('the bathroom is long: from its door she faces the tub across the far end, vanity and toilet on her left',()=>{
+  const middle=id=>{const p=homeSolids().find(s=>s.id==='home:'+id).points;return [0,1].map(i=>p.reduce((sum,q)=>sum+q[i],0)/p.length);};
+  const size=id=>{const p=homeSolids().find(s=>s.id==='home:'+id).points,span=i=>Math.max(...p.map(q=>q[i]))-Math.min(...p.map(q=>q[i]));return [span(0),span(1)];};
+  const door=toWorld([2.2,11]),[tub,toilet,vanity]=['tub','toilet','vanity'].map(middle);
+  assert.ok(tub[0]<toilet[0]&&toilet[0]<vanity[0]&&vanity[0]<door[0],'vanity, toilet, tub, walking west');
+  assert.ok(toilet[1]>door[1]&&vanity[1]>door[1],'on the left');
+  assert.ok(size('tub')[1]>size('tub')[0],'the tub lies across');
+  assert.ok(size('bath-south')[0]>1.7*size('bath-west')[1],'longer than wide');
 });
 
 test('three provisional memories, at the bathtub, the bed and the balcony, with no photo and no private data',()=>{

@@ -6,13 +6,16 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {seeded} from '../geo.js';
 import {createHomeTextures} from './home-textures.js';
-import {CEILING as H,HOME_SCALE} from './home-layout.js';
+import {CEILING as H,HOME_SCALE,eastOf,moveOf,placed,spreadPoint} from './home-layout.js';
 
 const CREAM=0xf2e6c4,WHITE=0xf1f1ee,TRIM=0xf8f8f5,PLUM=0x4a2733,STEEL=0xb9bcbf,BLACK=0x17181b,GREY=0x5d646d,IVORY=0xe9e2cf,DARKWOOD=0x37231f;
 // Metres covered by one repeat of a texture, [u,v].
 const TILE={floor:[1.9,1],cabinet:[.7,.7],tile:[1.2,1.2],subway:[1.2,.6],slate:[1.2,1.2],deck:[.6,.6],sofa:[.85,.85],cloth:[.6,.6],marble:[1.1,1.1],duvet:[1.7,1.7],curtain:[.9,.9],rug:[1.1,1.1],terrazzo:[.7,.7],wicker:[.16,.16],towel:[.2,.2],brick:[1.6,1.2],facade:[3,3]};
 
-function builder(textures){
+const SURFACES=new Set(['floor','slate','deck','wall','lid','tile','subway']);
+// `plan`: false for things drawn around their own origin.
+function builder(textures,plan=true){
+  let turn=null,stretch=false;
   const batches=new Map(),lambert=o=>new THREE.MeshLambertMaterial(o);
   const materials={
     plain:lambert({vertexColors:true}),cloth:lambert({vertexColors:true,side:THREE.DoubleSide}),
@@ -31,6 +34,13 @@ function builder(textures){
     for(let i=0;i<count;i++)c.toArray(colors,i*3);
     g.setAttribute('color',new THREE.BufferAttribute(colors,3));
     for(const name of Object.keys(g.attributes))if(!['position','normal','uv','color'].includes(name))g.deleteAttribute(name);
+    if(turn)g.applyMatrix4(turn);
+    if(plan){ // from the plan of the video to the roomier one
+      g.computeBoundingBox();
+      const {min,max}=g.boundingBox,p=g.attributes.position,move=stretch||SURFACES.has(key)?null:moveOf([min.x,min.z,max.x,max.z]);
+      if(move)g.translate(move[0],0,move[1]);
+      else for(let i=0;i<count;i++){const [x,z]=spreadPoint([p.getX(i),p.getZ(i)]);p.setX(i,x);p.setZ(i,z);}
+    }
     const tile=TILE[key];
     if(tile){ // plan-metre UVs: a pattern keeps its real size on every piece
       const p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;
@@ -45,6 +55,8 @@ function builder(textures){
   const place=(g,x,y,z,{ry=0,rx=0,rz=0}={})=>{if(rx||rz||ry)g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')));return g.translate(x,y,z);};
   const api={
     put,place,
+    stretched(draw){stretch=true;draw();stretch=false;}, // follows the walls even when it is short
+    turned(matrix,draw){turn=matrix;draw(api);turn=null;}, // draws a room written along another axis
     box:(key,x0,y0,z0,x1,y1,z1,color)=>put(key,new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0).translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),color),
     // Centre, size, rotation: soft furniture has rounded edges.
     soft:(key,x,y,z,w,h,d,color,{r=.05,...turn}={})=>put(key,place(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2.1,h/2.1,d/2.1)),x,y,z,turn),color),
@@ -96,14 +108,14 @@ function picture(b,art,dir,at,s,y,w,h,frame,{mat=null,border=.07}={}){
   b.face('art-'+art,dir,shift(.039),s-w/2+inset,s+w/2-inset,y-h/2+inset,y+h/2-inset);
 }
 const skirting=(b,dir,at,from,to)=>{const d=.018,[p,q]={s:[at,at+d],n:[at-d,at],e:[at,at+d],w:[at-d,at]}[dir];
-  'ns'.includes(dir)?b.box('plain',from,0,p,to,.12,q,TRIM):b.box('plain',p,0,from,q,.12,to,TRIM);};
+  b.stretched(()=>'ns'.includes(dir)?b.box('plain',from,0,p,to,.12,q,TRIM):b.box('plain',p,0,from,q,.12,to,TRIM));};
 const wall=(b,dir,at,from,to,color=CREAM,{y0=0,y1=H,skirt=true}={})=>{b.face('wall',dir,at,from,to,y0,y1,color);if(skirt&&!y0)skirting(b,dir,at,from,to);};
 const lever=(b,x,y,z,dx,dz)=>{b.ball('gloss',x,y,z,.028,.028,.028,STEEL);b.bar('gloss',[x,y,z],[x+dx,y,z+dz],.011,STEEL);};
 
 function shell(b){
   // Floors: one wood floor for the living room, the hall and the bedroom; slate in the bathroom; deck tiles outside.
   b.floor('floor',0,0,4,8.1,0);b.floor('floor',2.75,8.1,4,10.5,0);b.floor('floor',2.2,10.5,4,12.9,0);
-  b.floor('slate',.1,8.85,2.2,11.5,0);b.floor('deck',0,-1.75,4,0,-.02);
+  b.floor('slate',-.5,10.55,2.2,12.1,0);b.floor('deck',0,-1.75,4,0,-.02);
   // Living room and hall.
   wall(b,'w',3.95,0,12.9);
   wall(b,'n',5,.62,1.7,WHITE);b.face('wall','n',5,0,.62,2.35,H,WHITE);
@@ -111,21 +123,19 @@ function shell(b){
   wall(b,'e',2.8,8.05,9.4);wall(b,'e',2.8,10.3,10.5);wall(b,'e',2.8,9.4,10.3,CREAM,{y0:2.1});
   wall(b,'n',8.05,2.7,2.8,WHITE);
   wall(b,'s',10.55,2.2,2.8);wall(b,'e',2.25,11.42,12.9);wall(b,'e',2.25,10.55,10.6);wall(b,'e',2.25,10.6,11.42,CREAM,{y0:2.1});
-  wall(b,'n',12.85,2.2,2.42);wall(b,'n',12.85,3.38,4);wall(b,'n',12.85,2.42,3.38,CREAM,{y0:2.12});
+  const [d0,d1]=[eastOf(2.9,-.48),eastOf(2.9,.48)]; // the front door keeps its width
+  wall(b,'n',12.85,2.2,d0);wall(b,'n',12.85,d1,4);wall(b,'n',12.85,d0,d1,CREAM,{y0:2.12});
   // Bedroom: white side walls, cream headboard wall with white beadboard below.
   wall(b,'e',.05,5.1,8.05,CREAM,{y0:1.3});b.face('plain','e',.06,5.1,8.05,0,1.3,WHITE);
   for(let z=5.15;z<8.05;z+=.1)b.box('plain',.06,.12,z,.066,1.27,z+.012,0xdcdcd6);
   b.box('plain',.05,1.27,5.1,.085,1.31,8.05,TRIM);
   wall(b,'s',5.1,0,1.7,WHITE);wall(b,'n',8.05,0,2.2,WHITE);wall(b,'n',7.9,2.2,2.7,WHITE);b.face('wall','w',2.2,7.9,8.05,0,H,WHITE);
-  // Bathroom.
-  wall(b,'e',.15,9.62,11.5,WHITE);wall(b,'n',11.45,.1,2.15,WHITE);wall(b,'w',2.1,9.62,10.6,WHITE);wall(b,'w',2.1,10.6,11.45,WHITE,{y0:2.1});
-  b.face('tile','s',8.9,.1,1.8,0,H);b.face('tile','e',.15,8.85,9.64,0,H);b.face('tile','w',1.8,8.85,9.64,0,H);wall(b,'s',9.62,1.8,2.15,WHITE);
   // Ceilings: seen from below only.
-  b.lid(0,0,4,8.1,H);b.lid(2.75,8.1,4,10.5,H-.1);b.lid(2.2,10.5,4,12.9,H-.1);b.lid(.1,8.85,2.2,11.5,H-.1,0xe6e6e4);
+  b.lid(0,0,4,8.1,H);b.lid(2.75,8.1,4,10.5,H-.1);b.lid(2.2,10.5,4,12.9,H-.1);b.lid(-.5,10.55,2.2,12.1,H-.1,0xe6e6e4);
   // The top of the walls, for the raised camera: one flat lid around the rooms.
   const outline=new THREE.Shape([[-7,0],[11,0],[11,-20],[-7,-20]].map(([x,y])=>new THREE.Vector2(x,y)));
   outline.holes.push(new THREE.Path([[.05,0],[3.95,0],[3.95,-12.85],[2.25,-12.85],[2.25,-10.55],[2.8,-10.55],[2.8,-8.05],[.05,-8.05]].map(([x,y])=>new THREE.Vector2(x,y))));
-  outline.holes.push(new THREE.Path([[.15,-8.9],[2.1,-8.9],[2.1,-11.45],[.15,-11.45]].map(([x,y])=>new THREE.Vector2(x,y))));
+  outline.holes.push(new THREE.Path([[-.45,-10.6],[2.1,-10.6],[2.1,-12.05],[-.45,-12.05]].map(([x,y])=>new THREE.Vector2(x,y))));
   b.put('lid',new THREE.ShapeGeometry(outline).rotateX(-Math.PI/2).translate(0,H,0),0x8d877e);
 }
 
@@ -140,8 +150,8 @@ function doors(b){
   // Hall closet, closed, with the frog key ring from the video.
   frame('e',2.8,9.45,10.25,2.06);b.box('plain',2.76,.01,9.47,2.79,2.06,10.23,WHITE);lever(b,2.81,1,10.14,0,-.12);
   b.ball('plain',2.83,.84,10.15,.02,.045,.032,0x7fa653);b.ball('plain',2.83,.9,10.15,.022,.03,.036,0x8fb662);b.bar('plain',[2.83,.82,10.13],[2.83,.72,10.12],.008,0x7fa653);b.bar('plain',[2.83,.82,10.17],[2.83,.72,10.18],.008,0x7fa653);
-  // Bathroom, open against its south wall.
-  frame('e',2.25,10.62,11.4,2.06);b.box('plain',1.36,.01,11.39,2.1,2.05,11.43,WHITE);lever(b,1.45,1,11.38,.12,0);
+  // Bathroom, open inward against its north wall.
+  frame('e',2.25,10.62,11.4,2.06);b.box('plain',1.36,.01,10.62,2.1,2.05,10.66,WHITE);lever(b,1.45,1,10.68,.12,0);
   // Bedroom closet: two sliding panels under a rail; the access panel beside it.
   b.box('plain',.08,2.06,7.99,1.72,2.18,8.05,TRIM);b.box('plain',.08,.02,8.01,.92,2.08,8.03,0xeceeed);b.box('plain',.88,.02,7.985,1.72,2.08,8.005,0xf3f4f3);
   b.box('plain',.885,.02,7.98,.9,2.08,7.986,0xb6bab9);b.box('plain',1.7,.02,7.98,1.715,2.08,7.986,0xb6bab9);
@@ -276,7 +286,7 @@ function bedroom(b){
   const tote=(x,z,w,h,d,color,inside,strap)=>{b.put('plain',new THREE.CylinderGeometry(.707,.6,1,4,1).rotateY(Math.PI/4).scale(w,h,d).translate(x,h/2,z),color);b.ball('plain',x,h,z,w*.4,.07,d*.42,inside);for(const s of [-1,1])b.put('plain',new THREE.TorusGeometry(d*.2,.012,5,12,Math.PI).rotateY(Math.PI/2).translate(x+s*w*.46,h-.02,z),strap);};
   tote(3.76,5.5,.36,.36,.5,0xf2d11c,0x1d1e21,0x1d1e21);tote(3.76,6.02,.36,.36,.5,0xf2d11c,0x26272b,0xf0c81c);tote(3.76,6.52,.36,.42,.44,0x1f6fc4,0x17263c,0x195ea8);
   b.soft('plain',3.72,.24,5.02,.26,.46,.34,0x232529,{r:.09,rz:.15});b.soft('plain',3.58,.18,5.02,.09,.24,.26,0x2c2e33,{r:.04,rz:.15});
-  tote(3.42,2.64,.3,.32,.4,0xe9e0cb,0x2e5b3a,0x2e5b3a);tote(3.82,2.38,.24,.34,.3,0x2f9b54,0x16181a,0x2f9b54);
+  tote(3.42,2.64,.3,.32,.4,0xe9e0cb,0x2e5b3a,0x2e5b3a);tote(3.8,2.53,.24,.34,.3,0x2f9b54,0x16181a,0x2f9b54);
 }
 
 // Hung where the camera can end up behind them: drawn apart, and hidden while they stand between it and her.
@@ -286,16 +296,23 @@ function chandelier(b){
   const bead=new THREE.OctahedronGeometry(.013);for(let i=0;i<26;i++)for(let j=0;j<8;j++){const a=i/26*6.283;b.put('gloss',bead.clone().translate(tx+Math.cos(a)*.2,2.07-j*.028,tz+Math.sin(a)*.2),0xd9dde2);}bead.dispose();
 }
 
+// The bathroom is written facing its vanity: x is the distance from the vanity wall, z runs from the tub to the door. BATH lays it along
+// the way she walks in: the vanity wall to the south, the tub across the west end.
+const BATH=new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(-9.35,0,12.2);
 function robe(b){
-  const navy=0x30455f;b.soft('plain',1.5,1.5,9.6,.44,1.06,.1,navy,{r:.05});b.soft('plain',1.29,1.32,9.61,.13,.84,.1,navy,{r:.05,rz:-.08});b.soft('plain',1.7,1.3,9.62,.13,.9,.1,navy,{r:.05,rz:.07});b.box('plain',1.485,1,9.65,1.495,1.98,9.656,0x253750);
+  const navy=0x30455f;b.soft('plain',1.28,1.5,9.6,.44,1.06,.1,navy,{r:.05});b.soft('plain',1.07,1.32,9.61,.13,.84,.1,navy,{r:.05,rz:-.08});b.soft('plain',1.48,1.3,9.62,.13,.9,.1,navy,{r:.05,rz:.07});b.box('plain',1.265,1,9.65,1.275,1.98,9.656,0x253750);
 }
 
 function bathroom(b){
+  // Walls: tiles around the tub, white beyond; the doorway is at the end, beside the vanity.
+  wall(b,'e',.15,9.62,11.45,WHITE);wall(b,'w',1.6,9.62,11.45,WHITE);
+  wall(b,'n',11.45,.15,.8,WHITE);wall(b,'n',11.45,.8,1.6,WHITE,{y0:2.1});
+  b.face('tile','s',8.9,.15,1.6,0,H);b.face('tile','e',.15,8.9,9.62,0,H);b.face('tile','w',1.6,8.9,9.62,0,H);
   // Tub behind its rail, curtain and the navy robe.
-  const WHT=0xf9f9f7;b.box('gloss',.15,0,9.56,1.8,.54,9.61,WHT);b.box('gloss',.15,.5,8.9,1.8,.54,8.97,WHT);b.box('gloss',.15,.5,8.9,.25,.54,9.6,WHT);b.box('gloss',1.66,.5,8.9,1.8,.54,9.6,WHT);b.box('gloss',.15,.12,8.9,1.8,.14,9.56,0xe9eeee);
-  b.face('plain','s',8.975,.25,1.66,.14,.5,0xeef1f1);b.face('plain','n',9.555,.25,1.66,.14,.5,0xeef1f1);b.face('plain','e',.25,8.97,9.56,.14,.5,0xeef1f1);b.face('plain','w',1.66,8.97,9.56,.14,.5,0xe4e8e8);
-  b.bar('gloss',[.12,2.05,9.56],[1.8,2.05,9.56],.014,STEEL);b.drape('curtain',[.18,9.63],[.62,9.63],.3,2.02,0xffffff,{folds:5,depth:.045});
-  b.box('plain',1.5,.54,8.92,1.68,.68,9.04,0xe9e7e2);b.rod('plain',1.44,.54,8.97,.6,.03,.03,0xb0544a);
+  const WHT=0xf9f9f7;b.box('gloss',.15,0,9.56,1.6,.54,9.61,WHT);b.box('gloss',.15,.5,8.9,1.6,.54,8.97,WHT);b.box('gloss',.15,.5,8.9,.25,.54,9.6,WHT);b.box('gloss',1.46,.5,8.9,1.6,.54,9.6,WHT);b.box('gloss',.15,.12,8.9,1.6,.14,9.56,0xe9eeee);
+  b.face('plain','s',8.975,.25,1.46,.14,.5,0xeef1f1);b.face('plain','n',9.555,.25,1.46,.14,.5,0xeef1f1);b.face('plain','e',.25,8.97,9.56,.14,.5,0xeef1f1);b.face('plain','w',1.46,8.97,9.56,.14,.5,0xe4e8e8);
+  b.bar('gloss',[.12,2.05,9.56],[1.6,2.05,9.56],.014,STEEL);b.drape('curtain',[.18,9.63],[.62,9.63],.3,2.02,0xffffff,{folds:5,depth:.045});
+  b.box('plain',1.3,.54,8.92,1.45,.68,9.04,0xe9e7e2);b.rod('plain',1.22,.54,8.97,.6,.03,.03,0xb0544a);
   // Toilet, paper stand, the long wooden shelf above.
   b.soft('gloss',.27,.57,10.08,.2,.42,.42,WHT,{r:.04});b.box('gloss',.15,.78,9.86,.38,.81,10.3,WHT);b.put('gloss',new THREE.CylinderGeometry(.2,.15,.38,24).scale(1.28,1,1).translate(.58,.19,10.08),WHT);b.put('gloss',new THREE.CylinderGeometry(.21,.21,.05,26).scale(1.3,1,1).translate(.58,.41,10.08),0xffffff);
   b.rod('plain',.27,.81,10.08,1,.03,.024,0x9cc8e4);b.rod('gloss',.72,0,10.42,.02,.08,.08,STEEL,16);b.rod('gloss',.72,.02,10.42,.62,.008,.008,STEEL);b.bar('plain',[.64,.6,10.42],[.76,.6,10.42],.05,0xfafaf7);
@@ -308,10 +325,11 @@ function bathroom(b){
   b.face('plain','s',10.74,.26,.58,.71,.84,0xf0f0ec);b.face('plain','n',11.22,.26,.58,.71,.84,0xf0f0ec);b.face('plain','e',.26,10.74,11.22,.71,.84,0xf6f6f3);b.face('plain','w',.58,10.74,11.22,.71,.84,0xe6e6e2);b.disc('gloss',.42,.712,10.98,.024,STEEL);
   b.box('gloss',.18,.84,10.95,.23,1,11.01,STEEL);b.box('gloss',.18,.96,10.95,.34,.985,11.01,STEEL);for(const [z,c] of [[10.62,0x36a9c4],[10.68,0xe2e6ea],[11.3,0xd9c7ec],[11.37,0xcfe06a]])b.rod('gloss',.21,.84,z,.99,.028,.024,c);
   b.box('gloss',.15,1.2,10.56,.158,2.25,11.44,0xbccace);
-  picture(b,'kettle','e',.15,10.36,1.75,.3,.42,0x1b1a1c,{border:.04});picture(b,'kettle','e',.15,9.9,1.75,.3,.42,0x1b1a1c,{border:.04});picture(b,'village','w',2.1,10.3,1.7,.26,.32,0x8a6b3f,{border:.05});
+  picture(b,'kettle','e',.15,10.36,1.75,.3,.42,0x1b1a1c,{border:.04});picture(b,'kettle','e',.15,9.9,1.75,.3,.42,0x1b1a1c,{border:.04});picture(b,'village','w',1.6,10.25,1.7,.26,.32,0x8a6b3f,{border:.05});
+  b.ball('plain',.32,.16,10.46,.13,.17,.09,0x1a1b1e); // the waste bag
   // Towel, striped rug and the blue mat over it.
-  b.bar('gloss',[2.09,1.36,9.8],[2.04,1.36,9.8],.01,STEEL);b.soft('plain',2.05,1.02,9.82,.07,.68,.24,0xf6f3ea,{r:.03});
-  b.floor('rug',.88,9.66,2.02,10.42,.006);b.floor('plain',1.12,9.72,1.86,10.2,.012,0x1b3b66);b.rod('glow',1.2,H-.17,10.5,H-.1,.14,.14,0xfdfdf8,22);
+  b.bar('gloss',[1.59,1.36,9.86],[1.54,1.36,9.86],.01,STEEL);b.soft('plain',1.55,1.02,9.88,.07,.68,.24,0xf6f3ea,{r:.03});
+  b.floor('rug',.86,9.66,1.56,10.5,.006);b.floor('plain',1,9.72,1.46,10.3,.012,0x1b3b66);b.rod('glow',.95,H-.17,10.5,H-.1,.14,.14,0xfdfdf8,22);
 }
 
 function balcony(b){
@@ -358,7 +376,7 @@ function outdoors(b){
 
 // Things that appear after an action, hidden until then.
 function props(root,materials){
-  const out={},make=(name,at,fillGroup)=>{const g=new THREE.Group();g.name='home-prop:'+name;g.visible=false;g.position.set(...at);const b=builder(materials);fillGroup(b);b.build(g);root.add(g);out[name]=g;return g;};
+  const out={},make=(name,at,fillGroup)=>{const g=new THREE.Group();g.name='home-prop:'+name;g.visible=false;const [x,z]=placed([at[0],at[2]]);g.position.set(x,at[1],z);const b=builder(materials,false);fillGroup(b);b.build(g);root.add(g);out[name]=g;return g;};
   const table=[2.78,.748,1.62],bowl=(b,c,q=.13)=>{b.rod('gloss',0,0,0,.075,q*.6,q,0xf7f7f3,24);b.disc('plain',0,.068,0,q*.92,c);};
   const plate=b=>b.rod('gloss',0,0,0,.018,.11,.155,0xf9f9f6,28);
   make('coffee',[.5,.9,.88],b=>{b.rod('gloss',0,0,0,.1,.036,.042,0xf4f1ea,18);b.disc('plain',0,.101,0,.036,0x3a2115);b.put('gloss',new THREE.TorusGeometry(.028,.008,6,12).translate(.055,.05,0),0xf4f1ea);});
@@ -377,13 +395,14 @@ export function buildHomeArt(scene){
   const textures=createHomeTextures();textures['cloth-print']=textures.cloth;delete textures.cloth;TILE['cloth-print']=TILE.cloth;
   const root=new THREE.Group();root.name='home:art';root.scale.setScalar(HOME_SCALE);scene.add(root);
   const b=builder(textures);
-  for(const part of [shell,doors,windows,kitchen,living,hall,bedroom,bathroom,balcony])part(b);
+  for(const part of [shell,doors,windows,kitchen,living,hall,bedroom,balcony])part(b);
+  b.turned(BATH,bathroom);
   b.build(root);
   const view=new THREE.Group();view.name='home:outdoors';root.add(view);
   const o=builder(textures);outdoors(o);o.build(view);view.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=false;});
   const sky=new THREE.Mesh(new THREE.SphereGeometry(320,24,16),new THREE.MeshBasicMaterial({map:textures.sky,side:THREE.BackSide,depthWrite:false}));sky.name='home:sky';sky.renderOrder=-1;scene.add(sky);
   const hung={};
-  for(const [name,part] of Object.entries({chandelier,robe})){const group=new THREE.Group(),h=builder(textures);group.name='home:'+name;part(h);h.build(group);root.add(group);hung[name]=group;}
+  for(const [name,part] of Object.entries({chandelier,robe})){const group=new THREE.Group(),h=builder(textures);group.name='home:'+name;name==='robe'?h.turned(BATH,part):part(h);h.build(group);root.add(group);hung[name]=group;}
   const items=props(root,textures);
   // Steam: a few soft puffs shared by the mug and the pan.
   const puff=document.createElement('canvas');puff.width=puff.height=64;{const g=puff.getContext('2d'),s=g.createRadialGradient(32,32,0,32,32,32);s.addColorStop(0,'rgba(255,255,255,.8)');s.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=s;g.fillRect(0,0,64,64);}

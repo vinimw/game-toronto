@@ -8,12 +8,12 @@ import {ANCHORS,HOME_ID,HOME_SPAWN,MEMORY_SPOTS,toWorld} from '../../src/home/ho
 const N=0,W=Math.PI/2,S=Math.PI,E=-Math.PI/2;
 const PLAYER={
   spawn:[HOME_SPAWN.position,N],hall:[toWorld([3.35,8.8]),N],coffee:[toWorld(ANCHORS.coffee.at),W],stove:[toWorld(ANCHORS.stove.at),W],
-  table:[toWorld([2.1,1.75]),E],bath:[toWorld(MEMORY_SPOTS.bathtub.at),N],bed:[toWorld(MEMORY_SPOTS.bed.at),W],balcony:[toWorld(MEMORY_SPOTS.balcony.at),N],
+  table:[toWorld([2.1,1.75]),E],bath:[toWorld(MEMORY_SPOTS.bathtub.at),W],bathOut:[toWorld([1.3,11.1]),E],bed:[toWorld(MEMORY_SPOTS.bed.at),W],balcony:[toWorld(MEMORY_SPOTS.balcony.at),N],
   living:[toWorld([2,2.8]),S],door:[toWorld([3,12.2]),S],
 };
 const EYE={ // plan metres: eye, look
   entry:[[3.1,1.55,12.6],[3.2,1.2,8]],living:[[3.3,1.55,7.6],[2,1,0]],kitchen:[[3,1.55,4.6],[.3,1,1.6]],table:[[1.2,1.6,3.6],[3.2,.8,1.4]],
-  sofa:[[1.2,1.5,2],[3.8,.9,4.2]],bed:[[2.6,1.6,5.4],[.5,.7,7]],tub:[[1.7,1.6,11.2],[.9,.9,8.9]],vanity:[[1.6,1.6,9.8],[.3,.8,11.2]],
+  sofa:[[1.2,1.5,2],[3.8,.9,4.2]],bed:[[2.6,1.6,5.4],[.5,.7,7]],tub:[[2.3,1.6,11.1],[-.3,.8,11.3]],vanity:[[.7,1.6,10.9],[1.9,.8,12]],
   balcony:[[2.3,1.55,-.2],[.9,.5,-1.6]],view:[[2.4,1.6,-.8],[2,-.5,-14]],
 };
 const [base='http://127.0.0.1:5173',out='out',only,scale='1']=process.argv.slice(2),wanted=only?.split(',');
