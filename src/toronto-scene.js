@@ -55,7 +55,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const furnishing={...furniturePlan(world,plan,canopies,corridorPolyline(world),portalZones(metroRegistry(world.city))),lamps:plan.lamps,docks:plan.docks};
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
   // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
-  // Spec 0116: with the overview file, its Bloor routes run the whole street, the cars spread along it and drawn only around her.
+  // Spec 0115: with the overview file, its Bloor routes run the whole street, the cars spread along it and drawn only around her.
   const streetTraffic=trafficPlan(world),wholeBloor=streetTraffic.sources.some(s=>s.spacing);
   obstacles.push(...parkedObstacles(streetTraffic.parked));
   let traffic=null,edgeModels=null,treePack=null;
