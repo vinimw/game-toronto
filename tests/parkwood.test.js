@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,readdir,stat} from 'node:fs/promises';
+import {HOME_ID} from '../src/home/home-layout.js';
+import {readFile,stat} from 'node:fs/promises';
 import {LANDMARK_MODELS,landmarkObstacles} from '../src/toronto-landmarks.js';
 import {parkwoodAnchors,parkwoodEntrance,homeEntry,entranceLayout,frontOf,massing,heightAt,PARKWOOD_BOUNDS,HOME_ENTRY_ID} from '../src/parkwood.js';
 import {torontoArrivals,TORONTO_ARRIVALS} from '../src/toronto-objectives.js';
@@ -60,17 +61,12 @@ test('anchors: stable ids, pending content, clear of every obstacle; the discove
   assert.ok(!TORONTO_ARRIVALS.find(a=>a.id==='parkwood-6').objective,'a discovery, never an objective');
 });
 
-test('the home entry is registered but locked: no interior, no transition, no spawn change',async()=>{
+test('the home entry opens the apartment (spec 0118): stable id, at the front door, back to the sidewalk',async()=>{
   const {landmarks,l}=await load();
   const h=homeEntry(landmarks.landmarks);
-  assert.equal(h.id,HOME_ENTRY_ID);assert.equal(h.enabled,false);assert.equal(h.interiorScene,null);assert.equal(h.blockedBy,'interior-v20');
+  assert.equal(h.id,HOME_ENTRY_ID);assert.equal(h.enabled,true);assert.equal(h.interiorScene,HOME_ID);assert.ok(h.label);
   assert.deepEqual(h.trigger.point.map(v=>Math.round(v*100)/100),entranceLayout(l).door.map(v=>Math.round(v*100)/100));
   for(const k of ['exteriorArrival','exteriorExit']){const p=h[k].position;assert.ok(!inPoly(p,l.points.slice(0,-1)),k+' is outside the building');assert.ok(Number.isFinite(h[k].yaw));}
-  // Nothing at runtime reads the entry: no scene opens from it and the game's start is untouched.
-  const users=[];
-  for(const f of await readdir(new URL('src/',root))){if(!f.endsWith('.js'))continue;const s=await readFile(new URL('src/'+f,root),'utf8');if(/homeEntry|HOME_ENTRY/.test(s))users.push(f);}
-  assert.deepEqual(users,['parkwood.js']);
-  const main=await readFile(new URL('src/main.js',root),'utf8');assert.ok(!/parkwood/i.test(main),'main.js (the start of the game) is untouched');
 });
 
 test('the district is playable and the walk from St Clair West to the front door and back is connected',async()=>{
