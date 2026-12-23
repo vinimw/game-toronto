@@ -20,6 +20,7 @@ O dono pediu a Woodbine Beach (The Beaches, leste de Toronto). A praia é extens
 - **Link de teste:** `?spawn=woodbine-beach` abre direto no calçadão da praia.
 
 - Revisão 1: o caminho de asfalto que cruza o calçadão ficava por cima, com borda serrilhada (mesma altura, `park-surfaces.js`): o calçadão agora é desenhado 4 mm acima.
+- Revisão 2 (arte no padrão do jogo): Vinicius reprovou os gráficos. Agora a região reusa a arte da cidade: prédios em lote do gerador de Toronto (`buildTorontoBuildings`), árvores do pacote Handpainted (`buildSpeciesTrees`), céu e luz da cidade. Novo `src/woodbine-art.js`: calçadão de tábuas com vigas, bancos, postes e lixeiras, torres de salva-vidas, guarda-sóis, areia com textura, água com ondas animadas, espuma e águas rasas (o importador gera as faixas `foam`/`shallows`). Ondas, tábuas e salva-vidas deixam de ser "fora de escopo".
 
 ## Alternativas consideradas
 - Estender o importador grande (nova caixa jogável + retalho de relevo, como 0109): a praia é plana, não precisa de HRDEM, e o importador gera ~1 500 setores e roda 7 min; arriscado com outras PRs mexendo nos mesmos arquivos.

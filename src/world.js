@@ -14,6 +14,7 @@ import {cafeWay,trainFootprints} from './grenadier-stop.js';
 import {tennisBlocks} from './park-sports.js';
 import {buildPortal} from './portal-arch.js';
 import {volleyballNets,buildVolleyballNets} from './beach-volleyball.js'; // Spec 0131
+import {woodbineArt,sandTexture} from './woodbine-art.js';
 import {pondWater} from './grenadier-pond.js';
 import {buildWaterEdge,smoothOutline} from './water-edge.js';
 import {hillSurface,cherrySky} from './cherry-hill-surfaces.js';
@@ -188,11 +189,19 @@ export function buildWorld(scene,world,portals=[],evidence){
     scene.add(mesh);
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   }
-  // Spec 0131: sand (beach polygons, the wet band along the waterline) lies just over the lawn and under the water and the paths.
-  if(!terrain)for(const feature of world.features.filter(f=>f.kind==='sand')){
-    const wet=feature.tags?.surface==='wet_sand',mesh=flat(feature.points,wet?-.008:-.014,wet?style.wetSand:style.sand);
-    worldUVs(mesh.geometry,true,real);mesh.material.map=texture;Object.assign(mesh.material,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-    mesh.name='osm-sand:'+feature.osmId;scene.add(mesh);
+  // Spec 0131: sand (beach polygons, the wet band, the foam and the clear shallows along the waterline), just over the lawn and the lake.
+  if(!terrain){
+    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.55},shallows:{y:.024,color:0x7fd0cf,opacity:.5}};
+    const sandMap=world.dataset==='woodbine-beach'?sandTexture():null;
+    for(const feature of world.features.filter(f=>f.kind==='sand')){
+      const surface=feature.tags?.surface,look=looks[surface]??{y:-.014,color:style.sand},mesh=flat(feature.points,look.y,look.color);
+      worldUVs(mesh.geometry,true,real);mesh.material.map=look.opacity?null:(sandMap??texture);
+      if(sandMap&&!look.opacity){mesh.material.map.repeat.set(5.2,5.2);}
+      if(look.opacity){mesh.material.transparent=true;mesh.material.opacity=look.opacity;mesh.material.depthWrite=false;}
+      const level=look.opacity?-4:look.y<-.01?-2:-3;
+      Object.assign(mesh.material,{polygonOffset:true,polygonOffsetFactor:level,polygonOffsetUnits:level});
+      mesh.name='osm-sand:'+feature.osmId+(surface?':'+surface:'');scene.add(mesh);
+    }
   }
   if(world.dataset==='woodbine-beach')scene.add(buildVolleyballNets(volleyballNets(world.features)).root);
   let entrance=null,quality='high',detailFocus=[];
@@ -221,7 +230,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   });
   // Toronto scene: asphalt, sidewalks and paint are drawn by toronto-street-art.js (spec 0017).
-  const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):paths;
+  const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):world.dataset==='woodbine-beach'?paths.filter(feature=>feature.tags?.boardwalk!=='yes'):paths; // Woodbine's planks are drawn by woodbine-art.js
   const routeMeshes=terrain||ground?drawnPaths.map(feature=>({...feature,points:densify(feature.points)})):drawnPaths;
   addPathBatches(scene,routeMeshes,style,pathWidth,texture,evidence?.strip,real,terrain??ground??undefined,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
     hill?((feature,base)=>feature.osmId===cherryHill.trailId&&(base?hillSurface(base,'path'):true)):null);
@@ -267,6 +276,8 @@ export function buildWorld(scene,world,portals=[],evidence){
     const record={feature,placement,height:contextHeight(feature)};
     buildingPlacements.push(record);
     const blocker={kind:'building',id:feature.osmId??null,points:feature.points,minHeight:terrain||ground?placement.bottom:floor};
+    // Spec 0131: Woodbine's buildings are batched by woodbine-art.js (the Toronto generator); only their blocker stays here.
+    if(world.dataset==='woodbine-beach'){cameraObstacles.push({...blocker,height:contextHeight(feature)+floor});return;}
     // The station's exterior is its own model (src/high-park-station.js, Toronto scene).
     if(feature.visual==='station'){cameraObstacles.push({...blocker,height:floor+(feature.stationPart==='head-house'?5.6:4.6)});return;}
     // Toronto scene (spec 0017): buildings are merged by toronto-buildings.js; houses keep the shared generator.
@@ -329,6 +340,8 @@ export function buildWorld(scene,world,portals=[],evidence){
   const debugCollisions=import.meta.env?.DEV&&new URLSearchParams(globalThis.location?.search).has('collision-debug');
   const physicalObstacles=createObstacleGrid();
   if(world.dataset==='toronto-city')streaming=torontoCityArt(scene,world,physicalObstacles,cameraObstacles);
+  const beachArt=world.dataset==='woodbine-beach'?woodbineArt(scene,world,{physicalObstacles,quality:'balanced'}):null;
+  if(beachArt)scene.userData.disposeRegionArt=beachArt.dispose;
   // Spec 0019: with the corridor the walk spans every sector; outside the 0018 box she may stand
   // only on a playable corridor sector that is built (an unbuilt one blocks, never an empty void).
   const corridor=world.dataset==='toronto-city'&&world.city?.corridor&&world.city?.sectors?.length;
@@ -385,7 +398,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   const regionId=scene.name.startsWith('region:')?scene.name.slice('region:'.length):null;
   const memoryPoints=resolveMemoryPoints(regionId,world,canWalk);
   const animateMarkers=addMemoryMarkers(scene,memoryPoints,terrain);
-  const animateMemoryMarkers=clock=>{animateMarkers(clock);for(const pond of ponds)pond.update(clock);};
+  const animateMemoryMarkers=clock=>{animateMarkers(clock);for(const pond of ponds)pond.update(clock);beachArt?.update(clock);};
   // Spec 0116: in the real park the way back to Toronto is a plain circle of touch; it gets a ring portal (glow, column of light and
   // the name), so the exit reads as a way out like the gate does from the city. Drawn only; the interaction circle is unchanged.
   const exitPortals=world.mode==='osm'?portals.filter(portal=>!portal.aura).map(portal=>{

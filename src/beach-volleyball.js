@@ -42,7 +42,7 @@ export function buildVolleyballNets(plans){
     nets.push(net);
   }
   const poleMesh=new THREE.Mesh(mergeGeometries(poles),new THREE.MeshLambertMaterial({color:0xd9d6cc}));
-  const netMesh=new THREE.Mesh(mergeGeometries(nets),new THREE.MeshLambertMaterial({color:0xf4f1ea,transparent:true,opacity:.72,side:THREE.DoubleSide,depthWrite:false}));
+  const netMesh=new THREE.Mesh(mergeGeometries(nets),new THREE.MeshLambertMaterial({color:0xf4f1ea,transparent:true,opacity:.38,side:THREE.DoubleSide,depthWrite:false}));
   poleMesh.name='woodbine:volleyball-poles';netMesh.name='woodbine:volleyball-net';
   group.add(poleMesh,netMesh);
   for(const part of [...poles,...nets])part.dispose();

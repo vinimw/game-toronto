@@ -95,26 +95,24 @@ def lake_polygon(shore):
     return ring + [ring[0]]
 
 
-def wet_sand(shore, lake):
-    """A narrow band on the land side of the sandy part of the waterline (the sand OSM maps stops short of the water)."""
+def shore_band(shore, lake, near, far):
+    """A ring along the sandy part of the waterline from `near` to `far` metres inland (negative: out over the water)."""
     south = project(BEACH_SHORE_SOUTH, ORIGIN['lon'])[1]
     north = project(BEACH_SHORE_NORTH, ORIGIN['lon'])[1]
     part = [p for p in shore if north <= p[1] <= south and BOX[0] - 100 <= p[0] <= BOX[2] + 100]
     if len(part) < 3:
         return []
-    inland = []
+    inner, outer = [], []
     for i, p in enumerate(part):
         a, b = part[max(i - 1, 0)], part[min(i + 1, len(part) - 1)]
         dx, dz = b[0] - a[0], b[1] - a[1]
         length = math.hypot(dx, dz) or 1
         normal = [-dz / length, dx / length]
-        candidate = [p[0] + normal[0] * WET_SAND_WIDTH, p[1] + normal[1] * WET_SAND_WIDTH]
-        if point_in_polygon(candidate, lake):
-            candidate = [p[0] - normal[0] * WET_SAND_WIDTH, p[1] - normal[1] * WET_SAND_WIDTH]
-        inland.append(candidate)
-    # The band also runs 1.5 m under the water, so no strip of lawn shows between sand and lake.
-    sea = [[p[0] + (p[0] - q[0]) * 0.3, p[1] + (p[1] - q[1]) * 0.3] for p, q in zip(part, inland)]
-    ring = sea + inland[::-1]
+        if point_in_polygon([p[0] + normal[0] * 3, p[1] + normal[1] * 3], lake):
+            normal = [-normal[0], -normal[1]]  # now it points inland
+        inner.append([p[0] + normal[0] * near, p[1] + normal[1] * near])
+        outer.append([p[0] + normal[0] * far, p[1] + normal[1] * far])
+    ring = inner + outer[::-1]
     return [ring + [ring[0]]]
 
 
@@ -135,9 +133,11 @@ def main():
     lake = lake_polygon(shore)
     features.append({'kind': 'water', 'osmType': 'relation', 'osmId': LAKE_RELATION, 'part': 1, 'name': 'Lake Ontario',
                      'tags': {'natural': 'water', 'water': 'lake', 'name': 'Lake Ontario'}, 'points': rounded(lake)})
-    for ring in wet_sand(shore, lake):
-        features.append({'kind': 'sand', 'osmType': 'relation', 'osmId': LAKE_RELATION, 'part': 1, 'name': '',
-                         'tags': {'natural': 'beach', 'surface': 'wet_sand'}, 'points': rounded(ring)})
+    # The sand OSM maps stops short of the water: a wet band (it also runs 1.5 m under the water), foam on the waterline and clear shallows out to 30 m.
+    for surface, near, far in (('wet_sand', -1.5, WET_SAND_WIDTH), ('foam', -1.4, 0.9), ('shallows', -30.0, -0.5)):
+        for ring in shore_band(shore, lake, near, far):
+            features.append({'kind': 'sand', 'osmType': 'relation', 'osmId': LAKE_RELATION, 'part': 1, 'name': '',
+                             'tags': {'natural': 'beach', 'surface': surface}, 'points': rounded(ring)})
 
     for element in sorted(ways.values(), key=lambda e: e['id']):
         tags = element.get('tags', {})

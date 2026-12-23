@@ -123,7 +123,7 @@ export function prepareWoodbineBeach(data){
     !Array.isArray(features)||!features.some(f=>f.kind==='water')||!features.some(f=>f.kind==='sand')||
     !features.every(f=>Number.isSafeInteger(f.osmId)&&f.points?.length>=2&&f.points.every(p=>p.length===2&&p.every(Number.isFinite))))
     throw new Error('Woodbine Beach data missing or invalid.');
-  return {...data,environment:'woodbine-beach',label:'Woodbine Beach · © OpenStreetMap contributors'};
+  return {...data,environment:'woodbine-beach',vegetation:false,label:'Woodbine Beach · © OpenStreetMap contributors'};
 }
 export async function loadWoodbineBeach(onProgress=()=>{}){
   return prepareWoodbineBeach(await readGeography('data/woodbine-beach.osm.json',bytes=>onProgress('Geographic data',bytes)));
