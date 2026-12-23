@@ -1,0 +1,45 @@
+/* Spec 0126: the name and code screen, the journey inside Config and the "Saved" note. */
+.journey{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(10,16,46,.35),rgba(12,10,28,.6)),var(--journey-landscape) 50% 70%/cover #1b2450;color:#fff}
+.journey-card{width:min(100%,440px);padding:32px;border-radius:24px;background:rgba(17,21,46,.86);box-shadow:0 20px 60px rgba(6,8,26,.5)}
+.journey-brand{margin:0 0 18px;font-size:14px;font-weight:700;letter-spacing:.04em;color:#ffd28a}
+.journey h1{margin:0;font-size:28px;line-height:1.2}
+.journey-card>p:not(.journey-brand){margin:10px 0 0;font-size:16px;line-height:1.5;color:#dcdfee}
+.journey form{margin-top:22px}
+.journey label{display:block;margin-bottom:8px;font-size:15px;font-weight:700}
+.journey input{width:100%;min-height:54px;padding:0 16px;border:2px solid rgba(255,255,255,.4);border-radius:14px;background:rgba(8,11,30,.6);color:#fff;font:600 19px 'DM Sans',system-ui,sans-serif;user-select:text;-webkit-user-select:text}
+.journey input::placeholder{color:#a9afcb}
+.journey-code-input{letter-spacing:.06em;text-transform:uppercase}
+.journey [role="alert"]{min-height:22px;margin:8px 0 10px;font-size:15px;line-height:1.45;color:#ffc2b8}
+.journey button{cursor:pointer;font-family:inherit}
+.journey-main{width:100%;min-height:56px;border:0;border-radius:44px;background:#f7f5f7;color:#161a2e;font-size:18px;font-weight:700}
+.journey-main:hover{background:#fff}
+.journey-main:disabled{opacity:.75;cursor:default}
+.journey-card>.journey-main{margin-top:22px}
+.journey-second{width:100%;min-height:52px;margin-top:12px;border:2px solid rgba(255,255,255,.5);border-radius:44px;background:none;color:#fff;font-size:17px;font-weight:700}
+.journey-second:hover{border-color:#fff}
+.journey-link{display:block;width:100%;min-height:46px;margin-top:8px;border:0;background:none;color:#cfe3ff;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.journey :is(button,input):focus-visible{outline:3px solid #ffd28a;outline-offset:2px}
+.journey-code{display:flex;align-items:center;gap:10px;margin-top:18px}
+.journey-code output{flex:1;font:700 clamp(18px,5.4vw,24px) ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;user-select:all;-webkit-user-select:all}
+.journey-code button{min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.4);border-radius:12px;background:none;color:inherit;font-size:15px;font-weight:700}
+@media (orientation:portrait){.journey{background-image:linear-gradient(180deg,rgba(10,16,46,.35),rgba(12,10,28,.6)),var(--journey-portrait)}}
+@media (max-width:600px){.journey-card{padding:26px 22px}.journey h1{font-size:25px}}
+
+.journey-panel{margin-top:14px;padding-top:14px;border-top:1px solid #eadfd2;color:#43584b;font-size:14px;line-height:1.5}
+.journey-panel p{margin:0 0 8px}
+.journey-panel strong{font-size:15px;color:#34463c}
+.journey-progress{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-bottom:8px}
+.journey-progress [role="progressbar"]{grid-column:1/-1;height:10px;border-radius:6px;background:#eadfd2;overflow:hidden}
+.journey-progress i{display:block;height:100%;border-radius:6px;background:#b75d70}
+.album-button{position:relative;overflow:hidden}
+#album-bar{position:absolute;left:0;bottom:0;width:0;height:4px;background:#b75d70;transition:width .4s}
+.journey-panel .journey-code{margin:0 0 8px}
+.journey-panel .journey-code output{font-size:18px;color:#34463c}
+.journey-panel button{min-height:44px;padding:0 16px;border:1px solid #eadfd2;border-radius:11px;background:#f6f1e7;color:#43584b;font-size:14px;font-weight:700}
+.journey-panel button:hover{background:#efe6d8}
+
+.save-note{position:absolute;z-index:4;left:50%;bottom:calc(46px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(90vw,420px);padding:6px 14px;border-radius:20px;background:rgba(37,60,54,.86);color:#fff;font-size:13px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s}
+.save-note.visible{opacity:1}
+@media (max-width:600px),(pointer:coarse) and (max-width:1024px){.save-note{bottom:auto;top:calc(env(safe-area-inset-top) + 118px)}}
+@media (prefers-reduced-motion:reduce){.save-note{transition:none}}
