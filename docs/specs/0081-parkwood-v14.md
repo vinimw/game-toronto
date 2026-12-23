@@ -55,3 +55,4 @@ Task V14 do board (issue #49): bairro residencial em volta de 6 Parkwood Ave com
 *(append-only)*
 - 2026-12-19: PR aberta com a revisão 1 da fachada; Parkwood segue pendente de ajustes até o OK do dono. Não fazer merge antes disso.
 - 2026-12-20: spec 0085 (V15.02) liga 6 Parkwood Ave a Casa Loma a pé; o landmark `parkwood-6`, as âncoras e o contrato travado da casa não mudam; as âncoras de Parkwood passam a valer em `?spawn=` (`?spawn=parkwood-6`).
+- 2026-12-22: a [spec 0118](0118-interior-do-apartamento-parkwood-v20.md) destrava a entrada da casa: `homeEntry()` passa a `enabled:true` com `interiorScene:'parkwood-home'`. O exterior não muda e segue pendente do OK do dono.

@@ -332,6 +332,12 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
         for (const mesh of shadowMeshes) mesh.castShadow=shadows;
       }
     },
+    // Spec 0120: where she is in her walk. A foot lands each time `phase` passes 0 and .5 (as in foot-ik.js); `rate`: cycles per second.
+    get stride(){
+      if(!(active in strideSpeeds)||lastSpeed<.1||sit.active)return null;
+      const action=actions.get(active),duration=action.getClip().duration;
+      return {phase:action.time/duration,rate:rate/duration};
+    },
     diagnostics() {return {backpack:backpackAction?.snapshot()??null,state:active,rate,bodyYaw:wrap(root.rotation.y+visual.rotation.y-Math.PI),footLocks:feet.locks,resets,triangles,scale,atlas:atlasReport,greeting:greeting.active?greeting.phase:'waiting',greetingCount:greeting.count,idleAction:greeting.phase,idleNext:greeting.next,lastIdleAction:greeting.lastAction,turnSteps:turnSteps.steps,sitting:sit.phase,sitSupport:sit.supportDiagnostics(),sitLap:sit.lapClearance,wristVolumeScale:wristSupport[0]?.midpointScale??1};},
   };
 }

@@ -195,3 +195,4 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - 2026-12-22: a [spec 0113](0113-union-station-sem-travar-e-carros-na-front.md): o exterior da Union (decisão 7) ganha o corpo atrás das colunas, a loggia e o nome voltado para a Front St.
 - 2026-12-22 — [0112](0112-tela-de-viagem-do-metro.md): a viagem de metrô ganhou tela própria, escrita para a origem e o destino. A escolha da estação e a chegada não mudaram.
 - 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): a Linha 2 segue até Broadview (Sherbourne e Castle Frank só no mapa); Riverdale Park é uma área destacada, e o corredor ganha `OPEN_PARKS` e uma faixa de skyline a leste.
+- 2026-12-23: [0120](0120-sons-da-casa.md) acrescenta "Sounds" e "Volume" ao Config.

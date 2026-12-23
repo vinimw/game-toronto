@@ -225,3 +225,4 @@ O dono pediu as trilhas de caminhada do Churchill Park, que faltavam, gráficos 
 *(append-only)*
 - 2026-12-22 — [0104](0104-bishop-strachan-school.md): o campo e a praça da Bishop Strachan School usam `park-dressing.mjs` (drape/run/ribbon e a opção `trails`).
 - 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): `LAND_SPANS` ganha a passarela do Riverdale Park e o Prince Edward Viaduct; cada ponte pode ter o seu `approach` e o seu `drop`.
+- 2026-12-22: a [spec 0118](0118-interior-do-apartamento-parkwood-v20.md) abre a casa de Parkwood; a menção à entrada travada deixa de valer. Casa Loma continua só exterior.

@@ -117,8 +117,8 @@ test('spawn links drop the character at Parkwood, the route corners and Casa Lom
   assert.ok(c.discovery&&c.arrivalRadius===7&&!TORONTO_ARRIVALS.find(a=>a.id==='casa-loma').objective);
   assert.deepEqual(c.destination,casaLomaEntrance(landmarks.landmarks.find(l=>l.id===CASA_LOMA_ID)).point);
   assert.ok(!/ticket|tour|room|memory|interior/i.test(c.reached));
-  // Parkwood keeps its locked home entry (spec 0081): nothing here opens it.
-  const h=homeEntry(landmarks.landmarks);assert.equal(h.enabled,false);assert.equal(h.interiorScene,null);
+  // Casa Loma has no interior; the only one is Parkwood's own (spec 0118).
+  assert.equal(homeEntry(landmarks.landmarks).landmark,'parkwood-6');
 });
 
 test('on foot from 6 Parkwood Ave to Casa Loma and back, by Route A and by Route B, and round Route C',async()=>{

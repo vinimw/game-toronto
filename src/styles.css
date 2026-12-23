@@ -34,6 +34,7 @@ button{touch-action:manipulation}
 
 .scene-transition{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:#e8dfc9;color:#354639;font-size:14px;opacity:0;touch-action:none;padding:calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
 .key-dot.portal{background:#b58749;border-radius:2px}
+.key-dot.travel{background:#3d82d6;border-radius:1px;transform:rotate(45deg) scale(.8)}
 .map-key{flex-wrap:wrap}
 
 .speed-panel{position:absolute;z-index:4;right:calc(36px + env(safe-area-inset-right));bottom:calc(80px + env(safe-area-inset-bottom));width:242px;padding:10px 14px;background:#fffaf0f5;border:1px solid #fff9;border-radius:13px;box-shadow:0 8px 28px #20312524;color:#354639}
@@ -208,3 +209,13 @@ button{touch-action:manipulation}
 .subway-key-dot.here{border-color:#c8102e;background:#c8102e}
 @media(max-width:1130px){.subway-legend{position:static;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px;font-size:12px}.subway-svg{max-height:none}}
 @media(max-width:600px){.modal-layer:has(.subway-map){padding:10px}.modal-card:has(.subway-map){padding:18px 14px}}
+/* Spec 0118: at home the route outside waits. */
+#app[data-region="parkwood-home"] #navigation-hud{display:none}
+#app[data-region="parkwood-home"] .scene-tag,#app[data-region="parkwood-home"] .brand{color:#fff6e2;text-shadow:0 1px 6px #1b1410b0}
+#app[data-region="parkwood-home"] :is(#btn-run-mode,#mobile-run,#speed-panel){display:none!important}
+.config-money{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid #eadfd2;font-size:14px;color:#43584b}
+.config-money button{min-height:44px;padding:0 18px;border:1px solid #eadfd2;border-radius:11px;background:#f6f1e7;color:#43584b;font-weight:700}
+.config-money button:hover{background:#efe6d8}
+.config-level{display:flex;align-items:center;gap:14px;min-height:44px;margin-top:6px;padding:0 14px;font-size:14px;font-weight:700;color:#34463c}
+.config-level input{flex:1;min-width:0;height:44px;accent-color:#b75d70}
+.config-level:has(:disabled){opacity:.5}

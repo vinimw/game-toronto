@@ -349,6 +349,12 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
         for (const mesh of shadowMeshes) mesh.castShadow=shadows;
       }
     },
+    // Spec 0120: where he is in his walk (man-walk.js): a heel lands each time `phase` passes 0 and .5. `rate`: cycles per second.
+    get stride(){
+      if(gait!==stroll||lastSpeed<.1)return null;
+      const {duration}=stroll.getClip();
+      return {phase:stroll.time/duration,rate:rate/duration};
+    },
     diagnostics() {return {backpack:backpackAction?.snapshot()??null,state,model:'man',rate,resets,triangles,scale,holdRun};},
   };
 }

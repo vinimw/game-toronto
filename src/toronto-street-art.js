@@ -8,6 +8,7 @@ import {Batch,place,canvas,canvasTexture,acquireTexture} from './toronto-batch.j
 import {drapeOnGround,groundY} from './toronto-ground.js';
 import {roadPaintProjector} from './toronto-road-paint.js';
 import {PAINT_CLEAR} from './streetcar.js';
+import {zoneHit,zoneHitAny} from './portal-zones.js';
 
 // Street surfaces, paint and furniture of the real Toronto scene (docs/specs/0017).
 // Placement is data-driven: asphalt on the mapped road centrelines at the widths
@@ -564,7 +565,7 @@ function benchYaw(p,world,trees,yawToward){
 }
 
 // `keepClear`: the gate → station walk; a mapped shelter that would stand on it is left out.
-export function furniturePlan(world,streetPlan,canopies=[],keepClear=null){
+export function furniturePlan(world,streetPlan,canopies=[],keepClear=null,portalZones=[]){
   const yawToward=([tx,tz])=>Math.atan2(tx,tz); // local +Z toward the vector
   const underCanopy=p=>canopies.some(ring=>{
     let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -573,8 +574,17 @@ export function furniturePlan(world,streetPlan,canopies=[],keepClear=null){
     const frame=roadFrame([stop.x,stop.z],world);
     const yaw=yawToward(frame.toward),back=[stop.x-Math.sin(yaw)*1.2,stop.z-Math.cos(yaw)*1.2];
     const blocks=keepClear&&keepClear.some((p,i)=>i&&nearSegment(back,keepClear[i-1],p)<2.5);
-    const shelter=stop.tags.shelter==='yes'&&!underCanopy([stop.x,stop.z])&&!blocks;
-    return {shelterMapped:stop.tags.shelter==='yes',id:'city-ttc-stop:'+stop.osmId,osmId:stop.osmId,x:stop.x,z:stop.z,yaw:yawToward(frame.toward),along:Math.atan2(-frame.dz,frame.dx),
+    // Spec 0116: a stop (pole and shelter) that stands in the clear ground of a subway portal slides along the street until it is out of it.
+    const along=Math.atan2(-frame.dz,frame.dx),ux=Math.cos(along),uz=-Math.sin(along);
+    const footprint=(x,z)=>{const bx=x-Math.sin(yaw)*1.2,bz=z-Math.cos(yaw)*1.2;
+      return [[x,z],...[-1.9,-.95,0,.95,1.9].flatMap(s=>[-.75,0,.75].map(t=>[bx+ux*s+Math.sin(yaw)*t,bz+uz*s+Math.cos(yaw)*t]))];};
+    let shift=0;
+    if(portalZones.length&&zoneHitAny(portalZones,footprint(stop.x,stop.z),.15)){
+      shift=[3,-3,4.5,-4.5,6,-6,8,-8].find(s=>!zoneHitAny(portalZones,footprint(stop.x+ux*s,stop.z+uz*s),.15));
+    }
+    const moved=shift!==undefined,sx=stop.x+ux*(shift??0),sz=stop.z+uz*(shift??0);
+    const shelter=stop.tags.shelter==='yes'&&!underCanopy([stop.x,stop.z])&&!blocks&&moved;
+    return {shelterMapped:stop.tags.shelter==='yes',id:'city-ttc-stop:'+stop.osmId,osmId:stop.osmId,x:moved?sx:stop.x,z:moved?sz:stop.z,yaw:yawToward(frame.toward),along:Math.atan2(-frame.dz,frame.dx),
       routes:(stop.tags.route_ref??'').split(';').filter(r=>/^\d+$/.test(r)),shelter};
   });
   // Spec 0076: a rack is turned along the nearest walk or street, and one that would stand on the walk's surface is left out (a mapped row
@@ -595,6 +605,7 @@ export function furniturePlan(world,streetPlan,canopies=[],keepClear=null){
   });
   const benchTrees=[...near(world,'tree'),...woodTrees(world),...extraTrees];
   const benches=near(world,'bench').map(p=>({id:'city-bench:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:benchYaw(p,world,benchTrees,yawToward)}));
+  const clear=({x,z},r)=>!portalZones.length||!zoneHit(portalZones,[x,z],r);
   const bins=near(world,'bin').map(p=>({id:'city-bin:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:yawToward(roadFrame([p.x,p.z],world).toward)}));
   const postBoxes=near(world,'post_box').map(p=>({id:'city-post-box:'+p.osmId,osmId:p.osmId,x:p.x,z:p.z,yaw:yawToward(roadFrame([p.x,p.z],world).toward)}));
   // Vehicle signal poles carry a mast arm over the road toward its centreline.
@@ -602,7 +613,7 @@ export function furniturePlan(world,streetPlan,canopies=[],keepClear=null){
     const frame=roadFrame([pole.x,pole.z],world);
     return {...pole,armYaw:yawToward(frame.toward),arm:pole.vehicle?Math.min(6,Math.max(3,frame.distance)):0,roadYaw:Math.atan2(frame.dx,frame.dz)};
   });
-  return {stops,racks,benches,bins,postBoxes,signals};
+  return {stops,racks:racks.filter(p=>clear(p,.4)),benches:benches.filter(p=>clear(p,1)),bins:bins.filter(p=>clear(p,.5)),postBoxes:postBoxes.filter(p=>clear(p,.5)),signals};
 }
 
 // Solid parts, never wider than the drawn object.
