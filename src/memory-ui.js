@@ -43,7 +43,7 @@ function effectsMarkup(rarity){
   return `<div class="postcard-effects" aria-hidden="true">${rarity==='legendary'?'<b class="postcard-rays"></b>':''}<b class="postcard-halo"></b>${motes}</div>`;
 }
 
-// Spec 0127: layers laid over the picture that make it move (blinking eyelids, a swaying arm, candle light). All are decoration.
+// Spec 0128: layers laid over the picture that make it move (blinking eyelids, a swaying arm, candle light). All are decoration.
 const MOTION_LAYERS={balcony:['arm','glow','blink']};
 const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
   `<img class="postcard-motion postcard-motion-${name}" src="${text(assetUrl('/assets/memories/'+motion+'-'+name+'.webp'))}" alt="" aria-hidden="true">`).join('');

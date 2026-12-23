@@ -194,7 +194,7 @@ test('the album names the kind of an unlocked memory, normal unless the memory s
   assert.match(kind('unknown'),/data-rarity="normal"/);
 });
 
-test('spec 0127: the balcony memory is memory 02, in three languages, with a picture that moves',async()=>{
+test('spec 0128: the balcony memory is memory 02, in three languages, with a picture that moves',async()=>{
   const balcony=memories.find(m=>m.id==='home-balcony');
   assert.equal(balcony.number,2,'its postcard says memory 02');
   assert.equal(rarityOf(balcony),'normal');

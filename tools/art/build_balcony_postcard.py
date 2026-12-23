@@ -1,4 +1,4 @@
-"""Spec 0127: cut the balcony memory's couple into a still picture plus three moving layers.
+"""Spec 0128: cut the balcony memory's couple into a still picture plus three moving layers.
 
     python3 tools/art/build_balcony_postcard.py path/to/2.png
 

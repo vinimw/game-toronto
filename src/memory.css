@@ -273,7 +273,7 @@
 @keyframes postcard-shine-idle { 0%, 75% { transform: translateX(-160%) skewX(-18deg); } 100% { transform: translateX(430%) skewX(-18deg); } }
 @keyframes postcard-foil { to { background-position: 100% 0; } }
 
-/* Spec 0127: a picture that moves. Each layer is the size of the picture, laid over it. Only with motion allowed. */
+/* Spec 0128: a picture that moves. Each layer is the size of the picture, laid over it. Only with motion allowed. */
 .postcard-picture img.postcard-motion { position: absolute; inset: 0; pointer-events: none; }
 .postcard-motion-blink { opacity: 0; }
 .postcard-motion-glow { mix-blend-mode: screen; opacity: .55; }
