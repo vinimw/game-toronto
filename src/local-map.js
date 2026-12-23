@@ -1,6 +1,6 @@
 import {deckRing} from './waterfront-geo.js';
 import {corridorPolyline} from './toronto-city.js';
-import {placeKind,drawPlaceIcon} from './map-icons.js';
+import {placeKind,drawPlaceIcon,drawObjectiveRing} from './map-icons.js';
 
 // Spec 0018: in Toronto the map frames the whole extract. Three states: the playable box (drawn in
 // full), the surroundings (visual context only, from the sectors' overview streets) and what is not
@@ -292,7 +292,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
         // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
         drawPlaceIcon(ctx,placeKind(arrival),sx,sy,9,{done:arrival.reached}); // spec 0130
         label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true,priority:arrival.next?5:4,marker:arrival.entrance});
-        if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,14,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+        if(arrival.next){const [dx,dy]=xy(arrival.destination);drawObjectiveRing(ctx,dx,dy,15);}
         continue;
       }
       if(arrival.id==='union-station'){
@@ -304,7 +304,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       }
       drawPlaceIcon(ctx,placeKind(arrival),sx,sy,8,{done:arrival.reached}); // spec 0130
       label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4,marker:arrival.entrance});
-      if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,13,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+      if(arrival.next){const [dx,dy]=xy(arrival.destination);drawObjectiveRing(ctx,dx,dy,14);}
     }
     // Spec 0108: district names go through the same overlap check as every other label (lowest priority).
     if(corridor)for(const d of DISTRICTS){

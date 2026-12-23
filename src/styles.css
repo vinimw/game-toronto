@@ -89,7 +89,7 @@ button{touch-action:manipulation}
 .station-label strong{font-size:13px;letter-spacing:.04em}.station-label small{font-size:10px;color:#e8b9b2}
 @media(max-width:900px){.objective{top:66px;font-size:11px;padding:6px 11px}}
 @media(max-height:630px){.objective{top:52px}}
-.key-dot.station{background:#da291c;border-radius:50%}.key-dot.route{background:none;border:2px dashed #b75d70;width:12px;height:0;border-radius:0}.map-key{flex-wrap:wrap;row-gap:6px}
+.key-dot.route{background:none;border:2px dashed #b75d70;width:12px;height:0;border-radius:0}.map-key{flex-wrap:wrap;row-gap:6px}
 
 /* Lists of places to travel to (the ferry screens). */
 .metro-map{display:grid;gap:16px;margin-top:14px}

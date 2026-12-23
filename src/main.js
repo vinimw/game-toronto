@@ -69,6 +69,7 @@ import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 
 import {drawLocalMap} from './local-map.js';
+import {renderPlaceKey} from './map-icons.js';
 import {paintLoadingScene} from './loading-scene.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
@@ -1503,6 +1504,7 @@ function renderMapPlaces(){
   $('map-places').replaceChildren(...items);
 }
 $('map-search').addEventListener('input',renderMapPlaces);
+renderPlaceKey($('map-place-key')); // spec 0130: the key shows the same badges as the map
 $('map-places').addEventListener('click',event=>{
   const target=arrivalList.find(a=>a.id===event.target.closest('button')?.dataset.id);
   if(!target)return;

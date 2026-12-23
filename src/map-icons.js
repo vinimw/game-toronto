@@ -38,6 +38,24 @@ const GLYPHS={
   landmark(c){c.beginPath();c.moveTo(-1.2,-9);c.lineTo(1.2,-9);c.lineTo(2.2,2);c.lineTo(5,8);c.lineTo(-5,8);c.lineTo(-2.2,2);c.closePath();c.fill();c.beginPath();c.ellipse(0,-1,3.8,1.6,0,0,7);c.fill();},
   place(c){c.beginPath();c.arc(0,0,3,0,7);c.fill();},
 };
+// The next objective: a dashed gold ring around a place's badge (not a red alert circle).
+export function drawObjectiveRing(ctx,x,y,radius=14){
+  ctx.save();ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
+  ctx.strokeStyle='#fffaf0';ctx.lineWidth=5;ctx.stroke();
+  ctx.setLineDash([4,3]);ctx.strokeStyle='#c98a12';ctx.lineWidth=2.4;ctx.stroke();ctx.restore();
+}
+export const KIND_LABELS={subway:'Subway station',ferry:'Ferry',beach:'Beach',ride:'Ride or farm',church:'Church',school:'School',food:'Food',home:'Home',civic:'Library or centre',building:'Building',park:'Park or garden',landmark:'Landmark',place:'Other place'};
+// Fills the map key with the same badges the map draws, one per kind, plus the objective ring.
+export function renderPlaceKey(container,doc=document){
+  const entry=(label,draw)=>{
+    const span=doc.createElement('span'),canvas=doc.createElement('canvas');
+    canvas.width=canvas.height=44;canvas.className='key-badge';canvas.setAttribute('aria-hidden','true');
+    draw(canvas.getContext('2d'));span.append(canvas,label);return span;
+  };
+  const items=Object.keys(KIND_LABELS).map(kind=>entry(KIND_LABELS[kind],c=>drawPlaceIcon(c,kind,22,22,19)));
+  items.push(entry('Next objective',c=>{c.save();c.scale(1.5,1.5);c.translate(0,0);drawObjectiveRing(c,14.7,14.7,10);c.restore();}));
+  container.replaceChildren(...items);
+}
 // A round badge of the kind's colour with a white glyph. `done` softens it once the place is reached.
 export function drawPlaceIcon(ctx,kind,x,y,radius=8,{done=false}={}){
   const color=PLACE_KINDS[kind]??PLACE_KINDS.place;

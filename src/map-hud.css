@@ -59,8 +59,6 @@
 #map-panel .map-recenter { padding-inline: 10px; }
 #map-panel canvas.zoomable { cursor: zoom-in; touch-action: manipulation; }
 .map-key .key-dot.player { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); background: #274c40; }
-.map-key .key-dot.place { background: #2f7d86; }
-.map-key .key-dot.landmark { background: #b75d70; border-radius: 50%; }
 .navigation-hud {
   position: absolute; z-index: 3; left: 36px; top: 110px;
   width: min(290px, calc(100vw - 40px)); padding: 12px 16px;
@@ -148,3 +146,7 @@
 .map-places small { flex: none; color: #7c8b77; font-size: 10px; }
 .map-places .empty { padding: 8px 10px; color: #7c8b77; font-size: 12px; }
 @media (max-width: 700px), (max-height: 500px) { .map-places { max-height: none; } #map-panel .map-search { height: 34px; margin-bottom: 4px; } }
+
+/* Spec 0130: the key's badges are the map's own, drawn on tiny canvases. */
+#map-panel .map-place-key { border-top: 0; padding-top: 0; }
+.map-key .key-badge { width: 22px; height: 22px; flex: none; }
