@@ -22,7 +22,7 @@ export const environmentPresets={
     style:{
       ...realParkStyle,
       sky:0xdfe4e3,fog:[150,620],
-      hemisphere:{sky:0xf4f1ea,ground:0x6f7a66,strength:1.18},
+      hemisphere:{sky:0xe8f0fa,ground:0x747c68,strength:1.28}, // Spec 0122: shade lit by a blue sky
       ground:0x87985f,meadow:0x8a9c62,woodland:0x7c8d5f,
       paved:0xb4b1aa,road:0x5a5b5d,
     },
