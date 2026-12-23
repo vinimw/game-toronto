@@ -70,5 +70,5 @@ test('sound and volume are settings: on by default, kept, and safe against a dam
   assert.equal(FLAGS.sounds.default,true);assert.equal(s.get('soundVolume'),LEVELS.soundVolume.default);
   assert.ok(s.set('sounds',false)&&s.set('soundVolume',.25));assert.equal(s.set('soundVolume',3),false);
   assert.equal(createSettings(storage).get('sounds'),false);assert.equal(createSettings(storage).get('soundVolume'),.25);
-  data.set(SETTINGS_KEY,'{"soundVolume":"loud","sounds":7}');assert.equal(createSettings(storage).get('soundVolume'),.7);assert.equal(createSettings(storage).get('sounds'),true);
+  data.set(SETTINGS_KEY,'{"soundVolume":"loud","sounds":7}');assert.equal(createSettings(storage).get('soundVolume'),LEVELS.soundVolume.default);assert.equal(createSettings(storage).get('sounds'),true);
 });

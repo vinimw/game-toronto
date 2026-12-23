@@ -16,9 +16,14 @@ O dono pediu som também na rua: passos, corrida, pássaros e uma música de fun
 - **Pássaros**: dez cantos de uma gravação CC0, sem o zumbido e os insetos. Toca um a cada 3,5 a 10 s, com distância e lado sorteados, e com mais frequência no High Park. Não há um laço que se reconheça.
 - **Música**: composta para o jogo e gerada por `tools/art/build_street_music.mjs`, sem samples: piano elétrico, cordas suaves, baixo e bateria leve, 72 bpm, 24 compassos, 80 s. As notas e o eco que passam do fim continuam no começo, então a repetição não tem emenda.
 - **Dentro de casa**: a música continua, com menos da metade do volume. Os pássaros param, porque lá é noite.
-- **Config**: "Music" liga e desliga a música, separada de "Sounds". Cada uma tem seu volume. A música começa em 50%.
-- **Carregamento**: os arquivos (cerca de 880 KB) são baixados depois da tela de carregamento e do primeiro toque. Com a música desligada, ela não é baixada.
+- **Config**: "Music" liga e desliga a música, separada de "Sounds". Cada uma tem seu volume. Os padrões mudaram na revisão 1.
+- **Carregamento**: os arquivos (cerca de 880 KB) são baixados depois da tela de carregamento e do primeiro toque. Com a música desligada ou em zero, ela não é baixada.
 - `src/audio-output.js` reúne o que a casa e a rua usam: um só `AudioContext`, o desbloqueio no primeiro toque e a pausa em segundo plano.
+
+## Revisão 1 (2026-12-23)
+O dono ouviu e pediu para tirar a música e usar os volumes da imagem que enviou.
+- **Padrão novo**: som em 55% e música em zero. O controle da música continua no Config, e o arquivo só é baixado se alguém aumentar o volume.
+- **Quem já tinha configurações salvas**: a versão 1 gravava todos os valores em qualquer mudança, inclusive os padrões. Um valor salvo igual ao padrão antigo (70% e 50%) passa para o novo; outros valores ficam. A partir de agora só é gravado o que a pessoa escolheu.
 
 ## Alternativas consideradas
 - Música pronta com licença livre: não achamos uma faixa CC0 com origem verificável nas fontes acessíveis. Para trocar, basta substituir o arquivo e ajustar `MUSIC`.

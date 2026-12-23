@@ -5,7 +5,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {BIRDS,GAINS,MUSIC,STEP_BANKS,STREET_STEP_SECONDS,createBirds,createStreetSounds,stepSound} from '../src/street-sounds.js';
 import {cutClips,loudness} from '../src/audio-output.js';
 import {createStreetFooting} from '../src/street-footing.js';
-import {FLAGS,LEVELS,createSettings} from '../src/settings.js';
+import {FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
 
 const asset=name=>new URL('../public/assets/audio/'+name,import.meta.url);
 
@@ -51,6 +51,18 @@ test('music has its own switch and level, apart from the sounds',()=>{
   s.set('music',false);assert.equal(createSettings(storage).get('music'),false);assert.equal(createSettings(storage).get('sounds'),true);
   for(const level of Object.values(LEVELS))assert.ok(level.flag in FLAGS);
   assert.equal(loudness(0),0);assert.equal(loudness(1),1);assert.equal(createStreetSounds(),null,'no Web Audio, no sound, no error');
+});
+
+test('the music starts silent, and new defaults reach players who never chose a level',()=>{
+  const open=saved=>{const data=new Map(saved?[[SETTINGS_KEY,JSON.stringify(saved)]]:[]);return createSettings({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)});};
+  const levels=s=>[s.get('soundVolume'),s.get('musicVolume')];
+  assert.deepEqual(levels(open()),[.55,0]);
+  assert.deepEqual(levels(open({metroAllStations:false,sounds:true,soundVolume:.7})),[.55,0],'old defaults saved with another choice');
+  assert.equal(open({metroAllStations:false,soundVolume:.7}).get('metroAllStations'),false);
+  assert.deepEqual(levels(open({sounds:true,soundVolume:.3,musicVolume:.2})),[.3,.2],'real choices stay');
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};createSettings(storage).set('soundVolume',.7);
+  assert.equal(createSettings(storage).get('soundVolume'),.7,'the old default can be chosen');
+  assert.deepEqual(JSON.parse(data.get(SETTINGS_KEY)),{version:2,soundVolume:.7});
 });
 
 test('she is on grass only where a mapped lawn is the top layer and no street is drawn over it',()=>{
