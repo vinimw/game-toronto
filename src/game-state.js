@@ -2,7 +2,7 @@ export {MEMORY_ID} from './memories.js';
 import {MEMORY_ID} from './memories.js';
 import {addItem as bagAdd,removeItem as bagRemove,countOf} from './inventory.js';
 
-const SAVE_KEY='toronto-live-progress-v1';
+export const SAVE_KEY='toronto-live-progress-v1';
 const SAVE_VERSION=3;
 // Spec 0106 (V16): the wallet is whole CAD dollars. A save without one (every save before V16) starts with the new-game $10 once.
 export const START_WALLET=10;
@@ -13,7 +13,7 @@ const LEGACY_SAVE_KEY='game-love-progress-v1';
 const LEGACY_MEMORY_KEY='game-love-memory-001';
 const cleanIds=value=>Array.isArray(value)?[...new Set(value.filter(item=>typeof item==='string'&&item))]:[];
 
-function readSave(storage) {
+export function readSave(storage) {
   for(const key of [SAVE_KEY,LEGACY_SAVE_KEY]){
     try {
       const raw=storage?.getItem(key),parsed=JSON.parse(raw||'null');
@@ -23,10 +23,19 @@ function readSave(storage) {
   return {saved:undefined,serialized:undefined};
 }
 
-export function createGameState(storage) {
-  const {saved,serialized:loaded}=readSave(storage);
-  let serialized=loaded;
-  const state={
+// Spec 0126: a whole save from another device, stored as it came; createGameState cleans it when it is opened.
+export function writeSave(storage,save){
+  try{storage?.setItem(SAVE_KEY,JSON.stringify(save));return true;}catch{return false;}
+}
+// An empty save, for a new journey on a browser that had another one.
+export function clearSave(storage){
+  writeSave(storage,{version:SAVE_VERSION});
+  try{storage?.removeItem?.(LEGACY_MEMORY_KEY);}catch{}
+}
+const contentOf=raw=>{try{const {savedAt,...content}=JSON.parse(raw);return JSON.stringify(content);}catch{return undefined;}};
+
+function cleanState(saved){
+  return {
     discoveredMemories:cleanIds(saved?.discoveredMemories),
     unlockedMemories:cleanIds(saved?.unlockedMemories),
     inventory:Array.isArray(saved?.inventory)?saved.inventory.filter(v=>typeof v==='string'&&v):[],
@@ -34,6 +43,13 @@ export function createGameState(storage) {
     achievements:saved?.achievements&&typeof saved.achievements==='object'&&!Array.isArray(saved.achievements)?{...saved.achievements}:{},
     progress:saved?.progress && typeof saved.progress==='object' && !Array.isArray(saved.progress)?saved.progress:{},
   };
+}
+
+export function createGameState(storage,{now=()=>Date.now()}={}) {
+  const {saved,serialized:loaded}=readSave(storage);
+  // Spec 0126: `savedAt` says when the content last changed; it is not content itself, so it never causes a write.
+  let serialized=contentOf(loaded),savedAt=Number.isFinite(saved?.savedAt)?saved.savedAt:null;
+  const state=cleanState(saved);
   try {
     if(storage?.getItem(LEGACY_MEMORY_KEY)==='unlocked' && !state.unlockedMemories.includes(MEMORY_ID))
       state.unlockedMemories.push(MEMORY_ID);
@@ -43,8 +59,17 @@ export function createGameState(storage) {
   function save(){
     try{
       const next=JSON.stringify({version:SAVE_VERSION,...state});
-      if(next!==serialized){storage?.setItem(SAVE_KEY,next);serialized=next;}
+      if(next===serialized)return;
+      savedAt=now();serialized=next;
+      storage?.setItem(SAVE_KEY,JSON.stringify({version:SAVE_VERSION,savedAt,...state}));
     }catch{}
+  }
+  // Spec 0126: the whole save, as it travels to another device, and a save that came from one, put in place of the current state.
+  function snapshot(){save();return structuredClone({version:SAVE_VERSION,savedAt,...state});}
+  function replace(next){
+    const {inventory,...rest}=cleanState(structuredClone(next));
+    state.inventory.splice(0,state.inventory.length,...inventory);
+    Object.assign(state,rest);save();
   }
   function discoverMemory(id){
     if(state.discoveredMemories.includes(id))return false;
@@ -73,5 +98,5 @@ export function createGameState(storage) {
   const addItem=(id,n=1)=>{const ok=bagAdd(state.inventory,id,n);if(ok)save();return ok;};
   const removeItem=(id,n=1)=>{const ok=bagRemove(state.inventory,id,n);if(ok)save();return ok;};
   const itemCount=id=>countOf(state.inventory,id);
-  return {state,save,discoverMemory,unlockMemory,markArrival,hasArrived,addItem,removeItem,itemCount};
+  return {state,save,snapshot,replace,discoverMemory,unlockMemory,markArrival,hasArrived,addItem,removeItem,itemCount};
 }

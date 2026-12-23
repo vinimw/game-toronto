@@ -12,6 +12,17 @@ function localPoint(geo, origin) {
   return latLonToLocal(geo.lat,geo.lon,origin);
 }
 
+// The point itself, or the closest one up to 6 m away where she can stand and take a step.
+export function freeSpot([x,z],canWalk) {
+  const free=(a,b)=>canWalk(a,b)&&[[.5,0],[-.5,0],[0,.5],[0,-.5]].some(([dx,dz])=>canWalk(a+dx,b+dz));
+  if(free(x,z))return [x,z];
+  for(let reach=.5;reach<=6;reach+=.5)for(let i=0;i<16;i++){
+    const angle=i*Math.PI/8,a=x+Math.sin(angle)*reach,b=z+Math.cos(angle)*reach;
+    if(free(a,b))return [a,b];
+  }
+  return null;
+}
+
 export class SceneManager {
   constructor({manifest,loadRegion,buildScene,avatar,sharedResources=[],onBusy=()=>{},onProgress=()=>{},fade=async()=>{},onActivate=()=>{},preparePresentation=async()=>{},
     progress=null,prepareDownloads=async()=>{},warmup=async()=>{},yieldToPaint=async()=>{}}) {
@@ -77,7 +88,7 @@ export class SceneManager {
     this.active=null;
   }
 
-  async load(id,entryId,{keepProgress=false}={}) {
+  async load(id,entryId,{keepProgress=false,resume=null}={}) {
     if(this.loading)return false; // No overlapping transitions or double taps.
     const definition=this.manifest[id];
     if(!definition?.entries[entryId])throw new Error(`Unknown region entry: ${id}/${entryId}`);
@@ -109,7 +120,17 @@ export class SceneManager {
         progress?.complete('build');
         progress?.begin('arrival',{total:1,detail:'Arrival surroundings'});
         if(prepared.world.streamingEager)await destination.stats.streaming?.prime();
-        await this.preparePresentation(destination,progress);
+        // Spec 0126: `resume(world)` gives the saved {position,yaw}. Its surroundings are built first, because only then the scene can
+        // tell whether she still fits there; if the map changed and she does not, she starts at the region's own entry.
+        const back=resume?.(prepared.world);
+        if(back){
+          const entry={spawn:destination.spawn,yaw:destination.yaw};
+          Object.assign(destination,{spawn:back.position,yaw:back.yaw});
+          await this.preparePresentation(destination,progress);
+          const spot=freeSpot(back.position,destination.stats.canWalk);
+          if(spot)destination.spawn=spot;
+          else{Object.assign(destination,entry);await this.preparePresentation(destination,progress);}
+        }else await this.preparePresentation(destination,progress);
         progress?.complete('arrival');
         this.activate(destination);
         await this.warmup(destination,progress);

@@ -24,7 +24,7 @@ import {homeEntry} from './parkwood.js';
 import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
-import {ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
+import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
 import {waitLabel} from './streetcar-ride.js';
 import {carPose} from './streetcar-line.js';
@@ -40,6 +40,7 @@ import * as THREE from 'three';
 import './styles.css';
 import './mobile-hud.css';
 import './memory.css';
+import './journey/journey.css';
 import './map-hud.css';
 import './loading-screen.css';
 import './subway-travel.css';
@@ -47,6 +48,9 @@ import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
+import {pageJourney} from './journey/journey.js';
+import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
+import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
 import {memories,nearbyMemory} from './memories.js';
 import {albumMarkup,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
@@ -116,7 +120,7 @@ const progress=new LoadingProgress();
 // Spec 0065: the character chosen on the selection screen, or ?character=<id> on a direct entry.
 // Spec 0072: otherwise the saved choice.
 const requested=handoff?.id??flags.get('character');
-let chosen=null;try{chosen=savedCharacterChoice(localStorage);}catch{/* storage blocked */}
+const chosen=savedCharacterChoice(pageJourney().storage);
 const character=getCharacter(isCharacterId(requested)?requested:chosen);
 const characterFiles=characterLoader(character.id);
 const countBytes=phase=>(bytes,cached)=>progress.advance(phase,bytes,{network:!cached&&bytes>0});
@@ -130,8 +134,10 @@ if(import.meta.env.DEV){
 }
 const avatar=handoff?.avatar??createCharacter(new THREE.Group(),{greeting:greetingTiming,prepare:characterFiles.prepare,load:()=>characterFiles.load({onBytes:countBytes('download'),onDecode:()=>progress.begin('download',{detail:'Preparing the character'})})});
 const player=new PlayerController();
-let storage;try{storage=localStorage;}catch{}
-const gameState=createGameState(storage);
+// Spec 0126: the journey of this browser (name, code) and its storage; from here on the live state is what it saves.
+const journey=pageJourney();
+const gameState=createGameState(journey.storage);
+journey.attach({read:gameState.snapshot,replace(save){gameState.replace(save);showJourneyChanges();}});
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
 // Specs 0106 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
 const economy=createEconomy(gameState);
@@ -219,11 +225,41 @@ async function ensureAvatar(){
 let avatarSettled=Boolean(handoff);
 let coyoteDemo=null;
 const montclairCoyotes=createMontclairCoyotes();
+// ---- Spec 0126: back to the place where she stopped. Links and tools that name a place neither read nor change it ----
+const keepsPlace=!['spawn','city','at','review','movement-scenario','coyote','map'].some(flag=>flags.has(flag));
+function currentPlace(){
+  if(!keepsPlace||!manager.active||manager.loading||metroBusy||ferryBusy||ridingStreetcar())return undefined;
+  if(world.home)return {region:HOME_ID};
+  // On the islands the last mainland place stays: a new visit starts on the mainland and ends the ticket (spec 0075).
+  if(world.mode!=='osm'||ticketStatus(gameState)===TICKET_STATUS.outbound)return undefined;
+  const {position,rotation}=avatar.root;
+  return {region:manager.active.id,x:Math.round(position.x*10)/10,z:Math.round(position.z*10)/10,yaw:Math.round(rotation.y*100)/100};
+}
+// Opens the game at the saved place; false when there is none, or when it could not be opened.
+async function resumePlace(){
+  const saved=keepsPlace?gameState.state.progress.location:null,atHome=saved?.region===HOME_ID;
+  if(!saved||!atHome&&!(Object.hasOwn(regionManifest,saved.region)&&[saved.x,saved.z,saved.yaw].every(Number.isFinite)))return false;
+  const door=place=>homeEntry(place.city?.landmarks?.landmarks)?.exteriorArrival;
+  const region=atHome?'toronto':saved.region;
+  try{
+    await manager.load(region,Object.keys(regionManifest[region].entries)[0],{keepProgress:true,
+      resume:place=>place.mode!=='osm'?null:atHome?door(place)??null:{position:[saved.x,saved.z],yaw:saved.yaw}});
+  }catch(error){
+    if(region==='toronto')throw error; // the usual start would fail the same way
+    console.error('The saved place did not open:',error);return false;
+  }
+  boundaryToastAt=performance.now();
+  if(atHome&&door(world))await enterHome();
+  showToast(journey.name?`Welcome back, ${journey.name}.`:'Welcome back.',4000);
+  afterFirstScene();
+  return true;
+}
 async function startGame(){
   retry.hidden=true;
   delete content.dataset.failed;
   try{
     await ensureAvatar();
+    if(await resumePlace())return;
     await manager.load('toronto','start',{keepProgress:true});
     showToast(world.city?'Bloor St W, at the High Park gate · the station is across the street; the gate leads into the park.':'Demo Toronto · walk up to the portal to enter High Park.');
     afterFirstScene();
@@ -564,6 +600,7 @@ function showConfig(){
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
   }</div><label class="config-level"><span>${LEVELS.soundVolume.label}</span><input id="config-volume" type="range" min="0" max="1" step="0.05" value="${settings.get('soundVolume')}"${settings.get('sounds')?'':' disabled'}></label><p class="map-note">Saved in this browser, separately from progress and memories.</p>
+  ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
   <details class="config-actions">
     <summary>Actions</summary>
@@ -571,6 +608,7 @@ function showConfig(){
       `<button id="${id}" type="button" aria-label="${description}" disabled>${label}</button>`
     ).join('')}</div>
   </details>`);
+  bindJourneyPanel($('modal-content'),journey);
   $('config-add-money').onclick=()=>{
     if(!economy.credit(10,{eventId:economy.nextEventId('config:add-money'),reason:'config'}).ok)return;
     renderWallet();$('config-wallet').textContent=money(economy.balance());
@@ -1998,6 +2036,25 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     resolution:{width:renderer.domElement.width,height:renderer.domElement.height},
   });
 }
+// ---- Spec 0126: automatic saving -------------------------------------------------------------------------------------------------
+const SAVE_NOTICE={saved:'✓ Saved',updated:'✓ Updated from your other device',offline:'Saved on this device. No connection to your online save.'};
+function showSaveNotice(kind){
+  const note=$('save-note');
+  note.textContent=SAVE_NOTICE[kind];note.classList.add('visible');
+  clearTimeout(showSaveNotice.timer);showSaveNotice.timer=setTimeout(()=>note.classList.remove('visible'),kind==='saved'?1800:4500);
+}
+// What came from another device, shown without moving her.
+function showJourneyChanges(){
+  if(!manager.active)return; // still loading: the first scene draws all of it
+  updateMemoryProgress();renderBagCount();renderWallet();applyEffects(true);
+  if(stationObjective)renderObjective();
+  if(jobs){jobs.reconcile();renderBagCount();refreshWorld();}
+}
+const autosave=createAutosave({gameState,journey,place:currentPlace,notice:showSaveNotice});
+setInterval(()=>{if(!document.hidden)void autosave.tick();},LOCAL_SECONDS*1000);
+document.addEventListener('visibilitychange',()=>{void(document.hidden?autosave.leave():autosave.comeBack());});
+addEventListener('pagehide',()=>{void autosave.leave();});
+addEventListener('online',()=>{void autosave.reconnect();});
 renderer.setAnimationLoop(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 // Spec 0040: no top-level await. Map loading imports modules that the build may bundle into this

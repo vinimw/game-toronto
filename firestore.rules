@@ -1,0 +1,23 @@
+rules_version = '2';
+// Spec 0126. A journey is opened only by its code: nobody can list, search or delete journeys. Paste this file in the Firebase console
+// (Firestore Database > Rules) whenever it changes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /journeys/{code} {
+      function isCode() { return code.matches('^[2-9A-HJKMNP-Z]{12}$'); }
+      function isJourney(data) {
+        return data.keys().hasOnly(['name', 'character', 'save', 'revision', 'updatedAt'])
+          && data.keys().hasAll(['name', 'character', 'save', 'revision', 'updatedAt'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 48
+          && data.character is string && data.character.size() <= 24
+          && data.save is string && data.save.size() <= 300000
+          && data.revision is int
+          && data.updatedAt == request.time;
+      }
+      allow get: if isCode();
+      allow create: if isCode() && isJourney(request.resource.data) && request.resource.data.revision == 1;
+      // One step at a time: a device that has not seen the latest save cannot replace it.
+      allow update: if isCode() && isJourney(request.resource.data) && request.resource.data.revision == resource.data.revision + 1;
+    }
+  }
+}

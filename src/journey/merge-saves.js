@@ -1,0 +1,64 @@
+// Spec 0126: joins two saves of the same journey that grew apart on two devices. Nothing earned on either side is lost:
+// discoveries add up, money and items keep the larger amount, and the situation of the moment (place, job, effects) comes from the
+// save played last. Pure: no DOM, no storage, no network.
+import {PARCEL,canAdd,countOf} from '../inventory.js';
+
+const plain=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+const union=(a,b)=>[...new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])])];
+const most=(a,b)=>Math.max(Number(a)||0,Number(b)||0);
+const RECEIPT_LIMIT=200,SEEN_LIMIT=120; // as economy.js and progression.js
+
+// Two records by id where the first date is the true one.
+function earliest(a,b,dateOf){
+  const out={...a};
+  for(const [id,entry] of Object.entries(b))if(!(id in out)||String(dateOf(entry)??'~')<String(dateOf(out[id])??'~'))out[id]=entry;
+  return out;
+}
+function joinEconomy(newest,other){
+  const receipts={...plain(other.receipts),...plain(newest.receipts)};
+  const order=union(other.order,newest.order).filter(id=>receipts[id]).sort((a,b)=>(receipts[a].at??0)-(receipts[b].at??0)).slice(-RECEIPT_LIMIT);
+  return {...other,...newest,receipts:Object.fromEntries(order.map(id=>[id,receipts[id]])),order,seq:most(newest.seq,other.seq)};
+}
+function joinJobs(newest,other,paid){
+  const jobs={...other,...newest,receipts:{...plain(other.receipts),...plain(newest.receipts)},last:{...plain(other.last),...plain(newest.last)}};
+  for(const key of ['counter','completed','cancelled'])jobs[key]=most(newest[key],other[key]);
+  // Both devices number their jobs, so the open one may carry the number of a job already paid on the other: it gets a new one.
+  if(jobs.active&&(jobs.receipts[jobs.active.id]||paid[jobs.active.id+':reward'])){
+    jobs.counter+=1;jobs.active={...jobs.active,id:'job-'+jobs.counter};
+  }
+  return jobs;
+}
+
+// `prefer:'local'` keeps the situation of the game being played right now, whatever the clocks say.
+export function mergeSaves(local,remote,{prefer}={}){
+  if(!local||!remote)return structuredClone(local??remote);
+  const localWins=prefer==='local'||(local.savedAt??0)>=(remote.savedAt??0);
+  const [newest,other]=(localWins?[local,remote]:[remote,local]).map(save=>structuredClone(save));
+  const now=plain(newest.progress),before=plain(other.progress);
+  const out={...other,...newest,
+    discoveredMemories:union(newest.discoveredMemories,other.discoveredMemories),
+    unlockedMemories:union(newest.unlockedMemories,other.unlockedMemories),
+    achievements:earliest(plain(newest.achievements),plain(other.achievements),entry=>entry?.at),
+    wallet:most(newest.wallet,other.wallet),
+    inventory:[...(newest.inventory??[])],
+    progress:{...before,...now},
+  };
+  if(newest.memoryDates||other.memoryDates)out.memoryDates=earliest(plain(newest.memoryDates),plain(other.memoryDates),at=>at);
+  // The parcel belongs to the job, which comes whole from one side (delivery-jobs.js puts it back or takes it away).
+  for(const id of new Set(other.inventory??[])){
+    if(id===PARCEL)continue;
+    for(let missing=countOf(other.inventory,id)-countOf(out.inventory,id);missing>0&&canAdd(out.inventory,id);missing--)out.inventory.push(id);
+  }
+  // What only makes sense together with "now" is not inherited from the older side.
+  for(const key of ['location','effects','ferryTicket'])if(!(key in now))delete out.progress[key];
+  if(now.arrivals||before.arrivals)out.progress.arrivals=earliest(plain(now.arrivals),plain(before.arrivals),entry=>entry?.firstArrivedAt);
+  if(now.seenEvents||before.seenEvents)out.progress.seenEvents=union(before.seenEvents,now.seenEvents).slice(-SEEN_LIMIT);
+  if(now.economy||before.economy)out.progress.economy=joinEconomy(plain(now.economy),plain(before.economy));
+  if(now.jobs||before.jobs)out.progress.jobs=joinJobs(plain(now.jobs),plain(before.jobs),plain(out.progress.economy?.receipts));
+  out.savedAt=most(newest.savedAt,other.savedAt);
+  return out;
+}
+
+// Whether a save holds anything worth keeping (a first visit has only the starting wallet).
+export const hasProgress=save=>Boolean(save&&(save.discoveredMemories?.length||save.unlockedMemories?.length||save.inventory?.length||
+  Object.keys(plain(save.achievements)).length||Object.keys(plain(save.progress?.arrivals)).length||save.progress?.economy?.order?.length));
