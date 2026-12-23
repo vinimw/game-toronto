@@ -375,6 +375,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     world=active.world;stats=active.stats;stats.setQuality(quality);
     const placeName=active.name??regionManifest[active.id].name;
     useHomeCamera(Boolean(world.home));
+    $('scene-tag-icon').textContent=world.home?'☾':'✺';$('scene-tag-text').textContent=world.home?'A NIGHT AT HOME':'AN AFTERNOON IN TORONTO';
     streetNamer=world.city?.overview?.roads?.length?createStreetNamer(world.city.overview.roads):null;streetShown=undefined;showStreetName(null);
     // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
     // Spec 0043: with a 4.2 km far plane a 10 cm near plane left ~5 cm of depth precision at 300 m
@@ -867,6 +868,15 @@ function runWorldInteraction(action){
 let homeDoor=null,outdoorCamera=null;
 const homeActions=createHomeActions(economy);
 const HOME_CAMERA={distance:3.3,pitch:.3,minDistance:1.6,maxDistance:5,maxPitch:1.15,minimumBodyDistance:1.25};
+// On the balcony the camera comes closer and levels out, so that the sky is not cut by the top of the window. Dragging still works.
+const BALCONY_CAMERA={distance:2.5,pitch:.06};
+let onBalcony=false;
+function updateHomeCamera(){
+  const out=Boolean(world?.home)&&avatar.root.position.z<0;
+  if(out===onBalcony)return;
+  onBalcony=out;
+  if(world?.home)Object.assign(current,out?BALCONY_CAMERA:{distance:HOME_CAMERA.distance,pitch:HOME_CAMERA.pitch},{lookUp:0});
+}
 // Rooms need a closer camera than streets. The player's own framing comes back outside.
 function useHomeCamera(on){
   if(on===Boolean(outdoorCamera))return;
@@ -1780,6 +1790,7 @@ function animate(now){
     view.yaw=turn.cameraYaw;
     if(!turn.manual&&(!turn.planar||turn.following))current.yaw=view.yaw;
   }else if(!coupled||blocked)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit}); // blocked (a ride, a modal): the drag still turns the view
+  updateHomeCamera();
   view.pitch+=(current.pitch-view.pitch)*blend;
   // Spec 0043: look up at the CN Tower. The drag's tilt (current.lookUp) plus a gentle automatic
   // lift (at most .22 rad) while the tower is within 900 m and ahead of the camera, so its shaft

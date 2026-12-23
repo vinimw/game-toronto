@@ -8,7 +8,7 @@ import {memories} from '../src/memories.js';
 import {SceneManager} from '../src/scene-manager.js';
 import {spawnPoint} from '../src/spawn-link.js';
 import {readFile} from 'node:fs/promises';
-import {ANCHORS,HOME_BBOX,HOME_ID,HOME_RADIUS,HOME_SPAWN,MEMORY_SPOTS,homeSolids,nearestAnchor,toWorld} from '../src/home/home-layout.js';
+import {ANCHORS,HOME_BBOX,HOME_ID,HOME_RADIUS,HOME_SPAWN,MEMORY_SPOTS,homeSolids,moveOf,nearestAnchor,toWorld} from '../src/home/home-layout.js';
 import {COFFEE,DELIVERY,DISHES,HOME_LOCATION,HOME_MENUS,createHomeActions,homeMenuMarkup} from '../src/home/home-actions.js';
 
 const canWalk=createWalkTest(homeSolids(),HOME_BBOX);
@@ -94,4 +94,8 @@ test('?spawn=home starts at the front door and asks for the interior; the exteri
   const landmarks=JSON.parse(await readFile(new URL('../public/data/toronto-landmarks.json',import.meta.url),'utf8'));
   for(const id of ['home','parkwood-6:home'])assert.equal(spawnPoint(landmarks,id).interior,HOME_ID);
   assert.equal(spawnPoint(landmarks,'parkwood-6').interior,undefined);
+});
+
+test('the televisions move with their wall and keep their shape',()=>{
+  for(const footprint of [[.69,4.46,1.72,4.86],[1.86,7.32,2.58,7.84]])assert.ok(moveOf(footprint),footprint.join());
 });

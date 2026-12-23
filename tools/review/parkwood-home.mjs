@@ -9,7 +9,7 @@ const N=0,W=Math.PI/2,S=Math.PI,E=-Math.PI/2;
 const PLAYER={
   spawn:[HOME_SPAWN.position,N],hall:[toWorld([3.35,8.8]),N],coffee:[toWorld(ANCHORS.coffee.at),W],stove:[toWorld(ANCHORS.stove.at),W],
   table:[toWorld([2.1,1.75]),E],bath:[toWorld(MEMORY_SPOTS.bathtub.at),W],bathOut:[toWorld([1.3,11.1]),E],bed:[toWorld(MEMORY_SPOTS.bed.at),W],balcony:[toWorld(MEMORY_SPOTS.balcony.at),N],
-  living:[toWorld([2,2.8]),S],door:[toWorld([3,12.2]),S],
+  living:[toWorld([2,2.8]),S],door:[toWorld([3,12.2]),S],bedOut:[toWorld([2.1,6.4]),S],outside:[toWorld([2.4,-1.2]),N],
 };
 const EYE={ // plan metres: eye, look
   entry:[[3.1,1.55,12.6],[3.2,1.2,8]],living:[[3.3,1.55,7.6],[2,1,0]],kitchen:[[3,1.55,4.6],[.3,1,1.6]],table:[[1.2,1.6,3.6],[3.2,.8,1.4]],
@@ -25,7 +25,7 @@ await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'te
 await page.goto(new URL('/?review=1&character=woman&spawn=home',base).href);
 await page.waitForFunction(id=>document.querySelector('#app').dataset.region===id&&document.querySelector('#app').getAttribute('aria-busy')==='false',HOME_ID,{timeout:180000});
 await page.addStyleTag({content:'#app>*:not(#game){visibility:hidden!important}'});
-const shoot=async name=>{if(wanted&&!wanted.includes(name))return;await page.waitForTimeout(1500);await page.screenshot({path:join(out,name+'.png')});};
+const shoot=async name=>{if(wanted&&!wanted.includes(name))return;await page.waitForTimeout(name.includes("lcony")||name.includes("outside")?7000:1500);await page.screenshot({path:join(out,name+'.png')});};
 for(const [name,[at,yaw]] of Object.entries(PLAYER)){if(wanted&&!wanted.includes('g-'+name))continue;await page.evaluate(([at,yaw])=>window.homeReview.place(at,yaw),[at,yaw]);await shoot('g-'+name);}
 await page.evaluate(()=>{window.torontoGame.avatar.root.visible=false;});
 for(const [name,pose] of Object.entries(EYE)){if(wanted&&!wanted.includes('v-'+name))continue;await page.evaluate(([eye,look])=>window.setReviewCamera(eye,look),pose.map(([x,y,z])=>{const [wx,wz]=toWorld([x,z]);return [wx,y*1.2,wz];}));await shoot('v-'+name);}

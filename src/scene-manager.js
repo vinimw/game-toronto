@@ -180,6 +180,7 @@ export class SceneManager {
       await this.fade(true,this.manifest[outside.id].name);
       await prepare(outside,progress);
       this.avatar.root.removeFromParent();
+      active.stats.dispose?.();
       disposeScene(active.scene,this.sharedResources);
       this.outside=null;
       this.activate(outside,position,yaw);

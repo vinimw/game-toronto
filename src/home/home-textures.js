@@ -111,9 +111,25 @@ export function createHomeTextures(){
     wicker:canvas(128,128,(g,w)=>{fill(g,'#6f675e',0,0,w,w);for(let y=0;y<8;y++)for(let x=0;x<4;x++)blob(g,['#aca294','#bdb3a4','#9a9082'][(x+y)%3],x*32+(y%2)*16,y*16+8,17,6);}),
     towel:canvas(64,64,(g,w)=>{fill(g,'#fbfaf5',0,0,w,w);for(let i=0;i<4;i++)fill(g,'#b2454d',0,i*16+3,w,4);}),
     shade:canvas(4,128,(g,w,h)=>{const s=g.createLinearGradient(0,0,0,h);s.addColorStop(0,'#dcdcdc');s.addColorStop(.12,'#fff');s.addColorStop(.8,'#fff');s.addColorStop(1,'#cfcac6');g.fillStyle=s;g.fillRect(0,0,w,h);},{repeat:false}),
-    sky:canvas(1024,512,(g,w,h)=>{const s=g.createLinearGradient(0,0,0,h);s.addColorStop(0,'#a9b3be');s.addColorStop(.5,'#dfe3e6');s.addColorStop(1,'#c9cdd0');g.fillStyle=s;g.fillRect(0,0,w,h);const r=seeded(47);for(let i=0;i<130;i++){const x=r()*w,y=h*(.08+r()*.4);g.globalAlpha=.1+r()*.12;for(const o of [-w,0,w])blob(g,r()<.55?'#f6f7f8':'#8d97a3',x+o,y,60+r()*130,7+r()*16);}g.globalAlpha=1;}),
     brick:tiles(128,128,4,8,'#8d5244','#b59a8c',.1),
-    facade:canvas(256,256,(g,w)=>{fill(g,'#777c84',0,0,w,w);for(let i=0;i<5;i++)fill(g,'#a4a8ae',i*51,0,3,w);fill(g,'#a4a8ae',0,0,w,8);fill(g,'#575c64',0,8,w,26);fill(g,'#7fa3a3',54,62,46,190);fill(g,'#8fb5b1',158,62,46,190);fill(g,'#c9ced2',54,150,46,5);fill(g,'#c9ced2',158,150,46,5);}),
+    // Night: grey panels, dark glass, and a few flats with the lights on.
+    facade:canvas(1024,1024,(g,w)=>{
+      const r=seeded(63);fill(g,'#2b3242',0,0,w,w);
+      for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+        const x=i*256,y=j*256;for(let k=0;k<5;k++)fill(g,'#394154',x+k*51,y,3,256);fill(g,'#3b4356',x,y,256,8);fill(g,'#1f2532',x,y+8,256,26);
+        for(const dx of [54,158]){
+          const lit=r()<.34;fill(g,'#465064',x+dx-3,y+59,52,196);
+          if(lit){const s=g.createLinearGradient(0,y+62,0,y+252);s.addColorStop(0,'#ffe0a0');s.addColorStop(1,r()<.5?'#d98f45':'#e9b26a');g.fillStyle=s;g.fillRect(x+dx,y+62,46,190);fill(g,'rgba(120,70,40,.35)',x+dx,y+62,10+r()*10,190);}
+          else{const s=g.createLinearGradient(x+dx,y+62,x+dx+46,y+252);s.addColorStop(0,'#33466b');s.addColorStop(.5,'#1b2740');s.addColorStop(1,'#131c30');g.fillStyle=s;g.fillRect(x+dx,y+62,46,190);}
+          fill(g,'#465064',x+dx,y+150,46,5);
+        }
+      }
+    }),
+    // A television that is off: dark glass with the room's light sliding across it.
+    screen:canvas(512,288,(g,w,h)=>{
+      const s=g.createLinearGradient(0,0,w,h);s.addColorStop(0,'#2c3646');s.addColorStop(.45,'#151b26');s.addColorStop(1,'#0b0f17');g.fillStyle=s;g.fillRect(0,0,w,h);
+      poly(g,'rgba(190,210,240,.07)',[w*.08,0],[w*.4,0],[w*.18,h],[-w*.14,h]);poly(g,'rgba(190,210,240,.045)',[w*.46,0],[w*.53,0],[w*.31,h],[w*.24,h]);
+    },{repeat:false}),
   };
   for(const [name,draw] of Object.entries(PAINTINGS))t['art-'+name]=canvas(512,name==='winter'?256:name==='street'?400:600,draw,{repeat:false});
   return t;

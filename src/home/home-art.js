@@ -6,15 +6,17 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {seeded} from '../geo.js';
 import {createHomeTextures} from './home-textures.js';
+import {buildHomeView} from './home-view.js';
 import {CEILING as H,HOME_SCALE,eastOf,moveOf,placed,spreadPoint} from './home-layout.js';
 
 const CREAM=0xf2e6c4,WHITE=0xf1f1ee,TRIM=0xf8f8f5,PLUM=0x4a2733,STEEL=0xb9bcbf,BLACK=0x17181b,GREY=0x5d646d,IVORY=0xe9e2cf,DARKWOOD=0x37231f;
 // Metres covered by one repeat of a texture, [u,v].
-const TILE={floor:[1.9,1],cabinet:[.7,.7],tile:[1.2,1.2],subway:[1.2,.6],slate:[1.2,1.2],deck:[.6,.6],sofa:[.85,.85],cloth:[.6,.6],marble:[1.1,1.1],duvet:[1.7,1.7],curtain:[.9,.9],rug:[1.1,1.1],terrazzo:[.7,.7],wicker:[.16,.16],towel:[.2,.2],brick:[1.6,1.2],facade:[3,3]};
+const TILE={floor:[1.9,1],cabinet:[.7,.7],tile:[1.2,1.2],subway:[1.2,.6],slate:[1.2,1.2],deck:[.6,.6],sofa:[.85,.85],cloth:[.6,.6],marble:[1.1,1.1],duvet:[1.7,1.7],curtain:[.9,.9],rug:[1.1,1.1],terrazzo:[.7,.7],wicker:[.16,.16],towel:[.2,.2],brick:[1.6,1.2],facade:[12,12]};
 
 const SURFACES=new Set(['floor','slate','deck','wall','lid','tile','subway']);
 // `plan`: false for things drawn around their own origin.
-function builder(textures,plan=true){
+// `tint` dims everything but the lamps.
+function builder(textures,{plan=true,tint=null}={}){
   let turn=null,stretch=false;
   const batches=new Map(),lambert=o=>new THREE.MeshLambertMaterial(o);
   const materials={
@@ -26,7 +28,11 @@ function builder(textures,plan=true){
     glass:new THREE.MeshPhongMaterial({color:0xcfe3e4,transparent:true,opacity:.14,shininess:120,specular:0xffffff,depthWrite:false,side:THREE.DoubleSide}),
     frosted:lambert({color:0xc3d6cf,transparent:true,opacity:.86,side:THREE.DoubleSide}),
   };
-  const material=key=>materials[key]??=lambert({vertexColors:true,map:textures[key],side:key==='curtain'?THREE.DoubleSide:THREE.FrontSide});
+  // At night these show their own light: lit windows, a screen that catches the lamps.
+  for(const key of ['facade','screen'])materials[key]=new THREE.MeshBasicMaterial({vertexColors:true,map:textures[key]});
+  const dim=m=>{if(tint)m.color.multiply(tint);return m;};
+  for(const key of Object.keys(materials))if(!['glow','facade'].includes(key))dim(materials[key]);
+  const material=key=>materials[key]??=dim(lambert({vertexColors:true,map:textures[key],side:key==='curtain'?THREE.DoubleSide:THREE.FrontSide}));
   function put(key,geometry,color=0xffffff){
     material(key);
     const g=geometry.index?geometry.toNonIndexed():geometry;if(g!==geometry)geometry.dispose();
@@ -224,10 +230,18 @@ function kitchen(b){
   b.box('gloss',1.15,H-.05,1.3,1.2,H-.01,2.2,STEEL);for(const z of [1.4,1.65,1.9,2.12]){b.bar('gloss',[1.17,H-.05,z],[1.15,H-.12,z],.01,STEEL);b.ball('glow',1.13,H-.16,z,.05,.05,.05,0xfff0cf);}
 }
 
+// `ry` turns the screen from facing north; `mount`: where its arm meets the wall.
+function tv(b,x,y,z,w,h,ry,[mx,mz]){
+  const at=(u,v)=>[x+u*Math.cos(ry)+v*Math.sin(ry),z-u*Math.sin(ry)+v*Math.cos(ry)],[ax,az]=at(0,.03);
+  b.soft('gloss',x,y,z,w,h,.03,0x2b2e34,{r:.012,ry});b.soft('plain',...at(0,.028).toSpliced(1,0,y-h*.08),w*.55,h*.55,.03,0x3a3d44,{r:.012,ry});
+  b.put('screen',new THREE.PlaneGeometry(w-.03,h-.035).rotateY(Math.PI+ry).translate(...at(0,-.0165).toSpliced(1,0,y+.004)));
+  b.bar('gloss',[ax,y,az],[(ax+mx)/2+.07,y,(az+mz)/2],.016,STEEL);b.bar('gloss',[(ax+mx)/2+.07,y,(az+mz)/2],[mx,y,mz],.016,STEEL);b.box('gloss',mx-.06,y-.11,mz-.015,mx+.06,y+.11,mz+.01,0x4a4d54);
+}
+
 function living(b){
-  // Televisions: the living room's on its arm, the bedroom's in the corner by the curtain.
-  b.bar('plain',[1.15,1.45,4.99],[1.2,1.45,4.72],.025,0x2a2b2e);b.slab('gloss',1.2,1.45,4.68,1.05,.6,.045,0x0f1013,{ry:.32});
-  b.bar('plain',[2.44,1.5,7.89],[2.3,1.5,7.66],.02,0x2a2b2e);b.slab('gloss',2.26,1.5,7.6,.82,.48,.04,0x0f1013,{ry:-.5});b.box('plain',2.24,1.98,7.7,2.62,2,7.9,TRIM);b.box('plain',2.3,2,7.74,2.52,2.04,7.88,0xf4f4f2);
+  // Televisions, thin panels on wall arms: the living room's turned to the sofa, the bedroom's in the corner by the curtain, turned to the bed.
+  tv(b,1.2,1.5,4.66,1.08,.62,-.34,[1.15,4.99]);tv(b,2.22,1.5,7.58,.84,.49,.62,[2.36,7.89]);
+  b.box('plain',2.24,1.98,7.7,2.62,2,7.9,TRIM);b.box('plain',2.3,2,7.74,2.52,2.04,7.88,0xf4f4f2);
   // Floral sofa: skirted base, two seat cushions, back, arms, loose cushions; the navy jacket thrown over it.
   b.soft('sofa',3.53,.24,3.8,.86,.4,1.76,0xffffff,{r:.04});b.soft('sofa',3.84,.6,3.8,.24,.56,1.72,0xffffff,{r:.09});
   for(const z of [3.02,4.58])b.soft('sofa',3.5,.42,z,.82,.42,.24,0xffffff,{r:.09});for(const z of [3.47,4.13])b.soft('sofa',3.42,.47,z,.66,.17,.64,0xffffff,{r:.06});
@@ -348,35 +362,9 @@ function balcony(b){
   b.rod('plain',3.8,.695,-.3,.76,.07,.085,0x9db58d,14);b.bar('plain',[3.8,.76,-.3],[3.82,.9,-.31],.014,0x5a4330);for(const [dx,y,dz,q] of [[.02,.96,0,.08],[-.06,.9,.03,.055],[.08,.9,-.02,.055]])b.ball('plain',3.8+dx,y,-.3+dz,q,q*.6,q,0x3c6a45);b.rod('plain',3.8,.365,-.3,.42,.06,.1,0xc4b189,14);
 }
 
-// Four floors up: the driveway, the fence, bare spring trees and pines, brick houses and the stepped wing of the building to the east.
-function outdoors(b){
-  const Y=-10.5,r=seeded(71);
-  b.floor('plain',-70,-90,80,-1.8,Y,0x7c7a5f);b.floor('plain',-30,-17,40,-2,Y+.02,0xcdbfa6);b.floor('plain',-30,-19.5,40,-17,Y+1.6,0x4c4b4c);b.face('plain','s',-17,-30,40,Y,Y+1.6,0x5b5652);b.face('plain','s',-19.5,-30,40,Y+1.6,Y+3,0x8f7a62);
-  b.floor('plain',1,-13,7,-7,Y+.03,0xbf9f88);
-  // Pines as loose tufts of needles around the trunk, wide and irregular below, thin at the top.
-  const pine=(x,z,h,c)=>{
-    const g=Y+1.6;b.put('plain',new THREE.CylinderGeometry(.07,.2,h*.96,6).translate(x,g+h*.48,z),0x4e3d31);
-    for(let i=0;i<84;i++){
-      const k=Math.pow(i/84,.85),a=i*2.4+r()*.6,reach=h*.2*(1-k*.93)*(.45+r()*.65),size=h*.062*(1-k*.62)*(.8+r()*.5);
-      b.put('plain',new THREE.IcosahedronGeometry(1,z>-30?1:0).scale(size*1.15,size*.95,size*1.15).rotateY(a).translate(x+Math.cos(a)*reach,g+h*(.17+k*.83)-reach*.12,z+Math.sin(a)*reach),new THREE.Color(c).multiplyScalar(.72+r()*.6).getHex());
-    }
-  };
-  for(const [x,z,h,c] of [[-6.5,-23,13.4,0x2f4a30],[-3.4,-24,12.6,0x35502f],[-1.2,-21.5,14.2,0x536b45],[13,-42,17,0x2d4334],[15,-44,15,0x2d4334],[-13,-26,13,0x3a5637],[24,-38,13,0x3c5a38]])pine(x,z,h,c);
-  // Bare crowns: many thin branches, warm grey and russet.
-  const bare=(x,z,h,color)=>{const g=Y+1.6;b.bar('plain',[x,g,z],[x,g+h*.5,z],.11,0x55483f);for(let i=0;i<22;i++){const a=r()*6.28,y=g+h*(.28+r()*.3),l=h*(.2+r()*.32),ex=x+Math.cos(a)*l*.7,ez=z+Math.sin(a)*l*.7,ey=y+l*.85;b.bar('plain',[x,y,z],[ex,ey,ez],.035,color,3);for(let k=0;k<3;k++)b.bar('plain',[ex-(ex-x)*.35*k*.7,ey-(ey-y)*.35*k*.7,ez-(ez-z)*.35*k*.7],[ex+(r()-.5)*l*.7,ey+r()*l*.45,ez+(r()-.5)*l*.7],.018,color,3);}};
-  for(let i=0;i<24;i++)bare(-22+i*2.1+(r()-.5)*2,-21-r()*13,8+r()*4,[0x7d6357,0x8f6d5b,0x75675d,0x94776a][i%4]);
-  const mound=(x,y,z,rx,ry,rz,color)=>b.put('plain',new THREE.IcosahedronGeometry(1,1).scale(rx,ry,rz).translate(x,y,z),color);
-  for(let i=0;i<30;i++)mound(-24+r()*50,Y+2.1,-20.5-r()*6,1.2+r(),.6+r()*.5,1+r()*.5,[0x6b7340,0x7a7a48,0x655a45][i%3]);
-  for(let i=0;i<60;i++)mound(-60+i*2.2,Y+4+r()*2.4,-52-r()*16,3+r()*3,4+r()*3,3,[0x7a675c,0x6a5f57,0x55604a,0x86705f][i%4]); // the far tree line
-  const house=(x,z)=>{b.box('brick',x-4,Y+1.6,z-4,x+4,Y+7.6,z+4);b.put('plain',new THREE.ConeGeometry(6.4,3.2,4).rotateY(Math.PI/4).translate(x,Y+9.2,z),0x54453f);for(const dx of [-2,1.6])for(const y of [2.8,5.4])b.box('plain',x+dx-.6,Y+y,z+4,x+dx+.6,Y+y+1.4,z+4.05,0xe6e2d8);};
-  for(const x of [-15,-3.5,8,19.5])house(x,-34);
-  for(const [z,top] of [[-6.5,6.2],[-10,3.2],[-13.5,.4],[-17,-2.6]]){b.box('facade',6.2,Y,z-1.75,18,top,z+1.75);b.box('plain',6,top,z-1.85,18.1,top+.3,z+1.85,0x5a5f66);b.bar('plain',[6.4,top+1.2,z-1.7],[6.4,top+1.2,z+1.7],.03,0xb9bec4);}
-  b.box('facade',4.6,Y,-4.7,18,9,1);b.box('facade',-14,Y,-6.5,-.12,9,0,0x9a9ea5);
-}
-
 // Things that appear after an action, hidden until then.
 function props(root,materials){
-  const out={},make=(name,at,fillGroup)=>{const g=new THREE.Group();g.name='home-prop:'+name;g.visible=false;const [x,z]=placed([at[0],at[2]]);g.position.set(x,at[1],z);const b=builder(materials,false);fillGroup(b);b.build(g);root.add(g);out[name]=g;return g;};
+  const out={},make=(name,at,fillGroup)=>{const g=new THREE.Group();g.name='home-prop:'+name;g.visible=false;const [x,z]=placed([at[0],at[2]]);g.position.set(x,at[1],z);const b=builder(materials,{plan:false});fillGroup(b);b.build(g);root.add(g);out[name]=g;return g;};
   const table=[2.78,.748,1.62],bowl=(b,c,q=.13)=>{b.rod('gloss',0,0,0,.075,q*.6,q,0xf7f7f3,24);b.disc('plain',0,.068,0,q*.92,c);};
   const plate=b=>b.rod('gloss',0,0,0,.018,.11,.155,0xf9f9f6,28);
   make('coffee',[.5,.9,.88],b=>{b.rod('gloss',0,0,0,.1,.036,.042,0xf4f1ea,18);b.disc('plain',0,.101,0,.036,0x3a2115);b.put('gloss',new THREE.TorusGeometry(.028,.008,6,12).translate(.055,.05,0),0xf4f1ea);});
@@ -391,16 +379,15 @@ function props(root,materials){
   return out;
 }
 
-export function buildHomeArt(scene){
+export function buildHomeArt(scene,treePack=null){
   const textures=createHomeTextures();textures['cloth-print']=textures.cloth;delete textures.cloth;TILE['cloth-print']=TILE.cloth;
   const root=new THREE.Group();root.name='home:art';root.scale.setScalar(HOME_SCALE);scene.add(root);
   const b=builder(textures);
-  for(const part of [shell,doors,windows,kitchen,living,hall,bedroom,balcony])part(b);
+  for(const part of [shell,doors,windows,kitchen,living,hall,bedroom])part(b);
   b.turned(BATH,bathroom);
   b.build(root);
-  const view=new THREE.Group();view.name='home:outdoors';root.add(view);
-  const o=builder(textures);outdoors(o);o.build(view);view.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=false;});
-  const sky=new THREE.Mesh(new THREE.SphereGeometry(320,24,16),new THREE.MeshBasicMaterial({map:textures.sky,side:THREE.BackSide,depthWrite:false}));sky.name='home:sky';sky.renderOrder=-1;scene.add(sky);
+  const night=new THREE.Color(.5,.6,.86),deck=builder(textures,{tint:new THREE.Color(.62,.68,.86)});balcony(deck);deck.build(root);
+  const view=buildHomeView(builder(textures,{plan:false,tint:night}),treePack);root.add(view.root);scene.add(view.sky);
   const hung={};
   for(const [name,part] of Object.entries({chandelier,robe})){const group=new THREE.Group(),h=builder(textures);group.name='home:'+name;name==='robe'?h.turned(BATH,part):part(h);h.build(group);root.add(group);hung[name]=group;}
   const items=props(root,textures);
@@ -408,7 +395,7 @@ export function buildHomeArt(scene){
   const puff=document.createElement('canvas');puff.width=puff.height=64;{const g=puff.getContext('2d'),s=g.createRadialGradient(32,32,0,32,32,32);s.addColorStop(0,'rgba(255,255,255,.8)');s.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=s;g.fillRect(0,0,64,64);}
   const map=new THREE.CanvasTexture(puff),steam=Array.from({length:6},()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,opacity:0}));s.visible=false;root.add(s);return s;});
   let steamAt=null;
-  return {root,items,hung,
+  return {root,items,hung,trees:view.root.getObjectByName('home:trees'),
     setSteam(at){steamAt=at;for(const s of steam)s.visible=Boolean(at);},
     animate(time){if(!steamAt)return;steam.forEach((s,i)=>{const k=(time*.42+i/steam.length)%1;s.position.set(steamAt[0]+Math.sin(time*1.3+i*2)*.02,steamAt[1]+k*.34,steamAt[2]+Math.cos(time+i)*.02);s.scale.setScalar(.06+k*.15);s.material.opacity=.34*Math.sin(k*Math.PI);});},
   };

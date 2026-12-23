@@ -210,3 +210,4 @@ button{touch-action:manipulation}
 @media(max-width:600px){.modal-layer:has(.subway-map){padding:10px}.modal-card:has(.subway-map){padding:18px 14px}}
 /* Spec 0118: at home the route outside waits. */
 #app[data-region="parkwood-home"] #navigation-hud{display:none}
+#app[data-region="parkwood-home"] .scene-tag,#app[data-region="parkwood-home"] .brand{color:#fff6e2;text-shadow:0 1px 6px #1b1410b0}
