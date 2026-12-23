@@ -292,7 +292,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
         // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
         drawPlaceIcon(ctx,placeKind(arrival),sx,sy,9,{done:arrival.reached}); // spec 0130
         label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true,priority:arrival.next?5:4,marker:arrival.entrance});
-        if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,10,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+        if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,14,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
         continue;
       }
       if(arrival.id==='union-station'){
@@ -304,7 +304,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       }
       drawPlaceIcon(ctx,placeKind(arrival),sx,sy,8,{done:arrival.reached}); // spec 0130
       label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4,marker:arrival.entrance});
-      if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+      if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,13,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
     }
     // Spec 0108: district names go through the same overlap check as every other label (lowest priority).
     if(corridor)for(const d of DISTRICTS){
@@ -370,8 +370,8 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   for(const portal of portals)marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
     offset:close(portal.position,position,18)?17:0});
   // Spec 0116: the travel portals (subway entrances, ferry gates, the park gate) as blue diamonds, on the map and the minimap.
-  // Spec 0130: a diamond under a station badge would hide it; the badge already marks the entrance.
-  const stationPixels=arrivals.filter(a=>a.entrance&&placeKind(a)==='subway').map(a=>xy(a.entrance));
+  // Spec 0130: a diamond over a place badge would hide it; the badge already marks the entrance.
+  const stationPixels=arrivals.filter(a=>a.entrance).map(a=>xy(a.entrance));
   for(const travel of travelMarkers){
     const [x,y]=xy(travel.at);if(x<-8||x>width+8||y<-8||y>height+8)continue;
     if(stationPixels.some(([sx,sy])=>Math.hypot(sx-x,sy-y)<14))continue;
