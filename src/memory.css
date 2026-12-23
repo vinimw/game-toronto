@@ -40,3 +40,107 @@
     to { opacity: 1; transform: translateY(0); }
   }
 }
+
+/* Spec 0123: a memory as a postcard. Sizes follow the card (cqw), so it keeps the approved proportions at any width. */
+@font-face { font-family: 'Memory Title'; src: url('/assets/memories/fonts/caveat-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Memory Hand'; src: url('/assets/memories/fonts/shantell-sans-400.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Memory Korean'; src: url('/assets/memories/fonts/gamja-flower-ko.woff2') format('woff2'); font-display: swap; unicode-range: U+1100-11FF, U+3130-318F, U+AC00-D7A3; }
+
+.modal-layer:has(.postcard) { padding: 0; }
+.modal-layer:has(.postcard) .modal-backdrop { background: #141d33 url('/assets/memories/bedroom.webp') center / cover; backdrop-filter: none; }
+.modal-card:has(.postcard) {
+  width: 100%;
+  max-width: calc((100dvh - 124px) * 1.536 + 48px);
+  min-width: min(100%, 860px);
+  max-height: 100%;
+  padding: 24px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.modal-card:has(.postcard) .close-button {
+  position: fixed;
+  z-index: 2;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  background: #fdeeda;
+  color: #4a2314;
+  box-shadow: 0 4px 18px #0007;
+}
+.memory-postcard { container-type: inline-size; max-width: 1240px; margin: 0 auto; }
+
+.postcard {
+  position: relative;
+  display: grid;
+  grid-template-columns: 49% 1fr;
+  align-items: center;
+  min-height: 65cqw;
+  border-radius: 3.4cqw;
+  background: url('/assets/memories/paper.webp') 0 0 / 540px, #fde9d2;
+  box-shadow: 0 8px 22px #050a18a0;
+  color: #45200f;
+}
+.postcard::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 5.8cqw solid transparent;
+  border-image: url('/assets/memories/paper-border.webp') 80 stretch;
+  pointer-events: none;
+}
+.postcard > img { position: absolute; }
+.postcard-sparkles-top { left: 2.3cqw; top: 1.8cqw; width: 7.4cqw; }
+.postcard-sparkles-bottom { left: 2cqw; bottom: 2.9cqw; width: 6.1cqw; }
+.postcard-stamp { right: 1.8cqw; top: 1.4cqw; width: 16.3cqw; }
+.postcard-branch { right: 1.7cqw; bottom: 1.7cqw; width: 19.1cqw; }
+
+.postcard-picture { position: relative; aspect-ratio: 680 / 880; margin: .4cqw 0 .4cqw -.2cqw; }
+.postcard-picture::before { content: ''; position: absolute; inset: 3%; border-radius: 50%; background: radial-gradient(circle at 20% 30%, #6d4a35, #27304c 60%); }
+.postcard-picture img { position: relative; display: block; width: 100%; height: 100%; }
+.postcard img[hidden] { display: none; }
+
+.postcard-words { position: relative; display: flex; flex-direction: column; align-items: center; align-self: stretch; padding: 2.7cqw 4cqw 3cqw 1cqw; }
+.postcard-label { display: flex; align-items: center; gap: 1cqw; align-self: flex-start; margin: .3cqw 0 0 -1.6cqw; font: 600 max(12px, 1.5cqw)/1 Georgia, 'Noto Serif KR', serif; letter-spacing: .05em; white-space: nowrap; }
+.postcard-label span { padding: .1em 1em; border: 14px solid transparent; border-image: url('/assets/memories/label-frame.webp') 14 stretch; }
+.postcard-label img { height: 3.2cqw; }
+.postcard-title { align-self: flex-start; width: 40cqw; margin: 1.5cqw 0 0 -3cqw; font: 700 5cqw/1.15 'Memory Title', 'Memory Korean', cursive; text-align: center; text-wrap: balance; word-break: keep-all; }
+.postcard-divider { align-self: flex-start; width: 22cqw; margin: .4cqw 0 0 6cqw; }
+.postcard-message { align-self: stretch; margin: 2.2cqw 0 0 1.4cqw; font: 400 max(16px, 1.86cqw)/1.42 'Memory Hand', 'Memory Korean', system-ui, sans-serif; }
+.postcard-message p { margin: 0 0 1.25em; }
+.postcard-message p:last-child { max-width: 40cqw; margin-bottom: 0; }
+.postcard-closing { text-decoration: underline 2px #a5452f; text-underline-offset: .38em; }
+.postcard-heart { width: 1.9em; margin: 0 0 -.55em .35em; }
+.postcard:lang(ko) .postcard-message { font-size: max(18px, 2.05cqw); line-height: 1.45; word-break: keep-all; }
+.postcard:lang(ko) .postcard-title { font-size: 4.5cqw; font-weight: 400; }
+
+.memory-languages { display: flex; flex-wrap: wrap; gap: 6px; }
+.memory-languages button, .memory-nav button { min-height: 44px; padding: 0 14px; border: 1px solid #8a5a3f66; border-radius: 22px; background: #fff7ea99; color: #5a2d1a; font-size: 14px; font-weight: 600; }
+.memory-languages button[aria-pressed=true] { border-color: #5a2d1a; background: #5a2d1a; color: #fff3e2; }
+.postcard .memory-languages { align-self: flex-start; margin: auto 0 0 1.4cqw; padding-top: 18px; }
+.memory-nav { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+.memory-nav button { background: #fdeeda; }
+.memory-nav button:disabled { opacity: .45; cursor: default; }
+
+@container (max-width: 699px) {
+  .postcard { display: flex; flex-direction: column; align-items: stretch; border-radius: 22px; padding: 38px 0 30px; }
+  .postcard::before { border-width: 44px; }
+  .postcard-words { display: contents; }
+  .postcard-label { order: -1; align-self: flex-start; margin: 0 0 0 30px; font-size: 12px; }
+  .postcard-label img { display: none; }
+  .postcard-stamp { right: 12px; top: 12px; width: 104px; }
+  .postcard-sparkles-top { left: 16px; top: 88px; width: 50px; }
+  .postcard-sparkles-bottom { display: none; }
+  .postcard-picture { align-self: center; width: min(86cqw, 420px); margin: 26px 0 0; }
+  .postcard-title { width: auto; align-self: stretch; margin: 12px 22px 0; font-size: clamp(34px, 11cqw, 52px); }
+  .postcard:lang(ko) .postcard-title { font-size: clamp(30px, 9cqw, 46px); }
+  .postcard-divider { align-self: center; width: 190px; margin: 6px 0 0; }
+  .postcard-message { margin: 20px 28px 0; font-size: 18px; }
+  .postcard:lang(ko) .postcard-message { font-size: 20px; }
+  .postcard-message p:last-child { max-width: none; }
+  .postcard .memory-languages { position: relative; margin: 6px 28px 74px; }
+  .postcard-branch { right: 14px; bottom: 14px; width: 118px; }
+}
+@media (max-height: 500px) { .modal-card:has(.postcard) { padding-right: 72px; } }
+@media (max-width: 600px) { .modal-card:has(.postcard) { padding: 66px 12px 20px; } }

@@ -27,3 +27,4 @@ Textos em inglês mudam de tamanho: conferir HUD, menu, mapa e álbum no desktop
 Textos traduzidos em `index.html` e em `src/` (HUD, menus, ajuda, Config, álbum, mapa, metrô, chegadas, memória, carregamento, erros, placas desenhadas); regra em `.claude/rules/english-only.md`, citada em `CLAUDE.md` e `AGENTS.md`; `tests/english-only.test.js`; testes que comparavam textos atualizados. `npm test` (337), build e `check-pages-dist` passam; HUD, ajuda, Config, álbum e mapa capturados em desktop e celular emulado (Chromium headless). Telas raras (erros de download, metrô, chegadas) não foram abertas. O teste cobre só textos com acento ou palavras portuguesas comuns: uma palavra isolada sem acento pode escapar. O usuário testa no celular antes de aprovar.
 
 ## Notas posteriores
+- [0123](0123-postcard-da-memoria-da-cama.md): as memórias do dono ganham versões em português e coreano, só em `src/memory-texts.js`; o inglês segue padrão.

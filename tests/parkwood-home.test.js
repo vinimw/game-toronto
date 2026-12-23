@@ -56,10 +56,10 @@ test('the bathroom is long: from its door she faces the tub across the far end, 
   assert.ok(size('bath-south')[0]>1.7*size('bath-west')[1],'longer than wide');
 });
 
-test('three provisional memories, at the bathtub, the bed and the balcony, with no photo and no private data',()=>{
+test('three memories at home: the bed is the owner\'s, the bathtub and the balcony are still provisional',()=>{
   const home=memories.filter(m=>m.regionId===HOME_ID);
   assert.deepEqual(home.map(m=>m.homeSpot).sort(),['balcony','bathtub','bed']);
-  for(const m of home){assert.equal(m.demo,true);assert.equal(m.image,null);assert.ok(MEMORY_SPOTS[m.homeSpot]);}
+  for(const m of home){const own=m.homeSpot==='bed';assert.equal(m.demo,!own);assert.equal(Boolean(m.image),own);assert.ok(MEMORY_SPOTS[m.homeSpot]);}
 });
 
 test('coffee and the three dishes are free, take a moment, and give the boost only when she has them',()=>{
@@ -116,6 +116,9 @@ test('?spawn=home starts at the front door and asks for the interior; the exteri
   const landmarks=JSON.parse(await readFile(new URL('../public/data/toronto-landmarks.json',import.meta.url),'utf8'));
   for(const id of ['home','parkwood-6:home'])assert.equal(spawnPoint(landmarks,id).interior,HOME_ID);
   assert.equal(spawnPoint(landmarks,'parkwood-6').interior,undefined);
+  assert.equal(spawnPoint(landmarks,'home').interiorSpot,undefined);
+  const bed=spawnPoint(landmarks,'home-bed');assert.equal(bed.interior,HOME_ID);assert.equal(bed.interiorSpot,'bed');
+  assert.equal(spawnPoint(landmarks,'home-attic'),null);
 });
 
 test('the televisions move with their wall and keep their shape',()=>{

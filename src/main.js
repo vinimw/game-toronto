@@ -246,7 +246,7 @@ async function startGame(){
       avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
       Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
-      if(spawn.interior)await enterHome();
+      if(spawn.interior)await enterHome(spawn.interiorSpot);
       showToast(`Test link: you start at ${spawn.label}.`);
     }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
@@ -515,12 +515,24 @@ function closeModal(){
   modalTrigger=null;
 }
 function showMemory(memory,firstOpening=false){
-  showModal(memoryMarkup(memory,firstOpening));
-  showPhotoFallbacks($('modal-content'));
+  const opened=albumMemories.filter(entry=>isUnlocked(entry.id)),at=opened.findIndex(entry=>entry.id===memory.id);
+  showModal(memoryMarkup(memory,firstOpening,{language:settings.get('memoryLanguage'),
+    nav:{previous:opened[at-1]?.id??null,next:opened[at+1]?.id??null}}));
+  const box=$('modal-content');
+  showPhotoFallbacks(box);
+  box.closest('.modal-card').scrollTop=0;
+  for(const button of box.querySelectorAll('[data-memory-language]'))button.onclick=()=>{
+    const {memoryLanguage}=button.dataset,scroll=box.closest('.modal-card').scrollTop;
+    settings.set('memoryLanguage',memoryLanguage);showMemory(memory);
+    box.closest('.modal-card').scrollTop=scroll;
+    box.querySelector(`[data-memory-language="${memoryLanguage}"]`).focus({preventScroll:true});
+  };
+  for(const button of box.querySelectorAll('[data-memory-go]'))button.onclick=()=>showMemory(opened.find(entry=>entry.id===button.dataset.memoryGo));
+  box.querySelector('[data-memory-album]').onclick=()=>{closeModal();showAlbum();};
 }
 function showAlbum(){
   if(manager.loading||modalOpen||mapOpen)return;
-  showModal(albumMarkup(albumMemories,gameState.state)+achievementsMarkup(albumAchievements,gameState.state));
+  showModal(albumMarkup(albumMemories,gameState.state,settings.get('memoryLanguage'))+achievementsMarkup(albumAchievements,gameState.state));
   showPhotoFallbacks($('modal-content'));
   for(const button of $('modal-content').querySelectorAll('[data-open-memory]')){
     button.onclick=()=>{
@@ -897,9 +909,9 @@ function useHomeCamera(on){
   }
 }
 const applyVolume=()=>stats?.home?.sounds?.setVolume(settings.get('sounds')?settings.get('soundVolume'):0);
-async function enterHome(){
+async function enterHome(spot){
   if(manager.loading||world?.home)return;
-  try{await manager.enterInterior(HOME_ID,HOME_NAME,async()=>(await import('./home/home-scene.js')).openHome());}
+  try{await manager.enterInterior(HOME_ID,HOME_NAME,async()=>(await import('./home/home-scene.js')).openHome(spot));}
   catch(error){console.error('The apartment did not open:',error);showToast('Could not open the apartment. Check your connection and try again.',5000);}
 }
 async function leaveHome(){

@@ -3,8 +3,10 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {createGameState} from '../src/game-state.js';
-import {memories,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
+import {localizeMemory,memories,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
 import {albumMarkup,memoryMarkup} from '../src/memory-ui.js';
+import {LANGUAGES,MEMORY_TEXTS} from '../src/memory-texts.js';
+import {createSettings} from '../src/settings.js';
 import {nearestOnPath} from '../src/geo.js';
 import {prepareHighParkMap} from '../src/map-loader.js';
 import {buildWorld} from '../src/world.js';
@@ -77,4 +79,46 @@ test('album hides locked content and supports configured images and illustration
   assert.match(memoryMarkup(memory,true),/alt="Uma árvore"/);
   assert.match(memoryMarkup({...memory,image:null},false),/memory-art/);
   assert.doesNotMatch(memoryMarkup({...memory,image:{src:'//external.invalid/photo.jpg'}},false),/<img/);
+});
+
+const bed=memories.find(m=>m.id==='home-bed');
+
+test('the bed memory is a postcard in real text, in English by default and in each of its languages',()=>{
+  for(const code of Object.keys(LANGUAGES)){
+    const html=memoryMarkup(bed,false,{language:code}),words=MEMORY_TEXTS['home-bed'][code];
+    assert.equal(words.paragraphs.length,4,code);
+    for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),code+': '+part);
+    assert.match(html,new RegExp(`class="postcard" lang="${code}"`));
+    assert.match(html,new RegExp(`data-memory-language="${code}" aria-pressed="true"`));
+    assert.equal(html.match(/aria-pressed="true"/g).length,1);
+  }
+  assert.ok(memoryMarkup(bed,false).includes('Our place in the world'));
+  assert.equal(localizeMemory(bed,'fr').language,'en');
+  assert.match(albumMarkup([bed],{discoveredMemories:[bed.id],unlockedMemories:[bed.id]},'ko'),/<b lang="ko">세상 속/);
+});
+
+test('a plain memory with translations also gets the language buttons; one without does not',()=>{
+  const plain={...bed,style:undefined,image:null};
+  assert.match(memoryMarkup(plain,false,{language:'pt-BR'}),/Nosso lugar no mundo[^]*data-memory-language="ko"/);
+  assert.doesNotMatch(memoryMarkup(memories[0],false,{language:'ko'}),/data-memory-language/);
+});
+
+test('previous and next are only offered when there is a memory to go to',()=>{
+  const html=memoryMarkup(bed,false,{nav:{previous:'memory-001',next:null}});
+  assert.match(html,/data-memory-go="memory-001">/);
+  assert.match(html,/data-memory-go="" disabled>/);
+});
+
+test('the language chosen on a memory is remembered, and an unknown one is refused',()=>{
+  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+  const settings=createSettings(storage);
+  assert.equal(settings.get('memoryLanguage'),'en');
+  assert.ok(settings.set('memoryLanguage','ko'));assert.ok(!settings.set('memoryLanguage','fr'));
+  assert.equal(createSettings(storage).get('memoryLanguage'),'ko');
+});
+
+test('the Korean font has every letter of the Korean texts',async()=>{
+  const letters=new Set(await readFile(new URL('../tools/art/memory-font-letters.txt',import.meta.url),'utf8'));
+  const used=Object.values(MEMORY_TEXTS).flatMap(t=>[...JSON.stringify(t.ko??'')]).filter(c=>/[\u3130-\u318f\uac00-\ud7a3]/.test(c));
+  assert.deepEqual([...new Set(used)].filter(c=>!letters.has(c)),[],'run tools/art/build_memory_font.py');
 });
