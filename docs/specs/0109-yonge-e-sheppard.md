@@ -87,3 +87,4 @@ Pedido: a porta da Kamalie Law (Sheppard Ave E) ficava no alto de uma parede; o 
 *(append-only)*
 - 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): `SMOOTH_ZONES` ganha a Broadview Ave; Broadview entra em `REMOTE_STATIONS`.
 - 2026-12-23 · [0127](0127-quadra-da-kream-na-yonge.md): `SHOP_LOOKS` ganha `facade`, `flank`, `kind` e `doorAt`.
+- 2026-12-23 · [0127](0127-quadra-da-kream-na-yonge.md) (revisão 1): `crossingTrafficPlan` aceita a lista de ruas (`streets`), usada também pela Yonge do centro.

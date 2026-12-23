@@ -3,8 +3,8 @@
 - **Status:** implementada (validação do dono e FPS em celular real pendentes)
 - **Data:** 2026-12-23
 - **Área:** mapa-dados, render, assets, memorias, ui
-- **Depende de:** 0019, 0088, 0089, 0106, 0109, 0119
-- **Afeta:** 0119 (fachadas, calçada e o Teahouse na Yonge entre Grosvenor e Breadalbane), 0109 (formato de `SHOP_LOOKS` ganha `facade`, `flank`, `kind` e `doorAt`), 0106 (loja e produto novos), 0043 (descoberta nova); `tools/yonge_kream_block.py`, `tools/select_street_shops.py`, `tools/landmarks/yonge-facades.mjs`, `tools/landmarks/shop-looks.mjs`, `tools/landmarks/village-shops.mjs`, `src/shop-looks.js`, `src/village-shops.js`, `src/teahouse-podium.js`, `src/toronto-buildings.js`, `src/toronto-corridor.js`, `src/economy.js`, `src/shops.js`
+- **Depende de:** 0019, 0083, 0085, 0086, 0088, 0089, 0106, 0109, 0115, 0119
+- **Afeta:** 0119 (fachadas, calçada e o Teahouse na Yonge entre Grosvenor e Breadalbane), 0109 (formato de `SHOP_LOOKS` ganha `facade`, `flank`, `kind` e `doorAt`), 0106 (loja e produto novos), 0043 (descoberta nova), e na revisão 1: 0119 (telões e Eaton Centre), 0109 e 0115 (carros), 0083 (recuo), 0086 (trilhos), 0085 (preenchimento de escavação); `tools/yonge_kream_block.py`, `tools/select_street_shops.py`, `tools/landmarks/yonge-facades.mjs`, `tools/landmarks/shop-looks.mjs`, `tools/landmarks/village-shops.mjs`, `src/shop-looks.js`, `src/village-shops.js`, `src/teahouse-podium.js`, `src/toronto-buildings.js`, `src/toronto-corridor.js`, `src/economy.js`, `src/shops.js`
 - **Specs lidas antes de começar:** 0019, 0043, 0077, 0088, 0089, 0099, 0106, 0109, 0119
 
 ## Contexto
@@ -41,6 +41,25 @@ Verificado em 2026-12-23:
 Ficou de fora: a memória do Ddujjonku, os outros quarteirões da Yonge e o FPS em celular real.
 
 Link de teste: `?spawn=shop:kream`.
+
+## Revisão 1 (2026-12-23): a Yonge do centro, da Bloor à Front
+O dono andou pela rua e mandou 7 defeitos. Causa e correção de cada um:
+
+1. **Faltavam carros (6551,-1153).** `yongeTrafficPlan` usa as vias da Yonge no centro (`yongeDrives`, novo no overview), duas faixas por sentido, um carro a cada ~70 m. Para o sul, os carros terminam em z -12, onde começam os da Front St.
+2. **Prédios flutuando ou afundados (6551,-1153 e Eaton Centre em 6763,-438).** O térreo era plano numa rua inclinada. Entre a Bloor e a Front, `streetWall` corta cada parede em trechos e cada um assenta na própria calçada; os andares de cima seguem nivelados.
+3. **Terreno quebrado na Gerrard (6693,-702).** O lidar registrou a obra da esquina (OSM 737177265) como um buraco de 20 m. Ele é coberto por uma superfície suave apoiada no terreno bom em volta (`heal` em `GROUND_FILLS`).
+4. **Rampa torta na College/Carlton (6605,-987).** As duas pistas eram alisadas separadamente; uma `SMOOTH_ZONE` alisa o conjunto.
+5. **Personagem presa na Sankofa Square (6836,-438).** A cobertura do palco (`building=roof`) recebia a faixa invisível de recuo das fachadas. Coberturas não recebem mais essa faixa.
+6. **Telão cortado (6788,-393).** O telão era preso no contorno mapeado, e partes do prédio avançam alguns metros além dele. `panelSpot` prende o telão na face real, sobe por cima de bloco baixo e desiste quando não cabe inteiro.
+7. **Linhas na Dundas que só apareciam perto (6722,-430).** São os trilhos do bonde, encobertos pelo asfalto à distância. Agora são desenhados acima dele em qualquer ângulo.
+
+Alternativas descartadas: rebaixar o prédio inteiro até o ponto mais baixo (enterra as vitrines do lado alto, o defeito do Eaton Centre); esconder os trilhos de perto (a Dundas tem bonde de verdade); remover os telões cortados (a praça perderia os principais).
+
+Verificado: suíte `node --test` com 761 testes passando, incluindo `tests/yonge-street-downtown.test.js` e o caso novo de `tests/sankofa-billboards.test.js`; capturas nos pontos do dono e em mais 6 da Yonge; sondagem de colisão na praça sem a faixa. O importador mudou só `toronto-overview.json`.
+
+Limites: não há carros na Yonge ao norte da Bloor; os carros não param nos sinais do centro; as paredes laterais das lojas vermelhas continuam lisas, como nas outras lojas da cidade; FPS em celular real não medido.
+
+Links de teste: `?spawn=6551,-1153`, `?spawn=6693,-702`, `?spawn=6763,-438`, `?spawn=6836,-438`, `?spawn=6605,-987`.
 
 ## Notas posteriores
 *(append-only)*

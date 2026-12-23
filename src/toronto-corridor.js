@@ -84,7 +84,8 @@ export function corridorWorld(world,data){
   const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building));
   const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
   const lawns=setbackLawns(insetFacades(movable,sidewalks,carRoads,walkHalf,{exempt:doors,alleys}));
-  const facing=facingEdges([...buildings,...containers].map(b=>b.points),carRoads);
+  // Spec 0127: a canopy has no wall to stand back from (the stage roof of Sankofa Square had an invisible strip along its edge).
+  const facing=facingEdges([...buildings,...containers].filter(b=>b.tags?.building!=='roof').map(b=>b.points),carRoads);
   return {features,containers,facing,lawns,trams,tracks:trackIndex(trams),bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
@@ -385,7 +386,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   }else lawnMaterial?.dispose();
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;
-    const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-1});
+    const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:batch===rails?-2:0,polygonOffsetUnits:batch===rails?-2:-1}); // spec 0127: the asphalt's own offset is -1, and at a grazing angle it hid the streetcar rails a few metres ahead;
     const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
   }
   // Spec 0099: the ground and every street surface open over the streetcar ramps.
