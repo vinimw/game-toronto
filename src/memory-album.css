@@ -37,7 +37,7 @@
 .album-header h2 { margin: 0; font-size: 39px; line-height: 1.1; letter-spacing: -.01em; color: #22392f; }
 .album-header p { margin: 5px 0 0; font-size: 17px; color: #5d5a5b; }
 
-.album-body { position: relative; flex: 1; min-height: 0; margin-top: -18px; padding: 15px 30px 28px 38px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; border-radius: 34px 34px 0 0; background: linear-gradient(#fdf5ec, #f9eee3); }
+.album-body { position: relative; flex: 1; min-height: 0; margin-top: -18px; padding: 15px 30px 28px 38px; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; border-radius: 34px 34px 0 0; background: linear-gradient(#fdf5ec, #f9eee3); }
 .album-tabs { display: flex; gap: 20px; }
 .album-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 14px; min-height: 48px; padding: 0 30px; border: 0; border-radius: 24px; background: #eadfd2; box-shadow: 0 2px 5px #6b52401f; color: #5b554d; font-size: 18px; }
 .album-tabs button[aria-selected=true] { background: #234a3c; color: #fff8ec; }
@@ -98,6 +98,27 @@ button.album-tile[aria-pressed=true] { box-shadow: 0 0 0 3px #fffbe9, 0 0 0 6px 
 .album-achievements .album-locked { background: #efe6dc; box-shadow: none; }
 .album-achievements .album-locked > span { background: #928893; }
 .album-empty { margin: 30px 8px; font-size: 16px; line-height: 1.6; color: #55605a; }
+
+/* On a computer everything fits without scrolling: the picture and the blocks give up height in a short window. */
+@media (min-width: 900px) and (min-height: 561px) {
+  .album { --album-height: min(94dvh, 100dvh - 40px, 800px); }
+  .album-panel-picture { aspect-ratio: auto; height: clamp(90px, var(--album-height) - 578px, 236px); }
+  .album-tile { max-height: calc((var(--album-height) - 268px) / 3); }
+}
+@media (min-width: 900px) and (min-height: 561px) and (max-height: 760px) {
+  .album-header, .album-header-art { height: 104px; }
+  .album-logo { width: 84px; }
+  .album-header h2 { font-size: 32px; }
+  .album-body { padding-top: 12px; padding-bottom: 16px; }
+  .album-spread { margin-top: 14px; }
+  .album-panel { padding: 12px 14px 14px; }
+  .album-panel-picture { height: clamp(90px, var(--album-height) - 480px, 236px); }
+  .album-rarity { margin-top: 8px; }
+  .album-panel h3 { font-size: 23px; }
+  .album-description { margin: 4px 9px 8px; font-size: 14px; line-height: 1.4; -webkit-line-clamp: 2; }
+  .album-fact { margin-top: 5px; padding: 6px 14px; font-size: 14px; }
+  .album-open { min-height: 44px; margin-top: 8px; }
+}
 
 @container (max-width: 1000px) {
   .album-header h2 { font-size: 32px; }

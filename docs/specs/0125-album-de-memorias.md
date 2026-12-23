@@ -20,6 +20,7 @@ O álbum era uma lista. O dono enviou um modelo (`docs/references/memories/album
 - **Conquistas** na segunda aba.
 - **Miniaturas:** fotos dos lugares feitas dentro do jogo por `tools/review/memory-covers.mjs`, sem personagem. A da cama vem do postcard aprovado. Cabeçalho recortado do modelo; ícones, fundo dos blocos e logotipo em SVG.
 - **Celular:** painel em cima e três colunas, com rolagem. O botão do álbum ficava fora da tela em pé; agora os oito botões do topo dividem a largura até 480 px, sem a marca "Toronto Live".
+- **Sem barra de rolagem:** no computador (janela de 900 × 561 px ou maior) tudo cabe; em janela baixa, a foto e os blocos cedem altura. No celular rola com o dedo, sem barra visível.
 - O contador do botão mostra o total de blocos (por exemplo, 2/15).
 
 Para a próxima memória: dar o próximo `number`, um `cover` em `public/assets/memories/album/` e liberar o arquivo em `tools/check-pages-dist.mjs`.
