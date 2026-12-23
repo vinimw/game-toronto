@@ -1,10 +1,16 @@
 import {latLonToLocal,nearestOnPath} from './geo.js';
+import {DEFAULT_LANGUAGE,MEMORY_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
+
+// How special a memory is. It sets how its card looks and how it makes its entrance; a memory without `rarity` is normal.
+export const RARITIES={normal:'Normal',rare:'Rare',legendary:'Legendary'};
+export const rarityOf=memory=>Object.hasOwn(RARITIES,memory?.rarity)?memory.rarity:'normal';
 
 export const memories=[{
   id:MEMORY_ID,
   regionId:'high-park',
+  rarity:'normal',
   anchor:{lat:43.65142833,lon:-79.46384251,pathId:225583279},
   title:'A pause in the park',
   shortTitle:'Pause in the park',
@@ -16,15 +22,25 @@ export const memories=[{
   demo:true,
   useDemoAnchor:true,
 },
-// Spec 0118 (V20): three spots at home. PROVISIONAL texts: the owner replaces title, description, narrative and image.
+// Spec 0118 (V20): three spots at home. The bathtub and the balcony still have PROVISIONAL texts: the owner replaces them.
 ...[
   {spot:'bathtub',title:'A long, warm bath',shortTitle:'Long, warm bath',description:'The end of a cold day, behind the patterned curtain.',
     narrative:'The mirror fogged over and the city went quiet behind the door. For a while there was nothing to do but stay in the warm water.'},
-  {spot:'bed',title:'A slow morning',shortTitle:'Slow morning',description:'Under the duvet with the painted branches.',
-    narrative:'Grey light came through the frosted glass. Nobody was in a hurry, and five more minutes became most of the morning.'},
+  // Spec 0123: the first memory written by the owner, drawn as a postcard. Its words live in memory-texts.js.
+  {spot:'bed',texts:MEMORY_TEXTS['home-bed'],style:'postcard',image:{src:'/assets/memories/bed-illustration.webp'},demo:false},
   {spot:'balcony',title:'Two chairs outside',shortTitle:'Two chairs outside',description:'The balcony, the mosaic table and the trees.',
     narrative:'Two chairs, a small mosaic table and the tops of the pines. The coffee went cold, but the conversation did not.'},
-].map(({spot,...text})=>({id:'home-'+spot,regionId:'parkwood-home',place:'6 Parkwood Ave',homeSpot:spot,...text,image:null,visual:'glow',demo:true}))];
+].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
+  image:null,visual:'glow',demo:true,...entry}))];
+
+// A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
+// what any language still missing falls back to. A memory without `texts` stays as it is.
+export function localizeMemory(memory,language=DEFAULT_LANGUAGE){
+  if(!memory.texts)return memory;
+  const lang=memory.texts[language]?language:DEFAULT_LANGUAGE,text=memory.texts[lang];
+  return {...memory,...text,language:lang,shortTitle:text.title,narrative:text.paragraphs.join('\n\n'),
+    image:memory.image&&{...memory.image,alt:text.imageAlt}};
+}
 
 export function resolveMemoryPoints(regionId,world,canWalk,definitions=memories){
   const points=[];

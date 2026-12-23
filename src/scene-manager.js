@@ -77,12 +77,14 @@ export class SceneManager {
     this.active=null;
   }
 
-  async load(id,entryId,{keepProgress=false}={}) {
+  // `behind(world)`: when true the region is built but not shown, because an interior opens right after it (spec 0123): the loading
+  // screen stays, and the surroundings and shaders are prepared later, when she walks out.
+  async load(id,entryId,{keepProgress=false,behind=()=>false}={}) {
     if(this.loading)return false; // No overlapping transitions or double taps.
     const definition=this.manifest[id];
     if(!definition?.entries[entryId])throw new Error(`Unknown region entry: ${id}/${entryId}`);
     this.loading=true;
-    let previous=null;
+    let previous=null,hidden=false;
     const {progress}=this;
     try {
       this.onBusy(true);
@@ -98,6 +100,7 @@ export class SceneManager {
       this.onProgress('Geographic data');
       progress?.begin('build',{total:3,detail:'Reading the map'});
       const prepared=this.prepare(id,entryId,await this.loadRegion(definition,this.onProgress));
+      hidden=behind(prepared.world);
       progress?.advance('build',1,{detail:'Building terrain, buildings and plants'});
       if(this.active)previous={prepared:this.active,position:[this.avatar.root.position.x,this.avatar.root.position.z],yaw:this.avatar.root.rotation.y};
       this.onProgress('Terrain and navigation');
@@ -109,11 +112,11 @@ export class SceneManager {
         progress?.complete('build');
         progress?.begin('arrival',{total:1,detail:'Arrival surroundings'});
         if(prepared.world.streamingEager)await destination.stats.streaming?.prime();
-        await this.preparePresentation(destination,progress);
+        if(!hidden)await this.preparePresentation(destination,progress);
         progress?.complete('arrival');
         this.activate(destination);
-        await this.warmup(destination,progress);
-        progress?.finish();
+        destination.cold=hidden;
+        if(!hidden){await this.warmup(destination,progress);progress?.finish();}
       } catch(error) {
         if(destination&&this.active!==destination){
           destination.stats.streaming?.dispose();
@@ -127,24 +130,25 @@ export class SceneManager {
       }
       return true;
     } catch(error) {
+      hidden=false;
       progress?.fail(error);
       throw error;
     } finally {
-      try {await this.fade(false,definition.name);}
+      try {if(!hidden)await this.fade(false,definition.name);}
       finally {this.loading=false;this.onBusy(false);}
     }
   }
 
   // Spec 0118 (V20): a small interior opened from the active region. The region stays built, unrendered and unstreamed, so the
   // way back is immediate; only the interior is created and disposed. `open()` resolves to {world,buildScene,spawn,yaw,name}.
-  async enterInterior(id,name,open) {
+  async enterInterior(id,name,open,{keepProgress=false}={}) {
     if(this.loading||!this.active||this.outside)return false;
     this.loading=true;
     const {progress}=this,outside=this.active,{root}=this.avatar;
     const position=[root.position.x,root.position.z],heading=root.rotation.y;
     let scene=null;
     try {
-      this.onBusy(true);progress?.reset();
+      this.onBusy(true);if(!keepProgress)progress?.reset();
       await this.fade(true,name);
       progress?.begin('download');
       const {world,buildScene,spawn,yaw}=await open();
@@ -184,6 +188,7 @@ export class SceneManager {
       disposeScene(active.scene,this.sharedResources);
       this.outside=null;
       this.activate(outside,position,yaw);
+      if(outside.cold){outside.cold=false;await this.warmup(outside,progress);}
       progress?.finish();
       return true;
     } finally {
