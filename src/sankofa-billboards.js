@@ -17,6 +17,7 @@ export function wallHeight(plan,e){
 }
 
 export const SQUARE=[6831,-424];
+const STAND=1.7; // metres off the wall
 export const SCREEN_RANGE=[18,95]; // metres from the square's centre
 const CELLS=[4,2];
 const WORDS=['LIVE TONIGHT','NEW SEASON','CITY SALE','NOW SHOWING','FRESH & LOCAL','TORONTO','OPEN LATE','FESTIVAL'];
@@ -79,7 +80,7 @@ export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
   const eaton=eatonFrontage(plans);
   if(!picked.length&&!eaton)return null;
   const lease=acquireTexture('sankofa-screens',quality==='low'?256:512,screensTexture);
-  const lit=new Batch(),frame=new Batch(),DARK=new THREE.Color(0x15181d);
+  const lit=new Batch(),frame=new Batch(),DARK=new THREE.Color(0x15181d),arm=new THREE.BoxGeometry(1,1,1);
   for(const {plan,e,wall} of picked){
     const cell=stable(Number(plan.osmId)+e.index*7919)%8;
     const base=plan.base??0,t=[(e.b[0]-e.a[0])/e.length,(e.b[1]-e.a[1])/e.length],n=e.normal;
@@ -87,9 +88,11 @@ export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
     const u0=(cell%CELLS[0])/CELLS[0],u1=u0+1/CELLS[0],row=Math.floor(cell/CELLS[0]),v1=1-row/CELLS[1],v0=v1-1/CELLS[1];
     const c=[e.mid[0],e.mid[1]];
     const P=(s,y,o)=>[c[0]+t[0]*s+n[0]*o,y,c[1]+t[1]*s+n[1]*o];
+    // brackets: two slim arms from the wall to the panel, so it clears balcony slabs (up to 1.5 m deep)
+    for(const sx of [-w/3,w/3])for(const fy of [.2,.8]){const q=P(sx,y0+h*fy,STAND/2);frame.add(arm,place(q[0],q[1],q[2],-Math.atan2(t[1],t[0]),[.12,.12,STAND]),DARK);}
     Batch.lift=0;
-    frame.quad(P(-w/2-.3,y0-.3,.16),P(w/2+.3,y0-.3,.16),P(w/2+.3,y0+h+.3,.16),P(-w/2-.3,y0+h+.3,.16),DARK,[n[0],0,n[1]]);
-    lit.quad(P(-w/2,y0,.22),P(w/2,y0,.22),P(w/2,y0+h,.22),P(-w/2,y0+h,.22),0xffffff,[n[0],0,n[1]],[[u1,v0],[u0,v0],[u0,v1],[u1,v1]]);
+    frame.quad(P(-w/2-.3,y0-.3,STAND),P(w/2+.3,y0-.3,STAND),P(w/2+.3,y0+h+.3,STAND),P(-w/2-.3,y0+h+.3,STAND),DARK,[n[0],0,n[1]]);
+    lit.quad(P(-w/2,y0,STAND+.06),P(w/2,y0,STAND+.06),P(w/2,y0+h,STAND+.06),P(-w/2,y0+h,STAND+.06),0xffffff,[n[0],0,n[1]],[[u1,v0],[u0,v0],[u0,v1],[u1,v1]]);
   }
   // The Eaton Centre's own frontage: a fascia sign over a glazed entrance with a steel canopy.
   let signLease=null,signMesh=null;
@@ -97,7 +100,7 @@ export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
     const {plan,e}=eaton,base=plan.base??0,t=[(e.b[0]-e.a[0])/e.length,(e.b[1]-e.a[1])/e.length],n=e.normal,w=Math.min(e.length*.55,24),h=w/8;
     const P=(sx,y,o)=>[e.mid[0]+t[0]*sx+n[0]*o,base+y,e.mid[1]+t[1]*sx+n[1]*o];
     signLease=acquireTexture('eaton-fascia',1,eatonSignTexture);
-    const sg=new Batch();sg.quad(P(w/2,5.2,.2),P(-w/2,5.2,.2),P(-w/2,5.2+h,.2),P(w/2,5.2+h,.2),0xffffff,[n[0],0,n[1]],[[0,0],[1,0],[1,1],[0,1]]);
+    const sg=new Batch();sg.quad(P(w/2,5.2,.75),P(-w/2,5.2,.75),P(-w/2,5.2+h,.75),P(w/2,5.2+h,.75),0xffffff,[n[0],0,n[1]],[[0,0],[1,0],[1,1],[0,1]]);
     const geo=sg.geometry();signMesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:signLease.texture,toneMapped:false}));signMesh.name='toronto:eaton-fascia';
     // canopy: a slab on slim posts over a wide entrance, drawn with the frame batch
     const box=new THREE.BoxGeometry(1,1,1),yaw=-Math.atan2(t[1],t[0]),cw=Math.min(e.length*.4,16),STEEL=new THREE.Color(0x30353b),GLASSC=new THREE.Color(0x6f9fb3);
@@ -107,6 +110,7 @@ export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
     box.dispose();
     signMesh.userData.geo=geo;
   }
+  arm.dispose();
   const root=new THREE.Group();root.name='toronto:sankofa-screens';
   const lg=lit.geometry(),fg=frame.geometry();
   const lm=new THREE.MeshBasicMaterial({map:lease.texture,toneMapped:false,side:THREE.DoubleSide}),fm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
