@@ -7,7 +7,7 @@ import {corridorProfiles} from './station-corridor.mjs';
 
 // at: where she stands; eye/look: offsets [x, height, z] from `at` (local metres, x east and z south from 43.6620 N, 79.3085 W).
 export const VIEWS=[
-  {name:'01-arrival',at:[51.8,-113.8],eye:[0,0,0]},
+  {name:'01-arrival',at:[232,33],eye:[0,0,0]},
   {name:'02-boardwalk-lake',at:[51.8,-113.8],eye:[-9,2.4,-6],look:[30,2,18]},
   {name:'03-the-bowl',at:[-20,0],eye:[-14,3.2,-4],look:[60,.5,40]},
   {name:'03b-courts-above',at:[-20,0],eye:[0,40,30],look:[0,0,0]},

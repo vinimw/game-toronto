@@ -25,19 +25,18 @@ test('the snapshot is OSM with its provenance, a lake, sand and a boardwalk',()=
   assert.throws(()=>prepareWoodbineBeach({...data,dataset:'other'}));
 });
 
-test('she arrives on the boardwalk, facing the lake, and the way back is walkable',()=>{
+test('she arrives on the sand by the water, facing the lake, and the way back is walkable',()=>{
   const walk=createWalkTest(world.features,world.bbox);
   const entry=regionManifest['woodbine-beach'].entries.boardwalk,portal=regionManifest['woodbine-beach'].portals[0];
   const at=g=>[(g.lon-WOODBINE_ORIGIN.lon)*111320*Math.cos(WOODBINE_ORIGIN.lat*Math.PI/180),-(g.lat-WOODBINE_ORIGIN.lat)*111320];
   const spawn=at(entry.geo),back=at(portal.geo);
   assert.ok(walk(...spawn),'arrival');assert.ok(walk(...back),'portal');
-  const boardwalk=nearestOnPath(spawn,world.features,f=>f.tags?.boardwalk==='yes');
-  assert.ok(boardwalk.dist<3,'on the boardwalk');
+  assert.ok(world.features.some(f=>f.kind==='sand'&&pointInPolygon(spawn,f.points)),'on the sand');
   const lake=world.features.find(f=>f.name==='Lake Ontario');
   assert.ok(!pointInPolygon(spawn,lake.points));
   // Facing the lake: ahead of her there is water.
   const [dx,dz]=[-Math.sin(entry.yaw),-Math.cos(entry.yaw)];
-  assert.ok(pointInPolygon([spawn[0]+dx*400,spawn[1]+dz*400],lake.points),'the lake is ahead');
+  assert.ok(pointInPolygon([spawn[0]+dx*60,spawn[1]+dz*60],lake.points),'the water is a few steps ahead');
   assert.equal(portal.target.region,'toronto');
 });
 

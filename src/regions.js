@@ -43,11 +43,11 @@ export const regionManifest = {
     portals:[{id:'high-park:toronto-gate', geo:{...HIGH_PARK_GATE}, radius:5.3,
       label:'Back to Toronto', target:{region:'toronto', entry:'high-park-gate'}}],
   },
-  // Spec 0131: she arrives on the boardwalk at the top of the beach, facing the lake. The way back is the same kind of ring as the park's.
+  // Spec 0131: she arrives on the sand a few steps from the water, facing the lake. The way back is the same kind of ring as the park's.
   'woodbine-beach': {
     id:'woodbine-beach', name:'Woodbine Beach', loader:'woodbine-beach',
-    entries:{boardwalk:{geo:localToLatLon([51.8,-113.8],WOODBINE_ORIGIN), yaw:-2.1}},
-    portals:[{id:'woodbine-beach:toronto', geo:localToLatLon([24.85,-135.89],WOODBINE_ORIGIN), radius:4.5,
+    entries:{boardwalk:{geo:localToLatLon([232,33],WOODBINE_ORIGIN), yaw:-1.7}},
+    portals:[{id:'woodbine-beach:toronto', geo:localToLatLon([212,62],WOODBINE_ORIGIN), radius:4.5,
       label:'Subway · Back to Toronto', target:{region:'toronto', entry:'start'}, arrivesAt:'broadview-station'}],
   },
 };
