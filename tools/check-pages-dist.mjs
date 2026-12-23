@@ -28,7 +28,12 @@ const approved=new Set([
   // Spec 0065: the second character of the selection screen (spec 0064).
   'assets/characters/man.glb',
   'assets/characters/street-resident.glb', // Spec 0117: seated NPC supplied by the owner, optimized.
+  // Spec 0123: the memory postcard, cut from the picture approved by the owner, and its handwritten fonts (OFL).
+  ...['bed-illustration','bedroom','branch','divider','heart','label-frame','leaves-left','leaves-right','paper','paper-border','sparkles-bottom','sparkles-top','stamp']
+    .map(name=>'assets/memories/'+name+'.webp'),
+  ...['caveat-700.woff2','shantell-sans-400.woff2','gamja-flower-ko.woff2','OFL.txt'].map(name=>'assets/memories/fonts/'+name),
   'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3', // Spec 0121: CC0 recordings and the game's own music.
+  ...['normal','rare','legendary'].map(rarity=>'assets/audio/postcard-'+rarity+'.mp3'), // Spec 0123: CC0 paper and the game's own melodies.
   'assets/home/balcony-steps.wav', // Spec 0120: steps on the balcony, cut from a CC0 recording.
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.
   'assets/animals/coyote-rig.glb',

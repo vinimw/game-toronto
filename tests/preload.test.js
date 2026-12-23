@@ -152,6 +152,22 @@ test('keepProgress lets the boot download be counted before the first scene',asy
   assert.equal(progress.snapshot().networkBytes,0,'a normal load starts a fresh measurement');
 });
 
+test('a region that opens behind an interior is not shown nor warmed up until she walks out',async()=>{
+  const order=[],progress=new LoadingProgress({now:()=>0,hint:()=>({})});
+  const manager=makeManager({progress,fade:async opaque=>{order.push(opaque?'cover':'show');},
+    preparePresentation:async()=>{order.push('presentation');},warmup:async destination=>{order.push('warmup:'+destination.id);}});
+  await manager.load('toronto','start',{behind:()=>true});
+  assert.deepEqual(order,['cover']);assert.equal(manager.loading,false);
+  const city=manager.active,scene={playerRadius:.3,memoryPoints:[],dispose(){}};
+  await manager.enterInterior('room','Room',async()=>({world:{mode:'home',features:[]},spawn:[0,0],yaw:0,buildScene:()=>scene}),{keepProgress:true});
+  assert.deepEqual(order,['cover','cover','warmup:room','show']);
+  await manager.leaveInterior([0,0],0);
+  assert.deepEqual(order.slice(4),['cover','warmup:toronto','show']);assert.equal(manager.active,city);
+  await manager.enterInterior('room','Room',async()=>({world:{mode:'home',features:[]},spawn:[0,0],yaw:0,buildScene:()=>scene}));
+  await manager.leaveInterior([0,0],0);
+  assert.equal(order.filter(step=>step==='warmup:toronto').length,1,'only the first time');
+});
+
 // ---- streaming ---------------------------------------------------------------
 test('priming retries failed sectors, reports each settled sector and keeps going after a final failure',async()=>{
   let attempts=0;const settled=[];

@@ -4,6 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseAst} from 'vite';
+import {DEFAULT_LANGUAGE,MEMORY_TEXTS} from '../src/memory-texts.js';
 
 // Spec 0067 and .claude/rules/english-only.md: the game speaks English.
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -32,10 +33,18 @@ function strings(node,found=[]) {
 }
 
 test('every string in src is English',()=>{
-  const wrong=sources(join(root,'src')).flatMap(file=>strings(parseAst(readFileSync(file,'utf8')))
+  // Spec 0123: the owner's memories exist in English, Portuguese and Korean, all in this one file; its English is checked below.
+  const texts=join(root,'src','memory-texts.js');
+  const wrong=sources(join(root,'src')).filter(file=>file!==texts).flatMap(file=>strings(parseAst(readFileSync(file,'utf8')))
     .filter(text=>!/gl_|uniform |vec[234]\(|float /.test(text) && portuguese(text))
     .map(text=>file.slice(root.length)+': '+text.slice(0,80)));
   assert.deepEqual(wrong,[]);
+});
+
+test('every memory with translations has English words, and English is the default',()=>{
+  assert.equal(DEFAULT_LANGUAGE,'en');
+  for(const [id,texts] of Object.entries(MEMORY_TEXTS))
+    assert.deepEqual([texts.en.label,texts.en.title,texts.en.imageAlt,...texts.en.paragraphs].filter(portuguese),[],id);
 });
 
 test('the page is English',()=>{

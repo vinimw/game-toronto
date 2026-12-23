@@ -12,7 +12,7 @@ import {entranceGateBlocks} from '../src/north-entrance-art.js';
 import {ttcStationPlans,TTC_STATIONS} from '../src/toronto-stations.js';
 import {createSectorStreaming,sectorId,sectorBounds,sectorDistance} from '../src/toronto-sectors.js';
 import {walkGraph,clearRoute} from '../src/toronto-walk-graph.js';
-import {torontoArrivals,nextArrival,reachedArrivals} from '../src/toronto-objectives.js';
+import {torontoArrivals,closestArrival,nextArrival,reachedArrivals} from '../src/toronto-objectives.js';
 import {createGameState} from '../src/game-state.js';
 import {nearSegment} from '../src/geo.js';
 import {cornerPlan} from '../src/street-corners.js';
@@ -213,4 +213,11 @@ test('street corners: kerb returns tangent to both road edges, never across anot
   const returns=plan.kerbs.filter(run=>String(run.osmId).startsWith('corner:'));
   assert.ok(returns.length>150,`${returns.length} kerb returns`);
   assert.ok(plan.corners.some(c=>c.roads.some(id=>roads.get(id)?.tags?.name==='Bloor Street West')));
+});
+
+test('the place to go next is the closest one not reached yet',()=>{
+  const places=[{id:'far',destination:[0,900]},{id:'near',destination:[30,40]},{id:'middle',destination:[-200,0]}],reached=new Set();
+  const next=at=>closestArrival(places,id=>reached.has(id),at)?.id;
+  assert.equal(next([0,0]),'near');reached.add('near');assert.equal(next([0,0]),'middle');assert.equal(next([0,880]),'far');
+  reached.add('far').add('middle');assert.equal(closestArrival(places,id=>reached.has(id),[0,0]),null);
 });

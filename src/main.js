@@ -3,7 +3,7 @@ import {createMontclairCoyotes} from './montclair-coyotes.js';
 import {createCoyoteDemo} from './coyote-demo.js';
 import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
-import {torontoArrivals,nextArrival,reachedArrivals} from './toronto-objectives.js';
+import {torontoArrivals,closestArrival,reachedArrivals} from './toronto-objectives.js';
 import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
@@ -34,6 +34,7 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {FLAGS,LEVELS,createSettings} from './settings.js';
 import {createStreetSounds} from './street-sounds.js';
+import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
@@ -53,8 +54,8 @@ import {pageJourney} from './journey/journey.js';
 import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
 import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
-import {memories,nearbyMemory} from './memories.js';
-import {albumMarkup,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
+import {RARITIES,memories,nearbyMemory,rarityOf} from './memories.js';
+import {ENTRANCE_MS,albumMarkup,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
@@ -237,32 +238,44 @@ function currentPlace(){
   const {position,rotation}=avatar.root;
   return {region:manager.active.id,x:Math.round(position.x*10)/10,z:Math.round(position.z*10)/10,yaw:Math.round(rotation.y*100)/100};
 }
-// Opens the game at the saved place; false when there is none, or when it could not be opened.
+// Opens the game at the saved place; false when there is none, when it is home (where the game starts anyway) or when it did not open.
 async function resumePlace(){
-  const saved=keepsPlace?gameState.state.progress.location:null,atHome=saved?.region===HOME_ID;
-  if(!saved||!atHome&&!(Object.hasOwn(regionManifest,saved.region)&&[saved.x,saved.z,saved.yaw].every(Number.isFinite)))return false;
-  const door=place=>homeEntry(place.city?.landmarks?.landmarks)?.exteriorArrival;
-  const region=atHome?'toronto':saved.region;
+  const saved=keepsPlace?gameState.state.progress.location:null;
+  if(!saved||!Object.hasOwn(regionManifest,saved.region)||![saved.x,saved.z,saved.yaw].every(Number.isFinite))return false;
   try{
-    await manager.load(region,Object.keys(regionManifest[region].entries)[0],{keepProgress:true,
-      resume:place=>place.mode!=='osm'?null:atHome?door(place)??null:{position:[saved.x,saved.z],yaw:saved.yaw}});
+    await manager.load(saved.region,Object.keys(regionManifest[saved.region].entries)[0],{keepProgress:true,
+      resume:place=>place.mode==='osm'?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
   }catch(error){
-    if(region==='toronto')throw error; // the usual start would fail the same way
+    if(saved.region==='toronto')throw error; // the usual start would fail the same way
     console.error('The saved place did not open:',error);return false;
   }
   boundaryToastAt=performance.now();
-  if(atHome&&door(world))await enterHome();
   showToast(journey.name?`Welcome back, ${journey.name}.`:'Welcome back.',4000);
   afterFirstScene();
   return true;
 }
+const startsAtHome=!['spawn','city','at','review','movement-scenario','coyote'].some(flag=>flags.has(flag));
 async function startGame(){
   retry.hidden=true;
   delete content.dataset.failed;
   try{
     await ensureAvatar();
+    const returning=Boolean(journey.name&&gameState.state.progress.location); // false on the first visit
     if(await resumePlace())return;
-    await manager.load('toronto','start',{keepProgress:true});
+    // Spec 0123: the game starts at home. Links and tools that name a place, and the demo map without the building, start outside.
+    const homeOf=place=>startsAtHome?homeEntry(place.city?.landmarks?.landmarks):null;
+    await manager.load('toronto','start',{keepProgress:true,behind:place=>Boolean(homeOf(place))});
+    const home=homeOf(world);
+    if(home){
+      const {position:[x,z],yaw}=home.exteriorArrival; // where she is if the apartment cannot open
+      avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);avatar.root.rotation.y=current.yaw=yaw;
+      Object.assign(view,current);boundaryToastAt=performance.now();
+      void assets.prune();
+      await enterHome(undefined,{keepProgress:true});
+      if(world.home&&returning)showToast(`Welcome back, ${journey.name}.`,4000);
+      else if(world.home)showToast('Home, sweet home. The golden glows are things to do and memories to find. Toronto is behind the door.',6500);
+      return;
+    }
     showToast(world.city?'Bloor St W, at the High Park gate · the station is across the street; the gate leads into the park.':'Demo Toronto · walk up to the portal to enter High Park.');
     afterFirstScene();
     // Dev-only deep link: ?city=x,z,yaw puts the character at that point of the Toronto scene (spec 0017).
@@ -284,7 +297,7 @@ async function startGame(){
       avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
       Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
-      if(spawn.interior)await enterHome();
+      if(spawn.interior)await enterHome(spawn.interiorSpot);
       showToast(`Test link: you start at ${spawn.label}.`);
     }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
@@ -439,6 +452,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':'TORONTO · HIGH PARK';
     $('map-title').textContent=placeName;
     $('game').setAttribute('aria-label',`3D scene of ${placeName}`);
+    if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${placeName}`;
     $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',world.home||!stats.memoryPoints.length);
@@ -484,13 +498,15 @@ function showStationObjective(city,scene=null){
   $('station-label').classList.add('hidden');
   if(stationObjective)renderObjective();
 }
+let objectiveId=null; // chosen once and kept until she gets there, so it does not change while she walks
+const currentObjective=()=>arrivalList.find(a=>a.id===objectiveId&&!hasArrived(a.id))??null;
 function renderObjective(){
-  const next=nextArrival(arrivalList,hasArrived),done=!next;
+  const {x,z}=avatar.root.position,next=closestArrival(arrivalList,hasArrived,[x,z]),done=!next;objectiveId=next?.id??null;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
   const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
   const finale=arrivalList.some(a=>a.id==='cn-tower')?'You reached the CN Tower':arrivalList.some(a=>a.id==='union-station')?'You reached Union Station':'You reached the Bloor stations';
-  $('objective-text').textContent=done?finale:next.objective??`Walk to ${next.name} station`;
+  $('objective-text').textContent=done?finale:next.objective??`Walk to ${next.name}${next.full.endsWith(" Station")?" station":""}`;
   if(done)$('objective-distance').textContent='· head back to the park whenever you like';
   $('objective').title=last?`Last arrival: ${last.full}`:'';
 }
@@ -506,7 +522,7 @@ function updateStationObjective(position){
     discoveryMarkers.find(m=>m.id===arrival.id)?.marker.setVisited(true);
   }
   for(const m of discoveryMarkers)m.marker.update(performance.now()/1000);
-  const next=nextArrival(arrivalList,hasArrived);
+  const next=currentObjective();
   if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
   // Floating name over the nearest entrance while it is near and in front of the camera.
   let nearest=null,best=60;
@@ -549,18 +565,51 @@ function showModal(html){
 }
 function closeModal(){
   if(!modalOpen)return;
+  endEntrance?.();postcardSounds?.stop(.25);
   modalOpen=false;$('modal-layer').classList.add('hidden');updateOverlay();
   if(ferryTransport?.state===FERRY_STATES.selecting)ferryTransport.close();
   if(!manager.loading)modalTrigger?.focus({preventScroll:true});
   modalTrigger=null;
 }
-function showMemory(memory,firstOpening=false){
-  showModal(memoryMarkup(memory,firstOpening));
-  showPhotoFallbacks($('modal-content'));
+// Spec 0123: `?postcard-preview=1` adds buttons to see the entrance and look of every rarity on the open postcard (owner check).
+const postcardPreview=flags.get('postcard-preview')==='1';
+let endEntrance=null; // ends the entrance of the open postcard; null when nothing is playing
+function playEntrance(box){
+  const card=box.querySelector('.postcard-entering');
+  if(!card)return;
+  const layer=$('modal-layer'),{rarity}=card.dataset,timer=setTimeout(()=>endEntrance?.(true),ENTRANCE_MS[rarity]);
+  // The first tap or key only skips to the end, except on Close (or Escape), which closes as always.
+  const skip=event=>{
+    if(event.target.closest?.('#modal-close')||event.key==='Escape'||event.key==='Tab')return;
+    event.preventDefault();event.stopPropagation();
+    if(event.type!=='pointerdown')endEntrance?.(); // a pointer ends it with its click, so the click does not reach a button
+  };
+  const events=['pointerdown','click','keydown'];
+  for(const type of events)layer.addEventListener(type,skip,true);
+  void postcardSounds?.play(rarity);
+  // `whole`: it played to the end, so the last notes may ring out; a skipped entrance goes quiet at once.
+  endEntrance=whole=>{if(whole!==true)postcardSounds?.stop();clearTimeout(timer);for(const type of events)layer.removeEventListener(type,skip,true);card.classList.remove('postcard-entering');endEntrance=null;};
+}
+function showMemory(memory,{firstOpening=false,entrance=false}={}){
+  endEntrance?.();
+  showModal(memoryMarkup(memory,firstOpening,{language:settings.get('memoryLanguage'),
+    entrance:entrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches,preview:postcardPreview}));
+  const box=$('modal-content');
+  showPhotoFallbacks(box);
+  box.closest('.modal-card').scrollTop=0;
+  playEntrance(box);
+  for(const button of box.querySelectorAll('[data-memory-language]'))button.onclick=()=>{
+    const {memoryLanguage}=button.dataset,scroll=box.closest('.modal-card').scrollTop;
+    settings.set('memoryLanguage',memoryLanguage);showMemory(memory);
+    box.closest('.modal-card').scrollTop=scroll;
+    box.querySelector(`[data-memory-language="${memoryLanguage}"]`).focus({preventScroll:true});
+  };
+  for(const button of box.querySelectorAll('[data-preview-rarity]'))button.onclick=()=>showMemory({...memory,rarity:button.dataset.previewRarity},{entrance:true});
+  box.querySelector('[data-memory-album]').onclick=()=>{closeModal();showAlbum();};
 }
 function showAlbum(){
   if(manager.loading||modalOpen||mapOpen)return;
-  showModal(albumMarkup(albumMemories,gameState.state)+achievementsMarkup(albumAchievements,gameState.state));
+  showModal(albumMarkup(albumMemories,gameState.state,settings.get('memoryLanguage'))+achievementsMarkup(albumAchievements,gameState.state));
   showPhotoFallbacks($('modal-content'));
   for(const button of $('modal-content').querySelectorAll('[data-open-memory]')){
     button.onclick=()=>{
@@ -672,7 +721,7 @@ async function interact(){
     if(!point)return;
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
-    showMemory(point.memory,opened);
+    showMemory(point.memory,{firstOpening:opened,entrance:true});
   }
 }
 $('action-btn').addEventListener('click',interact);
@@ -942,14 +991,16 @@ function useHomeCamera(on){
   }
 }
 const streetSounds=createStreetSounds(); // spec 0121
+const postcardSounds=createPostcardSounds(); // spec 0123
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
 function applyVolume(){
   stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
   streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
+  postcardSounds?.setVolume(volumeOf('soundVolume'));
 }
-async function enterHome(){
+async function enterHome(spot,options){
   if(manager.loading||world?.home)return;
-  try{await manager.enterInterior(HOME_ID,HOME_NAME,async()=>(await import('./home/home-scene.js')).openHome());}
+  try{await manager.enterInterior(HOME_ID,HOME_NAME,async()=>(await import('./home/home-scene.js')).openHome(spot),options);}
   catch(error){console.error('The apartment did not open:',error);showToast('Could not open the apartment. Check your connection and try again.',5000);}
 }
 async function leaveHome(){
@@ -1485,7 +1536,7 @@ function drawExpandedMap(){
   ensureMapDetail(world,refreshMapDetail);
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
-  const next=nextArrival(arrivalList,hasArrived);
+  const next=currentObjective();
   const position=[avatar.root.position.x,avatar.root.position.z];
   updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
@@ -1702,6 +1753,7 @@ if(reviewCapture){
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
 if(import.meta.env.DEV)window.streetSoundReview=()=>streetSounds?.state;
+if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
 if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
@@ -1992,6 +2044,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   }
   if(!blocked)updateStationObjective([avatar.root.position.x,avatar.root.position.z]);
   nearMemory=blocked?null:nearbyMemory(stats.memoryPoints,[avatar.root.position.x,avatar.root.position.z]);
+  if(nearMemory?.memory.style==='postcard')for(const rarity of postcardPreview?Object.keys(RARITIES):[rarityOf(nearMemory.memory)])postcardSounds?.prepare(rarity);
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);
   nearPortal=manager.nearbyPortal([avatar.root.position.x,avatar.root.position.z]);
