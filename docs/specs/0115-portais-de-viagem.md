@@ -19,6 +19,7 @@ O card V19.1 (issue 60) pede portais melhores. Os três tipos (portão do High P
 5. **Saída do High Park:** o círculo de toque de 5,3 m ganhou o portal `ring`, só no desenho; a interação não muda.
 6. **Balcão da balsa:** sem aura azul; fica só o marcador dourado de ação.
 7. **Mapa e minimapa:** losango azul em cada portal pronto (entradas de metrô, portões e docas da balsa) e item na legenda.
+8a. **Chão livre na frente de cada portal de metrô (revisão 2):** na Christie um abrigo de ônibus tapava a porta. `src/portal-zones.js` define, para cada portal, uma caixa de 0,7 m de cada lado da abertura, de 1 m dentro da aura até 3,4 m para a rua. Dentro dela: o ponto de ônibus escorrega ao longo da rua (3 a 8 m) até sair, e perde o abrigo se não achar lugar; lixeiras, bancos, caixas de correio e bicicletários saem; árvores de rua não são plantadas; postes de sinal e de luz deslizam para o lado. `tests/portal-clearance.test.js` monta os setores de todas as estações prontas e falha se algum obstáculo sólido (exceto a porta e as paredes da própria estação) cair numa caixa.
 8. **Desempenho:** portais a mais de 140 m não são desenhados; materiais por portal, sem laço de render extra.
 
 ## Alternativas consideradas
@@ -28,6 +29,7 @@ O card V19.1 (issue 60) pede portais melhores. Os três tipos (portão do High P
 - **Marcadores unificados para lojas e landmarks:** é outra tarefa (restante da V19.1).
 
 ## Impactos e riscos
+- O ponto de ônibus da Christie e os de outras estações podem ficar a alguns metros do local mapeado no OSM.
 - Nenhuma mudança em viagem, ticket, colisão, ids ou save. `portal-arch.js` não conhece o gerenciador de cenas nem a economia (teste).
 - A marquise (3,3 m de altura) pode cruzar a câmera por um instante; é só desenho.
 - A escada atrás da porta da imagem de referência não foi modelada: o redemoinho escuro faz esse papel.
@@ -36,7 +38,7 @@ O card V19.1 (issue 60) pede portais melhores. Os três tipos (portão do High P
 ## Resultado
 **Arquivos:** `src/portal-arch.js` (novo), `src/metro.js`, `src/ferry-service.js`, `src/toronto-scene.js`, `src/world.js`, `src/local-map.js`, `src/main.js`, `src/styles.css`, `index.html`, `tests/portal-arch.test.js`.
 
-**Verificado:** `node --test tests/*.test.js`: 681 testes passam (7 novos neste arquivo). Chromium com GPU por software: portão do High Park, Union (antes escondido), portão da balsa, saída do High Park e minimapa com os losangos. Não rodados: celular físico, `npm run check:importer`, Safari.
+**Verificado:** `node --test tests/*.test.js`: 685 testes passam (11 novos: 7 do portal e 4 de chão livre). Chromium com GPU por software: portão do High Park, Union (antes escondido), portão da balsa, saída do High Park e minimapa com os losangos. Não rodados: celular físico, `npm run check:importer`, Safari.
 
 **Fora desta PR:** marcadores de loja e landmark, filtro por categoria no mapa, preparação para a casa (V20/V21).
 

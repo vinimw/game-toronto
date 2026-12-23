@@ -3,6 +3,8 @@ import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
 import {frontedWalls} from './village-shops.js';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
+import {portalZones,zoneHit,slideOut} from './portal-zones.js';
+import {metroRegistry} from './metro.js';
 import {streetFootprint,buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,isCarRoad,roadHalf,walkHalf} from './toronto-street-art.js';
 import {buildTorontoBuildings,planBuilding,insideShare} from './toronto-buildings.js';
 import {houseBatch,treeObstacles} from './toronto-context.js';
@@ -155,6 +157,10 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // carriageway, a cycle track, a crosswalk or the walking band.
   const tidy=tidyContext(sector.features,{isCar:isCarRoad,carHalf:roadHalf,walkHalf});
   if(tidy){plan.lamps=tidyItems(plan.lamps,tidy).kept;plan.poles=tidyItems(plan.poles,tidy,{crossingClear:1.2}).kept;}
+  { // spec 0115: a lamp or a signal pole on the clear ground of a subway portal slides to its side
+    const zones=portalZones(metroRegistry(world.city));
+    if(zones.length){plan.poles=plan.poles.map(p=>slideOut(zones,p));plan.lamps=plan.lamps.map(p=>slideOut(zones,p));}
+  }
   // Spec 0072: on the waterfront no kerb crosses the streetcar tracks (corner returns of the
   // split carriageways ran over them).
   const tracks=data.waterfront?world.city?.waterfront?.tracks??[]:[];
@@ -168,7 +174,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   lap('kerbs');yield;mark=performance.now();
   const surfaces=buildStreetSurfaces(sector,quality,plan.paint,{exact});root.add(surfaces.root);disposers.push(()=>surfaces.dispose());
   lap('surfaces');yield;mark=performance.now();
-  const furnishing={...furniturePlan(sector,plan,[],null),lamps:plan.lamps,docks:plan.docks};
+  const furnishing={...furniturePlan(sector,plan,[],null,portalZones(metroRegistry(world.city))),lamps:plan.lamps,docks:plan.docks};
   // The trees St Clair plants along its kerbs (spec 0099); benches keep off their trunks.
   const line=world.city?.streetcar??null,lineTrees=line?line.trees.filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3]):[];
   if(tidy)for(const key of ['bins','postBoxes','benches','racks'])furnishing[key]=tidyItems(furnishing[key],tidy,key==='benches'?{trees:lineTrees}:{}).kept; // spec 0095 (revisão 2)
@@ -449,7 +455,8 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   lap('houses');yield;mark=performance.now();
   // Trees: OSM trees and City street trees, thinned to 5 m and kept off walks, roads and things.
   const mapped=(data.points??[]).filter(p=>p.type==='tree').map(p=>({id:p.osmId,x:p.x,z:p.z,species:p.tags?.species??p.tags?.genus??'',leaf:p.tags?.leaf_type,dbh:null,inScene:true,source:'osm'}));
-  const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||
+  const portalClear=portalZones(metroRegistry(world.city)); // spec 0115: no tree on the clear ground of a subway portal
+  const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||zoneHit(portalClear,[t.x,t.z],.6)||
     sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
     obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1)||
     (sherwood?.treeFree??[]).some(c=>Math.hypot(c.x-t.x,c.z-t.z)<c.r);

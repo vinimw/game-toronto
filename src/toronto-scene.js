@@ -27,6 +27,7 @@ import {buildSpans} from './toronto-spans.js';
 import {crossingObstacles,deckCeiling,underBridge} from './landmark-crossings.js';
 import {buildTrenches} from './trenches.js';
 import {buildMetroPortals,metroRegistry} from './metro.js';
+import {portalZones} from './portal-zones.js';
 import {createStreetcarService} from './streetcar-service.js';
 import {createFerryService} from './ferry-service.js';
 import {groundTile} from './toronto-ground.js';
@@ -50,7 +51,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   let quality='high',streets=null,surfaces=null,furniture=null,buildings=null,station=null,gate=null,disposed=false;
   // Spec 0017: Toronto street furniture and building art, all from the same OSM snapshot.
   const canopies=world.features.filter(f=>f.kind==='canopy'&&f.visual!=='ttc-station').map(f=>f.points);
-  const furnishing={...furniturePlan(world,plan,canopies,corridorPolyline(world)),lamps:plan.lamps,docks:plan.docks};
+  const furnishing={...furniturePlan(world,plan,canopies,corridorPolyline(world),portalZones(metroRegistry(world.city))),lamps:plan.lamps,docks:plan.docks};
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
   // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
   obstacles.push(...parkedObstacles(trafficPlan(world).parked));

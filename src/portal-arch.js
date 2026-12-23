@@ -170,7 +170,7 @@ export function buildPortal({box,variant='park',label=null,radius=null,facing=nu
     root.add(group);door={group,owned:doorOwned};
   };
   let sprite=null;
-  const labelHeight=variant==='ring'?3.4:variant==='metro'?4.9:box.height+.7;
+  const labelHeight=variant==='ring'?3.4:variant==='metro'?5.7:box.height+.7;
   const place=text=>{
     if(!text||typeof document==='undefined')return;
     sprite=labelSprite(text);sprite.sprite.position.set(0,labelHeight,0);around.add(sprite.sprite);
