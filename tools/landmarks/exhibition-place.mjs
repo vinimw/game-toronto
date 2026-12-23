@@ -5,35 +5,25 @@ import * as THREE from 'three';
 import {Batch,mat,prism} from './lib.mjs';
 import {textBoxes} from './letters.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
-import {DROP_OFF} from '../../src/exhibition-place.js';
+import {DROP_OFF,orientedBox} from '../../src/exhibition-place.js';
 
 const M={
-  concrete:mat('ep-concrete',0xbdb9b0,{roughness:.9}),dark:mat('ep-dark-concrete',0x8d8a84,{roughness:.9}),
+  concrete:mat('ep-concrete',0xbdb9b0,{roughness:.9,side:THREE.DoubleSide}),dark:mat('ep-dark-concrete',0x8d8a84,{roughness:.9}),
   seat:mat('ep-seats',0xb02a30,{roughness:.8,side:THREE.DoubleSide}),seatWhite:mat('ep-seat-band',0xe9e6df,{roughness:.8,side:THREE.DoubleSide}),
   grass:mat('ep-pitch',0x4c8a3a,{roughness:1}),line:mat('ep-pitch-lines',0xf2f2ee,{roughness:.9}),
   roof:mat('ep-roof',0xe3e6e8,{roughness:.7,side:THREE.DoubleSide}),steel:mat('ep-steel',0x7d868d,{roughness:.55,side:THREE.DoubleSide}),
-  brick:mat('ep-brick',0x8a5440,{roughness:.93}),red:mat('ep-red',0xc4161c,{roughness:.6}),white:mat('ep-letters',0xf5f5f0,{roughness:.6}),
+  brick:mat('ep-brick',0x8a5440,{roughness:.93,side:THREE.DoubleSide}),cladding:mat('ep-cladding',0xa7b0b8,{roughness:.8,side:THREE.DoubleSide}),red:mat('ep-red',0xc4161c,{roughness:.6}),white:mat('ep-letters',0xf5f5f0,{roughness:.6}),
   stone:mat('ep-stone',0xdcccb0,{roughness:.85}),stoneDark:mat('ep-stone-shade',0xbfae90,{roughness:.9}),bronze:mat('ep-bronze',0x7a6a3a,{roughness:.5}),
   glass:mat('ep-glass',0x8fb4c4,{roughness:.05,transparent:true,opacity:.42,depthWrite:false}),pane:mat('ep-pane',0x2a3944,{roughness:.2}),
-  navy:mat('ep-navy',0x14304f,{roughness:.6}),white2:mat('ep-terminal',0xd5d9dc,{roughness:.8}),light:mat('lighting:ep-lamp',0xffe3b0,{roughness:.4,emissive:0xb08040}),
+  navy:mat('ep-navy',0x14304f,{roughness:.6}),white2:mat('ep-terminal',0xd5d9dc,{roughness:.8,side:THREE.DoubleSide}),light:mat('lighting:ep-lamp',0xffe3b0,{roughness:.4,emissive:0xb08040}),
 };
 const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,14);
-const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;
+const signed=r=>r.reduce((s,p,i)=>{const q=r[(i+1)%r.length];return s+p[0]*q[1]-q[0]*p[1];},0);
+// Open ring, wound like the other landmarks (positive signed area) so the walls face outwards whatever way OSM drew the way.
+const open=r=>{const o=r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;return signed(o)<0?[...o].reverse():o;};
 const centroid=r=>[r.reduce((s,p)=>s+p[0],0)/r.length,r.reduce((s,p)=>s+p[1],0)/r.length];
 const scaled=(r,k,c=centroid(r))=>r.map(([x,z])=>[c[0]+(x-c[0])*k,c[1]+(z-c[1])*k]);
-// The smallest oriented box around a ring: centre, unit axes (u along the long side) and half sizes.
-function obb(ring){
-  let best=null;
-  for(let a=0;a<180;a+=1){
-    const t=a*Math.PI/180,c=Math.cos(t),s=Math.sin(t),u=ring.map(p=>p[0]*c+p[1]*s),v=ring.map(p=>-p[0]*s+p[1]*c),
-      w=Math.max(...u)-Math.min(...u),h=Math.max(...v)-Math.min(...v);
-    if(!best||w*h<best.area)best={area:w*h,t,u0:Math.min(...u),u1:Math.max(...u),v0:Math.min(...v),v1:Math.max(...v),w,h};
-  }
-  let {t,u0,u1,v0,v1,w,h}=best;
-  if(h>w){t+=Math.PI/2;[u0,u1,v0,v1,w,h]=[-v1,-v0,u0,u1,h,w];}
-  const c=Math.cos(t),s=Math.sin(t),U=[c,s],V=[-s,c],mu=(u0+u1)/2,mv=(v0+v1)/2;
-  return {c:[mu*U[0]+mv*V[0],mu*U[1]+mv*V[1]],U,V,hu:w/2,hv:h/2,yaw:-t};
-}
+const obb=orientedBox;
 // A matrix in the oriented box: u along the long side, v across it, y up.
 const frameAt=(o,u,y,v)=>new THREE.Matrix4().makeBasis(new THREE.Vector3(o.U[0],0,o.U[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(-o.U[1],0,o.U[0]))
   .setPosition(o.c[0]+u*o.U[0]+v*o.V[0],y,o.c[1]+u*o.U[1]+v*o.V[1]);
@@ -71,7 +61,7 @@ function faceUp(g){
 // run along the mapped outline's longer sides (about 71° from east); the outline's own box is a little wider across them.
 export function buildBmoField(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),box=obb(ring),low=lowest(ring,ground),c=centroid(ring);
-  const o={...box,U:box.V,V:[-box.U[0],-box.U[1]]}; // u along the pitch, v across it
+  const o=box; // u along the pitch (the outline's longer axis), v across it
   const Y0=Math.max(...ring.map(p=>ground(...p)));
   B.add(M.concrete,prism(ring,low,Y0+9,{top:false,bottom:true}));
   B.add(M.seat,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+3,ring:scaled(ring,.55,c)}])));
@@ -94,6 +84,12 @@ export function buildBmoField(l,detail='near',{ground=()=>0}={}){
 export function buildColiseum(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),o=obb(ring),low=lowest(ring,ground),Y0=Math.max(...ring.map(p=>ground(...p)));
   B.add(M.brick,prism(ring,low,Y0+9,{top:false,bottom:true}));
+  // The Enercare Centre (way 227711309) is mapped around the arena: it goes with this model, so the two do not overlap as separate buildings.
+  for(const e of l.extras??[]){
+    const er=open(e.points.map(p=>toLandmark(l,p))),eh=Math.max(...er.map(p=>ground(...p)));
+    B.add(M.cladding,prism(er,Math.min(...er.map(p=>ground(...p)))-1.2,eh+11.5,{top:true,bottom:false}));
+    B.add(M.steel,prism(scaled(er,1.0005),eh+11.5,eh+12.3,{top:true,bottom:false}));
+  }
   const half=new THREE.CylinderGeometry(1,1,1,20,1,false,0,Math.PI);half.rotateZ(Math.PI/2);half.deleteAttribute('uv');
   put(B,M.steel,half,o,0,Y0+9,0,o.hu-1.5,7.5,o.hv-1.5);
   for(const s of [-1,1]){
@@ -110,7 +106,6 @@ export function buildPrincesGates(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),o=obb(ring),Y0=Math.max(...ring.map(p=>ground(...p))),low=lowest(ring,ground);
   const half=o.hu;
   const block=(u,w,h,d,m=M.stone)=>put(B,m,BOX,o,u,(low+Y0+h)/2,0,w,Y0+h-low,d);
-  B.add(M.stoneDark,prism(ring,low,Y0+.9,{top:true,bottom:true}));
   // the central arch: two piers, a lintel, an attic and the figure
   for(const s of [-1,1])block(s*7.2,6,13,5);
   put(B,M.stone,BOX,o,0,Y0+12,0,22,3.4,5.4);put(B,M.stoneDark,BOX,o,0,Y0+14.4,0,19,1.8,5.8);
@@ -131,6 +126,13 @@ export function buildPrincesGates(l,detail='near',{ground=()=>0}={}){
 export function buildBillyBishopTerminal(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),low=lowest(ring,ground),Y0=Math.max(...ring.map(p=>ground(...p)));
   B.add(M.white2,prism(ring,low,Y0+7.5,{top:true,bottom:true}));
+  // Glass bands on the other long walls, so no side of the terminal is a blank slab.
+  const cen=centroid(ring);
+  ring.forEach((a,i)=>{const b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<8)return;
+    let n=[(b[1]-a[1])/len,-(b[0]-a[0])/len];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if((m[0]-cen[0])*n[0]+(m[1]-cen[1])*n[1]<0)n=[-n[0],-n[1]];
+    const d=[n[1],-n[0]],basis=new THREE.Matrix4().makeBasis(new THREE.Vector3(d[0],0,d[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]));
+    B.add(M.pane,BOX,basis.clone().setPosition(m[0]+n[0]*.06,Y0+3.6,m[1]+n[1]*.06).multiply(new THREE.Matrix4().makeScale(len-2,2.4,.12)));
+    B.add(M.glass,BOX,basis.clone().setPosition(m[0]+n[0]*.1,Y0+3.6,m[1]+n[1]*.1).multiply(new THREE.Matrix4().makeScale(len-2,2.4,.12)));});
   // The front: the edge nearest the drop-off, long enough to carry a canopy.
   const drop=toLandmark(l,DROP_OFF.position);let front=null;
   ring.forEach((a,i)=>{const b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=Math.hypot(m[0]-drop[0],m[1]-drop[1]);
@@ -149,9 +151,9 @@ export function buildBillyBishopTerminal(l,detail='near',{ground=()=>0}={}){
     B.add(M.navy,BOX,sc(face(0,7.2,.25),Math.min(w,24),1.8,.3));
     if(detail==='near'){
       letters(B,M.white,'BILLY BISHOP',face(0,7.45,.45),{height:.85,stroke:.16,depth:.1});
-      B.add(M.navy,BOX,sc(face(w/2+5,1.8,5.5),.8,3.6,.35));
-      letters(B,M.white,'AIRPORT',face(w/2+5,2.8,5.72),{height:.32,stroke:.2,depth:.06});
-      for(const k of [-1,1])B.add(M.light,BOX,sc(face(k*(w/2+3),3.8,8.2),.3,.3,.3));
+      B.add(M.navy,BOX,sc(face(w/2+5,1.8,5.5),2.8,3.6,.35));
+      letters(B,M.white,'AIRPORT',face(w/2+5,2.8,5.72),{height:.3,stroke:.18,depth:.06});
+      for(const k of [-1,1]){B.add(M.steel,CYL,sc(face(k*(w/2+3),2.4,8.2),.08,4.8,.08));B.add(M.light,BOX,sc(face(k*(w/2+3),4.9,8.2),.3,.3,.3));}
     }
   }
   return finish(B,l,detail);

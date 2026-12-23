@@ -36,3 +36,26 @@ export const billyBishopRegion=origin=>({
   entries:{[DROP_OFF_ENTRY]:{geo:localToLatLon(DROP_OFF.position,{lat:43.65235,lon:-79.465}),yaw:DROP_OFF.yaw}},
   portals:[],
 });
+
+// The smallest oriented box around a ring: centre, unit axes (U along the longer side) and half sizes. Works in any frame (global or a landmark's own).
+export function orientedBox(ring){
+  let best=null;
+  for(let a=0;a<180;a+=1){
+    const t=a*Math.PI/180,c=Math.cos(t),s=Math.sin(t),u=ring.map(p=>p[0]*c+p[1]*s),v=ring.map(p=>-p[0]*s+p[1]*c),
+      w=Math.max(...u)-Math.min(...u),h=Math.max(...v)-Math.min(...v);
+    if(!best||w*h<best.area)best={area:w*h,t,u0:Math.min(...u),u1:Math.max(...u),v0:Math.min(...v),v1:Math.max(...v),w,h};
+  }
+  let {t,u0,u1,v0,v1,w,h}=best;
+  // Turned a quarter: the new u is the old v, and the new v is minus the old u.
+  if(h>w){t+=Math.PI/2;[u0,u1,v0,v1,w,h]=[v0,v1,-u1,-u0,h,w];}
+  const c=Math.cos(t),s=Math.sin(t),U=[c,s],V=[-s,c],mu=(u0+u1)/2,mv=(v0+v1)/2;
+  return {c:[mu*U[0]+mv*V[0],mu*U[1]+mv*V[1]],U,V,hu:w/2,hv:h/2,yaw:-t};
+}
+
+// The Princes' Gates' walls: the two piers of the arch, the colonnades and the end pavilions, as rectangles in the gate's own frame.
+// The outline as a whole is not solid: the road and the people walk through the arch.
+export const princesGatesRects=half=>[[-7.2,6,5],[7.2,6,5],...[-1,1].flatMap(s=>[[s*28,29,2.2],[s*(half-5),8,5.4]])];
+export function princesGatesRings(ring){
+  const o=orientedBox(ring);
+  return princesGatesRects(o.hu).map(([u,w,d])=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[o.c[0]+(u+a*w/2)*o.U[0]+b*d/2*o.V[0],o.c[1]+(u+a*w/2)*o.U[1]+b*d/2*o.V[1]]));
+}

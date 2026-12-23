@@ -1207,8 +1207,8 @@ LANDMARKS.append({'id': 'bishop-strachan', 'name': 'The Bishop Strachan School',
                   'refs': [280033097, 1118986264, 1119099472], 'dressing': [4395, -4435, 4600, -4135]})
 # Spec 0133: Exhibition Place and the mainland terminal of Billy Bishop Toronto City Airport. Each is a closed OSM way (BMO Field carries no building tag).
 LANDMARKS += [
-    {'id': 'bmo-field', 'name': 'BMO Field', 'address': '170 Princes\' Blvd', 'outline': 663457707, 'extra': [], 'entrances': []},
-    {'id': 'coca-cola-coliseum', 'name': 'Coca-Cola Coliseum', 'address': '45 Manitoba Dr', 'outline': 227711310, 'extra': [], 'entrances': []},
+    {'id': 'bmo-field', 'name': 'BMO Field', 'address': '170 Princes\' Blvd', 'outline': 663457707, 'extra': [304029932, 971275703, 971275705, 971275707, 971664909, 1550075048], 'entrances': []},
+    {'id': 'coca-cola-coliseum', 'name': 'Coca-Cola Coliseum', 'address': '45 Manitoba Dr', 'outline': 227711310, 'extra': [227711309], 'entrances': []},
     {'id': 'princes-gates', 'name': "Princes' Gates", 'address': "Princes' Blvd at Strachan Ave", 'outline': 22952678, 'extra': [], 'entrances': []},
     {'id': 'billy-bishop-terminal', 'name': 'Billy Bishop Toronto City Airport', 'address': '2 Eireann Quay', 'outline': 160135295, 'extra': [], 'entrances': []},
 ]

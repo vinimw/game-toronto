@@ -37,4 +37,10 @@ Fora: Woodbine Beach (outra tarefa), interior de qualquer prédio, o terminal da
 
 ## Notas posteriores
 *(append-only)*
-- Nenhuma até o momento.
+- Revisão 1 (conferência no Mac com GPU): o BMO Field, o Coliseum e o Princes' Gates estavam deslocados e com colisão errada. Causas e correções:
+  - a caixa orientada (`obb`) trocava os eixos do jeito errado quando o lado maior era o segundo; agora vive em `src/exhibition-place.js` (`orientedBox`) e é usada pelo modelo e pela colisão;
+  - o contorno do BMO vem no sentido oposto ao dos outros marcos e a parede ficava virada para dentro (muro invisível que ainda bloqueava): os anéis são reorientados e as paredes de concreto, tijolo e terminal passam a ser de dois lados;
+  - seis prédios genéricos do OSM dentro do BMO (`extra` do marco) deixam de ser desenhados nos setores;
+  - o Enercare Centre (way 227711309) cobre o Coliseum no OSM: passou a ser `extra` do Coliseum e é desenhado pelo mesmo modelo, sem prédios sobrepostos;
+  - o Princes' Gates deixou de ser um sólido de 93×12 m: a colisão são só os dois pilares, as colunatas e os pavilhões, então o arco se atravessa a pé;
+  - terminal: janelas nas outras paredes, totem mais largo e postes nos postes de luz.

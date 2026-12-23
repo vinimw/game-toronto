@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import {assets} from './asset-fetch.js';
 import {landmarkOrigin,landmarkBaseY,toLandmark} from './landmark-frame.js';
 import {polygonObstacle} from './world-obstacles.js';
+import {princesGatesRings} from './exhibition-place.js';
 import {disposeScene} from './scene-resources.js';
 import {parkObstacles,parkerAnchors} from './the-parker.js';
 import {redpathRoehamptonObstacles,redpathRoehamptonAnchors,parkedCars} from './redpath-roehampton.js';
@@ -105,6 +106,7 @@ export function landmarkObstacles(data){
     if(l.id==='redpath-roehampton'){out.push(...redpathRoehamptonObstacles(l));continue;} // spec 0078 (revisão 4): hoarding, columns, furniture
     if(l.id==='tower-hill-plaza'){out.push(...plazaObstacles());continue;} // spec 0088: the rocks, lamps, wall and fence; the lawn is ground
     if(l.walkable){if(l.id==='ntci-athletics')out.push(...athleticsObstacles(l));if(l.id==='redpath-parkette')out.push(...parkObstacles(l));if(l.id==='churchill-park'||l.id==='montclair-parkette')out.push(...dressingObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
+    if(l.id==='princes-gates'){princesGatesRings(l.points.slice(0,-1)).forEach((r,i)=>out.push(polygonObstacle(`landmark:${l.id}:${i}`,r,{kind:'building',osmId:l.osmId,landmark:l.id})));continue;} // spec 0133: walk through the arch
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
     if(l.id==='casa-loma'||l.id==='spadina-house'||l.id==='loblaws-st-clair')out.push(...dressingObstacles(l)); // spec 0085 (revisões 1 e 2): walls, hedges, fountains, the ramp's parapets
     if(l.id==='casa-loma')out.push({...polygonObstacle('landmark:casa-loma:vintage-car',casaLomaCar(l).ring,{kind:'furniture',landmark:l.id}),height:2.1}); // revisão 2
