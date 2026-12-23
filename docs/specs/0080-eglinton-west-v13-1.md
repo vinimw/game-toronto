@@ -88,3 +88,4 @@ O dono aprovou a V13.1 por ora (revisões 1 e 2), mas esta spec só fecha quando
 *(append-only)*
 - 2026-12-20 — [0083](0083-chinatown-v15.md): `spawn-link.js` passou a incluir as âncoras de Chinatown e do Street Grill Bar (`?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`).
 - 0095: a Eglinton Ave W continua a oeste da faixa (arquivo `toronto-north-west`); os setores da faixa só ganham o que estava fora das caixas antigas.
+- [0126](0126-salvar-e-continuar-em-outro-aparelho.md): links com `?spawn=` não leem nem mudam o lugar salvo.

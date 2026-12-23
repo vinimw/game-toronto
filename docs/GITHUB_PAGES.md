@@ -59,7 +59,8 @@ de desenvolvimento ficam fora de dist/. Fontes e licenças constam em
 
 O streaming usa fetch de arquivos estáticos e cache binário em memória.
 O progresso continua no localStorage do navegador, por origem. A primeira
-visita ao domínio Pages tem seu próprio armazenamento.
+visita ao domínio Pages tem seu próprio armazenamento. Com o Firebase
+configurado, ele também é salvo online: veja [FIREBASE.md](FIREBASE.md).
 
 GitHub Pages gratuito está disponível para repositórios públicos no plano
 GitHub Free. A configuração e o deploy remoto dependem de habilitar Pages

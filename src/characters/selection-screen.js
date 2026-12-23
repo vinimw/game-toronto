@@ -11,6 +11,7 @@ import {Group,Scene,PCFShadowMap} from 'three';
 import {characters,characterAssets} from './registry.js';
 import {characterLoader} from './loaders.js';
 import {loadCharacterChoice,saveCharacterChoice} from './selection-store.js';
+import {pageJourney} from '../journey/journey.js';
 import {selectionText as text} from './selection-config.js';
 import {createSelectionScene} from './selection-scene.js';
 
@@ -97,7 +98,7 @@ function markup(touch){
 export async function chooseCharacter({flags,greeting}){
   const mobile=matchMedia('(pointer: coarse)').matches;
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let storage;try{storage=localStorage;}catch{}
+  const {storage}=pageJourney();
   const loaded=await loadCharacters(greeting);
   if(!loaded)return null;
 

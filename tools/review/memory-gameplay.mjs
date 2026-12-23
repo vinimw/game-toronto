@@ -80,7 +80,7 @@ async function exercise(browser,server,bundle,mobile,safeMessage){
     assert.equal(await locate(unlocked).count(),1);
     assert.equal(await locate(locked).count(),ALBUM_SLOTS-1);
     assert.match(await locate('.album-panel').textContent(),/Unlocked.*High Park/s);
-    assert.equal(await locate('#album-count').textContent(),'1/'+ALBUM_SLOTS);
+    assert.equal(await locate('#album-count').textContent(),Math.floor(100/memories.length)+'%');
   }
 
   try{

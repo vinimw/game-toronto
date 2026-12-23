@@ -47,3 +47,4 @@ As três tarefas entram numa única PR porque formam uma cadeia de dependência:
 - A [spec 0118](0118-interior-do-apartamento-parkwood-v20.md) adiciona três produtos de entrega ($10), `prepare` (efeito sem compra) e troca o descritor planejado `home-object` por cafeteira, fogão e Uber Eats.
 - 2026-12-23 · [0127](0127-quadra-da-kream-na-yonge.md): loja `kream` com o produto único `ddujjonku` ($8, estimado) e o descritor `kream-ddujjonku` para a memória futura.
 - 2026-12-23 · [0125](0125-album-de-memorias.md): o álbum deixou de ser lista e passou a ter blocos numerados, com data da descoberta e conquistas em aba própria.
+- [0126](0126-salvar-e-continuar-em-outro-aparelho.md): o save viaja entre aparelhos, e dois saves divergentes são juntados.
