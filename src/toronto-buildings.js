@@ -522,6 +522,16 @@ export function buildTorontoBuildings(world,features,quality='high'){
     }
   };
   // Extruded prism for a ring between y0 and y1 in the given style.
+  // Spec 0130: the underside of a raised building (a bridge over a street), seen from the street below. A triangle fan of
+  // degenerate quads, wound so that it faces down.
+  const soffit=(ring,y,colour)=>{
+    const [a,b,c]=ring,down=((b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]))<0;
+    for(let i=1;i<ring.length-1;i++){
+      const p=[ring[0],ring[i],ring[i+1]].map(q=>[q[0],y,q[1]]);
+      if(!down)p.reverse();
+      trim.quad(p[0],p[1],p[2],p[2],colour,[0,-1,0]);
+    }
+  };
   const prism=(plan,ring,y0,y1,style,rand,{parapet=true,cornice=false}={})=>{
     const tint=style==='tower'?plan.concrete:plan.tint;
     for(let i=0;i<ring.length;i++){
@@ -819,7 +829,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
       }
       continue;
     }
-    if(plan.minY){if(plan.height-plan.minY>.3)prism(plan,plan.ring,plan.minY,plan.height,plan.face,rand,{cornice:plan.face==='brick'});continue;}
+    if(plan.minY){if(plan.height-plan.minY>.3){prism(plan,plan.ring,plan.minY,plan.height,plan.face,rand,{cornice:plan.face==='brick'});if(plan.minY>=2.5)soffit(plan.ring,plan.minY,plan.tint.clone().multiplyScalar(.45));}continue;}
     if(plan.face!=='brick'){prism(plan,plan.ring,0,plan.height,plan.face,rand);continue;}
     prism(plan,plan.ring,0,plan.height,'brick',rand,{cornice:true});
     if(plan.type==='walkup'&&plan.osmId!==56522543&&plan.osmId!==ST_LOUIS)porches(plan,rand);

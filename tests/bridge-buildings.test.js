@@ -27,3 +27,15 @@ for(const {sector,building,road,clearance} of BRIDGES){
     assert.ok(Number(b.tags.height)>Number(b.tags.min_height)+3,'the deck is tall enough to be a building');
   });
 }
+
+// The setback strip the game puts in front of a street-facing wall must not lie across the street under a bridge.
+import {corridorWorld} from '../src/toronto-corridor.js';
+for(const {sector,building} of BRIDGES){
+  test(`no setback strip or moved facade under building ${building}`,async()=>{
+    const data=await read(sector),w=corridorWorld({city:{}},data);
+    const b=data.buildings.find(f=>f.osmId===building);
+    const mine=p=>b.points.some(q=>q[0]===p[0]&&q[1]===p[1]),near=e=>mine(e.a)&&mine(e.b);
+    assert.ok(!w.facing.some(near),'no facing edge (and so no invisible barrier) on the bridge');
+    assert.ok(!b.sourcePoints);
+  });
+}
