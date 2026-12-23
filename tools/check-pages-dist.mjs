@@ -29,7 +29,7 @@ const approved=new Set([
   'assets/characters/man.glb',
   'assets/characters/street-resident.glb', // Spec 0117: seated NPC supplied by the owner, optimized.
   // Spec 0123: the memory postcard, cut from the picture approved by the owner, and its handwritten fonts (OFL).
-  ...['bed-illustration','bedroom','branch','divider','heart','label-frame','leaves-left','leaves-right','paper','paper-border','sparkles-bottom','sparkles-top','stamp']
+  ...['bed-illustration','balcony-illustration','balcony-arm','balcony-glow','balcony-blink','bedroom','branch','divider','heart','label-frame','leaves-left','leaves-right','paper','paper-border','sparkles-bottom','sparkles-top','stamp']
     .map(name=>'assets/memories/'+name+'.webp'),
   ...['caveat-700.woff2','shantell-sans-400.woff2','gamja-flower-ko.woff2','source-serif-4-700.woff2','OFL.txt'].map(name=>'assets/memories/fonts/'+name),
   // Spec 0125: the memory album, its header and one cover per memory.

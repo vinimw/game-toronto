@@ -41,4 +41,39 @@ export const MEMORY_TEXTS={
       imageAlt:'이불 속에서 두 손을 맞잡고 꼭 껴안은 채 잠든 두 사람.',
     },
   },
+  'home-balcony':{
+    en:{
+      label:'HOME · MEMORY 02',
+      title:'You were the view',
+      paragraphs:[
+        'My love, do you remember when we first saw this place? We imagined spending so many hours sitting here, enjoying the view and each other’s company.',
+        'It didn’t quite turn out the way we’d imagined, but this little corner still held a beautiful part of our story.',
+        'I often came here to think about life and feel grateful that I got to share another day with you.',
+        'The view was beautiful, but what made this place special was knowing I was sharing that chapter of my life with you.',
+      ],
+      imageAlt:'The two of them in armchairs by the window at night, holding hands while she points at the city lights.',
+    },
+    'pt-BR':{
+      label:'CASA · LEMBRANÇA 02',
+      title:'A vista era você',
+      paragraphs:[
+        'Meu amor, lembra de quando vimos este lugar pela primeira vez? A gente imaginou tantas horas sentados aqui, curtindo a vista e a companhia um do outro.',
+        'Não foi bem como imaginávamos, mas esse cantinho também guardou um pedaço bonito da nossa história.',
+        'Muitas vezes, eu vinha aqui para pensar na vida e agradecer por poder dividir mais um dia com você.',
+        'A vista era linda, mas o que fazia esse lugar ser especial era saber que eu estava vivendo tudo aquilo com você.',
+      ],
+      imageAlt:'Os dois nas poltronas junto à janela, à noite, de mãos dadas, enquanto ela aponta as luzes da cidade.',
+    },
+    ko:{
+      label:'우리 집 · 추억 02',
+      title:'내게 가장 아름다운 풍경은 너였어',
+      paragraphs:[
+        '자기야, 우리 처음 이곳을 봤을 때 기억나? 여기 나란히 앉아서 풍경도 보고, 서로 곁에 있는 것만으로도 행복한 시간을 오래오래 보내자고 했잖아.',
+        '생각했던 대로 되지는 않았지만, 이 작은 공간에도 우리 이야기의 아름다운 한 조각이 남아 있어.',
+        '난 종종 여기 와서 이런저런 생각을 하곤 했어. 너와 또 하루를 함께할 수 있다는 게 참 고마웠거든.',
+        '풍경도 참 예뻤지만, 이곳이 특별했던 건 그 모든 시간을 너와 함께하고 있다는 사실 때문이었어.',
+      ],
+      imageAlt:'밤의 창가 안락의자에 앉아 손을 맞잡은 두 사람. 그녀가 도시의 불빛을 가리키고 있다.',
+    },
+  },
 };

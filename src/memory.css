@@ -272,3 +272,33 @@
 @keyframes postcard-shine { to { transform: translateX(430%) skewX(-18deg); } }
 @keyframes postcard-shine-idle { 0%, 75% { transform: translateX(-160%) skewX(-18deg); } 100% { transform: translateX(430%) skewX(-18deg); } }
 @keyframes postcard-foil { to { background-position: 100% 0; } }
+
+/* Spec 0127: a picture that moves. Each layer is the size of the picture, laid over it. Only with motion allowed. */
+.postcard-picture img.postcard-motion { position: absolute; inset: 0; pointer-events: none; }
+.postcard-motion-blink { opacity: 0; }
+.postcard-motion-glow { mix-blend-mode: screen; opacity: .55; }
+.postcard-motion-arm { transform-origin: 35.6% 53.7%; }
+@media (prefers-reduced-motion: no-preference) {
+  .postcard-motion-arm { animation: balcony-point 5.5s ease-in-out infinite; }
+  .postcard-motion-glow { animation: balcony-glow 3.7s ease-in-out infinite alternate; }
+  .postcard-motion-blink { animation: balcony-blink 6.3s steps(1, end) infinite; }
+}
+/* She keeps pointing at the lights: the arm lifts a little and settles, with a short extra nudge. */
+@keyframes balcony-point {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-3.2deg); }
+  42% { transform: rotate(-1.4deg); }
+  52% { transform: rotate(-2.6deg); }
+  70% { transform: rotate(.4deg); }
+}
+@keyframes balcony-glow { from { opacity: .35; } 45% { opacity: .75; } to { opacity: .5; } }
+/* Both of them blink together, and now and then twice. */
+@keyframes balcony-blink {
+  0%, 100% { opacity: 0; }
+  62% { opacity: 1; }
+  64% { opacity: 0; }
+  90% { opacity: 1; }
+  91.5% { opacity: 0; }
+  93.5% { opacity: 1; }
+  95% { opacity: 0; }
+}

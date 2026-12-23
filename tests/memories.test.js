@@ -193,3 +193,18 @@ test('the album names the kind of an unlocked memory, normal unless the memory s
   assert.match(kind('legendary'),/data-rarity="legendary"[^]*Legendary/);
   assert.match(kind('unknown'),/data-rarity="normal"/);
 });
+
+test('spec 0127: the balcony memory is memory 02, in three languages, with a picture that moves',async()=>{
+  const balcony=memories.find(m=>m.id==='home-balcony');
+  assert.equal(balcony.number,2,'its postcard says memory 02');
+  assert.equal(rarityOf(balcony),'normal');
+  for(const language of Object.keys(LANGUAGES)){
+    const html=memoryMarkup(balcony,false,{language});
+    assert.ok(html.includes(MEMORY_TEXTS['home-balcony'][language].title),language);
+    assert.match(html,/postcard-motion-arm/);assert.match(html,/postcard-motion-blink/);assert.match(html,/postcard-motion-glow/);
+  }
+  assert.doesNotMatch(memoryMarkup(bed,false),/postcard-motion/,'the other memories stay still');
+  const css=await readFile(new URL('../src/memory.css',import.meta.url),'utf8');
+  assert.match(css,/prefers-reduced-motion: no-preference\) \{\s*\.postcard-motion-arm \{ animation/,'the picture only moves when motion is allowed');
+  for(const name of ['illustration','arm','glow','blink'])await readFile(new URL(`../public/assets/memories/balcony-${name}.webp`,import.meta.url));
+});

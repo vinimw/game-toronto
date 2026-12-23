@@ -43,11 +43,16 @@ function effectsMarkup(rarity){
   return `<div class="postcard-effects" aria-hidden="true">${rarity==='legendary'?'<b class="postcard-rays"></b>':''}<b class="postcard-halo"></b>${motes}</div>`;
 }
 
+// Spec 0127: layers laid over the picture that make it move (blinking eyelids, a swaying arm, candle light). All are decoration.
+const MOTION_LAYERS={balcony:['arm','glow','blink']};
+const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
+  `<img class="postcard-motion postcard-motion-${name}" src="${text(assetUrl('/assets/memories/'+motion+'-'+name+'.webp'))}" alt="" aria-hidden="true">`).join('');
+
 // Spec 0123: paper, stamp and drawings are pictures; every word is text.
 function postcardMarkup(memory,rarity){
   const src=imagePath(memory),last=memory.paragraphs.length-1;
   return `<div class="postcard"${langOf(memory)}>
-      <div class="postcard-picture">${src?`<img src="${src}" alt="${text(memory.image.alt)}">`:''}
+      <div class="postcard-picture"${memory.motion&&src?` data-motion="${text(memory.motion)}"`:''}>${src?`<img src="${src}" alt="${text(memory.image.alt)}">`:''}${src?motionMarkup(memory):''}
         ${rarity==='normal'?'':`<p class="postcard-rarity" lang="en"><span>${RARITIES[rarity]}</span></p>`}</div>
       ${decor('sparkles-top')}${decor('sparkles-bottom')}${decor('stamp')}${decor('branch')}
       <div class="postcard-words">

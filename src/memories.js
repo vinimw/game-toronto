@@ -31,12 +31,12 @@ export const memories=[{
 },
 // Spec 0118 (V20): three spots at home. The bathtub and the balcony still have PROVISIONAL texts: the owner replaces them.
 ...[
-  {spot:'bathtub',number:2,title:'A long, warm bath',shortTitle:'Long, warm bath',description:'The end of a cold day, behind the patterned curtain.',
+  {spot:'bathtub',number:3,title:'A long, warm bath',shortTitle:'Long, warm bath',description:'The end of a cold day, behind the patterned curtain.',
     narrative:'The mirror fogged over and the city went quiet behind the door. For a while there was nothing to do but stay in the warm water.'},
   // Spec 0123: the first memory written by the owner, drawn as a postcard. Its words live in memory-texts.js.
   {spot:'bed',number:1,texts:MEMORY_TEXTS['home-bed'],style:'postcard',image:{src:'/assets/memories/bed-illustration.webp'},demo:false},
-  {spot:'balcony',number:3,title:'Two chairs outside',shortTitle:'Two chairs outside',description:'The balcony, the mosaic table and the trees.',
-    narrative:'Two chairs, a small mosaic table and the tops of the pines. The coffee went cold, but the conversation did not.'},
+  // Spec 0127: the second memory written by the owner. Its picture moves a little: blinking, a swaying arm and candle light.
+  {spot:'balcony',number:2,texts:MEMORY_TEXTS['home-balcony'],style:'postcard',image:{src:'/assets/memories/balcony-illustration.webp'},motion:'balcony',demo:false},
 ].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
   image:null,cover:{src:`/assets/memories/album/home-${spot}.webp`},visual:'glow',demo:true,...entry}))];
 

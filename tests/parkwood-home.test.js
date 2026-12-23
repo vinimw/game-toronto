@@ -56,10 +56,10 @@ test('the bathroom is long: from its door she faces the tub across the far end, 
   assert.ok(size('bath-south')[0]>1.7*size('bath-west')[1],'longer than wide');
 });
 
-test('three memories at home: the bed is the owner\'s, the bathtub and the balcony are still provisional',()=>{
+test('three memories at home: the bed and the balcony are the owner\'s, the bathtub is still provisional',()=>{
   const home=memories.filter(m=>m.regionId===HOME_ID);
   assert.deepEqual(home.map(m=>m.homeSpot).sort(),['balcony','bathtub','bed']);
-  for(const m of home){const own=m.homeSpot==='bed';assert.equal(m.demo,!own);assert.equal(Boolean(m.image),own);assert.ok(MEMORY_SPOTS[m.homeSpot]);}
+  for(const m of home){const own=m.homeSpot!=='bathtub';assert.equal(m.demo,!own);assert.equal(Boolean(m.image),own);assert.ok(MEMORY_SPOTS[m.homeSpot]);}
 });
 
 test('coffee and the three dishes are free, take a moment, and give the boost only when she has them',()=>{
