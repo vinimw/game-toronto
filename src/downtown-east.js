@@ -3,7 +3,8 @@
 const SANKOFA={x:6831,z:-424};
 export const DOWNTOWN_POINTS=Object.freeze({
   'sankofa-square':{label:'Sankofa Square · Yonge-Dundas',position:[6828,-398],yaw:0.2},
-  'yonge-bloor':{label:'Yonge St and Bloor St',position:[6402,-2040],yaw:0.3},
+  'yonge-dundas':{label:'Yonge St and Dundas St',position:[6783,-430],yaw:0.2},
+  'yonge-bloor':{label:'Yonge St and Bloor St',position:[6409,-2028],yaw:-1.57},
   'yonge-queen':{label:'Yonge St and Queen St',position:[6880,-30],yaw:0.3},
   'bloor-viaduct':{label:'Bloor St E, Prince Edward Viaduct',position:[7860,-2290],yaw:1.57},
 });
