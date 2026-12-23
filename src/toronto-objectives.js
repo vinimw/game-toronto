@@ -164,7 +164,7 @@ export function torontoArrivals(city){
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
-    ...(city.riverdale?{'riverdale-park':{destination:[LOOKOUT.x,LOOKOUT.z],entrance:[LOOKOUT.x,LOOKOUT.z],arrivalRadius:14}}:{}), // spec 0116
+    ...(city.riverdale?{'riverdale-park':{destination:[LOOKOUT.x,LOOKOUT.z],entrance:[LOOKOUT.x,LOOKOUT.z],arrivalRadius:14}}:{}), // spec 0114
     ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};
   return TORONTO_ARRIVALS.filter(a=>places[a.landmark??a.id]?.destination).map(a=>{
     const place=places[a.landmark??a.id];

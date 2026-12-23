@@ -13,7 +13,7 @@ export function spanDecks(spans,at){
   const decks=(spans??[]).map(span=>{
     const main=span.ways.reduce((a,b)=>reach(b.points)>reach(a.points)?b:a),p=main.points[0],q=main.points.at(-1);
     const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l],n=[-u[1],u[0]];
-    const approach=span.approach??APPROACH; // spec 0116: a footbridge starts right on its bank, its deck drawn from the first step (`drop`)
+    const approach=span.approach??APPROACH; // spec 0114: a footbridge starts right on its bank, its deck drawn from the first step (`drop`)
     const all=span.ways.flatMap(w=>w.points.map(([x,z])=>({s:(x-p[0])*u[0]+(z-p[1])*u[1],o:(x-p[0])*n[0]+(z-p[1])*n[1],half:w.half})));
     const s0=Math.min(...all.map(a=>a.s)),s1=Math.max(...all.map(a=>a.s));
     const o0=Math.min(...all.map(a=>a.o-a.half)),o1=Math.max(...all.map(a=>a.o+a.half));
