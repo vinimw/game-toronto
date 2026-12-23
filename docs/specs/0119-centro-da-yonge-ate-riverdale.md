@@ -17,12 +17,13 @@ O minimapa tinha um vazio entre a University Ave/Union e o Riverdale Park. O don
 - 94 lojas novas no estilo Forest Hill Village (Yonge, Dundas E, Bloor E, Church, Queen E etc.), no máximo 3 lojas por prédio (limite de 900 KB por modelo).
 - Pôr do sol (0114): antes era um interruptor; agora é uma rampa de 500 m (`sunsetAmount`), e o parque e a vista constroem antes da luz mudar.
 - Tráfego: `CAR_HALF` limita o deslocamento do carro nas 6 faixas estreitas do Viaduto Prince Edward.
+- Fidelidade (revisão 1): `src/downtown-facades.js` varia as torres da área (vidro em 6 tons, condomínios, concreto pré-moldado, lajes), por tipo OSM e hash estável do id; o CF Toronto Eaton Centre (way 4321312) é concreto pré-moldado claro. `src/sankofa-billboards.js` põe até 14 painéis luminosos nas paredes que olham para a Sankofa Square (arte genérica, sem marcas, uma textura e 2 draw calls por setor). As regras de chão de Midtown (calçada e pátios pavimentados, sem gramado) passam a valer também em Bloor–Yonge/Yorkville leste (caixa 6000–6600 × −2400…−1700). A bússola mostrava "L"/"O": agora "E"/"W". Pontos de teste que caíam em prédios foram movidos (`yonge-bloor`, novo `yonge-dundas`).
 - Textos do jogo em inglês; ponto de chegada `sankofa-square` (nome do local, Dundas Square).
 
 ## Alternativas consideradas
 - Só ampliar a caixa do importador sem arquivo novo — descartada: a fonte antiga não cobria a área e renumeraria travessias.
 - Manter o pôr do sol como interruptor — descartada: a área passou a ser percorrida a pé e o corte seria visível.
-- Painéis luminosos (billboards) da Dundas Square — ficaram para depois.
+- Painéis animados na Dundas Square — a versão atual é estática (uma textura), para custar um draw call por setor.
 
 ## Impactos e riscos
 - Mais 188 GLBs (~30 MB) e 1.625 setores jogáveis: mapa detalhado de 14,9 MB. **FPS em celular real não foi medido**; no headless sem GPU as vistas de rua ficaram em 0,3–1,6 M triângulos e 230–1.600 chamadas de desenho (Queen/King, as mais pesadas, ~2,5 M).
@@ -31,7 +32,8 @@ O minimapa tinha um vazio entre a University Ave/Union e o Riverdale Park. O don
 
 ## Resultado
 Importador rodado (1.625 setores jogáveis), 685 testes passando, build do Pages ok. Capturas com `tools/review/downtown-east.mjs` conferidas para Dundas, Bloor leste e Castle Frank; as vistas de Sankofa Square e Bloor–Yonge estouraram o tempo no headless e ficam para conferência do dono.
-Links de teste: `?spawn=sankofa-square`, `?spawn=yonge-bloor`, `?spawn=bloor-viaduct`.
+Revisão 1: conferido no Mac do dono (GPU M4 Pro): 2–3 s até o menu, ~11 s após Start Journey, ~60 FPS, sem erros de JavaScript. `tests/downtown-travel.test.js` cobre a viagem nas 10 estações (porta, rota ida e volta, dica em inglês, só estações já visitadas quando exigido).
+Links de teste: `?spawn=sankofa-square`, `?spawn=yonge-dundas`, `?spawn=yonge-bloor`, `?spawn=bloor-viaduct`.
 
 ## Notas posteriores
 *(append-only)*

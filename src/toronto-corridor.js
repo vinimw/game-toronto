@@ -24,6 +24,7 @@ import {buildYongeStreetLife} from './yonge-street-life.js';
 import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
+import {buildSankofaBillboards} from './sankofa-billboards.js';
 import {atSunset} from './sunset.js'; // spec 0114
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
 import {dressingTrees} from './park-dressing.js';
@@ -434,6 +435,8 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     const clearOf=p=>!walksAndRoads.some(f=>f.points.some((q,i)=>i&&nearSegment(p,f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.6:1.1)));
     const dressing=buildChinatownDressing(built.plans,{quality,sector:id,clearOf});root.add(dressing.root);disposers.push(()=>dressing.dispose());obstacles.push(...dressing.obstacles);
   }
+  // Spec 0119: the lit panels of Sankofa Square, on the walls that face it (only sectors within 95 m of the square get any).
+  {const screens=buildSankofaBillboards(built.plans,{quality});if(screens){root.add(screens.root);disposers.push(()=>screens.dispose());}}
   for(const f of [...buildings,...(unionFeature?[unionFeature]:[]),...data.buildings.filter(b=>stationBuildings.has(b.osmId))]){
     const ring=normalizeRing(f.points);if(!ring||ring.length<3||elevated.has(f.osmId))continue; // she walks under a skywalk
     // Spec 0073: a roof (`building=roof`, a canopy on posts) is walked under: its posts are solid, its footprint is not.

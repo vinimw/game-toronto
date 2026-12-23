@@ -6,6 +6,7 @@ import {MALL,ECONDOS,EDISON,isYongeFrontage,yongeUnits,dressYongeWall} from './y
 import {ART_SHOPPE,ART_PODIUM,CANADA_SQUARE,ST_LOUIS,canadaSquareWall,artShoppeWall,artShoppeBalconies,manorTimber} from './midtown-facades.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {CHINATOWN_AWNINGS,CHINATOWN_SIGNS} from './chinatown.js';
+import {downtownStyle} from './downtown-facades.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
 export const STREET_LEVEL=new Set([1317779683]); // spec 0085 (revisão 2): see the grounding rule below
@@ -762,7 +763,11 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.type==='tower'){
       const own=levelsOf(plan.feature.tags);
       // Spec 0077 (revisão 1): a residential tower of glass is a condo, not an office curtain wall.
-      const storey=STOREY.tower,style=plan.glass||plan.face==='glass'?(HOMES.has(plan.feature.tags?.building)?'condo':'glass'):'tower';
+      let style=plan.glass||plan.face==='glass'?(HOMES.has(plan.feature.tags?.building)?'condo':'glass'):'tower';
+      const storey=STOREY.tower;
+      // Spec 0119: downtown east of University Ave varies its towers (glass tints, precast, condos); the Eaton Centre is precast.
+      const downtown=colour?null:downtownStyle(plan);
+      if(downtown){style=downtown.style;plan.glassTint=downtown.glass;plan.concrete=downtown.stone;}
       const volumes=[];
       if(plan.osmId===ART_SHOPPE)volumes.push({ring:plan.ring,y0:0,y1:ART_PODIUM,draw:'brick'});
       else if(plan.osmId===EDISON)volumes.push({ring:plan.ring,y0:0,y1:GROUND_SHOP,draw:'brick'});

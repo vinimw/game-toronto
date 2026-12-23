@@ -160,7 +160,7 @@ RIVERDALE_SKYLINE = (6200, -3400, 9600, 480)    # the towers between the valley 
 # walk from University Ave to Riverdale Park is continuous (tools/fetch_toronto_downtown_east.py; the Riverdale archive covers the valley's east side).
 # The play boxes are cut on sector lines the archives cover whole; the ground rules (MIDTOWN_BOXES) start at x 6600 so the approved V4 sectors keep theirs.
 DOWNTOWN_EAST_PLAY = ((5800, -2995, 7654, 790), (7600, -2995, 8210, 400))
-DOWNTOWN_EAST_BOXES = ((6600, -3000, 7654, 100), (6940, 100, 7654, 520), (7600, -2995, 8210, 400))
+DOWNTOWN_EAST_BOXES = ((6600, -3000, 7654, 100), (6000, -2400, 6600, -1700), (6940, 100, 7654, 520), (7600, -2995, 8210, 400))  # the 2nd: Bloor–Yonge and east Yorkville (paved forecourts, not lawn)
 PLAY_BOXES = (*DOWNTOWN_EAST_PLAY, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
 MIDTOWN_BOXES = (*DOWNTOWN_EAST_BOXES, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd

@@ -1,0 +1,64 @@
+// Spec 0119: Sankofa Square (Yonge-Dundas Square, "the square of screens and billboards"). Large lit panels on the walls that face the
+// square, drawn from original generic artwork (colour fields, shapes and plain English words; no brands, logos or real adverts).
+// One shared texture of 8 panels and one unlit mesh per sector: a single draw call, cheap on a phone.
+import * as THREE from 'three';
+import {Batch} from './toronto-batch.js';
+import {acquireTexture,canvas,canvasTexture} from './toronto-batch.js';
+
+export const SQUARE=[6831,-424];
+export const SCREEN_RANGE=[18,95]; // metres from the square's centre
+const CELLS=[4,2];
+const WORDS=['LIVE TONIGHT','NEW SEASON','CITY SALE','NOW SHOWING','FRESH & LOCAL','TORONTO','OPEN LATE','FESTIVAL'];
+const PALETTE=[['#ff3d6e','#ffb23d'],['#2b6fff','#2bd4ff'],['#7a2bff','#ff5de0'],['#16c784','#c8ff3d'],['#ff7a1a','#ffd23d'],['#0fb5ae','#2b6fff'],['#e8173a','#7a2bff'],['#111827','#ff3d6e']];
+
+export function screensTexture(size){
+  const w=size*2,h=size,[c,ctx]=canvas(w,h),cw=w/CELLS[0],ch=h/CELLS[1];
+  for(let i=0;i<CELLS[0]*CELLS[1];i++){
+    const x=(i%CELLS[0])*cw,y=Math.floor(i/CELLS[0])*ch,[a,b]=PALETTE[i];
+    const g=ctx.createLinearGradient(x,y,x+cw,y+ch);g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(x,y,cw,ch);
+    ctx.fillStyle='rgba(255,255,255,.18)';
+    for(let k=0;k<5;k++){ctx.beginPath();ctx.arc(x+cw*(.15+.17*k),y+ch*(.3+.12*((k+i)%3)),ch*(.1+.04*((k*3+i)%4)),0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(x,y+ch*.62,cw,ch*.3);
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`bold ${Math.round(ch*.17)}px sans-serif`;
+    ctx.fillText(WORDS[i],x+cw/2,y+ch*.77,cw*.9);
+  }
+  const t=canvasTexture(c,{repeat:false,anisotropy:4});return t;
+}
+
+const stable=id=>{let h=(Number(id)%2147483647)>>>0;h=Math.imul(h^h>>>16,0x45d9f3b)>>>0;return (h^h>>>16)>>>0;};
+
+// Panels on the edges of `plans` (the generator's building plans) that face the square. Returns null when the sector has none.
+export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
+  const panels=[];
+  for(const plan of plans){
+    if(plan.type==='house'||plan.type==='canopy'||!plan.edges||(plan.height??0)<16)continue;
+    for(const e of plan.edges){
+      if(e.length<8)continue;
+      const dx=SQUARE[0]-e.mid[0],dz=SQUARE[1]-e.mid[1],d=Math.hypot(dx,dz);
+      if(d<SCREEN_RANGE[0]||d>SCREEN_RANGE[1])continue;
+      if((dx*e.normal[0]+dz*e.normal[1])/d<.55)continue;
+      panels.push({plan,e,d});
+    }
+  }
+  panels.sort((p,q)=>p.d-q.d);
+  const picked=panels.slice(0,quality==='low'?Math.min(6,max):max);
+  if(!picked.length)return null;
+  const lease=acquireTexture('sankofa-screens',quality==='low'?256:512,screensTexture);
+  const lit=new Batch(),frame=new Batch(),DARK=new THREE.Color(0x15181d);
+  for(const {plan,e} of picked){
+    const cell=stable(Number(plan.osmId)+e.index*7919)%8;
+    const base=plan.base??0,t=[(e.b[0]-e.a[0])/e.length,(e.b[1]-e.a[1])/e.length],n=e.normal;
+    const w=Math.min(e.length*.7,15),h=Math.min(w*.62,Math.max(4,plan.height-11)),y0=base+7.5;
+    const u0=(cell%CELLS[0])/CELLS[0],u1=u0+1/CELLS[0],row=Math.floor(cell/CELLS[0]),v1=1-row/CELLS[1],v0=v1-1/CELLS[1];
+    const c=[e.mid[0],e.mid[1]];
+    const P=(s,y,o)=>[c[0]+t[0]*s+n[0]*o,y,c[1]+t[1]*s+n[1]*o];
+    Batch.lift=0;
+    frame.quad(P(-w/2-.3,y0-.3,.16),P(w/2+.3,y0-.3,.16),P(w/2+.3,y0+h+.3,.16),P(-w/2-.3,y0+h+.3,.16),DARK,[n[0],0,n[1]]);
+    lit.quad(P(-w/2,y0,.22),P(w/2,y0,.22),P(w/2,y0+h,.22),P(-w/2,y0+h,.22),0xffffff,[n[0],0,n[1]],[[u1,v0],[u0,v0],[u0,v1],[u1,v1]]);
+  }
+  const root=new THREE.Group();root.name='toronto:sankofa-screens';
+  const lg=lit.geometry(),fg=frame.geometry();
+  const lm=new THREE.MeshBasicMaterial({map:lease.texture,toneMapped:false,side:THREE.DoubleSide}),fm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
+  const a=new THREE.Mesh(lg,lm),b=new THREE.Mesh(fg,fm);a.name='toronto:sankofa-screens-lit';b.name='toronto:sankofa-screens-frame';root.add(b,a);
+  return {root,count:picked.length,triangles:lit.triangles+frame.triangles,dispose(){root.removeFromParent();lg.dispose();fg.dispose();lm.dispose();fm.dispose();lease.release();}};
+}

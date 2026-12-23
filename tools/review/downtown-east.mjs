@@ -3,15 +3,19 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {openWaterfront,settle} from './waterfront-views.mjs';
+import {openWaterfront} from './waterfront-views.mjs';
+// Sankofa Square and downtown stream heavy sectors: a software renderer needs longer than the shared 2 minutes.
+const settle=async page=>{await page.waitForFunction(()=>window.inspectWorldStreaming().streaming.pending.length===0,null,{timeout:290000});await page.waitForTimeout(2500);};
 
 // at: where she stands (sectors stream around her); eye/look: offsets [x, height, z] from `at`.
 export const VIEWS=[
-  {name:'01-sankofa-square',at:[6828,-398],eye:[24,3,34],look:[-30,14,-60]},
-  {name:'02-dundas-from-yonge',at:[6740,-455],eye:[-20,2.6,30],look:[60,8,-30]},
+  {name:'01-sankofa-square',at:[6828,-398],eye:[-16,2.8,24],look:[40,14,-50]},
+  {name:'01b-sankofa-north',at:[6828,-398],eye:[10,2.8,30],look:[-20,16,-40]},
+  {name:'02-dundas-from-yonge',at:[6783,-430],eye:[-20,2.6,30],look:[60,8,-30]},
+  {name:'02b-eaton-centre',at:[6783,-430],eye:[10,2.8,20],look:[-70,10,-20]},
   {name:'03-yonge-north-of-dundas',at:[6745,-520],eye:[0,2.6,10],look:[-20,8,-80]},
-  {name:'04-yonge-bloor',at:[6402,-2040],eye:[10,2.6,24],look:[-10,6,-60]},
-  {name:'05-bloor-east',at:[6560,-2090],eye:[-30,2.6,5],look:[60,4,-15]},
+  {name:'04-yonge-bloor',at:[6409,-2028],eye:[-26,2.8,2],look:[40,8,-4]},
+  {name:'05-bloor-east',at:[6577,-2061],eye:[-30,2.6,5],look:[60,4,-15]},
   {name:'06-bloor-west-yorkville',at:[6190,-1950],eye:[30,2.6,0],look:[-60,5,0]},
   {name:'07-bloor-viaduct',at:[7860,-2290],eye:[-40,3,10],look:[80,3,-25]},
   {name:'08-viaduct-sunset',at:[8100,-2420],eye:[-30,3,12],look:[70,5,-20]},
