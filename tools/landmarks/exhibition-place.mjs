@@ -82,7 +82,6 @@ export function buildBmoField(l,detail='near',{ground=()=>0}={}){
   const Y0=Math.max(...ring.map(p=>ground(...p)));
   B.add(M.concrete,prism(ring,low,Y0+9,{top:false,bottom:true}));
   B.add(M.seat,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+3,ring:scaled(ring,.55,c)}])));
-  B.add(M.seatWhite,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+8.2,ring:scaled(ring,.93,c)}])));
   B.add(M.dark,faceUp(lofted([{y:Y0+3,ring:scaled(ring,.55,c)},{y:Y0+1,ring:scaled(ring,.5,c)}])));
   put(B,M.grass,BOX,o,0,Y0+1.1,0,105,.2,68);
   if(detail==='near'){
@@ -107,6 +106,10 @@ export function buildColiseum(l,detail='near',{ground=()=>0}={}){
     const er=open(e.points.map(p=>toLandmark(l,p))),eh=Math.max(...er.map(p=>ground(...p)));
     B.add(M.cladding,prism(er,Math.min(...er.map(p=>ground(...p)))-1.2,eh+9,{top:true,bottom:false}));
     if(detail==='near')windowBands(B,er,eh,{min:20,y:3,h:2.2,mullions:false});
+    if(detail==='near')for(const [i,f] of wallFrames(er,50).slice(0,3).entries()){
+      if(i===0)letters(B,M.white,'ENERCARE CENTRE',wallAt(f,eh+6.4,.25),{height:1.3,stroke:.2,depth:.1});
+      B.add(M.pane,BOX,wallAt(f,eh+2.6,.2).multiply(new THREE.Matrix4().makeScale(16,5.2,.3)));B.add(M.concrete,BOX,wallAt(f,eh+5.5,2.2).multiply(new THREE.Matrix4().makeScale(18,.4,4.4)));
+    }
   }
   const half=new THREE.CylinderGeometry(1,1,1,20,1,false,0,Math.PI);half.rotateZ(Math.PI/2);half.deleteAttribute('uv');
   put(B,M.steel,half,o,0,Y0+9,0,o.hu-1.5,7.5,o.hv-1.5);

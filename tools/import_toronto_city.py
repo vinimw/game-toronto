@@ -1276,6 +1276,24 @@ def landmarks_v5(raw):
     return found
 
 
+def point_in_ring(x, z, ring):  # spec 0133
+    inside = False
+    for i in range(len(ring)):
+        (ax, az), (bx, bz) = ring[i], ring[i - 1]
+        if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+            inside = not inside
+    return inside
+
+
+def cne_roofs():
+    """Spec 0133: the outlines (local metres) of BMO Field, the Coca-Cola Coliseum and the Enercare Centre."""
+    els = json.loads(gzip.decompress(CNE_SOURCE.read_bytes()))['elements']
+    nodes = {e['id']: e for e in els if e['type'] == 'node'}
+    k = 111_320 * math.cos(math.radians(ORIGIN['lat']))
+    return [[((nodes[i]['lon'] - ORIGIN['lon']) * k, -(nodes[i]['lat'] - ORIGIN['lat']) * 111_320) for i in e['nodes'] if i in nodes]
+            for e in els if e['type'] == 'way' and e['id'] in (227711309, 227711310, 663457707)]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=pathlib.Path, default=OUTPUT)
@@ -1337,7 +1355,8 @@ def main(argv=None):
     if CNE_TREES.exists():  # Spec 0133: ward 10, Exhibition Place and Bathurst Quay
         from toronto_corridor import placed_trees
         seen = {t['id'] for t in trees_body['trees']}
-        trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(CNE_TREES.read_bytes()))['trees']) if t['id'] not in seen]
+        under_roof = cne_roofs()  # no tree grows through the stadium, the arena or the exhibition halls
+        trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(CNE_TREES.read_bytes()))['trees']) if t['id'] not in seen and not any(point_in_ring((t['lon'] - ORIGIN['lon']) * 111_320 * math.cos(math.radians(ORIGIN['lat'])), -(t['lat'] - ORIGIN['lat']) * 111_320, r) for r in under_roof)]
     if DOWNTOWN_EAST_TREES.exists():  # Spec 0119: wards 10, 11 and 13, downtown east of University Ave
         from toronto_corridor import placed_trees
         seen = {t['id'] for t in trees_body['trees']}
