@@ -1,13 +1,8 @@
-// Spec 0129: the screen of the farewell ride. The car's side window (farewell-scene.js), the street she is on, the words of the ride
-// (farewell-lines.js) and a pause that stops all of it: the scene, the words and the clock follow `trip.seconds`, so while it is paused
-// nothing moves and she can read for as long as she wants. Space, P and Escape pause; so does leaving the tab.
-import {createFarewellScene} from './farewell-scene.js';
-import {createTrip} from './farewell-trip.js';
-
-const FADE=1.1; // seconds a line takes to appear and to go
-const FRAME=1/30; // the scene is drawn at 30 frames a second at most: it is slow, and the phone has the rest of the game to run
+// Spec 0129: what is on the screen during the farewell ride: the street she is on, the words of the ride (farewell-lines.js) and a
+// pause that stops all of it. The 3D city is the picture; this is only the layer above it. The words follow the car along the route,
+// and while it is paused nothing moves, so she can read for as long as she wants. Space, P and Escape pause; so does leaving the tab.
+const FADE=.012; // of the whole way: the share over which a line appears and goes
 const MARKUP=`
-  <canvas class="fw-scene" aria-hidden="true"></canvas>
   <header class="fw-top">
     <p class="fw-place"><small>Heading to the airport</small><b data-place></b></p>
     <button type="button" class="fw-pause" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fw-icon-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="fw-icon-play" d="M8 5l11 7-11 7z"/></svg><span data-pause-label>Pause</span></button>
@@ -20,85 +15,64 @@ const MARKUP=`
   <div class="fw-bar" role="progressbar" aria-label="Ride to the airport" aria-valuemin="0" aria-valuemax="100"><i></i></div>`;
 
 export function createFarewellScreen(host){
-  let root=null,scene=null,running=null;
+  let root=null,shown=null;
   const find=selector=>root.querySelector(selector);
   const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mount(){
     root=document.createElement('section');
     root.id='farewell-ride';root.className='farewell hidden';root.setAttribute('aria-label','Ride to the airport');
     root.innerHTML=MARKUP;host.append(root);
-    scene=createFarewellScene(find('.fw-scene'));
   }
-  const fit=()=>{const {clientWidth,clientHeight}=root;if(clientWidth&&clientHeight)scene.resize(clientWidth,clientHeight,Math.min(devicePixelRatio||1,1.5));};
   return {
-    get open(){return Boolean(running);},
-    // Resolves when the ride reaches its end, or false when `cancel()` ends it first.
-    play(trip=createTrip()){
-      if(running)return running.promise;
+    get open(){return Boolean(shown);},
+    // Shows the layer for `trip` (farewell-trip.js). `onPause(paused)` tells the game to stop or go on.
+    show(trip,{onPause=()=>{}}={}){
+      if(shown)return;
       if(!root)mount();
-      const line=find('.fw-line'),draft=find('.fw-draft'),pauseButton=find('.fw-pause'),paused=find('.fw-paused');
-      const before=document.activeElement;
-      let last=performance.now(),acc=0,raf=0,shownId=null,finish;
-      const promise=new Promise(resolve=>{finish=resolve;});
-      const paint=()=>{
-        scene.draw(trip.seconds,trip.share);
-        find('[data-place]').textContent=trip.place;
-        const percent=Math.floor(trip.share*100);
-        find('.fw-bar').setAttribute('aria-valuenow',String(percent));find('.fw-bar i').style.width=(trip.share*100).toFixed(2)+'%';
-        const current=trip.line;
-        if(current&&current.id!==shownId){shownId=current.id;line.textContent=current.text;draft.hidden=!current.draft;line.dataset.system=current.system?'1':'';}
-        // Fades follow the ride's clock, so a paused line stays as it is.
-        const opacity=current?Math.min(1,(trip.seconds-current.from)/FADE,(current.to-trip.seconds)/FADE):0;
-        line.style.opacity=String(Math.max(0,calm()?(opacity>0?1:0):opacity));
-        draft.style.opacity=line.style.opacity;
+      const line=find('.fw-line'),draft=find('.fw-draft'),button=find('.fw-pause'),card=find('.fw-paused'),before=document.activeElement;
+      let shownId=null;
+      const sync=()=>{
+        root.classList.toggle('is-paused',trip.paused);card.hidden=!trip.paused;
+        button.setAttribute('aria-pressed',String(trip.paused));find('[data-pause-label]').textContent=trip.paused?'Resume':'Pause';
+        button.setAttribute('aria-label',trip.paused?'Resume the ride':'Pause the ride');
+        onPause(trip.paused);
       };
-      const syncPause=()=>{
-        root.classList.toggle('is-paused',trip.paused);paused.hidden=!trip.paused;
-        pauseButton.setAttribute('aria-pressed',String(trip.paused));find('[data-pause-label]').textContent=trip.paused?'Resume':'Pause';
-        pauseButton.setAttribute('aria-label',trip.paused?'Resume the ride':'Pause the ride');
-        if(trip.paused)paint();
-      };
-      const toggle=()=>{trip.toggle();syncPause();};
+      const toggle=()=>{trip.toggle();sync();};
       const onKey=event=>{
         const key=event.key.toLowerCase();
         if(![' ','p','escape'].includes(key))return;
         event.stopPropagation(); // the game behind does not see them
-        if(event.target===pauseButton&&key===' ')return; // the focused button answers its own Space (a prevented key would not click it)
+        if(event.target===button&&key===' ')return; // the focused button answers its own Space (a prevented key would not click it)
         event.preventDefault();
         if(!event.repeat)toggle();
       };
-      const onHide=()=>{if(document.hidden&&!trip.paused){trip.pause();syncPause();}};
-      const onResize=()=>{fit();paint();};
-      const frame=now=>{
-        raf=requestAnimationFrame(frame);
-        acc+=Math.min(.25,(now-last)/1000);last=now;
-        if(acc<FRAME)return;
-        const dt=acc;acc=0;
-        if(!trip.paused){
-          trip.step(dt);paint();
-          if(trip.done)end(true);
-        }
+      const onHide=()=>{if(document.hidden&&!trip.paused){trip.pause();sync();}};
+      card.onclick=event=>{if(!event.target.closest('button'))toggle();};
+      button.addEventListener('click',toggle);addEventListener('keydown',onKey,true);document.addEventListener('visibilitychange',onHide);
+      root.classList.remove('hidden','is-paused');card.hidden=true;line.textContent='';line.style.opacity='0';draft.hidden=true;
+      shown={
+        trip,
+        // Called every frame by the game: the street, the bar and the words that belong to where the car is.
+        update(){
+          find('[data-place]').textContent=trip.place;
+          const share=trip.share;find('.fw-bar').setAttribute('aria-valuenow',String(Math.floor(share*100)));find('.fw-bar i').style.width=(share*100).toFixed(2)+'%';
+          const current=trip.line;
+          if(current&&current.id!==shownId){shownId=current.id;line.textContent=current.text;draft.hidden=!current.draft;line.dataset.system=current.system?'1':'';}
+          const opacity=current?Math.max(0,Math.min(1,(share-current.from)/FADE,(current.to-share)/FADE)):0;
+          line.style.opacity=String(calm()?(opacity>0?1:0):opacity);draft.style.opacity=line.style.opacity;
+        },
+        hide(){
+          removeEventListener('keydown',onKey,true);document.removeEventListener('visibilitychange',onHide);
+          button.removeEventListener('click',toggle);card.onclick=null;
+          root.classList.add('hidden');trip.resume();onPause(false);shown=null;
+          try{before?.focus?.({preventScroll:true});}catch{/* the opener may be gone */}
+        },
       };
-      function end(result){
-        if(!running)return;
-        cancelAnimationFrame(raf);
-        removeEventListener('keydown',onKey,true);removeEventListener('resize',onResize);document.removeEventListener('visibilitychange',onHide);
-        pauseButton.removeEventListener('click',toggle);find('.fw-paused').onclick=null;
-        root.classList.add('hidden');running=null;trip.resume();
-        try{before?.focus?.({preventScroll:true});}catch{/* the opener may be gone */}
-        finish(result);
-      }
-      running={promise,cancel:()=>end(false)};
-      root.classList.remove('hidden','is-paused');paused.hidden=true;shownId=null;line.textContent='';line.style.opacity='0';
-      fit();paint();syncPause();
-      pauseButton.addEventListener('click',toggle);
-      find('.fw-paused').onclick=event=>{if(!event.target.closest('button'))toggle();};
-      addEventListener('keydown',onKey,true);addEventListener('resize',onResize);document.addEventListener('visibilitychange',onHide);
-      pauseButton.focus({preventScroll:true});
-      last=performance.now();raf=requestAnimationFrame(frame);
-      return promise;
+      sync();shown.update();
+      button.focus({preventScroll:true});
     },
-    cancel(){running?.cancel();},
+    update(){shown?.update();},
+    hide(){shown?.hide();},
   };
 }
 
@@ -106,4 +80,4 @@ export function createFarewellScreen(host){
 export const farewellMenuMarkup=()=>`<p class="eyebrow">UBER</p><h2 id="modal-title" class="memory-title">Ride to the airport</h2>`+
   `<ul class="shop-menu" role="list"><li><button type="button" class="shop-item" data-farewell-go><span class="shop-name">Request a ride</span>`+
   `<small>6 Parkwood Ave to Billy Bishop Toronto City Airport</small><b class="shop-price">Go</b></button></li></ul>`+
-  `<p class="map-note">This is the farewell ride. Take your time here first: you can pause the ride whenever you like.</p>`;
+  `<p class="map-note">This is the farewell ride, a few minutes by car through the city. Take your time here first: you can pause the ride whenever you like.</p>`;
