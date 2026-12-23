@@ -1105,7 +1105,7 @@ function rideFarewell(dt){
   // The car stands on the ground exactly. The camera's target (the hidden passenger) follows it a little behind, so the drop at the end of
   // a bridge moves the car, not the view.
   const y=height(pose.x,pose.z),moved=Math.abs(trip.distance-(ride.lastDistance??trip.distance));ride.lastDistance=trip.distance;
-  ride.eye=ride.eye===undefined?y:ride.eye+(y-ride.eye)*(1-Math.exp(-moved/6));
+  ride.eye=ride.eye===undefined?y:Math.max(y,ride.eye+(y-ride.eye)*(1-Math.exp(-moved/6))); // never below the road: only a drop is eased
   const front=route.pose(Math.min(route.length,trip.distance+2.5)),back=route.pose(Math.max(0,trip.distance-2.5));
   car.place(pose,y,Math.atan2(height(front.x,front.z)-height(back.x,back.z),5));
   avatar.root.position.set(pose.x,ride.eye,pose.z);avatar.root.rotation.y=pose.yaw;
