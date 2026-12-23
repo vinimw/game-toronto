@@ -21,30 +21,52 @@ export function netPlan(points){
   const width=c1-c0,mid=(a0+a1)/2;
   if(width<4||a1-a0<8)return null;
   const at=c=>[u[0]*mid+v[0]*c,u[1]*mid+v[1]*c];
-  return {ends:[at(c0+.3),at(c1-.3)],width:width-.6,yaw:Math.atan2(-v[1],v[0])};
+  const corner=(a,c)=>[u[0]*a+v[0]*c,u[1]*a+v[1]*c];
+  return {ends:[at(c0+.3),at(c1-.3)],width:width-.6,yaw:Math.atan2(-v[1],v[0]),court:[corner(a0+.4,c0+.5),corner(a1-.4,c0+.5),corner(a1-.4,c1-.5),corner(a0+.4,c1-.5)]};
 }
 
 export function volleyballNets(features){
   return features.filter(f=>f.kind==='sand'&&f.tags?.sport==='beachvolleyball').map(f=>netPlan(f.points)).filter(Boolean);
 }
 
+// A mesh of fine cords on a transparent ground; the plane's UVs repeat it every 12 cm.
+function netTexture(){
+  if(typeof document==='undefined')return null;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=32;
+  const ctx=canvas.getContext('2d');ctx.strokeStyle='rgba(245,245,240,.95)';ctx.lineWidth=2.5;
+  ctx.strokeRect(0,0,32,32);
+  const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.colorSpace=THREE.SRGBColorSpace;
+  return texture;
+}
+
 export function buildVolleyballNets(plans){
   const group=new THREE.Group();group.name='woodbine:volleyball-nets';
   if(!plans.length)return {root:group,count:0,dispose(){}};
-  const poles=[],nets=[];
-  for(const {ends,width,yaw} of plans){
+  const poles=[],nets=[],lines=[];
+  for(const {ends,width,yaw,court} of plans){
     for(const [x,z] of ends){
       const pole=new THREE.CylinderGeometry(.045,.05,POLE_HEIGHT,5);pole.translate(x,POLE_HEIGHT/2,z);poles.push(pole);
     }
     const net=new THREE.PlaneGeometry(width,.95);
+    const uv=net.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*width/.12,uv.getY(i)*.95/.12);
     net.rotateY(yaw);
     net.translate((ends[0][0]+ends[1][0])/2,NET_HEIGHT-.47,(ends[0][1]+ends[1][1])/2);
     nets.push(net);
+    // White tape along the top edge.
+    const tape=new THREE.BoxGeometry(width,.07,.02);tape.rotateY(yaw);tape.translate((ends[0][0]+ends[1][0])/2,NET_HEIGHT-.03,(ends[0][1]+ends[1][1])/2);poles.push(tape);
+    // Court boundary: a thin strip along each side, lying flat.
+    for(let i=0;i<4;i++){
+      const a=court[i],b=court[(i+1)%4],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const strip=new THREE.PlaneGeometry(length,.06);strip.rotateX(-Math.PI/2);strip.rotateY(-Math.atan2(b[1]-a[1],b[0]-a[0]));
+      strip.translate((a[0]+b[0])/2,.03,(a[1]+b[1])/2);lines.push(strip);
+    }
   }
-  const poleMesh=new THREE.Mesh(mergeGeometries(poles),new THREE.MeshLambertMaterial({color:0xd9d6cc}));
-  const netMesh=new THREE.Mesh(mergeGeometries(nets),new THREE.MeshLambertMaterial({color:0xf4f1ea,transparent:true,opacity:.38,side:THREE.DoubleSide,depthWrite:false}));
-  poleMesh.name='woodbine:volleyball-poles';netMesh.name='woodbine:volleyball-net';
-  group.add(poleMesh,netMesh);
-  for(const part of [...poles,...nets])part.dispose();
-  return {root:group,count:plans.length,dispose(){poleMesh.geometry.dispose();poleMesh.material.dispose();netMesh.geometry.dispose();netMesh.material.dispose();group.removeFromParent();}};
+  const map=netTexture();
+  const poleMesh=new THREE.Mesh(mergeGeometries(poles),new THREE.MeshLambertMaterial({color:0xe8e5dc}));
+  const netMesh=new THREE.Mesh(mergeGeometries(nets),new THREE.MeshBasicMaterial({color:0xffffff,map,transparent:true,opacity:map?1:.4,alphaTest:map?.2:0,side:THREE.DoubleSide,depthWrite:false}));
+  const lineMesh=new THREE.Mesh(mergeGeometries(lines),new THREE.MeshBasicMaterial({color:0xf6f3ea,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));
+  poleMesh.name='woodbine:volleyball-poles';netMesh.name='woodbine:volleyball-net';lineMesh.name='woodbine:volleyball-lines';
+  group.add(poleMesh,netMesh,lineMesh);
+  for(const part of [...poles,...nets,...lines])part.dispose();
+  return {root:group,count:plans.length,dispose(){for(const m of [poleMesh,netMesh,lineMesh]){m.geometry.dispose();m.material.dispose();}map?.dispose();group.removeFromParent();}};
 }

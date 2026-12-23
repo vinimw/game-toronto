@@ -14,7 +14,7 @@ import {cafeWay,trainFootprints} from './grenadier-stop.js';
 import {tennisBlocks} from './park-sports.js';
 import {buildPortal} from './portal-arch.js';
 import {volleyballNets,buildVolleyballNets} from './beach-volleyball.js'; // Spec 0131
-import {woodbineArt,sandTexture} from './woodbine-art.js';
+import {woodbineArt,sandTexture,foamTexture} from './woodbine-art.js';
 import {pondWater} from './grenadier-pond.js';
 import {buildWaterEdge,smoothOutline} from './water-edge.js';
 import {hillSurface,cherrySky} from './cherry-hill-surfaces.js';
@@ -191,12 +191,12 @@ export function buildWorld(scene,world,portals=[],evidence){
   }
   // Spec 0131: sand (beach polygons, the wet band, the foam and the clear shallows along the waterline), just over the lawn and the lake.
   if(!terrain){
-    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.55},shallows:{y:.024,color:0x7fd0cf,opacity:.5}};
-    const sandMap=world.dataset==='woodbine-beach'?sandTexture():null;
+    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.9,foam:true},shallows:{y:.024,color:0x6fcfd0,opacity:.2}};
+    const sandMap=world.dataset==='woodbine-beach'?sandTexture():null,foamMap=sandMap?foamTexture():null;
     for(const feature of world.features.filter(f=>f.kind==='sand')){
       const surface=feature.tags?.surface,look=looks[surface]??{y:-.014,color:style.sand},mesh=flat(feature.points,look.y,look.color);
-      worldUVs(mesh.geometry,true,real);mesh.material.map=look.opacity?null:(sandMap??texture);
-      if(sandMap&&!look.opacity){mesh.material.map.repeat.set(5.2,5.2);}
+      worldUVs(mesh.geometry,true,real);mesh.material.map=look.foam?foamMap:look.opacity?null:(sandMap??texture);
+      if(mesh.material.map&&sandMap)mesh.material.map.repeat.set(5.2,5.2);
       if(look.opacity){mesh.material.transparent=true;mesh.material.opacity=look.opacity;mesh.material.depthWrite=false;}
       const level=look.opacity?-4:look.y<-.01?-2:-3;
       Object.assign(mesh.material,{polygonOffset:true,polygonOffsetFactor:level,polygonOffsetUnits:level});

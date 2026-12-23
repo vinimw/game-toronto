@@ -43,12 +43,27 @@ export function waveTexture(seed=7){
   return paint(256,(ctx,size)=>{
     const rand=seeded(seed);
     ctx.fillStyle='#ffffff';ctx.fillRect(0,0,size,size);
-    for(let i=0;i<70;i++){
+    for(let i=0;i<110;i++){
       const x=rand()*size,y=rand()*size,length=18+rand()*52;
-      ctx.strokeStyle=rand()<.6?`rgba(70,130,175,${.05+rand()*.07})`:`rgba(255,255,255,${.5})`;
+      ctx.strokeStyle=rand()<.6?`rgba(40,100,150,${.14+rand()*.16})`:`rgba(255,255,255,${.85})`;
       ctx.lineWidth=1+rand()*2.2;
       for(const wrap of [-size,0,size]){ctx.beginPath();ctx.moveTo(x+wrap,y);ctx.quadraticCurveTo(x+wrap+length/2,y-3-rand()*4,x+wrap+length,y);ctx.stroke();}
     }
+  });
+}
+
+// Foam: irregular white clusters on a transparent ground, for the strip along the waterline.
+export function foamTexture(){
+  return paint(256,(ctx,size)=>{
+    const rand=seeded(13);
+    ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(0,0,size,size);
+    for(let i=0;i<420;i++){
+      const x=rand()*size,y=rand()*size,r=1.5+rand()*5;
+      ctx.fillStyle=`rgba(255,255,255,${.5+rand()*.5})`;
+      for(const wx of [-size,0,size])for(const wy of [-size,0,size]){ctx.beginPath();ctx.arc(x+wx,y+wy,r,0,Math.PI*2);ctx.fill();}
+    }
+    ctx.globalCompositeOperation='destination-out';
+    for(let i=0;i<160;i++){ctx.fillStyle=`rgba(0,0,0,${.3+rand()*.4})`;const x=rand()*size,y=rand()*size,r=2+rand()*4;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
   });
 }
 
@@ -109,12 +124,23 @@ function along(points,step,start=step/2){
 
 export function lifeguardTower(x,z,yaw){
   const wood=0xf1ede2,roof=0x2f6fa6,red=0xc8473f,parts=[];
-  const at=(g)=>{g.rotateY(yaw);g.translate(x,0,z);return g;};
+  const at=g=>{g.rotateY(yaw);g.translate(x,0,z);return g;};
   for(const [dx,dz] of [[-.9,-.9],[.9,-.9],[-.9,.9],[.9,.9]])parts.push(cyl(.07,.09,2.3,dx,1.15,dz,wood,5));
-  parts.push(box(2.4,.12,2.4,0,2.3,0,wood),box(2.2,.9,.06,0,2.8,.95,wood),box(.06,.9,2,-1.05,2.8,0,wood),box(.06,.9,2,1.05,2.8,0,wood));
-  parts.push(box(2.8,.12,2.8,0,3.5,0,roof),box(2,.12,2,0,3.62,0,roof));
-  parts.push(box(.1,.1,1.6,0,1.1,-1.35,wood,0).applyMatrix4(new THREE.Matrix4().makeRotationX(.55)));
-  parts.push(box(.08,.9,.05,1.3,3.1,1.3,wood),box(.55,.32,.02,1.58,3.45,1.3,red));
+  // Cross braces between the legs.
+  for(const s of [-1,1])parts.push(box(.05,.05,2.2,s*.9,1.0,0,wood),box(2.2,.05,.05,0,1.0,s*.9,wood));
+  parts.push(box(2.4,.12,2.4,0,2.3,0,wood));
+  // Cabin: walls reach the roof, a red band and an open front window; the roof sits straight on them.
+  parts.push(box(2.2,1.2,.06,0,2.96,-.95,wood),box(.06,1.2,2,-1.05,2.96,0,wood),box(.06,1.2,2,1.05,2.96,0,wood));
+  parts.push(box(.7,.5,.06,-.75,2.66,.95,wood),box(.7,.5,.06,.75,2.66,.95,wood),box(2.2,.3,.06,0,3.35,.95,wood));
+  parts.push(box(2.2,.22,.08,0,2.6,-.97,red),box(.08,.22,2,-1.07,2.6,0,red),box(.08,.22,2,1.07,2.6,0,red));
+  parts.push(box(2.8,.12,2.8,0,3.62,0,roof),box(2,.12,2,0,3.74,0,roof));
+  // Ladder: two rails from the sand to the deck's edge, with rungs.
+  const tilt=Math.atan2(.6,2.3),len=Math.hypot(.6,2.3);
+  const rail=dx=>{const g=new THREE.BoxGeometry(.07,len,.07);g.rotateX(tilt);g.translate(dx,1.15,.9+.6/2+.05);return colored(g,wood);};
+  parts.push(rail(-.28),rail(.28));
+  for(let r=1;r<=6;r++){const t=r/7;parts.push(box(.56,.04,.05,0,2.3*t,.9+.65*(1-t)+.0,wood));}
+  // Flag pole standing on the deck corner, with its flag.
+  parts.push(box(.06,2.2,.06,1.15,3.4,1.15,0xdedbd2),box(.6,.34,.02,1.47,4.35,1.15,red));
   return mergeGeometries(parts.map(g=>at(g)));
 }
 
@@ -217,12 +243,12 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   const umbrellas=[];
   if(beach){
     const xs=beach.points.map(p=>p[0]),zs=beach.points.map(p=>p[1]);
-    for(let tries=0;tries<900&&umbrellas.length<46;tries++){
+    for(let tries=0;tries<4000&&umbrellas.length<150;tries++){
       const x=Math.min(...xs)+rand()*(Math.max(...xs)-Math.min(...xs)),z=Math.min(...zs)+rand()*(Math.max(...zs)-Math.min(...zs));
       if(!pointInPolygon([x,z],beach.points))continue;
       if(world.features.some(f=>f.kind==='sand'&&['shallows','foam','wet_sand'].includes(f.tags?.surface)&&pointInPolygon([x,z],f.points)))continue;
       if(world.features.some(f=>f.kind==='sand'&&f.tags?.sport==='beachvolleyball'&&pointInPolygon([x,z],f.points)))continue;
-      if(umbrellas.some(u=>Math.hypot(u[0]-x,u[1]-z)<9))continue;
+      if(umbrellas.some(u=>Math.hypot(u[0]-x,u[1]-z)<5.5))continue;
       umbrellas.push([x,z]);
     }
   }
@@ -261,7 +287,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
     root,trees:trees.length,
     update(clock){
       if(wavesA){wavesA.offset.set(clock*.010,clock*.004);wavesB.offset.set(-clock*.006,clock*.009);}
-      if(foamMesh)foamMesh.material.opacity=.42+.2*Math.sin(clock*.9);
+      if(foamMesh)foamMesh.material.opacity=.7+.25*Math.sin(clock*.9);
     },
     dispose(){
       disposed=true;lease?.release?.();species.dispose();for(const d of disposers)d();for(const t of ownTextures)t.dispose();root.removeFromParent();
