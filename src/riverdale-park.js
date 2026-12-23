@@ -83,9 +83,27 @@ export function buildRiverdalePark(data,{spans=null,roads=[]}={}){
   }
   stroke(flat,BRIDGE_MOUTH,2.2,.07,ASPHALT,false);
   for(const river of data.river)fill(water,river.points,[],.12,0xffffff);
+  // Spec 0119: the Don is drawn at ground height, which under the Prince Edward Viaduct is the bridge deck: its triangles over a deck are dropped.
+  const dropOnDeck=geometry=>{
+    if(!spans)return geometry;
+    const g=geometry.index?geometry.toNonIndexed():geometry,pos=g.attributes.position,keep=[];
+    for(let i=0;i<pos.count;i+=3){
+      let x=0,z=0;for(let k=0;k<3;k++){x+=pos.getX(i+k)/3;z+=pos.getZ(i+k)/3;}
+      const onDeck=spans.contains(x,z,1)||[0,1,2].some(k=>spans.contains(pos.getX(i+k),pos.getZ(i+k),.5));
+      if(!onDeck)keep.push(i,i+1,i+2);
+    }
+    if(keep.length===pos.count)return g;
+    const out=new THREE.BufferGeometry();
+    for(const [name,attr] of Object.entries(g.attributes)){
+      const n=attr.itemSize,arr=new Float32Array(keep.length*n);
+      keep.forEach((v,j)=>{for(let c=0;c<n;c++)arr[j*n+c]=attr.array[v*n+c];});
+      out.setAttribute(name,new THREE.BufferAttribute(arr,n));
+    }
+    out.computeBoundingSphere();out.computeBoundingBox();g.dispose();if(g!==geometry)geometry.dispose();return out;
+  };
   const add=(batch,material,name)=>{
     if(batch.empty){material.dispose();return;}
-    const geometry=drapeOnGround(batch.geometry(),8,{exact:true}),mesh=new THREE.Mesh(geometry,material);
+    const draped=drapeOnGround(batch.geometry(),8,{exact:true}),geometry=name==='toronto:riverdale-river'?dropOnDeck(draped):draped,mesh=new THREE.Mesh(geometry,material);
     mesh.name=name;mesh.receiveShadow=true;root.add(mesh);owned.push(geometry,material);
   };
   add(flat,new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'toronto:riverdale-fields');

@@ -6,6 +6,7 @@ import {MALL,ECONDOS,EDISON,isYongeFrontage,yongeUnits,dressYongeWall} from './y
 import {ART_SHOPPE,ART_PODIUM,CANADA_SQUARE,ST_LOUIS,canadaSquareWall,artShoppeWall,artShoppeBalconies,manorTimber} from './midtown-facades.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {CHINATOWN_AWNINGS,CHINATOWN_SIGNS} from './chinatown.js';
+import {downtownStyle,EATON_CENTRE} from './downtown-facades.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
 export const STREET_LEVEL=new Set([1317779683]); // spec 0085 (revisão 2): see the grounding rule below
@@ -42,6 +43,7 @@ const pointIn=([x,z],ring)=>{
 // read as pale stone; offices as glass towers. Both are illustrative, by OSM building type.
 const CIVIC=new Set(['university','college','government','civic','public','museum','church','cathedral','school','hospital','library','train_station','transportation']);
 const OFFICE=new Set(['office','commercial','hotel','retail']);
+const COMMERCIAL=new Set(['retail','commercial','yes']); // spec 0119: blocks that open into shopfronts downtown (office towers keep a lobby)
 const HOMES=new Set(['apartments','residential']);
 const levelsOf=tags=>{const value=Number.parseFloat(tags?.['building:levels']);return value>0?value:null;};
 
@@ -371,7 +373,7 @@ const SIGNS=[0x2b3a46,0x23412f,0x5a2125,0x1f1f22,0x3b2c4a,0x1d3f4f];
 const NAMED_COLOURS={grey:0x8e8b85,gray:0x8e8b85,maroon:0x6d2f28,brown:0x7a5038,white:0xe2ded4,beige:0xcbbd9e,red:0x8f3e30,black:0x323232,yellow:0xc8b27c,tan:0xb59a74};
 const AWNINGS=[0x2f5d46,0x7a2a2c,0x1f3550,0x3a3a3a,0x9a6a2a];
 const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new THREE.Color(0x3b3833),ROOF=new THREE.Color(0x8b8984);
-const SLAB=new THREE.Color(0xe9ebe9),CONCRETE_GREY=new THREE.Color(0xc4bfb5),DARK_GLASS=new THREE.Color(0x9aa6ab),SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
+const SLAB=new THREE.Color(0xe9ebe9),CONCRETE_GREY=new THREE.Color(0xe0dbd0),DARK_GLASS=new THREE.Color(0x9aa6ab),SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
 
 function signAtlas(shops,size){
   const rows=Math.max(1,shops.length),h=Math.min(Math.round(size/8),Math.floor(4096/rows));
@@ -606,6 +608,14 @@ export function buildTorontoBuildings(world,features,quality='high'){
       if(style==='concrete'){
         // Spec 0077 (revisão 1): 1970s precast concrete office block (Canada Square, 2190 Yonge): deep vertical
         // fins and dark recessed windows; a glazed, darker ground floor.
+        // Spec 0119: a downtown commercial block opens into shopfronts at street level (deep glass, sign band, awning), as in Forest Hill Village.
+        const own=y0===0&&plan.downtownShops&&length>=6?plan.edges.find(e=>e.a[0]===a[0]&&e.a[1]===a[1]&&e.b[0]===b[0]&&e.b[1]===b[1]):null;
+        if(y0===0&&plan.downtownShops&&length>=6&&(own?own.facing>.3&&own.distance<30:true)){
+          storefront(a,b,normal,0,plan,length);if(plan.awning)awning(a,b,normal,0,plan.awning);
+          wall(precast,a,b,Math.min(plan.ground,y1),y1,normal,CONCRETE_GREY,6,(plan.osmId===MALL?STOREY.tower:STOREY.civic)*2,Math.min(plan.ground,y1)/((plan.osmId===MALL?STOREY.tower:STOREY.civic)*2));
+          if(parapet)ledge(a,b,y1+.4,.08,.8,CONCRETE_GREY);
+          return true;
+        }
         wall(precast,a,b,y0,y1,normal,CONCRETE_GREY,6,(plan.osmId===MALL?STOREY.tower:STOREY.civic)*2,0);
         if(y0===0)wall(curtain,[a[0]+normal[0]*.03,a[1]+normal[1]*.03],[b[0]+normal[0]*.03,b[1]+normal[1]*.03],0,Math.min(4,y1),normal,DARK_GLASS,6,6,0);
         if(parapet)ledge(a,b,y1+.4,.08,.8,CONCRETE_GREY);
@@ -623,6 +633,13 @@ export function buildTorontoBuildings(world,features,quality='high'){
         return true;
       }
       if(style==='glass'){
+        const own=y0===0&&plan.downtownShops&&length>=6?plan.edges.find(e=>e.a[0]===a[0]&&e.a[1]===a[1]&&e.b[0]===b[0]&&e.b[1]===b[1]):null;
+        if(y0===0&&plan.downtownShops&&length>=6&&(own?own.facing>.3&&own.distance<30:true)){
+          storefront(a,b,normal,0,plan,length);if(plan.awning)awning(a,b,normal,0,plan.awning);
+          wall(curtain,a,b,Math.min(plan.ground,y1),y1,normal,plan.glassTint,6,6,Math.min(plan.ground,y1)/6);
+          if(parapet)ledge(a,b,y1+.3,.06,.6,plan.glassTint.clone().multiplyScalar(.55));
+          return true;
+        }
         wall(curtain,a,b,y0,y1,normal,plan.glassTint,6,6,y0/6);
         if(parapet)ledge(a,b,y1+.3,.06,.6,plan.glassTint.clone().multiplyScalar(.55));
         return true;
@@ -762,7 +779,14 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.type==='tower'){
       const own=levelsOf(plan.feature.tags);
       // Spec 0077 (revisão 1): a residential tower of glass is a condo, not an office curtain wall.
-      const storey=STOREY.tower,style=plan.glass||plan.face==='glass'?(HOMES.has(plan.feature.tags?.building)?'condo':'glass'):'tower';
+      let style=plan.glass||plan.face==='glass'?(HOMES.has(plan.feature.tags?.building)?'condo':'glass'):'tower';
+      const storey=STOREY.tower;
+      // Spec 0119: downtown east of University Ave varies its towers (glass tints, precast, condos); the Eaton Centre is precast.
+      const downtown=colour?null:downtownStyle(plan);
+      if(downtown){style=downtown.style;plan.glassTint=downtown.glass;plan.concrete=downtown.stone;
+        plan.downtownShops=(style==='concrete'||style==='glass')&&COMMERCIAL.has(tags.building);
+        if(plan.downtownShops)plan.ground=GROUND_SHOP;
+        if(plan.downtownShops&&quality!=='low')plan.awning=AWNINGS[Math.floor(rand()*AWNINGS.length)];}
       const volumes=[];
       if(plan.osmId===ART_SHOPPE)volumes.push({ring:plan.ring,y0:0,y1:ART_PODIUM,draw:'brick'});
       else if(plan.osmId===EDISON)volumes.push({ring:plan.ring,y0:0,y1:GROUND_SHOP,draw:'brick'});
@@ -788,7 +812,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
         // seventh-floor tower projects beyond the lower podium (spec 0082).
         if(plan.osmId===96001323&&v.y0>0)flatRoof(v.ring,v.y0,ROOF,true);
         if(v.draw==='bare')prism(plan,v.ring,v.y0,v.y1,style,rand,{parapet:false});
-        else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,'brick',rand,{cornice:true});
+        else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,plan.osmId===EATON_CENTRE?'concrete':'brick',rand,plan.osmId===EATON_CENTRE?{}:{cornice:true}); // spec 0119: the Eaton Centre's low blocks are precast with glazed shopfronts, not brick walk-ups
         else if(v.draw==='glass')prism(plan,v.ring,v.y0,v.y1,'glass',rand,{parapet:false});
         else if(v.draw==='concrete')prism(plan,v.ring,v.y0,v.y1,'concrete',rand);
         else prism(plan,v.ring,v.y0,v.y1,style,rand);

@@ -85,6 +85,7 @@ export function createCharacterShadow(scene, sun, fixedDirection = null) {
     sun.castShadow = true;
     return 'local';
   };
+  follow.authored = authored; // Spec 0119: the sunset's light fades in from it
   follow.setDirection = toward => {
     setDirection(toward);
     sun.position.copy(sun.target.position).addScaledVector(direction, lightDistance); // the light of a quality with no shadow
