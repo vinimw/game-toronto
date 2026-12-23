@@ -1066,32 +1066,45 @@ async function startFarewell(){
 function beginFarewellDrive(){
   const route=createRoute(),trip=createTrip(route),car=createFarewellCar(),pose=trip.pose;
   manager.active.scene.add(car.root);
-  farewellRide={trip,car,route,ease:1,hold:0,camera:{distance:current.distance,pitch:current.pitch}};
+  farewellRide={trip,car,route,ease:1,hold:0,blocked:0,skip:0,camera:{distance:current.distance,pitch:current.pitch}};
   const y=stats.standAt?.(pose.x,pose.z)??stats.terrain?.at(pose.x,pose.z)??0;
   car.place(pose,y);
   avatar.root.position.set(pose.x,y,pose.z);avatar.root.rotation.y=pose.yaw;avatar.root.visible=false;avatar.resetMotion();
   current.yaw=view.yaw=pose.yaw;current.distance=Math.max(current.distance,9);current.pitch=.3;
-  Object.assign(view,{distance:current.distance,pitch:current.pitch});recentering.reset();coupledRig.reset(pose.yaw);cameraClearance=null;
+  Object.assign(view,{distance:4,pitch:current.pitch}); // the camera starts close and drawn back, so it is never behind a wall of the streetrecentering.reset();coupledRig.reset(pose.yaw);cameraClearance=null;
   $('app').classList.add('farewell-ride');
-  farewellScreen.show(trip);
+  farewellScreen.show(trip,{onPause:paused=>stats.streaming?.setFrozen?.(paused)});
 }
 // Puts everything back as it was: the ride may end at the airport or on any failure.
 function endFarewellDrive(){
   const ride=farewellRide;farewellRide=null;
-  farewellScreen.hide();$('app').classList.remove('farewell-ride');avatar.root.visible=true;
+  farewellScreen.hide();stats.streaming?.setFrozen?.(false);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
   if(ride){current.distance=ride.camera.distance;current.pitch=ride.camera.pitch;Object.assign(view,{distance:current.distance,pitch:current.pitch});}
   return ride;
 }
 if(import.meta.env.DEV)window.farewellReview=Object.assign(()=>farewellRide&&{share:farewellRide.trip.share,distance:farewellRide.trip.distance,ease:farewellRide.ease,speed:farewellRide.trip.speed,paused:farewellRide.trip.paused},{seek:d=>farewellRide?.trip.seek(d)});
 function rideFarewell(dt){
-  const ride=farewellRide,{trip,car,route}=ride;
-  // The car does not outrun the map: while the streets ahead are still being built it creeps, and the words wait with it.
-  const ahead=route.pose(Math.min(route.length,trip.distance+Math.max(160,trip.speed*6)));
-  const built=stats.streaming?.sectorReady?.(sectorId(ahead.x,ahead.z))??true;
-  ride.ease+=((built?1:.1)-ride.ease)*Math.min(1,dt*3);
+  const ride=farewellRide,{trip,car,route}=ride,art=stats.streaming;
+  // The car does not outrun the map: while the streets ahead are still being built it creeps, and the words wait with it. A square that
+  // does not exist (the edge of the data) is not waited for.
+  const ahead=route.pose(Math.min(route.length,trip.distance+Math.max(160,trip.speed*6))),square=sectorId(ahead.x,ahead.z);
+  const built=!art?.sectorExists?.(square)||(art?.sectorReady?.(square)??true);
+  // Nor does it drive through another car: it slows behind one in its lane, and passes after waiting a few seconds (a parked or stopped one).
+  let follow=1;
+  if(ride.skip>0)ride.skip-=dt;
+  else for(const gap of [6,10,15,21]){
+    const p=route.pose(Math.min(route.length,trip.distance+gap));
+    if(art?.carAt?.(p.x,p.z,1.3)!=null){follow=Math.max(0,Math.min(1,(gap-6)/12));break;}
+  }
+  ride.blocked=follow<.5?ride.blocked+dt:0;
+  if(ride.blocked>4){ride.skip=7;ride.blocked=0;}
+  ride.ease+=((built?follow:Math.min(follow,.1))-ride.ease)*Math.min(1,dt*3);
   trip.step(dt,ride.ease);
-  const pose=trip.pose,height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,y=height(pose.x,pose.z);
-  const front=route.pose(Math.min(route.length,trip.distance+2.5)),back=route.pose(Math.max(0,trip.distance-2.5));
+  const pose=trip.pose,height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
+  // The ground under the car, without the jump where a bridge ends: it follows at most a gentle slope.
+  const ground=height(pose.x,pose.z),moved=Math.abs(trip.distance-(ride.lastDistance??trip.distance));ride.lastDistance=trip.distance;
+  ride.y=ride.y===undefined?ground:ride.y+Math.max(-.3*moved-.02,Math.min(.3*moved+.02,ground-ride.y));
+  const y=ride.y,front=route.pose(Math.min(route.length,trip.distance+2.5)),back=route.pose(Math.max(0,trip.distance-2.5));
   car.place(pose,y,Math.atan2(height(front.x,front.z)-height(back.x,back.z),5));
   avatar.root.position.set(pose.x,y,pose.z);avatar.root.rotation.y=pose.yaw;
   current.yaw=advanceCameraYaw(current.yaw,pose.yaw,dt,{rate:2.2});
@@ -1108,7 +1121,7 @@ function finishFarewell(){
   recentering.reset();coupledRig.reset(DROP_OFF.yaw);cameraClearance=null;
   gameState.markArrival(ARRIVAL_PLACE_ID);gameState.save();
   showToast('Billy Bishop Toronto City Airport',6000);
-  setTimeout(()=>ride.car.dispose(),4000);
+  setTimeout(()=>ride.car.dispose(),60000); // the car waits where she left it
 }
 function showHomeMenu(id,message=null){
   const menu=HOME_MENUS[id];

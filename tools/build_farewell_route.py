@@ -10,7 +10,7 @@ road (local metres, x east, z south) and the street name along it. Run again whe
 import collections, glob, heapq, json, math, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-START = (4468.4, -3660.2)  # outside the front door of 6 Parkwood Ave (parkwood.js, exteriorExit)
+START = (4468.4, -3660.2)  # outside the front door of 6 Parkwood Ave (parkwood.js, exteriorExit); the car waits on the nearest road, not on the sidewalk
 END = (5452.0, 2020.0)     # the airport's drop-off loop at the end of Eireann Quay (entry `drop-off`)
 # The last stretch, Fort York Blvd and Eireann Quay to the drop-off loop, is part of the airport map (spec 0131): until its roads are in the
 # sector files the search stops where the roads of today stop (`MEET`) and this stretch is appended. Run again after that map is merged: the
@@ -103,15 +103,15 @@ def main():
     pos, adj = build(read_roads())
     try:
         chain, names = search(pos, adj, START, END, strict=True)
-        points = [list(START)] + [list(k) for k in chain] + [list(END)]
+        points = [list(k) for k in chain] + [list(END)]
     except LookupError:
         chain, names = search(pos, adj, START, MEET)
         print('The airport roads are not in the map yet: appending the planned tail.')
-        points = [list(START)] + [list(k) for k in chain] + [list(p) for p in TAIL]
+        points = [list(k) for k in chain] + [list(p) for p in TAIL]
         names = names + ['Fort York Boulevard'] * 9 + ['Eireann Quay'] * (len(TAIL) - 9)
     streets = [['Parkwood Avenue', 0]]
     # The street of each point is the street of the piece that led to it; joins and unnamed pieces keep the street before.
-    for i, name in enumerate(names, start=2):
+    for i, name in enumerate(names, start=1):
         if name and name != streets[-1][0]:
             streets.append([name, i])
     # A join of two cut ends and a point repeated by it add nothing to the line.
