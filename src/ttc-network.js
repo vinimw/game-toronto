@@ -11,7 +11,9 @@ export const TTC_LINES={
     stations:['high-park-station','keele-station','dundas-west-station','lansdowne-station','dufferin-station','ossington-station',
       'christie-station','bathurst-station','spadina-station','st-george-station','bay-station','bloor-yonge-station',
       // Spec 0114: on east to Riverdale. Sherbourne and Castle Frank have no playable area yet.
-      'sherbourne-station','castle-frank-station','broadview-station']},
+      'sherbourne-station','castle-frank-station','broadview-station',
+      // Spec 0131: on east to Woodbine, where the bus goes down to the lake. Only Woodbine has somewhere to arrive (Woodbine Beach).
+      'chester-station','pape-station','donlands-station','greenwood-station','coxwell-station','woodbine-station']},
   // Spec 0077 (V11): Line 1 is the real "U": up the Spadina branch to St Clair West, down University to Union and
   // up Yonge to North York Centre (spec 0109; OSM route relations). Only stations with a playable arrival area are destinations.
   1:{id:1,name:'Line 1 Yonge–University',short:'Line 1',color:'#ffc41e',
@@ -43,6 +45,7 @@ export const TTC_NAMES={
   'rosedale-station':'Rosedale','summerhill-station':'Summerhill','st-clair-station':'St Clair','davisville-station':'Davisville',
   'eglinton-station':'Eglinton','lawrence-station':'Lawrence','york-mills-station':'York Mills','sheppard-yonge-station':'Sheppard–Yonge',
   'north-york-centre-station':'North York Centre','sherbourne-station':'Sherbourne','castle-frank-station':'Castle Frank','broadview-station':'Broadview',
+  'chester-station':'Chester','pape-station':'Pape','donlands-station':'Donlands','greenwood-station':'Greenwood','coxwell-station':'Coxwell','woodbine-station':'Woodbine',
 };
 
 export const stationLines=id=>Object.values(TTC_LINES).filter(line=>line.stations.includes(id)).map(line=>line.id);

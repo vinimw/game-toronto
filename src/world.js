@@ -13,6 +13,7 @@ import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
 import {tennisBlocks} from './park-sports.js';
 import {buildPortal} from './portal-arch.js';
+import {volleyballNets,buildVolleyballNets} from './beach-volleyball.js'; // Spec 0131
 import {pondWater} from './grenadier-pond.js';
 import {buildWaterEdge,smoothOutline} from './water-edge.js';
 import {hillSurface,cherrySky} from './cherry-hill-surfaces.js';
@@ -21,7 +22,7 @@ import {resolveMemoryPoints} from './memories.js';
 import {addMemoryMarkers} from './memory-markers.js';
 import * as THREE from 'three';
 import {createWalkTest, buildingHeight} from './movement.js';
-import {nearSegment,seeded} from './geo.js';
+import {nearSegment,seeded,pointInPolygon} from './geo.js';
 import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {findLandmark} from './landmarks.js';
 import {buildDemoCafe} from './demo-cafe.js';
@@ -127,10 +128,10 @@ export function buildWorld(scene,world,portals=[],evidence){
   scene.background=new THREE.Color(style.sky);scene.fog=new THREE.Fog(style.sky,...style.fog);
   // Spec 0019: the corridor's towers read kilometres away; the fog thins accordingly.
   if(world.dataset==='toronto-city'&&world.city?.corridor)scene.fog=new THREE.Fog(style.sky,style.fog[0]*2.4,3600);
-  if(world.dataset==='toronto-city')scene.fog.color.setHex(CITY_SKY.horizon); // Spec 0122: far streets fade into the horizon of the sky
+  if(world.dataset==='toronto-city'||world.dataset==='woodbine-beach')scene.fog.color.setHex(CITY_SKY.horizon); // Spec 0122: far streets fade into the horizon of the sky
   const hemi=new THREE.HemisphereLight(style.hemisphere.sky,style.hemisphere.ground,style.hemisphere.strength);scene.add(hemi);
   const sun=new THREE.DirectionalLight(style.sun.color,style.sun.strength);sun.position.set(...style.sun.position);scene.add(sun);
-  if(world.dataset==='toronto-city')scene.userData.citySky=createCitySky(scene,sun.position); // its sun stands where the light comes from
+  if(world.dataset==='toronto-city'||world.dataset==='woodbine-beach')scene.userData.citySky=createCitySky(scene,sun.position); // its sun stands where the light comes from
   const characterShadow=createCharacterShadow(scene,sun,world.terrain?new THREE.Vector3(-44,63,-32):null);
   if(world.city?.riverdale)world.city.sunset=createSunset(scene,{hemi,sun,shadow:characterShadow}); // spec 0116
   const {terrain}=world;
@@ -149,6 +150,8 @@ export function buildWorld(scene,world,portals=[],evidence){
     worldUVs(groundGeometry,true,real);
     const plane=new THREE.Mesh(groundGeometry,new THREE.MeshLambertMaterial({color:style.ground,map:texture}));
     plane.rotation.x=-Math.PI/2;plane.position.y=ground?borderLevel(ground)-.6:-.1;plane.receiveShadow=true;scene.add(plane);
+    // Spec 0131: a lake to the horizon lies within centimetres of the plane; depth units (not metres) keep them apart at any distance.
+    if(world.dataset==='woodbine-beach')Object.assign(plane.material,{polygonOffset:true,polygonOffsetFactor:3,polygonOffsetUnits:3});
     if(ground){
       plane.position.x=3400;
       // Spec 0019: the detailed ground is one tile per streamed sector (toronto-scene.js); this
@@ -185,6 +188,13 @@ export function buildWorld(scene,world,portals=[],evidence){
     scene.add(mesh);
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   }
+  // Spec 0131: sand (beach polygons, the wet band along the waterline) lies just over the lawn and under the water and the paths.
+  if(!terrain)for(const feature of world.features.filter(f=>f.kind==='sand')){
+    const wet=feature.tags?.surface==='wet_sand',mesh=flat(feature.points,wet?-.008:-.014,wet?style.wetSand:style.sand);
+    worldUVs(mesh.geometry,true,real);mesh.material.map=texture;Object.assign(mesh.material,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    mesh.name='osm-sand:'+feature.osmId;scene.add(mesh);
+  }
+  if(world.dataset==='woodbine-beach')scene.add(buildVolleyballNets(volleyballNets(world.features)).root);
   let entrance=null,quality='high',detailFocus=[];
   const forestTrees=terrain&&world.dataset==='high-park-expanded'?createForestPlacements(world):[];
   if(hill){
@@ -205,6 +215,7 @@ export function buildWorld(scene,world,portals=[],evidence){
       const base=mesh.material,pond=pondWater(base);ponds.push(pond);mesh.material=pond.material;base.dispose();
     }
     if(terrain)scene.add(buildWaterEdge({points:feature.points,level:terrain.waterLevel(feature.points),terrain,osmId:feature.osmId}));
+    if(world.dataset==='woodbine-beach')Object.assign(mesh.material,{polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
     mesh.name='osm-water:'+feature.osmId;mesh.userData={osmId:feature.osmId,system:'osm-water-surface'};
     scene.add(mesh);
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
@@ -330,8 +341,10 @@ export function buildWorld(scene,world,portals=[],evidence){
   if(furniture.length&&!real)clearings.push([60,114.5,10]);
   // The Maple Leaf Garden middle is open lawn and flower beds: no planted trees inside its walls.
   if(world.dataset==='high-park-expanded')for(const [x,z] of [[-139,1022],[-150,1010],[-128,1010],[-150,1036],[-128,1036]])clearings.push([x,z,14]);
+  // Spec 0131: no tree grows on the beach itself (the park polygon that holds it is wider than the sand).
+  const sands=world.features.filter(f=>f.kind==='sand'&&f.tags?.surface!=='wet_sand'),onSand=point=>sands.some(f=>pointInPolygon(point,f.points));
   vegetation=world.vegetation===false?{trees:0,cameraVolumes:[],setQuality(){}}:
-    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment,forestTrees);
+    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius)||onSand(point),clearings,environment,forestTrees);
   for(const obstacle of vegetation.physicalObstacles??[])physicalObstacles.add(obstacle);
   if(world.entranceEnabled)for(const obstacle of [...entranceTreeObstacles,...entranceDressingObstacles(world)])physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
