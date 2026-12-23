@@ -33,7 +33,7 @@ export function askJourney(journey){
       const label=button.textContent;
       button.disabled=true;button.textContent='One moment…';say('');
       const result=await action();
-      if(result.ok){await then();return;}
+      if(result.ok){await then(result);return;}
       button.disabled=false;button.textContent=label;say(result.message);
     }
     function askName(){
@@ -43,12 +43,12 @@ export function askJourney(journey){
         <form><label for="journey-name">Name</label>
         <input id="journey-name" maxlength="${NAME_LENGTH}" autocomplete="nickname" enterkeyhint="go" spellcheck="false" required>
         <p role="alert"></p><button type="submit" class="journey-main">Start journey</button></form>
-        ${journey.online?'<button type="button" class="journey-link" data-other>I have a journey code</button>':''}
+        ${journey.online?'<button type="button" class="journey-second" data-other>I have a journey code</button>':''}
         ${current?'<button type="button" class="journey-link" data-back>Back to the current journey</button>':''}`,'#journey-name');
       const form=element.querySelector('form');
       form.onsubmit=event=>{
         event.preventDefault();
-        void attempt(form.querySelector('button'),()=>journey.start($('journey-name').value),showCode);
+        void attempt(form.querySelector('button'),()=>journey.start($('journey-name').value),({continued})=>continued?finish():showCode());
       };
       bindLinks(askCode);
     }

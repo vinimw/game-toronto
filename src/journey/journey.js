@@ -101,6 +101,11 @@ export function createJourney({storage,cloud=null,newCode=createCode}){
     // A new name. Progress made here without a name joins it; a named journey stays safe in the cloud under its own code first.
     async start(text){
       const name=cleanName(text);
+      // A code typed in the name field continues its journey instead of starting an empty one called "3452-NJ94-N4P5".
+      if(cloud&&parseCode(name)){
+        const opened=await this.adopt(name);
+        if(opened.ok||/[\d-]/.test(name))return {...opened,continued:opened.ok}; // twelve plain letters may still be a name
+      }
       if(!name)return {ok:false,message:'Write a name to begin.'};
       if(meta){
         const left=await leave();if(!left.ok)return left;

@@ -16,6 +16,8 @@
 .journey-main:hover{background:#fff}
 .journey-main:disabled{opacity:.75;cursor:default}
 .journey-card>.journey-main{margin-top:22px}
+.journey-second{width:100%;min-height:52px;margin-top:12px;border:2px solid rgba(255,255,255,.5);border-radius:44px;background:none;color:#fff;font-size:17px;font-weight:700}
+.journey-second:hover{border-color:#fff}
 .journey-link{display:block;width:100%;min-height:46px;margin-top:8px;border:0;background:none;color:#cfe3ff;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .journey :is(button,input):focus-visible{outline:3px solid #ffd28a;outline-offset:2px}
 .journey-code{display:flex;align-items:center;gap:10px;margin-top:18px}

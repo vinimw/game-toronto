@@ -70,6 +70,15 @@ test('a journey continues on another device with its code',async()=>{
   assert.equal(await phone.journey.sync({pull:true}),'updated');
   assert.equal(phone.save().wallet,2);assert.ok(phone.save().progress.arrivals['cn-tower']);
 });
+test('a code typed in the name field opens its journey, never an empty one named after it',async()=>{
+  const cloud=fakeCloud(),phone=device(cloud),laptop=device(cloud);
+  await phone.journey.start('Ana');phone.play(gs=>gs.unlockMemory('home-bed'));await phone.journey.sync();
+  const typed=formatCode(phone.journey.code).toLowerCase();
+  assert.deepEqual(await laptop.journey.start(typed),{ok:true,continued:true});
+  assert.equal(laptop.journey.name,'Ana');assert.equal(laptop.journey.code,phone.journey.code);assert.deepEqual(laptop.save().unlockedMemories,['home-bed']);
+  const other=device(cloud);assert.equal((await other.journey.start('2345-6789-ABCD')).ok,false);assert.equal(other.journey.name,null);
+  assert.equal((await other.journey.start('Bartbrentham')).ok,true);assert.equal(other.journey.name,'Bartbrentham'); // a name can look like a code
+});
 test('two devices that both went on lose nothing',async()=>{
   const cloud=fakeCloud(),phone=device(cloud),laptop=device(cloud);
   await phone.journey.start('Ana');await phone.journey.sync();await laptop.journey.adopt(phone.journey.code);

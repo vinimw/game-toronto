@@ -12,7 +12,7 @@ O progresso ficava só no navegador e podia ser perdido. O dono pediu um nome na
 em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, mantendo o jogo no GitHub Pages.
 
 ## Decisão
-1. **Tela de nome** antes da personagem. Quem já tem um código continua por ele. Quem já jogava vê a tela uma vez e mantém o progresso.
+1. **Tela de nome** antes da personagem. Quem já tem um código continua por ele, inclusive se o digitar no campo do nome (no teste do dono isso criava uma jornada vazia). Quem já jogava vê a tela uma vez e mantém o progresso.
    Links com `?character=` ou `?select=0` seguem direto.
 2. **Código** de 12 caracteres sem letras ambíguas (cerca de 59 bits), porque ele é a única chave da jornada. Aparece ao começar e no Config.
 3. **Quando salva:** navegador a cada 5 s; Firebase a cada 2 min, 3 s depois de um marco (memória, conquista, lugar alcançado, entrega) e ao sair
