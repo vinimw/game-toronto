@@ -230,8 +230,11 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   const towers=[];
   if(foam&&lake){
     const shore=foam.points.slice(0,Math.floor(foam.points.length/2)-1);
-    for(const t of [.12,.3,.5,.7,.88]){
-      const p=shore[Math.floor(shore.length*t)],q=shore[Math.min(shore.length-1,Math.floor(shore.length*t)+3)];
+    // Towers spread along the beach; one is fixed at the point of the waterline nearest the arrival, so the first view has it.
+    const nearest=(x,z)=>shore.reduce((best,p,i)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(shore[best][0]-x,shore[best][1]-z)?i:best,0);
+    const spots=[nearest(232,22),...[.12,.3,.5,.7,.88].map(t=>Math.floor(shore.length*t))].filter((i,k,all)=>all.every((j,m)=>m>=k||Math.hypot(shore[i][0]-shore[j][0],shore[i][1]-shore[j][1])>60));
+    for(const index of spots){
+      const p=shore[index],q=shore[Math.min(shore.length-1,index+6)];
       let nx=-(q[1]-p[1]),nz=q[0]-p[0];const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
       if(pointInPolygon([p[0]+nx*6,p[1]+nz*6],lake.points)){nx=-nx;nz=-nz;}
       const x=p[0]+nx*14,z=p[1]+nz*14;
