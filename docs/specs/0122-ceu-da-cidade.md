@@ -35,7 +35,7 @@ O dono pediu que o céu do cenário também fique bonito. Só o Riverdale Park t
 
 ## Resultado
 *(preenchido ao final)*
-- **Testes:** 718 testes do jogo passam, com `tests/city-sky.test.js` novo (5). Build e `check-pages-dist` aprovados.
+- **Testes:** 725 testes do jogo passam, com `tests/city-sky.test.js` novo (5). Build e `check-pages-dist` aprovados.
 - **Imagens:** conferidas em desktop e celular (`tools/review/city-sky.mjs`) na Bloor, no porto e na transição da PR 127, sem GPU.
 - **Arquivos tocados:** `src/city-sky.js` (novo), `src/world.js`, `src/toronto-scene.js`, `src/park-environment.js`, `tools/build_city_sky.py` (novo), `tools/check-pages-dist.mjs`, `public/assets/sky/city-clouds.webp` (novo), `tests/city-sky.test.js` (novo), `tools/review/city-sky.mjs` (novo).
 - **Falta:** FPS em celular real.

@@ -21,12 +21,13 @@ import {resolveMemoryPoints} from './memories.js';
 import {addMemoryMarkers} from './memory-markers.js';
 import * as THREE from 'three';
 import {createWalkTest, buildingHeight} from './movement.js';
-import {seeded} from './geo.js';
+import {nearSegment,seeded} from './geo.js';
+import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {findLandmark} from './landmarks.js';
 import {buildDemoCafe} from './demo-cafe.js';
 import {plantPark} from './park-vegetation.js';
 import {addPathBatches,terrainTexture,worldUVs,addGrassDetail} from './park-surfaces.js';
-import {pathWidth} from './visual-settings.js';
+import {pathWidth,realPathAppearance} from './visual-settings.js';
 import {entranceDressingObstacles,entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
 import {torontoCityArt} from './toronto-scene.js';
@@ -412,7 +413,15 @@ export function buildWorld(scene,world,portals=[],evidence){
   const over=part=>(x,z)=>{const y=base(x,z),streets=world.city?.footing;return streets&&Math.abs(y-ground.at(x,z))<.02?y+streets[part](x,z):y;};
   const standAt=ground&&base?over('body'):base,footAt=ground&&base?over('foot'):null;
   const walkOn=deck?Object.assign((x,z,radius=.35,current=null)=>deck.walk(x,z,radius,()=>canWalk(x,z,radius,current),(px,pz,r)=>canWalk.inspect(px,pz,r).reason!=='region-boundary'),{inspect:canWalk.inspect}):canWalk;
-  return {terrain:terrain??ground??undefined,standAt,footing:footAt?{at:footAt}:null,buildingPlacements,streaming,collisionTrace,physicalObstacles,
+  // Spec 0121: what her steps sound like: 'grass' or 'pavement'. A bridge, a deck or a platform over the ground is not a lawn.
+  const parkPaths=world.city||!String(world.dataset).startsWith('high-park')?null:world.features.filter(f=>f.kind==='path'&&f.points?.length>1).map(f=>({points:f.points,...realPathAppearance(f)}));
+  const parkIndex=parkPaths&&createGridIndex(parkPaths,p=>pointsBounds(p.points,p.width/2));
+  const surfaceAt=(x,z)=>{
+    if(parkPaths)return parkIndex.near([x,z]).some(i=>{const p=parkPaths[i];return p.surface!=='trail'&&p.points.some((b,k)=>k&&nearSegment([x,z],p.points[k-1],b)<=p.width/2);})?'pavement':'grass';
+    const streets=world.city?.footing;
+    return streets&&Math.abs(base(x,z)-ground.at(x,z))<.02&&streets.grass(x,z)?'grass':'pavement';
+  };
+  return {terrain:terrain??ground??undefined,standAt,surfaceAt,footing:footAt?{at:footAt}:null,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk:walkOn,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,updatePortals,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};

@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as synth from '../src/home/home-sound-synth.js';
-import {STEP_CLIPS,createStepClock,cutSteps,placeSound} from '../src/home/home-sounds.js';
+import {placeSound} from '../src/home/home-sounds.js';
+import {STEP_CLIPS,STEP_CLIP_SECONDS,createStepClock,cutClips} from '../src/audio-output.js';
 import {FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
 import {COFFEE,DISHES} from '../src/home/home-actions.js';
 
@@ -48,13 +49,13 @@ test('standing, starting and changing clips make no extra step',()=>{
 
 test('the balcony steps are clean cuts of the recording: they start at once and end in silence',async()=>{
   const file=await readFile(new URL('../public/assets/home/balcony-steps.wav',import.meta.url));
-  const steps=cutSteps(file.buffer.slice(file.byteOffset,file.byteOffset+file.length));
+  const steps=cutClips(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),STEP_CLIPS,STEP_CLIP_SECONDS);
   assert.equal(steps.length,STEP_CLIPS);assert.ok(file.length<50_000);
   for(const {rate,data} of steps){
     const peak=data.reduce((m,v)=>Math.max(m,Math.abs(v)),0);assert.ok(peak>.5&&peak<=.9);
     assert.ok(data.findIndex(v=>Math.abs(v)>peak*.3)/rate<.012);assert.ok(Math.abs(data.at(-1))<1e-3);
   }
-  assert.throws(()=>cutSteps(file.buffer.slice(file.byteOffset,file.byteOffset+1044)),/incomplete/);
+  assert.throws(()=>cutClips(file.buffer.slice(file.byteOffset,file.byteOffset+1044),STEP_CLIPS,STEP_CLIP_SECONDS),/incomplete/);
 });
 
 test('sounds get quieter with distance and come from their side',()=>{
@@ -69,5 +70,5 @@ test('sound and volume are settings: on by default, kept, and safe against a dam
   assert.equal(FLAGS.sounds.default,true);assert.equal(s.get('soundVolume'),LEVELS.soundVolume.default);
   assert.ok(s.set('sounds',false)&&s.set('soundVolume',.25));assert.equal(s.set('soundVolume',3),false);
   assert.equal(createSettings(storage).get('sounds'),false);assert.equal(createSettings(storage).get('soundVolume'),.25);
-  data.set(SETTINGS_KEY,'{"soundVolume":"loud","sounds":7}');assert.equal(createSettings(storage).get('soundVolume'),.7);assert.equal(createSettings(storage).get('sounds'),true);
+  data.set(SETTINGS_KEY,'{"soundVolume":"loud","sounds":7}');assert.equal(createSettings(storage).get('soundVolume'),LEVELS.soundVolume.default);assert.equal(createSettings(storage).get('sounds'),true);
 });
