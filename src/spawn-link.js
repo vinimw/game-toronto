@@ -36,7 +36,7 @@ export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;
   // Spec 0118 (V20): `?spawn=home` starts inside the apartment (outside it, she stands at its front door).
   // Spec 0123: `?spawn=home-bed` (or another memory spot of the home) starts inside, next to that memory.
-  const spot=id.startsWith('home-')&&id.slice(5) in MEMORY_SPOTS?id.slice(5):undefined;
+  const spot=id.startsWith('home-')&&(id.slice(5) in MEMORY_SPOTS||id==='home-phone')?id.slice(5):undefined; // `home-phone`: Spec 0129
   if(id==='home'||id==='parkwood-6:home'||spot){
     const entry=homeEntry(landmarks?.landmarks);
     return entry?{id:'parkwood-6:home',label:'the apartment at 6 Parkwood Ave',...entry.exteriorArrival,interior:entry.interiorScene,interiorSpot:spot}:null;

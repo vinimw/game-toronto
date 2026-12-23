@@ -47,8 +47,11 @@ import './journey/journey.css';
 import './map-hud.css';
 import './loading-screen.css';
 import './subway-travel.css';
+import './farewell/farewell.css';
 import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
+import {ARRIVAL_PLACE_ID,arrivalIn,farewellFlag,farewellOpen} from './farewell/farewell-trip.js';
+import {createFarewellScreen,farewellMenuMarkup} from './farewell/farewell-screen.js';
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
 import {pageJourney} from './journey/journey.js';
@@ -275,6 +278,7 @@ async function startGame(){
       void assets.prune();
       const saved=gameState.state.progress.location,inside=keepsPlace&&saved?.region===HOME_ID&&[saved.x,saved.z,saved.yaw].every(Number.isFinite);
       await enterHome(undefined,{keepProgress:true,resume:inside?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
+      if(farewellFlagValue==='ride'&&world.home){void startFarewell();return;} // Spec 0129: test link
       if(world.home&&returning)showToast(`Welcome back, ${journey.name}.`,4000);
       else if(world.home)showToast('Home, sweet home. The golden glows are things to do and memories to find. Toronto is behind the door.',6500);
       return;
@@ -301,6 +305,7 @@ async function startGame(){
       Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
       if(spawn.interior)await enterHome(spawn.interiorSpot);
+      if(farewellFlagValue==='ride'&&world.home)void startFarewell(); // Spec 0129: test link
       showToast(`Test link: you start at ${spawn.label}.`);
     }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
@@ -970,7 +975,9 @@ function runWorldInteraction(action){
 }
 // ---- Spec 0118 (V20): the apartment at 6 Parkwood Ave ---------------------------------------------------------------------------
 let homeDoor=null,outdoorCamera=null;
-const homeActions=createHomeActions(economy,gameState);
+// Spec 0129: the phone offers the farewell ride once the memories are found (or a test link opens it).
+const farewellFlagValue=farewellFlag(flags.get('farewell'));
+const homeActions=createHomeActions(economy,gameState,{farewellOpen:()=>farewellOpen(gameState.state.unlockedMemories,memories,{override:Boolean(farewellFlagValue)})});
 const HOME_CAMERA={distance:3.3,pitch:.3,minDistance:1.6,maxDistance:5,maxPitch:1.15,minimumBodyDistance:1.25};
 // On the balcony the camera comes closer and levels out, so that the sky is not cut by the top of the window. Dragging still works.
 const BALCONY_CAMERA={distance:2.5,pitch:.06};
@@ -1027,9 +1034,37 @@ function runHomeAction(id){
   }
   if(id==='door'){void leaveHome();return;}
   if(id==='coffee'){startHomeTask('coffee',COFFEE);return;}
+  if(id==='phone'){showFarewellMenu();return;}
   const no=homeActions.refusal(HOME_MENUS[id].options[0]);
   if(no){showToast(no,3500);return;}
   showHomeMenu(id);
+}
+// Spec 0129: the farewell ride. Its screen covers the game like a subway trip does, so the same busy flag keeps her still, hides the
+// action button and keeps the save from taking a place (a ride is no place to come back to): closing the game halfway brings her back
+// at home, with nothing lost and nothing counted.
+const farewellScreen=createFarewellScreen($('app'));
+function showFarewellMenu(){
+  showModal(farewellMenuMarkup());
+  const go=$('modal-content').querySelector('[data-farewell-go]');
+  go.onclick=()=>{if(!frozenAction())void startFarewell();};
+  go.focus({preventScroll:true});
+}
+async function startFarewell(){
+  if(metroBusy||manager.loading||!world?.home||farewellScreen.open)return;
+  metroBusy=true;closeModal();controls.reset();hideToast();$('action-wrap').classList.add('hidden');
+  let arrived=false;
+  try{arrived=await farewellScreen.play();}
+  catch(error){console.error('The ride did not play:',error);}
+  finally{metroBusy=false;}
+  if(!arrived)return;
+  // The airport map has its own region (Spec 0129 only names where the ride ends); until it exists she is brought back home.
+  const target=arrivalIn(regionManifest);
+  if(!target){showToast('Billy Bishop Toronto City Airport is not open yet. You are back at the apartment.',6000);return;}
+  gameState.markArrival(ARRIVAL_PLACE_ID);
+  await leaveHome();
+  if(world?.home)return;
+  try{await manager.load(target.region,target.entry,{keepProgress:true});afterFirstScene();}
+  catch(error){console.error('The airport did not open:',error);showToast('Could not open the airport. Check your connection and try again.',5000);}
 }
 function showHomeMenu(id,message=null){
   const menu=HOME_MENUS[id];
