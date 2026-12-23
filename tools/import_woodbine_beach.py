@@ -112,7 +112,9 @@ def wet_sand(shore, lake):
         if point_in_polygon(candidate, lake):
             candidate = [p[0] - normal[0] * WET_SAND_WIDTH, p[1] - normal[1] * WET_SAND_WIDTH]
         inland.append(candidate)
-    ring = part + inland[::-1]
+    # The band also runs 1.5 m under the water, so no strip of lawn shows between sand and lake.
+    sea = [[p[0] + (p[0] - q[0]) * 0.3, p[1] + (p[1] - q[1]) * 0.3] for p, q in zip(part, inland)]
+    ring = sea + inland[::-1]
     return [ring + [ring[0]]]
 
 

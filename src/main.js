@@ -268,7 +268,7 @@ async function startGame(){
     if(/^woodbine(-beach)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
       await manager.load('woodbine-beach','boardwalk',{keepProgress:true});
       boundaryToastAt=performance.now();
-      showToast('Test link: you start on the boardwalk at Woodbine Beach.');
+      showToast('Test link: you start on the sand at Woodbine Beach.');
       afterFirstScene();
       return;
     }
