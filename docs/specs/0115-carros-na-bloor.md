@@ -36,3 +36,4 @@ Link de teste: `?spawn=3772,-1264,1.87`.
 
 ## Notas posteriores
 *(append-only)*
+- 0119 (2026-12-23): o tráfego passou a respeitar faixas mais estreitas que o carro (`CAR_HALF`).

@@ -11,6 +11,7 @@ import {plazaArrival} from './tower-hill-plaza.js';
 import {spadinaEntrance} from './spadina-house.js';
 import {izakayaEntrance} from './baldwin-23.js';
 import {LOOKOUT} from './riverdale-park.js';
+import {sankofaArrival} from './downtown-east.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
 // discovery in `progress.arrivals` (never in the album); the objective points at the first one
@@ -40,6 +41,20 @@ export const TORONTO_ARRIVALS=[
     reached:'Sheppard–Yonge station discovered, at Yonge St and Sheppard Ave. The restaurants of Yonge St run north from here, past Mel Lastman Square; Emerald Park is just south.'},
   {id:'north-york-centre-station',name:'North York Centre',full:'North York Centre Station',discovery:true,
     reached:'North York Centre station discovered, at Empress Walk. Mel Lastman Square is across Yonge St, and more restaurants line the street north to Church Ave.'},
+  // Spec 0119: downtown east of University Ave, on foot or by subway (discoveries, never objectives).
+  ...[['king-station','King','at Yonge St and King St. Union Station is south along Yonge St; the Financial District towers stand to the west.'],
+    ['queen-station','Queen','at Yonge St and Queen St. The Eaton Centre is just to the north; Queen St runs east and west.'],
+    ['dundas-station','Dundas','at Yonge St and Dundas St, beside Sankofa Square. Walk a block north to College Park and Carlton St.'],
+    ['college-station','College','at Yonge St and Carlton St. College Park is at the doors; Wellesley Station is two blocks north.'],
+    ['wellesley-station','Wellesley','on Yonge St at Wellesley St. Bloor St is a short walk north; Church St is a block east.'],
+    ['bloor-yonge-station','Bloor–Yonge','at Yonge St and Bloor St, where Lines 1 and 2 meet. Yorkville is west along Bloor; Bloor St E leads east to Sherbourne.'],
+    ['rosedale-station','Rosedale','on Crescent Rd, north of Bloor St. The Rosedale Valley ravine runs just to the south-east.'],
+    ['bay-station','Bay','at Bay St and Bloor St. Yorkville and the shops of Bloor St W are around the corner.'],
+    ['sherbourne-station','Sherbourne','at Sherbourne St and Bloor St E. Cabbagetown is south-east; the viaduct over the Don Valley is east along Bloor.'],
+    ['castle-frank-station','Castle Frank','at Bloor St E, at the edge of the Don Valley. The Prince Edward Viaduct is just east; Broadview Station is one stop on.']]
+    .map(([id,name,where])=>({id,name,full:name+' Station',discovery:true,reached:`${name} station discovered, ${where} It is now available on the subway.`})),
+  {id:'sankofa-square',name:'Sankofa Square',full:'Sankofa Square · Yonge-Dundas',discovery:true,place:true,address:'1 Dundas St E',
+    reached:'Sankofa Square discovered, at Yonge St and Dundas St: the square of screens and billboards, with the Eaton Centre beside it.'},
   // Spec 0114: Riverdale, reached by subway: Broadview Station, and the lookout of the park (a place discovery).
   {id:'broadview-station',name:'Broadview',full:'Broadview Station',discovery:true,
     reached:'Broadview station discovered. Riverdale Park is a ten-minute walk south on Broadview Ave; Danforth Ave and its restaurants start at the corner.'},
@@ -164,6 +179,7 @@ export function torontoArrivals(city){
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    ...(city.corridorStations?.length?{'sankofa-square':sankofaArrival()}:{}), // Spec 0119
     ...(city.riverdale?{'riverdale-park':{destination:[LOOKOUT.x,LOOKOUT.z],entrance:[LOOKOUT.x,LOOKOUT.z],arrivalRadius:14}}:{}), // spec 0114
     ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};
   return TORONTO_ARRIVALS.filter(a=>places[a.landmark??a.id]?.destination).map(a=>{
