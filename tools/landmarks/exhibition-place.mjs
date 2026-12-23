@@ -81,15 +81,15 @@ export function buildBmoField(l,detail='near',{ground=()=>0}={}){
   const o={...box,c:field,U:box.V,V:[-box.U[0],-box.U[1]]}; // u along the pitch (north-south on the map: the outline's shorter axis), v across it
   const Y0=Math.max(...ring.map(p=>ground(...p)));
   B.add(M.concrete,prism(ring,low,Y0+9,{top:false,bottom:true}));
-  B.add(M.seat,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+3,ring:scaled(ring,.55,c)}])));
-  B.add(M.dark,faceUp(lofted([{y:Y0+3,ring:scaled(ring,.55,c)},{y:Y0+1,ring:scaled(ring,.5,c)}])));
-  put(B,M.grass,BOX,o,0,Y0+1.1,0,105,.2,68);
+  B.add(M.seat,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+3,ring:scaled(ring,.63,c)}])));
+  B.add(M.dark,faceUp(lofted([{y:Y0+3,ring:scaled(ring,.63,c)},{y:Y0+1,ring:scaled(ring,.58,c)}])));
+  put(B,M.grass,BOX,o,0,Y0+1.1,0,92,.2,60);
   if(detail==='near'){
-    for(const [u,v,w,h] of [[0,0,.25,68],[0,0,105,.25],[0,34,105,.25],[0,-34,105,.25],[52.5,0,.25,68],[-52.5,0,.25,68],[44,0,.25,40],[-44,0,.25,40]])put(B,M.line,BOX,o,u,Y0+1.25,v,w,.04,h);
+    for(const [u,v,w,h] of [[0,0,.25,60],[0,0,92,.25],[0,30,92,.25],[0,-30,92,.25],[46,0,.25,60],[-46,0,.25,60],[38,0,.25,36],[-38,0,.25,36]])put(B,M.line,BOX,o,u,Y0+1.25,v,w,.04,h);
     for(const [u,v] of [[-62,-52],[62,-52],[-62,52],[62,52]]){put(B,M.steel,CYL,o,u,Y0+16,v,.5,30,.5);put(B,M.light,BOX,o,u,Y0+31.4,v,3.4,1.4,.5);}
   }
   if(detail==='near')windowBands(B,ring,Y0,{min:10,y:3.4,h:2.4});
-  if(detail==='near')for(const f of wallFrames(ring,40).slice(0,4))letters(B,M.white,'BMO FIELD',wallAt(f,Y0+6.6,.25),{height:1.6,stroke:.25,depth:.12});
+  if(detail==='near')for(const f of wallFrames(ring,40).slice(0,4))letters(B,M.white,'BMO FIELD',wallAt(f,Y0+5.2,.25),{height:1.3,stroke:.2,depth:.12});
   // the two long stands carry the roof
   for(const s of [-1,1]){
     put(B,M.roof,BOX,o,0,Y0+21,s*60,150,.7,34);put(B,M.steel,BOX,o,0,Y0+20.5,s*60,150,.3,34.6);
@@ -107,8 +107,8 @@ export function buildColiseum(l,detail='near',{ground=()=>0}={}){
     B.add(M.cladding,prism(er,Math.min(...er.map(p=>ground(...p)))-1.2,eh+9,{top:true,bottom:false}));
     if(detail==='near')windowBands(B,er,eh,{min:20,y:3,h:2.2,mullions:false});
     if(detail==='near')for(const [i,f] of wallFrames(er,50).slice(0,3).entries()){
-      if(i===0)letters(B,M.white,'ENERCARE CENTRE',wallAt(f,eh+6.4,.25),{height:1.3,stroke:.2,depth:.1});
-      B.add(M.pane,BOX,wallAt(f,eh+2.6,.2).multiply(new THREE.Matrix4().makeScale(16,5.2,.3)));B.add(M.concrete,BOX,wallAt(f,eh+5.5,2.2).multiply(new THREE.Matrix4().makeScale(18,.4,4.4)));
+      if(i===0)letters(B,M.white,'ENERCARE CENTRE',wallAt(f,eh+7.1,.25),{height:1.3,stroke:.2,depth:.1});
+      B.add(M.pane,BOX,wallAt(f,eh+2,.2).multiply(new THREE.Matrix4().makeScale(16,7,.3)));B.add(M.concrete,BOX,wallAt(f,eh+4.9,2.2).multiply(new THREE.Matrix4().makeScale(18,.4,4.4)));
     }
   }
   const half=new THREE.CylinderGeometry(1,1,1,20,1,false,0,Math.PI);half.rotateZ(Math.PI/2);half.deleteAttribute('uv');

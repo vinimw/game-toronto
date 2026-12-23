@@ -13,11 +13,11 @@ export const VIEWS=[
   {name:'02-terminal-aerial',at:[5452,2040],eye:[60,50,-60],look:[-10,0,10]},
   {name:'03-bmo-field',at:[3698,2046],eye:[-14,3,-10],look:[34,9,68]},
   {name:'03b-bmo-aerial',at:[3730,2114],eye:[-150,130,-150],look:[0,0,0]},
-  {name:'04-coliseum',at:[3998,1802],eye:[-12,3,-8],look:[34,9,26]},
+  {name:'04-coliseum',at:[4014,1780],eye:[0,2.6,0],look:[11,8,-28]},
   {name:'04b-coliseum-aerial',at:[3998,1802],eye:[-60,70,-70],look:[40,0,30]},
   {name:'05-princes-gates',at:[4461,1959],eye:[-22,3.2,8],look:[40,6,-34]},
   {name:'06-cne-aerial',at:[4100,1950],eye:[-100,420,380],look:[0,0,-40]},
-  {name:'07-enercare',at:[4183,1707],eye:[-16,3,-6],look:[18,10,60]},
+  {name:'07-enercare',at:[4307,1807],eye:[0,2.6,0],look:[10,8,24]},
   {name:'08-fort-york',at:[4948,1462],eye:[-10,3,4],look:[50,3,-6]},
 ];
 const [base='http://127.0.0.1:5293',out='out',profile='desktop-balanced',only]=process.argv.slice(2);

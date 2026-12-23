@@ -16,9 +16,9 @@ export const CNE_POINTS=Object.freeze({
   'billy-bishop:drop-off':{label:'Billy Bishop Toronto City Airport · drop-off',position:DROP_OFF.position,yaw:DROP_OFF.yaw,landmark:'billy-bishop-terminal'},
   'billy-bishop:memory':{label:AIRPORT_MEMORY_SPOT.label,position:AIRPORT_MEMORY_SPOT.position,yaw:AIRPORT_MEMORY_SPOT.yaw,landmark:'billy-bishop-terminal'},
   'bmo-field':{label:'BMO Field',position:[3698,2046],yaw:-2.7,landmark:'bmo-field'},
-  'coca-cola-coliseum':{label:'Coca-Cola Coliseum',position:[3998,1802],yaw:-2.27,landmark:'coca-cola-coliseum'},
+  'coca-cola-coliseum':{label:'Coca-Cola Coliseum',position:[4014,1780],yaw:2.83,landmark:'coca-cola-coliseum'},
   'princes-gates':{label:"Princes' Gates",position:[4461,1959],yaw:-1.15,landmark:'princes-gates'},
-  'enercare-centre':{label:'Enercare Centre',position:[4183,1707],yaw:3.06,landmark:'enercare-centre'},
+  'enercare-centre':{label:'Enercare Centre',position:[4307,1807],yaw:2.78,landmark:'enercare-centre'},
   'fort-york':{label:'Fort York',position:[4948,1462],yaw:-1.67,landmark:'fort-york'},
 });
 export const exhibitionAnchors=()=>Object.entries(CNE_POINTS).map(([id,p])=>({id,landmark:p.landmark??id,label:p.label,position:p.position,yaw:p.yaw}));
