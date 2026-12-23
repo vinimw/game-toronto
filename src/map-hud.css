@@ -60,7 +60,7 @@
 #map-panel canvas.zoomable { cursor: zoom-in; touch-action: manipulation; }
 .map-key .key-dot.player { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); background: #274c40; }
 .map-key .key-dot.place { background: #2f7d86; }
-.map-key .key-dot.landmark { background: #b75d70; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.map-key .key-dot.landmark { background: #b75d70; border-radius: 50%; }
 .navigation-hud {
   position: absolute; z-index: 3; left: 36px; top: 110px;
   width: min(290px, calc(100vw - 40px)); padding: 12px 16px;

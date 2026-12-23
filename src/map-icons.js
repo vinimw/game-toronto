@@ -48,7 +48,7 @@ export function drawPlaceIcon(ctx,kind,x,y,radius=8,{done=false}={}){
   if(radius>=6){
     ctx.scale(radius/11.5,radius/11.5);
     ctx.fillStyle='#fffaf0';ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.7;ctx.lineCap='round';ctx.lineJoin='round';ctx.badge=color;
-    GLYPHS[kind]?.(ctx)??GLYPHS.place(ctx);
+    (GLYPHS[kind]??GLYPHS.place)(ctx);
     delete ctx.badge;
   }
   ctx.restore();

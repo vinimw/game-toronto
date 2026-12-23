@@ -370,8 +370,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   for(const portal of portals)marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
     offset:close(portal.position,position,18)?17:0});
   // Spec 0116: the travel portals (subway entrances, ferry gates, the park gate) as blue diamonds, on the map and the minimap.
+  // Spec 0130: a diamond under a station badge would hide it; the badge already marks the entrance.
+  const stationPixels=arrivals.filter(a=>a.entrance&&placeKind(a)==='subway').map(a=>xy(a.entrance));
   for(const travel of travelMarkers){
     const [x,y]=xy(travel.at);if(x<-8||x>width+8||y<-8||y>height+8)continue;
+    if(stationPixels.some(([sx,sy])=>Math.hypot(sx-x,sy-y)<14))continue;
     const r=compact?5:6;
     ctx.beginPath();ctx.moveTo(x,y-r-1);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r+1);ctx.lineTo(x-r,y);ctx.closePath();
     ctx.fillStyle='#3d82d6';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.8;ctx.stroke();
