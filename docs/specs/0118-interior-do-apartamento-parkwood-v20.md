@@ -23,7 +23,22 @@ O dono pediu a casa de 6 Parkwood Ave: uma ação no endereço do prédio carreg
 
 - **Revisão 2 (2026-12-23, pedido do dono: ainda mais espaço).** Mesma disposição, com cerca do dobro de folga: 2,6 m a mais na largura e de 0,5 a 1,6 m no comprimento de cada cômodo (antes da escala). O corredor vai a cerca de 2,2 m e o banheiro ganha 0,65 m de largura. Só armários altos, banheira, prateleira, tapete e esquadrias acompanham as paredes; os outros móveis mantêm o tamanho. A câmera pode afastar um pouco mais (até 5 m).
 
+- **Revisão 3 (2026-12-23, pedidos do dono: TV estranha, árvores reais, paisagem de noite com lua).**
+  - As duas TVs são painéis finos em braço de parede, como no vídeo. O bloco grosso vinha do alargamento da planta: a TV não cabia na área do seu conjunto e esticava com o piso.
+  - Em casa é sempre noite, só na vista da janela e da varanda. A cidade mantém a sua hora. A vista (`home-view.js`) é ilustrativa: a posição da lua, as casas e as luzes ao longe são inventadas.
+  - As árvores são as mesmas das ruas (`toronto-tree-pack.glb`, spec 0017, já público e creditado), instanciadas. Se o arquivo não carregar, a casa abre sem elas.
+  - Céu, lua e halo são desenhados em canvas. A luz de dentro fica quente, com seis luzes pontuais, e a varanda recebe luz fria.
+  - Na varanda a câmera chega perto e fica mais nivelada; antes o topo da janela escondia o céu.
+- **Revisão 4 (2026-12-23, pedido do dono: o bônus só depois de consumir).** Substitui a parte de **Ações** em que o efeito vinha ao terminar o preparo.
+  - O prato pronto fica na mesa e o café, ao lado da máquina, com brilho e estrelas. O efeito começa ao comer ou beber.
+  - O Uber Eats é cobrado quando chega e fica na porta. Do pedido até ele ser pego, a porta não serve de saída. Ao pegar, a comida vai para a mesa. Cada passo tem um aviso.
+  - Uma refeição por vez: com comida na mesa ou pedido na porta, não dá para cozinhar nem pedir. Um café por vez.
+  - O que está esperando fica salvo em `progress.home` e sobrevive a recarregar a página. Recarregar nos 6 segundos antes da chegada cancela o pedido, sem cobrança.
+  - A economia ganhou a política `serve` (paga agora, consome depois); `prepare` aplica o efeito.
+
 ## Alternativas consideradas
+- Escurecer a cidade inteira — o pedido é sobre a vista da casa, e mudaria todas as outras regiões.
+- Guardar o prato na mochila — o dono pediu que ele fique na mesa.
 - Aumentar a escala da casa inteira — os móveis ficariam gigantes perto dos personagens.
 - Diminuir só a colisão — ela atravessaria os móveis e a câmera continuaria apertada.
 - Casa como região do manifesto (`high-park`, `toronto`) — descarregaria a cidade e a volta recarregaria Toronto a partir do portão do parque.
@@ -37,10 +52,11 @@ O dono pediu a casa de 6 Parkwood Ave: uma ação no endereço do prédio carreg
 - O mapa e o minimapa ficam fechados dentro de casa; a rota marcada fora é mantida.
 
 ## Resultado
-- Criados: `src/home/` (5 módulos), `tests/parkwood-home.test.js`, `tools/review/parkwood-home.mjs`.
+- Criados: `src/home/` (6 módulos), `tests/parkwood-home.test.js`, `tools/review/parkwood-home.mjs`.
 - Alterados: os arquivos em **Afeta**, `src/memory-ui.js`, `src/styles.css` e os testes de Parkwood, Casa Loma e progressão.
-- **Verificado**: 692 testes de `node --test tests/*.test.js` passam. `npm run check:importer` não terminou no tempo deste ambiente (nenhum arquivo Python mudou). Build normal e de Pages, com `check-pages-dist`. No navegador (Chromium, renderização por software): entrar pelo prédio, café, massa com camarão, tteokbokki, três memórias, sair e entrar três vezes seguidas sem crescer a contagem de geometrias; o mesmo fluxo em 390×780 com toque.
+- **Verificado**: 694 testes de `node --test tests/*.test.js` passam. `npm run check:importer` não terminou no tempo deste ambiente (nenhum arquivo Python mudou). Build normal e de Pages, com `check-pages-dist`. No navegador (Chromium, renderização por software): entrar pelo prédio, café, massa com camarão, tteokbokki, três memórias, sair e entrar três vezes seguidas sem crescer a contagem de geometrias; o mesmo fluxo em 390×780 com toque.
 - **Medido**: 58 a 84 draw calls e cerca de 187 mil triângulos com o personagem dentro de casa, contra 481 e 1,4 milhão na calçada do prédio.
+- **Revisões 3 e 4**: no Chromium com renderização por software, em 960×600 e 390×780 com toque: café, massa e tteokbokki até o consumo, com a página recarregada enquanto o pedido estava na porta. Entrar e sair quatro vezes não aumenta geometrias nem texturas. A casa sem o personagem usa 74 draw calls e 124 mil triângulos.
 - **No Mac do dono** (M4 Pro, antes da revisão 1): 60 FPS dentro e fora de casa; entrar leva 0,7 s e sair, 0,6 s.
 - **De fora**: FPS e memória em celular real não foram medidos. Portas de armário, geladeira e lavanderia não abrem; o espelho não reflete. Começar um jogo novo em casa e o conteúdo final das memórias ficam para a V21 (#56).
 

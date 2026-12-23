@@ -20,10 +20,11 @@ export const EFFECTS=Object.freeze({
 // The most she can ever move: a drink and a meal together.
 export const MAX_SPEED_FACTOR=3;
 
-// Products. `policy`: 'consume' (the effect applies as part of the payment: no item, no slot) or 'store' (an item goes to the bag).
+// Products. `policy`: 'consume' (the effect applies as part of the payment: no item, no slot),
+// 'store' (an item goes to the bag) or 'serve' (paid now, eaten later: the effect comes from `prepare`, spec 0118).
 // `done`: the short confirmation. A shop (shops.js) lists product ids; it never carries a price.
 const cafe=(id,name)=>({id,name,price:PRICES.cafeDrink,policy:'consume',effect:'drink-boost',done:`${name} consumed · 2× Speed Boost`});
-const delivery=(id,name)=>({id,name,price:PRICES.meal,policy:'consume',effect:'meal-boost',done:`${name} delivered · 2× Speed Boost`});
+const delivery=(id,name)=>({id,name,price:PRICES.meal,policy:'serve',effect:'meal-boost',done:`${name} delivered`});
 export const PRODUCTS=Object.freeze({
   'coffee':cafe('coffee','Coffee'),
   'iced-coffee':cafe('iced-coffee','Iced Coffee'),
@@ -136,12 +137,12 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
     if(refusal)return fail(refusal);
     if(state.wallet<product.price)return fail(FAILURE.funds);
     if(product.policy==='store'&&(!catalogue[product.item]||!canAdd(state.inventory,product.item,1,catalogue)))return fail(FAILURE.full);
-    if(product.policy==='consume'&&!effects[product.effect])return fail(FAILURE.invalid);
+    if(product.policy!=='store'&&!effects[product.effect])return fail(FAILURE.invalid);
     return atomic(()=>{
       state.wallet-=product.price;
       let itemId=null;
       if(product.policy==='store'){addItem(state.inventory,product.item,1,catalogue);itemId=product.item;}
-      else applyEffect(product.effect);
+      else if(product.policy==='consume')applyEffect(product.effect);
       const receipt=record(eco,{id:eventId,kind:'purchase',locationId,productId,itemId,amount:product.price,policy:product.policy,effect:product.effect??null});
       gs.save();
       // Typed events, exactly once: the purchase carries the exact establishment/location and product (V17 predicates match on both);
@@ -153,7 +154,7 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
     });
   }
 
-  // Spec 0118 (V20): something made at home. Free: only its effect applies. No receipt, since nothing was paid.
+  // Spec 0118 (V20): something eaten or drunk at home. Only its effect applies: it was free, or `purchase` was paid when it arrived.
   function prepare({eventId,locationId,productId,effect}){
     if(!eventId||!locationId||!productId||!effects[effect])return fail(FAILURE.invalid);
     applyEffect(effect);gs.save();

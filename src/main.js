@@ -838,8 +838,8 @@ function markerWanted(id){
 // What the action key does here, if anything: a shop (one product buys at once, several open a menu), a job-giver or a receiver.
 function worldInteraction([x,z]){
   if(stats.home){
-    const near=stats.home.near([x,z]);
-    return near&&(!homeActions.task||near.id==='door')?{kind:'home',homeId:near.id,label:near.label}:null;
+    const near=stats.home.near([x,z]),offer=near&&homeActions.at(near.id);
+    return offer?{kind:'home',homeId:near.id,label:offer.label}:null;
   }
   if(!placedShops.length&&!worldMarkerList.length&&!homeDoor)return null;
   const found=[],shop=nearestShop(placedShops,[x,z]);
@@ -866,7 +866,7 @@ function runWorldInteraction(action){
 }
 // ---- Spec 0118 (V20): the apartment at 6 Parkwood Ave ---------------------------------------------------------------------------
 let homeDoor=null,outdoorCamera=null;
-const homeActions=createHomeActions(economy);
+const homeActions=createHomeActions(economy,gameState);
 const HOME_CAMERA={distance:3.3,pitch:.3,minDistance:1.6,maxDistance:5,maxPitch:1.15,minimumBodyDistance:1.25};
 // On the balcony the camera comes closer and levels out, so that the sky is not cut by the top of the window. Dragging still works.
 const BALCONY_CAMERA={distance:2.5,pitch:.06};
@@ -905,8 +905,18 @@ async function leaveHome(){
   if(cancelled)showToast('You left before it was ready. Nothing was charged.',3500);
 }
 function runHomeAction(id){
+  const offer=homeActions.at(id);
+  if(!offer)return;
+  if(offer.use){
+    const result=homeActions.use(id);
+    if(result.consumed)applyEffects(true);
+    showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?4500:2500);
+    return;
+  }
   if(id==='door'){void leaveHome();return;}
   if(id==='coffee'){startHomeTask('coffee',COFFEE);return;}
+  const no=homeActions.refusal(HOME_MENUS[id].options[0]);
+  if(no){showToast(no,3500);return;}
   showHomeMenu(id);
 }
 function showHomeMenu(id,message=null){
@@ -920,18 +930,22 @@ function showHomeMenu(id,message=null){
 function startHomeTask(kind,option){
   const started=homeActions.start(option);
   if(!started.ok){if(HOME_MENUS[kind]&&modalOpen)showHomeMenu(kind,started.message);else showToast(started.message);return;}
-  closeModal();stats.home.setTask(kind);showToast(started.message,option.seconds*1000+600);
+  closeModal();showToast(started.message,option.seconds*1000+600);
 }
 function updateHome(dt){
   if(!stats.home||manager.loading)return;
   const finished=homeActions.tick(dt);
+  if(stats.home.revision!==homeActions.revision){
+    const option=homeActions.task?.option;
+    stats.home.sync({revision:homeActions.revision,task:option===COFFEE?'coffee':HOME_MENUS.stove.options.includes(option)?'stove':null,waiting:homeActions.waiting,offers:id=>Boolean(homeActions.at(id))});
+  }
   if(!finished)return;
   const {option,result}=finished;
-  if(!result.ok){stats.home.setTask(null);showToast(result.message,3200);return;}
-  stats.home.serve(option.prop);renderWallet();applyEffects(true);
+  if(!result.ok){showToast(result.message,3200);return;}
+  renderWallet();
   const unlocked=progression.handle({type:'interaction',objectId:option.objectId});
   if(unlocked.memories.length||unlocked.achievements.length){unlockNotes.push(unlocked);updateMemoryProgress();}
-  showToast(result.message+unlockText(flushUnlocks()),4000);
+  showToast(result.message+unlockText(flushUnlocks()),6500);
 }
 function buyProduct(shop,productId,{fromMenu=false}={}){
   const result=economy.purchase({eventId:economy.nextEventId(`${shop.id}:${productId}`),locationId:shop.id,productId});

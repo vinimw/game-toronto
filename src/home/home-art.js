@@ -362,6 +362,27 @@ function balcony(b){
   b.rod('plain',3.8,.695,-.3,.76,.07,.085,0x9db58d,14);b.bar('plain',[3.8,.76,-.3],[3.82,.9,-.31],.014,0x5a4330);for(const [dx,y,dz,q] of [[.02,.96,0,.08],[-.06,.9,.03,.055],[.08,.9,-.02,.055]])b.ball('plain',3.8+dx,y,-.3+dz,q,q*.6,q,0x3c6a45);b.rod('plain',3.8,.365,-.3,.42,.06,.1,0xc4b189,14);
 }
 
+// Plan spots of what waits to be taken, where its sparkles rise.
+const DOOR_BAG=[3.25,.02,12.5],READY={coffee:[.5,1.02,.88],table:[2.78,.86,1.62],door:[DOOR_BAG[0],.35,DOOR_BAG[2]]};
+// "This is ready": a pulsing golden halo with small stars rising out of it.
+function sparkles(root){
+  const draw=paint=>{const c=document.createElement('canvas');c.width=c.height=64;paint(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;};
+  const halo=draw(g=>{const s=g.createRadialGradient(32,32,0,32,32,32);s.addColorStop(0,'rgba(255,226,150,.9)');s.addColorStop(.4,'rgba(255,206,110,.35)');s.addColorStop(1,'rgba(255,200,90,0)');g.fillStyle=s;g.fillRect(0,0,64,64);});
+  const star=draw(g=>{g.fillStyle='#fff3c4';g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?6:31;g.lineTo(32+Math.cos(a)*r,32+Math.sin(a)*r);}g.fill();});
+  const sprite=(map,parent)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));s.renderOrder=6;parent.add(s);return s;};
+  const spots=Object.entries(READY).map(([id,[x,y,z]])=>{
+    const group=new THREE.Group(),[px,pz]=placed([x,z]);group.name='home:ready-'+id;group.visible=false;group.position.set(px,y,pz);root.add(group);
+    return {id,group,halo:sprite(halo,group),stars:Array.from({length:7},()=>sprite(star,group))};
+  });
+  return {
+    show(ids){for(const s of spots)s.group.visible=ids.includes(s.id);},
+    animate(time){for(const s of spots)if(s.group.visible){
+      const pulse=.5+.5*Math.sin(time*3);s.halo.scale.setScalar(.5+pulse*.14);s.halo.material.opacity=.45+pulse*.3;
+      s.stars.forEach((star,i)=>{const k=(time*.45+i/s.stars.length)%1,a=i*2.4+time*.5;star.position.set(Math.cos(a)*(.1+k*.09),-.06+k*.5,Math.sin(a)*(.1+k*.09));star.scale.setScalar(.04+.12*Math.sin(k*Math.PI));star.material.opacity=Math.sin(k*Math.PI);star.material.rotation=time+i;});
+    }},
+  };
+}
+
 // Things that appear after an action, hidden until then.
 function props(root,materials){
   const out={},make=(name,at,fillGroup)=>{const g=new THREE.Group();g.name='home-prop:'+name;g.visible=false;const [x,z]=placed([at[0],at[2]]);g.position.set(x,at[1],z);const b=builder(materials,{plan:false});fillGroup(b);b.build(g);root.add(g);out[name]=g;return g;};
@@ -375,7 +396,8 @@ function props(root,materials){
   make('tteokbokki',table,b=>{bowl(b,0xc93a1e);const r=seeded(8);for(let i=0;i<12;i++)b.put('plain',new THREE.CapsuleGeometry(.013,.05,3,8).rotateZ(1.57).rotateY(r()*3).translate((r()-.5)*.14,.076,(r()-.5)*.14),0xf0a184);b.ball('plain',.04,.08,.02,.028,.022,.022,0xfbf7ea);});
   make('hot-pot',table,b=>{b.rod('gloss',0,0,0,.09,.13,.15,0xb9bcbf,26);b.disc('plain',0,.08,0,.142,0xb8432a);b.box('gloss',-.004,.05,-.145,.004,.094,.145,0xb9bcbf);const r=seeded(9);for(let i=0;i<16;i++)b.ball('plain',(r()-.5)*.2,.084,(r()-.5)*.2,.02,.01,.016,[0xf3ead6,0x6fa04c,0xe7a08c,0xd9b06a][i%4]);});
   make('burger',table,b=>{plate(b);b.rod('plain',-.03,.018,0,.04,.055,.058,0xcf9147,20);b.rod('plain',-.03,.04,0,.047,.066,.066,0x78a83f,14);b.rod('plain',-.03,.047,0,.068,.057,.057,0x5a3120,20);b.slab('plain',-.03,.071,0,.105,.006,.105,0xf4b52e,{ry:.4});b.ball('plain',-.03,.076,0,.06,.044,.06,0xd89a4e);for(let i=0;i<9;i++)b.slab('plain',.075+(i%3)*.013,.04,-.04+i*.01,.01,.07,.01,0xf0c14d,{rz:-.5+(i%4)*.3});});
-  make('delivery-bag',[3.24,.75,1.56],b=>{b.box('plain',-.09,0,-.065,.09,.25,.065,0xb98f5f);b.slab('plain',0,.27,0,.18,.05,.012,0xa67f52,{rx:.3});});
+  const bag=b=>{b.box('plain',-.09,0,-.065,.09,.25,.065,0xb98f5f);b.slab('plain',0,.27,0,.18,.05,.012,0xa67f52,{rx:.3});};
+  make('delivery-bag',[3.24,.75,1.56],bag);make('door-bag',DOOR_BAG,bag).scale.setScalar(1.7);
   return out;
 }
 
@@ -394,9 +416,10 @@ export function buildHomeArt(scene,treePack=null){
   // Steam: a few soft puffs shared by the mug and the pan.
   const puff=document.createElement('canvas');puff.width=puff.height=64;{const g=puff.getContext('2d'),s=g.createRadialGradient(32,32,0,32,32,32);s.addColorStop(0,'rgba(255,255,255,.8)');s.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=s;g.fillRect(0,0,64,64);}
   const map=new THREE.CanvasTexture(puff),steam=Array.from({length:6},()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,opacity:0}));s.visible=false;root.add(s);return s;});
-  let steamAt=null;
+  let steamAt=null;const ready=sparkles(root);
   return {root,items,hung,trees:view.root.getObjectByName('home:trees'),
+    showReady:ready.show,
     setSteam(at){steamAt=at;for(const s of steam)s.visible=Boolean(at);},
-    animate(time){if(!steamAt)return;steam.forEach((s,i)=>{const k=(time*.42+i/steam.length)%1;s.position.set(steamAt[0]+Math.sin(time*1.3+i*2)*.02,steamAt[1]+k*.34,steamAt[2]+Math.cos(time+i)*.02);s.scale.setScalar(.06+k*.15);s.material.opacity=.34*Math.sin(k*Math.PI);});},
+    animate(time){ready.animate(time);if(!steamAt)return;steam.forEach((s,i)=>{const k=(time*.42+i/steam.length)%1;s.position.set(steamAt[0]+Math.sin(time*1.3+i*2)*.02,steamAt[1]+k*.34,steamAt[2]+Math.cos(time+i)*.02);s.scale.setScalar(.06+k*.15);s.material.opacity=.34*Math.sin(k*Math.PI);});},
   };
 }

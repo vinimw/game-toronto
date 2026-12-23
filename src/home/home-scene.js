@@ -10,8 +10,10 @@ import {addMemoryMarkers} from '../memory-markers.js';
 import {memories} from '../memories.js';
 import {createWorldMarkers} from '../world-markers.js';
 import {buildHomeArt} from './home-art.js';
+import {DELIVERY,DISHES} from './home-actions.js';
 import {ANCHORS,HOME_BBOX,HOME_ID,HANGING,HOME_RADIUS,HOME_SCALE,HOME_SPAWN,MEMORY_SPOTS,homeCameraWalls,homeSolids,nearestAnchor,placed,toWorld} from './home-layout.js';
 
+const DELIVERY_IDS=DELIVERY.map(o=>o.id),MEAL_IDS=[...DISHES.map(o=>o.id),...DELIVERY_IDS];
 export const homeMemoryPoints=()=>memories.filter(m=>m.regionId===HOME_ID)
   .map(m=>({memory:{...m,radius:MEMORY_SPOTS[m.homeSpot].radius},position:toWorld(MEMORY_SPOTS[m.homeSpot].at)}));
 
@@ -41,7 +43,7 @@ function buildHome(scene,world,{pack,release}){
   for(const m of markers.markers.values())m.group.scale.set(.34,.5,.34);
   scene.add(markers.root);
   const canWalk=createWalkTest(world.features,world.bbox);
-  let quality='high',served=null;
+  let quality='high',offered=()=>true;
   const show=(name,on)=>{if(art.items[name])art.items[name].visible=on;};
   const above=([x,y,z])=>{const [px,pz]=placed([x,z]);return [px,y,pz];},
     steamOver={brewing:above([.28,1.12,.83]),coffee:above([.5,1.02,.88]),pan:above([.46,.97,1.36]),table:above([2.78,.82,1.62])};
@@ -51,18 +53,19 @@ function buildHome(scene,world,{pack,release}){
     standAt:()=>0,terrain:undefined,streaming:undefined,environment:'home',landmarks:[],
     setQuality(profile){quality=profile;},
     updateCharacterShadow:position=>shadow(position,quality),
-    animateMemoryMarkers(time){glow(time);art.animate(time);markers.update(time,[0,0]);},
+    animateMemoryMarkers(time){glow(time);art.animate(time);markers.update(time,[0,0],{wanted:offered});},
     // The pictures of the trees belong to the asset manager, which may still use them outside.
     dispose(){for(const tree of [...art.trees.children]){tree.removeFromParent();tree.geometry.dispose();tree.material.dispose();tree.dispose();}release();},
     home:{
       near:position=>nearestAnchor(position),
-      // What the kitchen and the table show: 'working' while it is being made, then the result.
-      setTask(kind){show('coffee',false);show('pan',kind==='stove');art.setSteam(kind==='stove'?steamOver.pan:kind==='coffee'?steamOver.brewing:null);},
-      serve(name){
-        show('pan',false);
-        if(name==='coffee'){show('coffee',true);art.setSteam(steamOver.coffee);return;}
-        if(served)show(served,false);
-        served=name;show(name,true);show('delivery-bag',['tteokbokki','hot-pot','burger'].includes(name));art.setSteam(steamOver.table);
+      revision:-1, // of the home actions this scene last drew
+      // Shows what is being made and what waits: `task` is the spot at work, `offers(id)` whether that spot offers anything.
+      sync({revision,task,waiting:{table,door,coffee},offers}){
+        this.revision=revision;offered=offers;
+        for(const name of MEAL_IDS)show(name,name===table);
+        show('delivery-bag',DELIVERY_IDS.includes(table));show('door-bag',Boolean(door));show('coffee',coffee);show('pan',task==='stove');
+        art.showReady([coffee&&'coffee',table&&'table',door&&'door'].filter(Boolean));
+        art.setSteam(task==='stove'?steamOver.pan:task==='coffee'?steamOver.brewing:table?steamOver.table:coffee?steamOver.coffee:null);
       },
     },
   };

@@ -61,25 +61,46 @@ test('three provisional memories, at the bathtub, the bed and the balcony, with 
   for(const m of home){assert.equal(m.demo,true);assert.equal(m.image,null);assert.ok(MEMORY_SPOTS[m.homeSpot]);}
 });
 
-test('coffee and the three dishes are free, take a moment and give the boost',()=>{
-  const {gs,eco,clock}=setup(),actions=createHomeActions(eco),before=eco.balance();
+test('coffee and the three dishes are free, take a moment, and give the boost only when she has them',()=>{
+  const {gs,eco}=setup(),actions=createHomeActions(eco,gs),before=eco.balance(),active=()=>eco.activeEffects().map(e=>e.id);
   assert.deepEqual(DISHES.map(d=>d.id),['shrimp-pasta','pork-rice','chicken-rice']);
-  for(const option of [COFFEE,...DISHES]){
+  for(const [spot,option,effect] of [['coffee',COFFEE,'drink-boost'],...DISHES.map(d=>['table',d,'meal-boost'])]){
+    delete gs.state.progress.effects;
     assert.ok(actions.start(option).ok);assert.equal(actions.start(COFFEE).ok,false,'one thing at a time');
     assert.equal(actions.tick(option.seconds-.5),null);
     const done=actions.tick(1);assert.equal(done.option,option);assert.ok(done.result.ok);
-    assert.equal(eco.balance(),before);clock.t+=1000;
+    assert.deepEqual(active(),[],'nothing before it is consumed');
+    assert.equal(actions.start(option).ok,false,'not again until this one is finished');
+    assert.ok(actions.at(spot).use);assert.ok(actions.use(spot).ok);
+    assert.deepEqual(active(),[effect]);assert.equal(actions.use(spot).ok,false,'only once');
+    assert.equal(eco.balance(),before);assert.equal(actions.at(spot).use,undefined);
   }
-  assert.ok(gs);assert.equal(actions.task,null);
+  assert.equal(actions.task,null);
 });
 
-test('a delivery is charged once, on arrival; leaving or having no money costs nothing',()=>{
-  const {eco}=setup(),actions=createHomeActions(eco),before=eco.balance();
+test('a delivery is charged once, on arrival; then the door only hands it over, and it is eaten at the table',()=>{
+  const {gs,eco}=setup(),actions=createHomeActions(eco,gs),before=eco.balance();
   assert.deepEqual(DELIVERY.map(d=>d.id),['tteokbokki','hot-pot','burger']);
   assert.ok(actions.start(DELIVERY[0]).ok);assert.equal(actions.cancel(),true);assert.equal(actions.tick(99),null);assert.equal(eco.balance(),before);
+  assert.equal(actions.at('door').label,'Leave the apartment');
   assert.ok(actions.start(DELIVERY[1]).ok);assert.equal(eco.balance(),before,'nothing is charged while waiting');
+  assert.ok(actions.at('door').use,'no way out while the courier is coming');assert.equal(actions.use('door').ok,false);
   assert.ok(actions.tick(99).result.ok);assert.equal(eco.balance(),before-PRODUCTS['hot-pot'].price);
-  const poor=actions.start(DELIVERY[2]);assert.equal(poor.ok,false);assert.equal(actions.task,null);
+  assert.equal(eco.activeEffects().length,0);assert.equal(actions.at('table'),null);
+  assert.equal(actions.start(DISHES[0]).ok,false,'one meal at a time');
+  // A reload with the order at the door: a new set of actions over the same save.
+  const later=createHomeActions(eco,createGameState({getItem:()=>JSON.stringify({version:3,...gs.state}),setItem(){}}));
+  assert.equal(later.at('door').label,'Pick up your order: Hot pot');
+  assert.ok(actions.use('door').ok);assert.equal(actions.at('door').label,'Leave the apartment');
+  assert.equal(eco.activeEffects().length,0);
+  assert.ok(actions.use('table').ok);assert.deepEqual(eco.activeEffects().map(e=>e.id),['meal-boost']);
+  assert.equal(eco.balance(),before-PRODUCTS['hot-pot'].price,'eating is not a second charge');
+  assert.equal(actions.start(DELIVERY[2]).message,'Not enough money');assert.equal(actions.task,null);
+});
+
+test('a damaged save leaves nothing stuck at home',()=>{
+  const {gs,eco}=setup();gs.state.progress.home={table:'stone',door:'shrimp-pasta',coffee:'yes'};
+  assert.deepEqual(createHomeActions(eco,gs).waiting,{table:null,door:null,coffee:false});
 });
 
 test('the menus list every option with its price',()=>{
