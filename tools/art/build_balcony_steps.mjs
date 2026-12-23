@@ -2,10 +2,10 @@
 // Usage: node tools/art/build_balcony_steps.mjs <recording of Freesound #167685>   (needs ffmpeg)
 import {execFileSync} from 'node:child_process';
 import {mkdirSync,writeFileSync} from 'node:fs';
-import {STEP_CLIPS,STEP_CLIP_SECONDS} from '../../src/home/home-sounds.js';
+import {STEP_CLIPS,STEP_CLIP_SECONDS} from '../../src/audio-output.js';
 
 const RATE=22050,STEPS=[3.14,5.56,7.93,9.08,10.26],OUT='public/assets/home/balcony-steps.wav';
-if(STEPS.length!==STEP_CLIPS)throw Error('home-sounds.js expects '+STEP_CLIPS+' steps');
+if(STEPS.length!==STEP_CLIPS)throw Error('audio-output.js expects '+STEP_CLIPS+' steps');
 // The low-pass takes the hard click of the shoe away; the high-pass, the rumble of the corridor.
 const raw=execFileSync('ffmpeg',['-loglevel','error','-i',process.argv[2],'-ac','1','-af','highpass=f=70,lowpass=f=2600:p=1','-ar',String(RATE),'-f','f32le','-'],{maxBuffer:1<<28});
 const sound=new Float32Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length)),length=Math.round(STEP_CLIP_SECONDS*RATE);

@@ -48,7 +48,8 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   // Spec 0018: kerbs, lamps and docks over the whole playable box (was the 0015 block only).
   const plan=streetPlan(world,world.city?.area);
   // Spec 0109: what is drawn over the ground, for her feet; the playable squares add theirs as they are built.
-  if(world.city&&ground){world.city.footing=createStreetFooting();world.city.footing.add('scene',world.bbox,streetFootprint(world,plan.kerbs));}
+  if(world.city&&ground){world.city.footing=createStreetFooting();world.city.footing.add('scene',world.bbox,streetFootprint(world,plan.kerbs));
+    world.city.footing.cover('scene',world.bbox,world.features.filter(f=>f.kind==='green'&&f.points?.length>2).map(f=>({points:f.points,height:0,grass:true})));}
   let quality='high',streets=null,surfaces=null,furniture=null,buildings=null,station=null,gate=null,disposed=false;
   // Spec 0017: Toronto street furniture and building art, all from the same OSM snapshot.
   const canopies=world.features.filter(f=>f.kind==='canopy'&&f.visual!=='ttc-station').map(f=>f.points);
