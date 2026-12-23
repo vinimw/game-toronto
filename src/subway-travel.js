@@ -31,6 +31,19 @@ export const STATION_TIPS={
   'north-york-centre-station':'*Mel Lastman Square* is just across *Yonge St*.',
   'broadview-station':'Walk south on *Broadview Ave* to watch the sunset from *Riverdale Park*.',
 };
+// Spec 0119: the stations east of University Ave. Their tips are written, their round pictures are not made yet (the screen uses the subway icon).
+export const NEW_STATION_TIPS={
+  'king-station':'*King St* runs east and west from the station; *Union Station* is a short walk south on *Yonge St*.',
+  'queen-station':'*Queen St* meets *Yonge St* here, with the *Eaton Centre* just to the north.',
+  'dundas-station':'*Sankofa Square* and the billboards of *Dundas St* are right outside the station.',
+  'college-station':'*College Park* and *Carlton St* are at the doors; *Yonge St* runs both ways.',
+  'wellesley-station':'*Yonge St* carries on north to *Bloor St*; *Church St* is a block east.',
+  'bloor-yonge-station':'*Bloor St* and *Yonge St* cross above the platforms; *Yorkville* is a short walk west.',
+  'rosedale-station':'The *Rosedale Valley* ravine is just north and *Bloor St E* runs south of the station.',
+  'bay-station':'*Yorkville* and the shops of *Bloor St W* are on both sides of *Bay St*.',
+  'sherbourne-station':'*Bloor St E* leads east to the *Prince Edward Viaduct*; *Cabbagetown* is to the south.',
+  'castle-frank-station':'The *Don Valley* starts just east; *Bloor St E* crosses it on the viaduct.',
+};
 export const GENERAL_TIP='Use *subway stations* to move quickly around *Toronto*.';
 
 // Everything the screen shows about one trip, or null when there is no route.
@@ -53,7 +66,7 @@ export function subwayTrip(from,to,names={}){
     from:{id:from,name:name(from)},to:{id:to,name:name(to)},
     color:segments.at(-1).color,stops,segments,
     transfers:stops.filter(stop=>stop.transfer).map(stop=>stop.name),
-    tip:STATION_TIPS[to]??GENERAL_TIP,
+    tip:STATION_TIPS[to]??NEW_STATION_TIPS[to]??GENERAL_TIP,
   };
 }
 

@@ -64,7 +64,7 @@ export function buildTtcEntrances(world,data,stations=[],quality='high',{station
   }
   // Each entrance: the name on its headhouse, a door on a building, or a stair enclosure.
   for(const point of entrances){
-    const p=[point.x,point.z],known=byEntrance.get(point.osmId),name=known?.station.name?.toUpperCase()??'';
+    const known=byEntrance.get(point.osmId),p=known?.entrance.door??[point.x,point.z],name=known?.station.name?.toUpperCase()??'';
     let host=null,edge=null;
     for(const b of buildings){
       const ring=normalizeRing(b.points);if(!ring)continue;
@@ -117,10 +117,15 @@ export function buildTtcEntrances(world,data,stations=[],quality='high',{station
     const names=new Map();
     for(const s of signs){
       const map=s.text==='TTC'?roundel:names.get(s.text)??(()=>{const t=signTexture(s.text);names.set(s.text,t);owned.push(t);return t;})();
-      const material=new THREE.MeshBasicMaterial({map,transparent:s.text==='TTC',alphaTest:s.text==='TTC'?.5:0,side:s.both?THREE.DoubleSide:THREE.FrontSide});
-      const geometry=new THREE.PlaneGeometry(s.width,s.height),m=new THREE.Mesh(geometry,material);
-      m.position.set(s.at[0],s.y,s.at[1]);m.rotation.y=Math.atan2(s.n[0],s.n[1]);m.name='toronto:ttc-sign:'+s.text;
-      root.add(m);owned.push(geometry,material);
+      const material=new THREE.MeshBasicMaterial({map,transparent:s.text==='TTC',alphaTest:s.text==='TTC'?.5:0,side:THREE.FrontSide});
+      const geometry=new THREE.PlaneGeometry(s.width,s.height);
+      // Spec 0119: a roundel on a post is two planes back to back, each 0.12 m off the post, so neither reads mirrored or sits behind the pole.
+      for(const turn of s.both?[0,Math.PI]:[0]){
+        const side=turn?-1:1,m=new THREE.Mesh(geometry,material);
+        m.position.set(s.at[0]+(s.both?s.n[0]*.12*side:0),s.y,s.at[1]+(s.both?s.n[1]*.12*side:0));
+        m.rotation.y=Math.atan2(s.n[0],s.n[1])+turn;m.name='toronto:ttc-sign:'+s.text;root.add(m);
+      }
+      owned.push(geometry,material);
     }
   }
   return {root,obstacles,cameraObstacles,stats:{entrances:entrances.length,signs:signs.length},

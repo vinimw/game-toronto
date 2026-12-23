@@ -185,7 +185,7 @@ test('revisão 2: St Patrick has a metro portal at each of its four entrances; t
   for(const p of portals){const c=portalAura(p).center;assert.equal(metroPortalAt([station],c)?.id,'st-patrick-station');
     assert.ok(Math.hypot(c[0]-p.entrance[0],c[1]-p.entrance[1])<1.2,'the aura stands at its entrance');}
   // Other stations keep their single main portal.
-  assert.ok(metroRegistry(data).filter(s=>!['st-patrick-station','eglinton-station','sheppard-yonge-station','north-york-centre-station'].includes(s.id)).every(s=>stationPortals(s).length===1));
+  assert.ok(metroRegistry(data).filter(s=>!['st-patrick-station','eglinton-station','sheppard-yonge-station','north-york-centre-station','king-station','queen-station','dundas-station','college-station','wellesley-station','bloor-yonge-station','rosedale-station','bay-station','sherbourne-station','castle-frank-station'].includes(s.id)).every(s=>stationPortals(s).length===1));
   const spawn=spawnPoint(landmarks,'chinatown:st-patrick');assert.deepEqual(spawn.position,station.destination);
 });
 

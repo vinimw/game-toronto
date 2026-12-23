@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync,statSync} from 'node:fs';
 import * as THREE from 'three';
-import {atSunset,createSunset,domeGeometry,skyDirection,SKY_ASSET,SUN_BEARING,SUN_ELEVATION,SUNSET_AREA,SUNSET_LOOK} from '../src/sunset.js';
+import {atSunset,createSunset,domeGeometry,nearSunset,skyDirection,SKY_ASSET,SUN_BEARING,SUN_ELEVATION,SUNSET_AREA,SUNSET_LOOK,SUNSET_RAMP,sunsetAmount} from '../src/sunset.js';
 import {createCharacterShadow} from '../src/world-shadows.js';
 import {buildRiverdalePark,fenceBays,LOOKOUT,outset} from '../src/riverdale-park.js';
 import {roofGeometry} from '../src/riverdale-view.js';
@@ -22,19 +22,26 @@ const BOX=[8200,-3000,9200,-1600],CN_TOWER=landmarks.landmarks.find(l=>l.id==='c
 const bearingTo=(x,z)=>(Math.atan2(x-LOOKOUT.x,-(z-LOOKOUT.z))*180/Math.PI+360)%360;
 const inRing=([x,z],ring)=>ring.reduce((hit,[ax,az],i)=>{const [bx,bz]=ring[(i+ring.length-1)%ring.length];return (az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax?!hit:hit;},false);
 
-test('the whole area plays and is apart from the rest of the map',()=>{
+test('the whole area plays and is joined to downtown on foot',()=>{
   const status=new Map(city.sectors.map(s=>[s.id,s]));
   for(let col=BOX[0]/200;col<BOX[2]/200;col++)for(let row=BOX[1]/200;row<BOX[3]/200;row++){
     const s=status.get(`toronto:${col}:${row}`);
     assert.equal(s?.status,'playable',`${col}:${row}`);assert.ok(existsSync(file('public/'+s.context)),s.context);
   }
-  // Daylight and sunset never meet on foot: the light changes only for this area, and no other playable square lies in it or within 200 m of it.
-  for(const s of city.sectors.filter(s=>s.status==='playable')){
-    // (One more square on the east edge plays, under a Danforth shop that stands across the line.)
-    const own=s.bounds[0]>=BOX[0]&&s.bounds[2]<=BOX[2]+200&&s.bounds[1]>=BOX[1]&&s.bounds[3]<=BOX[3];
-    const [w,n,e,so]=SUNSET_AREA,apart=s.bounds[2]<=w-200||s.bounds[0]>=e+200||s.bounds[3]<=n-200||s.bounds[1]>=so+200;
-    assert.ok(own||apart,s.id);
-  }
+  // Spec 0119: the area is joined to downtown on foot now, along Bloor St E and the Prince Edward Viaduct: every square from Yonge St to the valley plays.
+  for(let col=29;col<BOX[0]/200;col++)for(let row=-14;row<=-10;row++)assert.equal(status.get(`toronto:${col}:${row}`)?.status,'playable',`${col}:${row}`);
+});
+
+test('the sunset fades in over 500 m, from either side, and is the whole sunset inside',()=>{
+  const [west,north,east,south]=SUNSET_AREA,mid=(north+south)/2;
+  assert.equal(sunsetAmount(west-1,mid),0);assert.equal(sunsetAmount(0,0),0);
+  assert.equal(sunsetAmount(west+SUNSET_RAMP,mid),1);assert.equal(sunsetAmount(LOOKOUT.x,LOOKOUT.z),1);
+  let last=0;for(let x=west;x<=west+SUNSET_RAMP;x+=25){const a=sunsetAmount(x,-2200);assert.ok(a>=last,'it only grows going east');assert.ok(a-last<.12,'and never jumps');last=a;}
+  assert.ok(sunsetAmount(west+SUNSET_RAMP/2,-2200)>.4&&sunsetAmount(west+SUNSET_RAMP/2,-2200)<.6);
+  assert.equal(sunsetAmount(east+1,mid),0);assert.equal(sunsetAmount(8800,north-1),0);assert.equal(sunsetAmount(8800,south+1),0);
+  assert.ok(nearSunset(west-300,mid)&&!nearSunset(west-500,mid),'the park and the view are built a little before');
+  // Bloor St E at the viaduct (x 7860) lies in the ramp: neither day nor sunset.
+  assert.ok(sunsetAmount(7860,-2290)>0&&sunsetAmount(7860,-2290)<1);
 });
 
 test('Broadview Station is on Line 2 and brings her here',()=>{
@@ -82,10 +89,14 @@ test('the sunset dresses the lights and gives the day back',()=>{
   shadow(new THREE.Vector3(10,0,10),'high');
   const toward=sun.position.clone().sub(sun.target.position).normalize();
   assert.ok(toward.y>.1&&toward.y<.3,'a low sun');assert.ok(toward.angleTo(skyDirection(SUN_BEARING,SUN_ELEVATION))<.2,'the light comes from the disc');
+  // Spec 0119: half way along the ramp the lights stand between the day's and the sunset's.
+  sunset.update([SUNSET_AREA[0]+SUNSET_RAMP/2,-2200],camera);assert.ok(sunset.active&&sunset.amount>.4&&sunset.amount<.6);
+  assert.ok(sun.intensity>2&&sun.intensity<SUNSET_LOOK.sun.strength,'the sun is between the two');assert.ok(camera.far>4200&&camera.far<SUNSET_LOOK.far);
+  assert.ok(scene.getObjectByName('toronto:sunset-sky').material.opacity>.4&&scene.getObjectByName('toronto:sunset-sky').material.opacity<.6);
   sunset.update([0,0],camera);
   assert.deepEqual([scene.background,scene.fog,sun.color.getHex(),sun.intensity,hemi.intensity],before);
   assert.equal(camera.far,4200);assert.equal(scene.getObjectByName('toronto:sunset-sky').visible,false);
-  assert.deepEqual(glow,[1,0]);assert.deepEqual(evening,[true,false]);
+  assert.equal(glow.at(-1),0);assert.equal(glow.at(0)>0,true);assert.equal(evening.at(-1),false);assert.equal(evening.includes(true),true);
   shadow(new THREE.Vector3(10,0,10),'high');
   assert.ok(sun.position.clone().sub(sun.target.position).normalize().angleTo(new THREE.Vector3(-44,63,-32).normalize())<.01,'the day sun is back');
 });

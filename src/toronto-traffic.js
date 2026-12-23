@@ -19,12 +19,14 @@ const resample=points=>{
 };
 // Centre of the outermost lane of one direction (+1 along the chain, -1 against it),
 // following the tapered edges so the path never jumps where the lane count changes.
+const CAR_HALF=1.0;
 function lanePath(chain,direction){
   const points=[];
   for(let s=0;s<=chain.length;s+=1){
     const x=sectionAt(chain,s),count=direction>0?x.forward:x.backward;
     if(!count)return null;
-    const offset=direction>0?x.rightEdge-x.laneWidth/2:x.leftEdge+x.laneWidth/2;
+    // Spec 0119: a lane narrower than a car (the six lanes of the Prince Edward Viaduct) is centred where the car's body stays inside the edge.
+    const offset=direction>0?x.rightEdge-Math.max(x.laneWidth/2,CAR_HALF):x.leftEdge+Math.max(x.laneWidth/2,CAR_HALF);
     const p=at(chain.points,chain.cum,s,offset);points.push([p.x,p.z]);
   }
   return direction>0?points:points.reverse();
