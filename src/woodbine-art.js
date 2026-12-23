@@ -240,7 +240,14 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   }
   const rand=seeded(77),beach=world.features.find(f=>f.name==='Woodbine Beach'&&f.kind==='sand');
   const palette=[0xd24b4b,0x3f78b5,0xf2c14e,0x3f9a78,0xe8e6e0,0xe08a3c];
-  const umbrellas=[[214,22],[200,48],[196,10],[226,-14]].filter(p=>!lake||!pointInPolygon(p,lake.points)); // a few in view of the arrival, on dry sand
+  const wetBands=world.features.filter(f=>f.kind==='sand'&&['shallows','foam','wet_sand'].includes(f.tags?.surface));
+  const dry=p=>!(lake&&pointInPolygon(p,lake.points))&&!wetBands.some(f=>pointInPolygon(p,f.points));
+  // A cluster on dry sand all around the arrival point, so the first view already has life in it.
+  const umbrellas=[],near=seeded(5);
+  for(let tries=0;tries<600&&umbrellas.length<12;tries++){
+    const a=near()*Math.PI*2,r=9+near()*34,p=[232+Math.cos(a)*r,33+Math.sin(a)*r];
+    if(dry(p)&&(!beach||pointInPolygon(p,beach.points))&&!umbrellas.some(u=>Math.hypot(u[0]-p[0],u[1]-p[1])<6))umbrellas.push(p);
+  }
   if(beach){
     const xs=beach.points.map(p=>p[0]),zs=beach.points.map(p=>p[1]);
     for(let tries=0;tries<4000&&umbrellas.length<150;tries++){
@@ -252,7 +259,8 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
       umbrellas.push([x,z]);
     }
   }
-  const umbrellaGeometries=umbrellas.map(([x,z],i)=>umbrella(x,z,palette[i%palette.length],(rand()-.5)*.25,rand()*Math.PI*2));
+  const clear=umbrellas.filter(u=>!obstacles.some(o=>o.id.startsWith('woodbine:tower')&&Math.hypot(o.x-u[0],o.z-u[1])<4.5));
+  const umbrellaGeometries=clear.map(([x,z],i)=>umbrella(x,z,palette[i%palette.length],(rand()-.5)*.25,rand()*Math.PI*2));
   const mergedProps=parts.length?mergeGeometries(parts):null;
   if(mergedProps){const mesh=new THREE.Mesh(mergedProps,new THREE.MeshLambertMaterial({vertexColors:true}));mesh.name='woodbine:furniture';mesh.castShadow=true;root.add(mesh);}
   if(towers.length){const mesh=new THREE.Mesh(mergeGeometries(towers),new THREE.MeshLambertMaterial({vertexColors:true}));mesh.name='woodbine:lifeguard-towers';mesh.castShadow=true;root.add(mesh);}
