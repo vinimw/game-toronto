@@ -33,11 +33,11 @@ test('from the front door every action and memory can be reached on foot, and no
   assert.equal(nearestAnchor(HOME_SPAWN.position),null,'she does not arrive on top of the exit');
 });
 
-test('there is room to walk: a body half as wide again still goes from the door to every room',()=>{
+test('there is room to walk: a body much wider than hers still goes from the door to every room',()=>{
   const step=.1,seen=new Set(),queue=[HOME_SPAWN.position.map(v=>Math.round(v/step))];
   while(queue.length){
     const [i,j]=queue.pop(),k=i+':'+j;
-    if(seen.has(k)||!canWalk(i*step,j*step,.4))continue;
+    if(seen.has(k)||!canWalk(i*step,j*step,.45))continue;
     seen.add(k);queue.push([i+1,j],[i-1,j],[i,j+1],[i,j-1]);
   }
   const near=([x,z],r)=>[...seen].some(k=>{const [i,j]=k.split(':');return Math.hypot(i*step-x,j*step-z)<r;});

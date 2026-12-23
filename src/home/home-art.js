@@ -361,7 +361,7 @@ function outdoors(b){
       b.put('plain',new THREE.IcosahedronGeometry(1,z>-30?1:0).scale(size*1.15,size*.95,size*1.15).rotateY(a).translate(x+Math.cos(a)*reach,g+h*(.17+k*.83)-reach*.12,z+Math.sin(a)*reach),new THREE.Color(c).multiplyScalar(.72+r()*.6).getHex());
     }
   };
-  for(const [x,z,h,c] of [[-6.5,-23,13.4,0x2f4a30],[-3.4,-24,12.6,0x35502f],[1.2,-22.5,14.2,0x536b45],[13,-42,17,0x2d4334],[15,-44,15,0x2d4334],[-13,-26,13,0x3a5637],[24,-38,13,0x3c5a38]])pine(x,z,h,c);
+  for(const [x,z,h,c] of [[-6.5,-23,13.4,0x2f4a30],[-3.4,-24,12.6,0x35502f],[-1.2,-21.5,14.2,0x536b45],[13,-42,17,0x2d4334],[15,-44,15,0x2d4334],[-13,-26,13,0x3a5637],[24,-38,13,0x3c5a38]])pine(x,z,h,c);
   // Bare crowns: many thin branches, warm grey and russet.
   const bare=(x,z,h,color)=>{const g=Y+1.6;b.bar('plain',[x,g,z],[x,g+h*.5,z],.11,0x55483f);for(let i=0;i<22;i++){const a=r()*6.28,y=g+h*(.28+r()*.3),l=h*(.2+r()*.32),ex=x+Math.cos(a)*l*.7,ez=z+Math.sin(a)*l*.7,ey=y+l*.85;b.bar('plain',[x,y,z],[ex,ey,ez],.035,color,3);for(let k=0;k<3;k++)b.bar('plain',[ex-(ex-x)*.35*k*.7,ey-(ey-y)*.35*k*.7,ez-(ez-z)*.35*k*.7],[ex+(r()-.5)*l*.7,ey+r()*l*.45,ez+(r()-.5)*l*.7],.018,color,3);}};
   for(let i=0;i<24;i++)bare(-22+i*2.1+(r()-.5)*2,-21-r()*13,8+r()*4,[0x7d6357,0x8f6d5b,0x75675d,0x94776a][i%4]);

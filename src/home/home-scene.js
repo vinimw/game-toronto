@@ -23,8 +23,8 @@ function buildHome(scene,world){
   scene.add(new THREE.HemisphereLight(0xf4f6fb,0xb9a68f,1.75));
   const sun=new THREE.DirectionalLight(0xfff4e2,1.35);sun.position.set(-26,70,-34);scene.add(sun);
   // Warm ceiling lamps in the hall and over the kitchen.
-  for(const [x,y,z,color,power] of [[3.35,2.3,6.9,0xffd08a,5],[3.2,2.3,10.6,0xffdca6,5],[2.1,2.3,1.9,0xffd9a6,1.5]]){
-    const [wx,wz]=toWorld([x,z]),lamp=new THREE.PointLight(color,power,7,1.7);lamp.position.set(wx,y*1.2,wz);scene.add(lamp);
+  for(const [x,y,z,color,power] of [[3.35,2.3,6.9,0xffd08a,8],[3.2,2.3,10.6,0xffdca6,8],[2.1,2.3,1.9,0xffd9a6,3]]){
+    const [wx,wz]=toWorld([x,z]),lamp=new THREE.PointLight(color,power,10,1.7);lamp.position.set(wx,y*1.2,wz);scene.add(lamp);
   }
   const shadow=createCharacterShadow(scene,sun),art=buildHomeArt(scene);
   const memoryPoints=homeMemoryPoints(),glow=addMemoryMarkers(scene,memoryPoints,null);
@@ -38,7 +38,8 @@ function buildHome(scene,world){
   const canWalk=createWalkTest(world.features,world.bbox);
   let quality='high',served=null;
   const show=(name,on)=>{if(art.items[name])art.items[name].visible=on;};
-  const [dishX,dishZ]=placed([2.78,1.62]),steamOver={coffee:[.5,1.02,.88],pan:[.46,.97,1.36],table:[dishX,.82,dishZ]};
+  const above=([x,y,z])=>{const [px,pz]=placed([x,z]);return [px,y,pz];},
+    steamOver={brewing:above([.28,1.12,.83]),coffee:above([.5,1.02,.88]),pan:above([.46,.97,1.36]),table:above([2.78,.82,1.62])};
   return {
     playerRadius:HOME_RADIUS,canWalk,cameraObstacles:homeCameraWalls(),cameraVolumes:HANGING.map(({id,at:[x,z],y,radii})=>({id,kind:'tree',center:[toWorld([x,z])[0],y*HOME_SCALE,toWorld([x,z])[1]],radii:radii.map(r=>r*HOME_SCALE)})),
     setCameraOccluders:hidden=>{for(const {id} of HANGING)art.hung[id].visible=!hidden.has(id);},physicalObstacles:createObstacleGrid(),memoryPoints,
@@ -49,7 +50,7 @@ function buildHome(scene,world){
     home:{
       near:position=>nearestAnchor(position),
       // What the kitchen and the table show: 'working' while it is being made, then the result.
-      setTask(kind){show('coffee',false);show('pan',kind==='stove');art.setSteam(kind==='stove'?steamOver.pan:kind==='coffee'?[.28,1.12,.83]:null);},
+      setTask(kind){show('coffee',false);show('pan',kind==='stove');art.setSteam(kind==='stove'?steamOver.pan:kind==='coffee'?steamOver.brewing:null);},
       serve(name){
         show('pan',false);
         if(name==='coffee'){show('coffee',true);art.setSteam(steamOver.coffee);return;}

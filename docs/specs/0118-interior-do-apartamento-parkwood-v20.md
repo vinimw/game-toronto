@@ -21,6 +21,8 @@ O dono pediu a casa de 6 Parkwood Ave: uma ação no endereço do prédio carreg
 
 - **Revisão 1 (2026-12-23, pedidos do dono: mais espaço para andar; banheiro comprido).** A planta lida do vídeo continua como dado, e `spreadPoint` alarga só o piso livre: 1,45 m a mais na largura e de 0,25 a 0,6 m em cada trecho do comprimento (antes da escala). Móveis não esticam: cada conjunto anda inteiro com o seu lugar (`moveOf`), na arte e na colisão. O corredor passa de 1,4 para 1,9 m e a passagem do sofá, de 0,8 para 1,4 m. O banheiro foi refeito: segue para oeste a partir da porta, com pia e vaso na parede da esquerda e a banheira atravessada no fundo. Antes estava girado, com a banheira ao lado da porta. A proporção exata do vídeo cede ao espaço para andar.
 
+- **Revisão 2 (2026-12-23, pedido do dono: ainda mais espaço).** Mesma disposição, com cerca do dobro de folga: 2,6 m a mais na largura e de 0,5 a 1,6 m no comprimento de cada cômodo (antes da escala). O corredor vai a cerca de 2,2 m e o banheiro ganha 0,65 m de largura. Só armários altos, banheira, prateleira, tapete e esquadrias acompanham as paredes; os outros móveis mantêm o tamanho. A câmera pode afastar um pouco mais (até 5 m).
+
 ## Alternativas consideradas
 - Aumentar a escala da casa inteira — os móveis ficariam gigantes perto dos personagens.
 - Diminuir só a colisão — ela atravessaria os móveis e a câmera continuaria apertada.
@@ -37,7 +39,7 @@ O dono pediu a casa de 6 Parkwood Ave: uma ação no endereço do prédio carreg
 ## Resultado
 - Criados: `src/home/` (5 módulos), `tests/parkwood-home.test.js`, `tools/review/parkwood-home.mjs`.
 - Alterados: os arquivos em **Afeta**, `src/memory-ui.js`, `src/styles.css` e os testes de Parkwood, Casa Loma e progressão.
-- **Verificado**: 686 testes de `node --test tests/*.test.js` passam. `npm run check:importer` não terminou no tempo deste ambiente (nenhum arquivo Python mudou). Build normal e de Pages, com `check-pages-dist`. No navegador (Chromium, renderização por software): entrar pelo prédio, café, massa com camarão, tteokbokki, três memórias, sair e entrar três vezes seguidas sem crescer a contagem de geometrias; o mesmo fluxo em 390×780 com toque.
+- **Verificado**: 692 testes de `node --test tests/*.test.js` passam. `npm run check:importer` não terminou no tempo deste ambiente (nenhum arquivo Python mudou). Build normal e de Pages, com `check-pages-dist`. No navegador (Chromium, renderização por software): entrar pelo prédio, café, massa com camarão, tteokbokki, três memórias, sair e entrar três vezes seguidas sem crescer a contagem de geometrias; o mesmo fluxo em 390×780 com toque.
 - **Medido**: 58 a 84 draw calls e cerca de 187 mil triângulos com o personagem dentro de casa, contra 481 e 1,4 milhão na calçada do prédio.
 - **No Mac do dono** (M4 Pro, antes da revisão 1): 60 FPS dentro e fora de casa; entrar leva 0,7 s e sair, 0,6 s.
 - **De fora**: FPS e memória em celular real não foram medidos. Portas de armário, geladeira e lavanderia não abrem; o espelho não reflete. Começar um jogo novo em casa e o conteúdo final das memórias ficam para a V21 (#56).

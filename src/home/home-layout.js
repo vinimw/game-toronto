@@ -12,13 +12,14 @@ export const CEILING=2.75;
 
 // Room to walk (spec 0118, revision 1). The plan below keeps the proportions read from the video; the free floor between the furniture is
 // stretched where she walks: [from, to, metres added]. Furniture is never stretched: it keeps its size and moves with its spot.
-const WIDER={x:[[.7,3.6,1.45]],z:[[3.36,4.99,.6],[5.22,5.25,.25],[7.39,7.44,.25],[11.46,11.52,.3],[12.72,12.76,.4]]},BALCONY=[-.6,-.45,.35];
+const WIDER={x:[[.7,3.6,2.6]],z:[[.5,.61,.6],[3.36,4.99,1],[5.22,5.25,.5],[7.39,7.44,.5],[10.9,11.2,.25],[11.46,11.52,.4],[12.72,12.76,.7]]},BALCONY=[-.6,-.45,.7];
 const spread=(bands,v)=>bands.reduce((sum,[a,b,add])=>sum+add*Math.min(1,Math.max(0,(v-a)/(b-a))),v);
 export const spreadPoint=([x,z])=>[spread(WIDER.x,x),spread(WIDER.z,z)-BALCONY[2]*Math.min(1,Math.max(0,(BALCONY[1]-z)/(BALCONY[1]-BALCONY[0])))];
 // The plan x that ends up `metres` east of where plan x `from` does.
 export const eastOf=(from,metres)=>{let a=-10,b=20;const goal=spread(WIDER.x,from)+metres;for(let i=0;i<40;i++){const m=(a+b)/2;spread(WIDER.x,m)<goal?a=m:b=m;}return (a+b)/2;};
 // Sets of pieces that move as one: every piece that fits inside `area` follows `by`.
 const SETS=[
+  {area:[1.9,.05,2.8,.7],by:[2.35,.1]}, // door mat
   {area:[3.6,2.47,4,2.86],by:[3.97,2.69]},{area:[3.2,2.52,3.6,2.86],by:[3.97,2.69]}, // lamp and the bags at its foot
   {id:'table',area:[2.05,.95,3.8,2.52],by:[2.95,1.75]},
   {area:[3,2.86,4,4.78],by:[3.97,4.1]},{area:[3.4,4.78,4,6.85],by:[3.97,5.8]}, // sofa; moving bags
@@ -116,7 +117,7 @@ export const homeCameraWalls=()=>WALLS.filter(w=>w.camera!==false)
 const CABINETS=[{id:'uppers',r:[0,.66,.42,3.35],from:1.42},{id:'tall-block',r:[0,3.35,.62,5],from:0}];
 // Things that hang in the air: hidden while they are between the camera and her. `at` and `radii` in plan metres.
 export const HANGING=[{id:'chandelier',at:[2.95,1.75],y:2,radii:[.3,.3,.3]},{id:'robe',at:[.25,10.92],y:1.5,radii:[.12,.65,.36]}];
-export const HOME_BBOX=[-.5,-3,7.2,17.8];
+export const HOME_BBOX=[-.5,-3.6,8.8,21];
 
 // The thing in reach, nearest first by share of its own radius.
 export function nearestAnchor([x,z],anchors=ANCHORS){

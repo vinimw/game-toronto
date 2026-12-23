@@ -866,7 +866,7 @@ function runWorldInteraction(action){
 // ---- Spec 0118 (V20): the apartment at 6 Parkwood Ave ---------------------------------------------------------------------------
 let homeDoor=null,outdoorCamera=null;
 const homeActions=createHomeActions(economy);
-const HOME_CAMERA={distance:3.1,pitch:.3,minDistance:1.6,maxDistance:4.4,maxPitch:1.15,minimumBodyDistance:1.25};
+const HOME_CAMERA={distance:3.3,pitch:.3,minDistance:1.6,maxDistance:5,maxPitch:1.15,minimumBodyDistance:1.25};
 // Rooms need a closer camera than streets. The player's own framing comes back outside.
 function useHomeCamera(on){
   if(on===Boolean(outdoorCamera))return;
