@@ -191,7 +191,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   }
   // Spec 0131: sand (beach polygons, the wet band, the foam and the clear shallows along the waterline), just over the lawn and the lake.
   if(!terrain){
-    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.9,foam:true},shallows:{y:.024,color:0x6fcfd0,opacity:.2}};
+    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.9,foam:true},swell:{y:.025,color:0xffffff,opacity:.7,foam:true},shallows:{y:.024,color:0x6fcfd0,opacity:.2}};
     const sandMap=world.dataset==='woodbine-beach'?sandTexture():null,foamMap=sandMap?foamTexture():null;
     for(const feature of world.features.filter(f=>f.kind==='sand')){
       const surface=feature.tags?.surface,look=looks[surface]??{y:-.014,color:style.sand},mesh=flat(feature.points,look.y,look.color);
@@ -402,7 +402,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   // Spec 0116: in the real park the way back to Toronto is a plain circle of touch; it gets a ring portal (glow, column of light and
   // the name), so the exit reads as a way out like the gate does from the city. Drawn only; the interaction circle is unchanged.
   const exitPortals=world.mode==='osm'?portals.filter(portal=>!portal.aura).map(portal=>{
-    const [px,pz]=portal.position,drawn=buildPortal({box:{center:[px,pz],yaw:0,halfAlong:portal.radius,halfAcross:portal.radius,height:.1},variant:'ring',radius:portal.radius,label:portal.label});
+    const [px,pz]=portal.position,drawn=buildPortal({box:{center:[px,pz],yaw:0,halfAlong:portal.radius,halfAcross:portal.radius,height:.1},variant:'ring',radius:portal.radius,label:portal.label,beacon:world.dataset!=='woodbine-beach'});
     drawn.root.position.y=terrain?.at(px,pz)??0;drawn.root.name='portal:'+portal.id;scene.add(drawn.root);return drawn;
   }):[];
   const updatePortals=(dt,position)=>{for(const p of exitPortals)p.update(dt,position);};

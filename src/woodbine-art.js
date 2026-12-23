@@ -146,11 +146,12 @@ export function lifeguardTower(x,z,yaw){
 
 function umbrella(x,z,hex,tilt,yaw){
   const pole=cyl(.02,.02,2,0,1,0,0xe8e6e0,4),top=new THREE.ConeGeometry(1.05,.38,8,1,true);top.translate(0,2.05,0);
-  const parts=[pole,colored(top,hex)];
+  const shade=mergeGeometries([pole,colored(top,hex)]);
+  shade.rotateZ(tilt);
+  // The towel lies flat on the sand whatever the tilt of the pole.
   const towel=box(1.7,.025,.8,.2,.015,1.7,hex===0xd24b4b?0x3f78b5:0xf2c14e,.3);
-  parts.push(towel);
-  const g=mergeGeometries(parts);
-  g.rotateZ(tilt);g.rotateY(yaw);g.translate(x,0,z);return g;
+  const g=mergeGeometries([shade,towel]);
+  g.rotateY(yaw);g.translate(x,0,z);return g;
 }
 
 const SPECIES=[['Norway maple',3],['Red oak',2],['Honey locust',2],['Silver maple',2],['American elm',1],['Norway spruce',1],['Eastern white pine',1],['Callery pear',1]];
@@ -291,11 +292,21 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
     ownTextures.push(wavesA,wavesB);
   }
   const foamMesh=scene.getObjectByName('osm-sand:'+(foam?.osmId??0)+':foam');
+  // Swash: the foam bands slide up the beach and back (the way inland is the mean of inner minus outer edge of the foam ring).
+  const swells=scene.children.filter(o=>o.name?.endsWith(':swell'));
+  let inland=[0,0];
+  if(foam){
+    const n=foam.points.length-1,half=Math.floor(n/2);let sx=0,sz=0;
+    for(let i=0;i<half;i++){const a=foam.points[i],b=foam.points[n-1-i];sx+=a[0]-b[0];sz+=a[1]-b[1];}
+    const l=Math.hypot(sx,sz)||1;inland=[sx/l,sz/l];
+  }
   return {
     root,trees:trees.length,
     update(clock){
       if(wavesA){wavesA.offset.set(clock*.010,clock*.004);wavesB.offset.set(-clock*.006,clock*.009);}
-      if(foamMesh)foamMesh.material.opacity=.7+.25*Math.sin(clock*.9);
+      const surge=Math.sin(clock*.55);
+      if(foamMesh){foamMesh.material.opacity=.7+.25*Math.sin(clock*.9);const m=1.1*surge;foamMesh.position.set(inland[0]*m,0,inland[1]*m);}
+      swells.forEach((mesh,i)=>{const m=2.4*Math.sin(clock*.4+i*2.3);mesh.position.set(inland[0]*m,0,inland[1]*m);});
     },
     dispose(){
       disposed=true;lease?.release?.();species.dispose();for(const d of disposers)d();for(const t of ownTextures)t.dispose();root.removeFromParent();

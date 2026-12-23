@@ -119,8 +119,8 @@ function stationDoor({name,lines,width,owned,glow}){
 
 // `box` is the aura box of regions.js (centre, yaw, halfAlong, halfAcross, height). `radius` (variant 'ring'): the touch circle.
 // `facing` [x, z]: the way out of the entrance, toward the street (subway). `station`: {name, lines:[{id,name,color}]} (subway).
-export function buildPortal({box,variant='park',label=null,radius=null,facing=null,station=null}){
-  const style=PORTAL_VARIANTS[variant]??PORTAL_VARIANTS.park;
+export function buildPortal({box,variant='park',label=null,radius=null,facing=null,station=null,beacon=true}){
+  const style={...(PORTAL_VARIANTS[variant]??PORTAL_VARIANTS.park),...(beacon?{}:{beacon:0})}; // beacon:false drops the column of light (it turns white on bright sand)
   const aura=buildGateAura(variant==='ring'?{...box,halfAlong:radius??box.halfAlong,halfAcross:radius??box.halfAcross,height:.1}:box,{style:variant==='ring'?'veil':'swirl'});
   const root=new THREE.Group();root.name='toronto:portal:'+variant;root.add(aura.root);
   const owned=[];

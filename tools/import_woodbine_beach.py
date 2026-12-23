@@ -95,7 +95,7 @@ def lake_polygon(shore):
     return ring + [ring[0]]
 
 
-def shore_band(shore, lake, near, far):
+def shore_band(shore, lake, near, far, wobble=0.0, phase=0.0):
     """A ring along the sandy part of the waterline from `near` to `far` metres inland (negative: out over the water)."""
     south = project(BEACH_SHORE_SOUTH, ORIGIN['lon'])[1]
     north = project(BEACH_SHORE_NORTH, ORIGIN['lon'])[1]
@@ -103,15 +103,20 @@ def shore_band(shore, lake, near, far):
     if len(part) < 3:
         return []
     inner, outer = [], []
+    run = 0.0
     for i, p in enumerate(part):
+        if i:
+            run += math.dist(p, part[i - 1])
+        # An uneven edge, as the swash leaves it: two slow swells of different length.
+        w = wobble * (0.6 * math.sin(run / 17.0 + phase) + 0.4 * math.sin(run / 5.3 + phase * 1.7))
         a, b = part[max(i - 1, 0)], part[min(i + 1, len(part) - 1)]
         dx, dz = b[0] - a[0], b[1] - a[1]
         length = math.hypot(dx, dz) or 1
         normal = [-dz / length, dx / length]
         if point_in_polygon([p[0] + normal[0] * 3, p[1] + normal[1] * 3], lake):
             normal = [-normal[0], -normal[1]]  # now it points inland
-        inner.append([p[0] + normal[0] * near, p[1] + normal[1] * near])
-        outer.append([p[0] + normal[0] * far, p[1] + normal[1] * far])
+        inner.append([p[0] + normal[0] * (near + w), p[1] + normal[1] * (near + w)])
+        outer.append([p[0] + normal[0] * (far + w), p[1] + normal[1] * (far + w)])
     ring = inner + outer[::-1]
     return [ring + [ring[0]]]
 
@@ -134,8 +139,12 @@ def main():
     features.append({'kind': 'water', 'osmType': 'relation', 'osmId': LAKE_RELATION, 'part': 1, 'name': 'Lake Ontario',
                      'tags': {'natural': 'water', 'water': 'lake', 'name': 'Lake Ontario'}, 'points': rounded(lake)})
     # The sand OSM maps stops short of the water: a wet band (it also runs 1.5 m under the water), foam on the waterline and clear shallows out to 34 m (five nested bands, so the water deepens in steps).
-    for surface, near, far in (('wet_sand', -1.5, WET_SAND_WIDTH), ('foam', -1.9, 0.2), ('shallows', -34.0, 0.4), ('shallows', -22.0, 0.4), ('shallows', -13.0, 0.4), ('shallows', -7.0, 0.4), ('shallows', -3.0, 0.4)):
-        for ring in shore_band(shore, lake, near, far):
+    # Each band has its own wobble, so the edges of wet sand and foam are never straight; 'swell' lines are the breakers further out.
+    for surface, near, far, wobble, phase in (('wet_sand', -1.5, WET_SAND_WIDTH, 1.6, 0.0), ('foam', -1.9, 0.2, 1.1, 2.1),
+                                              ('shallows', -34.0, 0.4, 0.0, 0.0), ('shallows', -22.0, 0.4, 0.0, 0.0), ('shallows', -13.0, 0.4, 0.0, 0.0),
+                                              ('shallows', -7.0, 0.4, 0.0, 0.0), ('shallows', -3.0, 0.4, 0.0, 0.0),
+                                              ('swell', -9.0, -7.8, 1.5, 4.0), ('swell', -19.0, -17.8, 2.0, 1.0)):
+        for ring in shore_band(shore, lake, near, far, wobble, phase):
             features.append({'kind': 'sand', 'osmType': 'relation', 'osmId': LAKE_RELATION, 'part': 1, 'name': '',
                              'tags': {'natural': 'beach', 'surface': surface}, 'points': rounded(ring)})
 
