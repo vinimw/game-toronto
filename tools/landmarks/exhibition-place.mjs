@@ -77,7 +77,8 @@ function faceUp(g){
 // run along the mapped outline's longer sides (about 71° from east); the outline's own box is a little wider across them.
 export function buildBmoField(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),box=obb(ring),low=lowest(ring,ground),c=centroid(ring);
-  const o={...box,U:box.V,V:[-box.U[0],-box.U[1]]}; // u along the pitch (north-south on the map: the outline's shorter axis), v across it
+  const field=toLandmark(l,[3734,2119]); // between the outline's centre and the mapped pitch (way 22952579)
+  const o={...box,c:field,U:box.V,V:[-box.U[0],-box.U[1]]}; // u along the pitch (north-south on the map: the outline's shorter axis), v across it
   const Y0=Math.max(...ring.map(p=>ground(...p)));
   B.add(M.concrete,prism(ring,low,Y0+9,{top:false,bottom:true}));
   B.add(M.seat,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+3,ring:scaled(ring,.55,c)}])));
@@ -89,7 +90,7 @@ export function buildBmoField(l,detail='near',{ground=()=>0}={}){
     for(const [u,v] of [[-62,-52],[62,-52],[-62,52],[62,52]]){put(B,M.steel,CYL,o,u,Y0+16,v,.5,30,.5);put(B,M.light,BOX,o,u,Y0+31.4,v,3.4,1.4,.5);}
   }
   if(detail==='near')windowBands(B,ring,Y0,{min:10,y:3.4,h:2.4});
-  if(detail==='near')for(const f of wallFrames(ring,60).slice(0,3))letters(B,M.white,'BMO FIELD',wallAt(f,Y0+6.6,.25),{height:1.6,stroke:.25,depth:.12});
+  if(detail==='near')for(const f of wallFrames(ring,40).slice(0,4))letters(B,M.white,'BMO FIELD',wallAt(f,Y0+6.6,.25),{height:1.6,stroke:.25,depth:.12});
   // the two long stands carry the roof
   for(const s of [-1,1]){
     put(B,M.roof,BOX,o,0,Y0+21,s*60,150,.7,34);put(B,M.steel,BOX,o,0,Y0+20.5,s*60,150,.3,34.6);
@@ -161,7 +162,7 @@ export function buildBillyBishopTerminal(l,detail='near',{ground=()=>0}={}){
     for(const k of [-1,1])for(const j of [0,1])B.add(M.steel,CYL,sc(face(k*(w/2+1)-k*j*w*.4,3.1,6.3),.22,6.2,.22));
     B.add(M.navy,BOX,sc(face(0,6.2,7.0),Math.min(w+4,26),1.6,.3)); // the sign is the canopy's fascia, so it reads from the drop-off
     if(detail==='near'){
-      letters(B,M.white,'BILLY BISHOP',face(0,6.2,7.2),{height:.8,stroke:.15,depth:.1});
+      letters(B,M.white,'BILLY BISHOP',face(0,6.2,7.2),{height:.6,stroke:.12,depth:.1});
       B.add(M.navy,BOX,sc(face(w/2+5,1.8,5.5),2.8,3.6,.35));
       letters(B,M.white,'AIRPORT',face(w/2+5,2.8,5.72),{height:.3,stroke:.18,depth:.06});
       for(const k of [-1,1]){B.add(M.steel,CYL,sc(face(k*(w/2+9),2.4,8.2),.08,4.8,.08));B.add(M.light,BOX,sc(face(k*(w/2+9),4.9,8.2),.3,.3,.3));}
