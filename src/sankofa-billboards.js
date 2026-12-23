@@ -62,6 +62,16 @@ export function eatonFrontage(plans){
 const stable=id=>{let h=(Number(id)%2147483647)>>>0;h=Math.imul(h^h>>>16,0x45d9f3b)>>>0;return (h^h>>>16)>>>0;};
 
 // Panels on the edges of `plans` (the generator's building plans) that face the square. Returns null when the sector has none.
+const cross=(a,b,c,d)=>{const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;};
+// True when another building in the sector stands between the square's centre and the point, taller than `y` (it would hide the panel's foot).
+export function blockedFromSquare(plans,own,point,y){
+  for(const plan of plans){
+    if(plan===own||(plan.height??0)<=y)continue;
+    const ring=normalizeRing(plan.ring??[]);if(!ring)continue;
+    for(let i=0;i<ring.length;i++)if(cross(SQUARE,point,ring[i],ring[(i+1)%ring.length]))return true;
+  }
+  return false;
+}
 export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
   const panels=[];
   for(const plan of plans){
@@ -72,6 +82,7 @@ export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
       if(d<SCREEN_RANGE[0]||d>SCREEN_RANGE[1])continue;
       if((dx*e.normal[0]+dz*e.normal[1])/d<.55)continue;
       const wall=wallHeight(plan,e);if(wall<16)continue; // a panel is only hung on a wall that rises above it
+      if(blockedFromSquare(plans,plan,[e.mid[0]+e.normal[0]*2,e.mid[1]+e.normal[1]*2],8.5))continue; // and one the square can see
       panels.push({plan,e,d,wall});
     }
   }
@@ -97,10 +108,10 @@ export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
   // The Eaton Centre's own frontage: a fascia sign over a glazed entrance with a steel canopy.
   let signLease=null,signMesh=null;
   if(eaton){
-    const {plan,e}=eaton,base=plan.base??0,t=[(e.b[0]-e.a[0])/e.length,(e.b[1]-e.a[1])/e.length],n=e.normal,w=Math.min(e.length*.55,24),h=w/8;
+    const {plan,e}=eaton,base=plan.base??0,t=[(e.b[0]-e.a[0])/e.length,(e.b[1]-e.a[1])/e.length],n=e.normal,w=Math.min(e.length*.3,11),h=w/8;
     const P=(sx,y,o)=>[e.mid[0]+t[0]*sx+n[0]*o,base+y,e.mid[1]+t[1]*sx+n[1]*o];
     signLease=acquireTexture('eaton-fascia',1,eatonSignTexture);
-    const sg=new Batch();sg.quad(P(w/2,5.2,.75),P(-w/2,5.2,.75),P(-w/2,5.2+h,.75),P(w/2,5.2+h,.75),0xffffff,[n[0],0,n[1]],[[0,0],[1,0],[1,1],[0,1]]);
+    const sg=new Batch();sg.quad(P(w/2,5.2,1.1),P(-w/2,5.2,1.1),P(-w/2,5.2+h,1.1),P(w/2,5.2+h,1.1),0xffffff,[n[0],0,n[1]],[[0,0],[1,0],[1,1],[0,1]]);
     const geo=sg.geometry();signMesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:signLease.texture,toneMapped:false}));signMesh.name='toronto:eaton-fascia';
     // canopy: a slab on slim posts over a wide entrance, drawn with the frame batch
     const box=new THREE.BoxGeometry(1,1,1),yaw=-Math.atan2(t[1],t[0]),cw=Math.min(e.length*.4,16),STEEL=new THREE.Color(0x30353b),GLASSC=new THREE.Color(0x6f9fb3);
