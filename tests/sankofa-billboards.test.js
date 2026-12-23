@@ -25,3 +25,16 @@ test('a sector draws at most the panel limit',()=>{
   assert.ok(out.count<=14);out.dispose();
   const low=buildSankofaBillboards(plans,{quality:'low'});assert.ok(low.count<=6);low.dispose();
 });
+
+test('the Eaton Centre gets a fascia sign and canopy on its longest wall facing the square, and a low wall gets no screen',async()=>{
+  const {EATON_CENTRE}=await import('../src/downtown-facades.js');
+  const {eatonFrontage,wallHeight}=await import('../src/sankofa-billboards.js');
+  const [sx,sz]=SQUARE,long=wall(sx-60,sz,1,0,40),short=wall(sx-60,sz+30,1,0,15);
+  const mall={osmId:EATON_CENTRE,type:'tower',height:40,base:0,edges:[short,long]};
+  assert.equal(eatonFrontage([mall]).e,long);
+  assert.equal(eatonFrontage([{...mall,osmId:1}]),null);
+  const out=buildSankofaBillboards([mall]);assert.ok(out.eaton);assert.ok(out.root.children.some(c=>c.name==='toronto:eaton-fascia'));out.dispose();
+  const podium={osmId:7,type:'tower',height:60,base:0,edges:[wall(sx+40,sz,-1,0)],parts:[{levels:3,points:[[sx+30,sz-30],[sx+80,sz-30],[sx+80,sz+30],[sx+30,sz+30],[sx+30,sz-30]]}]};
+  assert.ok(wallHeight(podium,podium.edges[0])<10,'the wall in front of a three-storey podium is low');
+  assert.equal(buildSankofaBillboards([podium]),null);
+});

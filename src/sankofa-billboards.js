@@ -2,8 +2,19 @@
 // square, drawn from original generic artwork (colour fields, shapes and plain English words; no brands, logos or real adverts).
 // One shared texture of 8 panels and one unlit mesh per sector: a single draw call, cheap on a phone.
 import * as THREE from 'three';
-import {Batch} from './toronto-batch.js';
+import {Batch,place} from './toronto-batch.js';
+import {EATON_CENTRE} from './downtown-facades.js';
 import {acquireTexture,canvas,canvasTexture} from './toronto-batch.js';
+import {normalizeRing} from './building-shape.js';
+
+const STOREY=2.85;
+const inRing=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
+// Height of the wall at an edge: the lowest block that stands behind its midpoint (a podium part is lower than the plan's tallest part).
+export function wallHeight(plan,e){
+  const probe=[e.mid[0]-e.normal[0]*1.5,e.mid[1]-e.normal[1]*1.5];let h=null;
+  for(const part of plan.parts??[]){const r=normalizeRing(part.points);if(!r||!part.levels||!inRing(probe,r))continue;const top=part.levels*STOREY;h=h===null?top:Math.max(h,top);}
+  return h??plan.height;
+}
 
 export const SQUARE=[6831,-424];
 export const SCREEN_RANGE=[18,95]; // metres from the square's centre
@@ -25,6 +36,28 @@ export function screensTexture(size){
   const t=canvasTexture(c,{repeat:false,anisotropy:4});return t;
 }
 
+export const EATON_SIGN='CF TORONTO EATON CENTRE';
+function eatonSignTexture(){
+  const [c,ctx]=canvas(1024,128);
+  ctx.fillStyle='#1c1f24';ctx.fillRect(0,0,1024,128);ctx.fillStyle='#c7a35a';ctx.fillRect(0,0,1024,8);ctx.fillRect(0,120,1024,8);
+  ctx.fillStyle='#f4efe6';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 64px sans-serif';ctx.fillText(EATON_SIGN,512,66,980);
+  return canvasTexture(c,{repeat:false,anisotropy:4});
+}
+// The Eaton Centre's fascia sign and entrance canopy on its longest wall that faces the square (null when this sector has none).
+export function eatonFrontage(plans){
+  let best=null;
+  for(const plan of plans){
+    if(Number(plan.osmId)!==EATON_CENTRE||!plan.edges)continue;
+    for(const e of plan.edges){
+      if(e.length<14)continue;
+      const dx=SQUARE[0]-e.mid[0],dz=SQUARE[1]-e.mid[1],d=Math.hypot(dx,dz)||1;
+      if(d>140||(dx*e.normal[0]+dz*e.normal[1])/d<.25)continue;
+      if(!best||e.length>best.e.length)best={plan,e};
+    }
+  }
+  return best;
+}
+
 const stable=id=>{let h=(Number(id)%2147483647)>>>0;h=Math.imul(h^h>>>16,0x45d9f3b)>>>0;return (h^h>>>16)>>>0;};
 
 // Panels on the edges of `plans` (the generator's building plans) that face the square. Returns null when the sector has none.
@@ -37,18 +70,20 @@ export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
       const dx=SQUARE[0]-e.mid[0],dz=SQUARE[1]-e.mid[1],d=Math.hypot(dx,dz);
       if(d<SCREEN_RANGE[0]||d>SCREEN_RANGE[1])continue;
       if((dx*e.normal[0]+dz*e.normal[1])/d<.55)continue;
-      panels.push({plan,e,d});
+      const wall=wallHeight(plan,e);if(wall<16)continue; // a panel is only hung on a wall that rises above it
+      panels.push({plan,e,d,wall});
     }
   }
   panels.sort((p,q)=>p.d-q.d);
   const picked=panels.slice(0,quality==='low'?Math.min(6,max):max);
-  if(!picked.length)return null;
+  const eaton=eatonFrontage(plans);
+  if(!picked.length&&!eaton)return null;
   const lease=acquireTexture('sankofa-screens',quality==='low'?256:512,screensTexture);
   const lit=new Batch(),frame=new Batch(),DARK=new THREE.Color(0x15181d);
-  for(const {plan,e} of picked){
+  for(const {plan,e,wall} of picked){
     const cell=stable(Number(plan.osmId)+e.index*7919)%8;
     const base=plan.base??0,t=[(e.b[0]-e.a[0])/e.length,(e.b[1]-e.a[1])/e.length],n=e.normal;
-    const w=Math.min(e.length*.7,15),h=Math.min(w*.62,Math.max(4,plan.height-11)),y0=base+7.5;
+    const w=Math.min(e.length*.7,15),h=Math.min(w*.62,Math.max(4,wall-11)),y0=base+7.5;
     const u0=(cell%CELLS[0])/CELLS[0],u1=u0+1/CELLS[0],row=Math.floor(cell/CELLS[0]),v1=1-row/CELLS[1],v0=v1-1/CELLS[1];
     const c=[e.mid[0],e.mid[1]];
     const P=(s,y,o)=>[c[0]+t[0]*s+n[0]*o,y,c[1]+t[1]*s+n[1]*o];
@@ -56,9 +91,25 @@ export function buildSankofaBillboards(plans,{quality='high',max=14}={}){
     frame.quad(P(-w/2-.3,y0-.3,.16),P(w/2+.3,y0-.3,.16),P(w/2+.3,y0+h+.3,.16),P(-w/2-.3,y0+h+.3,.16),DARK,[n[0],0,n[1]]);
     lit.quad(P(-w/2,y0,.22),P(w/2,y0,.22),P(w/2,y0+h,.22),P(-w/2,y0+h,.22),0xffffff,[n[0],0,n[1]],[[u1,v0],[u0,v0],[u0,v1],[u1,v1]]);
   }
+  // The Eaton Centre's own frontage: a fascia sign over a glazed entrance with a steel canopy.
+  let signLease=null,signMesh=null;
+  if(eaton){
+    const {plan,e}=eaton,base=plan.base??0,t=[(e.b[0]-e.a[0])/e.length,(e.b[1]-e.a[1])/e.length],n=e.normal,w=Math.min(e.length*.55,24),h=w/8;
+    const P=(sx,y,o)=>[e.mid[0]+t[0]*sx+n[0]*o,base+y,e.mid[1]+t[1]*sx+n[1]*o];
+    signLease=acquireTexture('eaton-fascia',1,eatonSignTexture);
+    const sg=new Batch();sg.quad(P(w/2,5.2,.2),P(-w/2,5.2,.2),P(-w/2,5.2+h,.2),P(w/2,5.2+h,.2),0xffffff,[n[0],0,n[1]],[[0,0],[1,0],[1,1],[0,1]]);
+    const geo=sg.geometry();signMesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:signLease.texture,toneMapped:false}));signMesh.name='toronto:eaton-fascia';
+    // canopy: a slab on slim posts over a wide entrance, drawn with the frame batch
+    const box=new THREE.BoxGeometry(1,1,1),yaw=-Math.atan2(t[1],t[0]),cw=Math.min(e.length*.4,16),STEEL=new THREE.Color(0x30353b),GLASSC=new THREE.Color(0x6f9fb3);
+    const c0=P(0,0,1.8);frame.add(box,place(c0[0],base+4.4,c0[2],yaw,[cw,.25,3.6]),STEEL);
+    for(const sx of [-cw/2+.3,cw/2-.3]){const q=P(sx,0,3.4);frame.add(box,place(q[0],base+2.2,q[2],yaw,[.22,4.4,.22]),STEEL);}
+    const q=P(0,0,.1);frame.add(box,place(q[0],base+2.1,q[2],yaw,[cw,4.1,.08]),GLASSC);
+    box.dispose();
+    signMesh.userData.geo=geo;
+  }
   const root=new THREE.Group();root.name='toronto:sankofa-screens';
   const lg=lit.geometry(),fg=frame.geometry();
   const lm=new THREE.MeshBasicMaterial({map:lease.texture,toneMapped:false,side:THREE.DoubleSide}),fm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
-  const a=new THREE.Mesh(lg,lm),b=new THREE.Mesh(fg,fm);a.name='toronto:sankofa-screens-lit';b.name='toronto:sankofa-screens-frame';root.add(b,a);
-  return {root,count:picked.length,triangles:lit.triangles+frame.triangles,dispose(){root.removeFromParent();lg.dispose();fg.dispose();lm.dispose();fm.dispose();lease.release();}};
+  const a=new THREE.Mesh(lg,lm),b=new THREE.Mesh(fg,fm);a.name='toronto:sankofa-screens-lit';b.name='toronto:sankofa-screens-frame';root.add(b);if(lit.triangles)root.add(a);if(signMesh)root.add(signMesh);
+  return {root,count:picked.length,eaton:Boolean(eaton),triangles:lit.triangles+frame.triangles,dispose(){root.removeFromParent();lg.dispose();fg.dispose();lm.dispose();fm.dispose();lease.release();signMesh?.userData.geo.dispose();signMesh?.material.dispose();signLease?.release();}};
 }

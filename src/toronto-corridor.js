@@ -413,6 +413,16 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   lap('ground');yield;mark=performance.now();
   // Stations: TTC headhouses, stair entrances and doors (ttc-entrances.js); Union's landmark.
   const stationBuildings=new Set(data.buildings.filter(b=>b.tags?.building==='train_station'&&b.osmId!==unionBuilding).map(b=>b.osmId));
+  // Spec 0119: a small building (a kiosk) that carries a downtown station's door is its headhouse: brick, glass band, name and roundel.
+  for(const st of stations)for(const e of st.entrances??[]){
+    if(!e.door)continue;
+    for(const b of data.buildings){
+      const ring=normalizeRing(b.points);if(!ring||b.tags?.building==='train_station'||stationBuildings.has(b.osmId))continue;
+      const area=Math.abs(ring.reduce((t,[x,z],i)=>{const [u,v]=ring[(i+1)%ring.length];return t+(x*v-u*z);},0)/2);
+      if(area>400)continue;
+      if(ring.some((a,i)=>nearSegment(e.door,a,ring[(i+1)%ring.length])<.6))stationBuildings.add(b.osmId);
+    }
+  }
   const entrances=buildTtcEntrances(sector,data,stations,quality,{stationBuildings});
   root.add(entrances.root);disposers.push(()=>entrances.dispose());obstacles.push(...entrances.obstacles);cameraObstacles.push(...entrances.cameraObstacles);
   let union=null;

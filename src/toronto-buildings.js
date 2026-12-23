@@ -6,7 +6,7 @@ import {MALL,ECONDOS,EDISON,isYongeFrontage,yongeUnits,dressYongeWall} from './y
 import {ART_SHOPPE,ART_PODIUM,CANADA_SQUARE,ST_LOUIS,canadaSquareWall,artShoppeWall,artShoppeBalconies,manorTimber} from './midtown-facades.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {CHINATOWN_AWNINGS,CHINATOWN_SIGNS} from './chinatown.js';
-import {downtownStyle} from './downtown-facades.js';
+import {downtownStyle,EATON_CENTRE} from './downtown-facades.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
 export const STREET_LEVEL=new Set([1317779683]); // spec 0085 (revisão 2): see the grounding rule below
@@ -793,7 +793,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
         // seventh-floor tower projects beyond the lower podium (spec 0082).
         if(plan.osmId===96001323&&v.y0>0)flatRoof(v.ring,v.y0,ROOF,true);
         if(v.draw==='bare')prism(plan,v.ring,v.y0,v.y1,style,rand,{parapet:false});
-        else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,'brick',rand,{cornice:true});
+        else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,plan.osmId===EATON_CENTRE?'concrete':'brick',rand,plan.osmId===EATON_CENTRE?{}:{cornice:true}); // spec 0119: the Eaton Centre's low blocks are precast with glazed shopfronts, not brick walk-ups
         else if(v.draw==='glass')prism(plan,v.ring,v.y0,v.y1,'glass',rand,{parapet:false});
         else if(v.draw==='concrete')prism(plan,v.ring,v.y0,v.y1,'concrete',rand);
         else prism(plan,v.ring,v.y0,v.y1,style,rand);
