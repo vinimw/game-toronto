@@ -244,11 +244,15 @@ export function buildTtcStations(world,quality='high'){
     const names=new Map();
     for(const s of signs){
       const map=s.text==='TTC'?roundel:names.get(s.text)??(()=>{const t=signTexture(s.text);names.set(s.text,t);owned.push(t);return t;})();
-      const material=new THREE.MeshBasicMaterial({map,transparent:s.text==='TTC',alphaTest:s.text==='TTC'?.5:0,side:s.both?THREE.DoubleSide:THREE.FrontSide});
+      const material=new THREE.MeshBasicMaterial({map,transparent:s.text==='TTC',alphaTest:s.text==='TTC'?.5:0,side:THREE.FrontSide});
       const geometry=new THREE.PlaneGeometry(s.width,s.height);
-      const m=new THREE.Mesh(geometry,material);
-      m.position.set(s.at[0],s.y,s.at[1]);m.rotation.y=Math.atan2(s.n[0],s.n[1]);m.name='toronto:ttc-sign:'+s.text;
-      root.add(m);owned.push(geometry,material);
+      // Spec 0119: a roundel on a post has a second plane turned half a circle, so the back reads the right way round (a double-sided plane mirrors it).
+      for(const turn of s.both?[0,Math.PI]:[0]){
+        const m=new THREE.Mesh(geometry,material);
+        m.position.set(s.at[0],s.y,s.at[1]);m.rotation.y=Math.atan2(s.n[0],s.n[1])+turn;m.name='toronto:ttc-sign:'+s.text;
+        root.add(m);
+      }
+      owned.push(geometry,material);
     }
   }
   root.userData={system:'toronto-ttc-stations',representation:'OSM footprints and entrances; facades, heights and signs are illustrative'};

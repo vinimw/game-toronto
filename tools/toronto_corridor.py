@@ -1589,7 +1589,7 @@ STATIONS = [
      'entrances': [11267842959, 8805498993]},
     {'id': 'bloor-yonge-station', 'name': 'Bloor–Yonge', 'line': 'interchange', 'main': 1157217363, 'indoor': 'strict',
      'entrances': [1157217363, 207652186, 11275920884, 11275920885, 11275920886, 11275920887, 11275920888, 13062608573]},
-    {'id': 'rosedale-station', 'name': 'Rosedale', 'line': 1, 'main': 14093604271, 'indoor': 'strict', 'entrances': [14093604271, 1136371619]},
+    {'id': 'rosedale-station', 'name': 'Rosedale', 'line': 1, 'main': 1136371619, 'indoor': 'strict', 'entrances': [1136371619]},
     {'id': 'bay-station', 'name': 'Bay', 'line': 2, 'main': 25991314, 'indoor': 'strict',
      'entrances': [25991314, 332338922, 332338921, 418970515, 9173271347, 11357007509]},
     {'id': 'sherbourne-station', 'name': 'Sherbourne', 'line': 2, 'main': 2481423750, 'indoor': 'strict', 'entrances': [2481423750, 380027350, 409182958]},
