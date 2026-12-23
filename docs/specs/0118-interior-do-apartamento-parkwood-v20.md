@@ -36,6 +36,12 @@ O dono pediu a casa de 6 Parkwood Ave: uma ação no endereço do prédio carreg
   - O que está esperando fica salvo em `progress.home` e sobrevive a recarregar a página. Recarregar nos 6 segundos antes da chegada cancela o pedido, sem cobrança.
   - A economia ganhou a política `serve` (paga agora, consome depois); `prepare` aplica o efeito.
 
+- **Revisão 5 (2026-12-23, pedidos do dono: frestas nas paredes, andar devagar em casa, $10 no Config).**
+  - As paredes têm uma face só e terminavam antes dos batentes, das quinas e dos degraus do forro. Agora se sobrepõem, e a porta do banheiro ganhou espessura. `tools/review/parkwood-home-leaks.mjs` pinta o lado de fora de magenta e procura frestas a partir de cada ponto onde dá para andar, em duas alturas.
+  - Em casa a velocidade é sempre a de caminhada (3 u/s): sem corrida, sem bônus e sem o multiplicador de teste. O botão de correr e o painel de velocidade somem.
+  - O tempo dos bônus pausa em casa e continua na cidade (`holdEffects`), senão comer em casa gastaria o bônus à toa. A pausa vale também para bônus comprados fora.
+  - Config ganhou **Add $10**: soma $10 por clique, sem limite, pelo mesmo `credit` da economia.
+
 ## Alternativas consideradas
 - Escurecer a cidade inteira — o pedido é sobre a vista da casa, e mudaria todas as outras regiões.
 - Guardar o prato na mochila — o dono pediu que ele fique na mesa.
@@ -54,9 +60,10 @@ O dono pediu a casa de 6 Parkwood Ave: uma ação no endereço do prédio carreg
 ## Resultado
 - Criados: `src/home/` (6 módulos), `tests/parkwood-home.test.js`, `tools/review/parkwood-home.mjs`.
 - Alterados: os arquivos em **Afeta**, `src/memory-ui.js`, `src/styles.css` e os testes de Parkwood, Casa Loma e progressão.
-- **Verificado**: 694 testes de `node --test tests/*.test.js` passam. `npm run check:importer` não terminou no tempo deste ambiente (nenhum arquivo Python mudou). Build normal e de Pages, com `check-pages-dist`. No navegador (Chromium, renderização por software): entrar pelo prédio, café, massa com camarão, tteokbokki, três memórias, sair e entrar três vezes seguidas sem crescer a contagem de geometrias; o mesmo fluxo em 390×780 com toque.
+- **Verificado**: 695 testes de `node --test tests/*.test.js` passam. `npm run check:importer` não terminou no tempo deste ambiente (nenhum arquivo Python mudou). Build normal e de Pages, com `check-pages-dist`. No navegador (Chromium, renderização por software): entrar pelo prédio, café, massa com camarão, tteokbokki, três memórias, sair e entrar três vezes seguidas sem crescer a contagem de geometrias; o mesmo fluxo em 390×780 com toque.
 - **Medido**: 58 a 84 draw calls e cerca de 187 mil triângulos com o personagem dentro de casa, contra 481 e 1,4 milhão na calçada do prédio.
 - **Revisões 3 e 4**: no Chromium com renderização por software, em 960×600 e 390×780 com toque: café, massa e tteokbokki até o consumo, com a página recarregada enquanto o pedido estava na porta. Entrar e sair quatro vezes não aumenta geometrias nem texturas. A casa sem o personagem usa 74 draw calls e 124 mil triângulos.
+- **Revisão 5**: a busca de frestas caiu de 900 de 1.206 pontos de vista para 0 de 1.196 (sobram até 2 pixels soltos em algumas arestas). Corrida, bônus pausado e Config conferidos no Chromium, em computador e em 390×780.
 - **No Mac do dono** (M4 Pro, antes da revisão 1): 60 FPS dentro e fora de casa; entrar leva 0,7 s e sair, 0,6 s.
 - **De fora**: FPS e memória em celular real não foram medidos. Portas de armário, geladeira e lavanderia não abrem; o espelho não reflete. Começar um jogo novo em casa e o conteúdo final das memórias ficam para a V21 (#56).
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createWalkTest} from '../src/movement.js';
 import {createGameState} from '../src/game-state.js';
 import {PRODUCTS,createEconomy} from '../src/economy.js';
+import {PlayerController,WALK_SPEED} from '../src/player-controller.js';
 import {memories} from '../src/memories.js';
 import {SceneManager} from '../src/scene-manager.js';
 import {spawnPoint} from '../src/spawn-link.js';
@@ -119,4 +120,17 @@ test('?spawn=home starts at the front door and asks for the interior; the exteri
 
 test('the televisions move with their wall and keep their shape',()=>{
   for(const footprint of [[.69,4.46,1.72,4.86],[1.86,7.32,2.58,7.84]])assert.ok(moveOf(footprint),footprint.join());
+});
+
+test('at home she always walks, and the boosts wait until she goes out',()=>{
+  const {gs,eco,clock}=setup(),player=new PlayerController(),left=()=>eco.activeEffects()[0]?.remaining;
+  player.setMultiplier(5);player.setBoost({walk:2,run:2});player.setIndoors(true);
+  assert.equal(player.configuredSpeed(true),WALK_SPEED);assert.equal(player.configuredSpeed(),WALK_SPEED);
+  player.setIndoors(false);assert.equal(player.configuredSpeed(),WALK_SPEED*5);
+  eco.applyEffect('drink-boost');clock.t+=60_000;assert.equal(left(),240);
+  eco.holdEffects(true);clock.t+=900_000;assert.equal(left(),240,'stopped at home');
+  eco.applyEffect('drink-boost');clock.t+=900_000;assert.equal(left(),300,'a new one waits too');
+  const reopened=createEconomy(createGameState({getItem:()=>JSON.stringify({version:3,...gs.state}),setItem(){}}),{now:()=>clock.t});
+  assert.equal(reopened.activeEffects()[0].remaining,300);
+  eco.holdEffects(false);assert.equal(left(),300);clock.t+=100_000;assert.equal(left(),200,'and runs outside');
 });

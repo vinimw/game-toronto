@@ -82,10 +82,26 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
   const savedEffects=()=>{
     const p=state.progress;if(!p.effects||typeof p.effects!=='object'||Array.isArray(p.effects))p.effects={};return p.effects;
   };
+  // Spec 0118 (revision 5): at home the boosts do nothing, so their countdowns stop there and go on outside. A held entry keeps the moment
+  // it stopped (`heldAt`); a save closed at home goes on when it is opened again.
+  let held=false;
+  function resume(){
+    let changed=false;const at=now();
+    for(const entry of Object.values(savedEffects()))if(Number.isFinite(entry?.heldAt)){entry.expiresAt+=Math.max(0,at-entry.heldAt);delete entry.heldAt;changed=true;}
+    if(changed)gs.save();
+  }
+  function holdEffects(on){
+    on=Boolean(on);if(on===held)return;
+    held=on;
+    if(!on){resume();return;}
+    const at=now(),entries=activeEffects(at).map(e=>savedEffects()[e.id]);
+    for(const entry of entries)entry.heldAt=at;
+    if(entries.length)gs.save();
+  }
   function activeEffects(at=now()){
     const saved=savedEffects(),out=[];let pruned=false;
     for(const [id,entry] of Object.entries(saved)){
-      const def=effects[id],left=(Number(entry?.expiresAt)-at)/1000;
+      const def=effects[id],left=(Number(entry?.expiresAt)-(Number.isFinite(entry?.heldAt)?entry.heldAt:at))/1000;
       if(!def||!(left>0)){delete saved[id];pruned=true;continue;}
       out.push({...def,remaining:Math.min(left,def.seconds)});
     }
@@ -100,7 +116,7 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
   }
   const applyEffect=(id,at=now())=>{
     const def=effects[id];if(!def)return null;
-    savedEffects()[id]={expiresAt:at+def.seconds*1000,startedAt:at}; // refresh, never stack
+    savedEffects()[id]={expiresAt:at+def.seconds*1000,startedAt:at,...(held?{heldAt:at}:{})}; // refresh, never stack
     return def;
   };
 
@@ -185,5 +201,6 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
   // Hooks for a future version (hidden money pickups): a credit with a stable event id. Nothing in V16 to V18 places one.
   const grantMoney=(amount,eventId)=>credit(amount,{eventId,reason:'pickup'});
 
-  return {balance,purchase,prepare,credit,useItem,discardItem,grantMoney,subscribe,nextEventId,activeEffects,speedFactors,applyEffect,products,effects};
+  resume();
+  return {balance,purchase,prepare,holdEffects,credit,useItem,discardItem,grantMoney,subscribe,nextEventId,activeEffects,speedFactors,applyEffect,products,effects};
 }

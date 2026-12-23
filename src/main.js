@@ -374,7 +374,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
     const placeName=active.name??regionManifest[active.id].name;
-    useHomeCamera(Boolean(world.home));
+    useHomeCamera(Boolean(world.home));player.setIndoors(world.home);economy.holdEffects(world.home);
     $('scene-tag-icon').textContent=world.home?'☾':'✺';$('scene-tag-text').textContent=world.home?'A NIGHT AT HOME':'AN AFTERNOON IN TORONTO';
     streetNamer=world.city?.overview?.roads?.length?createStreetNamer(world.city.overview.roads):null;streetShown=undefined;showStreetName(null);
     // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
@@ -564,12 +564,17 @@ function showConfig(){
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
   }</div><p class="map-note">Saved in this browser, separately from progress and memories.</p>
+  <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
   <details class="config-actions">
     <summary>Actions</summary>
     <div class="config-action-options">${gestureActions.map(({id,label,description})=>
       `<button id="${id}" type="button" aria-label="${description}" disabled>${label}</button>`
     ).join('')}</div>
   </details>`);
+  $('config-add-money').onclick=()=>{
+    if(!economy.credit(10,{eventId:economy.nextEventId('config:add-money'),reason:'config'}).ok)return;
+    renderWallet();$('config-wallet').textContent=money(economy.balance());
+  };
   for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>settings.set(input.dataset.flag,input.checked);
   for(const {id,play} of gestureActions){
     $(id).onclick=()=>{
@@ -770,7 +775,7 @@ let effectShown='';
 function applyEffects(force=false){
   const list=economy.activeEffects();
   player.setBoost(economy.speedFactors());
-  const text=list.map(e=>`${e.label} · ${effectBadge(e)} · ${formatClock(e.remaining)}`).join('  |  ');
+  const text=list.map(e=>`${e.label} · ${effectBadge(e)} · ${formatClock(e.remaining)}`).join('  |  ')+(list.length&&player.indoors?'  |  starts outside':'');
   if(text!==effectShown||force){effectShown=text;$('effect-hud').classList.toggle('hidden',!text);$('effect-label').textContent=text;}
 }
 // Navigation: the delivery's destination is pinned on the existing map and route planner; the previous target comes back afterwards.
@@ -1817,7 +1822,7 @@ function animate(now){
   view.distance+=(current.distance-view.distance)*blend;
   const command=turn?.move??{right,forward,yaw:recentering.movementYaw({right,forward,yaw:view.yaw})};
   const commandYaw=command.yaw;
-  const running=wantsToRun(inputs);
+  const running=wantsToRun(inputs)&&!player.indoors;
   const previousPosition=[avatar.root.position.x,avatar.root.position.z];
   const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
   if(finitePoint(motion.position)){

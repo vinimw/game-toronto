@@ -124,11 +124,11 @@ function shell(b){
   b.floor('slate',-.5,10.55,2.2,12.1,0);b.floor('deck',0,-1.75,4,0,-.02);
   // Living room and hall.
   wall(b,'w',3.95,0,12.9);
-  wall(b,'n',5,.62,1.7,WHITE);b.face('wall','n',5,0,.62,2.35,H,WHITE);
-  wall(b,'e',.05,0,.65,CREAM,{skirt:false});wall(b,'e',.05,.65,5,WHITE,{y0:2.4});
-  wall(b,'e',2.8,8.05,9.4);wall(b,'e',2.8,10.3,10.5);wall(b,'e',2.8,9.4,10.3,CREAM,{y0:2.1});
-  wall(b,'n',8.05,2.7,2.8,WHITE);
-  wall(b,'s',10.55,2.2,2.8);wall(b,'e',2.25,11.42,12.9);wall(b,'e',2.25,10.55,10.6);wall(b,'e',2.25,10.6,11.42,CREAM,{y0:2.1});
+  wall(b,'n',5,.62,1.7,WHITE);b.face('wall','n',5,0,.64,0,H,WHITE);
+  wall(b,'e',.05,0,.65,CREAM,{skirt:false});wall(b,'e',.05,.65,5,WHITE,{skirt:false});
+  wall(b,'e',2.8,8.05,9.45);wall(b,'e',2.8,10.25,10.55);wall(b,'e',2.8,9.44,10.26,CREAM,{y0:2.07});
+  wall(b,'n',8.05,2.7,2.8,WHITE);wall(b,'e',2.7,7.9,8.05,WHITE,{skirt:false});
+  wall(b,'s',10.55,2.2,2.8);wall(b,'e',2.25,11.4,12.9);wall(b,'e',2.25,10.55,10.62);wall(b,'e',2.25,10.61,11.41,CREAM,{y0:2.07});
   const [d0,d1]=[eastOf(2.9,-.48),eastOf(2.9,.48)]; // the front door keeps its width
   wall(b,'n',12.85,2.2,d0);wall(b,'n',12.85,d1,4);wall(b,'n',12.85,d0,d1,CREAM,{y0:2.12});
   // Bedroom: white side walls, cream headboard wall with white beadboard below.
@@ -137,7 +137,8 @@ function shell(b){
   b.box('plain',.05,1.27,5.1,.085,1.31,8.05,TRIM);
   wall(b,'s',5.1,0,1.7,WHITE);wall(b,'n',8.05,0,2.2,WHITE);wall(b,'n',7.9,2.2,2.7,WHITE);b.face('wall','w',2.2,7.9,8.05,0,H,WHITE);
   // Ceilings: seen from below only.
-  b.lid(0,0,4,8.1,H);b.lid(2.75,8.1,4,10.5,H-.1);b.lid(2.2,10.5,4,12.9,H-.1);b.lid(-.5,10.55,2.2,12.1,H-.1,0xe6e6e4);
+  b.lid(0,0,4,8.1,H);b.lid(2.7,8.05,4,10.55,H-.1);b.lid(2.2,10.5,4,12.9,H-.1);b.face('wall','n',8.06,2.7,4,H-.1,H,WHITE); // the hall's is lower
+  b.lid(-.5,10.55,2.2,12.1,H-.1,0xe6e6e4);
   // The top of the walls, for the raised camera: one flat lid around the rooms.
   const outline=new THREE.Shape([[-7,0],[11,0],[11,-20],[-7,-20]].map(([x,y])=>new THREE.Vector2(x,y)));
   outline.holes.push(new THREE.Path([[.05,0],[3.95,0],[3.95,-12.85],[2.25,-12.85],[2.25,-10.55],[2.8,-10.55],[2.8,-8.05],[.05,-8.05]].map(([x,y])=>new THREE.Vector2(x,y))));
@@ -147,7 +148,7 @@ function shell(b){
 
 function doors(b){
   const frame=(dir,at,z0,z1,h)=>{ // casing around an opening of an east wall
-    for(const z of [z0,z1])b.box('plain',at-.1,0,z-.045,at+.025,h+.045,z+.045,TRIM);b.box('plain',at-.1,h,z0,at+.025,h+.07,z1,TRIM);};
+    b.stretched(()=>{for(const z of [z0,z1])b.box('plain',at-.1,0,z-.045,at+.025,h+.045,z+.045,TRIM);b.box('plain',at-.1,h,z0,at+.025,h+.07,z1,TRIM);});};
   // The front door: dark grey, lever, deadbolt and a green charm.
   for(const x of [2.42,3.38])b.box('plain',x-.045,0,12.8,x+.045,2.16,12.86,TRIM);b.box('plain',2.42,2.1,12.8,3.38,2.17,12.86,TRIM);
   b.box('plain',2.465,.01,12.815,3.335,2.1,12.855,0x3b3c40);
@@ -319,8 +320,9 @@ function robe(b){
 
 function bathroom(b){
   // Walls: tiles around the tub, white beyond; the doorway is at the end, beside the vanity.
-  wall(b,'e',.15,9.62,11.45,WHITE);wall(b,'w',1.6,9.62,11.45,WHITE);
-  wall(b,'n',11.45,.15,.8,WHITE);wall(b,'n',11.45,.8,1.6,WHITE,{y0:2.1});
+  wall(b,'e',.15,9.62,11.45,WHITE);wall(b,'w',1.6,9.62,11.6,WHITE);
+  wall(b,'n',11.45,.15,.8,WHITE);wall(b,'n',11.45,.79,1.6,WHITE,{y0:2.06});
+  b.face('wall','e',.8,11.44,11.61,0,H,WHITE);b.put('lid',new THREE.PlaneGeometry(.82,.17).rotateX(Math.PI/2).translate(1.2,2.07,11.525),TRIM); // the thickness of the doorway
   b.face('tile','s',8.9,.15,1.6,0,H);b.face('tile','e',.15,8.9,9.62,0,H);b.face('tile','w',1.6,8.9,9.62,0,H);
   // Tub behind its rail, curtain and the navy robe.
   const WHT=0xf9f9f7;b.box('gloss',.15,0,9.56,1.6,.54,9.61,WHT);b.box('gloss',.15,.5,8.9,1.6,.54,8.97,WHT);b.box('gloss',.15,.5,8.9,.25,.54,9.6,WHT);b.box('gloss',1.46,.5,8.9,1.6,.54,9.6,WHT);b.box('gloss',.15,.12,8.9,1.6,.14,9.56,0xe9eeee);

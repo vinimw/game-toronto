@@ -83,8 +83,8 @@ export function createHomeActions(economy,gs){
         const meal=MEALS.get(h.door);h.table=h.door;h.door=null;save();
         return {ok:true,message:`${meal.name} is on the table. Go there and eat it to get the boost.`};
       }
-      if(id==='coffee'&&h.coffee){h.coffee=false;return consume(COFFEE,'Coffee finished · 2× Speed Boost');}
-      if(id==='table'&&h.table){const meal=MEALS.get(h.table);h.table=null;return consume(meal,`${meal.name} eaten · 2× Speed Boost`);}
+      if(id==='coffee'&&h.coffee){h.coffee=false;return consume(COFFEE,'Coffee finished · 2× Speed Boost for when you go out');}
+      if(id==='table'&&h.table){const meal=MEALS.get(h.table);h.table=null;return consume(meal,`${meal.name} eaten · 2× Speed Boost for when you go out`);}
       return {ok:false,message:'There is nothing here.'};
     },
     refusal,
