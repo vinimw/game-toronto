@@ -191,7 +191,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   }
   // Spec 0131: sand (beach polygons, the wet band, the foam and the clear shallows along the waterline), just over the lawn and the lake.
   if(!terrain){
-    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.9,foam:true},swell:{y:.025,color:0xffffff,opacity:.7,foam:true},shallows:{y:.024,color:0x6fcfd0,opacity:.2}};
+    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.9,foam:true},swell:{y:.025,color:0xffffff,opacity:.7,foam:true},shallows:{y:.024,color:0x6fcfd0,opacity:.11}};
     const sandMap=world.dataset==='woodbine-beach'?sandTexture():null,foamMap=sandMap?foamTexture():null;
     for(const feature of world.features.filter(f=>f.kind==='sand')){
       const surface=feature.tags?.surface,look=looks[surface]??{y:-.014,color:style.sand},mesh=flat(feature.points,look.y,look.color);

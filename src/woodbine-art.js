@@ -305,8 +305,8 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
     update(clock){
       if(wavesA){wavesA.offset.set(clock*.010,clock*.004);wavesB.offset.set(-clock*.006,clock*.009);}
       const surge=Math.sin(clock*.55);
-      if(foamMesh){foamMesh.material.opacity=.7+.25*Math.sin(clock*.9);const m=1.1*surge;foamMesh.position.set(inland[0]*m,0,inland[1]*m);}
-      swells.forEach((mesh,i)=>{const m=2.4*Math.sin(clock*.4+i*2.3);mesh.position.set(inland[0]*m,0,inland[1]*m);});
+      if(foamMesh){foamMesh.material.opacity=.7+.25*Math.sin(clock*.9);const m=1.1*surge;foamMesh.position.set(inland[0]*m,foamMesh.position.y,inland[1]*m);}
+      swells.forEach((mesh,i)=>{const m=2.4*Math.sin(clock*.4+i*2.3);mesh.position.set(inland[0]*m,mesh.position.y,inland[1]*m);});
     },
     dispose(){
       disposed=true;lease?.release?.();species.dispose();for(const d of disposers)d();for(const t of ownTextures)t.dispose();root.removeFromParent();

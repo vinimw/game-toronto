@@ -102,6 +102,13 @@ def shore_band(shore, lake, near, far, wobble=0.0, phase=0.0):
     part = [p for p in shore if north <= p[1] <= south and BOX[0] - 100 <= p[0] <= BOX[2] + 100]
     if len(part) < 3:
         return []
+    # Resample every 2 m, so the wobble of the edge is smooth and not a few straight stretches.
+    dense = [part[0]]
+    for a, b in zip(part, part[1:]):
+        steps = max(1, int(math.dist(a, b) // 2))
+        for k in range(1, steps + 1):
+            dense.append([a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps])
+    part = dense
     inner, outer = [], []
     run = 0.0
     for i, p in enumerate(part):
@@ -141,8 +148,7 @@ def main():
     # The sand OSM maps stops short of the water: a wet band (it also runs 1.5 m under the water), foam on the waterline and clear shallows out to 34 m (five nested bands, so the water deepens in steps).
     # Each band has its own wobble, so the edges of wet sand and foam are never straight; 'swell' lines are the breakers further out.
     for surface, near, far, wobble, phase in (('wet_sand', -1.5, WET_SAND_WIDTH, 1.6, 0.0), ('foam', -1.9, 0.2, 1.1, 2.1),
-                                              ('shallows', -34.0, 0.4, 0.0, 0.0), ('shallows', -22.0, 0.4, 0.0, 0.0), ('shallows', -13.0, 0.4, 0.0, 0.0),
-                                              ('shallows', -7.0, 0.4, 0.0, 0.0), ('shallows', -3.0, 0.4, 0.0, 0.0),
+                                              *[('shallows', width, 0.4, 0.0, 0.0) for width in (-34.0, -28.0, -23.0, -18.0, -14.0, -10.5, -7.5, -5.0, -3.0, -1.5)],
                                               ('swell', -9.0, -7.8, 1.5, 4.0), ('swell', -19.0, -17.8, 2.0, 1.0)):
         for ring in shore_band(shore, lake, near, far, wobble, phase):
             features.append({'kind': 'sand', 'osmType': 'relation', 'osmId': LAKE_RELATION, 'part': 1, 'name': '',
