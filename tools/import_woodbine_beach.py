@@ -134,7 +134,7 @@ def main():
     features.append({'kind': 'water', 'osmType': 'relation', 'osmId': LAKE_RELATION, 'part': 1, 'name': 'Lake Ontario',
                      'tags': {'natural': 'water', 'water': 'lake', 'name': 'Lake Ontario'}, 'points': rounded(lake)})
     # The sand OSM maps stops short of the water: a wet band (it also runs 1.5 m under the water), foam on the waterline and clear shallows out to 34 m (five nested bands, so the water deepens in steps).
-    for surface, near, far in (('wet_sand', -1.5, WET_SAND_WIDTH), ('foam', -1.4, 0.9), ('shallows', -34.0, -0.5), ('shallows', -22.0, -0.5), ('shallows', -13.0, -0.5), ('shallows', -7.0, -0.5), ('shallows', -3.0, -0.5)):
+    for surface, near, far in (('wet_sand', -1.5, WET_SAND_WIDTH), ('foam', -1.9, 0.2), ('shallows', -34.0, 0.4), ('shallows', -22.0, 0.4), ('shallows', -13.0, 0.4), ('shallows', -7.0, 0.4), ('shallows', -3.0, 0.4)):
         for ring in shore_band(shore, lake, near, far):
             features.append({'kind': 'sand', 'osmType': 'relation', 'osmId': LAKE_RELATION, 'part': 1, 'name': '',
                              'tags': {'natural': 'beach', 'surface': surface}, 'points': rounded(ring)})

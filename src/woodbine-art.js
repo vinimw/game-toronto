@@ -56,9 +56,9 @@ export function waveTexture(seed=7){
 export function foamTexture(){
   return paint(256,(ctx,size)=>{
     const rand=seeded(13);
-    ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(0,0,size,size);
-    for(let i=0;i<420;i++){
-      const x=rand()*size,y=rand()*size,r=1.5+rand()*5;
+    ctx.fillStyle='rgba(255,255,255,.5)';ctx.fillRect(0,0,size,size);
+    for(let i=0;i<1100;i++){
+      const x=rand()*size,y=rand()*size,r=.8+rand()*2.2;
       ctx.fillStyle=`rgba(255,255,255,${.5+rand()*.5})`;
       for(const wx of [-size,0,size])for(const wy of [-size,0,size]){ctx.beginPath();ctx.arc(x+wx,y+wy,r,0,Math.PI*2);ctx.fill();}
     }
@@ -136,7 +136,7 @@ export function lifeguardTower(x,z,yaw){
   parts.push(box(2.8,.12,2.8,0,3.62,0,roof),box(2,.12,2,0,3.74,0,roof));
   // Ladder: two rails from the sand to the deck's edge, with rungs.
   const tilt=Math.atan2(.6,2.3),len=Math.hypot(.6,2.3);
-  const rail=dx=>{const g=new THREE.BoxGeometry(.07,len,.07);g.rotateX(tilt);g.translate(dx,1.15,.9+.6/2+.05);return colored(g,wood);};
+  const rail=dx=>{const g=new THREE.BoxGeometry(.07,len,.07);g.rotateX(-tilt);g.translate(dx,1.15,1.225);return colored(g,wood);};
   parts.push(rail(-.28),rail(.28));
   for(let r=1;r<=6;r++){const t=r/7;parts.push(box(.56,.04,.05,0,2.3*t,.9+.65*(1-t)+.0,wood));}
   // Flag pole standing on the deck corner, with its flag.
@@ -240,7 +240,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   }
   const rand=seeded(77),beach=world.features.find(f=>f.name==='Woodbine Beach'&&f.kind==='sand');
   const palette=[0xd24b4b,0x3f78b5,0xf2c14e,0x3f9a78,0xe8e6e0,0xe08a3c];
-  const umbrellas=[];
+  const umbrellas=[[214,22],[200,48],[196,10],[226,-14]].filter(p=>!lake||!pointInPolygon(p,lake.points)); // a few in view of the arrival, on dry sand
   if(beach){
     const xs=beach.points.map(p=>p[0]),zs=beach.points.map(p=>p[1]);
     for(let tries=0;tries<4000&&umbrellas.length<150;tries++){
