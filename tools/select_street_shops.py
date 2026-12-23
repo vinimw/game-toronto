@@ -19,6 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import import_toronto_city as m  # noqa: E402
 import toronto_corridor as tc  # noqa: E402
 from select_yonge_sheppard_shops import storefronts  # noqa: E402  (spec 0109)
+import yonge_kream_block  # noqa: E402  (spec 0127)
 
 ROOT = m.ROOT
 K = 111320 * math.cos(math.radians(43.65235))
@@ -183,6 +184,10 @@ def main():
     massing = json.loads(gzip.decompress(m.YONGE_SHEPPARD_MASSING.read_bytes()))
     grid = tc.massing_index(massing, lambda lat, lon: P({'lat': lat, 'lon': lon}))
     out = keep + storefronts(wide['elements'], P, lambda ring: tc.massing_height(ring, grid), tc, [(i, p, nodes[i]['tags']) for i, p in services], inpoly)
+    # Spec 0127: Kream's block, laid out by hand; it wins over the generic choice.
+    ways = {e['id']: e for e in wide['elements'] if e['type'] == 'way'}
+    block = yonge_kream_block.rows(lambda wid: [P(nodes[n]) for n in ways[wid]['nodes']], 'Yonge Street', next(w[0] for w in WINDOWS if w[0].startswith('Downtown')))
+    out = [x for x in out if x['osmId'] not in yonge_kream_block.BLOCK] + block
     out.sort(key=lambda s: s['osmId'])
     print('Without a storefront (spec 0109):', {s['osmId']: s['dropped'] for s in out if s.get('dropped')})
     for s in out:
