@@ -15,7 +15,7 @@ O dono mandou o ponto da Yonge St em frente à Kream (526 Yonge St) e pediu a ru
 - **Kream:** faixa taupe, nome em minúsculas brancas, vitrine funda com interior laranja, balcão de doces, mesinhas na parede e porta à direita; divide o prédio com a The Fry.
 - **Lado leste:** o Teahouse (501 Yonge) era um bloco com sacadas ocupando o lote inteiro. Agora tem o pódio (tijolo ao norte, vidro ao sul, marquise de vidro e lojas) em `src/teahouse-podium.js`, e as torres sobem dele com as alturas mapeadas.
 - **Calçada:** na Yonge do centro o concreto vai do meio-fio à parede, sem gramado.
-- **Compra:** a loja `kream` tem só o produto `ddujjonku`, então a tecla de ação compra direto. Preço de $8 **estimado** (a loja não publica o preço) e efeito de refeição (2× de velocidade), como as outras comidas.
+- **Compra:** a loja `kream` tem só o produto `ddujjonku`, então a tecla de ação compra direto. Preço de $18, definido pelo dono em 2026-12-23 (antes era uma estimativa de $8); como o jogo começa com $10, é preciso ganhar dinheiro antes, por exemplo com uma entrega, e efeito de refeição (2× de velocidade), como as outras comidas.
 - **Gancho da memória:** a compra já emite `{type:'purchase',locationId:'kream',productId:'ddujjonku'}`. A memória futura só precisa declarar esse gatilho; nenhum texto ou postal foi criado agora.
 - **Descoberta:** a Kream entra na lista de lugares do mapa, com chegada na porta.
 - Medidas, cores e ritmo das janelas são **estimados** a olho, usando o Street View apenas como referência visual. Nenhum dado ou imagem do Google foi copiado. Contornos e nomes vêm do OSM (ODbL).
@@ -35,7 +35,7 @@ Quadra refeita com 9 modelos (35 a 132 KB cada), pódio do Teahouse, calçada at
 
 Verificado em 2026-12-23:
 - Suíte `node --test`: 737 de 738 passaram na rodada completa; o teste das câmeras em `tests/yonge-sheppard.test.js` contava todas as lojas com fachada do mapa e passou a contar só as da área dele; repetido, passou. Testes do importador: OK. Build do Pages e `check-pages-dist`: OK.
-- No navegador (tela de computador e de celular), `?spawn=shop:kream` põe a personagem na porta, a ação mostra "Buy Ddujjonku ($8)", a carteira vai de $10 a $2 e o efeito de refeição começa, sem erros de JavaScript.
+- No navegador (tela de computador e de celular), `?spawn=shop:kream` põe a personagem na porta, a ação mostra "Buy Ddujjonku ($8)", a carteira vai de $10 a $2 (medido com o preço antigo) e o efeito de refeição começa, sem erros de JavaScript.
 - Capturas da rua, antes e depois. Na vista da Kream, as chamadas de desenho foram de 471 para 1.230 e os triângulos de 1,36 M para 1,55 M; olhando para o sul, de 1.164 para 493 e de 1,82 M para 1,41 M. As chamadas variam com o que já carregou em cada captura.
 
 Ficou de fora: a memória do Ddujjonku, os outros quarteirões da Yonge e o FPS em celular real.

@@ -7,7 +7,7 @@ export const MAX_BALANCE=Number.MAX_SAFE_INTEGER;
 export const isDollars=n=>Number.isSafeInteger(n)&&n>=0;
 
 // Approved rules (2026-12-21/22). Prices live only here: no UI or shop definition repeats them.
-export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10,dessert:8});
+export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10,dessert:18});
 export const CAFE_BOOST_SECONDS=300;
 
 // Temporary effects (owner rules, 2026-12-22). Every drink (café drinks, soft drink, beer) gives the same drink boost: 2× for 5 minutes.

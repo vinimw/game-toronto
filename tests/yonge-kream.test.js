@@ -33,7 +33,7 @@ test('Kream sells only Ddujjonku, straight from the action key', () => {
   assert.deepEqual(shop.products,['ddujjonku']);
   assert.equal(PRODUCTS.ddujjonku.name,'Ddujjonku');
   const action=shopAction(shop);
-  assert.match(action.label,/Buy Ddujjonku/);
+  assert.match(action.label,/Buy Ddujjonku \(\$18\)/);
   const placed=resolveShops(villageShopAnchors(landmarks.landmarks)),spawn=spawnPoint(landmarks,'shop:kream');
   assert.ok(spawn,'the test link resolves');
   assert.equal(nearestShop(placed,spawn.position)?.shop.id,'kream');
