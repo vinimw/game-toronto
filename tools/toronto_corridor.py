@@ -1579,7 +1579,7 @@ STATIONS = [
     # the PATH tunnels and of shopping centres are left out. `indoor`: OSM maps some of these doors on the building's corner, so each is brought out to the wall.
     {'id': 'king-station', 'name': 'King', 'line': 1, 'main': 3697981902, 'indoor': 'strict',
      'entrances': [3697981902, 3418891293, 3705565840, 3698860822]},
-    {'id': 'queen-station', 'name': 'Queen', 'line': 1, 'main': 13299991702, 'indoor': 'strict', 'standoff': 2.5,
+    {'id': 'queen-station', 'name': 'Queen', 'line': 1, 'main': 13299991702, 'indoor': 'strict', 'nosnap': True, 'place': [6905.24, -39.57],
      'entrances': [13299991702]},
     {'id': 'dundas-station', 'name': 'Dundas', 'line': 1, 'main': 3708490354, 'indoor': 'strict',
      'entrances': [3708490354, 13298086132]},
@@ -1642,7 +1642,7 @@ def station_registry(raw, nodes, project, roads):
             near = [ring for ring in footprints(raw, nodes, project) if math.dist(ring[0], main['position']) < 400]
             for e in entrances:
                 (x, z), (ux, uz) = e['position'], to_road(e['position'])
-                if station['indoor'] == 'strict':
+                if station['indoor'] == 'strict' and not station.get('nosnap'):
                     # Spec 0119: an entrance mapped on or inside a building's outline gets a door on the nearest wall (the game draws the
                     # door there, src/ttc-entrances.js) and its portal opens outward from it, so no portal floats beside a blank wall.
                     best = None
@@ -1663,6 +1663,8 @@ def station_registry(raw, nodes, project, roads):
                     if best:
                         (x, z), (ux, uz) = best[1], best[2]
                         e['door'] = [round(x, 2), round(z, 2)]
+                        if station.get('wall_out'):
+                            e['out'] = [ux, uz]  # the portal opens along the wall's outward normal, not toward the nearest road
                 clear = lambda t: not any(point_in((x + ux * t, z + uz * t), ring) or min(segment_point((x + ux * t, z + uz * t), a, b) for a, b in zip(ring, ring[1:])) < 1.9 for ring in near)
                 # Spec 0119 ('strict'): the portal's aura (centre 1.1 m out) and the arrival (2.4 m out) both stand clear of every wall by more than the facade
                 # setback (src/facade-setback.js: 1.95 m), so the aura can be walked into whatever sits beside the door.
@@ -1670,13 +1672,19 @@ def station_registry(raw, nodes, project, roads):
                 t = next((k / 4 for k in range(int(station.get('standoff', 0) * 4), 200) if (far(k / 4 + 1.1) and far(k / 4 + 2.4) if station['indoor'] == 'strict' else clear(k / 4 + 2.4))), 0)
                 e['position'] = [round(x + ux * t, 2), round(z + uz * t, 2)]
 
+        # Spec 0119: Queen's door opens on a 4 m pedestrian lane between the bank and the Manulife tower; the portal stands on the Yonge
+        # sidewalk at the mouth of the lane (a mapped footway node) instead of inside the lane, where the bank's corner hid it.
+        if station.get('place'):
+            main['position'] = list(station['place'])
         # Spec 0083 (revisão 2): every entrance knows its way to the street, so a station can show a metro
         # portal at each of its entrances (src/metro.js, PORTAL_AT_EVERY_ENTRANCE).
         for e in entrances:
-            e['toRoad'] = [round(v, 4) for v in to_road(e['position'])]
+            e['toRoad'] = [round(v, 4) for v in (e['out'] if 'out' in e else to_road(e['position']))]
         ex, ez = main['position']
-        ux, uz = to_road(main['position'])
+        ux, uz = main['out'] if 'out' in main else to_road(main['position'])
         destination = [round(ex + ux * 2.4, 2), round(ez + uz * 2.4, 2)]
+        for e in entrances:
+            e.pop('out', None)
         out.append({'id': station['id'], 'name': station['name'], 'line': station['line'], 'entrances': entrances,
                     'main': station['main'], 'destination': destination, 'toRoad': [round(ux, 4), round(uz, 4)],
                     # Facing the entrance: forward is -toRoad, and heading = atan2(-dx, -dz) (movement.js).

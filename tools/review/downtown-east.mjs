@@ -22,6 +22,7 @@ export const VIEWS=[
   {name:'13-queen-door',at:[6905,-30],eye:[-6,2.6,14],look:[-10,2.5,-14]},
   {name:'14-eaton-yonge-west',at:[6905,-250],eye:[10,3,22],look:[-60,10,-20]},
   {name:'15-eaton-fascia',at:[6822,-330],eye:[8,3,12],look:[-50,7,-6]},
+  {name:'16-viaduct-stain',at:[8230,-2571],eye:[-14,6,10],look:[40,2,-8]},
   {name:'09-queen-yonge',at:[6880,-30],eye:[10,2.6,20],look:[-10,8,-70]},
   {name:'10-king-yonge',at:[6990,365],eye:[10,2.6,20],look:[-15,8,-70]},
   {name:'11-aerial-yonge',at:[6700,-900],eye:[300,260,420],look:[-90,0,-200]},
