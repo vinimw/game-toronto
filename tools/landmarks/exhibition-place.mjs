@@ -48,6 +48,22 @@ const finish=(B,l,detail)=>{const root=new THREE.Group();root.name=`landmark:${l
 const lowest=(ring,ground)=>Math.min(...ring.map(p=>ground(...p)))-1.2;
 const letters=(B,m,text,matrix,{height,stroke=.14,depth=.12}={})=>{for(const {geometry,matrix:g} of textBoxes(text,{height,stroke,depth}))B.add(m,geometry,matrix.clone().multiply(g));};
 
+// A dark band of windows (or doors) along every wall of at least `min` m, and the frame for letters on a wall: [matrix at the wall's middle, length].
+function wallFrames(ring,min){
+  const cen=centroid(ring),out=[];
+  ring.forEach((a,i)=>{const b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<min)return;
+    let n=[(b[1]-a[1])/len,-(b[0]-a[0])/len];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if((m[0]-cen[0])*n[0]+(m[1]-cen[1])*n[1]<0)n=[-n[0],-n[1]];
+    const d=[n[1],-n[0]];out.push({len,m,n,basis:new THREE.Matrix4().makeBasis(new THREE.Vector3(d[0],0,d[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]))});});
+  return out;
+}
+const wallAt=(f,y,out)=>f.basis.clone().setPosition(f.m[0]+f.n[0]*out,y,f.m[1]+f.n[1]*out);
+function windowBands(B,ring,Y0,{min,y,h,mullions=true}){
+  for(const f of wallFrames(ring,min)){
+    B.add(M.pane,BOX,wallAt(f,Y0+y,.08).multiply(new THREE.Matrix4().makeScale(f.len-3,h,.14)));
+    if(mullions)for(let t=-f.len/2+5;t<f.len/2-4;t+=10)B.add(M.dark,BOX,wallAt(f,Y0+y,.14).multiply(new THREE.Matrix4().makeTranslation(t,0,0)).multiply(new THREE.Matrix4().makeScale(.35,h+.2,.12)));
+  }
+}
+
 // Seating slopes face up and into the bowl: flip any triangle that points down.
 function faceUp(g){
   const p=g.attributes.position;
@@ -61,7 +77,7 @@ function faceUp(g){
 // run along the mapped outline's longer sides (about 71° from east); the outline's own box is a little wider across them.
 export function buildBmoField(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),box=obb(ring),low=lowest(ring,ground),c=centroid(ring);
-  const o=box; // u along the pitch (the outline's longer axis), v across it
+  const o={...box,U:box.V,V:[-box.U[0],-box.U[1]]}; // u along the pitch (north-south on the map: the outline's shorter axis), v across it
   const Y0=Math.max(...ring.map(p=>ground(...p)));
   B.add(M.concrete,prism(ring,low,Y0+9,{top:false,bottom:true}));
   B.add(M.seat,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+3,ring:scaled(ring,.55,c)}])));
@@ -72,6 +88,8 @@ export function buildBmoField(l,detail='near',{ground=()=>0}={}){
     for(const [u,v,w,h] of [[0,0,.25,68],[0,0,105,.25],[0,34,105,.25],[0,-34,105,.25],[52.5,0,.25,68],[-52.5,0,.25,68],[44,0,.25,40],[-44,0,.25,40]])put(B,M.line,BOX,o,u,Y0+1.25,v,w,.04,h);
     for(const [u,v] of [[-62,-52],[62,-52],[-62,52],[62,52]]){put(B,M.steel,CYL,o,u,Y0+16,v,.5,30,.5);put(B,M.light,BOX,o,u,Y0+31.4,v,3.4,1.4,.5);}
   }
+  if(detail==='near')windowBands(B,ring,Y0,{min:10,y:3.4,h:2.4});
+  if(detail==='near')for(const f of wallFrames(ring,60).slice(0,3))letters(B,M.white,'BMO FIELD',wallAt(f,Y0+6.6,.25),{height:1.6,stroke:.25,depth:.12});
   // the two long stands carry the roof
   for(const s of [-1,1]){
     put(B,M.roof,BOX,o,0,Y0+21,s*60,150,.7,34);put(B,M.steel,BOX,o,0,Y0+20.5,s*60,150,.3,34.6);
@@ -83,12 +101,11 @@ export function buildBmoField(l,detail='near',{ground=()=>0}={}){
 // Coca-Cola Coliseum: a brick hall under a long barrel roof, with a red sign band on both long sides.
 export function buildColiseum(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),o=obb(ring),low=lowest(ring,ground),Y0=Math.max(...ring.map(p=>ground(...p)));
-  B.add(M.brick,prism(ring,low,Y0+9,{top:false,bottom:true}));
   // The Enercare Centre (way 227711309) is mapped around the arena: it goes with this model, so the two do not overlap as separate buildings.
   for(const e of l.extras??[]){
     const er=open(e.points.map(p=>toLandmark(l,p))),eh=Math.max(...er.map(p=>ground(...p)));
-    B.add(M.cladding,prism(er,Math.min(...er.map(p=>ground(...p)))-1.2,eh+11.5,{top:true,bottom:false}));
-    B.add(M.steel,prism(scaled(er,1.0005),eh+11.5,eh+12.3,{top:true,bottom:false}));
+    B.add(M.cladding,prism(er,Math.min(...er.map(p=>ground(...p)))-1.2,eh+9,{top:true,bottom:false}));
+    if(detail==='near')windowBands(B,er,eh,{min:20,y:3,h:2.2,mullions:false});
   }
   const half=new THREE.CylinderGeometry(1,1,1,20,1,false,0,Math.PI);half.rotateZ(Math.PI/2);half.deleteAttribute('uv');
   put(B,M.steel,half,o,0,Y0+9,0,o.hu-1.5,7.5,o.hv-1.5);
@@ -126,13 +143,7 @@ export function buildPrincesGates(l,detail='near',{ground=()=>0}={}){
 export function buildBillyBishopTerminal(l,detail='near',{ground=()=>0}={}){
   const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),low=lowest(ring,ground),Y0=Math.max(...ring.map(p=>ground(...p)));
   B.add(M.white2,prism(ring,low,Y0+7.5,{top:true,bottom:true}));
-  // Glass bands on the other long walls, so no side of the terminal is a blank slab.
-  const cen=centroid(ring);
-  ring.forEach((a,i)=>{const b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<8)return;
-    let n=[(b[1]-a[1])/len,-(b[0]-a[0])/len];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if((m[0]-cen[0])*n[0]+(m[1]-cen[1])*n[1]<0)n=[-n[0],-n[1]];
-    const d=[n[1],-n[0]],basis=new THREE.Matrix4().makeBasis(new THREE.Vector3(d[0],0,d[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]));
-    B.add(M.pane,BOX,basis.clone().setPosition(m[0]+n[0]*.06,Y0+3.6,m[1]+n[1]*.06).multiply(new THREE.Matrix4().makeScale(len-2,2.4,.12)));
-    B.add(M.glass,BOX,basis.clone().setPosition(m[0]+n[0]*.1,Y0+3.6,m[1]+n[1]*.1).multiply(new THREE.Matrix4().makeScale(len-2,2.4,.12)));});
+  if(detail==='near')windowBands(B,ring,Y0,{min:8,y:3.6,h:2.4});
   // The front: the edge nearest the drop-off, long enough to carry a canopy.
   const drop=toLandmark(l,DROP_OFF.position);let front=null;
   ring.forEach((a,i)=>{const b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=Math.hypot(m[0]-drop[0],m[1]-drop[1]);
@@ -148,12 +159,12 @@ export function buildBillyBishopTerminal(l,detail='near',{ground=()=>0}={}){
     B.add(M.glass,BOX,sc(face(0,3.2,.15),w,5.4,.2));B.add(M.pane,BOX,sc(face(0,.5,.12),w,1,.2));
     B.add(M.concrete,BOX,sc(face(0,6.3,3.4),w+4,.5,7));
     for(const k of [-1,1])for(const j of [0,1])B.add(M.steel,CYL,sc(face(k*(w/2+1)-k*j*w*.4,3.1,6.3),.22,6.2,.22));
-    B.add(M.navy,BOX,sc(face(0,7.2,.25),Math.min(w,24),1.8,.3));
+    B.add(M.navy,BOX,sc(face(0,6.2,7.0),Math.min(w+4,26),1.6,.3)); // the sign is the canopy's fascia, so it reads from the drop-off
     if(detail==='near'){
-      letters(B,M.white,'BILLY BISHOP',face(0,7.45,.45),{height:.85,stroke:.16,depth:.1});
+      letters(B,M.white,'BILLY BISHOP',face(0,6.2,7.2),{height:.8,stroke:.15,depth:.1});
       B.add(M.navy,BOX,sc(face(w/2+5,1.8,5.5),2.8,3.6,.35));
       letters(B,M.white,'AIRPORT',face(w/2+5,2.8,5.72),{height:.3,stroke:.18,depth:.06});
-      for(const k of [-1,1]){B.add(M.steel,CYL,sc(face(k*(w/2+3),2.4,8.2),.08,4.8,.08));B.add(M.light,BOX,sc(face(k*(w/2+3),4.9,8.2),.3,.3,.3));}
+      for(const k of [-1,1]){B.add(M.steel,CYL,sc(face(k*(w/2+9),2.4,8.2),.08,4.8,.08));B.add(M.light,BOX,sc(face(k*(w/2+9),4.9,8.2),.3,.3,.3));}
     }
   }
   return finish(B,l,detail);

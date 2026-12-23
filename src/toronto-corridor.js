@@ -83,7 +83,7 @@ export function corridorWorld(world,data){
   const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building));
   const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
   const lawns=setbackLawns(insetFacades(movable,sidewalks,carRoads,walkHalf,{exempt:doors,alleys}));
-  const facing=facingEdges([...buildings,...containers].map(b=>b.points),carRoads);
+  const facing=facingEdges([...buildings,...containers].filter(b=>b.tags?.building!=='roof').map(b=>b.points),carRoads); // a roof (a bus shelter) is not a facade: no invisible strip in front of it (spec 0133)
   return {features,containers,facing,lawns,trams,tracks:trackIndex(trams),bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
