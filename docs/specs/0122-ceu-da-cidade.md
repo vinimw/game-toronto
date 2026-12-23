@@ -29,7 +29,8 @@ O dono pediu que o céu do cenário também fique bonito. Só o Riverdale Park t
 ## Impactos e riscos
 - Textura de ~17 MB na GPU, com mipmaps.
 - **PR 127 (0119):** precisa trocar `transparent: true` por `CustomBlending` no domo do pôr do sol; sem isso ele pinta por cima dos prédios. Avisado e testado em imagem com as duas branches juntas.
-- FPS no Mac: medição em andamento.
+- FPS no Mac: 60 FPS com e sem o céu novo, em computador e celular emulado (M4 Pro, limite de 60 Hz). Sem o limite, tempo por quadro mediano da main e desta branch, em ms (3 rodadas alternadas de 8 s): computador High, Casa Loma 8,8 e 9,0, Bloor 4,5 e 5,0; celular emulado (390 × 844, Low, CPU 4x mais lenta), Casa Loma 13,7 e 14,1, Bloor 10,0 e 11,2.
+- Só o domo, ligado e escondido na mesma página: até 0,1 ms no computador e nenhuma diferença no celular emulado; 1 desenho a mais. A diferença de 1,2 ms da Bloor no celular emulado se repetiu e a causa não foi achada. O céu ficou como está, por não pesar de forma perceptível.
 - FPS em celular real: não medido (sem GPU aqui).
 
 ## Resultado
@@ -37,7 +38,7 @@ O dono pediu que o céu do cenário também fique bonito. Só o Riverdale Park t
 - **Testes:** 718 testes do jogo passam, com `tests/city-sky.test.js` novo (5). Build e `check-pages-dist` aprovados.
 - **Imagens:** conferidas em desktop e celular (`tools/review/city-sky.mjs`) na Bloor, no porto e na transição da PR 127, sem GPU.
 - **Arquivos tocados:** `src/city-sky.js` (novo), `src/world.js`, `src/toronto-scene.js`, `src/park-environment.js`, `tools/build_city_sky.py` (novo), `tools/check-pages-dist.mjs`, `public/assets/sky/city-clouds.webp` (novo), `tests/city-sky.test.js` (novo), `tools/review/city-sky.mjs` (novo).
-- **Falta:** FPS em celular real. FPS no Mac: medição em andamento.
+- **Falta:** FPS em celular real.
 
 ## Notas posteriores
 *(append-only)*
