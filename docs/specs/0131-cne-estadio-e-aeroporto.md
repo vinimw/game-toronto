@@ -1,0 +1,40 @@
+# 0131 · Exhibition Place (CNE), Coca-Cola Coliseum, BMO Field, Fort York e o terminal do Billy Bishop
+
+- **Status:** implementada (validação do dono e FPS em celular real pendentes)
+- **Data:** 2026-12-23
+- **Área:** mapa-dados, render, ui, performance
+- **Depende de:** 0019, 0043, 0074, 0076, 0083, 0088, 0089, 0102, 0104, 0119, 0129 (a chegada da viagem de despedida usa a região `billy-bishop`, entrada `drop-off`)
+- **Afeta:** 0076 (o aeroporto e o Western Gap continuam sem setor jogável; só a margem do continente passa a ser jogável), 0102 (a caixa jogável do sul ganha uma vizinha ao sul), 0089 (janela de lojas nova), 0129 (a região `billy-bishop` passa a existir); `tools/fetch_toronto_cne.py`, `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `tools/landmarks/exhibition-place.mjs`, `src/exhibition-place.js`, `src/regions.js`, `src/main.js`, `src/spawn-link.js`, `src/toronto-objectives.js`, `src/local-map.js`
+- **Specs lidas antes de começar:** 0019, 0043, 0074, 0076, 0083, 0089, 0102, 0104, 0109, 0114, 0119, 0129
+
+## Contexto
+O dono pediu mais um lugar e disse que é perto do fim da expansão do mapa: a região da CNE (Exhibition Place) com o estádio da Coca-Cola e o aeroporto. O aeroporto é o fim da história: a última memória, liberada só depois de quase todas as outras (regra e texto ficam para o dono). A conversa da viagem de despedida (0129) espera uma região `billy-bishop` com a entrada `drop-off`.
+
+## Decisão
+- **Dados:** OSM (ODbL), 36 pedaços da API 0.6 na caixa 43,6285–43,6420 N × −79,4290 a −79,3880 O (`tools/fetch_toronto_cne.py`), árvores de rua da ala 10 e a 3D Massing 2025 (OGL – Toronto) para as alturas. Nada do Google Maps. O arquivo entra no importador por último (`'last'`), e só fica o que passa ao sul do arquivo da 0102 (lat 43,6372): nenhum setor aprovado muda.
+- **Caixas jogáveis** `CNE_PLAY` (x 2800–4900, z 1600–2700; x 4900–5640, z 1600–2300): Dufferin a Bathurst, de Liberty Village e Fort York ao lago. A segunda caixa para em z 2300 para não tocar nas ilhas (0076). Regras de chão (`CNE_BOXES`) começam em z 1710, com numeração própria de travessias (−98000).
+- **Marcos com modelo próprio** (`tools/landmarks/exhibition-place.mjs`, contornos do OSM, alturas e cores estimadas): BMO Field (concha vermelha, campo, anel de teto), Coca-Cola Coliseum (tijolo, teto em arco, letreiro), Princes' Gates (arco central, colunatas, pavilhões) e o terminal do continente do Billy Bishop (2 Eireann Quay: frente de vidro, marquise sobre o desembarque, letreiro). Enercare Centre, Better Living Centre, Horse Palace etc. seguem como prédios do OSM, com alturas da Massing.
+- **Aeroporto:** o terminal de passageiros e a pista ficam na ilha, sem setor jogável (0076, não se inventa travessia). O ponto de desembarque do carro é o laço de serviço no fim da Eireann Quay, em frente ao 2 Eireann Quay, de onde saem o túnel e a balsa. A região `billy-bishop` (`regionManifest`) reabre a mesma cidade na entrada `drop-off`; ao lado há o ponto da última memória (`AIRPORT_MEMORY_SPOT`), vazio, sem texto nem regra.
+- **Lojas:** janela nova em `select_street_shops.py` (estilo Forest Hill Village da PR 81): 4 prédios.
+- **Descobertas** (nunca objetivos): BMO Field, Coca-Cola Coliseum, Princes' Gates e Billy Bishop. Links de teste `?spawn=bmo-field`, `coca-cola-coliseum`, `princes-gates`, `enercare-centre`, `fort-york`, `billy-bishop:drop-off`, `billy-bishop:memory`. Textos em inglês.
+
+## Alternativas consideradas
+- Região separada com dados próprios para o aeroporto — descartada: a cidade já cobre o continente; só a entrada muda.
+- Ampliar a ilha e desenhar o terminal de passageiros — descartada: a 0076 decidiu não inventar travessia; a viagem termina no continente, onde o carro chega.
+- Texturas para os letreiros — descartada: as letras vêm das caixas de `letters.mjs`, sem textura nova.
+
+## Impactos e riscos
+- Mais setores jogáveis ao sul de z 1710 e mais GLBs; **FPS em celular real não foi medido**.
+- Os modelos dos marcos são estimados (alturas, proporção das arquibancadas, arco).
+- As lojas do Exhibition Place (restaurantes dentro de pavilhões) não ganham fachada nova.
+- A região `billy-bishop` carrega a cidade de novo se vier de outra região (uma vez, na chegada).
+
+## Resultado
+Importador rodado: 1.686 setores jogáveis (+61), 1.885 no total; só dois prédios antigos saíram dos setores (o terminal virou marco e uma loja virou modelo de fachada). A busca de setores do importador parava na latitude 43,6370 (`TERRAIN_BBOX`); agora desce até z 2700 quando o arquivo da CNE existe. Quatro modelos de marcos (48–290 KB) e quatro lojas no estilo Forest Hill Village.
+Rota de carro: uma busca nas vias de carro dos setores jogáveis liga 6 Parkwood Ave ao `drop-off` (~7,6 km, Bathurst/Spadina, Fort York Blvd, Eireann Quay); o caminho está em `/mnt/project-files/cne-airport/route-parkwood-to-drop-off.json` para a viagem de despedida (0129). Testes: `tests/exhibition-place.test.js`; ajustados `tests/midtown.test.js` (caixa nova marcada como Midtown) e `tests/toronto-expansion.test.js` (36 chegadas). Capturas com `tools/review/cne.mjs` (terminal, BMO Field, Coliseum, Princes' Gates).
+Links de teste: `?spawn=billy-bishop:drop-off`, `bmo-field`, `coca-cola-coliseum`, `princes-gates`, `enercare-centre`, `fort-york`, `billy-bishop:memory`.
+Fora: Woodbine Beach (outra tarefa), interior de qualquer prédio, o terminal da ilha, a memória do aeroporto e o texto da despedida.
+
+## Notas posteriores
+*(append-only)*
+- Nenhuma até o momento.

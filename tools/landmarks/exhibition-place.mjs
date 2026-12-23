@@ -1,0 +1,158 @@
+// Exhibition Place and the airport's mainland terminal (docs/specs/0131): BMO Field, Coca-Cola Coliseum, the Princes' Gates and the
+// terminal at 2 Eireann Quay. SOURCES: the OSM outlines (way 663457707, 227711310, 22952678, 160135295). ESTIMATED: every height, the
+// proportions of the stands, the arch and the canopy, and the colours; no photo is traced or shipped.
+import * as THREE from 'three';
+import {Batch,mat,prism} from './lib.mjs';
+import {textBoxes} from './letters.mjs';
+import {toLandmark} from '../../src/landmark-frame.js';
+import {DROP_OFF} from '../../src/exhibition-place.js';
+
+const M={
+  concrete:mat('ep-concrete',0xbdb9b0,{roughness:.9}),dark:mat('ep-dark-concrete',0x8d8a84,{roughness:.9}),
+  seat:mat('ep-seats',0xb02a30,{roughness:.8,side:THREE.DoubleSide}),seatWhite:mat('ep-seat-band',0xe9e6df,{roughness:.8,side:THREE.DoubleSide}),
+  grass:mat('ep-pitch',0x4c8a3a,{roughness:1}),line:mat('ep-pitch-lines',0xf2f2ee,{roughness:.9}),
+  roof:mat('ep-roof',0xe3e6e8,{roughness:.7,side:THREE.DoubleSide}),steel:mat('ep-steel',0x7d868d,{roughness:.55,side:THREE.DoubleSide}),
+  brick:mat('ep-brick',0x8a5440,{roughness:.93}),red:mat('ep-red',0xc4161c,{roughness:.6}),white:mat('ep-letters',0xf5f5f0,{roughness:.6}),
+  stone:mat('ep-stone',0xdcccb0,{roughness:.85}),stoneDark:mat('ep-stone-shade',0xbfae90,{roughness:.9}),bronze:mat('ep-bronze',0x7a6a3a,{roughness:.5}),
+  glass:mat('ep-glass',0x8fb4c4,{roughness:.05,transparent:true,opacity:.42,depthWrite:false}),pane:mat('ep-pane',0x2a3944,{roughness:.2}),
+  navy:mat('ep-navy',0x14304f,{roughness:.6}),white2:mat('ep-terminal',0xd5d9dc,{roughness:.8}),light:mat('lighting:ep-lamp',0xffe3b0,{roughness:.4,emissive:0xb08040}),
+};
+const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,14);
+const open=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;
+const centroid=r=>[r.reduce((s,p)=>s+p[0],0)/r.length,r.reduce((s,p)=>s+p[1],0)/r.length];
+const scaled=(r,k,c=centroid(r))=>r.map(([x,z])=>[c[0]+(x-c[0])*k,c[1]+(z-c[1])*k]);
+// The smallest oriented box around a ring: centre, unit axes (u along the long side) and half sizes.
+function obb(ring){
+  let best=null;
+  for(let a=0;a<180;a+=1){
+    const t=a*Math.PI/180,c=Math.cos(t),s=Math.sin(t),u=ring.map(p=>p[0]*c+p[1]*s),v=ring.map(p=>-p[0]*s+p[1]*c),
+      w=Math.max(...u)-Math.min(...u),h=Math.max(...v)-Math.min(...v);
+    if(!best||w*h<best.area)best={area:w*h,t,u0:Math.min(...u),u1:Math.max(...u),v0:Math.min(...v),v1:Math.max(...v),w,h};
+  }
+  let {t,u0,u1,v0,v1,w,h}=best;
+  if(h>w){t+=Math.PI/2;[u0,u1,v0,v1,w,h]=[-v1,-v0,u0,u1,h,w];}
+  const c=Math.cos(t),s=Math.sin(t),U=[c,s],V=[-s,c],mu=(u0+u1)/2,mv=(v0+v1)/2;
+  return {c:[mu*U[0]+mv*V[0],mu*U[1]+mv*V[1]],U,V,hu:w/2,hv:h/2,yaw:-t};
+}
+// A matrix in the oriented box: u along the long side, v across it, y up.
+const frameAt=(o,u,y,v)=>new THREE.Matrix4().makeBasis(new THREE.Vector3(o.U[0],0,o.U[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(-o.U[1],0,o.U[0]))
+  .setPosition(o.c[0]+u*o.U[0]+v*o.V[0],y,o.c[1]+u*o.U[1]+v*o.V[1]);
+const put=(B,m,g,o,u,y,v,sx,sy,sz)=>B.add(m,g,frameAt(o,u,y,v).multiply(new THREE.Matrix4().makeScale(sx,sy,sz)));
+// A flat ring with a hole (a roof slab or a cap).
+function slab(outer,inner,y,thickness){
+  const shape=new THREE.Shape(outer.map(([x,z])=>new THREE.Vector2(x,-z)));
+  if(inner)shape.holes.push(new THREE.Path(inner.map(([x,z])=>new THREE.Vector2(x,-z))));
+  const g=new THREE.ShapeGeometry(shape);g.deleteAttribute('uv');g.rotateX(-Math.PI/2);
+  const top=g.clone();top.translate(0,y+thickness,0);g.translate(0,y,0);
+  return [top,g];
+}
+function lofted(slices){ // flat-shaded bowl through rings of equal vertex count
+  const n=slices[0].ring.length,pos=[];
+  for(let s=0;s<slices.length-1;s++)for(let i=0;i<n;i++){
+    const j=(i+1)%n,a=[...slices[s].ring[i],slices[s].y],b=[...slices[s].ring[j],slices[s].y],c=[...slices[s+1].ring[j],slices[s+1].y],d=[...slices[s+1].ring[i],slices[s+1].y];
+    const P=p=>[p[0],p[2],p[1]];pos.push(...P(a),...P(c),...P(b),...P(a),...P(d),...P(c));
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;
+}
+const finish=(B,l,detail)=>{const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;for(const m of B.meshes(l.id))root.add(m);root.userData={landmark:l.id,detail,spec:'0131'};return root;};
+const lowest=(ring,ground)=>Math.min(...ring.map(p=>ground(...p)))-1.2;
+const letters=(B,m,text,matrix,{height,stroke=.14,depth=.12}={})=>{for(const {geometry,matrix:g} of textBoxes(text,{height,stroke,depth}))B.add(m,geometry,matrix.clone().multiply(g));};
+
+// Seating slopes face up and into the bowl: flip any triangle that points down.
+function faceUp(g){
+  const p=g.attributes.position;
+  for(let i=0;i<p.count;i+=3){
+    const a=new THREE.Vector3().fromBufferAttribute(p,i),b=new THREE.Vector3().fromBufferAttribute(p,i+1),c=new THREE.Vector3().fromBufferAttribute(p,i+2);
+    if(b.clone().sub(a).cross(c.clone().sub(a)).y<0){p.setXYZ(i+1,c.x,c.y,c.z);p.setXYZ(i+2,b.x,b.y,b.z);}
+  }
+  g.computeVertexNormals();return g;
+}
+// BMO Field: a concourse wall, a red bowl of seating on a white band, the pitch and a white roof over each long stand. The two long stands
+// run along the mapped outline's longer sides (about 71° from east); the outline's own box is a little wider across them.
+export function buildBmoField(l,detail='near',{ground=()=>0}={}){
+  const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),box=obb(ring),low=lowest(ring,ground),c=centroid(ring);
+  const o={...box,U:box.V,V:[-box.U[0],-box.U[1]]}; // u along the pitch, v across it
+  const Y0=Math.max(...ring.map(p=>ground(...p)));
+  B.add(M.concrete,prism(ring,low,Y0+9,{top:false,bottom:true}));
+  B.add(M.seat,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+3,ring:scaled(ring,.55,c)}])));
+  B.add(M.seatWhite,faceUp(lofted([{y:Y0+9,ring:scaled(ring,.985,c)},{y:Y0+8.2,ring:scaled(ring,.93,c)}])));
+  B.add(M.dark,faceUp(lofted([{y:Y0+3,ring:scaled(ring,.55,c)},{y:Y0+1,ring:scaled(ring,.5,c)}])));
+  put(B,M.grass,BOX,o,0,Y0+1.1,0,105,.2,68);
+  if(detail==='near'){
+    for(const [u,v,w,h] of [[0,0,.25,68],[0,0,105,.25],[0,34,105,.25],[0,-34,105,.25],[52.5,0,.25,68],[-52.5,0,.25,68],[44,0,.25,40],[-44,0,.25,40]])put(B,M.line,BOX,o,u,Y0+1.25,v,w,.04,h);
+    for(const [u,v] of [[-62,-52],[62,-52],[-62,52],[62,52]]){put(B,M.steel,CYL,o,u,Y0+16,v,.5,30,.5);put(B,M.light,BOX,o,u,Y0+31.4,v,3.4,1.4,.5);}
+  }
+  // the two long stands carry the roof
+  for(const s of [-1,1]){
+    put(B,M.roof,BOX,o,0,Y0+21,s*60,150,.7,34);put(B,M.steel,BOX,o,0,Y0+20.5,s*60,150,.3,34.6);
+    for(const u of [-70,-35,0,35,70])put(B,M.steel,CYL,o,u,Y0+10.5,s*76,.45,21,.45);
+  }
+  return finish(B,l,detail);
+}
+
+// Coca-Cola Coliseum: a brick hall under a long barrel roof, with a red sign band on both long sides.
+export function buildColiseum(l,detail='near',{ground=()=>0}={}){
+  const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),o=obb(ring),low=lowest(ring,ground),Y0=Math.max(...ring.map(p=>ground(...p)));
+  B.add(M.brick,prism(ring,low,Y0+9,{top:false,bottom:true}));
+  const half=new THREE.CylinderGeometry(1,1,1,20,1,false,0,Math.PI);half.rotateZ(Math.PI/2);half.deleteAttribute('uv');
+  put(B,M.steel,half,o,0,Y0+9,0,o.hu-1.5,7.5,o.hv-1.5);
+  for(const s of [-1,1]){
+    put(B,M.red,BOX,o,0,Y0+7.4,s*(o.hv+.15),56,2,.3);
+    if(detail==='near')letters(B,M.white,'COCA-COLA COLISEUM',frameAt(o,0,Y0+6.7,s*(o.hv+.3)).multiply(new THREE.Matrix4().makeRotationY(s>0?0:Math.PI)),{height:1.15,stroke:.15});
+    put(B,M.glass,BOX,o,o.hu*.4,Y0+3,s*(o.hv+.05),22,4,.2);put(B,M.concrete,BOX,o,o.hu*.4,Y0+5.4,s*(o.hv+2.4),24,.4,5);
+    for(const k of [-1,1])put(B,M.dark,BOX,o,o.hu*.4+k*11,Y0+2.7,s*(o.hv+4.6),.5,5.4,.5);
+  }
+  return finish(B,l,detail);
+}
+
+// The Princes' Gates (1927): a central arch between two colonnades and two end pavilions, in pale stone, with a figure on the arch.
+export function buildPrincesGates(l,detail='near',{ground=()=>0}={}){
+  const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),o=obb(ring),Y0=Math.max(...ring.map(p=>ground(...p))),low=lowest(ring,ground);
+  const half=o.hu;
+  const block=(u,w,h,d,m=M.stone)=>put(B,m,BOX,o,u,(low+Y0+h)/2,0,w,Y0+h-low,d);
+  B.add(M.stoneDark,prism(ring,low,Y0+.9,{top:true,bottom:true}));
+  // the central arch: two piers, a lintel, an attic and the figure
+  for(const s of [-1,1])block(s*7.2,6,13,5);
+  put(B,M.stone,BOX,o,0,Y0+12,0,22,3.4,5.4);put(B,M.stoneDark,BOX,o,0,Y0+14.4,0,19,1.8,5.8);
+  // the opening: a dark soffit under the lintel
+  put(B,M.stoneDark,BOX,o,0,Y0+10.9,0,8.4,.5,5);
+  put(B,M.stone,BOX,o,0,Y0+16.6,0,4,3,3);put(B,M.bronze,CYL,o,0,Y0+19.6,0,.9,3.6,.9);put(B,M.bronze,BOX,o,0,Y0+20.6,0,6.4,.5,.5);
+  // the colonnades and the end pavilions
+  for(const s of [-1,1]){
+    for(let k=0;k<9;k++)put(B,M.stone,CYL,o,s*(14+k*3),Y0+3.2,0,.62,6.4,.62);
+    put(B,M.stone,BOX,o,s*28,Y0+6.9,0,29,1.2,2.2);put(B,M.stoneDark,BOX,o,s*28,Y0+7.8,0,29,.7,2.6);
+    block(s*(half-5),8,9.5,5.4);put(B,M.stoneDark,BOX,o,s*(half-5),Y0+10,0,9.4,.8,6);put(B,M.stone,BOX,o,s*(half-5),Y0+10.8,0,6,1.2,3.4);
+  }
+  return finish(B,l,detail);
+}
+
+// Billy Bishop Toronto City Airport, 2 Eireann Quay: the mainland terminal where the tunnel and the ferry to the island begin,
+// with a glass front, a canopy over the drop-off loop, a navy sign and a totem.
+export function buildBillyBishopTerminal(l,detail='near',{ground=()=>0}={}){
+  const B=new Batch(),ring=open(l.points.map(p=>toLandmark(l,p))),low=lowest(ring,ground),Y0=Math.max(...ring.map(p=>ground(...p)));
+  B.add(M.white2,prism(ring,low,Y0+7.5,{top:true,bottom:true}));
+  // The front: the edge nearest the drop-off, long enough to carry a canopy.
+  const drop=toLandmark(l,DROP_OFF.position);let front=null;
+  ring.forEach((a,i)=>{const b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=Math.hypot(m[0]-drop[0],m[1]-drop[1]);
+    if(len>=6&&(!front||d-len*.6<front.score))front={a,b,len,m,score:d-len*.6};});
+  if(front){
+    const {a,b,len,m}=front;let n=[-(b[1]-a[1])/len,(b[0]-a[0])/len];
+    if((drop[0]-m[0])*n[0]+(drop[1]-m[1])*n[1]<0)n=[-n[0],-n[1]];
+    const d=[n[1],-n[0]]; // x along the front, z out of it (towards the drop-off): a right-handed frame
+    const basis=new THREE.Matrix4().makeBasis(new THREE.Vector3(d[0],0,d[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]));
+    const face=(t,y,out)=>basis.clone().setPosition(m[0]+d[0]*t+n[0]*out,Y0+y,m[1]+d[1]*t+n[1]*out);
+    const sc=(r,x,y,z)=>r.multiply(new THREE.Matrix4().makeScale(x,y,z));
+    const w=Math.min(len-1,26);
+    B.add(M.glass,BOX,sc(face(0,3.2,.15),w,5.4,.2));B.add(M.pane,BOX,sc(face(0,.5,.12),w,1,.2));
+    B.add(M.concrete,BOX,sc(face(0,6.3,3.4),w+4,.5,7));
+    for(const k of [-1,1])for(const j of [0,1])B.add(M.steel,CYL,sc(face(k*(w/2+1)-k*j*w*.4,3.1,6.3),.22,6.2,.22));
+    B.add(M.navy,BOX,sc(face(0,7.2,.25),Math.min(w,24),1.8,.3));
+    if(detail==='near'){
+      letters(B,M.white,'BILLY BISHOP',face(0,7.45,.45),{height:.85,stroke:.16,depth:.1});
+      B.add(M.navy,BOX,sc(face(w/2+5,1.8,5.5),.8,3.6,.35));
+      letters(B,M.white,'AIRPORT',face(w/2+5,2.8,5.72),{height:.32,stroke:.2,depth:.06});
+      for(const k of [-1,1])B.add(M.light,BOX,sc(face(k*(w/2+3),3.8,8.2),.3,.3,.3));
+    }
+  }
+  return finish(B,l,detail);
+}

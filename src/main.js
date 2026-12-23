@@ -49,6 +49,9 @@ import './loading-screen.css';
 import './subway-travel.css';
 import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
+import {BILLY_BISHOP_REGION} from './exhibition-place.js';
+// Spec 0131: the airport region is the same city, opened at another entry.
+const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
 import {pageJourney} from './journey/journey.js';
@@ -248,7 +251,7 @@ async function resumePlace(){
     await manager.load(saved.region,Object.keys(regionManifest[saved.region].entries)[0],{keepProgress:true,
       resume:place=>place.mode==='osm'?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
   }catch(error){
-    if(saved.region==='toronto')throw error; // the usual start would fail the same way
+    if(saved.region==='toronto'||saved.region===BILLY_BISHOP_REGION)throw error; // the usual start would fail the same way
     console.error('The saved place did not open:',error);return false;
   }
   boundaryToastAt=performance.now();
@@ -452,14 +455,14 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${placeName} · ${note}`;
     $('place-name').textContent=placeName;
-    $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':'TORONTO · HIGH PARK';
+    $('brand-region').textContent=isCityRegion(active.id)?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':'TORONTO · HIGH PARK';
     $('map-title').textContent=placeName;
     $('game').setAttribute('aria-label',`3D scene of ${placeName}`);
     if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${placeName}`;
     $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',world.home||!stats.memoryPoints.length);
-    showStationObjective(world.city&&active.id==='toronto'?world.city:null,active.scene);
+    showStationObjective(world.city&&isCityRegion(active.id)?world.city:null,active.scene);
     if(mapOpen)drawExpandedMap();
   },
 });
@@ -1913,7 +1916,7 @@ function animate(now){
   syncBackpack();
   if(!manager.loading){
     coyoteDemo?.update(dt);
-    montclairCoyotes.update(dt,manager.active.id==='toronto'?manager.active.scene:null,avatar.root.position,
+    montclairCoyotes.update(dt,isCityRegion(manager.active.id)?manager.active.scene:null,avatar.root.position,
       (x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,
       stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true);
   }

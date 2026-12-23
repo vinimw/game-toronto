@@ -1,4 +1,5 @@
 import {localToLatLon} from './geo.js';
+import {billyBishopRegion,BILLY_BISHOP_REGION} from './exhibition-place.js';
 
 // OSM sidewalk at the north entrance, just south of Bloor Street West.
 // Toronto and High Park DEMO use it only as an illustrative scene anchor.
@@ -40,4 +41,6 @@ export const regionManifest = {
     portals:[{id:'high-park:toronto-gate', geo:{...HIGH_PARK_GATE}, radius:5.3,
       label:'Back to Toronto', target:{region:'toronto', entry:'high-park-gate'}}],
   },
+  // Spec 0131: the airport's mainland terminal. The same city, opened at the drop-off the farewell ride (spec 0129) arrives at.
+  [BILLY_BISHOP_REGION]: billyBishopRegion({...HIGH_PARK_GATE}),
 };

@@ -7402,6 +7402,21 @@ null
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 112653988,
+"faces": [
+[
+0.41,
+0.91
+]
+],
+"nodes": [
+3474264112,
+11108809035
+],
+"street": "Queens Quay West",
+"area": "Exhibition Place, Fort York and Bathurst Quay"
+},
+{
 "osmId": 112757720,
 "faces": [
 [
@@ -18573,6 +18588,20 @@ null
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 806532821,
+"faces": [
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+14499455991
+],
+"street": "Fraser Avenue",
+"area": "Exhibition Place, Fort York and Bathurst Quay"
+},
+{
 "osmId": 806544566,
 "faces": [
 [
@@ -18846,6 +18875,36 @@ null
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
+},
+{
+"osmId": 1004706297,
+"faces": [
+[
+-0.96,
+0.26
+]
+],
+"nodes": [
+13137022842,
+13137022843
+],
+"street": "Atlantic Avenue",
+"area": "Exhibition Place, Fort York and Bathurst Quay"
+},
+{
+"osmId": 1004706298,
+"faces": [
+[
+-0.96,
+0.26
+]
+],
+"nodes": [
+13137022841,
+14293814601
+],
+"street": "Atlantic Avenue",
+"area": "Exhibition Place, Fort York and Bathurst Quay"
 },
 {
 "osmId": 1047364215,

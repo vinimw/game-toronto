@@ -28,7 +28,8 @@ WINDOWS = [('Davenport Rd and Dupont St', 4280, -2700, 5420, -2390, 6), ('Yonge 
            ('West of Bathurst St (Dufferin to Bathurst)', 2013, -5694, 3504, -2400, 3),
            ('South of Bloor St W (Lansdowne to Spadina)', 1369, -420, 5155, 1709, 3),
            ('Broadview Ave and Danforth Ave (Riverdale)', 8200, -3000, 9200, -1600, 4),  # spec 0114
-           ('Downtown east of Bay St (Yonge, Dundas, Bloor)', 6400, -3000, 8200, 790, 3)]  # Spec 0119
+           ('Downtown east of Bay St (Yonge, Dundas, Bloor)', 6400, -3000, 8200, 790, 3),  # Spec 0119
+           ('Exhibition Place, Fort York and Bathurst Quay', 2800, 1600, 5640, 2300, 3)]  # Spec 0131
 # Spec 0095 (revisão 2): the whole of Eglinton Ave W, Dufferin St to Yonge St, is the finished avenue: every building that fronts it with a
 # named shop gets the style (no cap), up to 6 shops a building (the Davenport limit). It wins over the windows above.
 EGLINTON = ('Eglinton Ave W, Dufferin St to Yonge St', 1990, None, 5371, None, 6)
@@ -83,7 +84,7 @@ def seg_near(p, a, b):
 
 
 def main():
-    under = [p for p in ((m.DOWNTOWN_EAST_SOURCE, m.downtown_east_keep, 'last'), (m.RIVERDALE_SOURCE, m.riverdale_keep), (m.YONGE_SHEPPARD_SOURCE, m.yonge_sheppard_keep), (m.SHERWOOD_SOURCE, m.sherwood_keep), (m.SOUTH_SOURCE, m.south_keep), (m.EGLINTON_EAST_SOURCE, m.eglinton_east_keep), (m.NORTH_WEST_SOURCE, m.north_west_keep), (m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
+    under = [p for p in ((m.CNE_SOURCE, m.cne_keep, 'last'), (m.DOWNTOWN_EAST_SOURCE, m.downtown_east_keep, 'last'), (m.RIVERDALE_SOURCE, m.riverdale_keep), (m.YONGE_SHEPPARD_SOURCE, m.yonge_sheppard_keep), (m.SHERWOOD_SOURCE, m.sherwood_keep), (m.SOUTH_SOURCE, m.south_keep), (m.EGLINTON_EAST_SOURCE, m.eglinton_east_keep), (m.NORTH_WEST_SOURCE, m.north_west_keep), (m.WEST_SOURCE, m.west_keep), (m.ANNEX_SOURCE, m.annex_keep), (m.FILL_SOURCE, m.fill_keep), m.MIDTOWN_SOURCE, (m.CHINATOWN_SOURCE, m.chinatown_keep),
                          (m.STCLAIR_SOURCE, m.stclair_keep), (m.CASA_LOMA_SOURCE, m.casa_loma_keep), (m.FOREST_HILL_SOURCE, m.forest_hill_keep))]
     wide, _, _ = m.merge_sources([m.SOURCE, m.CONTEXT_SOURCE, m.EAST_SOURCE, m.V4_SOURCE], under=under)
     tc.yonge_sheppard_edits(wide, m.ORIGIN)  # spec 0109

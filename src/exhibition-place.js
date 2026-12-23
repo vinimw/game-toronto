@@ -1,0 +1,38 @@
+// Spec 0131: Exhibition Place (the CNE grounds), Fort York and Bathurst Quay, with the mainland terminal of Billy Bishop Toronto City Airport.
+// Test points, discoveries and the airport drop-off. Positions are in the scene's local metres (x east, z south); `yaw` 0 faces north.
+// SOURCE: OSM (ODbL). ESTIMATED: the heights and the colours of the models (tools/landmarks/exhibition-place.mjs).
+import {localToLatLon} from './geo.js';
+
+export const BILLY_BISHOP_REGION='billy-bishop';
+export const DROP_OFF_ENTRY='drop-off';
+// Where the car stops: on the loop road at the foot of Eireann Quay, in front of 2 Eireann Quay (the airport's mainland terminal, whose
+// pedestrian tunnel and ferry lead to the island terminal). The farewell ride (spec 0129) arrives here.
+export const DROP_OFF={position:[5452,2020],yaw:3.14};
+// The memory of the airport (the last one, released only after nearly all the others) is not written yet: this is its prepared spot, a few
+// steps from the drop-off and in front of the terminal door, with nothing in it.
+export const AIRPORT_MEMORY_SPOT={id:'billy-bishop:memory',label:'Billy Bishop Toronto City Airport · the last memory',position:[5443,2036],yaw:3.14,content:'pending'};
+
+export const CNE_POINTS=Object.freeze({
+  'billy-bishop:drop-off':{label:'Billy Bishop Toronto City Airport · drop-off',position:DROP_OFF.position,yaw:DROP_OFF.yaw,landmark:'billy-bishop-terminal'},
+  'billy-bishop:memory':{label:AIRPORT_MEMORY_SPOT.label,position:AIRPORT_MEMORY_SPOT.position,yaw:AIRPORT_MEMORY_SPOT.yaw,landmark:'billy-bishop-terminal'},
+  'bmo-field':{label:'BMO Field',position:[3698,2046],yaw:-2.7,landmark:'bmo-field'},
+  'coca-cola-coliseum':{label:'Coca-Cola Coliseum',position:[3998,1802],yaw:-2.27,landmark:'coca-cola-coliseum'},
+  'princes-gates':{label:"Princes' Gates",position:[4461,1959],yaw:-1.15,landmark:'princes-gates'},
+  'enercare-centre':{label:'Enercare Centre',position:[4183,1707],yaw:3.06,landmark:'enercare-centre'},
+  'fort-york':{label:'Fort York',position:[4948,1462],yaw:-1.67,landmark:'fort-york'},
+});
+export const exhibitionAnchors=()=>Object.entries(CNE_POINTS).map(([id,p])=>({id,landmark:p.landmark??id,label:p.label,position:p.position,yaw:p.yaw}));
+// Discoveries on the way (never objectives): reached within `radius` m of their point.
+export const EXHIBITION_PLACES=Object.freeze([
+  {id:'bmo-field',name:'BMO Field',full:'BMO Field',address:"170 Princes' Blvd",reached:'BMO Field discovered: the home of Toronto FC, on the CNE grounds.'},
+  {id:'coca-cola-coliseum',name:'Coca-Cola Coliseum',full:'Coca-Cola Coliseum',address:'45 Manitoba Dr',reached:'Coca-Cola Coliseum discovered, the arena of Exhibition Place.'},
+  {id:'princes-gates',name:"Princes' Gates",full:"Princes' Gates",address:"Princes' Blvd",reached:"Princes' Gates discovered: the 1927 stone gateway to the Canadian National Exhibition."},
+  {id:'billy-bishop:drop-off',name:'Billy Bishop Airport',full:'Billy Bishop Toronto City Airport',address:'2 Eireann Quay',reached:'Billy Bishop Toronto City Airport: the island terminal is across the Western Gap, through the tunnel or by the ferry.'},
+]);
+export const exhibitionArrivals=()=>Object.fromEntries(EXHIBITION_PLACES.map(p=>{const at=CNE_POINTS[p.id].position;return [p.id,{destination:at,entrance:at,arrivalRadius:16}];}));
+// The region's entry in `regionManifest`: the same city data, entered at the drop-off (the farewell ride's arrival, spec 0129).
+export const billyBishopRegion=origin=>({
+  id:BILLY_BISHOP_REGION,name:'Billy Bishop Toronto City Airport',loader:'toronto-city',origin,
+  entries:{[DROP_OFF_ENTRY]:{geo:localToLatLon(DROP_OFF.position,{lat:43.65235,lon:-79.465}),yaw:DROP_OFF.yaw}},
+  portals:[],
+});

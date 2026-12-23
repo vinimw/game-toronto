@@ -161,8 +161,12 @@ RIVERDALE_SKYLINE = (6200, -3400, 9600, 480)    # the towers between the valley 
 # The play boxes are cut on sector lines the archives cover whole; the ground rules (MIDTOWN_BOXES) start at x 6600 so the approved V4 sectors keep theirs.
 DOWNTOWN_EAST_PLAY = ((5800, -2995, 7654, 790), (7600, -2995, 8210, 400))
 DOWNTOWN_EAST_BOXES = ((6600, -3000, 7654, 100), (6000, -2400, 6600, -1700), (6940, 100, 7654, 520), (7600, -2995, 8210, 400))  # the 2nd: Bloor–Yonge and east Yorkville (paved forecourts, not lawn)
-PLAY_BOXES = (*DOWNTOWN_EAST_PLAY, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
-MIDTOWN_BOXES = (*DOWNTOWN_EAST_BOXES, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
+# Spec 0131: Exhibition Place (Coca-Cola Coliseum, BMO Field, Enercare Centre), Fort York and Bathurst Quay, south of the spec 0102 box (tools/fetch_toronto_cne.py).
+# The islands' own boxes start at z 2450 (x >= 4900), so the second box stops at z 2300: Billy Bishop's island and the Western Gap stay as spec 0076 left them.
+CNE_PLAY = ((2800, 1600, 4900, 2700), (4900, 1600, 5640, 2300))
+CNE_BOXES = ((2800, 1710, 4900, 2700), (4900, 1710, 5640, 2300))
+PLAY_BOXES = (*CNE_PLAY, *DOWNTOWN_EAST_PLAY, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
+MIDTOWN_BOXES = (*CNE_BOXES, *DOWNTOWN_EAST_BOXES, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
                  FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX, EGLINTON_EAST_BOX, *SOUTH_BOXES, SHERWOOD_BOX,  # spec 0102: south of Bloor St W; spec 0096: Eglinton Ave E to Bayview Ave; spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
@@ -871,7 +875,7 @@ def midtown_crossings(raw, origin, new_node):
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
     fill, serial_fill = FILL_BOX, [-88000]
-    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX and b is not RIVERDALE_BOX and b not in DOWNTOWN_EAST_BOXES]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX and b is not RIVERDALE_BOX and b not in DOWNTOWN_EAST_BOXES and b not in CNE_BOXES]
     annex, serial_annex = ANNEX_BOX, [-89000]
     west, serial_west = WEST_BOX, [-90000]
     north_west, serial_north_west = NORTH_WEST_BOX, [-91000]  # spec 0095
@@ -883,7 +887,8 @@ def midtown_crossings(raw, origin, new_node):
     riverdale, serial_riverdale = RIVERDALE_BOX, [-96000]  # spec 0114: touches no other box
     downtown = DOWNTOWN_EAST_BOXES  # Spec 0119: its own numbering (-97000)
     serial_downtown = [-97000]
-    pick = lambda p: serial_riverdale if inside(riverdale, p) else serial_downtown if any(inside(b, p) for b in downtown) and not any(inside(b, p) for b in older) else serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
+    serial_cne = [-98000]  # Spec 0131
+    pick = lambda p: serial_riverdale if inside(riverdale, p) else serial_cne if any(inside(b, p) for b in CNE_BOXES) and not any(inside(b, p) for b in older) else serial_downtown if any(inside(b, p) for b in downtown) and not any(inside(b, p) for b in older) else serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
@@ -1200,6 +1205,13 @@ LANDMARKS.append({'id': 'bishop-strachan', 'name': 'The Bishop Strachan School',
                             1118986265, 1119099432, 1119099465, 1119099466, 1118986273, 1119099433, 1119099437, 1119099439, 1118986274,
                             1118986275, 87481961, 1118986241, 1118986242, 1119099473],
                   'refs': [280033097, 1118986264, 1119099472], 'dressing': [4395, -4435, 4600, -4135]})
+# Spec 0131: Exhibition Place and the mainland terminal of Billy Bishop Toronto City Airport. Each is a closed OSM way (BMO Field carries no building tag).
+LANDMARKS += [
+    {'id': 'bmo-field', 'name': 'BMO Field', 'address': '170 Princes\' Blvd', 'outline': 663457707, 'extra': [], 'entrances': []},
+    {'id': 'coca-cola-coliseum', 'name': 'Coca-Cola Coliseum', 'address': '45 Manitoba Dr', 'outline': 227711310, 'extra': [], 'entrances': []},
+    {'id': 'princes-gates', 'name': "Princes' Gates", 'address': "Princes' Blvd at Strachan Ave", 'outline': 22952678, 'extra': [], 'entrances': []},
+    {'id': 'billy-bishop-terminal', 'name': 'Billy Bishop Toronto City Airport', 'address': '2 Eireann Quay', 'outline': 160135295, 'extra': [], 'entrances': []},
+]
 # Spec 0089: the same shopfronts for the commercial strips of the new areas (tools/select_street_shops.py writes the list).
 _STREET_SHOPS = json.loads((pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').read_text()) if (pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').exists() else []
 LANDMARKS += [{'id': f'shop-{s["osmId"]}', 'name': f'Shopfronts, {s["street"]}', 'outline': s['osmId'], 'extra': [], 'entrances': [], 'nodes': s['nodes']} for s in _STREET_SHOPS]
