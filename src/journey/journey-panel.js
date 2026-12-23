@@ -7,7 +7,11 @@ const lastSave=at=>at?`Last saved online at ${new Date(at).toLocaleTimeString('e
 export function journeyPanelMarkup(journey){
   if(!journey.name)return '';
   const code=journey.online?journey.code:null;
-  return `<section class="journey-panel" aria-label="Your journey"><p><strong>${esc(journey.name)}’s journey</strong></p>${code?
+  const {memoriesFound,memoriesTotal,memoriesPercent,jobsDone,placesFound}=journey.stats();
+  return `<section class="journey-panel" aria-label="Your journey"><p><strong>${esc(journey.name)}’s journey</strong></p>
+    <div class="journey-progress"><span>Memories found: ${memoriesFound} of ${memoriesTotal}</span><b>${memoriesPercent}%</b>
+      <div role="progressbar" aria-label="Memories found" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${memoriesPercent}"><i style="width:${memoriesPercent}%"></i></div></div>
+    <p>${jobsDone} ${jobsDone===1?'delivery':'deliveries'} done, ${placesFound} ${placesFound===1?'place':'places'} reached.</p>${code?
     `<p>To continue on another device, enter this code there. Keep it to yourself: whoever has it can open your journey.</p>
     <div class="journey-code"><output>${formatCode(code)}</output><button type="button" data-journey-copy>Copy</button></div>
     <p>${lastSave(journey.savedAt)}</p><button type="button" class="journey-switch" data-journey-switch>Open another journey</button>`

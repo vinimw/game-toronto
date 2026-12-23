@@ -5,19 +5,33 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /journeys/{code} {
       function isCode() { return code.matches('^[2-9A-HJKMNP-Z]{12}$'); }
+      // The numbers a dashboard reads. The save stays the truth: these are derived from it by the game.
+      function isStats(stats) {
+        return stats is map
+          && stats.keys().hasOnly(['memoriesFound', 'memoriesTotal', 'memoriesPercent', 'placesFound', 'jobsDone', 'money', 'playSeconds', 'lastPlayedAt', 'activities'])
+          && stats.keys().hasAll(['memoriesFound', 'memoriesTotal', 'memoriesPercent', 'placesFound', 'jobsDone', 'money', 'playSeconds', 'lastPlayedAt', 'activities'])
+          && stats.memoriesFound is int && stats.memoriesTotal is int
+          && stats.memoriesPercent is int && stats.memoriesPercent >= 0 && stats.memoriesPercent <= 100
+          && stats.placesFound is int && stats.jobsDone is int && stats.money is int && stats.playSeconds is int
+          && (stats.lastPlayedAt == null || stats.lastPlayedAt is timestamp)
+          && stats.activities is list && stats.activities.size() <= 20;
+      }
       function isJourney(data) {
-        return data.keys().hasOnly(['name', 'character', 'save', 'revision', 'updatedAt'])
-          && data.keys().hasAll(['name', 'character', 'save', 'revision', 'updatedAt'])
+        return data.keys().hasOnly(['name', 'character', 'save', 'stats', 'revision', 'createdAt', 'updatedAt'])
+          && data.keys().hasAll(['name', 'character', 'save', 'stats', 'revision', 'createdAt', 'updatedAt'])
           && data.name is string && data.name.size() > 0 && data.name.size() <= 48
           && data.character is string && data.character.size() <= 24
           && data.save is string && data.save.size() <= 300000
+          && isStats(data.stats)
           && data.revision is int
           && data.updatedAt == request.time;
       }
       allow get: if isCode();
-      allow create: if isCode() && isJourney(request.resource.data) && request.resource.data.revision == 1;
+      allow create: if isCode() && isJourney(request.resource.data)
+        && request.resource.data.revision == 1 && request.resource.data.createdAt == request.time;
       // One step at a time: a device that has not seen the latest save cannot replace it.
-      allow update: if isCode() && isJourney(request.resource.data) && request.resource.data.revision == resource.data.revision + 1;
+      allow update: if isCode() && isJourney(request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1 && request.resource.data.createdAt == resource.data.createdAt;
     }
   }
 }

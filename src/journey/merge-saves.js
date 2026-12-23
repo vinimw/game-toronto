@@ -52,6 +52,7 @@ export function mergeSaves(local,remote,{prefer}={}){
   // What only makes sense together with "now" is not inherited from the older side.
   for(const key of ['location','effects','ferryTicket'])if(!(key in now))delete out.progress[key];
   if(now.arrivals||before.arrivals)out.progress.arrivals=earliest(plain(now.arrivals),plain(before.arrivals),entry=>entry?.firstArrivedAt);
+  if(now.playSeconds||before.playSeconds)out.progress.playSeconds=most(now.playSeconds,before.playSeconds);
   if(now.seenEvents||before.seenEvents)out.progress.seenEvents=union(before.seenEvents,now.seenEvents).slice(-SEEN_LIMIT);
   if(now.economy||before.economy)out.progress.economy=joinEconomy(plain(now.economy),plain(before.economy));
   if(now.jobs||before.jobs)out.progress.jobs=joinJobs(plain(now.jobs),plain(before.jobs),plain(out.progress.economy?.receipts));

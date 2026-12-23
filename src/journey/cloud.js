@@ -2,6 +2,14 @@
 // `revision` grows by one on each write and the security rules refuse any other step, so a device never overwrites a save it has not seen.
 export const KEEPALIVE_LIMIT=60_000; // browsers refuse larger bodies on a request that outlives the page
 
+// Firestore's typed values. A number of milliseconds under an `...At` key is a moment.
+function encode(value,key=''){
+  if(typeof value==='string')return {stringValue:value};
+  if(typeof value==='number')return key.endsWith('At')||key==='at'?{timestampValue:new Date(value).toISOString()}:{integerValue:String(value)};
+  if(Array.isArray(value))return {arrayValue:{values:value.map(entry=>encode(entry))}};
+  if(value&&typeof value==='object')return {mapValue:{fields:Object.fromEntries(Object.entries(value).map(([name,entry])=>[name,encode(entry,name)]))}};
+  return {nullValue:null};
+}
 const decode=fields=>({name:fields.name?.stringValue??'',character:fields.character?.stringValue??'',
   revision:Number(fields.revision?.integerValue??0),save:JSON.parse(fields.save?.stringValue??'null')});
 
@@ -19,11 +27,11 @@ export function createCloud({origin,projectId,apiKey},{fetch=globalThis.fetch.bi
     return journey;
   }
   // True when written; false when refused, which usually means that another device saved first (the caller reads and compares).
-  async function write(code,{name,character,save,revision},{keepalive=false}={}){
+  async function write(code,{name,character,save,stats,revision},{keepalive=false}={}){
+    const {fields}=encode({name,character,revision,save:JSON.stringify(save),stats}).mapValue;
     const body=JSON.stringify({writes:[{
-      update:{name:path(code),fields:{name:{stringValue:name},character:{stringValue:character},
-        revision:{integerValue:String(revision)},save:{stringValue:JSON.stringify(save)}}},
-      updateTransforms:[{fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'}],
+      update:{name:path(code),fields},updateMask:{fieldPaths:Object.keys(fields)}, // `createdAt` stays as it was
+      updateTransforms:(revision>1?['updatedAt']:['createdAt','updatedAt']).map(fieldPath=>({fieldPath,setToServerValue:'REQUEST_TIME'})),
       currentDocument:{exists:revision>1},
     }]});
     // text/plain, like the Firebase SDK: no preflight, so the last save still leaves when the page closes.

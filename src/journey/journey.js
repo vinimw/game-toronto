@@ -7,6 +7,8 @@ import {createCloud} from './cloud.js';
 import {cloudConfig} from './firebase-config.js';
 import {cleanName,createCode,parseCode} from './journey-code.js';
 import {hasProgress,mergeSaves} from './merge-saves.js';
+import {playerStats} from './player-stats.js';
+import {memories} from '../memories.js';
 
 export const JOURNEY_KEY='toronto-live-journey-v1';
 
@@ -58,7 +60,7 @@ export function createJourney({storage,cloud=null,newCode=createCode}){
       if(!pull&&!dirty)return updated?'updated':'same';
       if(!pull){
         const revision=meta.revision+1;
-        if(await cloud.write(meta.code,{name:meta.name,character:character(),save,revision},{keepalive})){
+        if(await cloud.write(meta.code,{name:meta.name,character:character(),save,stats:playerStats(save,memories),revision},{keepalive})){
           keep({...meta,revision,synced:print});savedAt=Date.now();
           return updated?'updated':'saved';
         }
@@ -92,6 +94,7 @@ export function createJourney({storage,cloud=null,newCode=createCode}){
     get savedAt(){return savedAt;}, // the last time the cloud took a save, in this visit
     online:Boolean(cloud),storage,sync,
     hasProgress:()=>hasProgress(local()),
+    stats:()=>playerStats(local(),memories),
     attach(state){live=state;},
     // A named journey made before the cloud existed gets its code here.
     ensureCode(){if(cloud&&meta&&!meta.code)keep({...meta,code:newCode(),revision:0,synced:null});return meta?.code??null;},
@@ -137,7 +140,7 @@ let shared=null;
 // The one journey of the page, shared by the entry screen and the game.
 export function pageJourney(){
   if(!shared){
-    const config=cloudConfig(import.meta.env);
+    const config=cloudConfig(import.meta.env,location.hostname);
     shared=createJourney({storage:usableStorage(),cloud:config&&createCloud(config)});
     shared.ensureCode();
   }

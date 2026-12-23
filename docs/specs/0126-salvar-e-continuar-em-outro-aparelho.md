@@ -1,6 +1,6 @@
 # 0126 · Salvar o jogo e continuar em outro aparelho
 
-- **Status:** implementada (projeto real no Firebase e validação do dono pendentes)
+- **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-23
 - **Área:** ui, memorias, build-tooling, performance
 - **Depende de:** 0065 (seleção de personagem e entrada direta), 0075 (bilhete da balsa termina no continente), 0106 (carteira, mochila, entregas), 0118 (apartamento)
@@ -28,12 +28,17 @@ em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, 
 7. **REST com `fetch`, sem SDK**: nenhuma dependência nova e quase nada a mais para baixar.
 8. **Segurança** (`firestore.rules`): abrir só pelo código, sem listar, buscar ou apagar; formato e tamanho limitados.
 9. **Trocar de jornada** num navegador só depois que a atual estiver salva online.
-10. **Desenvolvimento** salva no navegador ou no emulador, nunca no projeto real. Com `projectId` vazio, produção também salva só no navegador, sem mostrar código.
+10. **Desenvolvimento** salva num banco local em Docker (`npm run db`), nunca no projeto real. É o emulador oficial do Firestore, para que código e regras sejam os mesmos.
+11. **Números para o painel** (`stats`, revisão 1): memórias com porcentagem, lugares, entregas, dinheiro, tempo jogado, última vez e as 20 últimas
+    atividades. São calculados do próprio save (`player-stats.js`), sem estado novo para manter em dia, exceto o tempo jogado. `createdAt` vem do servidor.
+12. **Barra de progresso** das memórias no botão Memories e no Config. A porcentagem é memórias encontradas sobre memórias que existem no jogo.
+13. O painel do dono fica para depois, em outro repositório, e vai precisar de um acesso próprio nas regras.
 
 ## Alternativas consideradas
 - Conta Google: mais segura contra perda, mas pede login na entrada. Pode vir depois como proteção extra.
 - Arquivo ou QR code: sem banco, mas o progresso teria de ser levado à mão.
 - SDK do Firebase: traz fila offline e tempo real, que o save local já cobre, e pesa no carregamento do celular.
+- Outro banco no Docker (Postgres, Mongo): exigiria um segundo caminho de código e não testaria as regras.
 - O save mais recente vence: mais simples, mas apaga o que foi feito no outro aparelho.
 - Somar o dinheiro dos dois lados: exigiria guardar a base comum. A maior quantia é previsível e nunca tira nada.
 
@@ -45,11 +50,13 @@ em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, 
 - O corpo enviado ao fechar a página tem limite de 60 KB; acima disso o envio pode não terminar, e o save sobe na próxima abertura.
 
 ## Resultado
-- Novo `src/journey/` (código, configuração, cliente, junção, jornada, salvamento automático, tela e painel), `firestore.rules`, `firebase.json`, `docs/FIREBASE.md`.
+- Novo `src/journey/` (código, configuração, cliente, junção, jornada, salvamento automático, tela e painel), `firestore.rules`, `firebase.json`, `compose.yaml`, `docker/firestore/`, `docs/FIREBASE.md`.
 - `src/boot.js`, `src/main.js`, `src/game-state.js` (`savedAt`, `snapshot`, `replace`), `src/scene-manager.js` (`resume`), `src/characters/selection-screen.js`, `index.html`.
 - `tests/english-only.test.js` ignora endereços web, porque ".com" contava como palavra em português.
 - Verificação: `tests/journey.test.js`; `npm run test:rules` no emulador do Firestore; no Chromium com o emulador, jornada começada em desktop e continuada
   num celular emulado com o código, com dinheiro, personagem e lugar; volta ao apartamento, ao High Park e a um ponto distante da cidade; lugar inválido volta ao início.
-- Ficou de fora: o projeto real no Firebase (criado pelo dono), medição em celular real, conta Google.
+- Projeto real `toronto-4df01`: a chave responde, abrir por código funciona e listar é recusado. Gravação nele ainda não testada: depende de publicar a versão final das regras.
+- Banco em Docker: as mesmas regras e testes passam nele, e os dados continuam depois de desligar e ligar.
+- Ficou de fora: painel do dono, medição em celular real, conta Google.
 
 ## Notas posteriores

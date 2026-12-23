@@ -27,6 +27,12 @@
 .journey-panel{margin-top:14px;padding-top:14px;border-top:1px solid #eadfd2;color:#43584b;font-size:14px;line-height:1.5}
 .journey-panel p{margin:0 0 8px}
 .journey-panel strong{font-size:15px;color:#34463c}
+.journey-progress{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-bottom:8px}
+.journey-progress [role="progressbar"]{grid-column:1/-1;height:10px;border-radius:6px;background:#eadfd2;overflow:hidden}
+.journey-progress i{display:block;height:100%;border-radius:6px;background:#b75d70}
+.album-button{position:relative;overflow:hidden}
+#album-percent{font-size:11px;font-variant-numeric:tabular-nums}
+#album-bar{position:absolute;left:0;bottom:0;width:0;height:4px;background:#b75d70;transition:width .4s}
 .journey-panel .journey-code{margin:0 0 8px}
 .journey-panel .journey-code output{font-size:18px;color:#34463c}
 .journey-panel button{min-height:44px;padding:0 16px;border:1px solid #eadfd2;border-radius:11px;background:#f6f1e7;color:#43584b;font-size:14px;font-weight:700}

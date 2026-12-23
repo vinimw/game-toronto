@@ -50,6 +50,7 @@ import {regionManifest} from './regions.js';
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
 import {pageJourney} from './journey/journey.js';
+import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
 import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
 import {memories,nearbyMemory} from './memories.js';
@@ -450,6 +451,8 @@ function updateMemoryProgress(){
   // The mission card is about the park's memory; the home ones (spec 0118) only count in the album.
   const mission=memories.filter(memory=>memory.regionId!==HOME_ID),count=mission.filter(memory=>isUnlocked(memory.id)).length;
   $('album-count').textContent=albumMemories.filter(memory=>isUnlocked(memory.id)).length+'/'+albumMemories.length;
+  const {percent}=memoryProgress(gameState.state,memories);
+  $('album-percent').textContent=percent+'%';$('album-bar').style.width=percent+'%';
   $('mission-progress').textContent=count+'/'+mission.length;
   $('mission-progress').setAttribute('aria-label',count+' of '+mission.length+' memories');
   if(mission.length&&count===mission.length)completeMission();

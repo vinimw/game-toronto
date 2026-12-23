@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {CODE_ALPHABET,cleanName,createCode,formatCode,parseCode} from '../src/journey/journey-code.js';
 import {hasProgress,mergeSaves} from '../src/journey/merge-saves.js';
 import {createJourney,usableStorage} from '../src/journey/journey.js';
+import {memoryProgress,playerStats} from '../src/journey/player-stats.js';
 import {createAutosave} from '../src/journey/autosave.js';
 import {cloudConfig} from '../src/journey/firebase-config.js';
 import {createGameState,readSave} from '../src/game-state.js';
@@ -41,9 +42,10 @@ test('names are trimmed and cut without breaking characters',()=>{
 });
 test('development and an unconfigured project never reach the real cloud',()=>{
   const project={projectId:'p',apiKey:'k'};
-  assert.equal(cloudConfig({DEV:true},project),null);assert.equal(cloudConfig({PROD:true},{projectId:'',apiKey:''}),null);
-  assert.equal(cloudConfig({PROD:true},project).origin,'https://firestore.googleapis.com');
-  assert.equal(cloudConfig({VITE_FIRESTORE_EMULATOR:'127.0.0.1:8085'},project).projectId,'demo-toronto-live');
+  assert.deepEqual(cloudConfig({DEV:true},'192.168.0.9',project),{origin:'http://192.168.0.9:8085',projectId:'demo-toronto-live',apiKey:''});
+  assert.equal(cloudConfig({PROD:true},'x',{projectId:'',apiKey:''}),null);
+  assert.equal(cloudConfig({PROD:true},'x',project).origin,'https://firestore.googleapis.com');
+  assert.equal(cloudConfig({PROD:true,VITE_FIRESTORE_EMULATOR:'127.0.0.1:8085'},'x',project).projectId,'demo-toronto-live');
 });
 test('a save has a date that is not content: reading and saving again writes nothing',()=>{
   const storage=memory();let t=100;
@@ -145,12 +147,24 @@ test('autosave: browser at every tick, cloud every two minutes or after a milest
   const run=async seconds=>{for(let i=0;i<seconds;i+=5){t+=5000;await autosave.tick();}};
   x=9;await run(5);assert.equal(readSave(storage).saved.progress.location.x,9);assert.equal(cloud.writes,0);
   await run(115);assert.equal(cloud.writes,1);
-  await run(600);assert.equal(cloud.writes,1); // standing still
+  const played=gameState.state.progress.playSeconds;await run(600);assert.equal(cloud.writes,1); // standing still
+  assert.equal(gameState.state.progress.playSeconds,played);
   gameState.unlockMemory('home-bed');await run(10);assert.equal(cloud.writes,2);assert.deepEqual(notes,['saved','saved']);
   cloud.down=true;x=10;await run(360);assert.deepEqual(notes.slice(2),['offline']);
   cloud.down=false;await autosave.reconnect();assert.equal(cloud.writes,3);
   x=11;await autosave.leave();assert.equal(cloud.writes,4);
   t+=90_000;const reads=cloud.reads;await autosave.comeBack();assert.equal(cloud.reads,reads+1);
+});
+test('stats: percentage, deliveries, money and the latest activities come from the save',()=>{
+  const memories=[{id:'a'},{id:'b'},{id:'c'}];
+  assert.deepEqual(memoryProgress({unlockedMemories:['a','gone']},memories),{found:1,total:3,percent:33});
+  assert.deepEqual(memoryProgress(null,[]),{found:0,total:0,percent:0});
+  const stats=playerStats({savedAt:9000,wallet:25,unlockedMemories:['a'],memoryDates:{a:new Date(5000).toISOString()},progress:{playSeconds:60,
+    arrivals:{tower:{firstArrivedAt:new Date(2000).toISOString()}},jobs:{completed:1,receipts:{'job-1':{receiverId:'cafe',amount:10,at:new Date(7000).toISOString()}}},
+    economy:{receipts:{x:{kind:'purchase',productId:'coffee',amount:3,at:6000},y:{kind:'credit',amount:10,at:7000}}}}},memories);
+  assert.deepEqual(stats.activities.map(a=>[a.type,a.id,a.at,a.amount]),[['job','cafe',7000,10],['purchase','coffee',6000,3],['memory','a',5000,undefined],['place','tower',2000,undefined]]);
+  assert.deepEqual({...stats,activities:0},{memoriesFound:1,memoriesTotal:3,memoriesPercent:33,placesFound:1,jobsDone:1,money:25,playSeconds:60,lastPlayedAt:9000,activities:0});
+  assert.deepEqual(playerStats(null,memories).activities,[]);
 });
 test('a saved place that no longer fits moves to the closest free spot, or gives up',()=>{
   assert.deepEqual(freeSpot([0,0],()=>true),[0,0]);
