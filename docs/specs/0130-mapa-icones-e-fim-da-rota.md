@@ -15,6 +15,9 @@ Ao escolher um destino no mapa e chegar nele, a rota azul, o círculo no minimap
 2. **Ícones:** `src/map-icons.js` escolhe o tipo pelo `id`/nome do lugar (metrô, balsa, praia, parque, brinquedo, escola, igreja, comida, casa, cívico, prédio, marco) e desenha um selo redondo colorido com um glifo branco. Lugares novos ganham ícone sem trabalho extra; sem regra, usam o ponto verde-azulado. Selos de lugares já visitados ficam um pouco mais claros.
 3. O minimapa mostra os selos dos lugares a até 260 m, em tamanho pequeno. O mapa grande mantém os rótulos e o anel do próximo objetivo.
 
+4. **Legenda:** a legenda lateral desenha os mesmos selos do mapa (um por tipo, via `renderPlaceKey`), em vez de bolinhas lisas.
+5. **Anel do objetivo:** o círculo vermelho em volta do próximo objetivo virou um anel dourado tracejado, fora do selo, e entrou na legenda como "Next objective". O losango de viagem não é desenhado sobre um selo de lugar.
+
 ## Alternativas consideradas
 - Emojis no canvas — variam de aparência por sistema e fonte; descartado.
 - Campo `kind` em cada lugar — exige editar cada nova PR de lugares; as regras por id evitam isso.
