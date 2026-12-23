@@ -32,6 +32,7 @@ const approved=new Set([
   ...['bed-illustration','bedroom','branch','divider','heart','label-frame','leaves-left','leaves-right','paper','paper-border','sparkles-bottom','sparkles-top','stamp']
     .map(name=>'assets/memories/'+name+'.webp'),
   ...['caveat-700.woff2','shantell-sans-400.woff2','gamja-flower-ko.woff2','OFL.txt'].map(name=>'assets/memories/fonts/'+name),
+  'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3', // Spec 0121: CC0 recordings and the game's own music.
   'assets/home/balcony-steps.wav', // Spec 0120: steps on the balcony, cut from a CC0 recording.
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.
   'assets/animals/coyote-rig.glb',
