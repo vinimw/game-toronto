@@ -183,7 +183,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   world.city?.sunset?.attach({skyline,landmarks});
   // Spec 0043: `?evening` (dev only) is a still preview of the landmarks' lighting at dusk: the same
   // lights dimmed and a dusk sky. Not a day/night cycle; the game itself stays in daylight.
-  if(evening){const dusk=new THREE.Color(0x2a3350);scene.background=dusk;if(scene.fog)scene.fog.color=dusk;
+  if(evening){const dusk=new THREE.Color(0x2a3350);scene.background=dusk;scene.userData.citySky?.dome.removeFromParent();if(scene.fog)scene.fog.color=dusk;
     scene.traverse(o=>{if(o.isHemisphereLight)o.intensity*=.28;if(o.isDirectionalLight)o.intensity*=.12;});}
   // Spec 0019: the metro portals' auras at the stations' main entrances.
   const portals=buildMetroPortals(metroRegistry(world.city),groundY);scene.add(portals.root);
@@ -321,7 +321,9 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       }
       avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);front?.update(dt,position??null,now);streetcar?.update(dt,position??null);
       if(position)streaming.update(position,velocity);
-      world.city?.sunset?.update(position,frame?.camera??null);
+      const sunset=world.city?.sunset;sunset?.update(position,frame?.camera??null);
+      // Spec 0122: the day's sky is not drawn once the sunset covers it whole.
+      if(scene.userData.citySky)scene.userData.citySky.dome.visible=!(sunset?.active&&(sunset.amount??1)>=1);
       waterfront?.update(position??null,now/1000);
       ferry?.update(dt,position??null);
       landmarks?.update(position);

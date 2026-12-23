@@ -44,3 +44,4 @@ O dono pediu "a parte de Riverdale Park com aquela vista bonita que temos para o
 *(append-only)*
 - 0119 (2026-12-23): a área ficou ligada ao centro a pé e a luz do pôr do sol agora entra em rampa de 500 m.
 
+- 2026-12-23, [0122](0122-ceu-da-cidade.md): o céu da cidade passa a existir fora desta área; o domo do pôr do sol continua sendo desenhado por cima dele. A PR 127 (0119) troca `transparent: true` por `CustomBlending` no domo, senão ele pinta por cima dos prédios.
