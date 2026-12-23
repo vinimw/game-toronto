@@ -1,4 +1,4 @@
-// Exhibition Place and the airport's mainland terminal (docs/specs/0131): BMO Field, Coca-Cola Coliseum, the Princes' Gates and the
+// Exhibition Place and the airport's mainland terminal (docs/specs/0133): BMO Field, Coca-Cola Coliseum, the Princes' Gates and the
 // terminal at 2 Eireann Quay. SOURCES: the OSM outlines (way 663457707, 227711310, 22952678, 160135295). ESTIMATED: every height, the
 // proportions of the stands, the arch and the canopy, and the colours; no photo is traced or shipped.
 import * as THREE from 'three';
@@ -54,7 +54,7 @@ function lofted(slices){ // flat-shaded bowl through rings of equal vertex count
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;
 }
-const finish=(B,l,detail)=>{const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;for(const m of B.meshes(l.id))root.add(m);root.userData={landmark:l.id,detail,spec:'0131'};return root;};
+const finish=(B,l,detail)=>{const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;for(const m of B.meshes(l.id))root.add(m);root.userData={landmark:l.id,detail,spec:'0133'};return root;};
 const lowest=(ring,ground)=>Math.min(...ring.map(p=>ground(...p)))-1.2;
 const letters=(B,m,text,matrix,{height,stroke=.14,depth=.12}={})=>{for(const {geometry,matrix:g} of textBoxes(text,{height,stroke,depth}))B.add(m,geometry,matrix.clone().multiply(g));};
 

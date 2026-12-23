@@ -50,7 +50,7 @@ import './subway-travel.css';
 import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
 import {BILLY_BISHOP_REGION} from './exhibition-place.js';
-// Spec 0131: the airport region is the same city, opened at another entry.
+// Spec 0133: the airport region is the same city, opened at another entry.
 const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';

@@ -29,7 +29,7 @@ WINDOWS = [('Davenport Rd and Dupont St', 4280, -2700, 5420, -2390, 6), ('Yonge 
            ('South of Bloor St W (Lansdowne to Spadina)', 1369, -420, 5155, 1709, 3),
            ('Broadview Ave and Danforth Ave (Riverdale)', 8200, -3000, 9200, -1600, 4),  # spec 0114
            ('Downtown east of Bay St (Yonge, Dundas, Bloor)', 6400, -3000, 8200, 790, 3),  # Spec 0119
-           ('Exhibition Place, Fort York and Bathurst Quay', 2800, 1600, 5640, 2300, 3)]  # Spec 0131
+           ('Exhibition Place, Fort York and Bathurst Quay', 2800, 1600, 5640, 2300, 3)]  # Spec 0133
 # Spec 0095 (revisão 2): the whole of Eglinton Ave W, Dufferin St to Yonge St, is the finished avenue: every building that fronts it with a
 # named shop gets the style (no cap), up to 6 shops a building (the Davenport limit). It wins over the windows above.
 EGLINTON = ('Eglinton Ave W, Dufferin St to Yonge St', 1990, None, 5371, None, 6)

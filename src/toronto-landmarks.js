@@ -69,7 +69,7 @@ export const LANDMARK_MODELS={
 };
 // Spec 0088: Forest Hill Village's shopfronts (one model per building; far is the plain massing).
 for(const {id} of ALL_SHOPS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:300};
-for(const [id,far] of [['bmo-field',true],['coca-cola-coliseum',true],['princes-gates',false],['billy-bishop-terminal',true]])LANDMARK_MODELS[id]={...(far?{far:`assets/landmarks/${id}-far.glb`}:{}),near:`assets/landmarks/${id}-near.glb`,nearRadius:400}; // spec 0131
+for(const [id,far] of [['bmo-field',true],['coca-cola-coliseum',true],['princes-gates',false],['billy-bishop-terminal',true]])LANDMARK_MODELS[id]={...(far?{far:`assets/landmarks/${id}-far.glb`}:{}),near:`assets/landmarks/${id}-near.glb`,nearRadius:400}; // spec 0133
 LANDMARK_MODELS['wychwood-library']={far:'assets/landmarks/wychwood-library-far.glb',near:'assets/landmarks/wychwood-library-near.glb',nearRadius:300}; // spec 0091
 LANDMARK_MODELS['tower-hill-plaza']={near:'assets/landmarks/tower-hill-plaza-near.glb',nearRadius:300}; // spec 0088
 for(const id of BROADWAY_IDS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:350};

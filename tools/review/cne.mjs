@@ -1,4 +1,4 @@
-// Spec 0131: stills of Exhibition Place, Fort York and Bathurst Quay (Billy Bishop terminal) through the review camera.
+// Spec 0133: stills of Exhibition Place, Fort York and Bathurst Quay (Billy Bishop terminal) through the review camera.
 //   node tools/review/cne.mjs <base-url> <out-dir> [profile] [view-name,...]
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';

@@ -41,6 +41,6 @@ export const regionManifest = {
     portals:[{id:'high-park:toronto-gate', geo:{...HIGH_PARK_GATE}, radius:5.3,
       label:'Back to Toronto', target:{region:'toronto', entry:'high-park-gate'}}],
   },
-  // Spec 0131: the airport's mainland terminal. The same city, opened at the drop-off the farewell ride (spec 0129) arrives at.
+  // Spec 0133: the airport's mainland terminal. The same city, opened at the drop-off the farewell ride (spec 0129) arrives at.
   [BILLY_BISHOP_REGION]: billyBishopRegion({...HIGH_PARK_GATE}),
 };

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spec 0131: archive the open data of Exhibition Place (the CNE grounds, Coca-Cola Coliseum, BMO Field, Enercare Centre), Fort York and Bathurst Quay
+"""Spec 0133: archive the open data of Exhibition Place (the CNE grounds, Coca-Cola Coliseum, BMO Field, Enercare Centre), Fort York and Bathurst Quay
 (the mainland terminal of Billy Bishop Toronto City Airport at the foot of Bathurst St), so the walk from Queen St W / King St W to the lake is continuous.
 
   python3 tools/fetch_toronto_cne.py [osm|trees|massing] [local copy of the massing zip]
@@ -33,7 +33,7 @@ def main():
         return
     f.fetch_osm_corridor(BOX, OUTPUT, reach=math.inf)
     body = json.loads(gzip.decompress(OUTPUT.read_bytes()))
-    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0131', 'bboxWgs84': list(BOX)})
+    body.update({'license': '© OpenStreetMap contributors, ODbL 1.0', 'spec': '0133', 'bboxWgs84': list(BOX)})
     OUTPUT.write_bytes(gzip.compress(json.dumps(body, separators=(',', ':')).encode(), mtime=0))
     print('CNE OSM', len(body['elements']), 'elements ->', OUTPUT)
 

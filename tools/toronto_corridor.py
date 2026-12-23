@@ -161,7 +161,7 @@ RIVERDALE_SKYLINE = (6200, -3400, 9600, 480)    # the towers between the valley 
 # The play boxes are cut on sector lines the archives cover whole; the ground rules (MIDTOWN_BOXES) start at x 6600 so the approved V4 sectors keep theirs.
 DOWNTOWN_EAST_PLAY = ((5800, -2995, 7654, 790), (7600, -2995, 8210, 400))
 DOWNTOWN_EAST_BOXES = ((6600, -3000, 7654, 100), (6000, -2400, 6600, -1700), (6940, 100, 7654, 520), (7600, -2995, 8210, 400))  # the 2nd: Bloor–Yonge and east Yorkville (paved forecourts, not lawn)
-# Spec 0131: Exhibition Place (Coca-Cola Coliseum, BMO Field, Enercare Centre), Fort York and Bathurst Quay, south of the spec 0102 box (tools/fetch_toronto_cne.py).
+# Spec 0133: Exhibition Place (Coca-Cola Coliseum, BMO Field, Enercare Centre), Fort York and Bathurst Quay, south of the spec 0102 box (tools/fetch_toronto_cne.py).
 # The islands' own boxes start at z 2450 (x >= 4900), so the second box stops at z 2300: Billy Bishop's island and the Western Gap stay as spec 0076 left them.
 CNE_PLAY = ((2800, 1600, 4900, 2700), (4900, 1600, 5640, 2300))
 CNE_BOXES = ((2800, 1710, 4900, 2700), (4900, 1710, 5640, 2300))
@@ -887,7 +887,7 @@ def midtown_crossings(raw, origin, new_node):
     riverdale, serial_riverdale = RIVERDALE_BOX, [-96000]  # spec 0114: touches no other box
     downtown = DOWNTOWN_EAST_BOXES  # Spec 0119: its own numbering (-97000)
     serial_downtown = [-97000]
-    serial_cne = [-98000]  # Spec 0131
+    serial_cne = [-98000]  # Spec 0133
     pick = lambda p: serial_riverdale if inside(riverdale, p) else serial_cne if any(inside(b, p) for b in CNE_BOXES) and not any(inside(b, p) for b in older) else serial_downtown if any(inside(b, p) for b in downtown) and not any(inside(b, p) for b in older) else serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
@@ -1205,7 +1205,7 @@ LANDMARKS.append({'id': 'bishop-strachan', 'name': 'The Bishop Strachan School',
                             1118986265, 1119099432, 1119099465, 1119099466, 1118986273, 1119099433, 1119099437, 1119099439, 1118986274,
                             1118986275, 87481961, 1118986241, 1118986242, 1119099473],
                   'refs': [280033097, 1118986264, 1119099472], 'dressing': [4395, -4435, 4600, -4135]})
-# Spec 0131: Exhibition Place and the mainland terminal of Billy Bishop Toronto City Airport. Each is a closed OSM way (BMO Field carries no building tag).
+# Spec 0133: Exhibition Place and the mainland terminal of Billy Bishop Toronto City Airport. Each is a closed OSM way (BMO Field carries no building tag).
 LANDMARKS += [
     {'id': 'bmo-field', 'name': 'BMO Field', 'address': '170 Princes\' Blvd', 'outline': 663457707, 'extra': [], 'entrances': []},
     {'id': 'coca-cola-coliseum', 'name': 'Coca-Cola Coliseum', 'address': '45 Manitoba Dr', 'outline': 227711310, 'extra': [], 'entrances': []},

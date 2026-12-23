@@ -1,4 +1,4 @@
-# 0131 · Exhibition Place (CNE), Coca-Cola Coliseum, BMO Field, Fort York e o terminal do Billy Bishop
+# 0133 · Exhibition Place (CNE), Coca-Cola Coliseum, BMO Field, Fort York e o terminal do Billy Bishop
 
 - **Status:** implementada (validação do dono e FPS em celular real pendentes)
 - **Data:** 2026-12-23

@@ -1,4 +1,4 @@
-// Spec 0131: Exhibition Place (the CNE grounds), Fort York and Bathurst Quay, with the mainland terminal of Billy Bishop Toronto City Airport.
+// Spec 0133: Exhibition Place (the CNE grounds), Fort York and Bathurst Quay, with the mainland terminal of Billy Bishop Toronto City Airport.
 // Test points, discoveries and the airport drop-off. Positions are in the scene's local metres (x east, z south); `yaw` 0 faces north.
 // SOURCE: OSM (ODbL). ESTIMATED: the heights and the colours of the models (tools/landmarks/exhibition-place.mjs).
 import {localToLatLon} from './geo.js';

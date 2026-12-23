@@ -246,7 +246,7 @@ def downtown_east_keep(element, nodes):
     return any(n in nodes and outside(nodes[n]) for n in element.get('nodes', []))
 
 
-# Spec 0131: Exhibition Place, Fort York and Bathurst Quay (tools/fetch_toronto_cne.py), merged last (a (path, keep, 'last') file only adds the ids the others lack).
+# Spec 0133: Exhibition Place, Fort York and Bathurst Quay (tools/fetch_toronto_cne.py), merged last (a (path, keep, 'last') file only adds the ids the others lack).
 # Only what reaches south of the spec 0102 archive (lat 43.6370) is kept, so no approved sector changes.
 CNE_SOURCE = ROOT / 'tools' / 'data' / 'toronto-cne.osm-source.json.gz'
 CNE_TREES = ROOT / 'tools' / 'data' / 'toronto-cne-trees.json.gz'
@@ -1334,7 +1334,7 @@ def main(argv=None):
         from toronto_corridor import placed_trees
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(RIVERDALE_TREES.read_bytes()))['trees']) if t['id'] not in seen]
-    if CNE_TREES.exists():  # Spec 0131: ward 10, Exhibition Place and Bathurst Quay
+    if CNE_TREES.exists():  # Spec 0133: ward 10, Exhibition Place and Bathurst Quay
         from toronto_corridor import placed_trees
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(CNE_TREES.read_bytes()))['trees']) if t['id'] not in seen]
@@ -1365,7 +1365,7 @@ def main(argv=None):
         if massing and RIVERDALE_MASSING.exists():  # spec 0114: only east of the older archives, whose heights stay as they are
             massing['shapes'] += [s for s in json.loads(gzip.decompress(RIVERDALE_MASSING.read_bytes()))['shapes']
                                   if min(lon for part in s['parts'] for lon, _ in part) >= RIVERDALE_WEST]
-        if massing and CNE_MASSING.exists():  # Spec 0131: only what the older Massing archives do not hold
+        if massing and CNE_MASSING.exists():  # Spec 0133: only what the older Massing archives do not hold
             known = massing_keys(massing)
             massing['shapes'] += [x for x in json.loads(gzip.decompress(CNE_MASSING.read_bytes()))['shapes'] if shape_key(x) not in known]
         if massing and DOWNTOWN_EAST_MASSING.exists():  # Spec 0119: only what the older Massing archive does not hold (it keeps its heights)
@@ -1381,7 +1381,7 @@ def main(argv=None):
         if YONGE_SHEPPARD_SOURCE.exists():
             north = max(north, ORIGIN['lat'] - tc.YONGE_SHEPPARD_CONTEXT[1] / 111_320)  # spec 0109: beyond the terrain grid, on its own patch
         if CNE_SOURCE.exists():
-            south = min(south, ORIGIN['lat'] - tc.CNE_PLAY[0][3] / 111_320)  # spec 0131: the search reaches the south edge of the CNE box (z 2700)
+            south = min(south, ORIGIN['lat'] - tc.CNE_PLAY[0][3] / 111_320)  # spec 0133: the search reaches the south edge of the CNE box (z 2700)
         if RIVERDALE_SOURCE.exists():
             east = max(east, ORIGIN['lon'] + tc.RIVERDALE_CONTEXT[2] / (111_320 * math.cos(math.radians(ORIGIN['lat']))))  # spec 0114
         lo, hi = local(south, west), local(north, east)
