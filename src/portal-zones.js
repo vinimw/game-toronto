@@ -1,7 +1,7 @@
 import {portalAura,portalSites,portalFacing} from './metro.js';
 import {insideAura} from './regions.js';
 
-// Spec 0115: the clear ground in front of every subway portal. Street furniture (bus shelters, bins, benches, post boxes, racks)
+// Spec 0116: the clear ground in front of every subway portal. Street furniture (bus shelters, bins, benches, post boxes, racks)
 // is kept out of it, so the doorway can always be reached and used. A zone is a box in the aura's convention: x across the door
 // (the doorway and its totem and sign, 0.7 m to each side of the opening), z from 1 m inside the aura to 3.4 m out toward the street.
 export const ZONE_SIDE=.7,ZONE_BACK=1,ZONE_FRONT=3.4;

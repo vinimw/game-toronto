@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {buildGateAura} from './gate-aura.js';
 import {insideAura} from './regions.js';
 
-// Spec 0115 (V19.1): one shared travel portal for the park gate, the subway entrances and the ferry. It wraps the
+// Spec 0116 (V19.1): one shared travel portal for the park gate, the subway entrances and the ferry. It wraps the
 // gate aura (spec 0016) with what each kind of entrance needs to read as a way to travel:
 // - a swirling, translucent veil with a bright rim, as if looking down a stair or through a door;
 // - a light outline of the opening, rising particles and a column of light, so a portal tucked against a wall is still seen;

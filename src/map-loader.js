@@ -63,7 +63,7 @@ export async function loadTorontoCity(onProgress=()=>{}){
     data.corridor?readGeography('data/toronto-skyline.json',report).catch(error=>{console.warn('Toronto: skyline unavailable.',error);return null;}):null,
     data.corridor?readGeography('data/toronto-landmarks.json',report).catch(error=>{console.warn('Toronto: landmarks unavailable.',error);return null;}):null]);
   if(landmarks?.origin?.lat===world.origin.lat&&landmarks.origin.lon===world.origin.lon)world.city.landmarks=landmarks;
-  if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads,drives:overview.drives??[],crossDrives:overview.crossDrives??[]}:{roads:[],drives:[],crossDrives:[]}; // specs 0096 and 0109: the carriageways cars drive on
+  if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads,drives:overview.drives??[],crossDrives:overview.crossDrives??[],bloorDrives:overview.bloorDrives??[]}:{roads:[],drives:[],crossDrives:[],bloorDrives:[]}; // specs 0096, 0109 and 0115: the carriageways cars drive on
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
   // Spec 0019: the crop covers the whole V4 corridor (`terrainBox`), not only the 0018 context.
   // Spec 0114: what the lookout of Riverdale Park sees (scenery: without it the area is still there, in daylight).

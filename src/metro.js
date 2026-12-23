@@ -96,7 +96,7 @@ export function portalAura(station){
   const u=[dx-ex,dz-ez],l=Math.hypot(...u)||1;
   return {center:[ex+u[0]/l*1.1,ez+u[1]/l*1.1],yaw:Math.atan2(-u[1]/l,u[0]/l)+Math.PI/2,halfAlong:1.3,halfAcross:.7,height:2.6};
 }
-// The way out of the entrance toward the street (unit vector), which the portal's doorway faces (spec 0115).
+// The way out of the entrance toward the street (unit vector), which the portal's doorway faces (spec 0116).
 export function portalFacing(station){
   const [ex,ez]=station.entrance,[dx,dz]=station.destination,l=Math.hypot(dx-ex,dz-ez)||1;
   return [(dx-ex)/l,(dz-ez)/l];
@@ -147,7 +147,7 @@ export function buildMetroPortals(stations,groundY){
   });
   return {root,count:auras.length,
     update(dt,position){for(const a of auras)a.aura.update(dt,position);},
-    // Where each portal stands (spec 0115: the map marks them).
+    // Where each portal stands (spec 0116: the map marks them).
     sites:()=>auras.map(a=>({id:a.id,at:a.box.center})),
     dispose(){root.removeFromParent();for(const a of auras)a.aura.dispose();}};
 }

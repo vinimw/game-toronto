@@ -1,3 +1,4 @@
+import {residentBytes,parseResident,disposeResident,buildStreetResidents} from './street-resident.js';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {createStreetFooting} from './street-footing.js';
 import {placeStation,stationMassing,stationModelKey} from './high-park-station.js';
@@ -54,7 +55,9 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const furnishing={...furniturePlan(world,plan,canopies,corridorPolyline(world),portalZones(metroRegistry(world.city))),lamps:plan.lamps,docks:plan.docks};
   const obstacles=[...streetObstacles(plan),...furnitureObstacles(furnishing)];
   // Iteration 2 of spec 0017: illustrative traffic; parked cars only where OSM maps parallel parking.
-  obstacles.push(...parkedObstacles(trafficPlan(world).parked));
+  // Spec 0116: with the overview file, its Bloor routes run the whole street, the cars spread along it and drawn only around her.
+  const streetTraffic=trafficPlan(world),wholeBloor=streetTraffic.sources.some(s=>s.spacing);
+  obstacles.push(...parkedObstacles(streetTraffic.parked));
   let traffic=null,edgeModels=null,treePack=null;
   // Iteration 3: City of Toronto street trees inside the scene are solid; the surroundings are a backdrop.
   // Trees already drawn by the park edge (0016), the entrance and the OSM wood keep their place.
@@ -91,9 +94,13 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   // Spec 0019: a playable corridor sector is a whole street block of the walk, built from its file.
   const corridorStations=world.city?.corridorStations??[],unionBuilding=world.city?.corridor?.unionBuilding??null;
   const overhead=new Set((world.city?.landmarks?.landmarks??[]).flatMap(l=>l.overhead??[])); // spec 0043
-  const buildCorridor=async(sector,data,timing)=>{
+  const buildCorridor=async(sector,data,timing,bytes)=>{
     await nextFrame();
-    const built=await buildCorridorSectorStepped(nextFrame,world,data,quality,{material:world.city?.groundMaterial,stations:corridorStations,unionBuilding,overhead}); // spec 0096
+    const residentModel=await parseResident(bytes);
+    if(disposed){if(residentModel)disposeResident(residentModel);return null;}
+    let built;
+    try{built=await buildCorridorSectorStepped(nextFrame,world,data,quality,{material:world.city?.groundMaterial,stations:corridorStations,unionBuilding,overhead,residentModel});}
+    catch(error){if(residentModel)disposeResident(residentModel);throw error;}
     Object.assign(timing,built.timing);
     if(disposed){built.dispose();return null;}
     for(const o of built.obstacles)physicalObstacles.add(o);
@@ -105,20 +112,25 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         for(const c of built.cameraObstacles){const i=cameraObstacles.indexOf(c);if(i>=0)cameraObstacles.splice(i,1);}
         built.dispose();}};
   };
-  const buildSector=async(sector,{data,fetchMs})=>{
+  const buildSector=async(sector,{data,fetchMs,residentBytes:bytes})=>{
     const timing={fetch:fetchMs};let mark=performance.now();
     const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
     if(disposed)return null;
-    if(data.playable)return buildCorridor(sector,data,timing);
+    if(data.playable)return buildCorridor(sector,data,timing,bytes);
     const root=new THREE.Group();root.name='toronto:sector:'+sector.id;
     const parts=[];let context=null;
+    const residentObstacles=[];
     const handle={sector,root,timing,get context(){return context;},
       get stats(){return {buildings:buildings.length,houses:houses.length,...(context?.stats??{})};},
-      dispose(){root.removeFromParent();for(const part of parts)part.dispose();}};
+      dispose(){root.removeFromParent();for(const o of residentObstacles)physicalObstacles.remove(o.id);for(const part of parts)part.dispose();}};
     const own=sector.id==='toronto:scene';
     const buildings=own?cityBuildings.filter(f=>!housePlans.has(f)):sectorBuildings.get(sector.id)??[];
     const houses=own?[...sectorHouses.values()].flat():sectorHouses.get(sector.id)??[];
     try{
+      const model=await parseResident(bytes);
+      if(model){const residents=buildStreetResidents(sector.id,model,quality);
+        if(residents){root.add(residents.mesh);parts.push(residents);residentObstacles.push(...residents.obstacles);for(const o of residents.obstacles)physicalObstacles.add(o);}
+        else disposeResident(model);}
       // Spec 0019: the detailed ground of this sector (the far ground is coarse).
       const tileGeometry=ground&&world.city?.groundMaterial?groundTile(ground,sector.bounds):null;
       if(tileGeometry){const tile=new THREE.Mesh(tileGeometry,world.city.groundMaterial);tile.position.y=-.1;tile.receiveShadow=true;tile.name='toronto:ground-tile';root.add(tile);parts.push({dispose:()=>tileGeometry.dispose()});}
@@ -133,7 +145,11 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     return handle;
   };
   const streaming=createSectorStreaming(sectors,buildSector,{
-    prepare:async sector=>{const started=performance.now(),data=await loadContext(sector);return {data,fetchMs:Math.round(performance.now()-started)};}}); // spec 0101
+    prepare:async sector=>{
+      const started=performance.now();
+      const [data,bytes]=await Promise.all([loadContext(sector),residentBytes(sector.id)]);
+      return {data,residentBytes:bytes,fetchMs:Math.round(performance.now()-started)};
+    }}); // spec 0101
   const contexts=()=>streaming.handles().map(h=>h.context).filter(Boolean);
   const sectorSummary=()=>{const handles=streaming.handles();const sum=key=>handles.reduce((t,h)=>t+(h.stats[key]??0),0);
     return {active:handles.length,buildings:sum('buildings'),houses:sum('houses')+sum('small'),contextBuildings:sum('others'),trees:sum('trees'),packTrees:sum('packTrees'),parkModelsDrawn:sum('parkModelsDrawn'),triangles:sum('triangles'),speciesTriangles:sum('speciesTriangles'),parkTriangles:sum('parkTriangles'),parkModelTrees:sum('parkModelTrees')};};
@@ -142,7 +158,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     streets=buildStreets(grounded,plan,quality,{furniture:false,kerbTop:.13});scene.add(streets.root);
     surfaces=buildStreetSurfaces(world,quality,plan.paint);scene.add(surfaces.root);
     furniture=buildStreetFurniture(world,furnishing,quality);scene.add(furniture.root);
-    traffic=buildTraffic(world,quality);scene.add(traffic.root);
+    traffic=buildTraffic(world,quality,{plan:streetTraffic,...(wholeBloor?{cars:84,warm:5,scatter:true,drawRadius:420}:{})});scene.add(traffic.root);
   };
   buildStreetArt();
   const skyline=world.city?.skyline?buildSkyline(world.city.skyline):null;if(skyline)scene.add(skyline.root);

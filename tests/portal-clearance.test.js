@@ -7,7 +7,7 @@ import {buildCorridorSector} from '../src/toronto-corridor.js';
 import {metroRegistry,portalSites} from '../src/metro.js';
 import {portalZones,zoneHit} from '../src/portal-zones.js';
 
-// Spec 0115: nothing solid may stand in the clear ground in front of a subway portal (a bus shelter hid the Christie door).
+// Spec 0116: nothing solid may stand in the clear ground in front of a subway portal (a bus shelter hid the Christie door).
 // The builders paint textures on canvases; a do-nothing 2D context stands in for them here.
 if(typeof globalThis.document==='undefined'){
   const ctx=new Proxy({},{get:(t,k)=>k in t?t[k]:k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):k==='getImageData'?(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}):k==='measureText'?()=>({width:10}):()=>{},set:(t,k,v)=>{t[k]=v;return true;}});

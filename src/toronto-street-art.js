@@ -139,8 +139,10 @@ const taperedFields=['leftEdge','rightEdge','centre','laneWidth'];
 const pieceAt=(chain,s)=>{let i=chain.pieces.findIndex(p=>s<p.end);return chain.pieces[i<0?chain.pieces.length-1:i];};
 export function sectionAt(chain,s){
   const piece=pieceAt(chain,s),base={...piece.section};
-  for(const key of taperedFields)base[key]=chain.pieces[0].section[key];
-  for(let i=1;i<chain.pieces.length;i++){
+  // Joins already passed in full add up to the last piece's own section, so start there (Bloor St has over a hundred pieces, spec 0116).
+  let first=0,hi=chain.pieces.length-1;while(first<hi){const mid=(first+hi+1)>>1;if(chain.pieces[mid].start+TAPER<=s)first=mid;else hi=mid-1;}
+  for(const key of taperedFields)base[key]=chain.pieces[first].section[key];
+  for(let i=first+1;i<chain.pieces.length;i++){
     const {start,section}=chain.pieces[i];
     const t=Math.min(1,(s-start+TAPER)/(2*TAPER));
     if(t<=0)break;
@@ -532,7 +534,7 @@ function roadFrame(point,world){
 
 // Spec 0076 (V10): trees planted elsewhere (the islands) that a bench must also keep its back to.
 let extraTrees=[];
-// Spec 0114: benches whose direction OSM gives (node id → compass bearing): on the edge of Riverdale Park they face the city, not the sidewalk.
+// Spec 0116: benches whose direction OSM gives (node id → compass bearing): on the edge of Riverdale Park they face the city, not the sidewalk.
 const benchBearings=new Map();
 export const setBenchBearings=list=>{benchBearings.clear();for(const [id,bearing] of list)benchBearings.set(id,bearing);};
 export const setBenchTrees=list=>{extraTrees=list;};
@@ -572,7 +574,7 @@ export function furniturePlan(world,streetPlan,canopies=[],keepClear=null,portal
     const frame=roadFrame([stop.x,stop.z],world);
     const yaw=yawToward(frame.toward),back=[stop.x-Math.sin(yaw)*1.2,stop.z-Math.cos(yaw)*1.2];
     const blocks=keepClear&&keepClear.some((p,i)=>i&&nearSegment(back,keepClear[i-1],p)<2.5);
-    // Spec 0115: a stop (pole and shelter) that stands in the clear ground of a subway portal slides along the street until it is out of it.
+    // Spec 0116: a stop (pole and shelter) that stands in the clear ground of a subway portal slides along the street until it is out of it.
     const along=Math.atan2(-frame.dz,frame.dx),ux=Math.cos(along),uz=-Math.sin(along);
     const footprint=(x,z)=>{const bx=x-Math.sin(yaw)*1.2,bz=z-Math.cos(yaw)*1.2;
       return [[x,z],...[-1.9,-.95,0,.95,1.9].flatMap(s=>[-.75,0,.75].map(t=>[bx+ux*s+Math.sin(yaw)*t,bz+uz*s+Math.cos(yaw)*t]))];};

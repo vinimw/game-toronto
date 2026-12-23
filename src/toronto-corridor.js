@@ -1,3 +1,4 @@
+import {buildStreetResidents} from './street-resident.js';
 import {athleticsInside} from './broadway-campus.js';
 import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
@@ -25,7 +26,7 @@ import {buildYongeStreetLife} from './yonge-street-life.js';
 import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
-import {atSunset} from './sunset.js'; // spec 0115
+import {atSunset} from './sunset.js'; // spec 0116
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
 import {dressingTrees} from './park-dressing.js';
 import {buildStreetcarStops} from './streetcar-stops.js';
@@ -136,7 +137,7 @@ export function kerbsOffTracks(kerbs,tracks,clear=2.2){
 // them while she runs: one sector at a time no longer stalls the frame for the whole build. Tests and tools run it in one go.
 export function buildCorridorSector(...args){const steps=corridorSectorSteps(...args);let r;while(!(r=steps.next()).done);return r.value;}
 export async function buildCorridorSectorStepped(pause,...args){const steps=corridorSectorSteps(...args);let r;while(!(r=steps.next()).done)await pause();return r.value;}
-function* corridorSectorSteps(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set()}={}){
+function* corridorSectorSteps(world,data,quality='high',{material=null,stations=[],unionBuilding=null,overhead=new Set(),residentModel=null}={}){
   const root=new THREE.Group();root.name='toronto:corridor:'+data.sector;
   const disposers=[],timing={};let mark=performance.now();
   const lap=name=>{const now=performance.now();timing[name]=Math.round(now-mark);mark=now;};
@@ -157,7 +158,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // carriageway, a cycle track, a crosswalk or the walking band.
   const tidy=tidyContext(sector.features,{isCar:isCarRoad,carHalf:roadHalf,walkHalf});
   if(tidy){plan.lamps=tidyItems(plan.lamps,tidy).kept;plan.poles=tidyItems(plan.poles,tidy,{crossingClear:1.2}).kept;}
-  { // spec 0115: a lamp or a signal pole on the clear ground of a subway portal slides to its side
+  { // spec 0116: a lamp or a signal pole on the clear ground of a subway portal slides to its side
     const zones=portalZones(metroRegistry(world.city));
     if(zones.length){plan.poles=plan.poles.map(p=>slideOut(zones,p));plan.lamps=plan.lamps.map(p=>slideOut(zones,p));}
   }
@@ -409,6 +410,8 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
+  const residents=buildStreetResidents(id,residentModel,quality);
+  if(residents){root.add(residents.mesh);obstacles.push(...residents.obstacles);disposers.push(()=>residents.dispose());}
   // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.
   const sherwood=buildSherwoodDressing(id,data,quality);
   if(sherwood){root.add(sherwood.root);obstacles.push(...sherwood.obstacles);disposers.push(()=>sherwood.dispose());}
@@ -455,7 +458,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   lap('houses');yield;mark=performance.now();
   // Trees: OSM trees and City street trees, thinned to 5 m and kept off walks, roads and things.
   const mapped=(data.points??[]).filter(p=>p.type==='tree').map(p=>({id:p.osmId,x:p.x,z:p.z,species:p.tags?.species??p.tags?.genus??'',leaf:p.tags?.leaf_type,dbh:null,inScene:true,source:'osm'}));
-  const portalClear=portalZones(metroRegistry(world.city)); // spec 0115: no tree on the clear ground of a subway portal
+  const portalClear=portalZones(metroRegistry(world.city)); // spec 0116: no tree on the clear ground of a subway portal
   const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||zoneHit(portalClear,[t.x,t.z],.6)||
     sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
     obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1)||
@@ -485,7 +488,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   for(const o of obstacles)if(!String(o.id).startsWith('corridor:'))o.id=`corridor:${id}:${o.id}`;
   root.userData={system:'toronto-corridor',sector:id,representation:'OSM geometry, City 3D Massing heights and street trees; facades, lamps between mapped ones and colours are illustrative'};
   return {root,obstacles,cameraObstacles,timing,attachTreePack:pack=>species.attach(pack),
-    stats:{buildings:others.length,houses:houses.length,trees:trees.length,woodTrees:trees.filter(t=>t.source==='wood').length,triangles:built.stats.triangles+(homes?.triangles??0)+(union?.triangles??0),
+    stats:{buildings:others.length,houses:houses.length,trees:trees.length,woodTrees:trees.filter(t=>t.source==='wood').length,triangles:built.stats.triangles+(homes?.triangles??0)+(union?.triangles??0)+(residents?.triangles??0),
       kerbRuns:plan.kerbs.length,lamps:plan.lamps.length,entrances:entrances.stats.entrances},
     dispose(){root.removeFromParent();for(const d of disposers)d();}};
 }

@@ -19,7 +19,7 @@ void main(){
   vec3 color=mix(vec3(0.3,0.58,1.0),vec3(0.66,0.86,1.0),rise*0.5+touch*0.3);
   gl_FragColor=vec4(color,alpha);
 }`;
-// Spec 0115: a swirling veil for doorways: a dark, deep centre, light arms turning around it and a bright rim.
+// Spec 0116: a swirling veil for doorways: a dark, deep centre, light arms turning around it and a bright rim.
 const swirlFragment=`
 uniform float time;uniform float touch;varying vec2 vUv;
 void main(){

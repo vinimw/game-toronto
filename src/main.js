@@ -1326,7 +1326,7 @@ function drawExpandedMap(){
   if(mapCenter&&mapView?.center)mapCenter=mapView.center;
   $('map-recenter').classList.toggle('hidden',!mapCenter||!mapView?.center);
 }
-// Spec 0115: where the travel portals stand, for the map: ready subway entrances, the ferry gates and docks, and the park gate.
+// Spec 0116: where the travel portals stand, for the map: ready subway entrances, the ferry gates and docks, and the park gate.
 let travelMarkerCache=null;
 function travelMarkers(){
   if(travelMarkerCache?.world===world&&travelMarkerCache.ferry===ferryTerminals.length)return travelMarkerCache.list;

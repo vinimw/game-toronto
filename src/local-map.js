@@ -15,7 +15,7 @@ const DISTRICTS=[
   {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
   {name:'Midtown · Yonge & Eglinton',stations:['eglinton-station']}, // spec 0077
   {name:'North York Centre · Yonge & Sheppard',stations:['sheppard-yonge-station','north-york-centre-station']}, // spec 0109
-  {name:'Riverdale Park · Broadview Ave',stations:['broadview-station','riverdale-park']}, // spec 0115
+  {name:'Riverdale Park · Broadview Ave',stations:['broadview-station','riverdale-park']}, // spec 0116
   {name:'Midtown · St Clair West · Parkwood',stations:['st-clair-west-station','parkwood-6']}, // spec 0077
   {name:'Casa Loma · Spadina Rd · Austin Terrace',stations:['casa-loma','spadina-museum']}, // spec 0085
   {name:'Chinatown · Spadina & Dundas · Baldwin St',stations:['chinatown','street-grill-bar','japanese-yakitori-izakaya']}, // spec 0083
@@ -359,7 +359,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const close=(a,b,pixels)=>Math.hypot(a[0]-b[0],a[1]-b[1])*scale<pixels;
   for(const portal of portals)marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
     offset:close(portal.position,position,18)?17:0});
-  // Spec 0115: the travel portals (subway entrances, ferry gates, the park gate) as blue diamonds, on the map and the minimap.
+  // Spec 0116: the travel portals (subway entrances, ferry gates, the park gate) as blue diamonds, on the map and the minimap.
   for(const travel of travelMarkers){
     const [x,y]=xy(travel.at);if(x<-8||x>width+8||y<-8||y>height+8)continue;
     const r=compact?5:6;

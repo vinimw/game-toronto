@@ -1,4 +1,4 @@
-# 0115 · Portais de viagem mais claros e interativos (V19.1, parte de portais)
+# 0116 · Portais de viagem mais claros e interativos (V19.1, parte de portais)
 
 - **Status:** implementada (validação visual do dono pendente)
 - **Data:** 2026-12-22

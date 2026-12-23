@@ -11,7 +11,7 @@ export function createFerryService({scene,city,ground,groundY,standY,waterY,qual
   // The registry sees the same water as the waterfront module, so the berth is on the same side in both.
   const terminals=ferryRegistry({...city,ground});
   const docks=terminals.find(t=>t.docks)?.docks??null;
-  // Spec 0115: the ticket counter is a shop-like action (gold marker, spec 0106), not a travel portal: no blue aura there.
+  // Spec 0116: the ticket counter is a shop-like action (gold marker, spec 0106), not a travel portal: no blue aura there.
   const auras=terminals.filter(t=>t.ready&&t.aura&&t.kind!=='counter').map(t=>{
     const aura=buildPortal({box:t.aura,variant:'ferry',label:t.kind==='dock'?'Back to Toronto':null});aura.root.position.y+=standY(...t.aura.center);aura.root.name='toronto:ferry-aura:'+t.id;scene.add(aura.root);
     return {id:t.id,box:t.aura,aura};

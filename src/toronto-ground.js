@@ -570,7 +570,7 @@ export function drapeExact(geometry,ground){
 
 // A flat surface built by a batch: draped on the active ground (the input is disposed). `exact`
 // (the CN Tower district, spec 0043) follows the ground's triangles exactly.
-// `land` (spec 0115): on the land itself, never lifted onto a bridge deck, for a lawn that runs on under a bridge.
+// `land` (spec 0116): on the land itself, never lifted onto a bridge deck, for a lawn that runs on under a bridge.
 export function drapeOnGround(geometry,maxEdge=3,{exact=false,land=false}={}){
   if(!active)return geometry;
   const surface=land?{...active,at:active.land}:active;

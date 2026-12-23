@@ -1,3 +1,4 @@
+import {residentTestSpawn} from './street-resident.js';
 import {broadwayAnchors} from './broadway-campus.js';
 // Spec 0080 (V13.1): test links that start the game at a landmark. `?spawn=<anchor id>` (for example
 // `?spawn=sake-bar-kushi:entrance`) puts the character on that interaction anchor's safe standing point,
@@ -23,7 +24,7 @@ import {riverdaleAnchors} from './riverdale-park.js';
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [...riverdaleAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
+  return [residentTestSpawn(),...riverdaleAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
     ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
