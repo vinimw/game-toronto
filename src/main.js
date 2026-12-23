@@ -33,6 +33,8 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {FLAGS,LEVELS,createSettings} from './settings.js';
+import {createStreetSounds} from './street-sounds.js';
+import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
@@ -48,7 +50,7 @@ import {SceneManager} from './scene-manager.js';
 import {regionManifest} from './regions.js';
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
-import {memories,nearbyMemory} from './memories.js';
+import {RARITIES,memories,nearbyMemory,rarityOf} from './memories.js';
 import {ENTRANCE_MS,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
 import {albumProgress,albumSlots,mountAlbum} from './memory-album.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
@@ -528,7 +530,7 @@ function showModal(html){
 }
 function closeModal(){
   if(!modalOpen)return;
-  endEntrance?.();
+  endEntrance?.();postcardSounds?.stop(.25);
   modalOpen=false;$('modal-layer').classList.add('hidden');updateOverlay();
   if(ferryTransport?.state===FERRY_STATES.selecting)ferryTransport.close();
   if(!manager.loading)modalTrigger?.focus({preventScroll:true});
@@ -540,7 +542,7 @@ let endEntrance=null; // ends the entrance of the open postcard; null when nothi
 function playEntrance(box){
   const card=box.querySelector('.postcard-entering');
   if(!card)return;
-  const layer=$('modal-layer'),timer=setTimeout(()=>endEntrance?.(),ENTRANCE_MS[card.dataset.rarity]);
+  const layer=$('modal-layer'),{rarity}=card.dataset,timer=setTimeout(()=>endEntrance?.(true),ENTRANCE_MS[rarity]);
   // The first tap or key only skips to the end, except on Close (or Escape), which closes as always.
   const skip=event=>{
     if(event.target.closest?.('#modal-close')||event.key==='Escape'||event.key==='Tab')return;
@@ -549,7 +551,9 @@ function playEntrance(box){
   };
   const events=['pointerdown','click','keydown'];
   for(const type of events)layer.addEventListener(type,skip,true);
-  endEntrance=()=>{clearTimeout(timer);for(const type of events)layer.removeEventListener(type,skip,true);card.classList.remove('postcard-entering');endEntrance=null;};
+  void postcardSounds?.play(rarity);
+  // `whole`: it played to the end, so the last notes may ring out; a skipped entrance goes quiet at once.
+  endEntrance=whole=>{if(whole!==true)postcardSounds?.stop();clearTimeout(timer);for(const type of events)layer.removeEventListener(type,skip,true);card.classList.remove('postcard-entering');endEntrance=null;};
 }
 function showMemory(memory,{firstOpening=false,entrance=false}={}){
   const opened=albumSlots(albumMemories).filter(entry=>entry&&isUnlocked(entry.id)),at=opened.findIndex(entry=>entry.id===memory.id);
@@ -574,6 +578,7 @@ function showMemory(memory,{firstOpening=false,entrance=false}={}){
 // `selected`: the memory shown in the panel, when coming back from its card.
 function showAlbum(selected){
   if(manager.loading||mapOpen||(modalOpen&&!selected))return;
+  postcardSounds?.stop(.25);
   showModal('');
   mountAlbum($('modal-content'),{memories:albumMemories,achievements:albumAchievements,state:gameState.state,
     language:settings.get('memoryLanguage'),selected,onOpen:memory=>showMemory(memory)});
@@ -612,7 +617,9 @@ function showConfig(){
   if(manager.loading)return;
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
-  }</div><label class="config-level"><span>${LEVELS.soundVolume.label}</span><input id="config-volume" type="range" min="0" max="1" step="0.05" value="${settings.get('soundVolume')}"${settings.get('sounds')?'':' disabled'}></label><p class="map-note">Saved in this browser, separately from progress and memories.</p>
+  }</div>${
+    Object.entries(LEVELS).map(([key,level])=>`<label class="config-level"><span>${level.label}</span><input data-level="${key}" type="range" min="0" max="1" step="0.05" value="${settings.get(key)}"${settings.get(level.flag)?'':' disabled'}></label>`).join('')
+  }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
   <details class="config-actions">
     <summary>Actions</summary>
@@ -626,9 +633,10 @@ function showConfig(){
   };
   for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>{
     settings.set(input.dataset.flag,input.checked);
-    if(input.dataset.flag==='sounds'){$('config-volume').disabled=!input.checked;applyVolume();}
+    for(const slider of $('modal-content').querySelectorAll('[data-level]'))slider.disabled=!settings.get(LEVELS[slider.dataset.level].flag);
+    applyVolume();
   };
-  $('config-volume').oninput=e=>{settings.set('soundVolume',e.target.valueAsNumber);applyVolume();};
+  for(const slider of $('modal-content').querySelectorAll('[data-level]'))slider.oninput=()=>{settings.set(slider.dataset.level,slider.valueAsNumber);applyVolume();};
   for(const {id,play} of gestureActions){
     $(id).onclick=()=>{
       if(!manager.loading&&!metroBusy&&play()){
@@ -945,7 +953,14 @@ function useHomeCamera(on){
     Object.assign(cameraSettings,outdoorCamera.settings);Object.assign(current,{distance:outdoorCamera.distance,pitch:outdoorCamera.pitch,lookUp:0});outdoorCamera=null;
   }
 }
-const applyVolume=()=>stats?.home?.sounds?.setVolume(settings.get('sounds')?settings.get('soundVolume'):0);
+const streetSounds=createStreetSounds(); // spec 0121
+const postcardSounds=createPostcardSounds(); // spec 0123
+const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
+function applyVolume(){
+  stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
+  streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
+  postcardSounds?.setVolume(volumeOf('soundVolume'));
+}
 async function enterHome(spot,options){
   if(manager.loading||world?.home)return;
   try{await manager.enterInterior(HOME_ID,HOME_NAME,async()=>(await import('./home/home-scene.js')).openHome(spot),options);}
@@ -1700,6 +1715,8 @@ if(reviewCapture){
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
+if(import.meta.env.DEV)window.streetSoundReview=()=>streetSounds?.state;
+if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
 if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
@@ -1920,7 +1937,10 @@ function animate(now){
     discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
-  stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride:motion.speed>.3?avatar.stride:null});
+  const stride=motion.speed>.3?avatar.stride:null;
+  stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride});
+  streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',
+    surfaceAt:()=>stats.surfaceAt?.(avatar.root.position.x,avatar.root.position.z)??'pavement'});
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
@@ -1987,6 +2007,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   }
   if(!blocked)updateStationObjective([avatar.root.position.x,avatar.root.position.z]);
   nearMemory=blocked?null:nearbyMemory(stats.memoryPoints,[avatar.root.position.x,avatar.root.position.z]);
+  if(nearMemory?.memory.style==='postcard')for(const rarity of postcardPreview?Object.keys(RARITIES):[rarityOf(nearMemory.memory)])postcardSounds?.prepare(rarity);
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);
   nearPortal=manager.nearbyPortal([avatar.root.position.x,avatar.root.position.z]);

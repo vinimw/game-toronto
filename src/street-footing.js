@@ -1,4 +1,5 @@
 import {createGridIndex,pointsBounds} from './spatial-index.js';
+import {pointInPolygon} from './geo.js';
 
 // Spec 0109 (revisão 3): what lies under her soles on a street. The ground (`toronto-ground.js`) is the bare surface; the asphalt, the sidewalks and
 // above all the kerbs are drawn over it, and her feet sank into them. Each built square of the city registers what it drew, and the walk reads the
@@ -27,7 +28,7 @@ function footingPieces({kerbs=[],strips=[],triangles=[]}){
 }
 
 export function createStreetFooting(){
-  const squares=new Map();
+  const squares=new Map(),covers=new Map();
   // Calls `visit(piece, distance outside it)` for the pieces within `reach` of the point.
   const around=(x,z,reach,visit)=>{
     for(const {box,pieces,index} of squares.values()){
@@ -41,6 +42,19 @@ export function createStreetFooting(){
   return {
     add(id,box,drawn){const pieces=footingPieces(drawn);const square={box,pieces,index:createGridIndex(pieces,p=>pointsBounds(p.points,p.half),6)};
       squares.set(id,square);return ()=>{if(squares.get(id)===square)squares.delete(id);};}, // a square rebuilt meanwhile keeps its new shapes
+    // Spec 0121: the lawns and the paving of a square, for the sound of her steps: [{points, height, grass}], the highest one shows.
+    cover(id,box,layers){const square={box,layers,index:createGridIndex(layers,l=>pointsBounds(l.points),24)};
+      covers.set(id,square);return ()=>{if(covers.get(id)===square)covers.delete(id);};},
+    // Is the ground at the point a mapped lawn? A street, a sidewalk or a plaza drawn over it is not, and unmapped ground counts as paved.
+    grass(x,z){
+      if(this.foot(x,z)>0)return false;
+      let top=null;
+      for(const {box,layers,index} of covers.values()){
+        if(x<box[0]||x>box[2]||z<box[1]||z>box[3])continue;
+        for(const i of index.near([x,z]))if((!top||layers[i].height>top.height)&&pointInPolygon([x,z],layers[i].points))top=layers[i];
+      }
+      return Boolean(top?.grass);
+    },
     foot(x,z){let top=0;around(x,z,SOLE,(piece,d)=>{if(piece.kerb||d===0)top=Math.max(top,piece.height);});return top;},
     body(x,z){
       let flat=0,kerb=0;

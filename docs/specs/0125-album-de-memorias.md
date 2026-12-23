@@ -37,6 +37,7 @@ Para a próxima memória: dar o próximo `number`, um `cover` em `public/assets/
 ## Resultado
 - Criados: `src/memory-album.js`, `src/memory-album.css`, `public/assets/memories/album/`, `tools/art/build_memory_album.py`, `tools/review/memory-covers.mjs`. O código e o estilo da lista antiga saíram.
 - **Verificado:** 728 testes do jogo e 17 do importador passam, com build e `check-pages-dist`. No Chromium, dentro do jogo, em 1280 × 800 e em celular emulado de 390 × 780: save antigo sem data, descobrir a cama, voltar ao álbum pelo cartão, trocar de memória, abrir o cartão e fechar com Esc. O álbum isolado foi visto também em 1440 × 900, 1100 × 700, 844 × 390, vazio e com 40 blocos.
+- **Junção com a PR 129 atualizada** (sons da rua e do postcard): 739 testes do jogo, build e `check-pages-dist` passam. Voltar ao álbum pelo cartão também silencia o som da entrada; esse som não foi ouvido aqui.
 - **De fora:** celular real não foi testado. FPS não medido, porque a cena 3D não mudou.
 
 ## Notas posteriores

@@ -3,8 +3,8 @@
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-23
 - **Área:** memorias, ui, assets
-- **Depende de:** 0118 (casa e pontos de memória), 0067 (jogo em inglês), 0106 (álbum)
-- **Afeta:** 0015 (primeiro objetivo), 0019, 0067, 0118; `src/memories.js`, `src/memory-texts.js`, `src/memory-ui.js`, `src/memory.css`, `src/main.js`, `src/settings.js`, `src/spawn-link.js`, `src/home/home-scene.js`, `src/scene-manager.js`, `src/toronto-objectives.js`, `tools/check-pages-dist.mjs`, `.claude/rules/english-only.md`, `docs/art/asset-licenses.md`
+- **Depende de:** 0118 (casa e pontos de memória), 0067 (jogo em inglês), 0106 (álbum), 0121 (sistema de som)
+- **Afeta:** 0015 (primeiro objetivo), 0019, 0067, 0118; `src/memories.js`, `src/memory-texts.js`, `src/memory-ui.js`, `src/memory.css`, `src/postcard-sounds.js`, `src/main.js`, `src/settings.js`, `src/spawn-link.js`, `src/home/home-scene.js`, `src/scene-manager.js`, `src/toronto-objectives.js`, `tools/check-pages-dist.mjs`, `.claude/rules/english-only.md`, `docs/art/asset-licenses.md`
 - **Specs lidas antes de começar:** 0067, 0106, 0118, 0120
 
 ## Contexto
@@ -32,7 +32,18 @@ O dono pediu uma animação na entrada do postcard, três tipos (normal, raro e 
 - **Começo em casa.** Sem `?spawn`, o jogo começa no apartamento, 1,7 m à frente da porta e de costas para ela, no mesmo ponto de quem entra pelo prédio. A cidade é montada atrás da tela de carregamento e só prepara os arredores na primeira saída. `?spawn=gate` começa no portão do High Park, como antes.
 - **Primeiro objetivo.** "Walk to High Park station" ficava a quilômetros de casa. Agora o objetivo é o lugar ainda não visitado mais próximo, e só muda ao chegar nele. O prédio da casa já conta como visitado. O texto deixou de chamar de "station" o que não é estação.
 
+## Revisão 2 (2026-12-23)
+O dono pediu o som da entrada: envelope e papel virando, as partes se montando e uma surpresa boa, "algo como ticket premiado".
+- **Um arquivo por tipo**, com a entrada inteira já no tempo da animação: o papel desliza, o cartão vira, o selo bate, o lápis escreve o título. Papel, lápis e selo partem de gravações CC0; a melodia foi composta para o jogo.
+- **Prêmio que cresce.** Normal: três notas que sobem e um acorde de sinos com a batida do selo. Raro: uma nota a cada volta do cartão, uma subida maior e dois acordes com cordas. Lendário: cordas e brilhos crescem com o ponto de luz, uma harpa corre enquanto o cartão vira e uma pequena fanfarra fecha.
+- **Pular ou fechar** cala o som em menos de meio segundo. Se a entrada termina sozinha, as últimas notas soam até o fim.
+- **Volume:** segue "Sounds" do Config (0121). Desligado, o arquivo nem é baixado. Ligado, é baixado ao chegar perto da memória; se atrasar mais de 0,6 s, o cartão abre sem som.
+- **Sem animação, sem som:** álbum, troca de idioma e "reduzir movimento" continuam em silêncio.
+- Os tempos ficam em `ARRIVE` e `STAMP_AFTER` (`src/postcard-sounds.js`). Um teste compara com `memory.css`: ao mudar a animação, é preciso gerar os arquivos de novo.
+
 ## Alternativas consideradas
+- Tocar cada som separado, agendado no navegador: mais flexível, mas soma downloads e pode sair do tempo em celular lento.
+- Papel gerado por código ou pelo pacote Wyzowl SFX Kit (CC0, também sintetizado): soa artificial, como os primeiros passos da casa.
 - Começo do jogo carregando só a casa, sem a cidade: mais rápido, mas a saída pela porta depende da cidade montada e mudaria toda a troca de cenas.
 - Animação também ao abrir pelo álbum: cansa quem só quer reler.
 - Imagem aprovada inteira como tela: descartada pela orientação do dono; não traduz e fica ilegível no celular.
@@ -41,14 +52,16 @@ O dono pediu uma animação na entrada do postcard, três tipos (normal, raro e 
 - Idioma só no Config: longe de quem está lendo.
 
 ## Impactos e riscos
+- Som: 52 KB no cartão normal, 67 KB no raro, 93 KB no lendário; só o do tipo aberto é baixado.
 - Cerca de 200 KB de imagens e 117 KB de fontes. A ilustração do casal é baixada ao entrar em casa; o resto, ao abrir a memória. Nada muda na cena 3D.
 - A ilustração tem 680 × 880 px, o tamanho da referência. Em telas grandes de alta densidade fica um pouco suave.
 - O repositório e o site são públicos: a ilustração e o texto ficam visíveis a todos.
 - Os textos da banheira e da varanda seguem provisórios.
 
 ## Resultado
-- Criados: `src/memory-texts.js`, `public/assets/memories/`, `docs/references/memories/cama-postcard-aprovado-v3.webp`, `tools/art/build_memory_postcard.py`, `tools/art/build_memory_font.py`, `tools/art/memory-font-letters.txt`. Alterados: os arquivos em **Afeta** e os testes.
-- **Verificado:** 723 testes do jogo passam, com build e `check-pages-dist`; os 17 do importador passaram antes da revisão 1, que não o tocou. No Chromium, em 1280 × 800 e em celular emulado de 390 × 780: abrir a memória, ver a entrada dos três tipos, pular com um toque, trocar o idioma, álbum, reabrir e fechar, sem erros. Começo do jogo em casa e saída pela porta até a rua também conferidos.
+- Criados: `src/memory-texts.js`, `public/assets/memories/`, `docs/references/memories/cama-postcard-aprovado-v3.webp`, `tools/art/build_memory_postcard.py`, `tools/art/build_memory_font.py`, `tools/art/memory-font-letters.txt`, `src/postcard-sounds.js`, `public/assets/audio/postcard-*.mp3`, `tools/art/build_postcard_sounds.mjs`, `tests/postcard-sounds.test.js`. Alterados: os arquivos em **Afeta** e os testes.
+- **Verificado:** 734 testes do jogo passam, com build e `check-pages-dist`; os 17 do importador passaram antes da revisão 1, que não o tocou. No Chromium, em 1280 × 800 e em celular emulado de 390 × 780: abrir a memória, ver a entrada dos três tipos, pular com um toque, trocar o idioma, álbum, reabrir e fechar, sem erros. Começo do jogo em casa e saída pela porta até a rua também conferidos.
+- **Som, no Chromium:** começa junto com a animação nos três tipos, para ao pular e ao fechar, e continua quando a entrada acaba sozinha. Conferido por medição e espectrograma, não de ouvido: o resultado sonoro depende da escuta do dono.
 - **De fora:** celular real não foi testado. O coreano não foi revisado por um falante nativo. FPS não medido, porque a cena 3D não mudou.
 
 ## Notas posteriores
