@@ -7,6 +7,7 @@ import {ART_SHOPPE,ART_PODIUM,CANADA_SQUARE,ST_LOUIS,canadaSquareWall,artShoppeW
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {CHINATOWN_AWNINGS,CHINATOWN_SIGNS} from './chinatown.js';
 import {downtownStyle,EATON_CENTRE} from './downtown-facades.js';
+import {TEAHOUSE,TEAHOUSE_PARTS,PODIUM_TOP} from './teahouse-podium.js';
 
 // The median ground along a ring's edges, sampled every 3 m.
 export const STREET_LEVEL=new Set([1317779683]); // spec 0085 (revisão 2): see the grounding rule below
@@ -790,8 +791,14 @@ export function buildTorontoBuildings(world,features,quality='high'){
       const volumes=[];
       if(plan.osmId===ART_SHOPPE)volumes.push({ring:plan.ring,y0:0,y1:ART_PODIUM,draw:'brick'});
       else if(plan.osmId===EDISON)volumes.push({ring:plan.ring,y0:0,y1:GROUND_SHOP,draw:'brick'});
+      else if(plan.osmId===TEAHOUSE)volumes.push({ring:plan.ring,y0:0,y1:PODIUM_TOP,draw:'glass'}); // spec 0127: its street front is src/teahouse-podium.js
       else if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
       for(const part of plan.parts){
+        if(plan.osmId===TEAHOUSE){
+          const ring=TEAHOUSE_PARTS[part.osmId]&&normalizeRing(part.points);
+          if(ring)volumes.push({ring,y0:PODIUM_TOP,y1:TEAHOUSE_PARTS[part.osmId],draw:'tower'});
+          continue;
+        }
         if(!part.levels)continue;
         const ring=normalizeRing(part.points);if(!ring)continue;
         const y0=part.minLevel*storey;

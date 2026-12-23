@@ -27,6 +27,7 @@ import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
 import {buildSankofaBillboards} from './sankofa-billboards.js';
+import {buildTeahousePodium} from './teahouse-podium.js';
 import {atSunset} from './sunset.js'; // spec 0116
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
 import {dressingTrees} from './park-dressing.js';
@@ -91,6 +92,7 @@ export function corridorWorld(world,data){
 // Spec 0113: the Financial District and Union Station (Simcoe St to Yonge St, down to the rail corridor). Its open ground is
 // paving, not grass; mapped lawns are still drawn over it.
 const DOWNTOWN=[6400,0,7200,1000];
+const inYongeDowntown=([w,n,e,s])=>w>=6200&&e<=7000&&n>=-1800&&s<=400; // spec 0127
 const inDowntown=([w,n,e,s])=>w>=DOWNTOWN[0]&&n>=DOWNTOWN[1]&&e<=DOWNTOWN[2]&&s<=DOWNTOWN[3];
 
 const pointIn=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;}return hit;};
@@ -219,10 +221,13 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // the kerb to the building line (12 m from the centreline), under the sidewalks and lawns.
   // Spec 0083: the same in Chinatown (Spadina Ave's carriageways and Dundas St W), and Baldwin St's paved patios and
   // forecourts in Baldwin Village (10 m from its centreline).
-  if(data.midtown||data.chinatown)for(const r of data.roads??[]){
+  // Spec 0127: and along downtown Yonge St, whose sectors west of x 6600 keep the older ground rules: kerb to wall in concrete, not lawn.
+  const yonge=!data.midtown&&inYongeDowntown(data.bounds);
+  if(data.midtown||data.chinatown||yonge)for(const r of data.roads??[]){
     const baldwin=data.chinatown&&r.name==='Baldwin Street';
+    if(yonge&&!data.chinatown&&r.name!=='Yonge Street')continue;
     if(!['primary','secondary'].includes(r.highway)&&!baldwin)continue;
-    const half=baldwin?10:12;
+    const half=baldwin?10:yonge?17:12; // spec 0127: downtown Yonge's walls stand further back on the east side
     for(let i=1;i<r.points.length;i++){
       const a=r.points[i-1],c=r.points[i],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.3)continue;
       const n=[-(c[1]-a[1])/l*half,(c[0]-a[0])/l*half],e=[(c[0]-a[0])/l*2,(c[1]-a[1])/l*2];
@@ -236,7 +241,11 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     plazas.push([[{points:[[ax-e[0],az-e[1]],[bx+e[0],bz+e[1]],[bx+e[0]+nx*o,bz+e[1]+nz*o],[ax-e[0]+nx*o,az-e[1]+nz*o]]}],paving.concrete,.007]);
   }
   // Spec 0083 (revisão 4): the lawn of the facade setback, over the boulevard paving and under the sidewalks.
-  plazas.push([sector.lawns.map(points=>({points})),downtown?paving.concrete:meadow,.022]);
+  // Spec 0127: on downtown Yonge St that strip is sidewalk too.
+  const yongeLine=yonge?(data.roads??[]).filter(r=>r.name==='Yonge Street').map(r=>r.points):[];
+  const onYonge=ring=>yongeLine.some(line=>line.some((q,i)=>i&&ring.some(p=>nearSegment(p,line[i-1],q)<13)));
+  plazas.push([sector.lawns.filter(l=>!onYonge(l)).map(points=>({points})),downtown?paving.concrete:meadow,.022]);
+  plazas.push([sector.lawns.filter(onYonge).map(points=>({points})),paving.concrete,.022]);
   // Spec 0095: the floor of a mapped wood is darker and browner than a lawn (shade and leaf litter), on the flat batch.
   // It lies 1.5 cm over the lawns: a wood mapped inside a park at the lawn's own height flickered with it (spec 0099, revisão 2).
   // Spec 0097: only a little darker than the meadow and drawn in the same textured lawn mesh: as a flat dark polygon its hard edge read as a giant
@@ -455,6 +464,8 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   }
   // Spec 0119: the lit panels of Sankofa Square, on the walls that face it (only sectors within 95 m of the square get any).
   {const screens=buildSankofaBillboards(built.plans,{quality});if(screens){root.add(screens.root);disposers.push(()=>screens.dispose());}}
+  // Spec 0127: the podium across the street from Kream (one sector has it).
+  {const podium=buildTeahousePodium(built.plans,{quality});if(podium){root.add(podium.root);disposers.push(()=>podium.dispose());}}
   for(const f of [...buildings,...(unionFeature?[unionFeature]:[]),...data.buildings.filter(b=>stationBuildings.has(b.osmId))]){
     const ring=normalizeRing(f.points);if(!ring||ring.length<3||elevated.has(f.osmId))continue; // she walks under a skywalk
     // Spec 0073: a roof (`building=roof`, a canopy on posts) is walked under: its posts are solid, its footprint is not.

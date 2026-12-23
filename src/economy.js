@@ -7,7 +7,7 @@ export const MAX_BALANCE=Number.MAX_SAFE_INTEGER;
 export const isDollars=n=>Number.isSafeInteger(n)&&n>=0;
 
 // Approved rules (2026-12-21/22). Prices live only here: no UI or shop definition repeats them.
-export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10});
+export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10,dessert:8});
 export const CAFE_BOOST_SECONDS=300;
 
 // Temporary effects (owner rules, 2026-12-22). Every drink (café drinks, soft drink, beer) gives the same drink boost: 2× for 5 minutes.
@@ -33,6 +33,8 @@ export const PRODUCTS=Object.freeze({
   'soft-drink':{id:'soft-drink',name:'Soft drink',price:PRICES.softDrink,policy:'store',item:'soft-drink',done:'Soft drink added to your bag'},
   'beer':{id:'beer',name:'Beer',price:PRICES.beer,policy:'consume',effect:'drink-boost',done:'Beer consumed · 2× Speed Boost'},
   'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Meal consumed · 2× Speed Boost'},
+  // Spec 0127: the one thing Kream sells (the chewy Dubai cookie, 두쫀쿠, in the owner's spelling). Food, so it gives the meal boost. Price ESTIMATED.
+  'ddujjonku':{id:'ddujjonku',name:'Ddujjonku',properName:true,price:PRICES.dessert,policy:'consume',effect:'meal-boost',done:'Ddujjonku consumed · 2× Speed Boost'},
   // Spec 0118 (V20): delivered to the apartment; a delivery costs and feeds like any restaurant meal.
   'tteokbokki':delivery('tteokbokki','Tteokbokki'),
   'hot-pot':delivery('hot-pot','Hot pot'),

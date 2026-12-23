@@ -11,6 +11,8 @@ export const INTERACTION_DESCRIPTORS=Object.freeze([
   {id:'parkwood-6',label:'6 Parkwood Ave',kind:'place',free:true,event:{type:'arrival',id:'parkwood-6'}},
   {id:'chinatown',label:'Chinatown',kind:'place',free:true,event:{type:'arrival',id:'chinatown'}},
   {id:'street-grill-bar',label:'Street Grill Bar',kind:'place',free:true,event:{type:'arrival',id:'street-grill-bar'}},
+  // Spec 0127: the sweet bought at Kream, 526 Yonge St: the owner's memory for it will name this purchase.
+  {id:'kream-ddujjonku',label:'Ddujjonku at Kream',kind:'purchase',free:false,event:{type:'purchase',locationId:'kream',productId:'ddujjonku'}},
   // Home objects of the apartment (spec 0118): the object id is the contract.
   {id:'home-coffee-machine',label:'Coffee machine at home',kind:'object',free:true,event:{type:'interaction',objectId:'home:coffee-machine'}},
   {id:'home-stove',label:'Stove at home',kind:'object',free:true,event:{type:'interaction',objectId:'home:stove'}},

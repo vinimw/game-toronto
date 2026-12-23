@@ -39,4 +39,4 @@ Links de teste: `?spawn=sankofa-square`, `?spawn=yonge-dundas`, `?spawn=yonge-bl
 
 ## Notas posteriores
 *(append-only)*
-- Nenhuma até o momento.
+- 2026-12-23 · [0127](0127-quadra-da-kream-na-yonge.md): a Yonge entre Grosvenor e Breadalbane ganha fachadas próprias, calçada até a parede e o pódio do Teahouse.
