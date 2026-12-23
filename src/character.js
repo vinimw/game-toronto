@@ -116,7 +116,7 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
     return false;
   });
   let ready=load ? attach(load) : Promise.resolve(false);
-  let phase=0,time=0,gait=0,running=0,turn=0,lastYaw=null;
+  let phase=0,cadenceNow=0,time=0,gait=0,running=0,turn=0,lastYaw=null;
   const ease=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
   const sample=new THREE.Vector3(),normal=new THREE.Vector3(),planeNormal=new THREE.Vector3(0,0,1);
   return {
@@ -157,6 +157,8 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
     retryApproved(source=load){return ready=source?attach(source):Promise.resolve(false);},
     resetMotion(){approved?.reset();},
     advanceSit(dt,moving){return approved?.advanceSit(dt,moving)??false;},
+    // Spec 0120: {phase, rate} of the walk, or null while standing. A foot lands when `phase` passes 0 and .5.
+    get stride(){return approved?approved.stride??null:gait>.3?{phase,rate:cadenceNow}:null;},
     diagnostics(){return approved?.diagnostics()??{state:'fallback'};},
     update(dt,speed,options={}){
       const {terrain,castShadow=false,sprinting=false}=options;
@@ -181,7 +183,7 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
       gait=ease(gait,pace>.08?Math.min(1,pace/2):0,13,dt);
       running=ease(running,sprinting?THREE.MathUtils.smoothstep(pace,.25,4):0,9,dt);
       const cadence=(1.83+.47*running)*THREE.MathUtils.smoothstep(pace,0,5.1);
-      phase=(phase+dt*cadence)%1;
+      cadenceNow=cadence;phase=(phase+dt*cadence)%1;
       const bounce=Math.cos(phase*Math.PI*4);
       const hipHeight=.81+gait*(-.031-.013*running-(.031+.019*running)*bounce);
       torso.position.y=hipHeight+.008*Math.sin(time*2.2);

@@ -69,3 +69,4 @@ O dono pediu a casa de 6 Parkwood Ave: uma ação no endereço do prédio carreg
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-23: [0120](0120-sons-da-casa.md) acrescenta sons às ações da casa e aos passos.

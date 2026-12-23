@@ -32,7 +32,7 @@ import {createStreetcarView,angleDelta,STREETCAR_VIEW} from './streetcar-camera.
 import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
-import {FLAGS,createSettings} from './settings.js';
+import {FLAGS,LEVELS,createSettings} from './settings.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
@@ -374,7 +374,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
     const placeName=active.name??regionManifest[active.id].name;
-    useHomeCamera(Boolean(world.home));player.setIndoors(world.home);economy.holdEffects(world.home);
+    applyVolume();useHomeCamera(Boolean(world.home));player.setIndoors(world.home);economy.holdEffects(world.home);
     $('scene-tag-icon').textContent=world.home?'☾':'✺';$('scene-tag-text').textContent=world.home?'A NIGHT AT HOME':'AN AFTERNOON IN TORONTO';
     streetNamer=world.city?.overview?.roads?.length?createStreetNamer(world.city.overview.roads):null;streetShown=undefined;showStreetName(null);
     // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
@@ -563,7 +563,7 @@ function showConfig(){
   if(manager.loading)return;
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
-  }</div><p class="map-note">Saved in this browser, separately from progress and memories.</p>
+  }</div><label class="config-level"><span>${LEVELS.soundVolume.label}</span><input id="config-volume" type="range" min="0" max="1" step="0.05" value="${settings.get('soundVolume')}"${settings.get('sounds')?'':' disabled'}></label><p class="map-note">Saved in this browser, separately from progress and memories.</p>
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
   <details class="config-actions">
     <summary>Actions</summary>
@@ -575,7 +575,11 @@ function showConfig(){
     if(!economy.credit(10,{eventId:economy.nextEventId('config:add-money'),reason:'config'}).ok)return;
     renderWallet();$('config-wallet').textContent=money(economy.balance());
   };
-  for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>settings.set(input.dataset.flag,input.checked);
+  for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>{
+    settings.set(input.dataset.flag,input.checked);
+    if(input.dataset.flag==='sounds'){$('config-volume').disabled=!input.checked;applyVolume();}
+  };
+  $('config-volume').oninput=e=>{settings.set('soundVolume',e.target.valueAsNumber);applyVolume();};
   for(const {id,play} of gestureActions){
     $(id).onclick=()=>{
       if(!manager.loading&&!metroBusy&&play()){
@@ -892,6 +896,7 @@ function useHomeCamera(on){
     Object.assign(cameraSettings,outdoorCamera.settings);Object.assign(current,{distance:outdoorCamera.distance,pitch:outdoorCamera.pitch,lookUp:0});outdoorCamera=null;
   }
 }
+const applyVolume=()=>stats?.home?.sounds?.setVolume(settings.get('sounds')?settings.get('soundVolume'):0);
 async function enterHome(){
   if(manager.loading||world?.home)return;
   try{await manager.enterInterior(HOME_ID,HOME_NAME,async()=>(await import('./home/home-scene.js')).openHome());}
@@ -914,7 +919,7 @@ function runHomeAction(id){
   if(!offer)return;
   if(offer.use){
     const result=homeActions.use(id);
-    if(result.consumed)applyEffects(true);
+    if(result.consumed){applyEffects(true);stats.home?.sounds?.done(id==='coffee'?'drink':'eat');}
     showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?4500:2500);
     return;
   }
@@ -937,16 +942,19 @@ function startHomeTask(kind,option){
   if(!started.ok){if(HOME_MENUS[kind]&&modalOpen)showHomeMenu(kind,started.message);else showToast(started.message);return;}
   closeModal();showToast(started.message,option.seconds*1000+600);
 }
+const homeWork=option=>option===COFFEE?'coffee':HOME_MENUS.stove.options.includes(option)?'stove':null;
 function updateHome(dt){
   if(!stats.home||manager.loading)return;
   const finished=homeActions.tick(dt);
   if(stats.home.revision!==homeActions.revision){
-    const option=homeActions.task?.option;
-    stats.home.sync({revision:homeActions.revision,task:option===COFFEE?'coffee':HOME_MENUS.stove.options.includes(option)?'stove':null,waiting:homeActions.waiting,offers:id=>Boolean(homeActions.at(id))});
+    const task=homeWork(homeActions.task?.option);
+    stats.home.sounds?.setWork(task);
+    stats.home.sync({revision:homeActions.revision,task,waiting:homeActions.waiting,offers:id=>Boolean(homeActions.at(id))});
   }
   if(!finished)return;
   const {option,result}=finished;
   if(!result.ok){showToast(result.message,3200);return;}
+  stats.home.sounds?.done(homeWork(option)??'delivery');
   renderWallet();
   const unlocked=progression.handle({type:'interaction',objectId:option.objectId});
   if(unlocked.memories.length||unlocked.achievements.length){unlockNotes.push(unlocked);updateMemoryProgress();}
@@ -1643,7 +1651,7 @@ if(reviewCapture){
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
-if(import.meta.env.DEV)window.homeReview={enter:enterHome,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
+if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
 if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
   get nearWorld(){return nearWorld;},player,refreshWorld,applyEffects,showBag,showObjectives,albumMemories,albumAchievements};
@@ -1863,6 +1871,7 @@ function animate(now){
     discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
+  stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride:motion.speed>.3?avatar.stride:null});
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
