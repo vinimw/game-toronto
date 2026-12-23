@@ -3,8 +3,8 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {createGameState} from '../src/game-state.js';
-import {localizeMemory,memories,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
-import {albumMarkup,memoryMarkup} from '../src/memory-ui.js';
+import {RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
+import {ENTRANCE_MS,albumMarkup,memoryMarkup} from '../src/memory-ui.js';
 import {LANGUAGES,MEMORY_TEXTS} from '../src/memory-texts.js';
 import {createSettings} from '../src/settings.js';
 import {nearestOnPath} from '../src/geo.js';
@@ -121,4 +121,25 @@ test('the Korean font has every letter of the Korean texts',async()=>{
   const letters=new Set(await readFile(new URL('../tools/art/memory-font-letters.txt',import.meta.url),'utf8'));
   const used=Object.values(MEMORY_TEXTS).flatMap(t=>[...JSON.stringify(t.ko??'')]).filter(c=>/[\u3130-\u318f\uac00-\ud7a3]/.test(c));
   assert.deepEqual([...new Set(used)].filter(c=>!letters.has(c)),[],'run tools/art/build_memory_font.py');
+});
+
+test('every memory of the game is normal; rare and legendary are ready, and an unknown rarity counts as normal',()=>{
+  assert.deepEqual(RARITIES,{normal:'Normal',rare:'Rare',legendary:'Legendary'});
+  assert.deepEqual(memories.map(m=>m.rarity),memories.map(()=>'normal'));
+  for(const value of [undefined,'epic','toString'])assert.equal(rarityOf({rarity:value}),'normal');
+  assert.doesNotMatch(memoryMarkup(bed,false),/postcard-rarity|postcard-rays/);
+  for(const rarity of ['rare','legendary']){
+    const html=memoryMarkup({...bed,rarity},false);
+    assert.match(html,new RegExp(`data-rarity="${rarity}"`));
+    assert.ok(html.includes(`<span>${RARITIES[rarity]}</span>`));
+  }
+  assert.ok(ENTRANCE_MS.normal<ENTRANCE_MS.rare&&ENTRANCE_MS.rare<ENTRANCE_MS.legendary);
+});
+
+test('the entrance plays only when asked for, and the words are on the page from the first moment',()=>{
+  assert.doesNotMatch(memoryMarkup(bed,true),/postcard-entering/);
+  const html=memoryMarkup(bed,true,{entrance:true});
+  assert.match(html,/postcard-entering/);
+  assert.ok(html.includes(MEMORY_TEXTS['home-bed'].en.paragraphs[3]));
+  assert.doesNotMatch(html,/data-preview-rarity/);
 });

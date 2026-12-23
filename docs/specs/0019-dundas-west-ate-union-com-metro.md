@@ -196,3 +196,4 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - 2026-12-22 — [0112](0112-tela-de-viagem-do-metro.md): a viagem de metrô ganhou tela própria, escrita para a origem e o destino. A escolha da estação e a chegada não mudaram.
 - 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): a Linha 2 segue até Broadview (Sherbourne e Castle Frank só no mapa); Riverdale Park é uma área destacada, e o corredor ganha `OPEN_PARKS` e uma faixa de skyline a leste.
 - 2026-12-23: [0120](0120-sons-da-casa.md) acrescenta "Sounds" e "Volume" ao Config.
+- [0123](0123-postcard-da-memoria-da-cama.md): o jogo passa a começar em casa, na Parkwood; o primeiro objetivo é o lugar não visitado mais próximo.

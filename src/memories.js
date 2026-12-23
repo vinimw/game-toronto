@@ -3,9 +3,14 @@ import {DEFAULT_LANGUAGE,MEMORY_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
 
+// How special a memory is. It sets how its card looks and how it makes its entrance; a memory without `rarity` is normal.
+export const RARITIES={normal:'Normal',rare:'Rare',legendary:'Legendary'};
+export const rarityOf=memory=>Object.hasOwn(RARITIES,memory?.rarity)?memory.rarity:'normal';
+
 export const memories=[{
   id:MEMORY_ID,
   regionId:'high-park',
+  rarity:'normal',
   anchor:{lat:43.65142833,lon:-79.46384251,pathId:225583279},
   title:'A pause in the park',
   shortTitle:'Pause in the park',
@@ -25,7 +30,7 @@ export const memories=[{
   {spot:'bed',texts:MEMORY_TEXTS['home-bed'],style:'postcard',image:{src:'/assets/memories/bed-illustration.webp'},demo:false},
   {spot:'balcony',title:'Two chairs outside',shortTitle:'Two chairs outside',description:'The balcony, the mosaic table and the trees.',
     narrative:'Two chairs, a small mosaic table and the tops of the pines. The coffee went cold, but the conversation did not.'},
-].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',place:'6 Parkwood Ave',homeSpot:spot,
+].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
   image:null,visual:'glow',demo:true,...entry}))];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
