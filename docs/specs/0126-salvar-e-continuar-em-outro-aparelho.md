@@ -31,7 +31,7 @@ em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, 
 10. **Desenvolvimento** salva num banco local em Docker (`npm run db`), nunca no projeto real. É o emulador oficial do Firestore, para que código e regras sejam os mesmos.
 11. **Números para o painel** (`stats`, revisão 1): memórias com porcentagem, lugares, entregas, dinheiro, tempo jogado, última vez e as 20 últimas
     atividades. São calculados do próprio save (`player-stats.js`), sem estado novo para manter em dia, exceto o tempo jogado. `createdAt` vem do servidor.
-12. **Barra de progresso** das memórias no botão Memories e no Config. A porcentagem é memórias encontradas sobre memórias que existem no jogo.
+12. **Barra de progresso** das memórias no botão Memories e no Config. A porcentagem é memórias encontradas sobre memórias que existem no jogo; o botão mostra só ela, e o álbum (0125) segue contando os 15 blocos.
 13. O painel do dono fica para depois, em outro repositório, e vai precisar de um acesso próprio nas regras.
 
 ## Alternativas consideradas

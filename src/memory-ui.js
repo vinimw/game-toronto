@@ -3,20 +3,20 @@ import {regionManifest} from './regions.js';
 import {RARITIES,localizeMemory,rarityOf} from './memories.js';
 import {DEFAULT_LANGUAGE,LANGUAGES} from './memory-texts.js';
 
-const text=value=>String(value??'').replace(/[&<>"']/g,char=>({
+export const text=value=>String(value??'').replace(/[&<>"']/g,char=>({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;',
 })[char]);
-const regionName=memory=>text(memory.place??regionManifest[memory.regionId]?.name??memory.regionId);
+export const regionName=memory=>text(memory.place??regionManifest[memory.regionId]?.name??memory.regionId);
 
 // Published images use paths under public/. Reject external and special URLs.
-function imagePath(memory){
-  const path=memory.image?.src;
+export function imagePath({image}){
+  const path=image?.src;
   return typeof path==='string'&&/^\/(?!\/)[\p{L}\p{N}._/ -]+$/u.test(path)&&
     !path.split('/').some(part=>part==='..'||part==='.')?text(assetUrl(path)):null;
 }
 const landscape=()=>'<div class="memory-art" aria-hidden="true"><div class="memory-sun">✦</div><div class="memory-hill"></div></div>';
 
-const langOf=memory=>memory.language?` lang="${text(memory.language)}"`:'';
+export const langOf=memory=>memory.language?` lang="${text(memory.language)}"`:'';
 const decor=name=>`<img class="postcard-${name}" src="${text(assetUrl('/assets/memories/'+name+'.webp'))}" alt="">`;
 
 // One button per language the memory was written in. Memories in a single language show nothing.
@@ -81,26 +81,8 @@ export function memoryMarkup(definition,firstOpening,{language=DEFAULT_LANGUAGE,
   </article>`;
 }
 
-export function albumMarkup(memories,state,language=DEFAULT_LANGUAGE){
-  const rows=memories.map(definition=>{
-    const memory=localizeMemory(definition,language);
-    const unlocked=state.unlockedMemories.includes(memory.id);
-    const discovered=state.discoveredMemories.includes(memory.id);
-    const title=discovered?`<b${langOf(memory)}>${text(memory.title)}</b>`:'<b>A memory yet to be found</b>';
-    const status=unlocked?'Unlocked':discovered?'Discovered · locked':'Locked';
-    const src=unlocked?imagePath(memory):null;
-    const thumbnail=src?`<img class="album-entry-image" src="${src}" alt="">`:'';
-    const body=`<span class="album-entry-icon" aria-hidden="true">${thumbnail}${unlocked?'✦':'◇'}</span>
-      <span>${title}<small>${regionName(memory)} · ${status}</small>
-      ${unlocked&&memory.description?`<small>${text(memory.description)}</small>`:''}</span>`;
-    return unlocked?`<button type="button" class="album-entry" data-open-memory="${text(memory.id)}">${body}<span aria-hidden="true">›</span></button>`:
-      `<div class="album-entry album-locked" data-locked-memory="${text(memory.id)}">${body}</div>`;
-  });
-  return `<h2 id="modal-title" class="memory-title">Memory album</h2><ul class="memory-album">${rows.map(row=>'<li>'+row+'</li>').join('')}</ul>`;
-}
-
 export function showPhotoFallbacks(root){
-  for(const image of root.querySelectorAll('.memory-photo img, .postcard img, .album-entry-image')){
+  for(const image of root.querySelectorAll('.memory-photo img, .postcard img, [data-album-cover]')){
     const hide=()=>{image.hidden=true;};
     image.addEventListener('error',hide,{once:true});
     if(image.complete&&!image.naturalWidth)hide();

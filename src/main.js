@@ -14,7 +14,7 @@ import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
 import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
 import {createEconomy,formatClock,PRICES} from './economy.js';
-import {createProgression,achievementsMarkup} from './progression.js';
+import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
 import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
 import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
@@ -42,6 +42,7 @@ import * as THREE from 'three';
 import './styles.css';
 import './mobile-hud.css';
 import './memory.css';
+import './memory-album.css';
 import './journey/journey.css';
 import './map-hud.css';
 import './loading-screen.css';
@@ -55,7 +56,8 @@ import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
 import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
 import {RARITIES,memories,nearbyMemory,rarityOf} from './memories.js';
-import {ENTRANCE_MS,albumMarkup,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
+import {ENTRANCE_MS,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
+import {mountAlbum} from './memory-album.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
@@ -464,9 +466,10 @@ updateMemoryProgress();
 function updateMemoryProgress(){
   // The mission card is about the park's memory; the home ones (spec 0118) only count in the album.
   const mission=memories.filter(memory=>memory.regionId!==HOME_ID),count=mission.filter(memory=>isUnlocked(memory.id)).length;
-  $('album-count').textContent=albumMemories.filter(memory=>isUnlocked(memory.id)).length+'/'+albumMemories.length;
-  const {percent}=memoryProgress(gameState.state,memories);
-  $('album-percent').textContent=percent+'%';$('album-bar').style.width=percent+'%';
+  // The button says how much of what can be found is found; the album counts its blocks, empty ones included.
+  const {found,total,percent}=memoryProgress(gameState.state,memories);
+  $('album-count').textContent=percent+'%';$('album-bar').style.width=percent+'%';
+  $('btn-album').setAttribute('aria-label',`Open album, ${found} of ${total} memories found`);
   $('mission-progress').textContent=count+'/'+mission.length;
   $('mission-progress').setAttribute('aria-label',count+' of '+mission.length+' memories');
   if(mission.length&&count===mission.length)completeMission();
@@ -605,18 +608,15 @@ function showMemory(memory,{firstOpening=false,entrance=false}={}){
     box.querySelector(`[data-memory-language="${memoryLanguage}"]`).focus({preventScroll:true});
   };
   for(const button of box.querySelectorAll('[data-preview-rarity]'))button.onclick=()=>showMemory({...memory,rarity:button.dataset.previewRarity},{entrance:true});
-  box.querySelector('[data-memory-album]').onclick=()=>{closeModal();showAlbum();};
+  box.querySelector('[data-memory-album]').onclick=()=>showAlbum(memory.id);
 }
-function showAlbum(){
-  if(manager.loading||modalOpen||mapOpen)return;
-  showModal(albumMarkup(albumMemories,gameState.state,settings.get('memoryLanguage'))+achievementsMarkup(albumAchievements,gameState.state));
-  showPhotoFallbacks($('modal-content'));
-  for(const button of $('modal-content').querySelectorAll('[data-open-memory]')){
-    button.onclick=()=>{
-      const memory=albumMemories.find(entry=>entry.id===button.dataset.openMemory);
-      if(memory&&isUnlocked(memory.id))showMemory(memory);
-    };
-  }
+// `selected`: the memory shown in the panel, when coming back from its card.
+function showAlbum(selected){
+  if(manager.loading||mapOpen||(modalOpen&&!selected))return;
+  postcardSounds?.stop(.25);
+  showModal('');
+  mountAlbum($('modal-content'),{memories:albumMemories,achievements:albumAchievements,state:gameState.state,
+    language:settings.get('memoryLanguage'),selected,onOpen:memory=>showMemory(memory)});
 }
 function showHelp(){
   if(manager.loading)return;
@@ -646,7 +646,7 @@ function showToast(msg,duration=3000){
   showToast.timer=setTimeout(hideToast,duration);
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
-$('btn-album').addEventListener('click',showAlbum);$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();$('btn-help').addEventListener('click',showHelp);
+$('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();$('btn-help').addEventListener('click',showHelp);
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;

@@ -11,6 +11,9 @@ const cleanWallet=v=>v===undefined||v===null?START_WALLET:Number.isFinite(Number
 // so progress saved under the previous name survives. See docs/specs/0003.
 const LEGACY_SAVE_KEY='game-love-progress-v1';
 const LEGACY_MEMORY_KEY='game-love-memory-001';
+// Spec 0125: when each memory was unlocked. Saves from before it have no dates, and none is made up for them.
+const cleanDates=value=>value&&typeof value==='object'&&!Array.isArray(value)?
+  Object.fromEntries(Object.entries(value).filter(([,at])=>typeof at==='string'&&!Number.isNaN(Date.parse(at)))):{};
 const cleanIds=value=>Array.isArray(value)?[...new Set(value.filter(item=>typeof item==='string'&&item))]:[];
 
 export function readSave(storage) {
@@ -38,6 +41,7 @@ function cleanState(saved){
   return {
     discoveredMemories:cleanIds(saved?.discoveredMemories),
     unlockedMemories:cleanIds(saved?.unlockedMemories),
+    memoryDates:cleanDates(saved?.memoryDates),
     inventory:Array.isArray(saved?.inventory)?saved.inventory.filter(v=>typeof v==='string'&&v):[],
     wallet:cleanWallet(saved?.wallet),
     achievements:saved?.achievements&&typeof saved.achievements==='object'&&!Array.isArray(saved.achievements)?{...saved.achievements}:{},
@@ -77,10 +81,11 @@ export function createGameState(storage,{now=()=>Date.now()}={}) {
     save();
     return true;
   }
-  function unlockMemory(id){
+  function unlockMemory(id,at=new Date().toISOString()){
     if(state.unlockedMemories.includes(id)){save();return false;}
     if(!state.discoveredMemories.includes(id))state.discoveredMemories.push(id);
     state.unlockedMemories.push(id);
+    state.memoryDates[id]=at;
     save();
     return true;
   }
