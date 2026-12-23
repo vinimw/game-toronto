@@ -1,0 +1,97 @@
+// Spec 0121: the sounds outside: steps and running on pavement and grass, birds now and then, and quiet music that repeats.
+// The files load after the scene is on screen and the player has touched the page, never during the loading screen; the music only if it is on.
+import {STEP_CLIPS,STEP_CLIP_SECONDS,audioOutput,createStepClock,cutClips,loudness,toBuffer} from './audio-output.js';
+import {assetUrl} from './asset-url.js';
+
+// street-steps.wav: these many steps of each kind, one after the other. The walk on pavement is the balcony's recording (spec 0120).
+export const STEP_BANKS={run:5,grass:6},STREET_STEP_SECONDS=.2;
+// birds.mp3: one call per slot, after a short lead that absorbs the silence a decoder adds.
+export const BIRDS={calls:10,slot:2,lead:.1,wait:[3.5,10]};
+// street-music.mp3: 24 bars at 72 beats per minute, plus `spare` seconds of the same circle at both ends (see tools/art/build_street_music.mjs).
+export const MUSIC={seconds:80,spare:.25,rate:24000,loop:[.2,80.2]};
+export const GAINS={walk:.15,run:.24,grass:.13,grassRun:.2,birds:.075,music:.32};
+// At home the music stays, further away; there it is night, so no birds.
+const HOME_MUSIC=.45;
+
+// Which recording a step uses, and how: `surface` is 'pavement' or 'grass'.
+export function stepSound(surface,running){
+  if(surface==='grass')return {bank:'grass',gain:running?GAINS.grassRun:GAINS.grass,rate:running?1.08:.96};
+  return running?{bank:'run',gain:GAINS.run,rate:1}:{bank:'walk',gain:GAINS.walk,rate:1};
+}
+// When the next bird sings, which one, how far and on which side. A park has more of them.
+export function createBirds(random=Math.random){
+  let wait=1.5,last=-1;
+  return (dt,park=false)=>{
+    if((wait-=dt)>0)return null;
+    const [least,most]=BIRDS.wait;wait=(least+random()*(most-least))*(park?.6:1);
+    let call=Math.floor(random()*BIRDS.calls)%BIRDS.calls;if(call===last)call=(call+1)%BIRDS.calls;last=call;
+    return {call,gain:.3+.7*random()**2,pan:random()*1.6-.8,rate:.94+random()*.12};
+  };
+}
+
+export function createStreetSounds(){
+  const audio=audioOutput();
+  if(!audio)return null;
+  const nextStep=createStepClock(),nextBird=createBirds(),buffers={steps:null,birds:null,music:null},asked=new Set(),played=[];
+  let sounds=null,music=null,soundLevel=0,musicLevel=0,song=null,place=1,lastStep=-1;
+  const bus=level=>{const g=audio.context.createGain();g.gain.value=level;g.connect(audio.context.destination);return g;};
+  const file=async path=>{const response=await fetch(assetUrl(path));if(!response.ok)throw Error('HTTP '+response.status);return response.arrayBuffer();};
+  // Each file is asked for once; without it the game goes on without that sound.
+  const load=(name,make)=>{
+    if(asked.has(name))return;
+    asked.add(name);make().then(value=>{buffers[name]=value;},error=>console.warn('No '+name+' sound:',error));
+  };
+  const decode=(data,channels,rate)=>new OfflineAudioContext(channels,1,rate).decodeAudioData(data);
+  const loadSteps=async()=>{
+    const [walk,rest]=await Promise.all([file('assets/home/balcony-steps.wav'),file('assets/audio/street-steps.wav')]);
+    const clips=cutClips(rest,STEP_BANKS.run+STEP_BANKS.grass,STREET_STEP_SECONDS),make=list=>list.map(({rate,data})=>toBuffer(data,rate));
+    return {walk:make(cutClips(walk,STEP_CLIPS,STEP_CLIP_SECONDS)),run:make(clips.slice(0,STEP_BANKS.run)),grass:make(clips.slice(STEP_BANKS.run))};
+  };
+  function play(name,buffer,{gain,rate=1,pan=0,wait=0,offset=0,duration}){
+    const {context}=audio,source=context.createBufferSource(),amount=context.createGain(),side=context.createStereoPanner();
+    source.buffer=buffer;source.playbackRate.value=rate;amount.gain.value=gain;side.pan.value=pan;
+    source.connect(amount).connect(side).connect(sounds);source.onended=()=>side.disconnect();
+    source.start(wait?context.currentTime+wait:0,offset,duration);
+    played.push(name);if(played.length>40)played.shift();
+  }
+  function startMusic(){
+    const {context}=audio,source=context.createBufferSource(),fade=context.createGain();
+    source.buffer=buffers.music;source.loop=true;[source.loopStart,source.loopEnd]=MUSIC.loop;
+    fade.gain.setValueAtTime(0,context.currentTime);fade.gain.linearRampToValueAtTime(GAINS.music,context.currentTime+4);
+    source.connect(fade).connect(music);source.start(0,MUSIC.loop[0]);song={source,fade};
+  }
+  function stopMusic(){
+    const {source,fade}=song,now=audio.context.currentTime;song=null;
+    fade.gain.cancelScheduledValues(now);fade.gain.setTargetAtTime(0,now,.15);source.stop(now+1);source.onended=()=>fade.disconnect();
+  }
+  const glide=(param,value,seconds)=>param.setTargetAtTime(value,audio.context.currentTime,seconds);
+  return {
+    get state(){return {context:audio.context?.state??'none',soundLevel,musicLevel,music:Boolean(song),musicGain:music?.gain.value??0,loaded:Object.keys(buffers).filter(k=>buffers[k]),played:[...played]};},
+    // Both from 0 to 1, as on the sliders; 0 is off.
+    setVolume(sound,song_){
+      soundLevel=loudness(sound);musicLevel=loudness(song_);
+      if(sounds){glide(sounds.gain,soundLevel,.03);glide(music.gain,musicLevel*place,.03);}
+    },
+    // Once per frame. `ready`: the loading screen is gone. `stride`: the avatar's, or null while she does not walk. `birds`: she is under the open sky.
+    update(dt,{ready=true,stride=null,running=false,surfaceAt=()=>'pavement',birds=true,park=false,home=false}={}){
+      if(!audio.running)return;
+      if(!sounds){sounds=bus(soundLevel);music=bus(musicLevel*place);}
+      const now=home?HOME_MUSIC:1;
+      if(now!==place){place=now;glide(music.gain,musicLevel*place,.6);}
+      if(ready&&soundLevel&&!home){load('steps',loadSteps);load('birds',async()=>decode(await file('assets/audio/birds.mp3'),1,22050));}
+      if(musicLevel){
+        if(ready)load('music',async()=>decode(await file('assets/audio/street-music.mp3'),2,MUSIC.rate));
+        if(buffers.music&&!song)startMusic();
+      }else if(song)stopMusic();
+      const wait=nextStep(home?null:stride,dt,audio.latency); // the apartment has its own steps (spec 0120)
+      if(!soundLevel||home)return;
+      if(wait!==null&&buffers.steps){
+        const {bank,gain,rate}=stepSound(surfaceAt(),running),clips=buffers.steps[bank];
+        let i=Math.floor(Math.random()*clips.length);if(i===lastStep)i=(i+1)%clips.length;lastStep=i;
+        play('step-'+bank,clips[i],{wait,gain:gain*(.85+Math.random()*.3),rate:rate*(.95+Math.random()*.1)});
+      }
+      const bird=birds&&buffers.birds?nextBird(dt,park):null;
+      if(bird)play('bird-'+bird.call,buffers.birds,{gain:GAINS.birds*bird.gain,pan:bird.pan,rate:bird.rate,offset:bird.call*BIRDS.slot,duration:BIRDS.slot-.05});
+    },
+  };
+}

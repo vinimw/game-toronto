@@ -28,6 +28,7 @@ const approved=new Set([
   // Spec 0065: the second character of the selection screen (spec 0064).
   'assets/characters/man.glb',
   'assets/characters/street-resident.glb', // Spec 0117: seated NPC supplied by the owner, optimized.
+  'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3', // Spec 0121: CC0 recordings and the game's own music.
   'assets/home/balcony-steps.wav', // Spec 0120: steps on the balcony, cut from a CC0 recording.
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.
   'assets/animals/coyote-rig.glb',

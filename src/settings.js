@@ -5,25 +5,31 @@ export const SETTINGS_KEY='toronto-live-settings-v1';
 export const FLAGS={
   metroAllStations:{default:true,label:'Subway to every station',
     note:'On: the subway goes to any built station, even one you have not walked to. Off: only to stations already discovered on foot.'},
-  sounds:{default:true,label:'Sounds',note:'On: footsteps, kitchen, coffee and doorbell at home. Off: silence.'},
+  sounds:{default:true,label:'Sounds',note:'On: footsteps, birds outside, and the kitchen, coffee and doorbell at home. Off: none of these.'},
+  music:{default:true,label:'Music',note:'On: quiet music while you explore, once its volume is above zero. Off: only the sounds.'}, // spec 0121
 };
 // Settings that are an amount from 0 to 1, shown as sliders.
 export const LEVELS={
-  soundVolume:{default:.7,label:'Volume'},
+  soundVolume:{default:.55,was:.7,label:'Sound volume',flag:'sounds'}, // `flag`: the switch that turns it off; `was`: its default in version 1
+  musicVolume:{default:0,was:.5,label:'Music volume',flag:'music'},
 };
 const ALL={...FLAGS,...LEVELS};
 const valid=(key,value)=>key in LEVELS?Number.isFinite(value)&&value>=0&&value<=1:typeof value==='boolean';
 
+// Version 1 saved every value on any change, defaults included, so an old default there was not a choice: it takes the new one.
+// Version 2 (spec 0121) saves only what the player set.
+const VERSION=2;
 export function createSettings(storage=globalThis.localStorage){
   let saved={};
   try{const parsed=JSON.parse(storage?.getItem(SETTINGS_KEY)||'null');if(parsed&&typeof parsed==='object')saved=parsed;}catch{saved={};}
-  const values=Object.fromEntries(Object.entries(ALL).map(([key,item])=>[key,valid(key,saved[key])?saved[key]:item.default]));
+  const chosen=Object.fromEntries(Object.entries(ALL).filter(([key,item])=>valid(key,saved[key])&&(saved.version>=VERSION||saved[key]!==(item.was??item.default))).map(([key])=>[key,saved[key]]));
+  const values={...Object.fromEntries(Object.entries(ALL).map(([key,item])=>[key,item.default])),...chosen};
   return {
     get:key=>values[key],
     set(key,value){
       if(!(key in ALL)||!valid(key,value))return false;
-      values[key]=value;
-      try{storage?.setItem(SETTINGS_KEY,JSON.stringify(values));}catch{/* private mode: kept for this visit */}
+      values[key]=chosen[key]=value;
+      try{storage?.setItem(SETTINGS_KEY,JSON.stringify({version:VERSION,...chosen}));}catch{/* private mode: kept for this visit */}
       return true;
     },
     all:()=>({...values}),
