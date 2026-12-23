@@ -41,6 +41,12 @@ O dono pediu o som da entrada: envelope e papel virando, as partes se montando e
 - **Sem animação, sem som:** álbum, troca de idioma e "reduzir movimento" continuam em silêncio.
 - Os tempos ficam em `ARRIVE` e `STAMP_AFTER` (`src/postcard-sounds.js`). Um teste compara com `memory.css`: ao mudar a animação, é preciso gerar os arquivos de novo.
 
+## Revisão 3 (2026-12-23)
+O dono aprovou a memória e pediu dois ajustes: sem barra de rolagem e sem os botões Previous e Next, porque se vê só a lembrança atual.
+- **O cartão cabe na tela.** No computador, a altura da janela define o tamanho. No celular em pé, o texto ocupa o que precisa e a imagem fica com o resto. Em janelas baixas e no celular deitado, o cartão ocupa a altura toda e os botões ficam ao lado. O texto tem de 14 a 18 px nos celulares comuns, e não mais 18 px fixos.
+- **Texto ampliado pelo sistema** ainda pode ser arrastado, sem barra visível, para nada ficar inalcançável.
+- **Navegação:** só "Album" e fechar, em todas as memórias. Substitui a navegação e a rolagem descritas na Decisão.
+
 ## Alternativas consideradas
 - Tocar cada som separado, agendado no navegador: mais flexível, mas soma downloads e pode sair do tempo em celular lento.
 - Papel gerado por código ou pelo pacote Wyzowl SFX Kit (CC0, também sintetizado): soa artificial, como os primeiros passos da casa.
@@ -62,6 +68,7 @@ O dono pediu o som da entrada: envelope e papel virando, as partes se montando e
 - Criados: `src/memory-texts.js`, `public/assets/memories/`, `docs/references/memories/cama-postcard-aprovado-v3.webp`, `tools/art/build_memory_postcard.py`, `tools/art/build_memory_font.py`, `tools/art/memory-font-letters.txt`, `src/postcard-sounds.js`, `public/assets/audio/postcard-*.mp3`, `tools/art/build_postcard_sounds.mjs`, `tests/postcard-sounds.test.js`. Alterados: os arquivos em **Afeta** e os testes.
 - **Verificado:** 734 testes do jogo passam, com build e `check-pages-dist`; os 17 do importador passaram antes da revisão 1, que não o tocou. No Chromium, em 1280 × 800 e em celular emulado de 390 × 780: abrir a memória, ver a entrada dos três tipos, pular com um toque, trocar o idioma, álbum, reabrir e fechar, sem erros. Começo do jogo em casa e saída pela porta até a rua também conferidos.
 - **Som, no Chromium:** começa junto com a animação nos três tipos, para ao pular e ao fechar, e continua quando a entrada acaba sozinha. Conferido por medição e espectrograma, não de ouvido: o resultado sonoro depende da escuta do dono.
+- **Revisão 3:** cartão medido nos três idiomas em 16 tamanhos, de 360 × 640 a 1536 × 1024, sem nada fora da tela.
 - **De fora:** celular real não foi testado. O coreano não foi revisado por um falante nativo. FPS não medido, porque a cena 3D não mudou.
 
 ## Notas posteriores

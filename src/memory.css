@@ -50,14 +50,15 @@
 .modal-layer:has(.postcard) .modal-backdrop { background: #141d33 url('/assets/memories/bedroom.webp') center / cover; backdrop-filter: none; }
 .modal-card:has(.postcard) {
   width: 100%;
-  max-width: calc((100dvh - 124px) * 1.536 + 48px);
-  min-width: min(100%, 860px);
+  max-width: calc((100dvh - 124px) * 1.536 + 144px);
   max-height: 100%;
-  padding: 24px;
+  padding: 24px 72px; /* the close button has its own strip */
+  scrollbar-width: none; /* the card fits the screen; with enlarged text it can still be dragged, without a bar */
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
+.modal-card:has(.postcard)::-webkit-scrollbar { display: none; }
 .modal-card:has(.postcard) .close-button {
   position: fixed;
   z-index: 2;
@@ -107,43 +108,81 @@
 .postcard-label img { height: 3.2cqw; }
 .postcard-title { align-self: flex-start; width: 40cqw; margin: 1.5cqw 0 0 -3cqw; font: 700 5cqw/1.15 'Memory Title', 'Memory Korean', cursive; text-align: center; text-wrap: balance; word-break: keep-all; }
 .postcard-divider { align-self: flex-start; width: 22cqw; margin: .4cqw 0 0 6cqw; }
-.postcard-message { align-self: stretch; margin: 2.2cqw 0 0 1.4cqw; font: 400 max(16px, 1.86cqw)/1.42 'Memory Hand', 'Memory Korean', system-ui, sans-serif; }
+.postcard-message { align-self: stretch; margin: 2.2cqw 0 0 1.4cqw; font: 400 max(14px, 1.86cqw)/1.42 'Memory Hand', 'Memory Korean', system-ui, sans-serif; }
 .postcard-message p { margin: 0 0 1.25em; }
 .postcard-message p:last-child { max-width: 40cqw; margin-bottom: 0; }
 .postcard-closing { text-decoration: underline 2px #a5452f; text-underline-offset: .38em; }
 .postcard-heart { width: 1.9em; margin: 0 0 -.55em .35em; }
-.postcard:lang(ko) .postcard-message { font-size: max(18px, 2.05cqw); line-height: 1.45; word-break: keep-all; }
+.postcard:lang(ko) .postcard-message { font-size: max(15px, 2.05cqw); line-height: 1.45; word-break: keep-all; }
 .postcard:lang(ko) .postcard-title { font-size: 4.5cqw; font-weight: 400; }
 
 .memory-languages { display: flex; flex-wrap: wrap; gap: 6px; }
 .memory-languages button, .memory-nav button { min-height: 44px; padding: 0 14px; border: 1px solid #8a5a3f66; border-radius: 22px; background: #fff7ea99; color: #5a2d1a; font-size: 14px; font-weight: 600; }
 .memory-languages button[aria-pressed=true] { border-color: #5a2d1a; background: #5a2d1a; color: #fff3e2; }
 .postcard .memory-languages { align-self: flex-start; margin: auto 0 0 1.4cqw; padding-top: 18px; }
-.memory-nav { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+.memory-nav { position: relative; z-index: 1; display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
 .memory-nav button { background: #fdeeda; }
 .memory-nav button:disabled { opacity: .45; cursor: default; }
 
-@container (max-width: 699px) {
-  .postcard { display: flex; flex-direction: column; align-items: stretch; border-radius: 22px; padding: 38px 0 30px; }
+/* Upright tablets have height to spare. */
+@media (min-width: 748px) and (orientation: portrait) {
+  .modal-card:has(.postcard) { padding: 24px; }
+  .postcard-message { font-size: max(16px, 1.86cqw); }
+  .postcard:lang(ko) .postcard-message { font-size: max(18px, 2.05cqw); }
+}
+/* Upright phones: one column as tall as the screen. The words take what they need and the picture gets the rest. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .modal-card:has(.postcard) { --top: calc(max(10px, env(safe-area-inset-top)) + 52px); --bottom: max(12px, env(safe-area-inset-bottom)); max-width: 560px; padding: var(--top) 12px var(--bottom); }
+  .modal-card:has(.postcard) .close-button { top: max(10px, env(safe-area-inset-top)); right: 12px; }
+  .memory-postcard .memory-nav { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 12px; gap: 6px; margin: 0; }
+  .memory-postcard .memory-nav button { padding: 0 11px; font-size: 13px; }
+  .memory-postcard .memory-nav:has([data-preview-rarity]) button { padding: 0 7px; font-size: 11px; }
+  .postcard { display: flex; flex-direction: column; align-items: stretch; min-height: calc(100dvh - var(--top) - var(--bottom)); border-radius: 22px; padding: 26px 0 20px; }
   .postcard::before { border-width: 44px; }
   .postcard-words { display: contents; }
-  .postcard-label { order: -1; align-self: flex-start; margin: 0 0 0 30px; font-size: 12px; }
+  .postcard-label { order: -1; align-self: flex-start; margin: 0 0 0 22px; font-size: 12px; }
   .postcard-label img { display: none; }
-  .postcard-stamp { right: 12px; top: 12px; width: 104px; }
-  .postcard-sparkles-top { left: 16px; top: 88px; width: 50px; }
+  .postcard-stamp { right: 12px; top: 12px; width: 92px; }
+  .postcard-sparkles-top { left: 16px; top: 78px; width: 46px; }
   .postcard-sparkles-bottom { display: none; }
-  .postcard-picture { align-self: center; width: min(86cqw, 420px); margin: 26px 0 0; }
-  .postcard-title { width: auto; align-self: stretch; margin: 12px 22px 0; font-size: clamp(34px, 11cqw, 52px); }
-  .postcard:lang(ko) .postcard-title { font-size: clamp(30px, 9cqw, 46px); }
-  .postcard-divider { align-self: center; width: 190px; margin: 6px 0 0; }
-  .postcard-message { margin: 20px 28px 0; font-size: 18px; }
-  .postcard:lang(ko) .postcard-message { font-size: 20px; }
+  .postcard-picture { flex: 1 1 96px; aspect-ratio: auto; margin: 4px 0 0; }
+  .postcard-picture::before { display: none; }
+  .postcard-picture img { position: absolute; inset: 0; object-fit: contain; }
+  .postcard-title { width: auto; align-self: stretch; margin: 6px 22px 0; font-size: clamp(28px, min(11cqw, 5.4dvh), 52px); line-height: 1.05; }
+  .postcard:lang(ko) .postcard-title { font-size: clamp(26px, min(9cqw, 4.8dvh), 46px); }
+  .postcard-divider { align-self: center; width: 150px; margin: 2px 0 0; }
+  .postcard-message { margin: 1.4dvh 26px 0; font-size: clamp(14px, 1.95dvh, 19px); line-height: 1.36; }
+  .postcard:lang(ko) .postcard-message { font-size: clamp(15px, 2.15dvh, 21px); line-height: 1.36; }
+  .postcard-message p { margin-bottom: .7em; }
   .postcard-message p:last-child { max-width: none; }
-  .postcard .memory-languages { position: relative; margin: 6px 28px 74px; }
-  .postcard-branch { right: 14px; bottom: 14px; width: 118px; }
+  .postcard .memory-languages { position: relative; margin: 0 26px; padding-top: 12px; }
+  .memory-languages button { padding: 0 11px; }
+  .postcard-branch { right: 12px; bottom: 12px; width: 84px; }
 }
-@media (max-height: 500px) { .modal-card:has(.postcard) { padding-right: 72px; } }
-@media (max-width: 600px) { .modal-card:has(.postcard) { padding: 66px 12px 20px; } }
+/* Low windows and phones on their side: the card is as tall as the screen and its buttons move to the right of it. */
+@media (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .modal-card:has(.postcard) { --side: calc(max(12px, env(safe-area-inset-right)) + 64px); max-width: 1080px; padding: 12px var(--side) 12px max(12px, env(safe-area-inset-left)); }
+  .modal-card:has([data-preview-rarity]) { --side: calc(max(12px, env(safe-area-inset-right)) + 98px); }
+  .modal-card:has(.postcard) .close-button { right: max(12px, env(safe-area-inset-right)); }
+  .memory-postcard .memory-nav { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 12px; flex-direction: column; align-items: flex-end; margin: 0; }
+  .memory-postcard .memory-nav button { padding: 0 9px; font-size: 12px; }
+  .postcard { grid-template-columns: auto 1fr; min-height: calc(100dvh - 24px); }
+  .postcard-picture { height: calc(100dvh - 32px); margin: 4px 0; }
+  .postcard-words { padding: 2.6dvh 26px 2.6dvh 1.5cqw; }
+  .postcard-label { margin-left: 0; font-size: max(10px, min(2.6dvh, 1.6cqw)); }
+  .postcard-label span { border-width: 10px; }
+  .postcard-label img { height: min(4.6dvh, 2.6cqw); }
+  .postcard-stamp { width: min(20dvh, 12cqw); }
+  .postcard-branch { width: 24dvh; }
+  .postcard-title, .postcard:lang(ko) .postcard-title { width: auto; margin: 1dvh 0 0; font-size: min(8.6dvh, 4.8cqw); line-height: 1.05; text-align: left; }
+  .postcard-divider { width: 34dvh; margin: 0; }
+  .postcard-message { margin: 1.8dvh 0 0; font-size: clamp(12px, 3.6dvh, 19px); line-height: 1.32; }
+  .postcard:lang(ko) .postcard-message { font-size: clamp(13px, 3.8dvh, 20px); line-height: 1.32; }
+  .postcard-message p { margin-bottom: .6em; }
+  .postcard-message p:last-child { max-width: none; }
+  .postcard .memory-languages { margin-left: 0; padding-top: 6px; }
+  .memory-languages button { min-height: 40px; padding: 0 12px; }
+}
 
 /* Spec 0123: rarity. Normal is the paper as approved; rare gets a silver-blue foil line; legendary, gold foil, rays and gold title. */
 .memory-postcard { --glow: #ffd9a0; --foil: none; --arrive: 1.35s; }
@@ -177,7 +216,6 @@
 [data-rarity=legendary] .postcard-back { background: radial-gradient(#34406b, #131a33); }
 .postcard-back .postcard-heart { width: 17cqw; margin: 0; }
 .memory-nav button[aria-pressed=true] { background: #5a2d1a; color: #fff3e2; }
-.memory-nav + .memory-nav { margin-top: 10px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .modal-card:has(.postcard-entering) { overflow: visible; }

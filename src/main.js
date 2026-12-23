@@ -553,11 +553,9 @@ function playEntrance(box){
   endEntrance=whole=>{if(whole!==true)postcardSounds?.stop();clearTimeout(timer);for(const type of events)layer.removeEventListener(type,skip,true);card.classList.remove('postcard-entering');endEntrance=null;};
 }
 function showMemory(memory,{firstOpening=false,entrance=false}={}){
-  const opened=albumMemories.filter(entry=>isUnlocked(entry.id)),at=opened.findIndex(entry=>entry.id===memory.id);
   endEntrance?.();
   showModal(memoryMarkup(memory,firstOpening,{language:settings.get('memoryLanguage'),
-    entrance:entrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches,preview:postcardPreview,
-    nav:{previous:opened[at-1]?.id??null,next:opened[at+1]?.id??null}}));
+    entrance:entrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches,preview:postcardPreview}));
   const box=$('modal-content');
   showPhotoFallbacks(box);
   box.closest('.modal-card').scrollTop=0;
@@ -568,7 +566,6 @@ function showMemory(memory,{firstOpening=false,entrance=false}={}){
     box.closest('.modal-card').scrollTop=scroll;
     box.querySelector(`[data-memory-language="${memoryLanguage}"]`).focus({preventScroll:true});
   };
-  for(const button of box.querySelectorAll('[data-memory-go]'))button.onclick=()=>showMemory(opened.find(entry=>entry.id===button.dataset.memoryGo));
   for(const button of box.querySelectorAll('[data-preview-rarity]'))button.onclick=()=>showMemory({...memory,rarity:button.dataset.previewRarity},{entrance:true});
   box.querySelector('[data-memory-album]').onclick=()=>{closeModal();showAlbum();};
 }
