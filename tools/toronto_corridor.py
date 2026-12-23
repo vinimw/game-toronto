@@ -1579,7 +1579,7 @@ STATIONS = [
     # the PATH tunnels and of shopping centres are left out. `indoor`: OSM maps some of these doors on the building's corner, so each is brought out to the wall.
     {'id': 'king-station', 'name': 'King', 'line': 1, 'main': 3697981902, 'indoor': 'strict',
      'entrances': [3697981902, 3418891293, 3705565840, 3698860822]},
-    {'id': 'queen-station', 'name': 'Queen', 'line': 1, 'main': 13299991702, 'indoor': 'strict',
+    {'id': 'queen-station', 'name': 'Queen', 'line': 1, 'main': 13299991702, 'indoor': 'strict', 'standoff': 2.5,
      'entrances': [13299991702]},
     {'id': 'dundas-station', 'name': 'Dundas', 'line': 1, 'main': 3708490354, 'indoor': 'strict',
      'entrances': [3708490354, 293309447, 13298086132]},
