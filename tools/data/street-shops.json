@@ -173,6 +173,39 @@
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 30979812,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+380037489
+],
+"street": "Gerrard Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 30986497,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+6538573686,
+13205762062
+],
+"street": "Carlton Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 31443988,
 "faces": [],
 "nodes": [
@@ -746,6 +779,24 @@
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 55639057,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+10649261920
+],
+"street": "Bloor Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 56057700,
 "faces": [
 [
@@ -886,6 +937,26 @@
 "area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
+"osmId": 60609241,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+344545842,
+344545843,
+1213568749
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 61011671,
 "faces": [
 [
@@ -898,6 +969,20 @@
 ],
 "street": "St. Clair Avenue West",
 "area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 61014136,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+2684472462
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 61738418,
@@ -1329,6 +1414,24 @@
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 62058565,
+"faces": [
+[
+0.96,
+-0.29
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+5506942791
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 66969473,
 "faces": [],
 "nodes": [
@@ -1382,6 +1485,36 @@
 ],
 "street": "Eglinton Avenue West",
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
+},
+{
+"osmId": 69966013,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+655338861,
+6621682893
+],
+"street": "Bloor Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 69966014,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+2478463555,
+2478463556
+],
+"street": "Bloor Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 76699189,
@@ -1660,6 +1793,24 @@
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 101124262,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+13374362936
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 103246037,
 "faces": [
 [
@@ -1676,6 +1827,168 @@
 ],
 "street": "Pretoria Avenue",
 "area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 103953720,
+"faces": [
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+13189705543
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953721,
+"faces": [
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+13146191203,
+13146191204
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953722,
+"faces": [
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+1128861518,
+5379553312
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953726,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+13146191209,
+13146191211
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953731,
+"faces": [
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+13146191205,
+13146191206
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953733,
+"faces": [
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7835427949,
+7835427950,
+13187015989
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953738,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+7835431886,
+13189705547
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953741,
+"faces": [
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+12550219252,
+13187015994,
+13187015995
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953742,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+7835431885
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 103953743,
+"faces": [
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+2860500295,
+13189705541
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 104060166,
@@ -5009,6 +5322,130 @@
 "area": "Eglinton Ave W, Dufferin St to Yonge St"
 },
 {
+"osmId": 105495893,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+1213568356
+],
+"street": "Wellesley Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 105496414,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+1291985056
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 105497055,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+2671951532
+],
+"street": "Wellesley Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 105501710,
+"faces": [
+[
+-0.95,
+0.3
+],
+[
+0.86,
+0.52
+]
+],
+"nodes": [
+547520006
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 105502700,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+13203894299
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 105502701,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+8044710048,
+13203894300
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 105504235,
+"faces": [
+[
+-0.96,
+0.28
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+13135350043,
+13135350044
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 105516602,
 "faces": [
 [
@@ -7231,6 +7668,173 @@ null
 "area": "St Clair Ave, Dufferin St to Yonge St"
 },
 {
+"osmId": 115430889,
+"faces": [
+[
+0.95,
+-0.3
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+2806796002,
+2806796101
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115430890,
+"faces": [
+[
+0.95,
+-0.3
+],
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+13208956571
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115433885,
+"faces": [
+[
+0.96,
+-0.3
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+13230632179
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115433888,
+"faces": [
+[
+0.96,
+-0.3
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+400965565,
+4962969727
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115433889,
+"faces": [
+[
+0.96,
+-0.3
+]
+],
+"nodes": [
+2496313665
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115433905,
+"faces": [
+[
+0.96,
+-0.28
+],
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+400956656,
+2427130105
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115434008,
+"faces": [
+[
+-0.96,
+0.3
+]
+],
+"nodes": [
+7685035852,
+13196851742
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115434010,
+"faces": [
+[
+-0.96,
+0.3
+]
+],
+"nodes": [
+5720680423,
+12193721367
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115434018,
+"faces": [
+[
+-0.96,
+0.3
+]
+],
+"nodes": [
+13196851740
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 115935196,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+5741810321,
+5749572088,
+5749798221
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 116797435,
 "faces": [
 [
@@ -7258,6 +7862,21 @@ null
 ],
 "street": "Yonge Street",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 122082975,
+"faces": [
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+13143611362,
+13143611363
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 124672690,
@@ -7328,6 +7947,165 @@ null
 ],
 "street": "Eglinton Avenue East",
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 127288072,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+281669693
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288075,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+1562050612
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288076,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+1157113413
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288078,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+1562051017
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288079,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+1562051016
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288080,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+13302251501
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288081,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+1024574577
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288082,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+14287355224
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288084,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+1207129621,
+5709029725
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288085,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+-0.3,
+-0.95
+]
+],
+"nodes": [
+515618892
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 127288087,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+1207129556
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 127685221,
@@ -7597,6 +8375,36 @@ null
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 156131386,
+"faces": [
+[
+-0.95,
+0.31
+]
+],
+"nodes": [
+13135350062,
+13208980969
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529587,
+"faces": [
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+3786150785,
+3786150786
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 164255442,
 "faces": [
 [
@@ -7617,6 +8425,21 @@ null
 "corner": true,
 "street": "Eglinton Avenue East",
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 164717308,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+387459100,
+6225599804
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 166611988,
@@ -7695,6 +8518,25 @@ null
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
 },
 {
+"osmId": 172887458,
+"faces": [
+[
+-0.96,
+0.29
+],
+[
+0.3,
+0.95
+]
+],
+"nodes": [
+3778083416,
+10235940542
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 179548844,
 "faces": [
 [
@@ -7707,6 +8549,24 @@ null
 ],
 "street": "Yonge Street",
 "area": "Yonge St, Davisville to Heath St"
+},
+{
+"osmId": 180509189,
+"faces": [
+[
+-0.11,
+0.99
+],
+[
+0.95,
+-0.31
+]
+],
+"nodes": [
+380038289
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 184339319,
@@ -7826,6 +8686,39 @@ null
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 186836506,
+"faces": [
+[
+0.27,
+0.96
+]
+],
+"nodes": [
+281361618,
+3884181160
+],
+"street": "Carlton Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 193613012,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+13135350050
+],
+"street": "Gerrard Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 194171602,
 "faces": [
 [
@@ -7841,6 +8734,96 @@ null
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 195214653,
+"faces": [
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+5784707054
+],
+"street": "Gerrard Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 195214945,
+"faces": [
+[
+0.08,
+-1.0
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+281924173
+],
+"street": "Gerrard Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 195215378,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.28
+]
+],
+"nodes": [
+5110834819,
+5110834820,
+5110835021
+],
+"street": "Gerrard Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 195218611,
+"faces": [
+[
+-0.3,
+-0.95
+],
+[
+-0.95,
+0.31
+]
+],
+"nodes": [
+372352555,
+4100650892
+],
+"street": "Carlton Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 195412521,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+400912559,
+7774898184
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 201643838,
 "faces": [
 [
@@ -7853,6 +8836,125 @@ null
 ],
 "street": "Davenport Road",
 "area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 201841968,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+769477000
+],
+"street": "College Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 202989760,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+400914126
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 202989958,
+"faces": [
+[
+-0.96,
+0.27
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+6294585159,
+6294585160,
+6294585161
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 202989959,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+400913018,
+9813358000
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 202989963,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+9569291027
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 202990835,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+13227746229,
+13227746230
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 204497156,
+"faces": [
+[
+0.96,
+-0.29
+],
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+5954609385,
+13189705553
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 205572534,
@@ -7894,6 +8996,21 @@ null
 "corner": true,
 "street": "Eglinton Avenue East",
 "area": "Eglinton Ave E, Yonge St to Bayview Ave"
+},
+{
+"osmId": 216567585,
+"faces": [
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+3852793056,
+6371384058
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 218191624,
@@ -8322,6 +9439,62 @@ null
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 233870057,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+0.96,
+-0.3
+]
+],
+"nodes": [
+763664082,
+13246870354
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 234013804,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+7879189850,
+13125927816
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 234014497,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+412398380
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 234344711,
 "faces": [],
 "nodes": [],
@@ -8396,6 +9569,20 @@ null
 ],
 "street": "St. Clair Avenue West",
 "area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 246814543,
+"faces": [
+[
+0.28,
+0.96
+]
+],
+"nodes": [
+281361302
+],
+"street": "Wellesley Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 248672690,
@@ -8611,6 +9798,35 @@ null
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 261789398,
+"faces": [
+[
+-0.18,
+-0.98
+]
+],
+"nodes": [
+281361978,
+5720720022
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 261803744,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+400914953
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 264858407,
 "faces": [
 [
@@ -8771,6 +9987,58 @@ null
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 302114527,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+389607956
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 302114750,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+412352938,
+13227746231
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 310302427,
+"faces": [
+[
+-0.3,
+-0.95
+]
+],
+"nodes": [
+3157199405,
+3157199406
+],
+"street": "Wellesley Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 319050944,
 "faces": [
 [
@@ -8825,6 +10093,40 @@ null
 ],
 "street": "Dupont Street",
 "area": "Davenport Rd and Dupont St"
+},
+{
+"osmId": 322122425,
+"faces": [
+[
+0.54,
+0.84
+],
+[
+0.97,
+-0.26
+]
+],
+"nodes": [
+3288816098,
+4349297935,
+7879069780
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 327351194,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+400914127
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 332619922,
@@ -8968,6 +10270,25 @@ null
 ],
 "street": "College Street",
 "area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 398836001,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+281916195,
+281916197
+],
+"street": "Wellesley Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 401126210,
@@ -10517,6 +11838,25 @@ null
 ],
 "street": "College Street",
 "area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 629217015,
+"faces": [
+[
+0.96,
+-0.29
+],
+[
+0.29,
+0.96
+]
+],
+"nodes": [
+6431769727,
+6548224596
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 646378281,
@@ -15764,6 +17104,21 @@ null
 "area": "Broadview Ave and Danforth Ave (Riverdale)"
 },
 {
+"osmId": 779981247,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+5709246822,
+11739566435
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 790237405,
 "faces": [
 [
@@ -15777,6 +17132,147 @@ null
 ],
 "street": "Dundas Street West",
 "area": "South of Bloor St W (Lansdowne to Spadina)"
+},
+{
+"osmId": 796686970,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+0.96,
+-0.26
+]
+],
+"nodes": [
+13040383434,
+13040383435,
+13040383436
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 796686975,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.28
+]
+],
+"nodes": [
+13040383427,
+13040383428
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 796687026,
+"faces": [
+[
+-0.29,
+-0.96
+],
+[
+-0.95,
+0.3
+]
+],
+"nodes": [
+400912570
+],
+"street": "Queen Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 796691116,
+"faces": [
+[
+0.3,
+0.95
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+13125179953
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 796691126,
+"faces": [
+[
+0.28,
+0.96
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+6412492143,
+7879195447,
+7879195448
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 796691151,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+12962233002
+],
+"street": "Gerrard Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 796691278,
+"faces": [
+[
+0.3,
+0.96
+]
+],
+"nodes": [
+13134416546
+],
+"street": "Gerrard Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 796691350,
+"faces": [
+[
+-0.29,
+-0.96
+]
+],
+"nodes": [
+13273967070
+],
+"street": "Gerrard Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 797142344,
@@ -16065,6 +17561,26 @@ null
 "levels": 1,
 "street": "Willowdale Avenue",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
+},
+{
+"osmId": 801394799,
+"faces": [
+[
+-0.28,
+-0.96
+],
+[
+0.96,
+-0.29
+]
+],
+"nodes": [
+400705661,
+4245135989,
+5110835036
+],
+"street": "Carlton Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 802207517,
@@ -17421,6 +18937,24 @@ null
 "area": "Broadview Ave and Danforth Ave (Riverdale)"
 },
 {
+"osmId": 1243538634,
+"faces": [
+[
+0.29,
+0.96
+],
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+7879144008
+],
+"street": "Dundas Street East",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 1273952441,
 "faces": [
 [
@@ -17669,6 +19203,22 @@ null
 ],
 "street": "St. Clair Avenue West",
 "area": "St Clair Ave, Dufferin St to Yonge St"
+},
+{
+"osmId": 1373746201,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+3888608280,
+5741810641,
+12029251469
+],
+"street": "Church Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 1374875812,
@@ -18014,6 +19564,21 @@ null
 ],
 "street": "Danforth Avenue",
 "area": "Broadview Ave and Danforth Ave (Riverdale)"
+},
+{
+"osmId": 1417730004,
+"faces": [
+[
+-0.28,
+-0.96
+]
+],
+"nodes": [
+3920801286,
+13028429353
+],
+"street": "Carlton Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 1441902337,

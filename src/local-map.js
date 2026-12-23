@@ -13,6 +13,9 @@ const DISTRICTS=[
   {name:'Annex · Bathurst–St George',stations:['bathurst-station','spadina-station','st-george-station']},
   {name:"Queen's Park · University Ave · Union",stations:['museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
   {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
+  {name:'Downtown · Yonge St · King to Wellesley',stations:['king-station','queen-station','dundas-station','sankofa-square','college-station','wellesley-station']}, // Spec 0119
+  {name:'Yorkville · Bloor–Yonge · Rosedale',stations:['bay-station','bloor-yonge-station','rosedale-station']}, // Spec 0119
+  {name:'Cabbagetown · Sherbourne to Castle Frank',stations:['sherbourne-station','castle-frank-station']}, // Spec 0119
   {name:'Midtown · Yonge & Eglinton',stations:['eglinton-station']}, // spec 0077
   {name:'North York Centre · Yonge & Sheppard',stations:['sheppard-yonge-station','north-york-centre-station']}, // spec 0109
   {name:'Riverdale Park · Broadview Ave',stations:['broadview-station','riverdale-park']}, // spec 0114

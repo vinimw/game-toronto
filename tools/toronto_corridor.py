@@ -156,8 +156,13 @@ YONGE_SHEPPARD_CONTEXT = (3200, -13800, 5600, -11000)  # the scenery around it, 
 RIVERDALE_BOX = (8210, -2990, 9190, -1610)
 RIVERDALE_CONTEXT = (7810, -3390, 9590, -1210)  # the scenery around it
 RIVERDALE_SKYLINE = (6200, -3400, 9600, 480)    # the towers between the valley and the older archives, for the distant skyline
-PLAY_BOXES = (YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
-MIDTOWN_BOXES = (YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
+# Spec 0119: downtown east of University Ave: Yonge St from King St to Rosedale, Dundas, Bloor St E, Sherbourne, Cabbagetown and the Don Valley, so the
+# walk from University Ave to Riverdale Park is continuous (tools/fetch_toronto_downtown_east.py; the Riverdale archive covers the valley's east side).
+# The play boxes are cut on sector lines the archives cover whole; the ground rules (MIDTOWN_BOXES) start at x 6600 so the approved V4 sectors keep theirs.
+DOWNTOWN_EAST_PLAY = ((5800, -2995, 7654, 790), (7600, -2995, 8210, 400))
+DOWNTOWN_EAST_BOXES = ((6600, -3000, 7654, 100), (6940, 100, 7654, 520), (7600, -2995, 8210, 400))
+PLAY_BOXES = (*DOWNTOWN_EAST_PLAY, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
+MIDTOWN_BOXES = (*DOWNTOWN_EAST_BOXES, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
                  FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX, EGLINTON_EAST_BOX, *SOUTH_BOXES, SHERWOOD_BOX,  # spec 0102: south of Bloor St W; spec 0096: Eglinton Ave E to Bayview Ave; spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
@@ -182,7 +187,7 @@ PARK_TREES = {'min_area': 300, 'max_area': 10000, 'step': 7.0, 'density': .55,
 # gather in loose groups (a second, coarser grid decides which groups are planted). The mapped woods keep their own trees (corridor-woods.js).
 OPEN_PARKS = {'Sherwood Park': {'step': 15.0, 'density': .34}, 'Blythwood Ravine Park': {'step': 15.0, 'density': .3},
               'Keewatin Park lawn': {'step': 9.0, 'density': .5},
-              'Riverdale Park East': {'step': 16.0, 'density': .3}, 'Riverdale Park West': {'step': 13.0, 'density': .42}}
+              'Allan Gardens': {'step': 12.0, 'density': .42}, 'Riverdale Park East': {'step': 16.0, 'density': .3}, 'Riverdale Park West': {'step': 13.0, 'density': .42}}
 # The lawn of Keewatin Park (landuse=grass, no park tag): it takes the OPEN_PARKS rule under this name.
 OPEN_GRASS = {122480059: 'Keewatin Park lawn'}
 # Spec 0097: where the pitches, play areas and pools are drawn on the ground (their `sports` list in the sector): Sherwood Park and its streets.
@@ -204,7 +209,7 @@ def sports_kind(tags):
 
 # Spec 0097: back and front yards. The City inventory only lists street trees, so the lots of the houses around Sherwood Park and Sake Bar Kushi
 # were bare lawn between rows of roofs. ESTIMATED yard trees: a jittered grid inside the residential blocks, off the streets, the walls and the pools.
-YARD_BOXES = (YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
+YARD_BOXES = (YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (6600, -3000, 8210, -1900), (5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
 YARD_TREES = {'step': 13.0, 'density': .42, 'road': 6.0, 'building': 3.6}
 
 
@@ -866,7 +871,7 @@ def midtown_crossings(raw, origin, new_node):
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
     fill, serial_fill = FILL_BOX, [-88000]
-    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX and b is not RIVERDALE_BOX]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX and b is not RIVERDALE_BOX and b not in DOWNTOWN_EAST_BOXES]
     annex, serial_annex = ANNEX_BOX, [-89000]
     west, serial_west = WEST_BOX, [-90000]
     north_west, serial_north_west = NORTH_WEST_BOX, [-91000]  # spec 0095
@@ -876,7 +881,9 @@ def midtown_crossings(raw, origin, new_node):
     inside = lambda b, p: b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3]
     yonge_sheppard, serial_yonge_sheppard = YONGE_SHEPPARD_BOX, [-95000]  # spec 0109: touches no other box
     riverdale, serial_riverdale = RIVERDALE_BOX, [-96000]  # spec 0114: touches no other box
-    pick = lambda p: serial_riverdale if inside(riverdale, p) else serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
+    downtown = DOWNTOWN_EAST_BOXES  # Spec 0119: its own numbering (-97000)
+    serial_downtown = [-97000]
+    pick = lambda p: serial_riverdale if inside(riverdale, p) else serial_downtown if any(inside(b, p) for b in downtown) and not any(inside(b, p) for b in older) else serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
@@ -1568,6 +1575,25 @@ STATIONS = [
      'entrances': [4316214947, 3501591758, 272329435, 927183316, 927183343, 5802396020, 11285040601]},
     {'id': 'north-york-centre-station', 'name': 'North York Centre', 'line': 1, 'main': 540270520, 'indoor': True,
      'entrances': [540270520, 859545361, 6230972945]},
+    # Spec 0119: Line 1 and Line 2 east of University Ave (OSM subway_entrance nodes, checked in December 2026). An accessible street entrance first; the doors of
+    # the PATH tunnels and of shopping centres are left out. `indoor`: OSM maps some of these doors on the building's corner, so each is brought out to the wall.
+    {'id': 'king-station', 'name': 'King', 'line': 1, 'main': 3697981902, 'indoor': 'strict',
+     'entrances': [3697981902, 3418891293, 3705565840, 3698860822, 34710076]},
+    {'id': 'queen-station', 'name': 'Queen', 'line': 1, 'main': 13299991702, 'indoor': 'strict',
+     'entrances': [13299991702, 3555231357, 293309464, 293309245, 34710077]},
+    {'id': 'dundas-station', 'name': 'Dundas', 'line': 1, 'main': 3708490354, 'indoor': 'strict',
+     'entrances': [3708490354, 293309447, 13298086132, 26240972]},
+    {'id': 'college-station', 'name': 'College', 'line': 1, 'main': 34710078, 'indoor': 'strict',
+     'entrances': [34710078, 278094017, 616551749, 371812129]},
+    {'id': 'wellesley-station', 'name': 'Wellesley', 'line': 1, 'main': 11267842959, 'indoor': 'strict',
+     'entrances': [11267842959, 8805498993]},
+    {'id': 'bloor-yonge-station', 'name': 'Bloor–Yonge', 'line': 'interchange', 'main': 1157217363, 'indoor': 'strict',
+     'entrances': [1157217363, 207652186, 11275920884, 11275920885, 11275920886, 11275920887, 11275920888, 13062608573]},
+    {'id': 'rosedale-station', 'name': 'Rosedale', 'line': 1, 'main': 14093604271, 'indoor': 'strict', 'entrances': [14093604271, 1136371619]},
+    {'id': 'bay-station', 'name': 'Bay', 'line': 2, 'main': 25991314, 'indoor': 'strict',
+     'entrances': [25991314, 332338922, 332338921, 418970515, 9173271347, 11357007509]},
+    {'id': 'sherbourne-station', 'name': 'Sherbourne', 'line': 2, 'main': 2481423750, 'indoor': 'strict', 'entrances': [2481423750, 380027350, 409182958]},
+    {'id': 'castle-frank-station', 'name': 'Castle Frank', 'line': 2, 'main': 2707352285, 'entrances': [2707352285, 281360387, 8285658693]},
     # Spec 0114: the street entrance on Broadview Ave (OSM, wheelchair=yes).
     {'id': 'broadview-station', 'name': 'Broadview', 'line': 2, 'main': 4315857202, 'entrances': [4315857202]},
 ]
@@ -1617,7 +1643,10 @@ def station_registry(raw, nodes, project, roads):
             for e in entrances:
                 (x, z), (ux, uz) = e['position'], to_road(e['position'])
                 clear = lambda t: not any(point_in((x + ux * t, z + uz * t), ring) or min(segment_point((x + ux * t, z + uz * t), a, b) for a, b in zip(ring, ring[1:])) < 1.9 for ring in near)
-                t = next((k / 4 for k in range(200) if clear(k / 4 + 2.4)), 0)
+                # Spec 0119 ('strict'): the portal's aura (centre 1.1 m out) and the arrival (2.4 m out) both stand clear of every wall by more than the facade
+                # setback (src/facade-setback.js: 1.95 m), so the aura can be walked into whatever sits beside the door.
+                far = lambda t: not any(point_in((x + ux * t, z + uz * t), ring) or min(segment_point((x + ux * t, z + uz * t), a, b) for a, b in zip(ring, ring[1:])) < 2.15 for ring in near)
+                t = next((k / 4 for k in range(200) if (far(k / 4 + 1.1) and far(k / 4 + 2.4) if station['indoor'] == 'strict' else clear(k / 4 + 2.4))), 0)
                 e['position'] = [round(x + ux * t, 2), round(z + uz * t, 2)]
 
         # Spec 0083 (revisão 2): every entrance knows its way to the street, so a station can show a metro

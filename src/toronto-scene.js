@@ -11,7 +11,7 @@ import {GATE_AURA,insideAura} from './regions.js';
 import {streetFootprint,buildStreetSurfaces,buildStreetFurniture,furniturePlan,furnitureObstacles,woodTrees,setBenchTrees,setBenchBearings} from './toronto-street-art.js';
 import {buildRiverdaleView} from './riverdale-view.js';
 import {buildRiverdalePark} from './riverdale-park.js';
-import {atSunset} from './sunset.js';
+import {atSunset,nearSunset} from './sunset.js'; // spec 0114, 0119
 import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
 import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,splitAvenuePlan,crossingTrafficPlan,parkedObstacles} from './toronto-traffic.js';
@@ -168,7 +168,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const riverdaleData=ground?world.city?.riverdale??null:null;let riverdale=null;
   if(riverdaleData)setBenchBearings(riverdaleData.benches);
   const syncRiverdale=position=>{
-    const near=Boolean(riverdaleData&&position)&&atSunset(...position);
+    const near=Boolean(riverdaleData&&position)&&nearSunset(...position); // Spec 0119: a little before the light changes
     if(near&&!riverdale){
       const roads=(world.city.overview?.roads??[]).filter(r=>!r.walk&&r.points?.some(p=>atSunset(...p)));
       riverdale={park:buildRiverdalePark(riverdaleData,{spans:ground.spans,roads}),view:buildRiverdaleView(riverdaleData,quality)};

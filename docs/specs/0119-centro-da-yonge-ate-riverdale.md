@@ -1,0 +1,38 @@
+# 0119 · Centro de Toronto (Yonge, Dundas, Bloor) ligado ao Riverdale, com viagem de metrô
+
+- **Status:** implementada (validação do dono e FPS em celular real pendentes)
+- **Data:** 2026-12-23
+- **Área:** mapa-dados, render, transporte, performance, assets
+- **Depende de:** 0019, 0077, 0083, 0088, 0089, 0102, 0109, 0111, 0112, 0114, 0115
+- **Afeta:** 0114 (a luz do pôr do sol passa a entrar em rampa de 500 m, pois a área agora é alcançável a pé), 0102 (tráfego: faixas estreitas do viaduto), 0115 (tráfego), 0111 e 0112 (10 novas estações), 0089 (novas lojas); `tools/import_toronto_city.py`, `tools/toronto_corridor.py`, `tools/select_street_shops.py`, `tools/fetch_toronto_downtown_east.py`, `src/downtown-east.js`, `src/sunset.js`, `src/metro.js`, `src/subway-travel.js`, `src/toronto-objectives.js`, `src/local-map.js`, `src/spawn-link.js`, `src/toronto-traffic.js`
+- **Specs lidas antes de começar:** 0019, 0043, 0072, 0077, 0083, 0088, 0089, 0102, 0109, 0111, 0112, 0114, 0115
+
+## Contexto
+O minimapa tinha um vazio entre a University Ave/Union e o Riverdale Park. O dono pediu preencher a área, bem parecida com a real (principalmente Dundas e Bloor), e habilitar viagem de metrô nas estações do diagrama da TTC.
+
+## Decisão
+- Dados OSM (ODbL) do quadro Bay St–Don Valley, Queen–Bloor/Rosedale, em `tools/data/` (prédios, ruas, calçadas, árvores e volumes da City 3D Massing, licença OGL). Nada do Google Maps.
+- Duas caixas jogáveis (`DOWNTOWN_EAST_PLAY`) ligam o centro ao Riverdale a pé; as caixas de regras de chão começam em x=6600 para não mexer nos setores já aprovados. O importador ganhou o modo `'last'` (o arquivo novo só acrescenta chaves ausentes), que evita renumerar travessias de setores antigos.
+- 10 estações com viagem: King, Queen, Dundas, College, Wellesley, Bloor–Yonge, Rosedale, Bay, Sherbourne e Castle Frank. Portais no modo `'strict'` (afastados 2,15 m das paredes, por causa do recuo de fachada). A entrada 34710079 de Wellesley foi removida (a 2 m da principal e presa no recuo).
+- 94 lojas novas no estilo Forest Hill Village (Yonge, Dundas E, Bloor E, Church, Queen E etc.), no máximo 3 lojas por prédio (limite de 900 KB por modelo).
+- Pôr do sol (0114): antes era um interruptor; agora é uma rampa de 500 m (`sunsetAmount`), e o parque e a vista constroem antes da luz mudar.
+- Tráfego: `CAR_HALF` limita o deslocamento do carro nas 6 faixas estreitas do Viaduto Prince Edward.
+- Textos do jogo em inglês; ponto de chegada `sankofa-square` (nome do local, Dundas Square).
+
+## Alternativas consideradas
+- Só ampliar a caixa do importador sem arquivo novo — descartada: a fonte antiga não cobria a área e renumeraria travessias.
+- Manter o pôr do sol como interruptor — descartada: a área passou a ser percorrida a pé e o corte seria visível.
+- Painéis luminosos (billboards) da Dundas Square — ficaram para depois.
+
+## Impactos e riscos
+- Mais 188 GLBs (~30 MB) e 1.625 setores jogáveis: mapa detalhado de 14,9 MB. **FPS em celular real não foi medido**; no headless sem GPU as vistas de rua ficaram em 0,3–1,6 M triângulos e 230–1.600 chamadas de desenho (Queen/King, as mais pesadas, ~2,5 M).
+- A estação Rosedale fica no limite da caixa; a vista aérea do vale e o filtro de vias elevadas (Don Valley Parkway) não foram conferidos em detalhe.
+- Pontos de entrega de `job-points.js`/`job-routes.js` não cobrem a área nova.
+
+## Resultado
+Importador rodado (1.625 setores jogáveis), 685 testes passando, build do Pages ok. Capturas com `tools/review/downtown-east.mjs` conferidas para Dundas, Bloor leste e Castle Frank; as vistas de Sankofa Square e Bloor–Yonge estouraram o tempo no headless e ficam para conferência do dono.
+Links de teste: `?spawn=sankofa-square`, `?spawn=yonge-bloor`, `?spawn=bloor-viaduct`.
+
+## Notas posteriores
+*(append-only)*
+- Nenhuma até o momento.

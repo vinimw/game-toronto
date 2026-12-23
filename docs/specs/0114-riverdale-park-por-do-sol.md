@@ -42,4 +42,5 @@ O dono pediu "a parte de Riverdale Park com aquela vista bonita que temos para o
 
 ## Notas posteriores
 *(append-only)*
-- Nenhuma até o momento.
+- 0119 (2026-12-23): a área ficou ligada ao centro a pé e a luz do pôr do sol agora entra em rampa de 500 m.
+

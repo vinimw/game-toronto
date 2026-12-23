@@ -220,6 +220,32 @@ def riverdale_keep(element, nodes):
     return element['type'] != 'way' or any(n in nodes and nodes[n]['lon'] >= RIVERDALE_WEST for n in element.get('nodes', []))
 
 
+# Spec 0119: downtown east of University Ave, Yonge St from King St to Rosedale and on east to the Don Valley (tools/fetch_toronto_downtown_east.py), merged
+# under everything (first in the `under` list, so even the Riverdale archive wins on a shared id). The V4 corridor tiles and the Chinatown archive win where
+# they overlap: only what reaches outside them, and west of the Riverdale archive (lon -79.3715), is added.
+DOWNTOWN_EAST_SOURCE = ROOT / 'tools' / 'data' / 'toronto-downtown-east.osm-source.json.gz'
+DOWNTOWN_EAST_TREES = ROOT / 'tools' / 'data' / 'toronto-downtown-east-trees.json.gz'
+DOWNTOWN_EAST_MASSING = ROOT / 'tools' / 'data' / 'toronto-downtown-east-massing.json.gz'
+DOWNTOWN_EAST_V4_TILES = (  # the V4 corridor's tiles (lon w, lat s, lon e, lat n) east of Queen's Park, from toronto-v4.osm-source.json.gz
+    (-79.389, 43.637, -79.384, 43.6406), (-79.384, 43.637, -79.379, 43.6406), (-79.389, 43.6406, -79.384, 43.6442), (-79.384, 43.6406, -79.379, 43.6442),
+    (-79.379, 43.6406, -79.374, 43.6442), (-79.389, 43.6442, -79.384, 43.6478), (-79.384, 43.6442, -79.379, 43.6478), (-79.379, 43.6442, -79.374, 43.6478),
+    (-79.374, 43.6442, -79.372, 43.6478), (-79.389, 43.6478, -79.384, 43.6514), (-79.384, 43.6478, -79.379, 43.6514), (-79.379, 43.6478, -79.374, 43.6514),
+    (-79.389, 43.6514, -79.384, 43.655), (-79.384, 43.6514, -79.379, 43.655), (-79.389, 43.655, -79.384, 43.6586), (-79.384, 43.655, -79.379, 43.6586),
+    (-79.389, 43.6586, -79.384, 43.6622), (-79.384, 43.6586, -79.379, 43.6622), (-79.389, 43.6622, -79.384, 43.6658), (-79.389, 43.6658, -79.384, 43.6694),
+    (-79.389, 43.6694, -79.384, 43.673), (-79.394, 43.637, -79.389, 43.676),  # the column west of -79.389 (University Ave)
+    (-79.4040, 43.6480, -79.3875, 43.6595))  # + the Chinatown archive (spec 0083)
+DOWNTOWN_EAST_EAST = -79.3715
+
+
+def downtown_east_keep(element, nodes):
+    outside = lambda n: n['lon'] < DOWNTOWN_EAST_EAST and not any(w <= n['lon'] <= e and s <= n['lat'] <= nn for w, s, e, nn in DOWNTOWN_EAST_V4_TILES)
+    if element['type'] == 'node':
+        return not element.get('tags') or outside(element)
+    if element['type'] != 'way':
+        return True
+    return any(n in nodes and outside(nodes[n]) for n in element.get('nodes', []))
+
+
 # Spec 0102: south of Bloor St W, Lansdowne Ave to Spadina Ave, down to the terrain's south edge (tools/fetch_toronto_south.py), merged under
 # everything (first in the `under` list). The V4 corridor tiles (runs of tiles within 750 m of Bloor St) win where they overlap; only what reaches
 # outside them is added.
@@ -541,12 +567,23 @@ def context_layer(raw, source_bytes, trees_body, scene_bounds, scene_ids, scene_
     }
 
 
+def shape_key(shape):
+    return (round(shape['parts'][0][0][0], 6), round(shape['parts'][0][0][1], 6), len(shape['parts'][0]))
+
+
+def massing_keys(massing):
+    return {shape_key(x) for x in massing['shapes'] if x.get('parts') and x['parts'][0]}
+
+
 def merge_sources(paths, under=()):
     """OSM responses merged by (type, id); a later file wins (it is the more recent download).
     `under` (spec 0077): files whose elements never replace those of `paths` (only add new ones)."""
     elements, urls, digest = {}, [], hashlib.sha256()
-    for path in [*under, *paths]:
-        path, keep = path if isinstance(path, tuple) else (path, None)  # spec 0083: (path, keep(element, nodes))
+    # Spec 0119: a (path, keep, 'last') file is read after all the others and only adds the elements they lack: it never moves an
+    # element in the merged order (the order sets the numbering of the crossings made later), nor replaces one.
+    last = [u for u in under if isinstance(u, tuple) and len(u) > 2]
+    for path in [*(u for u in under if u not in last), *paths, *last]:
+        path, keep, *mode = path if isinstance(path, tuple) else (path, None)  # spec 0083: (path, keep(element, nodes))
         data = gzip.decompress(path.read_bytes())
         digest.update(data)
         raw = json.loads(data)
@@ -554,6 +591,8 @@ def merge_sources(paths, under=()):
         own = {e['id']: e for e in raw['elements'] if e['type'] == 'node'} if keep else None
         for element in raw['elements']:
             if keep and not keep(element, own):
+                continue
+            if mode and (element['type'], element['id']) in elements:
                 continue
             elements[(element['type'], element['id'])] = element
     first = json.loads(gzip.decompress(paths[0].read_bytes()))  # `under` files come first in the loop, never as the source URL
@@ -1232,7 +1271,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((RIVERDALE_SOURCE, riverdale_keep), (YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((DOWNTOWN_EAST_SOURCE, downtown_east_keep, 'last'), (RIVERDALE_SOURCE, riverdale_keep), (YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and YONGE_SHEPPARD_SOURCE.exists():
         from toronto_corridor import yonge_sheppard_edits
         print('Yonge & Sheppard (spec 0109):', yonge_sheppard_edits(wide, ORIGIN))
@@ -1278,6 +1317,10 @@ def main(argv=None):
         from toronto_corridor import placed_trees
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(RIVERDALE_TREES.read_bytes()))['trees']) if t['id'] not in seen]
+    if DOWNTOWN_EAST_TREES.exists():  # Spec 0119: wards 10, 11 and 13, downtown east of University Ave
+        from toronto_corridor import placed_trees
+        seen = {t['id'] for t in trees_body['trees']}
+        trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(DOWNTOWN_EAST_TREES.read_bytes()))['trees']) if t['id'] not in seen]
     if ANNEX_TREES.exists():  # spec 0089 (revisão 1): wards 10, 11 and 12, between Casa Loma and Bloor St
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in json.loads(gzip.decompress(ANNEX_TREES.read_bytes()))['trees'] if t['id'] not in seen]
@@ -1301,6 +1344,9 @@ def main(argv=None):
         if massing and RIVERDALE_MASSING.exists():  # spec 0114: only east of the older archives, whose heights stay as they are
             massing['shapes'] += [s for s in json.loads(gzip.decompress(RIVERDALE_MASSING.read_bytes()))['shapes']
                                   if min(lon for part in s['parts'] for lon, _ in part) >= RIVERDALE_WEST]
+        if massing and DOWNTOWN_EAST_MASSING.exists():  # Spec 0119: only what the older Massing archive does not hold (it keeps its heights)
+            known = massing_keys(massing)
+            massing['shapes'] += [x for x in json.loads(gzip.decompress(DOWNTOWN_EAST_MASSING.read_bytes()))['shapes'] if shape_key(x) not in known]
         grid = tc.massing_index(massing, local) if massing else None
         heights = lambda ring: tc.massing_height(ring, grid)
         heights.grid = grid  # spec 0043 (revisão 12): the Massing pieces themselves, for the CN district
