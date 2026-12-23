@@ -20,6 +20,7 @@ import {plazaAnchors} from './tower-hill-plaza.js';
 import {libraryAnchors} from './wychwood-library.js';
 import {schoolAnchors} from './bishop-strachan.js';
 import {churchillAnchors} from './park-dressing.js';
+import {MEMORY_SPOTS} from './home/home-layout.js';
 import {riverdaleAnchors} from './riverdale-park.js';
 import {downtownAnchors} from './downtown-east.js'; // Spec 0119
 
@@ -34,9 +35,11 @@ export function spawnAnchors(landmarks){
 export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;
   // Spec 0118 (V20): `?spawn=home` starts inside the apartment (outside it, she stands at its front door).
-  if(id==='home'||id==='parkwood-6:home'){
+  // Spec 0123: `?spawn=home-bed` (or another memory spot of the home) starts inside, next to that memory.
+  const spot=id.startsWith('home-')&&id.slice(5) in MEMORY_SPOTS?id.slice(5):undefined;
+  if(id==='home'||id==='parkwood-6:home'||spot){
     const entry=homeEntry(landmarks?.landmarks);
-    return entry?{id:'parkwood-6:home',label:'the apartment at 6 Parkwood Ave',...entry.exteriorArrival,interior:entry.interiorScene}:null;
+    return entry?{id:'parkwood-6:home',label:'the apartment at 6 Parkwood Ave',...entry.exteriorArrival,interior:entry.interiorScene,interiorSpot:spot}:null;
   }
   // Spec 0083 (revisão 3): `?spawn=x,z[,yaw]` starts at those Toronto coordinates (the HUD shows x E and -z N), so a
   // spot from a screenshot can be checked; yaw 0 faces north.

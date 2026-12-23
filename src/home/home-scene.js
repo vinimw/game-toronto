@@ -8,6 +8,7 @@ import {acquireEnvironmentAsset} from '../environment-assets.js';
 import {TREE_PACK_KEY} from '../toronto-tree-models.js';
 import {addMemoryMarkers} from '../memory-markers.js';
 import {memories} from '../memories.js';
+import {assetUrl} from '../asset-url.js';
 import {createWorldMarkers} from '../world-markers.js';
 import {createHomeSounds} from './home-sounds.js';
 import {buildHomeArt} from './home-art.js';
@@ -18,12 +19,15 @@ const DELIVERY_IDS=DELIVERY.map(o=>o.id),MEAL_IDS=[...DISHES.map(o=>o.id),...DEL
 export const homeMemoryPoints=()=>memories.filter(m=>m.regionId===HOME_ID)
   .map(m=>({memory:{...m,radius:MEMORY_SPOTS[m.homeSpot].radius},position:toWorld(MEMORY_SPOTS[m.homeSpot].at)}));
 
-export async function openHome(){
+// `spot` starts her at one of the memories instead of at the front door (test links, spec 0123).
+export async function openHome(spot){
+  // The pictures of the memories, so a postcard opens complete.
+  for(const {image} of memories.filter(m=>m.regionId===HOME_ID&&m.image))new Image().src=assetUrl(image.src);
   // The street trees of the view. Without them (no connection) the home still opens.
   const lease=acquireEnvironmentAsset(TREE_PACK_KEY);let pack=null;
   try{pack=await lease.ready;}catch(error){console.warn('The trees of the view did not load:',error);}
   const world={mode:'home',home:true,label:'Interior',bbox:HOME_BBOX,features:homeSolids(),city:null};
-  return {world,spawn:HOME_SPAWN.position,yaw:HOME_SPAWN.yaw,buildScene:scene=>buildHome(scene,world,{pack,release:()=>lease.release()})};
+  return {world,spawn:MEMORY_SPOTS[spot]?toWorld(MEMORY_SPOTS[spot].at):HOME_SPAWN.position,yaw:HOME_SPAWN.yaw,buildScene:scene=>buildHome(scene,world,{pack,release:()=>lease.release()})};
 }
 
 function buildHome(scene,world,{pack,release}){

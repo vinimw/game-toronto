@@ -196,6 +196,9 @@ export function torontoArrivals(city){
 // The objective: the first arrival not reached in walking order, skipping the corridor's discoveries.
 // Spec 0043: `first` puts some objectives ahead of the walking order (the game now starts at the
 // CN Tower: the tower, then Union, then the Bloor stations).
+// Where she can go next from where she stands: the closest place not reached yet (she starts at home, spec 0123, not at the gate).
+export const closestArrival=(arrivals,hasArrived,[x,z])=>arrivals.filter(a=>!hasArrived(a.id))
+  .reduce((best,a)=>{const metres=Math.hypot(a.destination[0]-x,a.destination[1]-z);return !best||metres<best.metres?{a,metres}:best;},null)?.a??null;
 export const nextArrival=(arrivals,hasArrived,first=[])=>first.map(id=>arrivals.find(a=>a.id===id)).find(a=>a&&!hasArrived(a.id))??
   arrivals.find(a=>!a.discovery&&!hasArrived(a.id))??null;
 // Arrivals within reach of a point that are not recorded yet (any order).

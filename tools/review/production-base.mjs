@@ -36,7 +36,7 @@ try{
   });
   await page.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));
   const avatarResponse=page.waitForResponse(response=>response.url()===origin+prefix+'assets/characters/character_deformacao.glb');
-  await page.goto(origin+prefix+'?park=expanded&select=0');
+  await page.goto(origin+prefix+'?park=expanded&select=0&spawn=gate');
   assert.equal((await avatarResponse).status(),200);
   await page.waitForFunction(()=>document.querySelector('#app').getAttribute('aria-busy')==='false');
   let cdp;
@@ -62,7 +62,7 @@ try{
   await page.locator('#map-panel').waitFor({state:'visible'});
   await page.locator('#close-map').click();
   await page.locator('#btn-album').click();
-  await page.locator('[data-locked-memory]').waitFor();
+  await page.locator('.album-tile-locked').first().waitFor();
   await page.locator('#modal-close').click();
   await page.getByText('Voltar a Toronto',{exact:true}).waitFor();
   await page.locator('#action-btn').click();

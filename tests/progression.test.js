@@ -6,7 +6,7 @@ import {createEconomy} from '../src/economy.js';
 import {createProgression,validateDefinitions,validateTrigger,matches,achievementsMarkup,TRIGGER_TYPES} from '../src/progression.js';
 import {DEMO_MEMORIES,DEMO_ACHIEVEMENTS,demoEnabled,DEMO_BAG,grantDemoBag} from '../src/demo-fixtures.js';
 import {INTERACTION_DESCRIPTORS} from '../src/interaction-descriptors.js';
-import {albumMarkup} from '../src/memory-ui.js';
+import {albumMarkup} from '../src/memory-album.js';
 import {memories as legacy,MEMORY_ID} from '../src/memories.js';
 import {addItem} from '../src/inventory.js';
 
@@ -109,9 +109,9 @@ test('the old memory and its progress are preserved; old saves migrate',()=>{
 test('album: locked and unlocked states, replay of unlocked entries, achievements list',()=>{
   const gs=createGameState(memory());
   const html=albumMarkup([...legacy,...DEMO_MEMORIES],gs.state);
-  assert.match(html,/A memory yet to be found|Locked/);assert.ok(!/data-open-memory/.test(html),'nothing to replay yet');
+  assert.match(html,/Memory 1, locked/);assert.ok(!/data-(open|select)-memory/.test(html),'nothing to replay yet');
   gs.unlockMemory('demo-location-memory');
-  assert.match(albumMarkup(DEMO_MEMORIES,gs.state),/data-open-memory="demo-location-memory"/,'unlocked entries can be replayed');
+  assert.match(albumMarkup(DEMO_MEMORIES,gs.state,{selected:'demo-location-memory'}),/data-open-memory="demo-location-memory"/,'unlocked entries can be replayed');
   assert.match(achievementsMarkup([],gs.state),/No achievements yet/);
   assert.match(achievementsMarkup(DEMO_ACHIEVEMENTS,gs.state),/Locked achievement/);
   gs.state.achievements['demo-matcha-at-second-cup']={at:'now'};
