@@ -43,7 +43,7 @@ const pointIn=([x,z],ring)=>{
 // read as pale stone; offices as glass towers. Both are illustrative, by OSM building type.
 const CIVIC=new Set(['university','college','government','civic','public','museum','church','cathedral','school','hospital','library','train_station','transportation']);
 const OFFICE=new Set(['office','commercial','hotel','retail']);
-const COMMERCIAL=new Set(['retail','commercial','yes','office']);
+const COMMERCIAL=new Set(['retail','commercial','yes']); // spec 0119: blocks that open into shopfronts downtown (office towers keep a lobby)
 const HOMES=new Set(['apartments','residential']);
 const levelsOf=tags=>{const value=Number.parseFloat(tags?.['building:levels']);return value>0?value:null;};
 
@@ -633,6 +633,13 @@ export function buildTorontoBuildings(world,features,quality='high'){
         return true;
       }
       if(style==='glass'){
+        const own=y0===0&&plan.downtownShops&&length>=6?plan.edges.find(e=>e.a[0]===a[0]&&e.a[1]===a[1]&&e.b[0]===b[0]&&e.b[1]===b[1]):null;
+        if(y0===0&&plan.downtownShops&&length>=6&&(own?own.facing>.3&&own.distance<30:true)){
+          storefront(a,b,normal,0,plan,length);if(plan.awning)awning(a,b,normal,0,plan.awning);
+          wall(curtain,a,b,Math.min(plan.ground,y1),y1,normal,plan.glassTint,6,6,Math.min(plan.ground,y1)/6);
+          if(parapet)ledge(a,b,y1+.3,.06,.6,plan.glassTint.clone().multiplyScalar(.55));
+          return true;
+        }
         wall(curtain,a,b,y0,y1,normal,plan.glassTint,6,6,y0/6);
         if(parapet)ledge(a,b,y1+.3,.06,.6,plan.glassTint.clone().multiplyScalar(.55));
         return true;
@@ -777,7 +784,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
       // Spec 0119: downtown east of University Ave varies its towers (glass tints, precast, condos); the Eaton Centre is precast.
       const downtown=colour?null:downtownStyle(plan);
       if(downtown){style=downtown.style;plan.glassTint=downtown.glass;plan.concrete=downtown.stone;
-        plan.downtownShops=style==='concrete'&&COMMERCIAL.has(tags.building);
+        plan.downtownShops=(style==='concrete'||style==='glass')&&COMMERCIAL.has(tags.building);
         if(plan.downtownShops)plan.ground=GROUND_SHOP;
         if(plan.downtownShops&&quality!=='low')plan.awning=AWNINGS[Math.floor(rand()*AWNINGS.length)];}
       const volumes=[];

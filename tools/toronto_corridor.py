@@ -1592,7 +1592,7 @@ STATIONS = [
     {'id': 'rosedale-station', 'name': 'Rosedale', 'line': 1, 'main': 1136371619, 'indoor': 'strict', 'standoff': 3.6, 'entrances': [1136371619]},
     {'id': 'bay-station', 'name': 'Bay', 'line': 2, 'main': 332338921, 'indoor': 'strict',
      'entrances': [332338921]},
-    {'id': 'sherbourne-station', 'name': 'Sherbourne', 'line': 2, 'main': 380027350, 'indoor': 'strict', 'entrances': [380027350, 409182958]},
+    {'id': 'sherbourne-station', 'name': 'Sherbourne', 'line': 2, 'main': 380027350, 'indoor': 'strict', 'entrances': [380027350]},
     {'id': 'castle-frank-station', 'name': 'Castle Frank', 'line': 2, 'main': 8285658693, 'entrances': [8285658693, 281360387]},
     # Spec 0114: the street entrance on Broadview Ave (OSM, wheelchair=yes).
     {'id': 'broadview-station', 'name': 'Broadview', 'line': 2, 'main': 4315857202, 'entrances': [4315857202]},

@@ -61,7 +61,8 @@ export function createSunset(scene,{hemi,sun,shadow},{load=url=>new THREE.Textur
   const buildDome=()=>{
     const map=load(assetUrl(SKY_ASSET));map.colorSpace=THREE.SRGBColorSpace;map.wrapS=THREE.RepeatWrapping;map.anisotropy=4;
     // Painted colours, shown as they are: no fog, no light, no tone mapping. Drawn first and never written to the depth buffer.
-    const material=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,fog:false,toneMapped:false,depthWrite:false,depthTest:false,transparent:true});
+    // Spec 0119: not `transparent` — three.js draws transparent objects after the opaque ones, and this dome ignores depth, so it painted a pink veil over the city; custom blending mixes by opacity and is drawn first, with the opaque list.
+    const material=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,fog:false,toneMapped:false,depthWrite:false,depthTest:false,blending:THREE.CustomBlending});
     dome=new THREE.Mesh(domeGeometry(),material);dome.name='toronto:sunset-sky';dome.renderOrder=-1000;dome.frustumCulled=false;
     dome.scale.setScalar(1000);
     dome.onBeforeRender=(_renderer,_scene,camera)=>{dome.position.setFromMatrixPosition(camera.matrixWorld);dome.updateMatrixWorld();dome.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse,dome.matrixWorld);};

@@ -8375,6 +8375,20 @@ null
 "area": "Yonge St and Sheppard Ave (North York Centre)"
 },
 {
+"osmId": 137926892,
+"faces": [
+[
+-0.96,
+0.29
+]
+],
+"nodes": [
+12941547091
+],
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
 "osmId": 156131386,
 "faces": [
 [
@@ -17102,21 +17116,6 @@ null
 ],
 "street": "Broadview Avenue",
 "area": "Broadview Ave and Danforth Ave (Riverdale)"
-},
-{
-"osmId": 779981247,
-"faces": [
-[
--0.96,
-0.29
-]
-],
-"nodes": [
-5709246822,
-11739566435
-],
-"street": "Yonge Street",
-"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
 "osmId": 790237405,

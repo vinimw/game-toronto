@@ -43,6 +43,7 @@ EGLINTON_MAX_NODES, EGLINTON_LEVELS, EGLINTON_REACH = 12, 6, 35
 SHOP_BUILDINGS = {'retail', 'commercial', 'yes'}
 # Not shops: 53 Division (police), Mount Pleasant station, 2210 Yonge St (Canada Square, src/midtown-facades.js), the office block at Yonge St.
 EGLINTON_SKIP = {25669997, 836633805, 1395034222, 34228021}
+DOWNTOWN_SKIP = {779981247}  # spec 0119: Yonge/Queen NE corner: its modelled frontage covered Queen Station's door
 # Corner apartment and office buildings count only with a real shop inside and a known height (a tower must not become a two-storey shop);
 # storeys the game gives an untagged one.
 EGLINTON_BLOCKS, EGLINTON_KNOWN_LEVELS = {'apartments', 'office'}, {1057795533: 4}
@@ -123,6 +124,8 @@ def main():
         if window not in EGLINTON_WINDOWS and ST_CLAIR[1] <= c[0] <= ST_CLAIR[3] and any(min(seg_near(c, a, b)[0] for a, b in zip(line, line[1:])) <= 30 + math.sqrt(area) / 2 for line in st_clair):
             window = ST_CLAIR
         on_avenue = window in EGLINTON_WINDOWS
+        if e['id'] in DOWNTOWN_SKIP:
+            continue
         if not window or storeys > (EGLINTON_LEVELS if on_avenue else 5) or on_avenue and e['id'] in EGLINTON_SKIP:
             continue
         inside = sorted(i for i, p in (services if window in (*EGLINTON_WINDOWS, ST_CLAIR) else shops) if inpoly(p, ring))
