@@ -44,3 +44,4 @@ O dono pediu som ao comer e ao beber, passos sem atraso e mais baixos, e outro s
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-23 · [0121](0121-sons-e-musica-na-rua.md): a rua ganhou sons e música. O relógio dos passos, o corte dos clipes e o `AudioContext` foram para `src/audio-output.js`; os sons da casa não mudaram.

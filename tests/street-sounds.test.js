@@ -1,0 +1,75 @@
+// Spec 0121: steps, birds and music in the streets.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,stat} from 'node:fs/promises';
+import {BIRDS,GAINS,MUSIC,STEP_BANKS,STREET_STEP_SECONDS,createBirds,createStreetSounds,stepSound} from '../src/street-sounds.js';
+import {cutClips,loudness} from '../src/audio-output.js';
+import {createStreetFooting} from '../src/street-footing.js';
+import {FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
+
+const asset=name=>new URL('../public/assets/audio/'+name,import.meta.url);
+
+test('the running and grass steps start at once, never clip and end in silence',async()=>{
+  const file=await readFile(asset('street-steps.wav')),count=STEP_BANKS.run+STEP_BANKS.grass;
+  const clips=cutClips(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),count,STREET_STEP_SECONDS);
+  assert.equal(clips.length,count);
+  for(const {rate,data} of clips){
+    const peak=data.reduce((m,v)=>Math.max(m,Math.abs(v)),0);assert.ok(peak>.4&&peak<=.9,String(peak));
+    assert.ok(data.findIndex(v=>Math.abs(v)>peak*.3)/rate<.02);assert.ok(Math.abs(data.at(-1))<2e-3);
+  }
+});
+
+test('running is louder than walking, on its own recording, and both stay quiet',()=>{
+  for(const surface of ['pavement','grass']){
+    const walk=stepSound(surface,false),run=stepSound(surface,true);
+    assert.ok(run.gain>walk.gain&&run.gain<=.25);assert.ok(walk.bank!==run.bank||walk.rate<run.rate);
+  }
+  assert.equal(stepSound('grass',false).bank,'grass');assert.equal(stepSound('pavement',true).bank,'run');
+});
+
+test('birds sing now and then, never the same call twice in a row, and more often in a park',()=>{
+  let seed=1;const random=()=>(seed=seed*16807%2147483647)/2147483647;
+  const listen=park=>{const next=createBirds(random),heard=[];for(let t=0;t<600;t+=1/30){const bird=next(1/30,park);if(bird)heard.push({t,...bird});}return heard;};
+  const street=listen(false),park=listen(true);
+  assert.ok(street.length>60&&street.length<120,String(street.length));assert.ok(park.length>street.length*1.3);
+  street.forEach((bird,i)=>{
+    assert.ok(bird.call>=0&&bird.call<BIRDS.calls&&bird.gain<=1&&Math.abs(bird.pan)<=.8);
+    if(i){assert.notEqual(bird.call,street[i-1].call);assert.ok(bird.t-street[i-1].t>=BIRDS.wait[0]-.1);}
+  });
+});
+
+test('the music loops between two points inside its file, a whole number of turns apart, and the download stays small',async()=>{
+  const [from,to]=MUSIC.loop;
+  assert.ok(Math.abs(to-from-MUSIC.seconds)<1e-9);assert.ok(from>0&&to<MUSIC.seconds+2*MUSIC.spare);
+  const total=(await Promise.all(['street-music.mp3','birds.mp3','street-steps.wav'].map(async n=>(await stat(asset(n))).size))).reduce((a,b)=>a+b);
+  assert.ok(total<1_000_000,String(total));assert.ok(GAINS.music<=.35);
+});
+
+test('music has its own switch and level, apart from the sounds',()=>{
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},s=createSettings(storage);
+  assert.equal(s.get('music'),true);assert.ok(s.get('musicVolume')<s.get('soundVolume'));
+  s.set('music',false);assert.equal(createSettings(storage).get('music'),false);assert.equal(createSettings(storage).get('sounds'),true);
+  for(const level of Object.values(LEVELS))assert.ok(level.flag in FLAGS);
+  assert.equal(loudness(0),0);assert.equal(loudness(1),1);assert.equal(createStreetSounds(),null,'no Web Audio, no sound, no error');
+});
+
+test('the music starts silent, and new defaults reach players who never chose a level',()=>{
+  const open=saved=>{const data=new Map(saved?[[SETTINGS_KEY,JSON.stringify(saved)]]:[]);return createSettings({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)});};
+  const levels=s=>[s.get('soundVolume'),s.get('musicVolume')];
+  assert.deepEqual(levels(open()),[.55,0]);
+  assert.deepEqual(levels(open({metroAllStations:false,sounds:true,soundVolume:.7})),[.55,0],'old defaults saved with another choice');
+  assert.equal(open({metroAllStations:false,soundVolume:.7}).get('metroAllStations'),false);
+  assert.deepEqual(levels(open({sounds:true,soundVolume:.3,musicVolume:.2})),[.3,.2],'real choices stay');
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};createSettings(storage).set('soundVolume',.7);
+  assert.equal(createSettings(storage).get('soundVolume'),.7,'the old default can be chosen');
+  assert.deepEqual(JSON.parse(data.get(SETTINGS_KEY)),{version:2,soundVolume:.7});
+});
+
+test('she is on grass only where a mapped lawn is the top layer and no street is drawn over it',()=>{
+  const footing=createStreetFooting(),square=(w,n,e,s)=>[[w,n],[e,n],[e,s],[w,s]],box=[0,0,100,100];
+  footing.add('a',box,{strips:[{points:[[0,50],[100,50]],half:2,height:.056}]});
+  const remove=footing.cover('a',box,[{points:square(10,10,90,90),height:.015,grass:true},{points:square(20,20,40,40),height:.04,grass:false},{points:square(60,20,80,40),height:.008,grass:false}]);
+  assert.equal(footing.grass(15,15),true);assert.equal(footing.grass(50,50),false,'the path across the park');
+  assert.equal(footing.grass(30,30),false,'a plaza over the lawn');assert.equal(footing.grass(70,30),true,'paving under the lawn');
+  assert.equal(footing.grass(5,5),false,'unmapped ground');remove();assert.equal(footing.grass(15,15),false);
+});

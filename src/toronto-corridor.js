@@ -241,12 +241,14 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0097: only a little darker than the meadow and drawn in the same textured lawn mesh: as a flat dark polygon its hard edge read as a giant
   // shadow, and where it crossed the slopes of the ravines its border stepped against the lawn.
   const woodFloor=new THREE.Color(0x5f7c45),WOOD_Y=.03;
+  const cover=[]; // spec 0121: what each layer sounds like underfoot
   for(const [items,color,y] of [...plazas,[(data.greens??[]).filter(g=>!isWood(g)),meadow,.015],[(data.greens??[]).filter(isWood),woodFloor,WOOD_Y],[data.railLand??[],gravel,railY]])for(const item of items){
     const ring=normalizeRing(item.points);if(!ring||ring.length<3)continue;
     const tri=THREE.ShapeUtils.triangulateShape(ring.map(([x,z])=>new THREE.Vector2(x,z)),[]);
-    const into=(color===meadow||color===woodFloor)&&lawnMaterial?lawn:flat;
+    const grass=color===meadow||color===woodFloor,into=grass&&lawnMaterial?lawn:flat;cover.push({points:ring,height:y,grass});
     for(const [i,j,k] of tri)into.tri([ring[i][0],y,ring[i][1]],[ring[k][0],y,ring[k][1]],[ring[j][0],y,ring[j][1]],color,[0,1,0]);
   }
+  if(world.city?.footing)disposers.push(world.city.footing.cover(id,data.bounds,cover));
   // Spec 0097: pitches, play areas and pools of the playable sectors around Sherwood Park, flat on the ground over the lawns.
   for(const item of data.sports??[]){
     const {fills,lines}=sportsPieces(item);
