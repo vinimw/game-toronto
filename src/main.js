@@ -20,6 +20,9 @@ import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
 import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
 import {spawnAnchors} from './spawn-link.js';
 import {createWorldMarkers} from './world-markers.js';
+import {homeEntry} from './parkwood.js';
+import {HOME_ID,HOME_NAME} from './home/home-layout.js';
+import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -243,6 +246,7 @@ async function startGame(){
       avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
       Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
+      if(spawn.interior)await enterHome();
       showToast(`Test link: you start at ${spawn.label}.`);
     }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
@@ -369,6 +373,9 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   },
   onActivate(active){
     world=active.world;stats=active.stats;stats.setQuality(quality);
+    const placeName=active.name??regionManifest[active.id].name;
+    useHomeCamera(Boolean(world.home));player.setIndoors(world.home);economy.holdEffects(world.home);
+    $('scene-tag-icon').textContent=world.home?'☾':'✺';$('scene-tag-text').textContent=world.home?'A NIGHT AT HOME':'AN AFTERNOON IN TORONTO';
     streetNamer=world.city?.overview?.roads?.length?createStreetNamer(world.city.overview.roads):null;streetShown=undefined;showStreetName(null);
     // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
     // Spec 0043: with a 4.2 km far plane a 10 cm near plane left ~5 cm of depth precision at 300 m
@@ -383,30 +390,32 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     note=world.mode==='osm'?'Geometry from OpenStreetMap (© OSM contributors)'+(world.city?.context?' · street trees: Toronto Open Data (Open Government Licence – Toronto) · tree models: "Handpainted Tree Pack", rudolfs (CC BY 4.0)':''):(world.fallbackReason?'Illustrative scene · '+world.fallbackReason:'Illustrative demo scene · does not represent the real geography');
     const source=$('data-status');
     source.dataset.origin=world.mode==='osm'?'osm':'demo';
-    source.textContent=world.mode==='osm'?'OSM REAL':'DEMO';
+    source.textContent=world.home?'INTERIOR':world.mode==='osm'?'OSM REAL':'DEMO';
+    if(world.home)note='The apartment at 6 Parkwood Ave · original 3D models; sizes are estimated';
     $('osm-attribution').classList.toggle('hidden',world.mode!=='osm');
     if(stats.terrain){if(!world.city)source.textContent='OSM · PREVIEW';note+=' · HRDEM elevation (Natural Resources Canada)';}
     if(world.city?.sidewalks?.inventory)note+=' · sidewalks: Toronto Sidewalk Inventory (Open Government Licence – Toronto)';
     if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
-    source.title=note;$('map-note').textContent=`${regionManifest[active.id].name} · ${note}`;
-    $('place-name').textContent=regionManifest[active.id].name;
-    $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):'TORONTO · HIGH PARK';
-    $('map-title').textContent=regionManifest[active.id].name;
-    $('game').setAttribute('aria-label',`3D scene of ${regionManifest[active.id].name}`);
-    $('app').dataset.region=active.id;document.title=`Toronto Live · ${regionManifest[active.id].name}`;
-    $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
-    $('mission-card').classList.toggle('hidden',!stats.memoryPoints.length);
+    source.title=note;$('map-note').textContent=`${placeName} · ${note}`;
+    $('place-name').textContent=placeName;
+    $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':'TORONTO · HIGH PARK';
+    $('map-title').textContent=placeName;
+    $('game').setAttribute('aria-label',`3D scene of ${placeName}`);
+    $('app').dataset.region=active.id;document.title=`Toronto Live · ${placeName}`;
+    $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
+    $('mission-card').classList.toggle('hidden',world.home||!stats.memoryPoints.length);
     showStationObjective(world.city&&active.id==='toronto'?world.city:null,active.scene);
     if(mapOpen)drawExpandedMap();
   },
 });
 updateMemoryProgress();
 function updateMemoryProgress(){
-  const count=memories.filter(memory=>isUnlocked(memory.id)).length;
+  // The mission card is about the park's memory; the home ones (spec 0118) only count in the album.
+  const mission=memories.filter(memory=>memory.regionId!==HOME_ID),count=mission.filter(memory=>isUnlocked(memory.id)).length;
   $('album-count').textContent=albumMemories.filter(memory=>isUnlocked(memory.id)).length+'/'+albumMemories.length;
-  $('mission-progress').textContent=count+'/'+memories.length;
-  $('mission-progress').setAttribute('aria-label',count+' of '+memories.length+' memories');
-  if(memories.length&&count===memories.length)completeMission();
+  $('mission-progress').textContent=count+'/'+mission.length;
+  $('mission-progress').setAttribute('aria-label',count+' of '+mission.length+' memories');
+  if(mission.length&&count===mission.length)completeMission();
 }
 function completeMission(){
   $('mission-short').textContent='Memory found';
@@ -555,12 +564,17 @@ function showConfig(){
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
   }</div><p class="map-note">Saved in this browser, separately from progress and memories.</p>
+  <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
   <details class="config-actions">
     <summary>Actions</summary>
     <div class="config-action-options">${gestureActions.map(({id,label,description})=>
       `<button id="${id}" type="button" aria-label="${description}" disabled>${label}</button>`
     ).join('')}</div>
   </details>`);
+  $('config-add-money').onclick=()=>{
+    if(!economy.credit(10,{eventId:economy.nextEventId('config:add-money'),reason:'config'}).ok)return;
+    renderWallet();$('config-wallet').textContent=money(economy.balance());
+  };
   for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>settings.set(input.dataset.flag,input.checked);
   for(const {id,play} of gestureActions){
     $(id).onclick=()=>{
@@ -577,6 +591,7 @@ function toggleMap(force){
   if((manager.loading||modalOpen)&&force!==false)return;
   const open=typeof force==='boolean'?force:!mapOpen;
   if(open===mapOpen)return;
+  if(open&&world?.home){showToast('You are at home. The map opens again outside.');return;}
   if(open)mapTrigger=document.activeElement;
   mapOpen=open;
   controls.reset();
@@ -760,7 +775,7 @@ let effectShown='';
 function applyEffects(force=false){
   const list=economy.activeEffects();
   player.setBoost(economy.speedFactors());
-  const text=list.map(e=>`${e.label} · ${effectBadge(e)} · ${formatClock(e.remaining)}`).join('  |  ');
+  const text=list.map(e=>`${e.label} · ${effectBadge(e)} · ${formatClock(e.remaining)}`).join('  |  ')+(list.length&&player.indoors?'  |  starts outside':'');
   if(text!==effectShown||force){effectShown=text;$('effect-hud').classList.toggle('hidden',!text);$('effect-label').textContent=text;}
 }
 // Navigation: the delivery's destination is pinned on the existing map and route planner; the previous target comes back afterwards.
@@ -799,7 +814,7 @@ function refreshWorld(){
   minimapFrame=null;updateJobHud();if(mapOpen)drawExpandedMap();
 }
 function setupWorldInteractions(city,scene){
-  worldMarkers?.dispose();worldMarkers=null;placedShops=[];jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;backpackTried=null;backpackWaits=0;
+  worldMarkers?.dispose();worldMarkers=null;placedShops=[];homeDoor=null;jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;backpackTried=null;backpackWaits=0;
   renderWallet();applyEffects(true);
   if(!city?.landmarks||!scene){updateJobHud();return;}
   const anchors=spawnAnchors(city.landmarks);
@@ -810,6 +825,8 @@ function setupWorldInteractions(city,scene){
   const notice=jobs.reconcile();renderBagCount();
   worldMarkers=createWorldMarkers();
   for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
+  homeDoor=homeEntry(city.landmarks.landmarks);
+  if(homeDoor?.enabled)worldMarkers.add({id:'home-door',kind:'home',at:homeDoor.exteriorArrival.position});
   const counter=ferryTerminals.find(t=>t.kind==='counter');
   if(counter)worldMarkers.add({id:'ferry-counter',kind:'counter',at:counter.anchor});
   for(const p of JOB_POINTS)if(p.giver&&jobPositions[p.id])worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
@@ -825,9 +842,17 @@ function markerWanted(id){
 }
 // What the action key does here, if anything: a shop (one product buys at once, several open a menu), a job-giver or a receiver.
 function worldInteraction([x,z]){
-  if(!placedShops.length&&!worldMarkerList.length)return null;
+  if(stats.home){
+    const near=stats.home.near([x,z]),offer=near&&homeActions.at(near.id);
+    return offer?{kind:'home',homeId:near.id,label:offer.label}:null;
+  }
+  if(!placedShops.length&&!worldMarkerList.length&&!homeDoor)return null;
   const found=[],shop=nearestShop(placedShops,[x,z]);
   if(shop)found.push({d:shop.d,kind:'shop',shop:shop.shop,label:shopAction(shop.shop).label});
+  if(homeDoor?.enabled){
+    const [hx,hz]=homeDoor.exteriorArrival.position,d=Math.hypot(hx-x,hz-z);
+    if(d<=homeDoor.trigger.radius)found.push({d,kind:'enter-home',label:homeDoor.label});
+  }
   for(const m of worldMarkerList){
     const d=Math.hypot(m.at[0]-x,m.at[1]-z);
     if(d<=SHOP_RADIUS)found.push({d,kind:m.kind,pointId:m.pointId,label:m.kind==='giver'?`Ask about work (+${money(PRICES.delivery)})`:`Deliver package (+${money(PRICES.delivery)})`});
@@ -839,8 +864,93 @@ function runWorldInteraction(action){
   if(action.kind==='shop'){
     const choice=shopAction(action.shop);
     if(choice.mode==='direct')buyProduct(action.shop,choice.productId);else showShopMenu(action.shop);
-  }else if(action.kind==='giver')showJobOffer(action.pointId);
+  }else if(action.kind==='enter-home')void enterHome();
+  else if(action.kind==='home')runHomeAction(action.homeId);
+  else if(action.kind==='giver')showJobOffer(action.pointId);
   else if(action.kind==='receiver')deliverParcel(action.pointId);
+}
+// ---- Spec 0118 (V20): the apartment at 6 Parkwood Ave ---------------------------------------------------------------------------
+let homeDoor=null,outdoorCamera=null;
+const homeActions=createHomeActions(economy,gameState);
+const HOME_CAMERA={distance:3.3,pitch:.3,minDistance:1.6,maxDistance:5,maxPitch:1.15,minimumBodyDistance:1.25};
+// On the balcony the camera comes closer and levels out, so that the sky is not cut by the top of the window. Dragging still works.
+const BALCONY_CAMERA={distance:2.5,pitch:.06};
+let onBalcony=false;
+function updateHomeCamera(){
+  const out=Boolean(world?.home)&&avatar.root.position.z<0;
+  if(out===onBalcony)return;
+  onBalcony=out;
+  if(world?.home)Object.assign(current,out?BALCONY_CAMERA:{distance:HOME_CAMERA.distance,pitch:HOME_CAMERA.pitch},{lookUp:0});
+}
+// Rooms need a closer camera than streets. The player's own framing comes back outside.
+function useHomeCamera(on){
+  if(on===Boolean(outdoorCamera))return;
+  if(on){
+    outdoorCamera={distance:current.distance,pitch:current.pitch,settings:Object.fromEntries(['minDistance','maxDistance','maxPitch','minimumBodyDistance'].map(k=>[k,cameraSettings[k]]))};
+    const {distance,pitch,...limits}=HOME_CAMERA;Object.assign(cameraSettings,limits);Object.assign(current,{distance,pitch,lookUp:0});
+  }else{
+    Object.assign(cameraSettings,outdoorCamera.settings);Object.assign(current,{distance:outdoorCamera.distance,pitch:outdoorCamera.pitch,lookUp:0});outdoorCamera=null;
+  }
+}
+async function enterHome(){
+  if(manager.loading||world?.home)return;
+  try{await manager.enterInterior(HOME_ID,HOME_NAME,async()=>(await import('./home/home-scene.js')).openHome());}
+  catch(error){console.error('The apartment did not open:',error);showToast('Could not open the apartment. Check your connection and try again.',5000);}
+}
+async function leaveHome(){
+  if(manager.loading||!world?.home)return;
+  const cancelled=homeActions.cancel(),{position,yaw}=homeEntry(manager.outside.world.city.landmarks.landmarks).exteriorExit;
+  try{
+    await manager.leaveInterior(position,yaw,(outside,phases)=>outside.stats.streaming?.primeSurroundings?.(position,{report:({done,total,sector})=>{
+      if(!done&&total)phases?.begin('arrival',{total,detail:'0 of '+total+' sections'});
+      else if(sector)phases?.advance('arrival',1,{detail:done+' of '+total+' sections'});
+    }}));
+  }catch(error){console.error('The city did not come back:',error);showToast('Could not open the door. Check your connection and try again.',5000);return;}
+  boundaryToastAt=performance.now();
+  if(cancelled)showToast('You left before it was ready. Nothing was charged.',3500);
+}
+function runHomeAction(id){
+  const offer=homeActions.at(id);
+  if(!offer)return;
+  if(offer.use){
+    const result=homeActions.use(id);
+    if(result.consumed)applyEffects(true);
+    showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?4500:2500);
+    return;
+  }
+  if(id==='door'){void leaveHome();return;}
+  if(id==='coffee'){startHomeTask('coffee',COFFEE);return;}
+  const no=homeActions.refusal(HOME_MENUS[id].options[0]);
+  if(no){showToast(no,3500);return;}
+  showHomeMenu(id);
+}
+function showHomeMenu(id,message=null){
+  const menu=HOME_MENUS[id];
+  showModal(homeMenuMarkup(menu,{wallet:economy.balance(),message,effects:economy.effects}));
+  for(const button of $('modal-content').querySelectorAll('[data-home-option]'))button.onclick=()=>{
+    if(!frozenAction())startHomeTask(id,menu.options.find(o=>o.id===button.dataset.homeOption));
+  };
+  $('modal-content').querySelector('[data-home-option]')?.focus({preventScroll:true});
+}
+function startHomeTask(kind,option){
+  const started=homeActions.start(option);
+  if(!started.ok){if(HOME_MENUS[kind]&&modalOpen)showHomeMenu(kind,started.message);else showToast(started.message);return;}
+  closeModal();showToast(started.message,option.seconds*1000+600);
+}
+function updateHome(dt){
+  if(!stats.home||manager.loading)return;
+  const finished=homeActions.tick(dt);
+  if(stats.home.revision!==homeActions.revision){
+    const option=homeActions.task?.option;
+    stats.home.sync({revision:homeActions.revision,task:option===COFFEE?'coffee':HOME_MENUS.stove.options.includes(option)?'stove':null,waiting:homeActions.waiting,offers:id=>Boolean(homeActions.at(id))});
+  }
+  if(!finished)return;
+  const {option,result}=finished;
+  if(!result.ok){showToast(result.message,3200);return;}
+  renderWallet();
+  const unlocked=progression.handle({type:'interaction',objectId:option.objectId});
+  if(unlocked.memories.length||unlocked.achievements.length){unlockNotes.push(unlocked);updateMemoryProgress();}
+  showToast(result.message+unlockText(flushUnlocks()),6500);
 }
 function buyProduct(shop,productId,{fromMenu=false}={}){
   const result=economy.purchase({eventId:economy.nextEventId(`${shop.id}:${productId}`),locationId:shop.id,productId});
@@ -1135,6 +1245,7 @@ function updateStreetName(position,now){
   streetCheckedAt=now;showStreetName(streetNamer.at(position));
 }
 function updateNavigation(position){
+  if(world?.home)return; // the route outside waits for her
   if(navigationWorld!==world){
     stopNavigationWorker();
     navigation=null;navigationWorld=world;navigationAt=null;
@@ -1343,7 +1454,7 @@ let minimapFrame=null,minimapNextUpdate=0,minimapReadyAt=null;
 minimapLayout.addEventListener('change',()=>{minimapFrame=null;});
 new ResizeObserver(()=>{minimapFrame=null;}).observe(minimapCanvas);
 function updateMinimap(time){
-  const visible=minimapLayout.matches&&!manager.loading;
+  const visible=minimapLayout.matches&&!manager.loading&&!world?.home;
   minimapButton.classList.toggle('hidden',!visible);
   if(!visible||modalOpen||mapOpen||time<minimapNextUpdate)return;
   // Spec 0108: the 11 MB map layer waits until the scene has been running a few seconds (the overview streets draw meanwhile).
@@ -1531,6 +1642,9 @@ if(reviewCapture){
   };
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
+// Spec 0118: used by tools/review/parkwood-home.mjs.
+if(import.meta.env.DEV)window.homeReview={enter:enterHome,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
+  place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
 if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
   get nearWorld(){return nearWorld;},player,refreshWorld,applyEffects,showBag,showObjectives,albumMemories,albumAchievements};
 if(demoFixtures)grantDemoBag(gameState,id=>bagAddItem(gameState.state.inventory,id));
@@ -1706,6 +1820,7 @@ function animate(now){
     view.yaw=turn.cameraYaw;
     if(!turn.manual&&(!turn.planar||turn.following))current.yaw=view.yaw;
   }else if(!coupled||blocked)view.yaw=advanceCameraYaw(view.yaw,current.yaw,dt,{rate:cameraSettings.orbit}); // blocked (a ride, a modal): the drag still turns the view
+  updateHomeCamera();
   view.pitch+=(current.pitch-view.pitch)*blend;
   // Spec 0043: look up at the CN Tower. The drag's tilt (current.lookUp) plus a gentle automatic
   // lift (at most .22 rad) while the tower is within 900 m and ahead of the camera, so its shaft
@@ -1718,13 +1833,14 @@ function animate(now){
   view.distance+=(current.distance-view.distance)*blend;
   const command=turn?.move??{right,forward,yaw:recentering.movementYaw({right,forward,yaw:view.yaw})};
   const commandYaw=command.yaw;
-  const running=wantsToRun(inputs);
+  const running=wantsToRun(inputs)&&!player.indoors;
   const previousPosition=[avatar.root.position.x,avatar.root.position.z];
-  const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:character.collisionRadius});
+  const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
   }
+  updateHome(dt);
   if(ferryBusy)rideFerry(dt);
   else if(ridingStreetcar())rideStreetcar(dt);
   if(turn?.planar){
@@ -1827,7 +1943,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   accum+=timing.real;frameCounter++;
   if(accum>.45){const metrics=frameMetrics(frameCounter,accum);frameCounter=0;accum=0;
     $('performance').textContent=`${Math.round(metrics.fps)} FPS · ${metrics.milliseconds.toFixed(1)} ms`;
-    $('position-text').textContent=`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
+    $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
   }
   if(!manager.loading){updateNavigation([avatar.root.position.x,avatar.root.position.z]);updateStreetName([avatar.root.position.x,avatar.root.position.z],now);}
   updateMinimap(performance.now());

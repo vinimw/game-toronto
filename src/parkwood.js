@@ -1,6 +1,6 @@
 // Spec 0081 (V14): 6 Parkwood Ave and its district.
 // Shared by the landmark generator (tools/landmarks/parkwood-6.mjs) and the runtime, so the model, its anchors,
-// the discovery point and the future home-entry contract come from the same numbers. World metres (x east,
+// the discovery point and the home-entry contract come from the same numbers. World metres (x east,
 // z south), from the landmark record in toronto-landmarks.json (outline OSM 106100836, its building:part
 // ways and the neighbouring houses as `refs`). Exterior only: nothing here describes a unit or an interior.
 import {edges} from './the-parker.js';
@@ -56,21 +56,19 @@ export function parkwoodAnchors(landmarks){
 // The discovery point: just outside the front door (a landmark arrival is reached within 7 m, from outside).
 export const parkwoodEntrance=l=>l?{point:round(add(entranceLayout(l).door,entranceLayout(l).normal,1.4))}:null;
 
-// The home-entry contract (spec 0081): everything a future interior scene needs from the exterior, and nothing
-// more. The entry is registered but LOCKED: `enabled` stays false until the owner approves the interior (V20).
-// Nothing reads `interiorScene` yet, and the initial spawn of the game is not changed by this version.
+// The home-entry contract (spec 0081), open since spec 0118 (V20): what the interior scene needs from the exterior.
+// The initial spawn of the game is not changed.
 export const HOME_ENTRY_ID='parkwood-6:home-entry';
 export function homeEntry(landmarks){
   const l=landmarks?.find(x=>x.id===PARKWOOD_ID);if(!l)return null;
   const E=entranceLayout(l),arrival=add(E.door,E.normal,2.2),exit=add(E.door,E.normal,2.8);
   return {
     id:HOME_ENTRY_ID,landmark:PARKWOOD_ID,
-    enabled:false,                 // no fake transition: nothing opens, nothing loads
-    blockedBy:'interior-v20',      // the interior is not built or approved yet
+    enabled:true,
     trigger:{point:round(E.door),radius:1.6,from:'outside'},
     exteriorArrival:{position:round(arrival),yaw:Math.round(yawTo(arrival,E.door)*1000)/1000},   // walking up to the door
     exteriorExit:{position:round(exit),yaw:Math.round(yawTo(exit,add(exit,E.normal,10))*1000)/1000}, // coming back out, facing the street
-    interiorScene:null,            // a future scene id, set by V20
-    saveKey:'homeEntry',           // reserved in the versioned save; nothing is written yet
+    interiorScene:'parkwood-home', // src/home/home-layout.js
+    label:'Enter the apartment',
   };
 }

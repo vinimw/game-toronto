@@ -4,7 +4,7 @@ import {regionManifest} from './regions.js';
 const text=value=>String(value??'').replace(/[&<>"']/g,char=>({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;',
 })[char]);
-const regionName=memory=>text(regionManifest[memory.regionId]?.name??memory.regionId);
+const regionName=memory=>text(memory.place??regionManifest[memory.regionId]?.name??memory.regionId);
 
 // Published images use paths under public/. Reject external and special URLs.
 function imagePath(memory){

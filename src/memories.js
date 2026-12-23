@@ -15,7 +15,16 @@ export const memories=[{
   visual:'glow',
   demo:true,
   useDemoAnchor:true,
-}];
+},
+// Spec 0118 (V20): three spots at home. PROVISIONAL texts: the owner replaces title, description, narrative and image.
+...[
+  {spot:'bathtub',title:'A long, warm bath',shortTitle:'Long, warm bath',description:'The end of a cold day, behind the patterned curtain.',
+    narrative:'The mirror fogged over and the city went quiet behind the door. For a while there was nothing to do but stay in the warm water.'},
+  {spot:'bed',title:'A slow morning',shortTitle:'Slow morning',description:'Under the duvet with the painted branches.',
+    narrative:'Grey light came through the frosted glass. Nobody was in a hurry, and five more minutes became most of the morning.'},
+  {spot:'balcony',title:'Two chairs outside',shortTitle:'Two chairs outside',description:'The balcony, the mosaic table and the trees.',
+    narrative:'Two chairs, a small mosaic table and the tops of the pines. The coffee went cold, but the conversation did not.'},
+].map(({spot,...text})=>({id:'home-'+spot,regionId:'parkwood-home',place:'6 Parkwood Ave',homeSpot:spot,...text,image:null,visual:'glow',demo:true}))];
 
 export function resolveMemoryPoints(regionId,world,canWalk,definitions=memories){
   const points=[];

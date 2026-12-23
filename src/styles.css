@@ -209,3 +209,10 @@ button{touch-action:manipulation}
 .subway-key-dot.here{border-color:#c8102e;background:#c8102e}
 @media(max-width:1130px){.subway-legend{position:static;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px;font-size:12px}.subway-svg{max-height:none}}
 @media(max-width:600px){.modal-layer:has(.subway-map){padding:10px}.modal-card:has(.subway-map){padding:18px 14px}}
+/* Spec 0118: at home the route outside waits. */
+#app[data-region="parkwood-home"] #navigation-hud{display:none}
+#app[data-region="parkwood-home"] .scene-tag,#app[data-region="parkwood-home"] .brand{color:#fff6e2;text-shadow:0 1px 6px #1b1410b0}
+#app[data-region="parkwood-home"] :is(#btn-run-mode,#mobile-run,#speed-panel){display:none!important}
+.config-money{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid #eadfd2;font-size:14px;color:#43584b}
+.config-money button{min-height:44px;padding:0 18px;border:1px solid #eadfd2;border-radius:11px;background:#f6f1e7;color:#43584b;font-weight:700}
+.config-money button:hover{background:#efe6d8}

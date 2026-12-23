@@ -20,9 +20,11 @@ export const EFFECTS=Object.freeze({
 // The most she can ever move: a drink and a meal together.
 export const MAX_SPEED_FACTOR=3;
 
-// Products. `policy`: 'consume' (the effect applies as part of the payment: no item, no slot) or 'store' (an item goes to the bag).
+// Products. `policy`: 'consume' (the effect applies as part of the payment: no item, no slot),
+// 'store' (an item goes to the bag) or 'serve' (paid now, eaten later: the effect comes from `prepare`, spec 0118).
 // `done`: the short confirmation. A shop (shops.js) lists product ids; it never carries a price.
 const cafe=(id,name)=>({id,name,price:PRICES.cafeDrink,policy:'consume',effect:'drink-boost',done:`${name} consumed · 2× Speed Boost`});
+const delivery=(id,name)=>({id,name,price:PRICES.meal,policy:'serve',effect:'meal-boost',done:`${name} delivered`});
 export const PRODUCTS=Object.freeze({
   'coffee':cafe('coffee','Coffee'),
   'iced-coffee':cafe('iced-coffee','Iced Coffee'),
@@ -31,6 +33,10 @@ export const PRODUCTS=Object.freeze({
   'soft-drink':{id:'soft-drink',name:'Soft drink',price:PRICES.softDrink,policy:'store',item:'soft-drink',done:'Soft drink added to your bag'},
   'beer':{id:'beer',name:'Beer',price:PRICES.beer,policy:'consume',effect:'drink-boost',done:'Beer consumed · 2× Speed Boost'},
   'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Meal consumed · 2× Speed Boost'},
+  // Spec 0118 (V20): delivered to the apartment; a delivery costs and feeds like any restaurant meal.
+  'tteokbokki':delivery('tteokbokki','Tteokbokki'),
+  'hot-pot':delivery('hot-pot','Hot pot'),
+  'burger':delivery('burger','Burger'),
   'ferry-ticket':{id:'ferry-ticket',name:'Toronto Islands ticket',price:PRICES.ferry,policy:'store',item:'ferry-ticket',done:'Toronto Islands ticket acquired',
     refuse:gs=>gs.itemCount('ferry-ticket')>0?{code:'already-held',message:'You already have a ferry ticket'}:null},
 });
@@ -76,10 +82,26 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
   const savedEffects=()=>{
     const p=state.progress;if(!p.effects||typeof p.effects!=='object'||Array.isArray(p.effects))p.effects={};return p.effects;
   };
+  // Spec 0118 (revision 5): at home the boosts do nothing, so their countdowns stop there and go on outside. A held entry keeps the moment
+  // it stopped (`heldAt`); a save closed at home goes on when it is opened again.
+  let held=false;
+  function resume(){
+    let changed=false;const at=now();
+    for(const entry of Object.values(savedEffects()))if(Number.isFinite(entry?.heldAt)){entry.expiresAt+=Math.max(0,at-entry.heldAt);delete entry.heldAt;changed=true;}
+    if(changed)gs.save();
+  }
+  function holdEffects(on){
+    on=Boolean(on);if(on===held)return;
+    held=on;
+    if(!on){resume();return;}
+    const at=now(),entries=activeEffects(at).map(e=>savedEffects()[e.id]);
+    for(const entry of entries)entry.heldAt=at;
+    if(entries.length)gs.save();
+  }
   function activeEffects(at=now()){
     const saved=savedEffects(),out=[];let pruned=false;
     for(const [id,entry] of Object.entries(saved)){
-      const def=effects[id],left=(Number(entry?.expiresAt)-at)/1000;
+      const def=effects[id],left=(Number(entry?.expiresAt)-(Number.isFinite(entry?.heldAt)?entry.heldAt:at))/1000;
       if(!def||!(left>0)){delete saved[id];pruned=true;continue;}
       out.push({...def,remaining:Math.min(left,def.seconds)});
     }
@@ -94,7 +116,7 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
   }
   const applyEffect=(id,at=now())=>{
     const def=effects[id];if(!def)return null;
-    savedEffects()[id]={expiresAt:at+def.seconds*1000,startedAt:at}; // refresh, never stack
+    savedEffects()[id]={expiresAt:at+def.seconds*1000,startedAt:at,...(held?{heldAt:at}:{})}; // refresh, never stack
     return def;
   };
 
@@ -131,12 +153,12 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
     if(refusal)return fail(refusal);
     if(state.wallet<product.price)return fail(FAILURE.funds);
     if(product.policy==='store'&&(!catalogue[product.item]||!canAdd(state.inventory,product.item,1,catalogue)))return fail(FAILURE.full);
-    if(product.policy==='consume'&&!effects[product.effect])return fail(FAILURE.invalid);
+    if(product.policy!=='store'&&!effects[product.effect])return fail(FAILURE.invalid);
     return atomic(()=>{
       state.wallet-=product.price;
       let itemId=null;
       if(product.policy==='store'){addItem(state.inventory,product.item,1,catalogue);itemId=product.item;}
-      else applyEffect(product.effect);
+      else if(product.policy==='consume')applyEffect(product.effect);
       const receipt=record(eco,{id:eventId,kind:'purchase',locationId,productId,itemId,amount:product.price,policy:product.policy,effect:product.effect??null});
       gs.save();
       // Typed events, exactly once: the purchase carries the exact establishment/location and product (V17 predicates match on both);
@@ -146,6 +168,14 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
       if(product.policy==='consume')emit({type:'consume',transactionId:eventId,locationId,productId,effect:product.effect,linkedTo:eventId,status:'committed'});
       return {ok:true,receipt,message:product.done,event,balance:state.wallet};
     });
+  }
+
+  // Spec 0118 (V20): something eaten or drunk at home. Only its effect applies: it was free, or `purchase` was paid when it arrived.
+  function prepare({eventId,locationId,productId,effect}){
+    if(!eventId||!locationId||!productId||!effects[effect])return fail(FAILURE.invalid);
+    applyEffect(effect);gs.save();
+    emit({type:'consume',transactionId:eventId,locationId,productId,effect,status:'committed'});
+    return {ok:true,balance:state.wallet};
   }
 
   // Stored consumables: Use takes exactly one piece. Protected and non-usable items refuse with a reason.
@@ -171,5 +201,6 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
   // Hooks for a future version (hidden money pickups): a credit with a stable event id. Nothing in V16 to V18 places one.
   const grantMoney=(amount,eventId)=>credit(amount,{eventId,reason:'pickup'});
 
-  return {balance,purchase,credit,useItem,discardItem,grantMoney,subscribe,nextEventId,activeEffects,speedFactors,applyEffect,products,effects};
+  resume();
+  return {balance,purchase,prepare,holdEffects,credit,useItem,discardItem,grantMoney,subscribe,nextEventId,activeEffects,speedFactors,applyEffect,products,effects};
 }
