@@ -162,7 +162,8 @@ export class SceneManager {
 
   // Spec 0118 (V20): a small interior opened from the active region. The region stays built, unrendered and unstreamed, so the
   // way back is immediate; only the interior is created and disposed. `open()` resolves to {world,buildScene,spawn,yaw,name}.
-  async enterInterior(id,name,open,{keepProgress=false}={}) {
+  // `resume` ({position,yaw}, spec 0126) puts her back where she stopped inside, if she still fits there.
+  async enterInterior(id,name,open,{keepProgress=false,resume=null}={}) {
     if(this.loading||!this.active||this.outside)return false;
     this.loading=true;
     const {progress}=this,outside=this.active,{root}=this.avatar;
@@ -177,6 +178,8 @@ export class SceneManager {
       await this.yieldToPaint();
       scene=new THREE.Scene();scene.name=`region:${id}`;
       const instance={id,name,world,portals:[],spawn,yaw,scene,stats:buildScene(scene)};
+      const back=resume&&freeSpot(resume.position,instance.stats.canWalk);
+      if(back)Object.assign(instance,{spawn:back,yaw:resume.yaw});
       progress?.complete('build');progress?.complete('arrival');
       this.avatar.root.removeFromParent();
       this.outside=outside;

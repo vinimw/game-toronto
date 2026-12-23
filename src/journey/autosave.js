@@ -6,11 +6,15 @@ export const MILESTONE_SECONDS=3; // things found together leave in one save
 export const AWAY_SECONDS=60; // away longer than this, she may have played on another device
 
 const size=value=>value&&typeof value==='object'?Object.keys(value).length:0;
-// Changes when she finds a memory, earns an achievement, reaches a place or completes a delivery.
-export const milestoneOf=state=>[state.unlockedMemories.length,size(state.achievements),size(state.progress.arrivals),state.progress.jobs?.completed??0].join('/');
+// Changes when she finds a memory, earns an achievement, reaches a place, completes a delivery, or when her money or her bag changes
+// (a coffee, a ticket, a parcel picked up).
+export const milestoneOf=state=>[state.unlockedMemories.length,size(state.achievements),size(state.progress.arrivals),state.progress.jobs?.completed??0,
+  state.wallet,...state.inventory].join('/');
+// When she last ate or drank something, free food at home included. An effect that runs out is not a milestone.
+const lastMeal=state=>Math.max(0,...Object.values(state.progress.effects??{}).map(effect=>Number(effect?.startedAt)||0));
 
 export function createAutosave({gameState,journey,place=()=>undefined,notice=()=>{},now=()=>Date.now()}){
-  let milestone=milestoneOf(gameState.state),cloudAt=now(),milestoneAt=null,hiddenAt=null,offline=false;
+  let milestone=milestoneOf(gameState.state),meal=lastMeal(gameState.state),cloudAt=now(),milestoneAt=null,hiddenAt=null,offline=false;
   let seen='';
   const usesCloud=()=>journey.online&&Boolean(journey.code);
   function saveHere(){
@@ -37,8 +41,8 @@ export function createAutosave({gameState,journey,place=()=>undefined,notice=()=
       if(seen&&doing!==seen)gameState.state.progress.playSeconds=playSeconds+LOCAL_SECONDS;
       seen=doing;
       saveHere();
-      const reached=milestoneOf(gameState.state);
-      if(reached!==milestone){milestone=reached;milestoneAt??=now();if(!usesCloud()){milestoneAt=null;notice('saved');}}
+      const reached=milestoneOf(gameState.state),ate=lastMeal(gameState.state);
+      if(reached!==milestone||ate>meal){milestone=reached;meal=Math.max(meal,ate);milestoneAt??=now();if(!usesCloud()){milestoneAt=null;notice('saved');}}
       if(!usesCloud())return null;
       const due=milestoneAt!==null&&now()-milestoneAt>=MILESTONE_SECONDS*1000||now()-cloudAt>=CLOUD_SECONDS*1000;
       return due?saveThere():null;
@@ -47,6 +51,8 @@ export function createAutosave({gameState,journey,place=()=>undefined,notice=()=
       if(hiddenAt===null)hiddenAt=now();
       saveHere();return usesCloud()?saveThere({keepalive:true}):null;
     },
+    // Another window came to the front, maybe the same journey on another browser: it should find her where she is now.
+    lookAway(){saveHere();return usesCloud()?saveThere():null;},
     comeBack(){
       const away=hiddenAt===null?0:now()-hiddenAt;hiddenAt=null;
       return usesCloud()&&away>=AWAY_SECONDS*1000?saveThere({pull:true}):null;

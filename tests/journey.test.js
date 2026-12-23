@@ -162,6 +162,12 @@ test('autosave: browser at every tick, cloud every two minutes or after a milest
   cloud.down=true;x=10;await run(360);assert.deepEqual(notes.slice(2),['offline']);
   cloud.down=false;await autosave.reconnect();assert.equal(cloud.writes,3);
   x=11;await autosave.leave();assert.equal(cloud.writes,4);
+  // Money and the bag count too, and so does going to another window.
+  gameState.state.wallet-=3;await run(10);assert.equal(cloud.writes,5);
+  gameState.addItem('soft-drink');await run(10);assert.equal(cloud.writes,6);
+  gameState.state.progress.effects={'drink-boost':{expiresAt:900,startedAt:600}};await run(10);assert.equal(cloud.writes,7); // free coffee at home
+  delete gameState.state.progress.effects['drink-boost'];await run(10);assert.equal(cloud.writes,7); // it ran out
+  x=12;await autosave.lookAway();assert.equal(cloud.writes,8);await autosave.lookAway();assert.equal(cloud.writes,8);
   t+=90_000;const reads=cloud.reads;await autosave.comeBack();assert.equal(cloud.reads,reads+1);
 });
 test('stats: percentage, deliveries, money and the latest activities come from the save',()=>{

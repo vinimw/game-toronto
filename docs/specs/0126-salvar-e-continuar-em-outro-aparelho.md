@@ -15,10 +15,10 @@ em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, 
 1. **Tela de nome** antes da personagem. Quem já tem um código continua por ele, inclusive se o digitar no campo do nome (no teste do dono isso criava uma jornada vazia). Quem já jogava vê a tela uma vez e mantém o progresso.
    Links com `?character=` ou `?select=0` seguem direto.
 2. **Código** de 12 caracteres sem letras ambíguas (cerca de 59 bits), porque ele é a única chave da jornada. Aparece ao começar e no Config.
-3. **Quando salva:** navegador a cada 5 s; Firebase a cada 2 min, 3 s depois de um marco (memória, conquista, lugar alcançado, entrega) e ao sair
-   da página. Só se algo mudou. Aviso discreto "Saved".
+3. **Quando salva:** navegador a cada 5 s; Firebase a cada 2 min, 3 s depois de um marco (memória, conquista, lugar alcançado, entrega, ou qualquer mudança no dinheiro ou
+   na mochila, e tudo que se come ou bebe, inclusive de graça em casa), ao trocar de janela e ao sair da página. Só se algo mudou. Aviso discreto "Saved".
 4. **O que salva:** o save que já existia, mais personagem e lugar (`progress.location`). Configurações ficam em cada aparelho.
-   Nas ilhas vale o último lugar no continente, porque uma visita nova encerra o bilhete (0075). Quem para em casa, ou joga pela primeira vez, abre em casa (0123). Links de teste (`?spawn=` e afins) não leem nem mudam o lugar.
+   Nas ilhas vale o último lugar no continente, porque uma visita nova encerra o bilhete (0075). Quem para em casa volta ao mesmo ponto do apartamento; na primeira vez o jogo abre na porta de casa (0123). Links de teste (`?spawn=` e afins) não leem nem mudam o lugar.
 5. **Ao abrir**, o save do navegador é o ponto de partida e o Firebase tem até 3 s para dizer se outro aparelho foi mais longe:
    - só o outro aparelho mudou: vale o dele;
    - só este mudou: vale este, e ele sobe;
@@ -55,6 +55,8 @@ em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, 
 - `tests/english-only.test.js` ignora endereços web, porque ".com" contava como palavra em português.
 - Verificação: `tests/journey.test.js`; `npm run test:rules` no emulador do Firestore; no Chromium com o emulador, jornada começada em desktop e continuada
   num celular emulado com o código, com dinheiro, personagem e lugar; volta ao apartamento, ao High Park e a um ponto distante da cidade; lugar inválido volta ao início.
+- Com dois navegadores: café comprado na Second Cup chegou ao banco em 8 s, e o segundo navegador abriu com o mesmo dinheiro, o efeito do café e
+  o mesmo ponto, na rua e dentro do apartamento.
 - Projeto real `toronto-4df01`: a chave responde, abrir por código funciona e listar é recusado. Com a versão final das regras publicada, criar, atualizar e reabrir uma jornada funciona, e repetir uma revisão é recusado.
 - Banco em Docker: as mesmas regras e testes passam nele, e os dados continuam depois de desligar e ligar.
 - Ficou de fora: painel do dono, medição em celular real, conta Google.

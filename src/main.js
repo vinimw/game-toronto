@@ -234,13 +234,13 @@ const montclairCoyotes=createMontclairCoyotes();
 const keepsPlace=!['spawn','city','at','review','movement-scenario','coyote','map'].some(flag=>flags.has(flag));
 function currentPlace(){
   if(!keepsPlace||!manager.active||manager.loading||metroBusy||ferryBusy||ridingStreetcar())return undefined;
-  if(world.home)return {region:HOME_ID};
+  const {position,rotation}=avatar.root,here={region:manager.active.id,x:Math.round(position.x*10)/10,z:Math.round(position.z*10)/10,yaw:Math.round(rotation.y*100)/100};
+  if(world.home)return {...here,region:HOME_ID};
   // On the islands the last mainland place stays: a new visit starts on the mainland and ends the ticket (spec 0075).
   if(world.mode!=='osm'||ticketStatus(gameState)===TICKET_STATUS.outbound)return undefined;
-  const {position,rotation}=avatar.root;
-  return {region:manager.active.id,x:Math.round(position.x*10)/10,z:Math.round(position.z*10)/10,yaw:Math.round(rotation.y*100)/100};
+  return here;
 }
-// Opens the game at the saved place; false when there is none, when it is home (where the game starts anyway) or when it did not open.
+// Opens the game at the saved place; false when there is none, when it is home (startGame opens it) or when it did not open.
 async function resumePlace(){
   const saved=keepsPlace?gameState.state.progress.location:null;
   if(!saved||!Object.hasOwn(regionManifest,saved.region)||![saved.x,saved.z,saved.yaw].every(Number.isFinite))return false;
@@ -273,7 +273,8 @@ async function startGame(){
       avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);avatar.root.rotation.y=current.yaw=yaw;
       Object.assign(view,current);boundaryToastAt=performance.now();
       void assets.prune();
-      await enterHome(undefined,{keepProgress:true});
+      const saved=gameState.state.progress.location,inside=keepsPlace&&saved?.region===HOME_ID&&[saved.x,saved.z,saved.yaw].every(Number.isFinite);
+      await enterHome(undefined,{keepProgress:true,resume:inside?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
       if(world.home&&returning)showToast(`Welcome back, ${journey.name}.`,4000);
       else if(world.home)showToast('Home, sweet home. The golden glows are things to do and memories to find. Toronto is behind the door.',6500);
       return;
@@ -2122,6 +2123,7 @@ function showJourneyChanges(){
 const autosave=createAutosave({gameState,journey,place:currentPlace,notice:showSaveNotice});
 setInterval(()=>{if(!document.hidden)void autosave.tick();},LOCAL_SECONDS*1000);
 document.addEventListener('visibilitychange',()=>{void(document.hidden?autosave.leave():autosave.comeBack());});
+addEventListener('blur',()=>{void autosave.lookAway();});
 addEventListener('pagehide',()=>{void autosave.leave();});
 addEventListener('online',()=>{void autosave.reconnect();});
 renderer.setAnimationLoop(animate);
