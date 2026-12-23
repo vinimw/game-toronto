@@ -107,10 +107,11 @@ test('a plain memory with translations also gets the language buttons; one witho
   assert.doesNotMatch(memoryMarkup(memories[0],false,{language:'ko'}),/data-memory-language/);
 });
 
-test('previous and next are only offered when there is a memory to go to',()=>{
-  const html=memoryMarkup(bed,false,{nav:{previous:'memory-001',next:null}});
-  assert.match(html,/data-memory-go="memory-001">/);
-  assert.match(html,/data-memory-go="" disabled>/);
+test('an open memory only offers the album, never another memory',()=>{
+  for(const memory of [bed,memories[0]]){
+    const nav=memoryMarkup(memory,false).match(/<nav[^]*<\/nav>/)[0];
+    assert.equal(nav.match(/<button/g).length,1);assert.match(nav,/data-memory-album>Album</);
+  }
 });
 
 test('the language chosen on a memory is remembered, and an unknown one is refused',()=>{

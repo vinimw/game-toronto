@@ -26,11 +26,10 @@ function languageMarkup(memory){
     `<button type="button" lang="${code}" data-memory-language="${code}" aria-pressed="${code===memory.language}">${LANGUAGES[code]}</button>`).join('')}</div>`;
 }
 // Opened memories, in album order: `previous` and `next` are ids, or null at the ends.
-const navMarkup=({previous,next})=>`<nav class="memory-nav" aria-label="Memories">
-    <button type="button" data-memory-go="${text(previous)}"${previous?'':' disabled'}><span aria-hidden="true">‹</span> Previous</button>
-    <button type="button" data-memory-album>Album</button>
-    <button type="button" data-memory-go="${text(next)}"${next?'':' disabled'}>Next <span aria-hidden="true">›</span></button>
-  </nav>`;
+// The memory is seen alone; from it one can only go to the album. `preview`: the owner's buttons to see each rarity (?postcard-preview=1).
+const navMarkup=preview=>`<nav class="memory-nav" aria-label="Memories"><button type="button" data-memory-album>Album</button>${preview?previewMarkup(preview):''}</nav>`;
+const previewMarkup=rarity=>Object.entries(RARITIES).map(([id,name])=>
+  `<button type="button" data-preview-rarity="${id}" aria-pressed="${id===rarity}">▶ ${name}</button>`).join('');
 
 // How long the entrance of each rarity lasts, with its last word on the card. Matches the delays in memory.css.
 export const ENTRANCE_MS={normal:3000,rare:4100,legendary:5400};
@@ -43,8 +42,6 @@ function effectsMarkup(rarity){
   }).join('');
   return `<div class="postcard-effects" aria-hidden="true">${rarity==='legendary'?'<b class="postcard-rays"></b>':''}<b class="postcard-halo"></b>${motes}</div>`;
 }
-const previewMarkup=rarity=>`<div class="memory-nav" role="group" aria-label="Preview rarity">${Object.entries(RARITIES).map(([id,name])=>
-    `<button type="button" data-preview-rarity="${id}" aria-pressed="${id===rarity}">▶ ${name}</button>`).join('')}</div>`;
 
 // Spec 0123: paper, stamp and drawings are pictures; every word is text.
 function postcardMarkup(memory,rarity){
@@ -65,12 +62,12 @@ function postcardMarkup(memory,rarity){
     </div>`;
 }
 
-export function memoryMarkup(definition,firstOpening,{language=DEFAULT_LANGUAGE,nav=null,entrance=false,preview=false}={}){
+export function memoryMarkup(definition,firstOpening,{language=DEFAULT_LANGUAGE,entrance=false,preview=false}={}){
   const memory=localizeMemory(definition,language),open=`<article data-memory-id="${text(memory.id)}"`;
   if(memory.style==='postcard'){
     const rarity=rarityOf(memory);
     return `${open} data-rarity="${rarity}" class="memory-postcard${entrance?' postcard-entering':''}">${effectsMarkup(rarity)}
-      <div class="postcard-stage">${postcardMarkup(memory,rarity)}${nav?navMarkup(nav):''}${preview?previewMarkup(rarity):''}</div></article>`;
+      <div class="postcard-stage">${postcardMarkup(memory,rarity)}</div>${navMarkup(preview&&rarity)}</article>`;
   }
   const src=imagePath(memory);
   const art=src?'<div class="memory-photo"><img src="'+src+'" alt="'+text(memory.image.alt)+'">'+landscape()+'</div>':landscape();
@@ -80,7 +77,7 @@ export function memoryMarkup(definition,firstOpening,{language=DEFAULT_LANGUAGE,
     <p class="memory-sub">${regionName(memory)}</p>
     ${art}
     <p class="memory-copy memory-narrative"${langOf(memory)}>${text(memory.narrative)}</p>
-    ${languageMarkup(memory)}${nav?navMarkup(nav):''}
+    ${languageMarkup(memory)}${navMarkup()}
   </article>`;
 }
 
