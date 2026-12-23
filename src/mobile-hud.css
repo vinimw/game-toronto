@@ -133,6 +133,15 @@
   .map-panel canvas { height: min(calc(100vw - var(--hud-left) - var(--hud-right) - 20px), 57dvh); }
 }
 
+/* Spec 0125: the eight buttons share the width of a phone. Before, the album (the last one) was off the screen. */
+@media (max-width: 480px) {
+  .topbar .brand { display: none; }
+  .topbar .header-actions { width: 100%; gap: 3px; }
+  .topbar .small-button { flex: 1 1 0; min-width: 0; padding: 0 2px; line-height: 1.15; }
+  .topbar .wallet-chip { flex: 0 0 auto; justify-content: center; padding: 0 6px; font-size: 12px; }
+  .topbar .album-button span:last-child { display: block; margin: 0; }
+}
+
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   .speed-panel input { min-height: 36px; }
   .map-panel {

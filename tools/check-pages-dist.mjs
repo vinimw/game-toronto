@@ -31,7 +31,9 @@ const approved=new Set([
   // Spec 0123: the memory postcard, cut from the picture approved by the owner, and its handwritten fonts (OFL).
   ...['bed-illustration','bedroom','branch','divider','heart','label-frame','leaves-left','leaves-right','paper','paper-border','sparkles-bottom','sparkles-top','stamp']
     .map(name=>'assets/memories/'+name+'.webp'),
-  ...['caveat-700.woff2','shantell-sans-400.woff2','gamja-flower-ko.woff2','OFL.txt'].map(name=>'assets/memories/fonts/'+name),
+  ...['caveat-700.woff2','shantell-sans-400.woff2','gamja-flower-ko.woff2','source-serif-4-700.woff2','OFL.txt'].map(name=>'assets/memories/fonts/'+name),
+  // Spec 0125: the memory album, its header and one cover per memory.
+  ...['header','home-bathtub','home-balcony','home-bed','memory-001'].map(name=>'assets/memories/album/'+name+'.webp'),
   'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3', // Spec 0121: CC0 recordings and the game's own music.
   ...['normal','rare','legendary'].map(rarity=>'assets/audio/postcard-'+rarity+'.mp3'), // Spec 0123: CC0 paper and the game's own melodies.
   'assets/home/balcony-steps.wav', // Spec 0120: steps on the balcony, cut from a CC0 recording.

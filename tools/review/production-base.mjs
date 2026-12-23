@@ -62,7 +62,7 @@ try{
   await page.locator('#map-panel').waitFor({state:'visible'});
   await page.locator('#close-map').click();
   await page.locator('#btn-album').click();
-  await page.locator('[data-locked-memory]').waitFor();
+  await page.locator('.album-tile-locked').first().waitFor();
   await page.locator('#modal-close').click();
   await page.getByText('Voltar a Toronto',{exact:true}).waitFor();
   await page.locator('#action-btn').click();

@@ -7,8 +7,15 @@ export const MEMORY_ID='memory-001';
 export const RARITIES={normal:'Normal',rare:'Rare',legendary:'Legendary'};
 export const rarityOf=memory=>Object.hasOwn(RARITIES,memory?.rarity)?memory.rarity:'normal';
 
+// Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
+export const ALBUM_SLOTS=15;
+
+// `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
+// `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
+  number:4,
+  cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   rarity:'normal',
   anchor:{lat:43.65142833,lon:-79.46384251,pathId:225583279},
@@ -24,14 +31,14 @@ export const memories=[{
 },
 // Spec 0118 (V20): three spots at home. The bathtub and the balcony still have PROVISIONAL texts: the owner replaces them.
 ...[
-  {spot:'bathtub',title:'A long, warm bath',shortTitle:'Long, warm bath',description:'The end of a cold day, behind the patterned curtain.',
+  {spot:'bathtub',number:2,title:'A long, warm bath',shortTitle:'Long, warm bath',description:'The end of a cold day, behind the patterned curtain.',
     narrative:'The mirror fogged over and the city went quiet behind the door. For a while there was nothing to do but stay in the warm water.'},
   // Spec 0123: the first memory written by the owner, drawn as a postcard. Its words live in memory-texts.js.
-  {spot:'bed',texts:MEMORY_TEXTS['home-bed'],style:'postcard',image:{src:'/assets/memories/bed-illustration.webp'},demo:false},
-  {spot:'balcony',title:'Two chairs outside',shortTitle:'Two chairs outside',description:'The balcony, the mosaic table and the trees.',
+  {spot:'bed',number:1,texts:MEMORY_TEXTS['home-bed'],style:'postcard',image:{src:'/assets/memories/bed-illustration.webp'},demo:false},
+  {spot:'balcony',number:3,title:'Two chairs outside',shortTitle:'Two chairs outside',description:'The balcony, the mosaic table and the trees.',
     narrative:'Two chairs, a small mosaic table and the tops of the pines. The coffee went cold, but the conversation did not.'},
 ].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
-  image:null,visual:'glow',demo:true,...entry}))];
+  image:null,cover:{src:`/assets/memories/album/home-${spot}.webp`},visual:'glow',demo:true,...entry}))];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

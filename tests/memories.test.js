@@ -3,8 +3,9 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {createGameState} from '../src/game-state.js';
-import {RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
-import {ENTRANCE_MS,albumMarkup,memoryMarkup} from '../src/memory-ui.js';
+import {ALBUM_SLOTS,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
+import {ENTRANCE_MS,memoryMarkup} from '../src/memory-ui.js';
+import {albumMarkup,albumProgress,albumSlots} from '../src/memory-album.js';
 import {LANGUAGES,MEMORY_TEXTS} from '../src/memory-texts.js';
 import {createSettings} from '../src/settings.js';
 import {nearestOnPath} from '../src/geo.js';
@@ -66,13 +67,16 @@ test('progress saved under the previous project name migrates to the new key and
   assert.deepEqual(createGameState(storage).state.inventory,['new']);
 });
 
+const save=(...ids)=>({discoveredMemories:ids,unlockedMemories:ids,memoryDates:{}});
+const tile=(html,number)=>html.match(/<ol[^]*<\/ol>/)[0].match(/<li[^]*?<\/li>/g)[number-1];
+
 test('album hides locked content and supports configured images and illustration fallback',()=>{
   const [definition]=memories;
-  const memory={...definition,narrative:'Trecho <privado>',description:'Resumo fictício',image:{src:'/memories/demo.jpg',alt:'Uma árvore'}};
-  const locked=albumMarkup([memory],{discoveredMemories:[memory.id],unlockedMemories:[]});
-  assert.match(locked,/High Park.*Discovered/);
-  for(const value of ['Trecho','Resumo','demo.jpg','data-open-memory'])assert.ok(!locked.includes(value));
-  const unlocked=albumMarkup([memory],{discoveredMemories:[memory.id],unlockedMemories:[memory.id]});
+  const memory={...definition,title:'Título secreto',narrative:'Trecho <privado>',description:'Resumo fictício',cover:{src:'/memories/demo.jpg'},image:{src:'/memories/demo.jpg',alt:'Uma árvore'}};
+  const locked=albumMarkup([memory],{...save(),discoveredMemories:[memory.id]},{selected:memory.id});
+  for(const value of ['secreto','Trecho','Resumo','High Park','demo.jpg',memory.id,'data-open-memory','data-rarity'])assert.ok(!locked.includes(value),value);
+  assert.match(locked,/No memories yet/);
+  const unlocked=albumMarkup([memory],save(memory.id),{selected:memory.id});
   assert.match(unlocked,/data-open-memory/);
   assert.match(unlocked,/demo\.jpg/);
   assert.match(memoryMarkup(memory,true),/Trecho &lt;privado&gt;/);
@@ -94,7 +98,7 @@ test('the bed memory is a postcard in real text, in English by default and in ea
   }
   assert.ok(memoryMarkup(bed,false).includes('Our place in the world'));
   assert.equal(localizeMemory(bed,'fr').language,'en');
-  assert.match(albumMarkup([bed],{discoveredMemories:[bed.id],unlockedMemories:[bed.id]},'ko'),/<b lang="ko">세상 속/);
+  assert.match(albumMarkup([bed],save(bed.id),{language:'ko',selected:bed.id}),/<h3 lang="ko">세상 속/);
 });
 
 test('a plain memory with translations also gets the language buttons; one without does not',()=>{
@@ -143,4 +147,49 @@ test('the entrance plays only when asked for, and the words are on the page from
   assert.match(html,/postcard-entering/);
   assert.ok(html.includes(MEMORY_TEXTS['home-bed'].en.paragraphs[3]));
   assert.doesNotMatch(html,/data-preview-rarity/);
+});
+
+test('each memory has its own block: unlocking one opens that block and no other',()=>{
+  const numbers=memories.map(m=>m.number);
+  assert.equal(new Set(numbers).size,memories.length);assert.ok(numbers.every(n=>Number.isInteger(n)&&n>0));
+  assert.equal(bed.number,1,'the postcard says memory 01');
+  assert.equal(albumSlots(memories).length,ALBUM_SLOTS);
+  for(const memory of memories){
+    const html=albumMarkup(memories,save(memory.id),{selected:memory.id});
+    for(let n=1;n<=ALBUM_SLOTS;n++)assert.equal(tile(html,n).includes('data-select-memory'),n===memory.number,memory.id+' '+n);
+    assert.match(tile(html,memory.number),new RegExp(`aria-pressed="true"[^]*${memory.cover.src.split('/').at(-1)}`));
+  }
+  const fifth={...memories[0],id:'fifth',number:5};
+  assert.match(tile(albumMarkup([fifth],save('fifth')),5),/data-select-memory="fifth"/);
+  assert.deepEqual(albumProgress(memories,save('home-bed','gone')),{unlocked:1,total:ALBUM_SLOTS});
+});
+
+test('the covers of the memories exist',async()=>{
+  for(const {cover} of memories)await readFile(new URL('../public'+cover.src,import.meta.url));
+});
+
+test('the date of a discovery is kept, and never made up for an older save',()=>{
+  const store=new Map([['toronto-live-progress-v1',JSON.stringify({version:3,unlockedMemories:['home-balcony'],memoryDates:{x:5}})]]);
+  const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},game=createGameState(storage);
+  game.unlockMemory('home-bed','2026-12-14T17:00:00.000Z');game.unlockMemory('home-bed','2027-01-01T17:00:00.000Z');
+  const {state}=createGameState(storage);
+  assert.deepEqual(state.memoryDates,{'home-bed':'2026-12-14T17:00:00.000Z'});
+  assert.deepEqual(state.unlockedMemories,['home-balcony','home-bed']);
+  assert.match(albumMarkup(memories,state,{selected:'home-bed'}),/Discovered on Dec\.? 14, 2026/);
+  assert.match(albumMarkup(memories,state,{selected:'home-balcony'}),/Discovery date not recorded/);
+});
+
+test('the album only has pages when the blocks do not fit in one',()=>{
+  assert.doesNotMatch(albumMarkup(memories,save()),/album-pager/);
+  const second=albumMarkup(memories,save(),{total:40,page:1});
+  assert.match(second,/start="16"/);assert.match(second,/aria-label="Page 2" aria-current="page"/);
+  assert.equal(second.match(/album-tile-locked/g).length,15);
+  assert.equal(albumMarkup(memories,save(),{total:40,page:2}).match(/album-tile-locked/g).length,10);
+});
+
+test('the album names the kind of an unlocked memory, normal unless the memory says otherwise',()=>{
+  const kind=rarity=>albumMarkup([{...bed,rarity}],save(bed.id),{selected:bed.id});
+  assert.match(kind(undefined),/data-rarity="normal"[^]*Normal/);
+  assert.match(kind('legendary'),/data-rarity="legendary"[^]*Legendary/);
+  assert.match(kind('unknown'),/data-rarity="normal"/);
 });

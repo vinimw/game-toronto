@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import {enterHighPark} from './camera-evaluation.mjs';
-import {MEMORY_ID,memories} from '../../src/memories.js';
+import {ALBUM_SLOTS,MEMORY_ID,memories} from '../../src/memories.js';
 import {latLonToLocal} from '../../src/geo.js';
 
 const markers=['approach','interaction','open','album','reentry'];
@@ -38,7 +38,7 @@ async function exercise(browser,server,bundle,mobile,safeMessage){
   const modal=(visible)=>locate('#modal-layer').waitFor({state:visible?'visible':'hidden',timeout:4000});
   const definition=memories.find(memory=>memory.id===MEMORY_ID);
   const article='[data-memory-id="'+MEMORY_ID+'"]';
-  const locked='[data-locked-memory="'+MEMORY_ID+'"]';
+  const locked='.album-tile-locked';
   const unlocked='[data-open-memory="'+MEMORY_ID+'"]';
   let point,dispatch,stick;
 
@@ -66,7 +66,7 @@ async function exercise(browser,server,bundle,mobile,safeMessage){
 
   async function showLocked(){
     await click('#btn-album');
-    await locate(locked).waitFor();
+    await locate(locked).first().waitFor();
     assert.equal(await locate(unlocked).count(),0);
     const content=await locate('#modal-content').textContent();
     assert.ok(!content.includes(definition.narrative)&&!content.includes(definition.description));
@@ -78,9 +78,9 @@ async function exercise(browser,server,bundle,mobile,safeMessage){
     await click('#btn-album');
     await locate(unlocked).waitFor();
     assert.equal(await locate(unlocked).count(),1);
-    assert.equal(await locate(locked).count(),0);
-    assert.match(await locate(unlocked).textContent(),/High Park.*Desbloqueada/s);
-    assert.equal(await locate('#album-count').textContent(),'1/1');
+    assert.equal(await locate(locked).count(),ALBUM_SLOTS-1);
+    assert.match(await locate('.album-panel').textContent(),/Unlocked.*High Park/s);
+    assert.equal(await locate('#album-count').textContent(),'1/'+ALBUM_SLOTS);
   }
 
   try{
