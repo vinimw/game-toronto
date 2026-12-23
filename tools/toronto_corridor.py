@@ -1582,7 +1582,7 @@ STATIONS = [
     {'id': 'queen-station', 'name': 'Queen', 'line': 1, 'main': 13299991702, 'indoor': 'strict', 'standoff': 2.5,
      'entrances': [13299991702]},
     {'id': 'dundas-station', 'name': 'Dundas', 'line': 1, 'main': 3708490354, 'indoor': 'strict',
-     'entrances': [3708490354, 293309447, 13298086132]},
+     'entrances': [3708490354, 13298086132]},
     {'id': 'college-station', 'name': 'College', 'line': 1, 'main': 278094017, 'indoor': 'strict',
      'entrances': [278094017, 616551749, 371812129]},
     {'id': 'wellesley-station', 'name': 'Wellesley', 'line': 1, 'main': 11267842959, 'indoor': 'strict',
