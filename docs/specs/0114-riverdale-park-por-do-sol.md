@@ -42,4 +42,4 @@ O dono pediu "a parte de Riverdale Park com aquela vista bonita que temos para o
 
 ## Notas posteriores
 *(append-only)*
-- Nenhuma até o momento.
+- 2026-12-23, [0122](0122-ceu-da-cidade.md): o céu da cidade passa a existir fora desta área; o domo do pôr do sol continua sendo desenhado por cima dele. A PR 127 (0119) troca `transparent: true` por `CustomBlending` no domo, senão ele pinta por cima dos prédios.
