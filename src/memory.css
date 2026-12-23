@@ -1,15 +1,4 @@
-.memory-album {
-  display: grid;
-  gap: 10px;
-  margin: 22px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.memory-album .album-entry { min-height: 66px; }
-.memory-album .album-entry small { color: #566658; }
-.memory-album .album-entry-icon { position: relative; overflow: hidden; }
-.memory-photo img, .album-entry-image { object-fit: cover; }
+.memory-photo img { object-fit: cover; }
 
 .memory-photo img {
   display: block;
@@ -19,8 +8,7 @@
   border-radius: 12px;
 }
 
-.album-entry-image { position: absolute; inset: 0; width: 100%; height: 100%; }
-.memory-photo img[hidden], .album-entry-image[hidden] { display: none; }
+.memory-photo img[hidden] { display: none; }
 .memory-photo img:not([hidden]) + .memory-art { display: none; }
 
 .memory-narrative {

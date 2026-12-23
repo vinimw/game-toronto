@@ -45,3 +45,6 @@ O estudo do quimono foi derivado do STL `asian-girl-in-kimono.stl` fornecido pel
 
 - **Postcard da cama (spec 0123):** `public/assets/memories/*.webp`, recortes da imagem aprovada e fornecida pelo usuário (`docs/references/memories/cama-postcard-aprovado-v3.webp`), feitos por `tools/art/build_memory_postcard.py`. Autoria e licença de redistribuição não informadas.
 - **Fontes manuscritas das memórias (spec 0123):** Caveat, Shantell Sans (pacotes `@fontsource` 5.3.1, subconjunto latino) e Gamja Flower ([Google Fonts](https://github.com/google/fonts/tree/main/ofl/gamjaflower), só as letras usadas), todas sob a SIL Open Font License 1.1, copiada em `public/assets/memories/fonts/OFL.txt`.
+
+- **Álbum de memórias (spec 0125):** `public/assets/memories/album/header.webp`, recorte do modelo fornecido pelo usuário (`docs/references/memories/album-modelo.webp`), e `home-bed.webp`, recorte do postcard aprovado; autoria e licença de redistribuição não informadas. As outras miniaturas são fotos do próprio jogo. Montagem em `tools/art/build_memory_album.py`.
+- **Source Serif 4 (spec 0125):** `source-serif-4-700.woff2`, pacote `@fontsource/source-serif-4` 5.3.2, SIL Open Font License 1.1, copiada em `public/assets/memories/fonts/OFL.txt`.

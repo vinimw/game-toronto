@@ -91,13 +91,12 @@ export function createProgression(gs,{memories=[],achievements=[],now=()=>new Da
 }
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// The achievements list under the album: locked ones keep their name hidden until unlocked.
+// The achievements tab of the album: locked ones keep their name hidden until unlocked.
 export function achievementsMarkup(achievements,state){
-  if(!achievements.length)return '<h3 class="album-section">Achievements</h3><p class="memory-copy album-empty">No achievements yet. They unlock from specific things you do in the world.</p>';
-  const rows=achievements.map(a=>{
+  if(!achievements.length)return '<p class="album-empty">No achievements yet. They unlock from specific things you do in the world.</p>';
+  return `<ul class="album-achievements">${achievements.map(a=>{
     const done=Boolean(state.achievements?.[a.id]);
-    return `<li><div class="album-entry${done?'':' album-locked'}" data-achievement="${esc(a.id)}"><span class="album-entry-icon" aria-hidden="true">${done?'★':'☆'}</span>`+
-      `<span><b>${done?esc(a.name):'Locked achievement'}</b><small>${done?esc(a.description):'Keep exploring to unlock it.'}${a.synthetic&&done?' · synthetic demo':''}</small></span></div></li>`;
-  }).join('');
-  return `<h3 class="album-section">Achievements</h3><ul class="memory-album">${rows}</ul>`;
+    return `<li${done?'':' class="album-locked"'} data-achievement="${esc(a.id)}"><span aria-hidden="true">${done?'★':'☆'}</span>`+
+      `<div><b>${done?esc(a.name):'Locked achievement'}</b><small>${done?esc(a.description):'Keep exploring to unlock it.'}${a.synthetic&&done?' · synthetic demo':''}</small></div></li>`;
+  }).join('')}</ul>`;
 }

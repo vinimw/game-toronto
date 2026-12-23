@@ -53,3 +53,4 @@ O dono pediu uma animação na entrada do postcard, três tipos (normal, raro e 
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-23 · [0125](0125-album-de-memorias.md): o álbum deixou de ser lista e passou a ter blocos numerados, com data da descoberta e conquistas em aba própria.

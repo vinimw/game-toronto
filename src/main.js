@@ -14,7 +14,7 @@ import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
 import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
 import {createEconomy,formatClock,PRICES} from './economy.js';
-import {createProgression,achievementsMarkup} from './progression.js';
+import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
 import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
 import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
@@ -40,6 +40,7 @@ import * as THREE from 'three';
 import './styles.css';
 import './mobile-hud.css';
 import './memory.css';
+import './memory-album.css';
 import './map-hud.css';
 import './loading-screen.css';
 import './subway-travel.css';
@@ -48,7 +49,8 @@ import {regionManifest} from './regions.js';
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
 import {memories,nearbyMemory} from './memories.js';
-import {ENTRANCE_MS,albumMarkup,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
+import {ENTRANCE_MS,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
+import {albumProgress,albumSlots,mountAlbum} from './memory-album.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
@@ -426,7 +428,8 @@ updateMemoryProgress();
 function updateMemoryProgress(){
   // The mission card is about the park's memory; the home ones (spec 0118) only count in the album.
   const mission=memories.filter(memory=>memory.regionId!==HOME_ID),count=mission.filter(memory=>isUnlocked(memory.id)).length;
-  $('album-count').textContent=albumMemories.filter(memory=>isUnlocked(memory.id)).length+'/'+albumMemories.length;
+  const album=albumProgress(albumMemories,gameState.state);
+  $('album-count').textContent=album.unlocked+'/'+album.total;
   $('mission-progress').textContent=count+'/'+mission.length;
   $('mission-progress').setAttribute('aria-label',count+' of '+mission.length+' memories');
   if(mission.length&&count===mission.length)completeMission();
@@ -549,7 +552,7 @@ function playEntrance(box){
   endEntrance=()=>{clearTimeout(timer);for(const type of events)layer.removeEventListener(type,skip,true);card.classList.remove('postcard-entering');endEntrance=null;};
 }
 function showMemory(memory,{firstOpening=false,entrance=false}={}){
-  const opened=albumMemories.filter(entry=>isUnlocked(entry.id)),at=opened.findIndex(entry=>entry.id===memory.id);
+  const opened=albumSlots(albumMemories).filter(entry=>entry&&isUnlocked(entry.id)),at=opened.findIndex(entry=>entry.id===memory.id);
   endEntrance?.();
   showModal(memoryMarkup(memory,firstOpening,{language:settings.get('memoryLanguage'),
     entrance:entrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches,preview:postcardPreview,
@@ -566,18 +569,14 @@ function showMemory(memory,{firstOpening=false,entrance=false}={}){
   };
   for(const button of box.querySelectorAll('[data-memory-go]'))button.onclick=()=>showMemory(opened.find(entry=>entry.id===button.dataset.memoryGo));
   for(const button of box.querySelectorAll('[data-preview-rarity]'))button.onclick=()=>showMemory({...memory,rarity:button.dataset.previewRarity},{entrance:true});
-  box.querySelector('[data-memory-album]').onclick=()=>{closeModal();showAlbum();};
+  box.querySelector('[data-memory-album]').onclick=()=>showAlbum(memory.id);
 }
-function showAlbum(){
-  if(manager.loading||modalOpen||mapOpen)return;
-  showModal(albumMarkup(albumMemories,gameState.state,settings.get('memoryLanguage'))+achievementsMarkup(albumAchievements,gameState.state));
-  showPhotoFallbacks($('modal-content'));
-  for(const button of $('modal-content').querySelectorAll('[data-open-memory]')){
-    button.onclick=()=>{
-      const memory=albumMemories.find(entry=>entry.id===button.dataset.openMemory);
-      if(memory&&isUnlocked(memory.id))showMemory(memory);
-    };
-  }
+// `selected`: the memory shown in the panel, when coming back from its card.
+function showAlbum(selected){
+  if(manager.loading||mapOpen||(modalOpen&&!selected))return;
+  showModal('');
+  mountAlbum($('modal-content'),{memories:albumMemories,achievements:albumAchievements,state:gameState.state,
+    language:settings.get('memoryLanguage'),selected,onOpen:memory=>showMemory(memory)});
 }
 function showHelp(){
   if(manager.loading)return;
@@ -607,7 +606,7 @@ function showToast(msg,duration=3000){
   showToast.timer=setTimeout(hideToast,duration);
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
-$('btn-album').addEventListener('click',showAlbum);$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();$('btn-help').addEventListener('click',showHelp);
+$('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();$('btn-help').addEventListener('click',showHelp);
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;
