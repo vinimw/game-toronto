@@ -1071,7 +1071,8 @@ function beginFarewellDrive(){
   car.place(pose,y);
   avatar.root.position.set(pose.x,y,pose.z);avatar.root.rotation.y=pose.yaw;avatar.root.visible=false;avatar.resetMotion();
   current.yaw=view.yaw=pose.yaw;current.distance=Math.max(current.distance,9);current.pitch=.3;
-  Object.assign(view,{distance:4,pitch:current.pitch}); // the camera starts close and drawn back, so it is never behind a wall of the streetrecentering.reset();coupledRig.reset(pose.yaw);cameraClearance=null;
+  Object.assign(view,{distance:4,pitch:current.pitch}); // the camera starts close and drawn back, so it is never behind a wall of the street
+  recentering.reset();coupledRig.reset(pose.yaw);cameraClearance=null;
   $('app').classList.add('farewell-ride');
   farewellScreen.show(trip,{onPause:paused=>stats.streaming?.setFrozen?.(paused)});
 }
@@ -1101,12 +1102,13 @@ function rideFarewell(dt){
   ride.ease+=((built?follow:Math.min(follow,.1))-ride.ease)*Math.min(1,dt*3);
   trip.step(dt,ride.ease);
   const pose=trip.pose,height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
-  // The ground under the car, without the jump where a bridge ends: it follows at most a gentle slope.
-  const ground=height(pose.x,pose.z),moved=Math.abs(trip.distance-(ride.lastDistance??trip.distance));ride.lastDistance=trip.distance;
-  ride.y=ride.y===undefined?ground:ride.y+Math.max(-.3*moved-.02,Math.min(.3*moved+.02,ground-ride.y));
-  const y=ride.y,front=route.pose(Math.min(route.length,trip.distance+2.5)),back=route.pose(Math.max(0,trip.distance-2.5));
+  // The car stands on the ground exactly. The camera's target (the hidden passenger) follows it a little behind, so the drop at the end of
+  // a bridge moves the car, not the view.
+  const y=height(pose.x,pose.z),moved=Math.abs(trip.distance-(ride.lastDistance??trip.distance));ride.lastDistance=trip.distance;
+  ride.eye=ride.eye===undefined?y:ride.eye+(y-ride.eye)*(1-Math.exp(-moved/6));
+  const front=route.pose(Math.min(route.length,trip.distance+2.5)),back=route.pose(Math.max(0,trip.distance-2.5));
   car.place(pose,y,Math.atan2(height(front.x,front.z)-height(back.x,back.z),5));
-  avatar.root.position.set(pose.x,y,pose.z);avatar.root.rotation.y=pose.yaw;
+  avatar.root.position.set(pose.x,ride.eye,pose.z);avatar.root.rotation.y=pose.yaw;
   current.yaw=advanceCameraYaw(current.yaw,pose.yaw,dt,{rate:2.2});
   farewellScreen.update();
   if(trip.done&&(ride.hold+=dt)>2.6)finishFarewell();
