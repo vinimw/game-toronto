@@ -9,6 +9,7 @@ import {TREE_PACK_KEY} from '../toronto-tree-models.js';
 import {addMemoryMarkers} from '../memory-markers.js';
 import {memories} from '../memories.js';
 import {createWorldMarkers} from '../world-markers.js';
+import {createHomeSounds} from './home-sounds.js';
 import {buildHomeArt} from './home-art.js';
 import {DELIVERY,DISHES} from './home-actions.js';
 import {ANCHORS,HOME_BBOX,HOME_ID,HANGING,HOME_RADIUS,HOME_SCALE,HOME_SPAWN,MEMORY_SPOTS,homeCameraWalls,homeSolids,nearestAnchor,placed,toWorld} from './home-layout.js';
@@ -43,6 +44,10 @@ function buildHome(scene,world,{pack,release}){
   for(const m of markers.markers.values())m.group.scale.set(.34,.5,.34);
   scene.add(markers.root);
   const canWalk=createWalkTest(world.features,world.bbox);
+  const [bathEast,bathNorth]=toWorld([2.15,10.5]),sounds=createHomeSounds({
+    spots:Object.fromEntries(Object.entries(ANCHORS).map(([id,a])=>[id,toWorld(a.at)])),
+    floorAt:([x,z])=>z<0?'deck':x<bathEast&&z>bathNorth?'tile':'wood',
+  });
   let quality='high',offered=()=>true;
   const show=(name,on)=>{if(art.items[name])art.items[name].visible=on;};
   const above=([x,y,z])=>{const [px,pz]=placed([x,z]);return [px,y,pz];},
@@ -55,8 +60,9 @@ function buildHome(scene,world,{pack,release}){
     updateCharacterShadow:position=>shadow(position,quality),
     animateMemoryMarkers(time){glow(time);art.animate(time);markers.update(time,[0,0],{wanted:offered});},
     // The pictures of the trees belong to the asset manager, which may still use them outside.
-    dispose(){for(const tree of [...art.trees.children]){tree.removeFromParent();tree.geometry.dispose();tree.material.dispose();tree.dispose();}release();},
+    dispose(){sounds?.dispose();for(const tree of [...art.trees.children]){tree.removeFromParent();tree.geometry.dispose();tree.material.dispose();tree.dispose();}release();},
     home:{
+      sounds,
       near:position=>nearestAnchor(position),
       revision:-1, // of the home actions this scene last drew
       // Shows what is being made and what waits: `task` is the spot at work, `offers(id)` whether that spot offers anything.

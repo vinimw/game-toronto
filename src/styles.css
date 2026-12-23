@@ -215,3 +215,6 @@ button{touch-action:manipulation}
 .config-money{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid #eadfd2;font-size:14px;color:#43584b}
 .config-money button{min-height:44px;padding:0 18px;border:1px solid #eadfd2;border-radius:11px;background:#f6f1e7;color:#43584b;font-weight:700}
 .config-money button:hover{background:#efe6d8}
+.config-level{display:flex;align-items:center;gap:14px;min-height:44px;margin-top:6px;padding:0 14px;font-size:14px;font-weight:700;color:#34463c}
+.config-level input{flex:1;min-width:0;height:44px;accent-color:#b75d70}
+.config-level:has(:disabled){opacity:.5}

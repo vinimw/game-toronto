@@ -101,7 +101,7 @@ export function createHomeActions(economy,gs){
         const result=economy.purchase({eventId:economy.nextEventId(HOME_LOCATION+':'+option.id),locationId:HOME_LOCATION,productId:option.productId});
         if(!result.ok)return {option,result};
         waiting().door=option.id;save();
-        return {option,result:{...result,message:`Knock, knock! Your ${option.name} is at the front door ($${PRODUCTS[option.productId].price} paid). Go pick it up.`}};
+        return {option,result:{...result,message:`Ding-dong! Your ${option.name} is at the front door ($${PRODUCTS[option.productId].price} paid). Go pick it up.`}};
       }
       const h=waiting();if(option.id===COFFEE.id)h.coffee=true;else h.table=option.id;save();
       return {option,result:{ok:true,message:option.done}};
