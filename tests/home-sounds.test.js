@@ -1,15 +1,16 @@
 // Spec 0120: the sounds of the apartment.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import * as synth from '../src/home/home-sound-synth.js';
-import {createFootfalls,placeSound} from '../src/home/home-sounds.js';
+import {STEP_CLIPS,createStepClock,cutSteps,placeSound} from '../src/home/home-sounds.js';
 import {FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
 import {COFFEE,DISHES} from '../src/home/home-actions.js';
 
 const {RATE}=synth;
 test('every sound is audible, never clips, and ends in silence unless it repeats',()=>{
-  const once={doorbell:synth.doorbell(),plate:synth.plate(),done:synth.coffeeDone()};
-  for(const floor of ['wood','tile','deck'])for(const seed of [1,2,3,4])once[floor+seed]=synth.step(floor,seed);
+  const once={doorbell:synth.doorbell(),plate:synth.plate(),eating:synth.eating(),drinking:synth.drinking(),done:synth.coffeeDone()};
+  for(const floor of ['wood','tile'])for(const seed of [1,2,3,4])once[floor+seed]=synth.step(floor,seed);
   for(const [name,data] of Object.entries({...once,cooking:synth.cooking(),coffee:synth.coffee()})){
     let peak=0;for(const v of data){assert.ok(Number.isFinite(v));peak=Math.max(peak,Math.abs(v));}
     assert.ok(peak>.3&&peak<=.9,name+' '+peak);
@@ -26,12 +27,34 @@ test('cooking and brewing repeat without a click for as long as they take',()=>{
   }
 });
 
-test('one step is heard each time a foot lands, and none while standing',()=>{
-  const falls=createFootfalls();let steps=0;
-  const walk=(seconds,fps,moving=true)=>{for(let i=0;i<seconds*fps;i++){const t=i/fps*Math.PI*2,foot=p=>({ahead:.3*Math.sin(p),height:.12+Math.max(0,Math.cos(p))*.12});steps+=falls([foot(t),foot(t+Math.PI)],moving,1/fps).length;}};
-  walk(5,60);assert.ok(steps>=9&&steps<=10,'two a second: '+steps);steps=0;walk(5,60,false);assert.equal(steps,0);
-  walk(5,12);assert.ok(steps>=9&&steps<=11,'also at 12 frames per second: '+steps);
-  steps=0;const shuffle=createFootfalls();for(let i=0;i<60;i++)steps+=shuffle([{ahead:Math.sin(i)*.02,height:.12},{ahead:0,height:.12}],true,1/60).length;assert.equal(steps,0,'a small shuffle is not a step');
+test('each step is booked for the moment the foot lands, whatever the frame rate and the delay of the speakers',()=>{
+  for(const fps of [60,30,12])for(const latency of [0,.04,.2]){
+    const clock=createStepClock({picture:0}),rate=1.2,dt=1/fps,heard=[];
+    for(let i=0;i<5*fps;i++){const t=i*dt,wait=clock({phase:t*rate%1,rate},dt,latency);if(wait!==null)heard.push(t+wait+latency);}
+    const label=fps+' fps, '+latency+' s';
+    assert.ok(heard.length>=11&&heard.length<=12,label+': '+heard.length);
+    heard.forEach((at,i)=>assert.ok(Math.abs(at-(i+1)*.5/rate)<.002,label+': step '+i+' at '+at));
+  }
+});
+
+test('standing, starting and changing clips make no extra step',()=>{
+  const clock=createStepClock({picture:0}),walk=phase=>clock({phase,rate:1},1/60);
+  assert.equal(clock(null,1/60),null);assert.equal(clock({phase:.49,rate:0},1/60),null);
+  assert.equal(walk(0),null,'the first frame of a walk is not a landing');assert.equal(walk(.02),null);
+  assert.equal(walk(.7),null,'a jump inside the clip');
+  assert.ok(walk(.96)>.03);assert.equal(walk(.98),null,'booked once');assert.equal(walk(.01),null);
+  assert.equal(clock(null,1/60),null);assert.equal(walk(.1),null);
+});
+
+test('the balcony steps are clean cuts of the recording: they start at once and end in silence',async()=>{
+  const file=await readFile(new URL('../public/assets/home/balcony-steps.wav',import.meta.url));
+  const steps=cutSteps(file.buffer.slice(file.byteOffset,file.byteOffset+file.length));
+  assert.equal(steps.length,STEP_CLIPS);assert.ok(file.length<50_000);
+  for(const {rate,data} of steps){
+    const peak=data.reduce((m,v)=>Math.max(m,Math.abs(v)),0);assert.ok(peak>.5&&peak<=.9);
+    assert.ok(data.findIndex(v=>Math.abs(v)>peak*.3)/rate<.012);assert.ok(Math.abs(data.at(-1))<1e-3);
+  }
+  assert.throws(()=>cutSteps(file.buffer.slice(file.byteOffset,file.byteOffset+1044)),/incomplete/);
 });
 
 test('sounds get quieter with distance and come from their side',()=>{

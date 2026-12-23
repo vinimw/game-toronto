@@ -1,4 +1,4 @@
-// Spec 0120: the sounds of the apartment, made from noise and decaying tones. No recording and no file: each function returns the samples
+// Spec 0120: the sounds of the apartment, made from noise and decaying tones. No recording (only the balcony steps are one): each function returns the samples
 // of one mono sound, always the same for the same seed. Pure code, so the tests and the review tool can listen to it without a browser.
 import {seeded} from '../geo.js';
 
@@ -43,7 +43,6 @@ function seamless(out,from,to,blend=.25){
 const FLOORS={
   wood:{modes:[[92,.8,.034],[168,.7,.026],[315,.45,.018],[640,.2,.01]],noise:[1500,.9,.011,.7],peak:.8},
   tile:{modes:[[150,.45,.018],[1180,.16,.012],[2350,.1,.008]],noise:[3400,.8,.007,.7],peak:.7},
-  deck:{modes:[[118,1,.055],[232,.8,.045],[405,.5,.03]],noise:[1100,.9,.014,.45],peak:.85},
 };
 export function step(floor,seed=1){
   const {modes,noise:[centre,q,decay,amount],peak}=FLOORS[floor],random=seeded(seed*97+floor.length),out=blank(.42),tune=.93+random()*.14,gap=.075+random()*.025;
@@ -83,6 +82,21 @@ export function plate(){
   return level(out,.5);
 }
 
+// Eating: the fork on the plate, then soft bites with the mouth closed, twice over.
+export function eating(){
+  const random=seeded(61),out=blank(3.2);
+  const fork=(at,k)=>{ring(out,at,[[2140,.16,.045],[3380,.12,.03],[5120,.06,.02]],k);hiss(out,at,.03,4600,1.2,burst(.0005,.003,.5*k),random);};
+  const chew=(at,k)=>{ // many small crumbs giving way, over a dull closing of the jaw
+    hiss(out,at,.17,420,.8,t=>.9*k*Math.sin(Math.min(1,t/.17)*Math.PI)**2,random);
+    for(let i=0;i<11;i++)hiss(out,at+random()*.12,.03,800+random()*1300,1.3,burst(.0015,.004+random()*.004,(.5+random())*k),random);
+  };
+  fork(.02,1);fork(.13,.55);
+  [.5,.84,1.17].forEach((at,i)=>chew(at,1-i*.18));
+  fork(1.62,.8);
+  [2.05,2.38,2.7].forEach((at,i)=>chew(at,.95-i*.2));
+  return level(out,.45);
+}
+
 // Coffee: the pump hums, water bubbles through and drips into the pot. The end of it repeats.
 export const COFFEE_LOOP=[1.4,5.4];
 export function coffee(){
@@ -102,5 +116,18 @@ export function coffeeDone(){
   const random=seeded(30),out=blank(1.5);
   hiss(out,0,1.5,3000,.6,t=>(t<.08?t/.08:Math.exp(-(t-.08)/.32))*(.7+.3*Math.sin(TAU*17*t)),random);
   for(let t=.02;t<.75;t+=.035+random()*.06)bubble(out,t,180+random()*260,.05,.35*(1-t));
+  return level(out,.45);
+}
+// Drinking: two sips, each swallowed, and the cup back on the counter.
+export function drinking(){
+  const random=seeded(73),out=blank(2.9);
+  const sip=(at,k)=>{
+    const seconds=.42,rise=t=>Math.min(1,t/.1)*Math.min(1,(seconds-t)/.05),flutter=t=>.65+.35*Math.sin(TAU*(23+t*14)*t);
+    hiss(out,at,seconds,1500,1.4,t=>k*rise(t)*flutter(t)*(1-t/seconds*.6),random);hiss(out,at,seconds,2900,1.6,t=>k*rise(t)*flutter(t)*(.25+t/seconds*.6),random); // it gets brighter as the lips close
+    for(let i=0;i<5;i++)bubble(out,at+.06+random()*.3,500+random()*500,.03,.12*k);
+    const gulp=at+seconds+.14;bubble(out,gulp,170,.09,.5*k);bubble(out,gulp+.1,240,.06,.32*k);hiss(out,gulp,.06,700,1,burst(.004,.012,.5*k),random);
+  };
+  sip(.03,.8);sip(1.12,.7);
+  ring(out,2.25,[[310,.4,.022],[1650,.22,.035],[2780,.12,.025]],.7);hiss(out,2.25,.04,2400,1,burst(.0007,.005,.6),random);ring(out,2.33,[[330,.2,.02],[1700,.1,.03]],.5);
   return level(out,.45);
 }

@@ -919,7 +919,7 @@ function runHomeAction(id){
   if(!offer)return;
   if(offer.use){
     const result=homeActions.use(id);
-    if(result.consumed)applyEffects(true);
+    if(result.consumed){applyEffects(true);stats.home?.sounds?.done(id==='coffee'?'drink':'eat');}
     showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?4500:2500);
     return;
   }
@@ -1860,7 +1860,7 @@ function animate(now){
     discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
-  stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,moving:motion.speed>.3});
+  stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride:motion.speed>.3?avatar.stride:null});
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
