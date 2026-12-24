@@ -161,8 +161,8 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   // Spec 0072: bridge decks are ground too; `land` is what lies under them.
   const spans=spanDecks([...(water?.spans??[]),...LAND_SPANS],land); // spec 0085: the land bridges too
   const main=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
-  // Spec 0109: only points north of the grid look for a patch.
-  const north=terrain.zAt(0),at=patches.length?(x,z)=>{const p=z<north?patchAt(x,z):null;return p?p.at(x,z):main(x,z);}:main;
+  // Spec 0109: only points north of the grid look for a patch; spec 0134: and so do those east of it (Danforth Ave to Woodbine Beach).
+  const north=terrain.zAt(0),east=terrain.xAt(terrain.width-1),at=patches.length?(x,z)=>{const p=z<north||x>east?patchAt(x,z):null;return p?p.at(x,z):main(x,z);}:main;
   const surface={...terrain,at};
   return {
     ...terrain,at,land,spans,trenches,water:lake,patches,patchAt,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
