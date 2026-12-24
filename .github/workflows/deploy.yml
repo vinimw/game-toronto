@@ -31,6 +31,8 @@ jobs:
       - name: Build Pages site
         env:
           PAGES_BASE_PATH: ${{ vars.PAGES_BASE_PATH || format('{0}/', steps.pages.outputs.base_path) }}
+          GAME_ACCESS_CODE: ${{ secrets.GAME_ACCESS_CODE }}
+          ACCESS_CODE_REQUIRED: '1'
         run: npm run build
       - name: Verify public files
         run: node tools/check-pages-dist.mjs

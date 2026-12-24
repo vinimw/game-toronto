@@ -57,7 +57,7 @@ export function buildStreetcarStops(line,bounds,{sector='toronto-streetcar',qual
     }
   }
   // ---- Platforms ----
-  for(const platform of line.platforms){
+  for(const platform of line.finished?line.platforms:[]){
     const stop=line.stops.find(q=>q.platform===platform);
     if(!platform.s){
       // St Clair Station's loop: a paved platform beside the track, with its sign.
@@ -134,11 +134,13 @@ export function buildStreetcarStops(line,bounds,{sector='toronto-streetcar',qual
   // Over the ramps the wire comes down to the tunnel's roof.
   const wireY=p=>{const f=line.rampHeight(p.x,p.z),g=height(p.x,p.z);return f===null?g+WIRE:Math.max(f+TUNNEL.clear-.35,Math.min(g+WIRE,f+WIRE));};
   const portals=line.tunnels.map(t=>t.portal);
-  for(const r of [-1.75,1.75])for(let d=line.from;d<line.to;d+=6){
+  // Spec 0138: a line on a street as OSM maps it has its wires over its own track, end to end.
+  if(!line.finished)for(let d=TUNNEL.inside;d<line.route.length-TUNNEL.inside;d+=6){const p=line.route.at(d),q=line.route.at(d+6);wire(p,q,wireY(p),wireY(q));}
+  if(line.finished)for(const r of [-1.75,1.75])for(let d=line.from;d<line.to;d+=6){
     if(portals.length>1&&d+6>Math.min(...portals)&&d<Math.max(...portals))continue;
     const p=at(d,r),q=at(Math.min(line.to,d+6),r);wire(p,q,wireY(p),wireY(q));}
   // Past the avenue's straight part, along St Clair Station's loop.
-  for(let d=line.route.length*.35;d<line.route.length*.65;d+=3){const p=line.route.at(d),q=line.route.at(d+3);
+  if(line.finished)for(let d=line.route.length*.35;d<line.route.length*.65;d+=3){const p=line.route.at(d),q=line.route.at(d+3);
     if(line.axis.project([p.x,p.z]).s<line.to-.5)continue;wire(p,q,height(p.x,p.z)+WIRE,height(q.x,q.z)+WIRE);}
   // ---- Soil squares under the avenue's trees ----
   for(const t of trees){if(!inside(t))continue;const y=height(t.x,t.z);

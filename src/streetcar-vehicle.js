@@ -91,18 +91,18 @@ function buildLeaf(){
   add(mid-.1,.16,[.1,.9,.035],POLE);
   box.dispose();return body.geometry();
 }
-function signTexture(){
+function signTexture(sign){
   if(typeof document==='undefined')return null;
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=80;const c=canvas.getContext('2d');
-  c.fillStyle='#0b0c0d';c.fillRect(0,0,512,80);c.fillStyle='#ffb52e';c.textBaseline='middle';c.textAlign='center';c.font='bold 58px Arial, Helvetica, sans-serif';c.fillText('512 ST CLAIR',256,43,480);
+  c.fillStyle='#0b0c0d';c.fillRect(0,0,512,80);c.fillStyle='#ffb52e';c.textBaseline='middle';c.textAlign='center';c.font='bold 58px Arial, Helvetica, sans-serif';c.fillText(sign,256,43,480);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
 
 // Draws up to `capacity` cars: one instanced mesh per section kind, its glass, the door leaves and the front sign.
-export function createStreetcarModel({capacity=8,quality='high'}={}){
+export function createStreetcarModel({capacity=8,quality='high',sign='512 ST CLAIR'}={}){
   const root=new THREE.Group();root.name='toronto:streetcars';
   const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.12}),pane=new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.34,roughness:.08,metalness:.2,depthWrite:false});
-  const texture=signTexture(),signMaterial=new THREE.MeshBasicMaterial({map:texture,color:texture?0xffffff:0xffb52e});
+  const texture=signTexture(sign),signMaterial=new THREE.MeshBasicMaterial({map:texture,color:texture?0xffffff:0xffb52e});
   const meshes=new Map(),make=(name,geometry,material,count,shadow)=>{
     const mesh=new THREE.InstancedMesh(geometry,material,count);mesh.name='toronto:streetcar:'+name;mesh.frustumCulled=false;mesh.count=0;mesh.castShadow=shadow&&quality!=='low';mesh.receiveShadow=shadow;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.setColorAt(0,new THREE.Color(1,1,1));root.add(mesh);meshes.set(name,mesh);return mesh;};

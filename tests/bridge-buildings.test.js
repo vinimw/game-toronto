@@ -46,7 +46,7 @@ for(const {sector,building} of BRIDGES){
   });
 }
 
-// Spec 0135: the glass passage over Mount Pleasant Rd (building 995774008, `building:min_level=1`, no `min_height`) had a setback strip across the street.
+// Spec 0143: the glass passage over Mount Pleasant Rd (building 995774008, `building:min_level=1`, no `min_height`) had a setback strip across the street.
 test('a passage raised by building:min_level has no facing edge over the street',async()=>{
   const data=await read('toronto_34_-11'),w=corridorWorld({city:{}},data);
   const b=data.buildings.find(f=>f.osmId===995774008);
@@ -55,7 +55,7 @@ test('a passage raised by building:min_level has no facing edge over the street'
   assert.ok(!w.facing.some(e=>mine(e.a)&&mine(e.b)&&Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])>10),'no long facing edge (the walls over the street) on the passage');
 });
 
-// Spec 0135: Sterling Rd runs under the raised connector of the Nestle building: the ground-level outline is split into its two wings.
+// Spec 0143: Sterling Rd runs under the raised connector of the Nestle building: the ground-level outline is split into its two wings.
 test('Sterling Rd is not crossed by a ground-level outline of the Nestle building',async()=>{
   const data=await read('toronto_8_-1'),w=corridorWorld({city:{}},data);
   const road=data.roads.find(r=>r.name==='Sterling Road'&&r.points.some(p=>Math.abs(p[0]-1672)<12));

@@ -220,7 +220,7 @@ const MADE_AT_HOME={ // number on the card, layers that move over the picture
   bathtub:[6,['vine','towel','steam','thumb','scent','spark','glow','blink']],
 };
 test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06, in three languages, with pictures that move',async()=>{
-  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,7);
+  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,15,'clear of the numbers on the cards');
   for(const [name,[number,layers]] of Object.entries(MADE_AT_HOME)){
     const memory=memories.find(m=>m.id==='home-'+name);
     assert.equal(memory.number,number,'as its postcard says');assert.equal(rarityOf(memory),'normal');
@@ -233,11 +233,11 @@ test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06
     for(const file of [memory.image.src,memory.cover.src,...layers.map(layer=>`/assets/memories/${name}-${layer}.webp`)])assert.ok(HOSTED_FILES.includes(file.slice(1)),file);
   }
   const css=await readFile(new URL('../src/memory.css',import.meta.url),'utf8');
-  for(const [,rule] of css.matchAll(/^(?:\[data-motion=\w+\] )?\.postcard-motion-\w+ \{([^}]*)\}/gm))assert.doesNotMatch(rule,/animation/,'pictures only move when motion is allowed');
+  for(const [,rule] of css.matchAll(/^(?:\[data-motion=[\w-]+\] )?\.postcard-motion-\w+ \{([^}]*)\}/gm))assert.doesNotMatch(rule,/animation/,'pictures only move when motion is allowed');
 });
 
 test('spec 0128: the pictures of the home memories come from the owner\'s host once its address is set; the paper stays on the site',()=>{
-  assert.equal(HOSTED_FILES.length,49);
+  assert.equal(HOSTED_FILES.length,58);
   const version='?v='+MEMORY_ART_VERSION;
   for(const base of ['https://host.example/toronto','https://host.example/toronto/']){
     assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',base),'https://host.example/toronto/memories/coffee-vine.webp'+version);
@@ -266,4 +266,21 @@ test('spec 0128: a dish unlocks the kitchen memory a coffee the coffee one and a
   assert.deepEqual(make(COFFEE),only('home-coffee'));
   for(const order of DELIVERY)assert.deepEqual(make(order),only(),order.id+' has only arrived');
   assert.deepEqual(make({objectId:PICK_UP}),only('home-delivery'));
+});
+
+test('spec 0142: memory 07 opens after an iced coffee at Second Cup, and nothing else opens it',()=>{
+  const cup=memories.find(m=>m.id==='second-cup');
+  assert.equal(cup.number,7,'as its postcard says');assert.equal(rarityOf(cup),'normal');
+  const gs=createGameState({getItem:()=>null,setItem(){}}),engine=createProgression(gs,{memories});
+  let n=0;const buy=(locationId,productId)=>engine.handle({type:'purchase',transactionId:'t'+n++,locationId,productId,status:'committed'}).memories.map(m=>m.id);
+  for(const drink of ['coffee','iced-americano','matcha'])assert.deepEqual(buy('second-cup',drink),[],drink);
+  assert.deepEqual(buy('kream','iced-coffee'),[]);
+  assert.deepEqual(buy('second-cup','iced-coffee'),['second-cup']);assert.deepEqual(buy('second-cup','iced-coffee'),[],'only the first time');
+  for(const language of Object.keys(LANGUAGES)){
+    const html=memoryMarkup(cup,false,{language}),words=MEMORY_TEXTS['second-cup'][language];
+    for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),language+': '+part);
+    assert.match(html,/data-scene="cafe"/);assert.match(html,/second-cup-scene\.webp/);assert.doesNotMatch(html,/postcard-stamp/,'the stamp is part of the picture');
+  }
+  for(const name of ['scene','illustration','tassel','hand','flowers','steam','glow','blink'])assert.ok(HOSTED_FILES.includes(`assets/memories/second-cup-${name}.webp`),name);
+  assert.ok(HOSTED_FILES.includes(cup.cover.src.slice(1)));
 });
