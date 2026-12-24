@@ -17,6 +17,7 @@ export const DELIVERY=[
   {id:'hot-pot',note:'Simmering broth, meat and vegetables'},
   {id:'burger',note:'With fries on the side'},
 ].map(d=>({...d,name:PRODUCTS[d.id].name,seconds:6,busy:'Order placed · your courier is on the way…',objectId:'home:uber-eats',productId:d.id}));
+export const PICK_UP='home:front-door-order'; // the object of taking a delivery at the door (spec 0128)
 export const HOME_MENUS={
   stove:{eyebrow:'KITCHEN',title:'What are we cooking?',options:DISHES,foot:'Cooking at home is free. The boost starts when you eat.'},
   table:{eyebrow:'DELIVERY',title:'Uber Eats',options:DELIVERY,foot:'You pay when the order arrives at your door. The boost starts when you eat.'},
@@ -81,7 +82,7 @@ export function createHomeActions(economy,gs){
       if(id==='door'){
         if(!h.door)return {ok:false,message:'Your courier is almost here. Wait for your order.'};
         const meal=MEALS.get(h.door);h.table=h.door;h.door=null;save();
-        return {ok:true,message:`${meal.name} is on the table. Go there and eat it to get the boost.`};
+        return {ok:true,objectId:PICK_UP,message:`${meal.name} is on the table. Go there and eat it to get the boost.`};
       }
       if(id==='coffee'&&h.coffee){h.coffee=false;return consume(COFFEE,'Coffee finished · 2× Speed Boost for when you go out');}
       if(id==='table'&&h.table){const meal=MEALS.get(h.table);h.table=null;return consume(meal,`${meal.name} eaten · 2× Speed Boost for when you go out`);}

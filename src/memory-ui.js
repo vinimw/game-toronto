@@ -1,4 +1,5 @@
 import {assetUrl} from './asset-url.js';
+import {MOTION_LAYERS,memoryArtUrl} from './memory-art.js';
 import {regionManifest} from './regions.js';
 import {RARITIES,localizeMemory,rarityOf} from './memories.js';
 import {DEFAULT_LANGUAGE,LANGUAGES} from './memory-texts.js';
@@ -12,7 +13,7 @@ export const regionName=memory=>text(memory.place??regionManifest[memory.regionI
 export function imagePath({image}){
   const path=image?.src;
   return typeof path==='string'&&/^\/(?!\/)[\p{L}\p{N}._/ -]+$/u.test(path)&&
-    !path.split('/').some(part=>part==='..'||part==='.')?text(assetUrl(path)):null;
+    !path.split('/').some(part=>part==='..'||part==='.')?text(memoryArtUrl(path)):null;
 }
 const landscape=()=>'<div class="memory-art" aria-hidden="true"><div class="memory-sun">✦</div><div class="memory-hill"></div></div>';
 
@@ -43,15 +44,16 @@ function effectsMarkup(rarity){
   return `<div class="postcard-effects" aria-hidden="true">${rarity==='legendary'?'<b class="postcard-rays"></b>':''}<b class="postcard-halo"></b>${motes}</div>`;
 }
 
-// Spec 0128: layers laid over the picture that make it move (blinking eyelids, a swaying arm, candle light). All are decoration.
-const MOTION_LAYERS={balcony:['arm','glow','blink']};
+// Spec 0128: layers laid over the picture that make it move (blinking eyelids, a swaying arm, candle light, flour, steam), bottom first. All are decoration.
 const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
-  `<img class="postcard-motion postcard-motion-${name}" src="${text(assetUrl('/assets/memories/'+motion+'-'+name+'.webp'))}" alt="" aria-hidden="true">`).join('');
+  `<img class="postcard-motion postcard-motion-${name}" src="${text(memoryArtUrl('/assets/memories/'+motion+'-'+name+'.webp'))}" alt="" aria-hidden="true">`).join('');
 
+// In letters; a Korean one is as wide as two.
+const titleWidth=title=>title.length+(title.match(/[\uac00-\ud7a3]/g)?.length??0);
 // Spec 0123: paper, stamp and drawings are pictures; every word is text.
 function postcardMarkup(memory,rarity){
   const src=imagePath(memory),last=memory.paragraphs.length-1;
-  return `<div class="postcard"${langOf(memory)}>
+  return `<div class="postcard"${memory.long?` data-long${memory.long==='extra'||titleWidth(memory.title)>30?'="extra"':''}`:''}${langOf(memory)}>
       <div class="postcard-picture"${memory.motion&&src?` data-motion="${text(memory.motion)}"`:''}>${src?`<img src="${src}" alt="${text(memory.image.alt)}">`:''}${src?motionMarkup(memory):''}
         ${rarity==='normal'?'':`<p class="postcard-rarity" lang="en"><span>${RARITIES[rarity]}</span></p>`}</div>
       ${decor('sparkles-top')}${decor('sparkles-bottom')}${decor('stamp')}${decor('branch')}

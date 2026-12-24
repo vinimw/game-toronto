@@ -4,7 +4,7 @@
 - **Data:** 2026-12-23
 - **Área:** memorias, ui, assets
 - **Depende de:** 0123 (postcard da cama), 0125 (álbum), 0118 (pontos de memória da casa)
-- **Afeta:** `src/memories.js`, `src/memory-texts.js`, `src/memory-ui.js`, `src/memory.css`, `tools/art/build_balcony_postcard.py`, `tools/art/memory-font-letters.txt`, `tools/check-pages-dist.mjs`, `public/assets/memories/`, `tests/memories.test.js`, `tests/parkwood-home.test.js`
+- **Afeta:** `src/memories.js`, `src/memory-texts.js`, `src/memory-ui.js`, `src/memory.css`, `tools/art/build_balcony_postcard.py`, `tools/art/memory-font-letters.txt`, `tools/check-pages-dist.mjs`, `public/assets/memories/`, `tests/memories.test.js`, `tests/parkwood-home.test.js`, `tools/art/build_kitchen_postcard.py`, `src/main.js`, `src/spawn-link.js`, `src/home/home-layout.js`, `src/home/home-scene.js`, `tools/art/build_coffee_postcard.py`, `tools/art/postcard_layers.py`, `tools/art/build_delivery_postcard.py`, `src/home/home-actions.js`, `tools/art/build_bathtub_postcard.py`, `src/memory-art.js`, `tools/memory-art.mjs`, `vite.config.js`, `.gitignore`
 - **Specs lidas antes de começar:** 0123, 0125, 0118
 
 ## Contexto
@@ -39,3 +39,54 @@ O dono entregou a segunda memória escrita por ele (`assets/memories/2.png` e `2
 
 ## Notas posteriores
 *(append-only)*
+
+### Revisão 2 (2026-12-23): memória 03, a cozinha
+O dono aprovou a varanda e pediu que as memórias da casa entrem nesta mesma PR, uma a uma, com a animação de cada uma aprovada por ele.
+
+- **Como abre.** Não há ponto no mapa. Ao terminar de cozinhar qualquer prato no fogão (5 s), o cartão abre com a entrada normal; o aviso de que o prato está na mesa aparece ao fechar. Usa o `trigger` de `progression.js` (`home:stove`), então abre só na primeira vez; depois, pelo álbum. Café e entregas não abrem. Se houver um painel aberto, o cartão espera.
+- **Animação.** Coração de massa pulsa com uma luz em volta e as bochechas coram; braço, mão e rolo giram juntos até 1,5 grau em volta do ombro; farinha sobe da tigela, vapor sobe do prato, manjericão e planta da prateleira balançam. **Ninguém pisca**: os dois já riem de olhos fechados. A borda gasta do oval fica parada por cima. Com "reduzir movimento", tudo para e farinha e vapor somem.
+- **Títulos e textos longos.** `long:true` mantém o título em uma linha, como no cartão do dono, e aproxima os parágrafos. As outras memórias não mudam.
+- **Números no álbum.** Cozinha 03, banheira (provisória) 04 e, como o 04 era do parque, `memory-001` passou a 05. O salvamento guarda o id, então ninguém perde memória.
+- **Link de teste:** `?spawn=home-kitchen` começa ao lado do fogão.
+- **Alternativas:** abrir ao escolher o prato (cortaria o preparo) ou ao comer (o dono pediu no preparo); desenhar olhos abertos para piscar (mudaria a arte aprovada).
+- **Verificado no Chromium** (1280 × 800 e 390 × 780, três idiomas): cozinhar, abrir, trocar idioma, álbum, reabrir, aviso ao fechar e movimento reduzido.
+- **Pendente:** as sílabas novas do coreano na fonte manuscrita (`build_memory_font.py`); até lá elas usam a letra do aparelho e o teste da fonte falha. O dono ainda decide onde a arte fica hospedada; nada desta revisão foi enviado ao GitHub.
+
+### Revisão 3 (2026-12-24): memória 04, o café
+- **Como abre.** Igual à cozinha, com o `trigger` da cafeteira (`home:coffee-machine`): o cartão abre quando o primeiro café fica pronto (4 s). Pratos e entregas não a abrem.
+- **Animação.** As xícaras sobem a partir dos cotovelos e se tocam; o coração de vapor some um pouco, volta no toque e bate duas vezes; os dois piscam; sai vapor das xícaras e do bule; a luz da janela respira; flores e plantas balançam. Com "reduzir movimento", fica a arte parada, com o coração.
+- **Números no álbum.** Café 04; a banheira (provisória) foi para 06, e `memory-001` ficou no 05 da revisão 2, para não mudar de novo.
+- **Link de teste:** `?spawn=home-coffee` começa ao lado da cafeteira.
+- **Código da arte:** o que a cozinha e o café têm em comum foi para `tools/art/postcard_layers.py`; as imagens da cozinha saem idênticas.
+- **Alternativas:** abrir ao beber o café (o dono pediu no preparo); só animar o vapor (as xícaras se tocando são o gesto do desenho).
+- **Verificado no Chromium** (1280 × 800 e 390 × 780, três idiomas): preparar, abrir, trocar idioma, álbum, reabrir, segundo café sem reabrir e movimento reduzido.
+- **Pendente:** o mesmo da revisão 2 (fonte coreana e onde hospedar a arte).
+
+### Revisão 4 (2026-12-24): memória 05, a entrega na porta
+- **Como abre.** Ao pegar o pedido do Uber Eats na porta de casa, na primeira vez. Pegar o pedido virou uma interação própria (`home:front-door-order`): a chegada do pedido, os pratos e o café não a abrem.
+- **Animação.** A batatinha vai duas vezes até a boca e os três risquinhos saltam ("no flagra"); a sacola balança na mão, com vapor; os dois piscam; as luminárias respiram; as plantas balançam. Com "reduzir movimento", fica a arte parada.
+- **Título muito longo.** Com mais de 30 letras de largura (o coreano conta em dobro), o título diminui para caber em uma linha, sem cobrir o selo, e o texto fica um pouco menor. Hoje só acontece nesta memória, em inglês e coreano.
+- **Números no álbum.** Entrega 05; `memory-001` foi para o 07, porque a banheira já estava no 06.
+- **Link de teste:** `?spawn=home-delivery` começa ao lado da mesa, onde se faz o pedido; depois é só ir até a porta.
+- **Alternativas:** começar o link na porta (seria preciso ir até a mesa e voltar); abrir quando o pedido chega (o dono pediu ao pegar).
+- **Verificado no Chromium** (1280 × 800, 390 × 780 e 844 × 390, três idiomas): pedir, esperar, pegar na porta, abrir, trocar idioma, álbum, reabrir e movimento reduzido.
+- **Pendente:** o mesmo da revisão 2 (fonte coreana e onde hospedar a arte).
+
+### Revisão 5 (2026-12-24): memória 06, o banho
+Última memória da casa. A cena é no banheiro, então ela entra no ponto da banheira, no lugar do texto provisório; o id `home-bathtub` é o mesmo, e quem já a tinha continua com ela.
+- **Como abre.** Pela ação ao lado da banheira, como a cama e a varanda.
+- **Animação.** A florzinha e os brilhos flutuam dela até o nariz dele; os três risquinhos saltam e o joinha sobe duas vezes; os dois piscam; sai vapor do chuveiro; a luminária respira; a planta e a toalha balançam. Com "reduzir movimento", fica a arte parada.
+- **Textos longos.** `long:'extra'` usa o tamanho menor da revisão 4 mesmo com título curto.
+- **Números no álbum.** Banho 06; nada mais muda.
+- **Link de teste:** `?spawn=home-bathtub`.
+- **Verificado no Chromium** (1280 × 800, 390 × 780 e 844 × 390, três idiomas): abrir, trocar idioma, álbum, reabrir e movimento reduzido.
+
+### Revisão 6 (2026-12-24): as imagens das memórias 03 a 06 ficam fora do repositório
+O dono vai hospedar as imagens em outro lugar. Elas não entram no git; `.gitignore` as recusa.
+- **Arquivos.** 42 imagens (`HOSTED_FILES` em `src/memory-art.js`): as camadas e a capa de cada memória. Ficam só em `assets/memory-uploads/`, na pasta principal do projeto, ignorada pelo git, com `memories/` e `memories/album/`. As referências em `docs/references/memories/` dessas quatro não são mais geradas.
+- **Local.** O servidor de desenvolvimento lê essa pasta (`tools/memory-art.mjs`), também a partir de outros worktrees; `MEMORY_ART_DIR` aponta para outra.
+- **Produção.** `MEMORY_ART_BASE`, em `src/memory-art.js`, recebe o endereço `https://` da pasta que contém `memories/`. Enquanto estiver vazio, `npm run build` e `check-pages-dist` falham: o site não é publicado com cartões sem imagem.
+- **CORS não é necessário:** as imagens só aparecem em elementos `<img>`.
+- **Alternativas:** variável de ambiente (exigiria configurar o GitHub Actions; o endereço é público de qualquer jeito, pois vai no site); um link por imagem (42 endereços para manter).
+- **Textos** continuam em `src/memory-texts.js`.
+- **Pendente do dono:** o endereço das imagens; aprovar as animações da entrega e do banho; permitir baixar a fonte coreana, cujo teste falha até lá.

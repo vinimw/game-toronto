@@ -93,6 +93,8 @@ export const MEMORY_SPOTS={
   bed:{at:[2.31,6.5],radius:.95},
   balcony:{at:[2.35,-.95],radius:.95},
 };
+// Where a test link (`?spawn=home-<id>`) can start her: next to a memory, or where she makes or orders what opens one.
+export const START_SPOTS={...MEMORY_SPOTS,kitchen:ANCHORS.stove,coffee:ANCHORS.coffee,delivery:{at:[2.1,1.75]}};
 export const HOME_SPAWN={position:toWorld([3.1,11]),yaw:0}; // just inside, facing the hall and the balcony
 
 const rect=r=>{

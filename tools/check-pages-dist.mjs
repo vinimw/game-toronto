@@ -1,5 +1,6 @@
 import {readdir,readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {memoryArtProblem} from './memory-art.mjs';
 
 // Every public file must be explicitly approved before deployment. Vite copies
 // public/ verbatim, so reject unexpected files instead of silently publishing.
@@ -33,7 +34,7 @@ const approved=new Set([
     .map(name=>'assets/memories/'+name+'.webp'),
   ...['caveat-700.woff2','shantell-sans-400.woff2','gamja-flower-ko.woff2','source-serif-4-700.woff2','OFL.txt'].map(name=>'assets/memories/fonts/'+name),
   // Spec 0125: the memory album, its header and one cover per memory.
-  ...['header','home-bathtub','home-balcony','home-bed','memory-001'].map(name=>'assets/memories/album/'+name+'.webp'),
+  ...['header','home-balcony','home-bed','memory-001'].map(name=>'assets/memories/album/'+name+'.webp'),
   'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3', // Spec 0121: CC0 recordings and the game's own music.
   ...['normal','rare','legendary'].map(rarity=>'assets/audio/postcard-'+rarity+'.mp3'), // Spec 0123: CC0 paper and the game's own melodies.
   'assets/home/balcony-steps.wav', // Spec 0120: steps on the balcony, cut from a CC0 recording.
@@ -67,5 +68,7 @@ for(const file of await files('dist')){
   const bundle=/^assets\/[\w.-]+\.(?:js|css)$/.test(file);
   assert.ok(file==='index.html'||approved.has(file)||bundle,'Unapproved deployment file: '+file);
 }
+// Spec 0128: the pictures of home memories 3 to 6 are hosted elsewhere and never part of the site.
+assert.equal(memoryArtProblem(),null);
 assert.ok((await readFile('dist/index.html','utf8')).includes('type="module"'));
 console.log('Pages artifact verified. Only app bundles and approved public assets are present.');

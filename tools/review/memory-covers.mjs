@@ -9,7 +9,6 @@ import {HOME_ID,toWorld} from '../../src/home/home-layout.js';
 const home=([x,y,z])=>{const [wx,wz]=toWorld([x,z]);return [wx,y*1.2,wz];}; // plan metres
 const PLACES=[ // where to open the game, then each photo: eye, look
   {query:'spawn=home-bathtub',region:HOME_ID,views:{
-    'home-bathtub':[[1.9,1.55,11.35],[-.1,.55,10.9]].map(home),
     'home-balcony':[[2.3,1.55,-.2],[.9,.5,-1.6]].map(home),
   }},
   {query:'at=93.23,102.6,0',region:'high-park',views:{'memory-001':[[86,2.6,98],[100,2,106]]}},

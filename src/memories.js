@@ -14,7 +14,7 @@ export const ALBUM_SLOTS=15;
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:4,
+  number:7,
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   rarity:'normal',
@@ -29,14 +29,23 @@ export const memories=[{
   demo:true,
   useDemoAnchor:true,
 },
-// Spec 0118 (V20): three spots at home. The bathtub and the balcony still have PROVISIONAL texts: the owner replaces them.
+// Spec 0118 (V20): the memories at home, all six written by the owner.
 ...[
-  {spot:'bathtub',number:3,title:'A long, warm bath',shortTitle:'Long, warm bath',description:'The end of a cold day, behind the patterned curtain.',
-    narrative:'The mirror fogged over and the city went quiet behind the door. For a while there was nothing to do but stay in the warm water.'},
   // Spec 0123: the first memory written by the owner, drawn as a postcard. Its words live in memory-texts.js.
   {spot:'bed',number:1,texts:MEMORY_TEXTS['home-bed'],style:'postcard',image:{src:'/assets/memories/bed-illustration.webp'},demo:false},
   // Spec 0128: the second memory written by the owner. Its picture moves a little: blinking, a swaying arm and candle light.
   {spot:'balcony',number:2,texts:MEMORY_TEXTS['home-balcony'],style:'postcard',image:{src:'/assets/memories/balcony-illustration.webp'},motion:'balcony',demo:false},
+  // Spec 0128: the third one has no spot of its own. It opens when a dish cooked at the stove is ready (progression.js handles `trigger`).
+  {spot:'kitchen',homeSpot:null,number:3,texts:MEMORY_TEXTS['home-kitchen'],style:'postcard',image:{src:'/assets/memories/kitchen-illustration.webp'},motion:'kitchen',long:true,demo:false,
+    trigger:{type:'interaction',objectId:'home:stove'}},
+  // The fourth one opens the same way, when her coffee is ready.
+  {spot:'coffee',homeSpot:null,number:4,texts:MEMORY_TEXTS['home-coffee'],style:'postcard',image:{src:'/assets/memories/coffee-illustration.webp'},motion:'coffee',long:true,demo:false,
+    trigger:{type:'interaction',objectId:'home:coffee-machine'}},
+  // The fifth one opens when she takes a delivery at the front door.
+  {spot:'delivery',homeSpot:null,number:5,texts:MEMORY_TEXTS['home-delivery'],style:'postcard',image:{src:'/assets/memories/delivery-illustration.webp'},motion:'delivery',long:true,demo:false,
+    trigger:{type:'interaction',objectId:'home:front-door-order'}},
+  // The sixth and last one waits by the bathtub.
+  {spot:'bathtub',number:6,texts:MEMORY_TEXTS['home-bathtub'],style:'postcard',image:{src:'/assets/memories/bathtub-illustration.webp'},motion:'bathtub',long:'extra',demo:false},
 ].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
   image:null,cover:{src:`/assets/memories/album/home-${spot}.webp`},visual:'glow',demo:true,...entry}))];
 

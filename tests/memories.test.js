@@ -1,3 +1,5 @@
+import {memoryArtProblem} from '../tools/memory-art.mjs';
+import {HOSTED_FILES,memoryArtUrl} from '../src/memory-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -7,6 +9,8 @@ import {ALBUM_SLOTS,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resol
 import {ENTRANCE_MS,memoryMarkup} from '../src/memory-ui.js';
 import {albumMarkup,albumProgress,albumSlots} from '../src/memory-album.js';
 import {LANGUAGES,MEMORY_TEXTS} from '../src/memory-texts.js';
+import {createProgression,validateDefinitions} from '../src/progression.js';
+import {COFFEE,DELIVERY,DISHES,PICK_UP} from '../src/home/home-actions.js';
 import {createSettings} from '../src/settings.js';
 import {nearestOnPath} from '../src/geo.js';
 import {prepareHighParkMap} from '../src/map-loader.js';
@@ -165,7 +169,7 @@ test('each memory has its own block: unlocking one opens that block and no other
 });
 
 test('the covers of the memories exist',async()=>{
-  for(const {cover} of memories)await readFile(new URL('../public'+cover.src,import.meta.url));
+  for(const {cover} of memories)if(!HOSTED_FILES.includes(cover.src.slice(1)))await readFile(new URL('../public'+cover.src,import.meta.url));
 });
 
 test('the date of a discovery is kept, and never made up for an older save',()=>{
@@ -207,4 +211,56 @@ test('spec 0128: the balcony memory is memory 02, in three languages, with a pic
   const css=await readFile(new URL('../src/memory.css',import.meta.url),'utf8');
   assert.match(css,/prefers-reduced-motion: no-preference\) \{\s*\.postcard-motion-arm \{ animation/,'the picture only moves when motion is allowed');
   for(const name of ['illustration','arm','glow','blink'])await readFile(new URL(`../public/assets/memories/balcony-${name}.webp`,import.meta.url));
+});
+
+const MADE_AT_HOME={ // number on the card, layers that move over the picture
+  kitchen:[3,['vine','pin','basil','heart','glow','flour','steam','rim']],
+  coffee:[4,['vine','ivy','hers','his','flowers','steam','heart','glow','blink']],
+  delivery:[5,['vine','plant','bag','fry','steam','spark','glow','blink','rim']],
+  bathtub:[6,['vine','towel','steam','thumb','scent','spark','glow','blink']],
+};
+test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06, in three languages, with pictures that move',async()=>{
+  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,7);
+  for(const [name,[number,layers]] of Object.entries(MADE_AT_HOME)){
+    const memory=memories.find(m=>m.id==='home-'+name);
+    assert.equal(memory.number,number,'as its postcard says');assert.equal(rarityOf(memory),'normal');
+    for(const language of Object.keys(LANGUAGES)){
+      const html=memoryMarkup(memory,false,{language}),words=MEMORY_TEXTS[memory.id][language];
+      for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),language+': '+part);
+      assert.ok(words.label.endsWith('0'+number));
+      assert.deepEqual([...html.matchAll(/class="postcard-motion postcard-motion-(\w+)"/g)].map(m=>m[1]),layers);
+    }
+    for(const file of [memory.image.src,memory.cover.src,...layers.map(layer=>`/assets/memories/${name}-${layer}.webp`)])assert.ok(HOSTED_FILES.includes(file.slice(1)),file);
+  }
+  const css=await readFile(new URL('../src/memory.css',import.meta.url),'utf8');
+  for(const [,rule] of css.matchAll(/^(?:\[data-motion=\w+\] )?\.postcard-motion-\w+ \{([^}]*)\}/gm))assert.doesNotMatch(rule,/animation/,'pictures only move when motion is allowed');
+});
+
+test('spec 0128: the pictures of memories 3 to 6 come from the owner\'s host once its address is set; the others stay on the site',()=>{
+  assert.equal(HOSTED_FILES.length,42);
+  for(const base of ['https://host.example/toronto','https://host.example/toronto/']){
+    assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',base),'https://host.example/toronto/memories/coffee-vine.webp');
+    assert.equal(memoryArtUrl('/assets/memories/album/home-bathtub.webp',base),'https://host.example/toronto/memories/album/home-bathtub.webp');
+    assert.equal(memoryArtUrl('/assets/memories/balcony-arm.webp',base),'/assets/memories/balcony-arm.webp');
+  }
+  assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',''),'/assets/memories/coffee-vine.webp');
+});
+
+test('spec 0128: the site cannot be built until the pictures have an https address',()=>{
+  assert.match(memoryArtProblem(''),/MEMORY_ART_BASE is empty/);assert.match(memoryArtProblem('http://host.example/'),/https/);
+  assert.equal(memoryArtProblem('https://host.example/toronto/'),null);
+});
+
+test('spec 0128: a dish unlocks the kitchen memory a coffee the coffee one and an order taken at the door the delivery one, once each',()=>{
+  assert.deepEqual(validateDefinitions({memories}),[]);
+  const make=option=>{
+    const gs=createGameState({getItem:()=>null,setItem(){}}),engine=createProgression(gs,{memories});
+    const run=()=>engine.handle({type:'interaction',objectId:option.objectId}).memories.map(m=>m.id);
+    return {first:run(),again:run(),unlocked:gs.state.unlockedMemories};
+  };
+  const only=(...ids)=>({first:ids,again:[],unlocked:ids});
+  for(const dish of DISHES)assert.deepEqual(make(dish),only('home-kitchen'),dish.id);
+  assert.deepEqual(make(COFFEE),only('home-coffee'));
+  for(const order of DELIVERY)assert.deepEqual(make(order),only(),order.id+' has only arrived');
+  assert.deepEqual(make({objectId:PICK_UP}),only('home-delivery'));
 });

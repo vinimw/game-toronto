@@ -17,7 +17,6 @@ OUT = ROOT / 'public/assets/memories/album'
 SIZE = (840, 600)
 # Photo -> crop box (left, top, right, bottom) in the 1000 x 700 photo, all 7:5.
 CROPS = {
-    'home-bathtub': (60, 0, 760, 500),
     'home-balcony': (190, 120, 1000, 698),
     'memory-001': (0, 0, 1000, 700),
 }
