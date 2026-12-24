@@ -106,3 +106,5 @@ O dono mudou a personagem feminina (cabelo preto e liso) nas seis imagens. Os te
 
 ### Revisão 9 (2026-12-24): coreano completo na letra manuscrita
 Com o ok do dono, a Gamja Flower (12,6 MB, 11 172 sílabas) foi baixada só para gerar o recorte: 292 letras, as que os textos usam. Sem as instruções de ajuste de pixel (`--no-hinting`), o arquivo publicado tem cerca de 24 KB, menos que o anterior, e o desenho das letras é o mesmo. O original não entra no repositório. Fecha a pendência da fonte das revisões 2 a 6.
+
+- 2026-12-24, [0135](0135-codigo-de-acesso.md): os links de teste das memórias (`?spawn=home-*`) passam a pedir o código do site publicado antes de abrir o jogo.

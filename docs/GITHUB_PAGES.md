@@ -18,6 +18,35 @@ crie a variável de repositório `PAGES_BASE_PATH` em Settings →
 Secrets and variables → Actions → Variables, com valor como
 `/nome-do-repositorio/` ou `/` para domínio próprio ou site do usuário.
 
+## Código de acesso
+
+O site publicado pede um código antes de abrir o jogo (spec 0135). Ele vem do
+secret `GAME_ACCESS_CODE`:
+
+1. No GitHub, abra Settings → Secrets and variables → Actions.
+2. Em Repository secrets, clique em New repository secret.
+3. Nome `GAME_ACCESS_CODE`, valor com o código desejado. Maiúsculas e espaços
+   nas pontas não fazem diferença. Prefira uma frase longa a um número curto.
+4. Rode o workflow de deploy (Actions → Deploy Toronto Live to GitHub Pages →
+   Run workflow). O código só muda no site depois de um novo deploy.
+
+Sem o secret, o deploy falha e o site anterior continua no ar. O código não
+aparece no repositório nem nos arquivos publicados, só um verificador
+derivado dele. Trocar o código faz todos os navegadores pedirem de novo.
+
+A tela barra quem abre o site. Ela não esconde o que é público por outro
+caminho: o código-fonte, os textos das memórias no repositório e as imagens
+no endereço onde estão hospedadas.
+
+Para ver a tela na própria máquina:
+
+```sh
+GAME_ACCESS_CODE=teste npm run build
+npm run preview
+```
+
+`npm run dev` nunca pede o código.
+
 ## Execução local
 
 ```sh
