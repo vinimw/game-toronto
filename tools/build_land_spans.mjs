@@ -28,6 +28,9 @@ function join(pieces){
 export async function buildLandSpans(){
   const data=await read('public/data/toronto-city.osm.json'),world=prepareTorontoCity(data),terrain=await read('public/data/toronto-terrain.json'),overview=await read('public/data/toronto-overview.json');
   const ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[],roads:overview.roads.filter(r=>!r.walk)});
+  // The waterfront data already has decks of its own (Spadina Ave, Blue Jays Way): two decks over one bridge met in a step and a slab over the asphalt.
+  const mapped=((await read('public/data/toronto-waterfront.json')).spans??[]).flatMap(sp=>sp.ways);
+  const mappedDeck=p=>mapped.some(w=>w.points.slice(1).some((q,i)=>nearSegment(p,w.points[i],q)<30));
   const found=new Map();
   for(const file of (await readdir(new URL('public/data/toronto-context/',root))).sort()){
     const sector=await read('public/data/toronto-context/'+file);
@@ -63,7 +66,7 @@ export async function buildLandSpans(){
   for(const road of roads){
     const [a,b]=[road.points[0],road.points.at(-1)],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
     const dip=ground.at(...mid)-(ground.at(...a)+ground.at(...b))/2;
-    if(dip>-MIN_DIP||ground.spans.contains(...mid,0))continue;
+    if(dip>-MIN_DIP||ground.spans.contains(...mid,0)||mappedDeck(mid))continue;
     // A way that ends on a sector border was cut where the playable map ends: its other half is not in the data.
     const edge=p=>p.some(v=>Math.abs(v/200-Math.round(v/200))<1e-6);
     if(edge(a)||edge(b)){skipped.push({osmId:road.osmId,name:road.name,why:'cut by the map edge',dip:+dip.toFixed(1)});continue;}
