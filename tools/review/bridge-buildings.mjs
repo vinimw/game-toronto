@@ -9,6 +9,8 @@ import {openWaterfront,settle} from './waterfront-views.mjs';
 export const VIEWS=[
   {name:'01-mount-pleasant-south',at:[6815,-2531],eye:[0,2.4,24],look:[0,4,-30]},
   {name:'02-mount-pleasant-side',at:[6818,-2490],eye:[0,2.4,-20],look:[0,5,30]},
+  {name:'04-mp-south-top',at:[6883,-2261],eye:[0,22,6],look:[0,0,0]},
+  {name:'05-mp-north-top',at:[6864,-2363],eye:[0,22,6],look:[0,0,0]},
   {name:'03-elizabeth-street',at:[6358,-575],eye:[0,2.4,24],look:[0,5,-30]},
 ];
 const [base='http://127.0.0.1:5293',out='out',profile='desktop-balanced',only]=process.argv.slice(2);

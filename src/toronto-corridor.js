@@ -260,7 +260,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0083: the same in Chinatown (Spadina Ave's carriageways and Dundas St W), and Baldwin St's paved patios and
   // forecourts in Baldwin Village (10 m from its centreline).
   // Spec 0127: and along downtown Yonge St, whose sectors west of x 6600 keep the older ground rules: kerb to wall in concrete, not lawn.
-  const yonge=!data.midtown&&inYongeDowntown(data.bounds);
+  const yonge=!data.midtown&&inYongeDowntown(data.bounds),deckSpans=activeGround()?.spans;
   if(data.midtown||data.chinatown||yonge)for(const r of data.roads??[]){
     const baldwin=data.chinatown&&r.name==='Baldwin Street';
     if(yonge&&!data.chinatown&&r.name!=='Yonge Street')continue;
@@ -268,6 +268,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     const half=baldwin?10:yonge?17:12; // spec 0127: downtown Yonge's walls stand further back on the east side
     for(let i=1;i<r.points.length;i++){
       const a=r.points[i-1],c=r.points[i],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.3)continue;
+      if(deckSpans?.contains((a[0]+c[0])/2,(a[1]+c[1])/2,half+4))continue; // spec 0134: no boulevard paving over a bridge deck or its approaches (it hid the asphalt there)
       const n=[-(c[1]-a[1])/l*half,(c[0]-a[0])/l*half],e=[(c[0]-a[0])/l*2,(c[1]-a[1])/l*2];
       plazas.push([[{points:[[a[0]-n[0]-e[0],a[1]-n[1]-e[1]],[c[0]-n[0]+e[0],c[1]-n[1]+e[1]],[c[0]+n[0]+e[0],c[1]+n[1]+e[1]],[a[0]+n[0]-e[0],a[1]+n[1]-e[1]]]}],paving.concrete,.006]);
     }

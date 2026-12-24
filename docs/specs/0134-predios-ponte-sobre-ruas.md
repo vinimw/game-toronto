@@ -40,3 +40,10 @@ Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildi
 
 ## Notas posteriores
 *(append-only)*
+
+## Revisão 5
+
+- Teste no Mac (commit beb059a): faixas bege cruzavam a Mount Pleasant nas duas pontas da ponte (z -2258..-2264 e z -2361..-2367). Causa: o calçamento de bulevar do Midtown (retângulos de concreto de 12 m ao longo de ruas primárias/secundárias, `plazas`) cobria o asfalto sobre o deck e nas rampas.
+- Correção: `src/toronto-corridor.js` não gera esse calçamento onde o segmento da rua está sobre um deck ou a até `half+4` m dele.
+- Os degraus de 40-70 cm (Spadina, Dundas) ficam como estão: um ajuste na borda do deck foi testado e piorou a rampa sul da Mount Pleasant (12 % → 17 %), então foi desfeito.
+- Validação: suíte completa (802) passa; capturas de cima das duas pontas sem faixa bege.
