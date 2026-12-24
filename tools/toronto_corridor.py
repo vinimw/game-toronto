@@ -304,7 +304,7 @@ def estimate_park_trees(parks, walks, avoid, names=None):
 #   extend/tags: the lane west of 150 Redpath (208293365) runs on, one narrow lane, to the parking behind the tower;
 #   add: that parking (the lawn between the lane, the Radley and the shops: cars in the imagery);
 #   tags: 150 Redpath's two 7-storey east wings stand over an open plaza (columns, recessed ground floor).
-# Spec 0130: a bridge building (OSM layer 2) that crosses a street, with no height in OSM: Elizabeth St at the
+# Spec 0134: a bridge building (OSM layer 2) that crosses a street, with no height in OSM: Elizabeth St at the
 # hospitals (1364392677). The street runs under it, so it starts above the traffic. The brick connector over Mount
 # Pleasant Rd (1002170070) is dropped instead (owner: street clear, no floating building) (way id → tags added before anything is read; tests/bridge-buildings.test.js).
 BRIDGE_BUILDINGS = {1364392677: {'height': '11', 'min_height': '6'}}

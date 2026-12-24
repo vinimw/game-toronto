@@ -81,11 +81,11 @@ export function corridorWorld(world,data){
   const doors=(data.points??[]).filter(p=>p.type==='subway_entrance').map(p=>[p.x,p.z]);
   // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
   const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
-  const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building)&&!(Number.parseFloat(b.tags?.min_height)>=2.5)); // spec 0130: a raised bridge building is not moved back
+  const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building)&&!(Number.parseFloat(b.tags?.min_height)>=2.5)); // Spec 0134: a raised bridge building is not moved back
   const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
   const lawns=setbackLawns(insetFacades(movable,sidewalks,carRoads,walkHalf,{exempt:doors,alleys}));
   // Spec 0127: a canopy has no wall to stand back from (the stage roof of Sankofa Square had an invisible strip along its edge).
-  // Spec 0130: nor does a building raised above the street (a bridge): the way under it stays open.
+  // Spec 0134: nor does a building raised above the street (a bridge): the way under it stays open.
   const raised=b=>Number.parseFloat(b.tags?.min_height)>=2.5;
   const facing=facingEdges([...buildings,...containers].filter(b=>b.tags?.building!=='roof'&&!raised(b)).map(b=>b.points),carRoads);
   return {features,containers,facing,lawns,trams,tracks:trackIndex(trams),bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)

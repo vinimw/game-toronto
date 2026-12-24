@@ -1,4 +1,4 @@
-// Spec 0130: stills of the bridge buildings over streets (Mount Pleasant Rd, Elizabeth St) through the review camera, one page for all the views.
+// Spec 0134: stills of the bridge buildings over streets (Mount Pleasant Rd, Elizabeth St) through the review camera, one page for all the views.
 //   node tools/review/bridge-buildings.mjs <base-url> <out-dir> [profile] [view-name,...]
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';

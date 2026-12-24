@@ -527,7 +527,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     }
   };
   // Extruded prism for a ring between y0 and y1 in the given style.
-  // Spec 0130: the underside of a raised building (a bridge over a street), seen from the street below. A triangle fan of
+  // Spec 0134: the underside of a raised building (a bridge over a street), seen from the street below. A triangle fan of
   // degenerate quads, wound so that it faces down.
   const soffit=(ring,y,colour)=>{
     const [a,b,c]=ring,down=((b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]))<0;

@@ -1,4 +1,4 @@
-// Spec 0130: buildings mapped on OSM layer 1 or 2 that cross a street stand on a deck above it, never on the asphalt.
+// Spec 0134: buildings mapped on OSM layer 1 or 2 that cross a street stand on a deck above it, never on the asphalt.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
