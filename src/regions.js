@@ -47,7 +47,7 @@ export const regionManifest = {
   'woodbine-beach': {
     id:'woodbine-beach', name:'Woodbine Beach', loader:'woodbine-beach',
     entries:{boardwalk:{geo:localToLatLon([232,33],WOODBINE_ORIGIN), yaw:-1.7}},
-    portals:[{id:'woodbine-beach:toronto', geo:localToLatLon([212,62],WOODBINE_ORIGIN), radius:4.5,
-      label:'Subway · Back to Toronto', target:{region:'toronto', entry:'start'}, arrivesAt:'broadview-station'}],
+    portals:[{id:'woodbine-beach:toronto', geo:localToLatLon([-52,-139],WOODBINE_ORIGIN), radius:4.5,
+      label:'TTC bus · Back to Toronto', target:{region:'toronto', entry:'start'}, arrivesAt:'broadview-station'}],
   },
 };

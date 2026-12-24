@@ -216,6 +216,16 @@ export function bathingSign(points){
   const g=new THREE.PlaneGeometry(w,w/4);g.rotateY(e.yaw);g.translate(e.mx+e.nx*3.3,3.8,e.mz+e.nz*3.3);
   return {texture,geometry:g};
 }
+// The TTC stop at the Woodbine Beach Loop (a real stop in the map, at about -46,-154): a glass shelter with a bench and a pole sign.
+export const BUS_STOP=[-46,-154];
+export function busShelter(x,z,yaw){
+  const parts=[],frame=0x30363a,glass=0x9bb7c4;
+  parts.push(box(3.2,.12,1.4,0,2.45,0,frame),box(3.2,2.2,.05,0,1.3,-.65,glass),box(.05,2.2,1.3,-1.6,1.3,0,glass),box(.05,2.2,1.3,1.6,1.3,0,glass));
+  for(const sx of [-1,1])for(const sz of [-1,1])parts.push(cyl(.04,.04,2.4,sx*1.6,1.2,sz*.65,frame,5));
+  parts.push(box(2.4,.08,.45,0,.5,-.35,0x6e7478),box(.06,.5,.4,-1,.25,-.35,frame),box(.06,.5,.4,1,.25,-.35,frame));
+  parts.push(cyl(.04,.04,3.4,2.6,1.7,.4,frame,5),box(.5,.5,.06,2.6,3.2,.4,0xda291c));
+  return mergeGeometries(parts.map(g=>{g.rotateY(yaw);g.translate(x,0,z);return g;}));
+}
 // Where the Leuty tower stands in the map, for its collision.
 export function leutyTowerSpot(points){
   const fp=footprint(points),hw=Math.min(fp.w,fp.d)*.95,tx=hw/2+1.8,c=Math.cos(fp.yaw),sn=Math.sin(fp.yaw);
@@ -265,6 +275,7 @@ export function planTrees(world,{spacing=9,seed=11}={}){
   const free=(x,z)=>{const cx=Math.floor(x/tcell),cz=Math.floor(z/tcell);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const t of taken.get(`${cx+a}:${cz+b}`)??[])if(Math.hypot(t.x-x,t.z-z)<spacing)return false;return true;};
   const add=(x,z)=>{
     if(x<w+6||x>e-6||z<n+6||z>s-6)return;
+    if(Math.hypot(x+52,z+139)<10||Math.hypot(x+52,z+152)<8)return; // the bus stop and its portal stay in the open
     if(forbidden.some(f=>pointInPolygon([x,z],f.points)))return;
     if(nearRoad(x,z,2.4)||!free(x,z))return;
     const tree={id:trees.length+1,x,z,species:speciesTable[Math.floor(rand()*speciesTable.length)],dbh:38+rand()*34,source:'woodbine'};
@@ -355,6 +366,11 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   const bathing=world.features.find(f=>f.osmId===368230403),leuty=world.features.find(f=>f.osmId===222965063);
   if(bathing)landmarks.push(...bathingStation(bathing.points));
   if(leuty){landmarks.push(...leutyStation(leuty.points));const [lx,lz]=leutyTowerSpot(leuty.points);physicalObstacles?.add({id:'woodbine:leuty-tower',sector:'woodbine',kind:'prop',x:lx,z:lz,radius:1.5,height:9});}
+  {
+    const [bx,bz]=BUS_STOP,yaw=Math.atan2(0,1)+.2;
+    const mesh=new THREE.Mesh(busShelter(bx-6,bz+2,yaw),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mesh.name='woodbine:bus-stop';root.add(mesh);
+    physicalObstacles?.add({id:'woodbine:bus-shelter',sector:'woodbine',kind:'prop',x:bx-6,z:bz+2,radius:1.5,height:2.5});
+  }
   const bsign=bathing?bathingSign(bathing.points):null;
   if(bsign){const m=new THREE.Mesh(bsign.geometry,new THREE.MeshLambertMaterial({map:bsign.texture}));m.name='woodbine:bathing-sign';root.add(m);ownTextures.push(bsign.texture);}
   if(landmarks.length){const mesh=new THREE.Mesh(mergeGeometries(landmarks),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mesh.name='woodbine:landmarks';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);}
