@@ -73,3 +73,7 @@ Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildi
 
 - Dundas (1652,147), degrau de 36 cm: o terreno da rua era mais alto que a linha do deck até a beira do corte e caía depois, e `at()=max(terreno, deck)` mostrava o salto. Cada ponta de um deck `fill` ganha um nível de saída (`ye0`/`ye1`): o maior terreno logo antes da beira do corte, no máximo 5 % acima do nível externo; a linha vai do nível externo até ele, e dele ao da outra ponta.
 - Mount Pleasant (6854,-2403): sobra um degrau de uns 20 cm na ponta norte. Dois ajustes (média das amostras do abutment; suavização de 4 m na ponta) o tiravam mas empurravam a rampa sul acima de 12 %; foram desfeitos.
+
+## Notas posteriores
+
+- [0141](0141-contador-do-mapa-e-deploy.md): os contadores de `toronto-city.osm.json` não tinham acompanhado a retirada do conector sobre a Mount Pleasant Rd.
