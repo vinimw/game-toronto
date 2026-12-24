@@ -7,9 +7,14 @@ import {ART_SHOPPE,ART_PODIUM,CANADA_SQUARE,ST_LOUIS,canadaSquareWall,artShoppeW
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {CHINATOWN_AWNINGS,CHINATOWN_SIGNS} from './chinatown.js';
 import {downtownStyle,EATON_CENTRE} from './downtown-facades.js';
+import {TEAHOUSE,TEAHOUSE_PARTS,PODIUM_TOP} from './teahouse-podium.js';
 
-// The median ground along a ring's edges, sampled every 3 m.
+// Spec 0127: along downtown Yonge St (Bloor St to Front St) every wall meets its own sidewalk: see `streetWall`.
+export const STEPPED_AREA=[6150,-2060,7200,640]; // world metres: west, north, east, south
+const steppedPlan=plan=>{const [x,z]=centroid(plan.ring),[w,n,e,s]=STEPPED_AREA;
+  return x>=w&&x<=e&&z>=n&&z<=s&&!['house','canopy'].includes(plan.type)&&!plan.minY&&!plan.units?.size&&Number(plan.osmId)!==TEAHOUSE;};
 export const STREET_LEVEL=new Set([1317779683]); // spec 0085 (revisão 2): see the grounding rule below
+// The median ground along a ring's edges, sampled every 3 m.
 export function perimeterMedian(ring,at=groundY){
   const ys=[];for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/3));
     for(let j=0;j<n;j++)ys.push(at(a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n));}
@@ -581,6 +586,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
           }
         }
       }
+      if(plan.stepped&&y0===0&&y1>2){streetWall(plan,i,ring,a,b,length,normal,y1,style,rand,{parapet,cornice});continue;}
       if(plan.osmId===ART_SHOPPE&&y0>=ART_PODIUM-.01){
         const {panel}=frontageTools(plan,{a,b,length,normal});
         wall(curtain,a,b,y0,y1,normal,new THREE.Color(0xa4acaf),6,6);
@@ -610,6 +616,56 @@ export function buildTorontoBuildings(world,features,quality='high'){
       if(parapet)ledge(a,b,top+.04,.08,.1,STONE);
     }
     flatRoof(ring,y1+.02,ROOF);
+  };
+  // Spec 0127: a wall on a sloping street. A level ground floor stood over the sidewalk on a blank plinth at the low end and sank into it at the high
+  // end (the Eaton Centre's shopfronts at Dundas St). Here the wall is cut into bays, each with its floor on its own piece of sidewalk: a shop bay is a
+  // whole storefront, any other bay is the wall's own material down to a base course that follows the ground. The storeys above stay level and
+  // start at the first floor line that clears every bay.
+  const streetWall=(plan,index,ring,a,b,length,normal,y1,style,rand,{parapet,cornice})=>{
+    const own=ring===plan.ring,brickish=!['concrete','condo','glass','tower'].includes(style),tint=style==='tower'?plan.concrete:plan.tint;
+    const at=(t,out=0)=>[a[0]+(b[0]-a[0])*t+normal[0]*out,a[1]+(b[1]-a[1])*t+normal[1]*out],ground=t=>groundY(...at(t,.9))-plan.base;
+    const party=brickish&&(own&&shared(a,b,plan.ring)||length<2.2),face=plan.edges.find(e=>e.a[0]===a[0]&&e.a[1]===a[1]&&e.b[0]===b[0]&&e.b[1]===b[1]);
+    const shop=!party&&y1>=GROUND_SHOP-.3&&(brickish?own&&plan.shopEdges.has(index):plan.downtownShops&&length>=6&&(face?face.facing>.3&&face.distance<30:true));
+    const samples=Array.from({length:Math.max(2,Math.ceil(length/2)+1)},(_,i,n=Math.max(2,Math.ceil(length/2)+1))=>ground(i/(n-1)));
+    const range=Math.max(...samples)-Math.min(...samples),bays=range<.3?1:Math.max(1,Math.min(Math.ceil(range/.3),Math.floor(length/(shop?5:3))));
+    const list=Array.from({length:bays},(_,i)=>{const t0=i/bays,t1=(i+1)/bays,h=[0,.25,.5,.75,1].map(k=>ground(t0+(t1-t0)*k));return {pa:at(t0),pb:at(t1),floor:Math.max(...h)+.03,low:Math.min(...h)-.3};});
+    const highest=Math.max(...list.map(q=>q.floor)),storey=brickish?plan.storey:style==='concrete'?STOREY.civic:style==='glass'?3:STOREY.tower,top=y1+(parapet?.75:0);
+    const first=shop?plan.ground:0,start=Math.min(y1,first+Math.ceil((highest-(shop?.15:.6))/storey)*storey);
+    // The wall between a bay and the level storeys, in the wall's own material without windows.
+    const fill=(pa,pb,from,to)=>{
+      if(to-from<.03)return;
+      if(brickish)wall(plain,pa,pb,from,to,normal,tint,6,6.2,from/6.2);
+      else if(style==='glass')wall(curtain,pa,pb,from,to,normal,plan.glassTint,6,6,from/6);
+      else trim.quad([pa[0],from,pa[1]],[pb[0],from,pb[1]],[pb[0],to,pb[1]],[pa[0],to,pa[1]],style==='concrete'?CONCRETE_GREY.clone().multiplyScalar(.8):style==='condo'?SLAB.clone().multiplyScalar(.8):tint.clone().multiplyScalar(.86),[normal[0],0,normal[1]]);
+    };
+    for(const {pa,pb,floor,low} of list){
+      const wide=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]);
+      if(shop){
+        storefront(pa,pb,normal,floor,plan,wide);if(plan.awning)awning(pa,pb,normal,floor,plan.awning);
+        // The step under the glass, and the floor of the recess.
+        const back=q=>[q[0]-normal[0]*.5,q[1]-normal[1]*.5],ia=back(pa),ib=back(pb),stone=new THREE.Color(0x77726a);
+        trim.quad([pa[0],low,pa[1]],[pb[0],low,pb[1]],[pb[0],floor+.02,pb[1]],[pa[0],floor+.02,pa[1]],stone,[normal[0],0,normal[1]]);
+        trim.quad([pa[0],floor+.02,pa[1]],[pb[0],floor+.02,pb[1]],[ib[0],floor+.02,ib[1]],[ia[0],floor+.02,ia[1]],stone,[0,1,0]);
+        fill(pa,pb,floor+plan.ground,Math.max(start,floor+plan.ground));
+        if(brickish)ledge(pa,pb,floor+plan.ground+.05,.22,.18,STONE);
+      }else{
+        fill(pa,pb,low,start);
+        if(style==='concrete'&&start-floor<3.2&&y1-floor>4.4)wall(curtain,[pa[0]+normal[0]*.03,pa[1]+normal[1]*.03],[pb[0]+normal[0]*.03,pb[1]+normal[1]*.03],floor,floor+4,normal,DARK_GLASS,6,6,0);
+      }
+    }
+    if(shop){const middle=list[list.length>>1];if(brickish)allShops.push({shop:plan.shopEdges.get(index),a:middle.pa,b:middle.pb,normal,y0:middle.floor,plan});}
+    else if(!party){ // the base course: 45 cm over the sidewalk all along it
+      const steps=Math.max(1,Math.ceil(length/3)),out=.07,colour=style==='glass'?DARK_GLASS.clone().multiplyScalar(.45):BASE;
+      for(let i=0;i<steps;i++){const t0=i/steps,t1=(i+1)/steps,p=at(t0,out),q=at(t1,out),pi=at(t0),qi=at(t1),h0=ground(t0)+.45,h1=ground(t1)+.45;
+        trim.quad([p[0],h0-.9,p[1]],[q[0],h1-.9,q[1]],[q[0],h1,q[1]],[p[0],h0,p[1]],colour,[normal[0],0,normal[1]]);
+        trim.quad([p[0],h0,p[1]],[q[0],h1,q[1]],[qi[0],h1,qi[1]],[pi[0],h0,pi[1]],colour,[0,1,0]);}
+    }
+    if(y1-start<.05){if(brickish&&parapet){wall(plain,a,b,y1,top,normal,tint,6,6.2);ledge(a,b,top+.04,.08,.1,STONE);}return;}
+    if(!brickish){prismEdge(plan,a,b,normal,length,start||1e-4,y1,style,parapet,rand);return;}
+    if(party){wall(plain,a,b,start,top,normal,tint,6,6.2,start/6.2);return;}
+    wall(brick,a,b,start,top,normal,tint,6,plan.storey*2);windowTrim(a,b,normal,start,y1,plan.storey);
+    if(cornice)ledge(a,b,y1-.15,.38,.42,plan.cornice);
+    if(parapet)ledge(a,b,top+.04,.08,.1,STONE);
   };
   // The non-brick styles of one prism edge (true when drawn).
   const prismEdge=(plan,a,b,normal,length,y0,y1,style,parapet,rand)=>{
@@ -751,7 +807,9 @@ export function buildTorontoBuildings(world,features,quality='high'){
   // it meets the street, and is set into the slope where the ground is higher.
   // Spec 0085 (revisão 2): buildings on the Davenport escarpment whose entrance faces the uphill street keep their floor at
   // that street, with the walk-out storey exposed downhill (77 Clarendon Ave: 4.4 m of fall, the median buried its front).
-  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=high>low+4&&!STREET_LEVEL.has(Number(plan.osmId))?perimeterMedian(plan.ring)??high:high;plan.plinth=plan.base-low;}
+  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=high>low+4&&!STREET_LEVEL.has(Number(plan.osmId))?perimeterMedian(plan.ring)??high:high;plan.plinth=plan.base-low;
+    // Spec 0127: tall buildings of downtown Yonge St sit on the middle of their slope, so the storeys above the shops start low.
+    plan.stepped=steppedPlan(plan);if(plan.stepped&&high-low>1.2&&plan.height>8){plan.base=perimeterMedian(plan.ring)??high;plan.plinth=plan.base-low;}}
   for(const plan of plans){
     Batch.lift=plan.base;
     const rand=seeded((Number(plan.osmId)%2147483647)+31);
@@ -778,7 +836,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
       const named=NAMED_COLOURS[String(tags['building:colour']??'').toLowerCase()];
       if(named&&!colour){plan.tint=new THREE.Color(named);plan.concrete=new THREE.Color(named);}
       if(tags['building:material']==='stone'&&!colour&&!named)plan.tint=new THREE.Color(...LIMESTONE[0]);}
-    if(plan.plinth>.05&&plan.type!=='canopy'&&!plan.minY)addPlinth((...q)=>trim.quad(...q),plan.ring,plan.plinth+.3,plan.type==='tower'?plan.concrete.clone().multiplyScalar(.8):new THREE.Color(0x8b8378));
+    if(plan.plinth>.05&&plan.type!=='canopy'&&!plan.minY&&!plan.stepped)addPlinth((...q)=>trim.quad(...q),plan.ring,plan.plinth+.3,plan.type==='tower'?plan.concrete.clone().multiplyScalar(.8):new THREE.Color(0x8b8378));
     if(plan.type==='canopy'){
       // Spec 0076: 4.8 m (was 3.6), so the third-person camera sits under the roof and the slab stays in view.
       flatRoof(plan.ring,4.8,DARK);flatRoof(plan.ring,4.5,DARK);flatRoof(plan.ring,4.5,DARK,true);
@@ -800,8 +858,14 @@ export function buildTorontoBuildings(world,features,quality='high'){
       const volumes=[];
       if(plan.osmId===ART_SHOPPE)volumes.push({ring:plan.ring,y0:0,y1:ART_PODIUM,draw:'brick'});
       else if(plan.osmId===EDISON)volumes.push({ring:plan.ring,y0:0,y1:GROUND_SHOP,draw:'brick'});
+      else if(plan.osmId===TEAHOUSE)volumes.push({ring:plan.ring,y0:0,y1:PODIUM_TOP,draw:'glass'}); // spec 0127: its street front is src/teahouse-podium.js
       else if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
       for(const part of plan.parts){
+        if(plan.osmId===TEAHOUSE){
+          const ring=TEAHOUSE_PARTS[part.osmId]&&normalizeRing(part.points);
+          if(ring)volumes.push({ring,y0:PODIUM_TOP,y1:TEAHOUSE_PARTS[part.osmId],draw:'tower'});
+          continue;
+        }
         if(!part.levels)continue;
         const ring=normalizeRing(part.points);if(!ring)continue;
         const y0=part.minLevel*storey;
@@ -832,7 +896,10 @@ export function buildTorontoBuildings(world,features,quality='high'){
     if(plan.minY){if(plan.height-plan.minY>.3){prism(plan,plan.ring,plan.minY,plan.height,plan.face,rand,{cornice:plan.face==='brick'});if(plan.minY>=2.5)soffit(plan.ring,plan.minY,plan.tint.clone().multiplyScalar(.45));}continue;}
     if(plan.face!=='brick'){prism(plan,plan.ring,0,plan.height,plan.face,rand);continue;}
     prism(plan,plan.ring,0,plan.height,'brick',rand,{cornice:true});
-    if(plan.type==='walkup'&&plan.osmId!==56522543&&plan.osmId!==ST_LOUIS)porches(plan,rand);
+    if(plan.type==='walkup'&&plan.osmId!==56522543&&plan.osmId!==ST_LOUIS){
+      const e=plan.stepped?plan.edges[plan.front[0]]:null;if(e)Batch.lift=groundY(e.mid[0]+e.normal[0]*1.5,e.mid[1]+e.normal[1]*1.5)+.03; // spec 0127: the porch stands on the sidewalk side
+      porches(plan,rand);Batch.lift=plan.base;
+    }
     // Rooftop details: a hatch box on larger roofs.
     if(plan.ring.length&&plan.height>6){
       const [cx,cz]=centroid(plan.ring);

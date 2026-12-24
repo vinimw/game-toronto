@@ -246,6 +246,23 @@ def downtown_east_keep(element, nodes):
     return any(n in nodes and outside(nodes[n]) for n in element.get('nodes', []))
 
 
+# Spec 0133: Exhibition Place, Fort York and Bathurst Quay (tools/fetch_toronto_cne.py), merged last (a (path, keep, 'last') file only adds the ids the others lack).
+# Only what reaches south of the spec 0102 archive (lat 43.6370) is kept, so no approved sector changes.
+CNE_SOURCE = ROOT / 'tools' / 'data' / 'toronto-cne.osm-source.json.gz'
+CNE_TREES = ROOT / 'tools' / 'data' / 'toronto-cne-trees.json.gz'
+CNE_MASSING = ROOT / 'tools' / 'data' / 'toronto-cne-massing.json.gz'
+CNE_NORTH = 43.6372
+
+
+def cne_keep(element, nodes):
+    south = lambda n: n['lat'] < CNE_NORTH
+    if element['type'] == 'node':
+        return not element.get('tags') or south(element)
+    if element['type'] != 'way':
+        return True
+    return any(n in nodes and south(nodes[n]) for n in element.get('nodes', []))
+
+
 # Spec 0102: south of Bloor St W, Lansdowne Ave to Spadina Ave, down to the terrain's south edge (tools/fetch_toronto_south.py), merged under
 # everything (first in the `under` list). The V4 corridor tiles (runs of tiles within 750 m of Bloor St) win where they overlap; only what reaches
 # outside them is added.
@@ -671,6 +688,7 @@ def project_bbox(box):
 # Spec 0096: the avenues with moving cars (src/toronto-traffic.js `avenueTrafficPlan`).
 AVENUE_TRAFFIC = ('Eglinton Avenue West', 'Eglinton Avenue East')
 CROSS_TRAFFIC = ('Yonge Street', 'Sheppard Avenue West', 'Sheppard Avenue East')  # spec 0109 (revisão 2), inside YONGE_SHEPPARD_BOX
+YONGE_DOWNTOWN_BOX = (6280, -1985, 7100, 615)  # spec 0127: Yonge St from Bloor St (its cars have their own plan) to Front St
 BLOOR_TRAFFIC = ('Bloor Street West', 'Bloor Street East')  # spec 0115: outside the scene's own box, whose stretch is in `features`
 
 
@@ -713,7 +731,11 @@ def overview(context, corridor=None, surroundings=None):
     bloor = [{'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points') and not k.startswith('inventory')}, 'points': road['points']}
              for _, body in sorted(sectors.items()) for road in body['roads']
              if road.get('name') in BLOOR_TRAFFIC and road['highway'] == 'primary' and road.get('oneway') != 'yes' and len(road['points']) >= 2]
-    return {'roads': roads, **({'drives': drives} if drives else {}), **({'crossDrives': cross} if cross else {}), **({'bloorDrives': bloor} if bloor else {})}
+    yw, yn, ye, ys = YONGE_DOWNTOWN_BOX
+    yonge = [{'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points') and not k.startswith('inventory')}, 'points': road['points']}
+             for _, body in sorted(sectors.items()) for road in body['roads']
+             if road.get('name') == 'Yonge Street' and road['highway'] == 'primary' and len(road['points']) >= 2 and all(yw <= x <= ye and yn <= z <= ys for x, z in road['points'])]
+    return {'roads': roads, **({'drives': drives} if drives else {}), **({'crossDrives': cross} if cross else {}), **({'bloorDrives': bloor} if bloor else {}), **({'yongeDrives': yonge} if yonge else {})}
 
 
 def sidewalk_index(body):
@@ -1259,6 +1281,24 @@ def landmarks_v5(raw):
     return found
 
 
+def point_in_ring(x, z, ring):  # spec 0133
+    inside = False
+    for i in range(len(ring)):
+        (ax, az), (bx, bz) = ring[i], ring[i - 1]
+        if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+            inside = not inside
+    return inside
+
+
+def cne_roofs():
+    """Spec 0133: the outlines (local metres) of BMO Field, the Coca-Cola Coliseum and the Enercare Centre."""
+    els = json.loads(gzip.decompress(CNE_SOURCE.read_bytes()))['elements']
+    nodes = {e['id']: e for e in els if e['type'] == 'node'}
+    k = 111_320 * math.cos(math.radians(ORIGIN['lat']))
+    return [[((nodes[i]['lon'] - ORIGIN['lon']) * k, -(nodes[i]['lat'] - ORIGIN['lat']) * 111_320) for i in e['nodes'] if i in nodes]
+            for e in els if e['type'] == 'way' and e['id'] in (227711309, 227711310, 663457707)]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=pathlib.Path, default=OUTPUT)
@@ -1271,7 +1311,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((DOWNTOWN_EAST_SOURCE, downtown_east_keep, 'last'), (RIVERDALE_SOURCE, riverdale_keep), (YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((CNE_SOURCE, cne_keep, 'last'), (DOWNTOWN_EAST_SOURCE, downtown_east_keep, 'last'), (RIVERDALE_SOURCE, riverdale_keep), (YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and YONGE_SHEPPARD_SOURCE.exists():
         from toronto_corridor import yonge_sheppard_edits
         print('Yonge & Sheppard (spec 0109):', yonge_sheppard_edits(wide, ORIGIN))
@@ -1317,6 +1357,11 @@ def main(argv=None):
         from toronto_corridor import placed_trees
         seen = {t['id'] for t in trees_body['trees']}
         trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(RIVERDALE_TREES.read_bytes()))['trees']) if t['id'] not in seen]
+    if CNE_TREES.exists():  # Spec 0133: ward 10, Exhibition Place and Bathurst Quay
+        from toronto_corridor import placed_trees
+        seen = {t['id'] for t in trees_body['trees']}
+        under_roof = cne_roofs()  # no tree grows through the stadium, the arena or the exhibition halls
+        trees_body['trees'] += [t for t in placed_trees(json.loads(gzip.decompress(CNE_TREES.read_bytes()))['trees']) if t['id'] not in seen and not any(point_in_ring((t['lon'] - ORIGIN['lon']) * 111_320 * math.cos(math.radians(ORIGIN['lat'])), -(t['lat'] - ORIGIN['lat']) * 111_320, r) for r in under_roof)]
     if DOWNTOWN_EAST_TREES.exists():  # Spec 0119: wards 10, 11 and 13, downtown east of University Ave
         from toronto_corridor import placed_trees
         seen = {t['id'] for t in trees_body['trees']}
@@ -1344,6 +1389,9 @@ def main(argv=None):
         if massing and RIVERDALE_MASSING.exists():  # spec 0114: only east of the older archives, whose heights stay as they are
             massing['shapes'] += [s for s in json.loads(gzip.decompress(RIVERDALE_MASSING.read_bytes()))['shapes']
                                   if min(lon for part in s['parts'] for lon, _ in part) >= RIVERDALE_WEST]
+        if massing and CNE_MASSING.exists():  # Spec 0133: only what the older Massing archives do not hold
+            known = massing_keys(massing)
+            massing['shapes'] += [x for x in json.loads(gzip.decompress(CNE_MASSING.read_bytes()))['shapes'] if shape_key(x) not in known]
         if massing and DOWNTOWN_EAST_MASSING.exists():  # Spec 0119: only what the older Massing archive does not hold (it keeps its heights)
             known = massing_keys(massing)
             massing['shapes'] += [x for x in json.loads(gzip.decompress(DOWNTOWN_EAST_MASSING.read_bytes()))['shapes'] if shape_key(x) not in known]
@@ -1356,6 +1404,8 @@ def main(argv=None):
             north = max(north, terrain_wgs[2])
         if YONGE_SHEPPARD_SOURCE.exists():
             north = max(north, ORIGIN['lat'] - tc.YONGE_SHEPPARD_CONTEXT[1] / 111_320)  # spec 0109: beyond the terrain grid, on its own patch
+        if CNE_SOURCE.exists():
+            south = min(south, ORIGIN['lat'] - tc.CNE_PLAY[0][3] / 111_320)  # spec 0133: the search reaches the south edge of the CNE box (z 2700)
         if RIVERDALE_SOURCE.exists():
             east = max(east, ORIGIN['lon'] + tc.RIVERDALE_CONTEXT[2] / (111_320 * math.cos(math.radians(ORIGIN['lat']))))  # spec 0114
         lo, hi = local(south, west), local(north, east)

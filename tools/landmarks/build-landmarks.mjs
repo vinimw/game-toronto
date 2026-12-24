@@ -1,4 +1,5 @@
 import {buildBishopStrachan} from './bishop-strachan.mjs';
+import {buildBmoField,buildColiseum,buildPrincesGates,buildBillyBishopTerminal} from './exhibition-place.mjs';
 import {buildNorthTorontoCollegiate,buildNtciAthletics,buildStMonicas} from './broadway-campus.mjs';
 // Landmark generator of the CN Tower district (docs/specs/0043).
 //   node tools/landmarks/build-landmarks.mjs  →  public/assets/landmarks/<id>-<near|far>.glb
@@ -79,6 +80,9 @@ builders['ntci-athletics']=[buildNtciAthletics,['near','far']];
 builders['st-monicas-church']=[buildStMonicas,['near','far']];
 builders['bishop-strachan']=[buildBishopStrachan,['near','far']]; // spec 0104
 builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0091
+// Spec 0133: Exhibition Place and the airport's mainland terminal (the stadium and the arena read from afar).
+builders['bmo-field']=[buildBmoField,['near','far']];builders['coca-cola-coliseum']=[buildColiseum,['near','far']];
+builders['princes-gates']=[buildPrincesGates,['near']];builders['billy-bishop-terminal']=[buildBillyBishopTerminal,['near','far']];
 // Spec 0109 (revisão 2): is there another building at this point? A shop's side wall that a neighbour covers gets no windows.
 const outlines=[...data.landmarks.map(l=>[l.id,l.points])];
 for(const file of await readdir('public/data/toronto-context')){const [,,z]=file.match(/^toronto_(-?\d+)_(-?\d+)\.json$/)??[];if(!z||Number(z)>-57||Number(z)<-70)continue;

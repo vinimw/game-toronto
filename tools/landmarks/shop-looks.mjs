@@ -2,6 +2,7 @@
 // lettering, the storey above each shop, and what stands on the sidewalk (patios, umbrellas, timber posts). Boxes only, so it all merges by colour.
 import * as THREE from 'three';
 import {patioLines,shopLook} from '../../src/shop-looks.js';
+import {drawFacade} from './yonge-facades.mjs';
 
 const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,10),CONE=new THREE.ConeGeometry(1,1,8,1);
 // Which way the lettering runs along the front: -1 when the reader's left is the end of the front.
@@ -26,6 +27,9 @@ export function unitLook(k){
   const H=look.board??.56,foot=Y(3.7),text0=look.sign.map(p=>p[0]).join('');
   if(look.edge)box(colour('fascia',look.edge),e,mid,.1,foot+H/2,[w+.06,H+.12,.14]);
   box(colour('fascia',look.fascia),e,mid,.13,foot+H/2,[w-(look.edge?.2:0),H-(look.edge?.1:0),.18]);
+  if(look.strip)box(colour('fascia',look.strip),e,mid,.24,foot+.14,[w-.1,.26,.02]); // a band along the foot of the board
+  if(look.plinth)for(const [a,b] of [[u.t0+.05,dc-dw/2],[dc+dw/2,u.t1-.05]])if(b-a>.1)box(colour('tiles',look.plinth),e,(a+b)/2,.13,Y(.22),[b-a,.44,.06]); // spec 0127: tiles under the glass
+  for(const [f,y,pw,ph,hex] of look.posters??[])box(colour('banner',hex),e,from(f),.06,Y(y),[pw,ph,.02]); // paper on the inside of the glass
   if(text0){
     const subH=look.sub?Math.min(.17,(w-1)/Math.max(1,look.sub[0].length*1.05)):0,room=w-(look.seal?1.5:.8);
     const h=Math.min(look.signHeight??.48,H-(look.sub?subH+.28:.18),room/(text0.length*1.05-.25)),y0=foot+(look.sub?subH+.2:0)+(H-(look.sub?subH+.2:0)-h)/2;
@@ -94,8 +98,15 @@ export function unitLook(k){
       if(look.closed)cone(m,e,t,o,Y(1.95),.17,1.5);else cone(m,e,t,o,Y(2.55),1.15,.5);}}
 }
 
-export function buildingLook({special,l,e,B,M,colour,box,place,at,text,wall,datum,G,PAR,floorAt,posts,front}){
+export function buildingLook({special,l,e,B,M,colour,box,place,at,text,wall,datum,G,PAR,floorAt,posts,front,low}){
   const main=colour('wall',special.wall,{roughness:.88}),t=e.length/2;
+  // Spec 0127: a building with a drawn facade: its own wall, and what stands on it (the flank of a corner building has its own list).
+  if(special.facade){
+    const list=front?special.facade:special.flank;
+    wall(main,e,t,e.length,datum+G,datum+PAR,-.08,.2);
+    if(list)drawFacade({e,B,M,colour,box,at,text,datum,floorAt,low},list,{side:!front});
+    return;
+  }
   if(!front){box(M.trim,e,t,.1,datum+PAR-.1,[e.length+.1,.2,.4]);return;}
   // The timber posts along the kerb.
   for(const p of posts){const y=floorAt(e,p),q=at(e,p,special.posts);B.add(colour('timber',0x7a6a55),BOX,new THREE.Matrix4().makeTranslation(q[0],y+.42,q[1]).multiply(new THREE.Matrix4().makeScale(.2,1.0,.2)));B.add(colour('timber',0x9a8a72),BOX,new THREE.Matrix4().makeTranslation(q[0],y+.94,q[1]).multiply(new THREE.Matrix4().makeScale(.16,.06,.16)));}

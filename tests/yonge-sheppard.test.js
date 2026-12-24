@@ -93,7 +93,7 @@ test('spec 0109: both stations are on Line 1 and the shops have spawn links', ()
 });
 
 test('spec 0109: the storefront buildings stop the camera', () => {
-  const volumes=shopCameraVolumes(landmarks,(x,z)=>ground.at(x,z));
+  const volumes=shopCameraVolumes(landmarks,(x,z)=>ground.at(x,z)).filter(v=>shops.some(s=>s.osmId===v.id)); // spec 0127 fronts a block downtown too
   assert.equal(volumes.length,shops.length);
   for(const v of volumes)assert.ok(v.height-v.minHeight>5&&v.height-v.minHeight<30,`${v.id}: ${v.height-v.minHeight}`);
 });
