@@ -369,11 +369,11 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   {
     const [bx,bz]=BUS_STOP,yaw=Math.atan2(0,1)+.2;
     const mesh=new THREE.Mesh(busShelter(bx-6,bz+2,yaw),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mesh.name='woodbine:bus-stop';root.add(mesh);
-    const stopTexture=paint(512,(ctx,size)=>{ctx.fillStyle='#da291c';ctx.fillRect(0,0,size,size);ctx.fillStyle='#fff';ctx.font='bold 40px sans-serif';ctx.textAlign='center';ctx.fillText('TTC · WOODBINE BEACH LOOP',size/2,size/2+14);},{repeat:false});
+    const stopTexture=paint(512,(ctx,size)=>{ctx.fillStyle='#da291c';ctx.fillRect(0,0,size,size);ctx.fillStyle='#fff';ctx.font='bold 29px sans-serif';ctx.textAlign='center';ctx.fillText('TTC · WOODBINE BEACH LOOP',size/2,size/2+10);},{repeat:false});
     if(stopTexture){
       stopTexture.repeat.set(1,.16);stopTexture.offset.set(0,.42);
-      const g=new THREE.PlaneGeometry(3.1,.46);g.translate(0,2.7,-.59);g.rotateY(yaw);g.translate(bx-6,0,bz+2);
-      const sign=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:stopTexture,side:THREE.DoubleSide}));sign.name='woodbine:bus-stop-sign';root.add(sign);ownTextures.push(stopTexture);
+      const face=flip=>{const g=new THREE.PlaneGeometry(3.1,.46);g.translate(0,2.7,flip?-.71:-.59);if(flip)g.rotateY(Math.PI);g.rotateY(yaw);g.translate(bx-6,0,bz+2);return g;};
+      const sign=new THREE.Mesh(mergeGeometries([face(false),face(true)]),new THREE.MeshLambertMaterial({map:stopTexture}));sign.name='woodbine:bus-stop-sign';root.add(sign);ownTextures.push(stopTexture);
     }
     physicalObstacles?.add({id:'woodbine:bus-shelter',sector:'woodbine',kind:'prop',x:bx-6,z:bz+2,radius:1.5,height:2.5});
   }

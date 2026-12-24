@@ -389,7 +389,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
   }
   const close=(a,b,pixels)=>Math.hypot(a[0]-b[0],a[1]-b[1])*scale<pixels;
-  for(const portal of portals)marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
+  for(const portal of portals.filter(p=>p.id!=='woodbine-beach:toronto'))marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
     offset:close(portal.position,position,18)?17:0});
   // Spec 0131: the way out of Woodbine Beach is a TTC bus stop: a red "TTC" badge with its name, so it is easy to find.
   for(const portal of portals.filter(p=>p.id==='woodbine-beach:toronto')){
