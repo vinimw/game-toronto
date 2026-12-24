@@ -11,6 +11,9 @@ export const VIEWS=[
   {name:'02-mount-pleasant-side',at:[6818,-2490],eye:[0,2.4,-20],look:[0,5,30]},
   {name:'04-mp-south-top',at:[6883,-2261],eye:[0,22,6],look:[0,0,0]},
   {name:'05-mp-north-top',at:[6864,-2363],eye:[0,22,6],look:[0,0,0]},
+  {name:'06-spadina-patch',at:[5719,1100],eye:[0,20,5],look:[0,0,0]},
+  {name:'07-dundas-edge',at:[1626,136],eye:[0,20,5],look:[0,0,0]},
+  {name:'08-sherbourne-walk',at:[7096,-2259],eye:[0,20,5],look:[0,0,0]},
   {name:'03-elizabeth-street',at:[6358,-575],eye:[0,2.4,24],look:[0,5,-30]},
 ];
 const [base='http://127.0.0.1:5293',out='out',profile='desktop-balanced',only]=process.argv.slice(2);

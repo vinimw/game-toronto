@@ -47,3 +47,9 @@ Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildi
 - Correção: `src/toronto-corridor.js` não gera esse calçamento onde o segmento da rua está sobre um deck ou a até `half+4` m dele.
 - Os degraus de 40-70 cm (Spadina, Dundas) ficam como estão: um ajuste na borda do deck foi testado e piorou a rampa sul da Mount Pleasant (12 % → 17 %), então foi desfeito.
 - Validação: suíte completa (802) passa; capturas de cima das duas pontas sem faixa bege.
+
+## Revisão 6
+
+- Mancha verde na pista oeste da Spadina (5719, 1100): tampa de vala (`trench-caps`) invadia o asfalto. `buildTrenches` recebe `onStreet` (de `ground.onStreet`, ruas de carro do overview) e não desenha a tampa onde o meio dela cai sobre uma rua.
+- Dundas (1626, 136): conferido de cima, a borda é calçada e talude; sem asfalto faltando.
+- Sherbourne sul: a calçada separada da rua com gramado no meio é o mapeamento do OSM (`sidewalk=separate`); sem piso faltando.

@@ -165,8 +165,11 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   // Spec 0109: only points north of the grid look for a patch.
   const north=terrain.zAt(0),at=patches.length?(x,z)=>{const p=z<north?patchAt(x,z):null;return p?p.at(x,z):main(x,z);}:main;
   const surface={...terrain,at};
+  // Spec 0134: is (x, z) on a vehicular street's carriageway? (the trench caps leave the asphalt alone)
+  const carRoads=roads.filter(r=>!r.walk&&STREET_CLASSES[r.highway]&&r.points?.length>1);
+  const onStreet=(x,z)=>carRoads.some(r=>{const h=STREET_CLASSES[r.highway]*.8;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];if(Math.min(a[0],b[0])-h>x||Math.max(a[0],b[0])+h<x||Math.min(a[1],b[1])-h>z||Math.max(a[1],b[1])+h<z)continue;if(segmentDistance([x,z],a,b)<h)return true;}return false;});
   return {
-    ...terrain,at,land,spans,trenches,water:lake,patches,patchAt,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,at,land,spans,trenches,onStreet,water:lake,patches,patchAt,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
     grade(points){const {high,low}=buildingGrade(patchAt(...points[0])??surface,points);return {high,low};},
   };
