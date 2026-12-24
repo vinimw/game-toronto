@@ -68,7 +68,7 @@ for(const file of await files('dist')){
   const bundle=/^assets\/[\w.-]+\.(?:js|css)$/.test(file);
   assert.ok(file==='index.html'||approved.has(file)||bundle,'Unapproved deployment file: '+file);
 }
-// Spec 0128: the pictures of the six home memories are hosted elsewhere and never part of the site.
+// Spec 0128: the pictures of the owner's memories are hosted elsewhere and never part of the site.
 assert.equal(memoryArtProblem(),null);
 assert.ok((await readFile('dist/index.html','utf8')).includes('type="module"'));
 console.log('Pages artifact verified. Only app bundles and approved public assets are present.');
