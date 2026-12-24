@@ -1079,7 +1079,7 @@ function beginFarewellDrive(){
 // Puts everything back as it was: the ride may end at the airport or on any failure.
 function endFarewellDrive(){
   const ride=farewellRide;farewellRide=null;
-  farewellScreen.hide();stats.streaming?.setFrozen?.(false);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
+  farewellScreen.hide();stats.streaming?.setFrozen?.(false);stats.streaming?.setClearLane?.(null);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
   if(ride){current.distance=ride.camera.distance;current.pitch=ride.camera.pitch;Object.assign(view,{distance:current.distance,pitch:current.pitch});}
   return ride;
 }
@@ -1090,7 +1090,13 @@ function rideFarewell(dt){
   // does not exist (the edge of the data) is not waited for.
   const ahead=route.pose(Math.min(route.length,trip.distance+Math.max(160,trip.speed*6))),square=sectorId(ahead.x,ahead.z);
   const built=!art?.sectorExists?.(square)||(art?.sectorReady?.(square)??true);
-  // Nor does it drive through another car: it slows behind one in its lane, and passes after waiting a few seconds (a parked or stopped one).
+  // The lane ahead is kept free of cars, so the ride flows (cars in a 3 m strip along the route, from just behind to 150 m ahead, are taken off).
+  if(ride.zoneAt===undefined||Math.abs(trip.distance-ride.zoneAt)>8){
+    ride.zoneAt=trip.distance;const zone=[];
+    for(let d=Math.max(0,trip.distance-20);d<=Math.min(route.length,trip.distance+150);d+=4){const p=route.pose(d);zone.push(p.x,p.z);}
+    art?.setClearLane?.((x,z)=>{for(let i=0;i<zone.length;i+=2)if((x-zone[i])**2+(z-zone[i+1])**2<11)return true;return false;});
+  }
+  // Nor does it drive through another car that still gets in the way: it slows behind one in its lane, and passes after waiting a few seconds (a parked or stopped one).
   let follow=1;
   if(ride.skip>0)ride.skip-=dt;
   else for(const gap of [6,10,15,21]){
