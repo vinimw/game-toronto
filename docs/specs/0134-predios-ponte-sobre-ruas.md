@@ -58,3 +58,9 @@ Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildi
 
 - Manchas beges na Mount Pleasant ao norte da ponte (z ≈ -2405): o calçamento de bulevar só era retirado a `half+4` m do deck; agora a `half+30` m.
 - Manchas marrons nas bordas da pista na ponta norte da ponte da Bathurst (5131, 1308): são o terreno do corte da ferrovia subindo sobre a borda da pista; não são tampas de vala (testado). Fica registrado como limitação conhecida.
+
+## Revisão 8
+
+- Degraus de 36-61 cm (Spadina, Dundas): a linha do deck de um `fill` ia reta da borda de uma aproximação à da outra e ficava até meio metro abaixo da rua no corte; `at()=max(terreno, deck)` dava então o degrau onde o terreno cai. Agora a linha parte do nível da rua na borda externa (`abutment` com `f=1`) e só inclina entre os pontos em que o terreno passa a cair mais de 0,75 m (`e0`/`e1` em `spanDecks`). As duas pistas da Spadina viram um deck só (`tools/build_land_spans.mjs` junta vãos paralelos a menos de 45 m).
+- Fresta verde na emenda de duas vias com leve curva (Mount Pleasant, 6857,-2386): `buildStreetSurfaces` fecha a junta com um disco quando duas vias se encontram com desvio entre 1° e 34°.
+- Rampa de 24 % da entrada oeste da Bloor E (7590,-2188): é a descida real da rua até o cruzamento com a Mount Pleasant, que é um viaduto sobre a avenida; fica para a PR do viaduto.

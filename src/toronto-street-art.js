@@ -436,6 +436,14 @@ export function buildStreetSurfaces(world,quality='high',crosswalks=[],{exact=fa
     const half=roadHalf(road);
     ribbon(asphalt,road.points,half,Y.asphalt,grey,worldUV);
     for(const end of [road.points[0],road.points.at(-1)])if(deadEnd(end))disc(asphalt,end,half,Y.asphalt,grey,worldUV);
+    // Spec 0134: where two ways of one street meet at a slight bend (a bridge's end), the outer side of the joint opened as a wedge of bare ground.
+    for(const [k,end] of [[0,road.points[0]],[1,road.points.at(-1)]])if(uses.get(vertexKey(end))===2&&!onClip(end)&&road.points.length>1){
+      const q=k?road.points.at(-2):road.points[1],other=cars.find(r=>r!==road&&[r.points[0],r.points.at(-1)].some(e=>vertexKey(e)===vertexKey(end)));
+      if(!other)continue;
+      const oq=vertexKey(other.points[0])===vertexKey(end)?other.points[1]:other.points.at(-2),a=Math.atan2(q[1]-end[1],q[0]-end[0]),b=Math.atan2(oq[1]-end[1],oq[0]-end[0]);
+      let turn=Math.abs(Math.abs(a-b)-Math.PI);turn=Math.min(turn,2*Math.PI-turn);
+      if(turn>.02&&turn<.6)disc(asphalt,end,half,Y.asphalt,grey,worldUV);
+    }
   }
   // Spec 0018: the asphalt fills each street corner up to its kerb return.
   for(const corner of cornerPlan(world,{half:roadHalf}).corners){

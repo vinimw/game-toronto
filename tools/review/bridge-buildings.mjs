@@ -14,7 +14,7 @@ export const VIEWS=[
   {name:'06-spadina-patch',at:[5719,1100],eye:[0,20,5],look:[0,0,0]},
   {name:'07-dundas-edge',at:[1626,136],eye:[0,20,5],look:[0,0,0]},
   {name:'08-sherbourne-walk',at:[7096,-2259],eye:[0,20,5],look:[0,0,0]},
-  {name:'09-mp-z2405',at:[6860,-2385],eye:[0,26,-17],look:[0,0,-17]},
+  {name:'09-mp-z2405',at:[6860,-2385],eye:[0,14,-1],look:[0,0,-2]},
   {name:'10-bathurst-north',at:[5128,1311],eye:[0,20,5],look:[0,0,0]},
   {name:'03-elizabeth-street',at:[6358,-575],eye:[0,2.4,24],look:[0,5,-30]},
 ];
