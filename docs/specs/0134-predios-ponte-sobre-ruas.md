@@ -19,6 +19,8 @@ No OSM o prédio (way 1002170070) é `building=yes` com `layer=1` e sem altura: 
 
 **Revisão 4 (teste no Mac, GPU):** o meio das pontes ficou reto, mas as entradas ainda mergulhavam e faltava asfalto nas pontas. Correções: pontes de várias ways do OSM ligadas pela ponta (Sherbourne St N, Bloor St E, Bathurst St) viram um deck só (antes cada way virava um deck que terminava no meio do vale: rampas de 25 a 48 %); `clearUnderDecks` corta só o que está mais de 3 m abaixo do deck (as rampas de acesso mantêm o asfalto); a suavização das ruas usa janela de 48 m e ignora amostras de outro nível (rua sob a ponte, terraço); pontes cortadas na borda do mapa (Glen Rd) ficam sem deck. Ruas acima de 14 %: 1 789 → 266; quebras acima de 10 %: 2 057 → 121.
 
+Os carros do trânsito (`src/toronto-traffic.js`) agora se apoiam na rua sob as rodas (eixos a 1,3 m do meio) e inclinam o nariz nas subidas e descidas; antes ficavam sempre na horizontal e a frente entrava no asfalto nas ladeiras.
+
 **Revisão 3 (vídeo do dono andando pela Mount Pleasant até a Bloor, e carros estranhos):** as ruas tinham subidas, degraus e faixas tortas. Duas causas no relevo, não nas faixas:
 1. A Mount Pleasant passa por uma ponte de 110 m sobre o Rosedale Valley (OSM 3998143, `bridge=yes`). O HRDEM é o chão do vale, 16 m abaixo, e a rua mergulhava até 40 % de inclinação (e os carros junto). Faltava o deck.
 2. O regrade das ruas (spec 0072) nivelava cada way do OSM sozinho; as ways têm 25 a 60 m, então cada uma virava um patamar, com degrau na junção (só as zonas de `SMOOTH_ZONES` suavizavam junto).
