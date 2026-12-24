@@ -1,4 +1,4 @@
-// Spec 0136: "Couch Monster: Sadzěʔ yaaghęhch'ill" (Brian Jungen, 2022), the bronze elephant outside the Art Gallery of Ontario, at Dundas St W
+// Spec 0143: "Couch Monster: Sadzěʔ yaaghęhch'ill" (Brian Jungen, 2022), the bronze elephant outside the Art Gallery of Ontario, at Dundas St W
 // and McCaul St. An elephant built from old leather couches and chairs that balances with its four feet on a golden ball and rests its trunk on
 // the ground. Original stylised geometry: the position is OSM node 2128387955, the size (4 m tall, 5.5 m long) is the gallery's own, and the pose
 // follows published photos of the work. Everything is one vertex-coloured mesh: a single draw call.

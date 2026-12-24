@@ -23,7 +23,7 @@ import {churchillAnchors} from './park-dressing.js';
 import {START_SPOTS} from './home/home-layout.js';
 import {riverdaleAnchors} from './riverdale-park.js';
 import {downtownAnchors} from './downtown-east.js'; // Spec 0119
-import {couchMonsterAnchors} from './couch-monster.js'; // Spec 0136
+import {couchMonsterAnchors} from './couch-monster.js'; // Spec 0143
 import {exhibitionAnchors} from './exhibition-place.js'; // Spec 0133
 
 export function spawnAnchors(landmarks){

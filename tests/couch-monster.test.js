@@ -1,4 +1,4 @@
-// Spec 0136: the bronze elephant outside the Art Gallery of Ontario.
+// Spec 0143: the bronze elephant outside the Art Gallery of Ontario.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';

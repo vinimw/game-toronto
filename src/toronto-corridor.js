@@ -465,7 +465,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
-  // Spec 0136: the bronze elephant outside the Art Gallery of Ontario.
+  // Spec 0143: the bronze elephant outside the Art Gallery of Ontario.
   const elephant=buildCouchMonster(id,quality);
   if(elephant){root.add(elephant.root);obstacles.push(...elephant.obstacles);cameraObstacles.push(...elephant.cameraObstacles);disposers.push(()=>elephant.dispose());}
   const residents=buildStreetResidents(id,residentModel,quality);

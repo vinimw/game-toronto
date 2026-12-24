@@ -1,4 +1,4 @@
-# 0136 · Elefante de bronze "Couch Monster" na esquina da Dundas com a McCaul
+# 0143 · Elefante de bronze "Couch Monster" na esquina da Dundas com a McCaul
 
 - **Status:** implementada (validação do dono e FPS em celular real pendentes)
 - **Data:** 2026-12-24
