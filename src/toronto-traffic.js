@@ -535,7 +535,9 @@ export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:
     const counts=meshes.map(()=>0);
     const put=(car,heading)=>{
       const mesh=meshes[car.model],i=counts[car.model]++;
-      mesh.setMatrixAt(i,matrix.copy(place(car.x,.04+groundY(car.x,car.z),car.z,heading)));
+      // Spec 0134: the car lies on the road under its wheels (axles 1.3 m either side of its middle), nose up on a climb.
+      const fx=Math.sin(heading)*1.3,fz=Math.cos(heading)*1.3,yf=groundY(car.x+fx,car.z+fz),yb=groundY(car.x-fx,car.z-fz);
+      mesh.setMatrixAt(i,matrix.copy(place(car.x,.04+(yf+yb)/2,car.z,heading,[1,1,1],-Math.atan2(yf-yb,2.6))));
       colour.setHex(car.model===3?TAXI:PAINTS[car.tone%PAINTS.length]);mesh.setColorAt(i,colour);
     };
     for(const car of parked)put(car,car.heading);

@@ -217,7 +217,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   // ...and stop under its surface (the wall stays below it, as the abutment).
   const wallCeiling=(x,z)=>ground?.spans?.contains(x,z,.5)?ground.spans.at(x,z)+.25:deckAbove(x,z);
   const bridges=ground?.spans?.decks.length?buildSpans(ground.spans,ground.land):null;
-  const trenches=ground?.trenches?.length?buildTrenches(ground.trenches,{groundMaterial:world.city?.groundMaterial,ceiling:wallCeiling,open:openWall}):null;
+  const trenches=ground?.trenches?.length?buildTrenches(ground.trenches,{groundMaterial:world.city?.groundMaterial,ceiling:wallCeiling,open:openWall,onStreet:ground.onStreet}):null;
   if(trenches){scene.add(trenches.root);obstacles.push(...trenches.obstacles);}
   // Spec 0072: the lake and the waterfront, and the Gardiner lifted off the ground.
   const waterfront=world.city?.waterfront&&ground?.water?createWaterfront(world.city.waterfront,{ground,water:ground.water,surfaces:world.city.waterSurfaces}):null;
