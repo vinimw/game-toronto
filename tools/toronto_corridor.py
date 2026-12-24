@@ -304,11 +304,15 @@ def estimate_park_trees(parks, walks, avoid, names=None):
 #   extend/tags: the lane west of 150 Redpath (208293365) runs on, one narrow lane, to the parking behind the tower;
 #   add: that parking (the lawn between the lane, the Radley and the shops: cars in the imagery);
 #   tags: 150 Redpath's two 7-storey east wings stand over an open plaza (columns, recessed ground floor).
+# Spec 0134: a bridge building (OSM layer 2) that crosses a street, with no height in OSM: Elizabeth St at the
+# hospitals (1364392677). The street runs under it, so it starts above the traffic. The brick connector over Mount
+# Pleasant Rd (1002170070) is dropped instead (owner: street clear, no floating building) (way id → tags added before anything is read; tests/bridge-buildings.test.js).
+BRIDGE_BUILDINGS = {1364392677: {'height': '11', 'min_height': '6'}}
 MIDTOWN_EDITS = {
     # Revisão 5: 1422572229 (landuse=construction around The Corner on Broadway) is finished: Untitled Toronto.
     # Revisão 6: 167925771 is a Bing-traced loop through the lawn north of Roehampton (satellite: grass and trees).
     # 798778855: the footpath from the Eglinton lot along 60185759 to Eglinton (the buildings stand side by side).
-    'drop': {122453292, 1422572229, 167925771, 798778855},
+    'drop': {122453292, 1422572229, 167925771, 798778855, 1002170070},
     # Revisão 6: the aisle 208295496 stops at the court behind 150 Redpath (way id → nodes kept).
     'truncate': {208295496: 4},
     'extend': {208293365: [(5719.4, -6252.0), (5722.6, -6241.0), (5724.0, -6236.0)]},
@@ -835,6 +839,8 @@ def midtown_owner_edits(raw, origin):
             e['nodes'] = e['nodes'][:MIDTOWN_EDITS['truncate'][e['id']]]
         if e['id'] in MIDTOWN_EDITS['tags']:
             e['tags'] = {**e.get('tags', {}), **MIDTOWN_EDITS['tags'][e['id']]}
+        if e['id'] in BRIDGE_BUILDINGS:
+            e['tags'] = {**e.get('tags', {}), **BRIDGE_BUILDINGS[e['id']]}
     for item in MIDTOWN_EDITS['add']:  # revisão 5: buildings and parts too
         ids = [node(*p) for p in item['ring']]
         raw['elements'].append({'type': 'way', 'id': item['id'], 'nodes': ids if item.get('closed') is False else ids + [ids[0]], 'tags': dict(item['tags'])})
