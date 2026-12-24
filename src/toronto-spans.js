@@ -30,7 +30,13 @@ export function spanDecks(spans,at){
     const edge=(from,step,y)=>{let s=from;for(let i=0;i<400;i++,s+=step){if(s<d.s0||s>d.s1)break;const m=[.25,.5,.75].map(k=>at(...d.point(s,d.o0+(d.o1-d.o0)*k)));if(Math.max(...m)<y-.75)return s-step;}return from;};
     d.e0=Math.min(edge(d.s0,1,d.y0),(d.s0+d.s1)/2);d.e1=Math.max(edge(d.s1,-1,d.y1),(d.s0+d.s1)/2);
   }
-  const height=(d,s)=>d.y0+(d.y1-d.y0)*Math.max(0,Math.min(1,(s-d.e0)/(d.e1-d.e0)));
+  // The street's level where the deck leaves the land: the highest ground over the cutting's edge (the street may climb on the approach before it).
+  for(const d of decks){
+    const top=s=>Math.max(...[0,1,2,3].flatMap(back=>[.2,.4,.6,.8].map(k=>at(...d.point(s-back*Math.sign(d.s0+d.s1-2*s),d.o0+(d.o1-d.o0)*k)))));
+    d.ye0=d.fill?Math.min(Math.max(d.y0,top(d.e0)),d.y0+.05*(d.e0-d.s0)):d.y0;d.ye1=d.fill?Math.min(Math.max(d.y1,top(d.e1)),d.y1+.05*(d.s1-d.e1)):d.y1;
+  }
+  const lerp=(a,b,t)=>a+(b-a)*Math.max(0,Math.min(1,t));
+  const height=(d,s)=>s<d.e0?lerp(d.y0,d.ye0,(s-d.s0)/(d.e0-d.s0||1)):s>d.e1?lerp(d.ye1,d.y1,(s-d.e1)/(d.s1-d.e1||1)):lerp(d.ye0,d.ye1,(s-d.e0)/(d.e1-d.e0||1));
   const find=(x,z,margin=0)=>decks.find(d=>{const [s,o]=local(d,x,z);return s>=d.s0-margin&&s<=d.s1+margin&&o>=d.o0-margin&&o<=d.o1+margin;});
   return {decks,height,contains:(x,z,margin=0)=>Boolean(find(x,z,margin)),
     // The ground over the deck. Across its first and last `approach` metres it rises from the land
@@ -39,7 +45,8 @@ export function spanDecks(spans,at){
       const d=find(x,z,.5);if(!d)return -Infinity;
       const [s]=local(d,x,z),y=height(d,s),edge=Math.min(s-d.s0,d.s1-s)/d.approach;
       // Spec 0134: `fill` (an embankment at each end): the street stays on the deck's line over the approaches, where the land dips below it.
-      return edge>=1||d.fill?y:Math.max(0,edge)*y+(1-Math.max(0,edge))*at(x,z);
+      if(d.fill)return y;
+      return edge>=1?y:Math.max(0,edge)*y+(1-Math.max(0,edge))*at(x,z);
     }};
 }
 const reach=points=>Math.hypot(points.at(-1)[0]-points[0][0],points.at(-1)[1]-points[0][1]);

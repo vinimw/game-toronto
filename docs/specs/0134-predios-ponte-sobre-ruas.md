@@ -68,3 +68,8 @@ Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildi
 ## Revisão 9
 
 - Teste no Mac (62e98fe): a Spadina tinha dois decks no mesmo lugar, o da orla (`toronto-waterfront.json`, que já cobre as duas pistas) e o novo de `toronto-land-spans.json`; o chão seguia o antigo e a laje do novo aparecia sobre o asfalto (até 36 cm). `tools/build_land_spans.mjs` agora ignora pontes a menos de 30 m de um vão do `toronto-waterfront.json`; os vãos da Spadina saíram do arquivo (10 decks).
+
+## Revisão 10
+
+- Dundas (1652,147), degrau de 36 cm: o terreno da rua era mais alto que a linha do deck até a beira do corte e caía depois, e `at()=max(terreno, deck)` mostrava o salto. Cada ponta de um deck `fill` ganha um nível de saída (`ye0`/`ye1`): o maior terreno logo antes da beira do corte, no máximo 5 % acima do nível externo; a linha vai do nível externo até ele, e dele ao da outra ponta.
+- Mount Pleasant (6854,-2403): sobra um degrau de uns 20 cm na ponta norte. Dois ajustes (média das amostras do abutment; suavização de 4 m na ponta) o tiravam mas empurravam a rampa sul acima de 12 %; foram desfeitos.
