@@ -144,7 +144,13 @@ export function kerbsOffTracks(kerbs,tracks,clear=2.2){
 export function clearUnderDecks(features,spans,land=null){
   if(!spans?.decks?.length)return features;
   // Under the deck: on its footprint and more than UNDER m below it. The approaches, where the street meets the land, are not.
-  const under=(x,z)=>spans.contains(x,z,1)&&(!land||spans.at(x,z)-land(x,z)>UNDER);
+  // A street that runs along the deck (the bridge's own approach ways, whose ground the deck line lifts) is not under it; only what crosses it is.
+  const under=(x,z,dx=null,dz=null)=>{
+    if(!spans.contains(x,z,1)||land&&!(spans.at(x,z)-land(x,z)>UNDER))return false;
+    if(dx===null)return true;
+    const d=spans.decks.find(k=>{const s=(x-k.p[0])*k.u[0]+(z-k.p[1])*k.u[1],o=(x-k.p[0])*k.n[0]+(z-k.p[1])*k.n[1];return s>=k.s0-1&&s<=k.s1+1&&o>=k.o0-1&&o<=k.o1+1;});
+    return !d||Math.abs(dx*d.u[0]+dz*d.u[1])<.6; // within about 53 degrees of the deck's own direction: the street goes along it
+  };
   const out=[];
   for(const f of features){
     const bridge=f.tags?.bridge&&f.tags.bridge!=='no';
@@ -155,7 +161,7 @@ export function clearUnderDecks(features,spans,land=null){
       const a=f.points[i-1],b=f.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/2));
       for(let j=1;j<=n;j++){
         const q=[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n];
-        if(under(q[0],q[1])){if(run.length)flush();}
+        if(under(q[0],q[1],(b[0]-a[0])/(l||1),(b[1]-a[1])/(l||1))){if(run.length)flush();}
         else run.push(j===n?b:q);
       }
     }
@@ -165,7 +171,7 @@ export function clearUnderDecks(features,spans,land=null){
   return out;
 }
 const UNDER=3;
-const spansCross=(points,under)=>points.some((a,i)=>{if(!i)return false;const b=points[i-1],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/2));for(let j=0;j<=n;j++)if(under(b[0]+(a[0]-b[0])*j/n,b[1]+(a[1]-b[1])*j/n))return true;return false;});
+const spansCross=(points,under)=>points.some((a,i)=>{if(!i)return false;const b=points[i-1],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/2));{const l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;for(let j=0;j<=n;j++)if(under(b[0]+(a[0]-b[0])*j/n,b[1]+(a[1]-b[1])*j/n,(a[0]-b[0])/l,(a[1]-b[1])/l))return true;}return false;});
 
 // Spec 0096: the build runs in steps (streets, ground, stations, buildings, trees) so the scene can hand the frame back between
 // them while she runs: one sector at a time no longer stalls the frame for the whole build. Tests and tools run it in one go.

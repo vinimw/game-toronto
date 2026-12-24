@@ -41,4 +41,7 @@ test('a street that passes under a bridge deck is cut there; the bridge ways and
   // The street on the approach (the deck meets the land there) keeps its asphalt.
   const approach={kind:'path',osmId:4,tags:{highway:'secondary'},points:[[6879,-2262],[6877,-2272]]};
   assert.deepEqual(clearUnderDecks([approach],ground.spans,ground.land),[approach]);
+  // And a street that runs along the deck (not across it) is the bridge's own, even where the land is far below.
+  const along={kind:'path',osmId:5,tags:{highway:'secondary'},points:[[6868,-2330],[6865,-2345]]};
+  assert.deepEqual(clearUnderDecks([along],ground.spans,ground.land),[along]);
 });
