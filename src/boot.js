@@ -25,7 +25,14 @@ async function openJourney(flags){
 
 mountLoadingScene();
 
+// Spec 0135: only the published site has a verifier. Every address goes through here, direct links included.
+const ACCESS_VERIFIER=typeof __ACCESS_VERIFIER__==='undefined'?'':__ACCESS_VERIFIER__;
+
 async function boot(){
+  if(ACCESS_VERIFIER){
+    const {askAccessCode}=await import('./access-gate.js');
+    await askAccessCode(ACCESS_VERIFIER);
+  }
   const flags=new URLSearchParams(location.search);
   const direct=directEntry(flags,{dev:import.meta.env.DEV});
   if(!direct)await openJourney(flags);

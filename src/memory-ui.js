@@ -50,13 +50,15 @@ const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
 
 // In letters; a Korean one is as wide as two.
 const titleWidth=title=>title.length+(title.match(/[\uac00-\ud7a3]/g)?.length??0);
-// Spec 0123: paper, stamp and drawings are pictures; every word is text.
+// Spec 0123: paper, stamp and drawings are pictures; every word is text. Spec 0142: with a `scene` the whole card is one picture, stamp and
+// branch included, and `image` is its left side cut out, for narrow screens.
 function postcardMarkup(memory,rarity){
   const src=imagePath(memory),last=memory.paragraphs.length-1;
-  return `<div class="postcard"${memory.long?` data-long${memory.long==='extra'||titleWidth(memory.title)>30?'="extra"':''}`:''}${langOf(memory)}>
+  return `<div class="postcard"${memory.scene?` data-scene="${text(memory.scene)}"`:''}${memory.long?` data-long${memory.long==='extra'||titleWidth(memory.title)>30?'="extra"':''}`:''}${langOf(memory)}>${memory.scene?`
+      <img class="postcard-scene" src="${text(memoryArtUrl(memory.image.src.replace('illustration','scene')))}" alt="">`:''}
       <div class="postcard-picture"${memory.motion&&src?` data-motion="${text(memory.motion)}"`:''}>${src?`<img src="${src}" alt="${text(memory.image.alt)}">`:''}${src?motionMarkup(memory):''}
         ${rarity==='normal'?'':`<p class="postcard-rarity" lang="en"><span>${RARITIES[rarity]}</span></p>`}</div>
-      ${decor('sparkles-top')}${decor('sparkles-bottom')}${decor('stamp')}${decor('branch')}
+      ${memory.scene?'':decor('sparkles-top')+decor('sparkles-bottom')+decor('stamp')+decor('branch')}
       <div class="postcard-words">
         <p class="postcard-label">${decor('leaves-left')}<span>${text(memory.label)}</span>${decor('leaves-right')}</p>
         <h2 id="modal-title" class="postcard-title">${text(memory.title)}</h2>

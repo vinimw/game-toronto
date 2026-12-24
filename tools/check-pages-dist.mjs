@@ -5,7 +5,7 @@ import {memoryArtProblem} from './memory-art.mjs';
 // Every public file must be explicitly approved before deployment. Vite copies
 // public/ verbatim, so reject unexpected files instead of silently publishing.
 const approved=new Set([
-  'data/toronto-map-detail.json',
+  'data/toronto-map-detail.json','data/toronto-land-spans.json','data/toronto-spadina.json', // specs 0134 and 0138
   'data/high-park.osm.json','data/high-park-expanded.osm.json','data/high-park-terrain.json',
   'data/toronto-city.osm.json','data/toronto-park-edge.json','data/toronto-terrain.json','data/toronto-overview.json','data/toronto-skyline.json','data/toronto-landmarks.json','data/toronto-streetcar.json','data/toronto-waterfront.json','data/toronto-riverdale.json','assets/sunset/riverdale-sky.webp','assets/sky/city-clouds.webp','assets/north-entrance/high-park-station.glb',
   ...['asphalt_track','concrete_pavement','stone_wall','grass_medium_01']
@@ -68,7 +68,7 @@ for(const file of await files('dist')){
   const bundle=/^assets\/[\w.-]+\.(?:js|css)$/.test(file);
   assert.ok(file==='index.html'||approved.has(file)||bundle,'Unapproved deployment file: '+file);
 }
-// Spec 0128: the pictures of the six home memories are hosted elsewhere and never part of the site.
+// Spec 0128: the pictures of the owner's memories are hosted elsewhere and never part of the site.
 assert.equal(memoryArtProblem(),null);
 assert.ok((await readFile('dist/index.html','utf8')).includes('type="module"'));
 console.log('Pages artifact verified. Only app bundles and approved public assets are present.');

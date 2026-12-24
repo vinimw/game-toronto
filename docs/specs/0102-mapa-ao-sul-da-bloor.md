@@ -41,3 +41,4 @@ O dono mandou um print do minimapa em que, ao sul da Bloor St W, entre Lansdowne
 
 ## Notas posteriores
 *(append-only)*
+- **2026-12-24, spec 0138:** o trecho da Spadina entre a Richmond e a Front, que faltava, entrou no mapa.

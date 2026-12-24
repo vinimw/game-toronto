@@ -115,7 +115,7 @@ export const nearTrench=(runs,x,z,r=1.5)=>runs.some(run=>{const b=run.bounds??=b
 // Walls (concrete, with a top) and caps (the ground material) of every run, and the walls'
 // collision. `ceiling(x, z)`: a deck above (the Rod Robbie Bridge), or null; `open(x, z)`: no
 // collision there (under the deck she walks on).
-export function buildTrenches(runs,{groundMaterial=null,ceiling=()=>null,open=()=>false}={}){
+export function buildTrenches(runs,{groundMaterial=null,ceiling=()=>null,open=()=>false,onStreet=()=>false}={}){
   const root=new THREE.Group();root.name='toronto:trenches';
   const walls=new Batch(),caps=new Batch(),obstacles=[],concrete=new THREE.Color(0x9c978e),coping=new THREE.Color(0xb3aea5),grass=new THREE.Color(0xffffff);
   for(const [r,run] of runs.entries()){
@@ -128,7 +128,7 @@ export function buildTrenches(runs,{groundMaterial=null,ceiling=()=>null,open=()
       walls.quad(at(a,HALF,a.high-.4),at(b,HALF,b.high-.4),at(b,HALF,tb),at(a,HALF,ta),concrete,[o[0],0,o[1]]);
       walls.quad(at(a,-HALF,ta),at(b,-HALF,tb),at(b,HALF,tb),at(a,HALF,ta),coping,[0,1,0]);
       const ca=Math.min(a.high,ta)-.09,cb=Math.min(b.high,tb)-.09;
-      caps.quad(at(a,HALF,ca),at(b,HALF,cb),at(b,run.cap,cb),at(a,run.cap,ca),grass,[0,1,0]);
+      if(!onStreet((a.p[0]+b.p[0])/2+o[0]*(HALF+run.cap)/2,(a.p[1]+b.p[1])/2+o[1]*(HALF+run.cap)/2))caps.quad(at(a,HALF,ca),at(b,HALF,cb),at(b,run.cap,cb),at(a,run.cap,ca),grass,[0,1,0]);
       const mx=(a.p[0]+b.p[0])/2,mz=(a.p[1]+b.p[1])/2,len=Math.hypot(b.p[0]-a.p[0],b.p[1]-a.p[1]);
       if(!open(mx,mz))obstacles.push({id:`trench:${r}:${i}`,sector:'toronto-trenches',kind:'district',x:mx,z:mz,halfX:len/2+.05,halfZ:.3,
         yaw:Math.atan2(-(b.p[1]-a.p[1]),b.p[0]-a.p[0]),height:Math.max(ta,tb)-Math.min(a.low,b.low)});

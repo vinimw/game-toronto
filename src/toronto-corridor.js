@@ -32,7 +32,7 @@ import {atSunset} from './sunset.js'; // spec 0116
 import {facingEdges,setbackObstacles,insetFacades,setbackLawns} from './facade-setback.js';
 import {dressingTrees} from './park-dressing.js';
 import {buildStreetcarStops} from './streetcar-stops.js';
-import {buildTunnel,rampOpening,openingTouches,cutOpening} from './streetcar-tunnel.js';
+import {buildTunnel,rampOpening,trackClear,openingTouches,cutOpening} from './streetcar-tunnel.js';
 import {tramWays,trackRoadIds,trackIndex,buildTracks,carriagewayHalf,portals,KERB_CLEAR} from './streetcar.js';
 
 // Playable sectors of the V4 corridor (docs/specs/0019), Dundas West to Union Station. Each
@@ -81,11 +81,13 @@ export function corridorWorld(world,data){
   const doors=(data.points??[]).filter(p=>p.type==='subway_entrance').map(p=>[p.x,p.z]);
   // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
   const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
-  const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building));
+  const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building)&&!(Number.parseFloat(b.tags?.min_height)>=2.5)); // Spec 0134: a raised bridge building is not moved back
   const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
   const lawns=setbackLawns(insetFacades(movable,sidewalks,carRoads,walkHalf,{exempt:doors,alleys}));
   // Spec 0127: a canopy has no wall to stand back from (the stage roof of Sankofa Square had an invisible strip along its edge).
-  const facing=facingEdges([...buildings,...containers].filter(b=>b.tags?.building!=='roof').map(b=>b.points),carRoads);
+  // Spec 0134: nor does a building raised above the street (a bridge): the way under it stays open.
+  const raised=b=>Number.parseFloat(b.tags?.min_height)>=2.5;
+  const facing=facingEdges([...buildings,...containers].filter(b=>b.tags?.building!=='roof'&&!raised(b)).map(b=>b.points),carRoads);
   return {features,containers,facing,lawns,trams,tracks:trackIndex(trams),bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
     city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
 }
@@ -137,6 +139,40 @@ export function kerbsOffTracks(kerbs,tracks,clear=2.2){
   });
 }
 
+// Spec 0134: the ground is a height field, so whatever passes under a bridge deck (Rosedale Valley Rd under Mount Pleasant Rd) would be draped
+// up onto it. Pieces of streets and walks that are not the bridge's own are dropped under the deck, as spec 0072 does for rail tracks.
+export function clearUnderDecks(features,spans,land=null){
+  if(!spans?.decks?.length)return features;
+  // Under the deck: on its footprint and more than UNDER m below it. The approaches, where the street meets the land, are not.
+  // A street that runs along the deck (the bridge's own approach ways, whose ground the deck line lifts) is not under it; only what crosses it is.
+  const under=(x,z,dx=null,dz=null)=>{
+    if(!spans.contains(x,z,1)||land&&!(spans.at(x,z)-land(x,z)>UNDER))return false;
+    if(dx===null)return true;
+    const d=spans.decks.find(k=>{const s=(x-k.p[0])*k.u[0]+(z-k.p[1])*k.u[1],o=(x-k.p[0])*k.n[0]+(z-k.p[1])*k.n[1];return s>=k.s0-1&&s<=k.s1+1&&o>=k.o0-1&&o<=k.o1+1;});
+    return !d||Math.abs(dx*d.u[0]+dz*d.u[1])<.6; // within about 53 degrees of the deck's own direction: the street goes along it
+  };
+  const out=[];
+  for(const f of features){
+    const bridge=f.tags?.bridge&&f.tags.bridge!=='no';
+    if(f.kind!=='path'||bridge||!f.points||f.points.length<2||!spansCross(f.points,under)){out.push(f);continue;}
+    let run=under(f.points[0][0],f.points[0][1])?[]:[f.points[0]],pieces=[];
+    const flush=()=>{if(run.length>1)pieces.push(run);run=[];};
+    for(let i=1;i<f.points.length;i++){
+      const a=f.points[i-1],b=f.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/2));
+      for(let j=1;j<=n;j++){
+        const q=[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n];
+        if(under(q[0],q[1],(b[0]-a[0])/(l||1),(b[1]-a[1])/(l||1))){if(run.length)flush();}
+        else run.push(j===n?b:q);
+      }
+    }
+    flush();
+    pieces.forEach((points,k)=>out.push({...f,points,...(k?{pieceOf:f.osmId}:{})}));
+  }
+  return out;
+}
+const UNDER=3;
+const spansCross=(points,under)=>points.some((a,i)=>{if(!i)return false;const b=points[i-1],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/2));{const l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;for(let j=0;j<=n;j++)if(under(b[0]+(a[0]-b[0])*j/n,b[1]+(a[1]-b[1])*j/n,(a[0]-b[0])/l,(a[1]-b[1])/l))return true;}return false;});
+
 // Spec 0096: the build runs in steps (streets, ground, stations, buildings, trees) so the scene can hand the frame back between
 // them while she runs: one sector at a time no longer stalls the frame for the whole build. Tests and tools run it in one go.
 export function buildCorridorSector(...args){const steps=corridorSectorSteps(...args);let r;while(!(r=steps.next()).done);return r.value;}
@@ -148,6 +184,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const sector=corridorWorld(world,data);
   const id=data.sector,obstacles=[],cameraObstacles=[];
   const ground=activeGround();
+  sector.features=clearUnderDecks(sector.features,ground?.spans,ground?.land); // spec 0134
   const downtown=inDowntown(data.bounds); // spec 0113
   // Ground tile with the very triangles of `at()`.
   if(ground&&material){
@@ -162,6 +199,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // carriageway, a cycle track, a crosswalk or the walking band.
   const tidy=tidyContext(sector.features,{isCar:isCarRoad,carHalf:roadHalf,walkHalf});
   if(tidy){plan.lamps=tidyItems(plan.lamps,tidy).kept;plan.poles=tidyItems(plan.poles,tidy,{crossingClear:1.2}).kept;}
+  // Spec 0138: on Spadina Ave nothing stands in the way of the 510 nor in its ramp.
+  const running=(world.city?.streetcarLines??[]).filter(l=>!l.finished),tramClear=p=>running.every(l=>trackClear(l,p.x,p.z));
+  if(running.length){plan.lamps=plan.lamps.filter(tramClear);plan.poles=plan.poles.filter(tramClear);}
   { // spec 0116: a lamp or a signal pole on the clear ground of a subway portal slides to its side
     const zones=portalZones(metroRegistry(world.city));
     if(zones.length){plan.poles=plan.poles.map(p=>slideOut(zones,p));plan.lamps=plan.lamps.map(p=>slideOut(zones,p));}
@@ -181,7 +221,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   lap('surfaces');yield;mark=performance.now();
   const furnishing={...furniturePlan(sector,plan,[],null,portalZones(metroRegistry(world.city))),lamps:plan.lamps,docks:plan.docks};
   // The trees St Clair plants along its kerbs (spec 0099); benches keep off their trunks.
-  const line=world.city?.streetcar??null,lineTrees=line?line.trees.filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3]):[];
+  const line=world.city?.streetcar??null,tramLines=world.city?.streetcarLines??(line?[line]:[]),lineTrees=line?line.trees.filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3]):[];
   if(tidy)for(const key of ['bins','postBoxes','benches','racks'])furnishing[key]=tidyItems(furnishing[key],tidy,key==='benches'?{trees:lineTrees}:{}).kept; // spec 0095 (revisão 2)
   const furniture=buildStreetFurniture(sector,furnishing,quality);root.add(furniture.root);disposers.push(()=>furniture.dispose());
   obstacles.push(...streetObstacles(plan),...furnitureObstacles(furnishing));
@@ -223,7 +263,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0083: the same in Chinatown (Spadina Ave's carriageways and Dundas St W), and Baldwin St's paved patios and
   // forecourts in Baldwin Village (10 m from its centreline).
   // Spec 0127: and along downtown Yonge St, whose sectors west of x 6600 keep the older ground rules: kerb to wall in concrete, not lawn.
-  const yonge=!data.midtown&&inYongeDowntown(data.bounds);
+  const yonge=!data.midtown&&inYongeDowntown(data.bounds),deckSpans=activeGround()?.spans;
   if(data.midtown||data.chinatown||yonge)for(const r of data.roads??[]){
     const baldwin=data.chinatown&&r.name==='Baldwin Street';
     if(yonge&&!data.chinatown&&r.name!=='Yonge Street')continue;
@@ -231,6 +271,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     const half=baldwin?10:yonge?17:12; // spec 0127: downtown Yonge's walls stand further back on the east side
     for(let i=1;i<r.points.length;i++){
       const a=r.points[i-1],c=r.points[i],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.3)continue;
+      if(deckSpans?.contains((a[0]+c[0])/2,(a[1]+c[1])/2,half+30))continue; // spec 0134: no boulevard paving over a bridge deck or its approaches (it hid the asphalt there)
       const n=[-(c[1]-a[1])/l*half,(c[0]-a[0])/l*half],e=[(c[0]-a[0])/l*2,(c[1]-a[1])/l*2];
       plazas.push([[{points:[[a[0]-n[0]-e[0],a[1]-n[1]-e[1]],[c[0]-n[0]+e[0],c[1]-n[1]+e[1]],[c[0]+n[0]+e[0],c[1]+n[1]+e[1]],[a[0]+n[0]-e[0],a[1]+n[1]-e[1]]]}],paving.concrete,.006]);
     }
@@ -326,15 +367,15 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0099: St Clair's streetcar line: platforms, planted medians, overhead line; at the St Clair West portals a real ramp and tunnel,
   // under a street cut open there (below, once every surface is built).
   const openings=[];
-  if(line)for(const tunnel of line.tunnels){
-    const opening=rampOpening(line,tunnel);if(!openingTouches(opening,data.bounds))continue;
+  for(const own of tramLines)for(const tunnel of own.tunnels){
+    const opening=rampOpening(own,tunnel);if(!openingTouches(opening,data.bounds))continue;
     openings.push(opening);
     if(opening.x<data.bounds[0]||opening.x>=data.bounds[2]||opening.z<data.bounds[1]||opening.z>=data.bounds[3])continue;
-    const built=buildTunnel(line,tunnel,{sector:id,quality});root.add(built.root);obstacles.push(...built.obstacles);disposers.push(()=>built.dispose());
+    const built=buildTunnel(own,tunnel,{sector:id,quality});root.add(built.root);obstacles.push(...built.obstacles);disposers.push(()=>built.dispose());
   }
   // Spec 0087: a surface track that stops inside the sector goes underground (St Clair West's streetcar station): a concrete portal
   // (two piers, a lintel, a dark mouth and retaining walls), solid so she cannot walk into the tunnel the game does not draw.
-  const mouths=line?[]:portals(sector.trams,data.bounds); // spec 0099: drawn as a ramp and a tunnel above
+  const mouths=tramLines.length?[]:portals(sector.trams,data.bounds); // spec 0099: drawn as a ramp and a tunnel above
   if(mouths.length){
     const mouth=new Batch(),box=new THREE.BoxGeometry(1,1,1),wall=new THREE.Color(0x9a968e),trim=new THREE.Color(0x85827c),dark=new THREE.Color(0x151617);
     mouths.forEach((m,k)=>{
@@ -499,12 +540,12 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const slim=t=>line?line.slim(t):t;
   const candidates=[...mapped.map(slim),...[...lineTrees,...dressingTrees(world.city?.landmarks?.landmarks).filter(t=>t.x>=data.bounds[0]&&t.x<data.bounds[2]&&t.z>=data.bounds[1]&&t.z<data.bounds[3])].map(t=>({...t,inScene:true})),...(data.trees??[]).map(t=>({...slim(t),inScene:true})),...woods].filter(t=>{
     const atTd=t.x>5382&&t.x<5425&&t.z>-6091&&t.z<-6067;
-    return (!atTd||tdFrontageTrees.has(Number(t.id)))&&(!athletics||!athleticsInside([t.x,t.z],athletics))&&!blocked(t);
+    return (!atTd||tdFrontageTrees.has(Number(t.id)))&&(!athletics||!athleticsInside([t.x,t.z],athletics))&&!blocked(t)&&tramClear(t);
   });
   const trees=thinTrees(candidates,quality==='low'?8:5).kept;
-  if(line){
+  for(const own of tramLines){
     const planted=new Set(trees.filter(t=>t.source==='street').map(t=>t.id));
-    const stops=buildStreetcarStops(line,data.bounds,{sector:id,quality,trees:lineTrees.filter(t=>planted.has(t.id))});
+    const stops=buildStreetcarStops(own,data.bounds,{sector:id,quality,trees:own===line?lineTrees.filter(t=>planted.has(t.id)):[]});
     root.add(stops.root);obstacles.push(...stops.obstacles);disposers.push(()=>stops.dispose());
   }
   // Spec 0095: below High the woodland trees are impostors (as the 0018 woods near Keele), so a ravine sector stays cheap.
