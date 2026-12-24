@@ -23,6 +23,7 @@ export function insideAura([x,z],aura=GATE_AURA,center=aura.center){
 // Spec 0131: Woodbine Beach, in the east end. Its own region, with its own local frame (metres east/south of this point), reached by
 // subway (Line 2, Woodbine Station). `tools/import_woodbine_beach.py` writes the data in the same frame.
 export const WOODBINE_ORIGIN = {lat:43.6620, lon:-79.3085};
+export const WOODBINE_GATE = [51.8,-113.8]; // spec 0134: where Woodbine Park meets the boardwalk, in the beach's frame (the city's sectors cover it)
 export const regionManifest = {
   toronto: {
     id:'toronto', name:'Toronto', loader:'toronto-city',
@@ -31,11 +32,16 @@ export const regionManifest = {
       start:{geo:{...TORONTO_MAIN_GATE}, yaw:TORONTO_START_YAW},
       // Back from the park: on the gate's portal, facing Bloor and the city.
       'high-park-gate':{geo:{...HIGH_PARK_GATE}, yaw:TORONTO_START_YAW},
+      // Spec 0134: back from Woodbine Beach, on the boardwalk end of Woodbine Park, facing north-west up Woodbine Ave.
+      'woodbine-gate':{geo:localToLatLon(WOODBINE_GATE,WOODBINE_ORIGIN), yaw:Math.PI*.75},
     },
     // The real city (OSM) enters through the aura in the arch; the illustrative demo square keeps
     // the plain radius portal at the gate.
     portals:[{id:'toronto:high-park-gate', geo:{...HIGH_PARK_GATE}, radius:5.3, aura:{...GATE_AURA,geo:{...TORONTO_GATE_ARCH}},
-      label:'Enter High Park', target:{region:'high-park', entry:'toronto-gate'}}],
+      label:'Enter High Park', target:{region:'high-park', entry:'toronto-gate'}},
+      // Spec 0134: the way into Woodbine Beach on foot: the boardwalk end of Woodbine Park, at the south end of the walk down Woodbine Ave.
+      {id:'toronto:woodbine-beach-gate', geo:localToLatLon(WOODBINE_GATE,WOODBINE_ORIGIN), radius:5, needs:'corridor',
+        label:'Walk to Woodbine Beach', target:{region:'woodbine-beach', entry:'gate'}}],
   },
   'high-park': {
     id:'high-park', name:'High Park', loader:'high-park',
@@ -49,8 +55,11 @@ export const regionManifest = {
   // Spec 0131: she arrives on the sand a few steps from the water, facing the lake. The way back is the same kind of ring as the park's.
   'woodbine-beach': {
     id:'woodbine-beach', name:'Woodbine Beach', loader:'woodbine-beach',
-    entries:{boardwalk:{geo:localToLatLon([232,33],WOODBINE_ORIGIN), yaw:-1.7}},
-    portals:[{id:'woodbine-beach:toronto', geo:localToLatLon([212,62],WOODBINE_ORIGIN), radius:4.5,
-      label:'Subway · Back to Toronto', target:{region:'toronto', entry:'start'}, arrivesAt:'broadview-station'}],
+    entries:{boardwalk:{geo:localToLatLon([232,33],WOODBINE_ORIGIN), yaw:-1.7},
+      // Spec 0134: in from the city's gate, a few steps down the boardwalk from it, facing the lake.
+      gate:{geo:localToLatLon([WOODBINE_GATE[0]+9,WOODBINE_GATE[1]+9],WOODBINE_ORIGIN), yaw:-1.7}},
+    // The way back is the same spot the city's gate stands on: Woodbine Park, at the north end of the walk down Woodbine Ave.
+    portals:[{id:'woodbine-beach:toronto', geo:localToLatLon(WOODBINE_GATE,WOODBINE_ORIGIN), radius:4.5,
+      label:'Back to Woodbine Ave', target:{region:'toronto', entry:'woodbine-gate'}}],
   },
 };

@@ -43,9 +43,16 @@ export const NEW_STATION_TIPS={
   'bay-station':'*Yorkville* and the shops of *Bloor St W* are on both sides of *Bay St*.',
   'sherbourne-station':'*Bloor St E* leads east to the *Prince Edward Viaduct*; *Cabbagetown* is to the south.',
   'castle-frank-station':'The *Don Valley* starts just east; *Bloor St E* crosses it on the viaduct.',
+  // Spec 0134: Line 2 along Danforth Ave.
+  'chester-station':'*Danforth Ave* runs east from here; *Broadview Station* is a short walk back west.',
+  'pape-station':'*Danforth Ave* is lined with bakeries and restaurants on both sides of *Pape Ave*.',
+  'donlands-station':'*Danforth Ave* continues east to *Greenwood* and *Coxwell*.',
+  'greenwood-station':'*Danforth Ave* keeps going east; the next stops are *Coxwell* and *Woodbine*.',
+  'coxwell-station':'*Danforth Ave* meets *Coxwell Ave*; *Woodbine Station* is three blocks east.',
+  'woodbine-station':'Walk south down *Woodbine Ave*, past *Woodbine Park*, to *Woodbine Beach* and the boardwalk along *Lake Ontario*.',
 };
 // Spec 0131: Woodbine is the way to the beach.
-export const BEACH_TIPS={'woodbine-station':'Take the *92 Woodbine* bus south to *Woodbine Beach* and the boardwalk along *Lake Ontario*.'};
+export const BEACH_TIPS={'woodbine-station':NEW_STATION_TIPS['woodbine-station']};
 export const GENERAL_TIP='Use *subway stations* to move quickly around *Toronto*.';
 
 // Everything the screen shows about one trip, or null when there is no route.

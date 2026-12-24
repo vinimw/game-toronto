@@ -1622,7 +1622,7 @@ function showBeachRoute(){
   navigation=null;stopNavigationWorker();renderNavigationSteps();
   const title=document.createElement('strong');title.textContent='Woodbine Beach';
   const list=document.createElement('ol');
-  for(const step of ['Walk into any subway entrance (a glowing portal at a station).','On the subway map, pick Woodbine Station on Line 2.','The ride ends on the sand at Woodbine Beach, a few steps from the lake.']){
+  for(const step of ['Walk into any subway entrance (a glowing portal at a station).','On the subway map, pick Woodbine Station on Line 2.','Walk south down Woodbine Ave, through Woodbine Park, to the beach gate.']){
     const item=document.createElement('li');item.textContent=step;list.append(item);
   }
   const panel=$('navigation-map');panel.replaceChildren(title,list);panel.hidden=false;drawExpandedMap();

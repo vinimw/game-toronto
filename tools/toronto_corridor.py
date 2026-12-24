@@ -165,8 +165,14 @@ DOWNTOWN_EAST_BOXES = ((6600, -3000, 7654, 100), (6000, -2400, 6600, -1700), (69
 # The islands' own boxes start at z 2450 (x >= 4900), so the second box stops at z 2300: Billy Bishop's island and the Western Gap stay as spec 0076 left them.
 CNE_PLAY = ((2800, 1600, 4900, 2700), (4900, 1600, 5640, 2300))
 CNE_BOXES = ((2800, 1710, 4900, 2700), (4900, 1710, 5640, 2300))
-PLAY_BOXES = (*CNE_PLAY, *DOWNTOWN_EAST_PLAY, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
-MIDTOWN_BOXES = (*CNE_BOXES, *DOWNTOWN_EAST_BOXES, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
+# Spec 0134: the walk from Broadview Station to Woodbine Beach: Danforth Ave from Broadview to Woodbine Ave and Woodbine Ave south to Lake Shore, about 600 m wide
+# (tools/fetch_toronto_woodbine_link.py; the guide line and the sector cells are in that script's docstring). Each box is one row of 200 m sectors, inset 10 m from the
+# sector lines so only whole sectors play; it starts east of the Riverdale box (x 9190), so no approved sector changes. The beach itself is its own region (spec 0131).
+WOODBINE_PLAY = ((12210, -4190, 12390, -4010), (11410, -3990, 12590, -3810), (10210, -3790, 12790, -3610), (9210, -3590, 12790, -3410), (9210, -3390, 12790, -3210), (9210, -3190, 11790, -3010), (12010, -3190, 12790, -3010), (9210, -2990, 10790, -2810), (12010, -2990, 12990, -2810), (9210, -2790, 9590, -2610), (12010, -2790, 12990, -2610), (12010, -2590, 12990, -2410), (12210, -2390, 12990, -2210), (12210, -2190, 12990, -2010), (12210, -1990, 12990, -1810), (12210, -1790, 12990, -1610), (12210, -1590, 12990, -1410), (12210, -1390, 12990, -1210), (12210, -1190, 12990, -1010), (12210, -990, 12990, -810), (12210, -790, 12990, -610))
+WOODBINE_BOXES = WOODBINE_PLAY
+WOODBINE_CONTEXT = (9000, -4400, 13700, -300)  # the scenery around it, where the terrain patch ends
+PLAY_BOXES = (*WOODBINE_PLAY, *CNE_PLAY, *DOWNTOWN_EAST_PLAY, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (2013, -5694, 3800, -1400), NORTH_WEST_BOX, EGLINTON_NORTH_BOX, EGLINTON_EAST_BOX, SOUTH_PLAY_BOX, SHERWOOD_BOX)  # also the context strips beside it: x to 3800, down to the Bloor W sectors (Dufferin to Christie)
+MIDTOWN_BOXES = (*WOODBINE_BOXES, *CNE_BOXES, *DOWNTOWN_EAST_BOXES, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (4712, -6807, 6081, -5527), (3705, -4024, 4752, -3189),
                  (4470, -5960, 4712, -5700), (5150, -5550, 5745, -4800),  # spec 0080 (V13.1): the Eglinton West strip to Avenue Rd
                  (3900, -3189, 4800, -2690),  # spec 0085 (V15.02): south of the Parkwood box, down to Davenport Rd (Casa Loma)
                  FILL_BOX, ANNEX_BOX, WEST_BOX, NORTH_WEST_BOX, EGLINTON_EAST_BOX, *SOUTH_BOXES, SHERWOOD_BOX,  # spec 0102: south of Bloor St W; spec 0096: Eglinton Ave E to Bayview Ave; spec 0095: north-west of the fill; spec 0089 rev. 1: the Annex and Yorkville; and spec 0089: between Midtown and St Clair West (Forest Hill, Lawrence Park South, Yonge St)
@@ -213,7 +219,7 @@ def sports_kind(tags):
 
 # Spec 0097: back and front yards. The City inventory only lists street trees, so the lots of the houses around Sherwood Park and Sake Bar Kushi
 # were bare lawn between rows of roofs. ESTIMATED yard trees: a jittered grid inside the residential blocks, off the streets, the walls and the pools.
-YARD_BOXES = (YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (6600, -3000, 8210, -1900), (5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
+YARD_BOXES = (*WOODBINE_BOXES, YONGE_SHEPPARD_BOX, RIVERDALE_BOX, (6600, -3000, 8210, -1900), (5371, -7703, 7328, -6120), (4430, -6120, 5010, -5700))
 YARD_TREES = {'step': 13.0, 'density': .42, 'road': 6.0, 'building': 3.6}
 
 
@@ -875,7 +881,7 @@ def midtown_crossings(raw, origin, new_node):
     casa, serial_casa, serial_midtown = MIDTOWN_BOXES[-1], [-84000], serial
     # Spec 0089: the fill box numbers its crossings apart too (-88000), but only outside the older boxes, so no approved id shifts.
     fill, serial_fill = FILL_BOX, [-88000]
-    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX and b is not RIVERDALE_BOX and b not in DOWNTOWN_EAST_BOXES and b not in CNE_BOXES]
+    older = [b for b in MIDTOWN_BOXES if b is not FILL_BOX and b is not ANNEX_BOX and b is not WEST_BOX and b is not NORTH_WEST_BOX and b is not EGLINTON_EAST_BOX and b not in SOUTH_BOXES and b is not SHERWOOD_BOX and b is not YONGE_SHEPPARD_BOX and b is not RIVERDALE_BOX and b not in DOWNTOWN_EAST_BOXES and b not in CNE_BOXES and b not in WOODBINE_BOXES]
     annex, serial_annex = ANNEX_BOX, [-89000]
     west, serial_west = WEST_BOX, [-90000]
     north_west, serial_north_west = NORTH_WEST_BOX, [-91000]  # spec 0095
@@ -888,7 +894,8 @@ def midtown_crossings(raw, origin, new_node):
     downtown = DOWNTOWN_EAST_BOXES  # Spec 0119: its own numbering (-97000)
     serial_downtown = [-97000]
     serial_cne = [-98000]  # Spec 0133
-    pick = lambda p: serial_riverdale if inside(riverdale, p) else serial_cne if any(inside(b, p) for b in CNE_BOXES) and not any(inside(b, p) for b in older) else serial_downtown if any(inside(b, p) for b in downtown) and not any(inside(b, p) for b in older) else serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
+    serial_woodbine = [-99000]  # Spec 0134: touches no other box
+    pick = lambda p: serial_woodbine if any(inside(b, p) for b in WOODBINE_BOXES) else serial_riverdale if inside(riverdale, p) else serial_cne if any(inside(b, p) for b in CNE_BOXES) and not any(inside(b, p) for b in older) else serial_downtown if any(inside(b, p) for b in downtown) and not any(inside(b, p) for b in older) else serial_yonge_sheppard if inside(yonge_sheppard, p) else serial_sherwood if inside(sherwood, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) and not any(inside(b, p) for b in south) else serial_south if any(inside(b, p) for b in south) and not any(inside(b, p) for b in older + [fill, annex, west, north_west, east]) else serial_east if inside(east, p) and not any(inside(b, p) for b in older + [fill, annex, west, north_west]) else serial_north_west if inside(north_west, p) and not any(inside(b, p) for b in older + [fill, annex, west]) else serial_west if inside(west, p) and not any(inside(b, p) for b in older + [fill, annex]) else serial_annex if inside(annex, p) and not any(inside(b, p) for b in older + [fill]) else serial_fill if inside(fill, p) and not any(inside(b, p) for b in older) else serial_casa if inside(casa, p) else serial_midtown
     for walk in walks:
         pts = [P(n) for n in walk['nodes']]
         if not in_midtown(pts[0]):
@@ -1608,6 +1615,13 @@ STATIONS = [
     {'id': 'castle-frank-station', 'name': 'Castle Frank', 'line': 2, 'main': 8285658693, 'entrances': [8285658693, 281360387]},
     # Spec 0114: the street entrance on Broadview Ave (OSM, wheelchair=yes).
     {'id': 'broadview-station', 'name': 'Broadview', 'line': 2, 'main': 4315857202, 'entrances': [4315857202]},
+    # Spec 0134: Line 2 east of Broadview, along Danforth Ave (OSM subway_entrance nodes, December 2026). `main` is the entrance on the street the walk follows.
+    {'id': 'chester-station', 'name': 'Chester', 'line': 2, 'main': 8834295950, 'entrances': [8834295950, 8834295949]},
+    {'id': 'pape-station', 'name': 'Pape', 'line': 2, 'main': 304907828, 'entrances': [304907828, 8285406683]},
+    {'id': 'donlands-station', 'name': 'Donlands', 'line': 2, 'main': 296038781, 'entrances': [296038781]},
+    {'id': 'greenwood-station', 'name': 'Greenwood', 'line': 2, 'main': 296038782, 'entrances': [296038782]},
+    {'id': 'coxwell-station', 'name': 'Coxwell', 'line': 2, 'main': 296038787, 'entrances': [296038787]},
+    {'id': 'woodbine-station', 'name': 'Woodbine', 'line': 2, 'main': 296038789, 'entrances': [296038789, 11357007511]},
 ]
 UNION_BUILDING = 14744491
 

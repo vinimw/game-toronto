@@ -17,8 +17,8 @@ import {insideAura} from './regions.js';
 // Spec 0077 (V11): the Midtown stations cannot be reached on foot from the rest of the world (the areas are islands of
 // playable sectors), so the "only stations reached on foot" setting never hides them.
 // Spec 0131: Woodbine is a destination too, but it opens another region (Woodbine Beach), not a station of this one.
-export const REGION_STATIONS=[{id:'woodbine-station',name:'Woodbine',lines:[2],ready:true,region:{id:'woodbine-beach',entry:'boardwalk'},source:'0131'}];
-export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station','sheppard-yonge-station','north-york-centre-station','broadview-station']);
+export const REGION_STATIONS=[]; // spec 0134: Woodbine Station is a real stop of the city now; the beach is a walk from it (spec 0131 put it here as a shortcut)
+export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station','sheppard-yonge-station','north-york-centre-station','broadview-station','woodbine-station']); // spec 0134: the beach is a walk from Woodbine
 // Spec 0083 (revisão 2): stations with a metro portal at every street entrance, not only the main one (St Patrick: the
 // walk to Chinatown and Baldwin Village starts at any of its four corners). Each extra portal stands 2.4 m from its
 // entrance toward the nearest car road (`toRoad`, tools/toronto_corridor.py); the trip still ends at the main exit.

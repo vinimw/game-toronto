@@ -50,7 +50,8 @@ export class SceneManager {
     if(!finitePoint(world.bbox) || world.bbox.length!==4 || world.bbox[0]>=world.bbox[2] || world.bbox[1]>=world.bbox[3] || !Array.isArray(world.features))throw new Error('Invalid region data');
     const canWalk=createWalkTest(world.features,world.bbox);
     if(!canWalk(...spawn))throw new Error(`Obstructed region entry: ${id}/${entryId}`);
-    const portals=definition.portals.map(portal=>{
+    // Spec 0134: a portal that stands in the corridor only exists in a world that has one (the demo square and the test worlds do not).
+    const portals=definition.portals.filter(portal=>portal.needs!=='corridor'||world.city?.corridor).map(portal=>{
       if(!this.manifest[portal.target.region]?.entries[portal.target.entry])throw new Error(`Invalid portal target: ${portal.id}`);
       const {aura,...plain}=portal,real=aura&&world.mode==='osm';
       const position=localPoint(real?aura.geo:portal.geo,world.origin);

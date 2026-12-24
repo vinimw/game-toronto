@@ -43,6 +43,14 @@ export const TORONTO_ARRIVALS=[
     reached:'Sheppard–Yonge station discovered, at Yonge St and Sheppard Ave. The restaurants of Yonge St run north from here, past Mel Lastman Square; Emerald Park is just south.'},
   {id:'north-york-centre-station',name:'North York Centre',full:'North York Centre Station',discovery:true,
     reached:'North York Centre station discovered, at Empress Walk. Mel Lastman Square is across Yonge St, and more restaurants line the street north to Church Ave.'},
+  // Spec 0134: Line 2 east of Broadview, along Danforth Ave.
+  ...[['chester-station','Chester','on Danforth Ave at Chester Ave. Broadview Station is a short walk west; Pape Station is east.'],
+    ['pape-station','Pape','at Danforth Ave and Pape Ave. Restaurants and bakeries fill both sides of Danforth.'],
+    ['donlands-station','Donlands','on Danforth Ave at Donlands Ave. Greenwood Station is a few blocks east.'],
+    ['greenwood-station','Greenwood','on Danforth Ave at Greenwood Ave, beside the old Greenwood yards.'],
+    ['coxwell-station','Coxwell','at Danforth Ave and Coxwell Ave. Woodbine Station is three blocks east.'],
+    ['woodbine-station','Woodbine','at Danforth Ave and Woodbine Ave. Walk south down Woodbine Ave, past Woodbine Park, to Woodbine Beach.']]
+    .map(([id,name,where])=>({id,name,full:name+' Station',discovery:true,reached:`${name} station discovered, ${where} It is now available on the subway.`})),
   // Spec 0119: downtown east of University Ave, on foot or by subway (discoveries, never objectives).
   ...[['king-station','King','at Yonge St and King St. Union Station is south along Yonge St; the Financial District towers stand to the west.'],
     ['queen-station','Queen','at Yonge St and Queen St. The Eaton Centre is just to the north; Queen St runs east and west.'],
