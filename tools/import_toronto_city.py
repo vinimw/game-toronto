@@ -263,6 +263,23 @@ def cne_keep(element, nodes):
     return any(n in nodes and south(nodes[n]) for n in element.get('nodes', []))
 
 
+# Spec 0138: Spadina Ave from Richmond St to the rail corridor, a strip none of the older archives covered (tools/fetch_toronto_spadina.py), so the
+# avenue and its streetcar tracks broke off there. Merged last. Only its streets, walks, tracks and what stands on them: its blocks are not built yet.
+SPADINA_SOURCE = ROOT / 'tools' / 'data' / 'toronto-spadina.osm-source.json.gz'
+SPADINA_BOX = (43.6406, -79.3990, 43.6480, -79.3940)  # (south, west, north, east)
+
+
+def spadina_keep(element, nodes):
+    tags = element.get('tags') or {}
+    inside = lambda n: SPADINA_BOX[0] <= n['lat'] <= SPADINA_BOX[2] and SPADINA_BOX[1] <= n['lon'] <= SPADINA_BOX[3]
+    if element['type'] == 'node':
+        # The furniture and signals of the street, and every node its ways run through; no businesses, whose buildings are not here.
+        return not tags or not tags.get('shop') and tags.get('amenity') not in STOREFRONT_AMENITIES
+    if element['type'] != 'way':
+        return False
+    return ('highway' in tags or tags.get('railway') == 'tram') and any(n in nodes and inside(nodes[n]) for n in element.get('nodes', []))
+
+
 # Spec 0102: south of Bloor St W, Lansdowne Ave to Spadina Ave, down to the terrain's south edge (tools/fetch_toronto_south.py), merged under
 # everything (first in the `under` list). The V4 corridor tiles (runs of tiles within 750 m of Bloor St) win where they overlap; only what reaches
 # outside them is added.
@@ -1311,7 +1328,7 @@ def main(argv=None):
     output = convert(raw, source_digest)
     output['sources'] = sources
     v4 = V4_SOURCE.exists()
-    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((CNE_SOURCE, cne_keep, 'last'), (DOWNTOWN_EAST_SOURCE, downtown_east_keep, 'last'), (RIVERDALE_SOURCE, riverdale_keep), (YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
+    wide, wide_digest, wide_sources = merge_sources([SOURCE, CONTEXT_SOURCE, EAST_SOURCE, V4_SOURCE], under=[p for p in ((SPADINA_SOURCE, spadina_keep, 'last'), (CNE_SOURCE, cne_keep, 'last'), (DOWNTOWN_EAST_SOURCE, downtown_east_keep, 'last'), (RIVERDALE_SOURCE, riverdale_keep), (YONGE_SHEPPARD_SOURCE, yonge_sheppard_keep), (SHERWOOD_SOURCE, sherwood_keep), (SOUTH_SOURCE, south_keep), (EGLINTON_EAST_SOURCE, eglinton_east_keep), (NORTH_WEST_SOURCE, north_west_keep), (WEST_SOURCE, west_keep), (ANNEX_SOURCE, annex_keep), (FILL_SOURCE, fill_keep), MIDTOWN_SOURCE, (CHINATOWN_SOURCE, chinatown_keep), (STCLAIR_SOURCE, stclair_keep), (CASA_LOMA_SOURCE, casa_loma_keep), (FOREST_HILL_SOURCE, forest_hill_keep)) if (p[0] if isinstance(p, tuple) else p).exists()]) if v4 else (raw, source_digest, sources)
     if v4 and YONGE_SHEPPARD_SOURCE.exists():
         from toronto_corridor import yonge_sheppard_edits
         print('Yonge & Sheppard (spec 0109):', yonge_sheppard_edits(wide, ORIGIN))

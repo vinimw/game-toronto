@@ -2,7 +2,7 @@
 // Node. World metres (x east, z south). The geometry comes from public/data/toronto-streetcar.json (OSM tracks and platforms laid on St Clair's
 // straightened cross-section by tools/toronto_corridor.py `finish_right_of_way`): `axis` the avenue's centre line, `route` the track from the St Clair
 // West tunnel out to St Clair Station's loop and back. ESTIMATED: the ramp's grade and length, speeds, headway and the 5 s stops (the owner's).
-export const TORONTO_STREETCAR_DATA='data/toronto-streetcar.json';
+export const TORONTO_STREETCAR_DATA='data/toronto-streetcar.json',TORONTO_SPADINA_DATA='data/toronto-spadina.json'; // the second: spec 0138, tools/build_spadina.mjs
 
 export const CAR_LENGTH=30.2,CAR_HALF=1.27;       // Flexity Outlook: 30.2 m long, 2.54 m wide
 export const DOORS=[11.1,5.35,-5.35,-11.1];       // door centres along the car, from its middle (right-hand side only)
@@ -15,9 +15,8 @@ export const TUNNEL={length:78,depth:5,half:3.6,inside:64,clear:4.2};
 // St Clair Station's own platform is inside the station building, which the game does not open: the cars stop this many metres further along the
 // loop, beside open ground.
 const LOOP_SHIFT=84;
-const LAST_STOP='St Clair West Station';
 
-function polyline(points){
+export function polyline(points){
   const cum=[0];for(let i=1;i<points.length;i++)cum.push(cum[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
   const length=cum.at(-1);
   const at=(s,r=0)=>{
@@ -42,6 +41,9 @@ function polyline(points){
 export function createLine(data,ground=()=>0){
   if(data?.version!==1||data.dataset!=='toronto-streetcar'||!(data.route?.length>2)||!(data.axis?.length>2))return null;
   const axis=polyline(data.axis),route=polyline(data.route);
+  // Spec 0138: the 510 on Spadina Ave is a second line. Its street is as OSM maps it, not laid on a finished `section` like St Clair Ave's, so it
+  // has no platforms to stand on, medians or trees of its own.
+  const finished=Boolean(data.section),names=data.terminals??{tunnel:'St Clair West Station',loop:'St Clair Station'};
   // The ramps: s of the portal, `dir` the way out of the tunnel along the axis (+1 east).
   const tunnels=data.tunnels.map(t=>{
     const dir=-t.into,portal=t.s,top=portal+dir*TUNNEL.length,p=axis.at(portal),q=axis.at(top);
@@ -70,10 +72,10 @@ export function createLine(data,ground=()=>0){
     const q=side>0?route.project([c.x,c.z],0,middle):route.project([c.x,c.z],middle,route.length);
     return {...p,side,routeS:q.s,half:(p.s[1]-p.s[0])/2};
   });
-  const stops=platforms.map(p=>({s:p.routeS,name:p.name==='Tweedsmuir Ave'?LAST_STOP:p.name,cross:p.name,direction:p.direction,platform:p})).sort((a,b)=>a.s-b.s);
+  const stops=platforms.map(p=>({s:p.routeS,name:p.name==='Tweedsmuir Ave'?names.tunnel:p.name,cross:p.name,direction:p.direction,platform:p})).sort((a,b)=>a.s-b.s);
   stops.forEach((stop,i)=>{stop.index=i;stop.last=i===stops.length-1;});
   const terminal=stops.find(s=>s.direction==='loop');
-  for(const stop of stops)stop.towards=stop.s<(terminal?.s??Infinity)?'St Clair Station':LAST_STOP;
+  for(const stop of stops)stop.towards=stop.s<(terminal?.s??middle)?names.loop:names.tunnel;
   // The height the wheels run at, sampled once every 2 m (the ground under a street does not move).
   const profile=[];for(let s=0;s<=route.length+2;s+=2){const p=route.at(Math.min(s,route.length));profile.push(rampHeight(p.x,p.z)??ground(p.x,p.z)+.05);}
   const height=s=>{const k=Math.max(0,Math.min(profile.length-1.001,s/2)),i=Math.floor(k);return profile[i]+(profile[i+1]-profile[i])*(k-i);};
@@ -81,6 +83,7 @@ export function createLine(data,ground=()=>0){
   const inside=s=>{if(s>200&&s<route.length-200)return 0;const p=route.at(s),q=axis.project([p.x,p.z]);return Math.max(0,Math.min(...tunnels.map(t=>t.down(q.s)-TUNNEL.length)));};
   // Platform floors for her feet: [height above the ground] or 0.
   const platformAt=(x,z)=>{
+    if(!finished)return 0;
     const q=axis.project([x,z]);
     for(const p of platforms){
       if(!p.s||Math.sign(q.r)!==p.side)continue;
@@ -101,25 +104,25 @@ export function createLine(data,ground=()=>0){
     if(to-s>4)out.push([s,to]);
     return out;
   };
-  const medians=[1,-1].flatMap(side=>free(side).map(([a,b])=>({side,s:[a,b]})));
+  const medians=finished?[1,-1].flatMap(side=>free(side).map(([a,b])=>({side,s:[a,b]}))):[];
   const medianAt=(s,side)=>medians.some(m=>m.side===side&&s>m.s[0]&&s<m.s[1]);
   // Is the way across the tracks open here (a crossing or a crosswalk on either side)?
   const open=s=>['east','west'].some(k=>data.gaps[k].some(([a,b])=>s>a-1.5&&s<b+1.5));
   // Overhead line poles between the tracks, about every 36 m, never in a crossing or on a ramp.
   const onRamp=s=>tunnels.some(t=>s>Math.min(t.portal,t.top)-3&&s<Math.max(t.portal,t.top)+3)||tunnels.length>1&&s>tunnels[1].portal&&s<tunnels[0].portal;
-  const poles=[];for(let s=from+12;s<to;){if(open(s)||onRamp(s)){s+=3;continue;}poles.push(s);s+=36;}
+  const poles=[];if(finished)for(let s=from+12;s<to;){if(open(s)||onRamp(s)){s+=3;continue;}poles.push(s);s+=36;}
   // Street trees (slender species, so the shopfronts stay in view) in the sidewalk's edge band, about every 13 m, clear of the crossings.
   const trees=[];
-  for(const side of [1,-1])for(let s=from+6,i=0;s<to;s+=13,i++){
+  if(finished)for(const side of [1,-1])for(let s=from+6,i=0;s<to;s+=13,i++){
     const jitter=Math.abs(Math.sin((s+side*37)*12.9898)*43758.5453)%1;
     if(open(s)||open(s+3)||open(s-3)||jitter<.1)continue;
     const p=axis.at(s,side*11.55);
     trees.push({id:`st-clair-tree:${side>0?'s':'n'}:${i}`,s,x:p.x,z:p.z,species:['honey locust','ginkgo','honey locust','serviceberry'][Math.floor(jitter*50)%4],leaf:'broadleaved',dbh:Math.round(13+jitter*12),source:'street'});
   }
-  const box=[Math.min(...data.axis.map(p=>p[0])),Math.min(...data.axis.map(p=>p[1]))-60,Math.max(...data.route.map(p=>p[0]))+30,Math.max(...data.axis.map(p=>p[1]))+60];
+  const all=[...data.axis,...data.route],box=[0,1].map(k=>Math.min(...all.map(p=>p[k]))-60).concat([0,1].map(k=>Math.max(...all.map(p=>p[k]))+60));
   const near=([x,z],range)=>x>box[0]-range&&x<box[2]+range&&z>box[1]-range&&z<box[3]+range&&Math.min(axis.project([x,z]).d,route.project([x,z],middle-250,middle+250).d)<range;
   // A mature tree of the City inventory keeps its place, not a trunk that fills the sidewalk: the models thicken with height.
-  const slim=t=>(t.dbh??0)>38&&near([t.x,t.z],19)?{...t,dbh:38}:t;
+  const slim=t=>finished&&(t.dbh??0)>38&&near([t.x,t.z],19)?{...t,dbh:38}:t;
   const raised=(x,z)=>{
     const on=platformAt(x,z);if(on)return on;
     const q=axis.project([x,z]),r=Math.abs(q.r);
@@ -128,7 +131,7 @@ export function createLine(data,ground=()=>0){
   // Where she stands: a platform, a median or the ground. Never the tracks' own height under the street (`rampHeight`): the ramp is walled
   // off, and past its mouth the tunnel runs under a street she walks on (spec 0105).
   const stand=(x,z,y)=>x<box[0]||x>box[2]||z<box[1]||z>box[3]?y:y+raised(x,z);
-  return {data,ground,axis,route,tunnels,stops,platforms,height,inside,rampHeight,platformAt,medians,medianAt,poles,trees,slim,from,to,stand,near,box};
+  return {data,finished,names,sign:data.sign??'512 ST CLAIR',number:data.number??'512',ground,axis,route,tunnels,stops,platforms,height,inside,rampHeight,platformAt,medians,medianAt,poles,trees,slim,from,to,stand,near,box};
 }
 
 // ---------- The cars ----------
@@ -145,7 +148,7 @@ export function createStreetcars(line,{count=8}={}){
   });
   const curve=s=>{const a=route.at(Math.max(0,s-6)),b=route.at(Math.min(end,s+6));const c=a.dx*b.dx+a.dz*b.dz;return c<.995?4.2:SPEED;};
   // Metres from the car's nose to the nearest thing in its way.
-  const roomAhead=(car,avatar)=>{
+  const roomAhead=(car,avatar,blocked)=>{
     let room=Infinity;
     for(const o of cars)if(o!==car&&!o.hidden&&o.s>car.s)room=Math.min(room,o.s-car.s-CAR_LENGTH-2);
     if(avatar){
@@ -155,9 +158,11 @@ export function createStreetcars(line,{count=8}={}){
         if(q.d<CAR_HALF+.45)room=Math.min(room,q.s-car.s-CAR_LENGTH/2-1.4);
       }
     }
+    // Spec 0138: a car of the street still on the track where the two cross (`blocked(x,z)`).
+    if(blocked)for(let d=.5;d<26;d+=1){const p=route.at(Math.min(end,car.s+CAR_LENGTH/2+d));if(blocked(p.x,p.z)){room=Math.min(room,d-2);break;}}
     return room;
   };
-  const step=(dt,avatar=null)=>{
+  const step=(dt,avatar=null,blocked=null)=>{
     for(const car of cars){
       if(car.state==='turning'){ // underground, from the westbound to the eastbound track
         car.timer-=dt;
@@ -168,7 +173,7 @@ export function createStreetcars(line,{count=8}={}){
       if(car.state==='opening'){car.door=Math.min(1,car.door+dt/DOOR_MOVE_SECONDS);if(car.door===1){car.state='open';car.timer=DOOR_OPEN_SECONDS;}continue;}
       if(car.state==='open'){car.timer-=dt;if(car.timer<=0)car.state='closing';continue;}
       if(car.state==='closing'){car.door=Math.max(0,car.door-dt/DOOR_MOVE_SECONDS);if(car.door===0){car.state='running';car.next++;car.stop=null;}continue;}
-      const stop=stops[car.next],toStop=stop?stop.s-car.s:Infinity,room=roomAhead(car,avatar);
+      const stop=stops[car.next],toStop=stop?stop.s-car.s:Infinity,room=roomAhead(car,avatar,blocked);
       let target=Math.min(SPEED,curve(car.s),curve(Math.min(end,car.s+12)));
       target=Math.min(target,Math.sqrt(Math.max(0,2*BRAKE*toStop)),Math.sqrt(Math.max(0,2*HARD_BRAKE*room)));
       if(stop&&toStop>.05&&room>.5)target=Math.max(target,.35); // the last centimetres
