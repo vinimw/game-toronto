@@ -68,7 +68,7 @@ import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 
-import {drawLocalMap} from './local-map.js';
+import {drawLocalMap,WOODBINE_TARGET} from './local-map.js';
 import {renderPlaceKey} from './map-icons.js';
 import {paintLoadingScene} from './loading-scene.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
@@ -1504,6 +1504,7 @@ expandedCanvas.addEventListener('click',event=>{
   selectMapTarget(target,{toggle:true});
 });
 function selectMapTarget(target,{toggle=false}={}){
+  if(target.remote){showBeachRoute();return;}
   stopNavigationWorker();
   navigation=toggle&&navigation?.target.id===target.id?null:{target,points:null,steps:['Calculating route…']};
   navigationAt=null;minimapFrame=null;
@@ -1511,10 +1512,20 @@ function selectMapTarget(target,{toggle=false}={}){
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
 }
+// Spec 0131: the beach is a separate scene; the map shows the way there instead of a walking route.
+function showBeachRoute(){
+  navigation=null;stopNavigationWorker();renderNavigationSteps();
+  const title=document.createElement('strong');title.textContent='Woodbine Beach';
+  const list=document.createElement('ol');
+  for(const step of ['Walk into any subway entrance (a glowing portal at a station).','On the subway map, pick Woodbine Station on Line 2.','The ride ends on the sand at Woodbine Beach, a few steps from the lake.']){
+    const item=document.createElement('li');item.textContent=step;list.append(item);
+  }
+  const panel=$('navigation-map');panel.replaceChildren(title,list);panel.hidden=false;
+}
 // Spec 0108: a searchable list of places (nearest first), so the map never needs a lucky click on a tiny marker.
 function renderMapPlaces(){
   const query=$('map-search').value.trim().toLowerCase(),[px,pz]=[avatar.root.position.x,avatar.root.position.z];
-  const rows=arrivalList.filter(a=>!query||(a.full+' '+(a.address??'')).toLowerCase().includes(query))
+  const rows=[...arrivalList,WOODBINE_TARGET].filter(a=>!query||(a.full+' '+(a.address??'')).toLowerCase().includes(query))
     .map(a=>({a,d:Math.hypot(a.entrance[0]-px,a.entrance[1]-pz)})).sort((x,y)=>x.d-y.d).slice(0,query?40:10);
   const items=rows.map(({a,d})=>{
     const item=document.createElement('li'),button=document.createElement('button');
@@ -1529,7 +1540,9 @@ function renderMapPlaces(){
 $('map-search').addEventListener('input',renderMapPlaces);
 renderPlaceKey($('map-place-key')); // spec 0130: the key shows the same badges as the map
 $('map-places').addEventListener('click',event=>{
-  const target=arrivalList.find(a=>a.id===event.target.closest('button')?.dataset.id);
+  const id=event.target.closest('button')?.dataset.id;
+  if(id==='woodbine-beach'){showBeachRoute();return;}
+  const target=arrivalList.find(a=>a.id===id);
   if(!target)return;
   mapCenter=[...target.entrance];mapRadius=450;
   selectMapTarget(target);
