@@ -63,7 +63,9 @@ export function splitConnector(b){
   const [a,c,d,e]=cut.connector.map(at);if([a,c,d,e].some(i=>i<0))return [b];
   // ring runs e(1658,-66) -> a(1681,-73) ... c(1682,-69) -> d(1659,-62) ...; wing 1 is a..c, wing 2 is d..e
   const span=(i,j)=>{const out=[];for(let k=i;;k=(k+1)%ring.length){out.push(ring[k]);if(k===j)break;}out.push(out[0]);return out;};
-  return [{...b,points:span(a,c)},{...b,osmId:b.osmId+'b',points:span(d,e)}];
+  // The connector itself becomes a raised building of its own (its building:part, 3 levels from level 2, would otherwise belong to neither wing).
+  const tags={building:'yes','building:levels':'3','building:min_level':'2',...(b.tags.name?{name:b.tags.name}:{})};
+  return [{...b,points:span(a,c)},{...b,osmId:b.osmId+'b',points:span(d,e)},{...b,osmId:b.osmId+'c',tags,points:[...cut.connector,cut.connector[0]]}];
 }
 export function corridorWorld(world,data){
   // Spec 0086: the private service ways OSM draws on top of the streetcar tracks are not streets.
@@ -101,7 +103,7 @@ export function corridorWorld(world,data){
   // Spec 0134: nor does a building raised above the street (a bridge): the way under it stays open.
   const facing=facingEdges([...buildings,...containers].filter(b=>b.tags?.building!=='roof'&&!raised(b)).map(b=>b.points),carRoads);
   return {features,containers,facing,lawns,trams,tracks:trackIndex(trams),bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
-    city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
+    city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p)&&!WING_CUTS.has(p.osmId)&&p.osmId!==1563400794)},terrain:activeGround()??{at:()=>0}};
 }
 
 // Spec 0113: the Financial District and Union Station (Simcoe St to Yonge St, down to the rail corridor). Its open ground is

@@ -34,3 +34,4 @@ A rampa de 24–31 % na entrada oeste da Bloor E (7590, -2194) é a descida real
 
 ## Revisão 3 (Sterling Road, Nestlé Canada)
 - O contorno do prédio industrial 67741496 inclui o conector elevado entre as duas alas como parte do contorno no chão (a parte 1563400794 tem `min_level=2`), e isso era uma parede de tijolo sobre a Sterling Road (1672,-67): o jogador parava dos dois lados. `splitConnector` (em `corridorWorld`) divide o contorno nas duas alas; o conector continua sendo a parte elevada.
+- Teste no Mac: com o contorno dividido a parte do conector (centro sobre a rua) não era mais desenhada. O conector agora é um prédio elevado próprio (`building:levels=3`, `building:min_level=2`, id `…c`) e a parte original sai de `buildingParts` para não ser desenhada duas vezes.

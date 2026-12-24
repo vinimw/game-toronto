@@ -59,7 +59,9 @@ test('a passage raised by building:min_level has no facing edge over the street'
 test('Sterling Rd is not crossed by a ground-level outline of the Nestle building',async()=>{
   const data=await read('toronto_8_-1'),w=corridorWorld({city:{}},data);
   const road=data.roads.find(r=>r.name==='Sterling Road'&&r.points.some(p=>Math.abs(p[0]-1672)<12));
-  const wings=w.features.filter(f=>f.kind==='building'&&String(f.osmId).startsWith('67741496'));
+  const pieces=w.features.filter(f=>f.kind==='building'&&String(f.osmId).startsWith('67741496')),connector=pieces.find(f=>String(f.osmId).endsWith('c')),wings=pieces.filter(f=>f!==connector);
   assert.equal(wings.length,2,'two wings');
-  assert.ok(!wings.some(f=>crosses(f.points,road.points)),'no outline crosses the street');
+  assert.ok(connector&&Number(connector.tags['building:min_level'])>=1,'the connector is a raised building of its own');
+  assert.ok(!wings.some(f=>crosses(f.points,road.points)),'no wing outline crosses the street');
+  assert.ok(!w.city.buildingParts.some(p=>p.osmId===1563400794),'its part is not drawn twice');
 });
