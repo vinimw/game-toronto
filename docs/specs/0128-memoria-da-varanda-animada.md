@@ -98,3 +98,8 @@ O dono mudou a personagem feminina (cabelo preto e liso) nas seis imagens. Os te
 - **Continuam no repositório:** papel, selo, desenhos, fontes, fundo do quarto, cabeçalho do álbum e a capa do High Park.
 - **`build_memory_postcard.py`** exige o caminho da imagem da cama e recorta só o casal e a capa; com `--paper`, também as peças comuns.
 - **Verificado no Chromium** (1280 × 800 e 390 × 780, três idiomas): cada memória aberta pela própria ação, os quadros das animações e o álbum com as seis capas. No computador, o botão Album da varanda fica um pouco abaixo da tela, como antes.
+
+### Revisão 8 (2026-12-24): endereço das imagens
+- **Endereço do dono:** `https://viniciusweber.com.br/toronto/`, com tudo em `memories/`. As próximas memórias usam o mesmo lugar.
+- **Conferidas as 49 imagens:** HTTP 200, `image/webp` e conteúdo igual ao da pasta local.
+- **Versão no endereço** (`?v=`, `MEMORY_ART_VERSION`): o servidor deixa o navegador guardar cada imagem por dez anos; sem mudar a versão, uma troca com o mesmo nome não apareceria para quem já a viu.

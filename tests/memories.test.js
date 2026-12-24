@@ -1,5 +1,5 @@
 import {memoryArtProblem} from '../tools/memory-art.mjs';
-import {HOSTED_FILES,memoryArtUrl} from '../src/memory-art.js';
+import {HOSTED_FILES,MEMORY_ART_VERSION,memoryArtUrl} from '../src/memory-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -238,10 +238,11 @@ test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06
 
 test('spec 0128: the pictures of the home memories come from the owner\'s host once its address is set; the paper stays on the site',()=>{
   assert.equal(HOSTED_FILES.length,49);
+  const version='?v='+MEMORY_ART_VERSION;
   for(const base of ['https://host.example/toronto','https://host.example/toronto/']){
-    assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',base),'https://host.example/toronto/memories/coffee-vine.webp');
-    assert.equal(memoryArtUrl('/assets/memories/album/home-bathtub.webp',base),'https://host.example/toronto/memories/album/home-bathtub.webp');
-    assert.equal(memoryArtUrl('/assets/memories/album/home-bed.webp',base),'https://host.example/toronto/memories/album/home-bed.webp');
+    assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',base),'https://host.example/toronto/memories/coffee-vine.webp'+version);
+    assert.equal(memoryArtUrl('/assets/memories/album/home-bathtub.webp',base),'https://host.example/toronto/memories/album/home-bathtub.webp'+version);
+    assert.equal(memoryArtUrl('/assets/memories/album/home-bed.webp',base),'https://host.example/toronto/memories/album/home-bed.webp'+version);
     for(const file of ['/assets/memories/paper.webp','/assets/memories/album/memory-001.webp'])assert.equal(memoryArtUrl(file,base),file);
   }
   assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',''),'/assets/memories/coffee-vine.webp');
@@ -250,6 +251,7 @@ test('spec 0128: the pictures of the home memories come from the owner\'s host o
 test('spec 0128: the site cannot be built until the pictures have an https address',()=>{
   assert.match(memoryArtProblem(''),/MEMORY_ART_BASE is empty/);assert.match(memoryArtProblem('http://host.example/'),/https/);
   assert.equal(memoryArtProblem('https://host.example/toronto/'),null);
+  assert.equal(memoryArtProblem(),null,'the address in use');
 });
 
 test('spec 0128: a dish unlocks the kitchen memory a coffee the coffee one and an order taken at the door the delivery one, once each',()=>{
