@@ -33,9 +33,12 @@ test('a street that passes under a bridge deck is cut there; the bridge ways and
   const under={kind:'path',osmId:1,tags:{highway:'tertiary'},points:[[6800,-2327],[6822,-2324],[6854,-2320],[6888,-2318],[6925,-2318]]};
   const bridge={kind:'path',osmId:2,tags:{highway:'secondary',bridge:'yes'},points:[[6874.9,-2278.1],[6856.87,-2386.26]]};
   const away={kind:'path',osmId:3,tags:{highway:'residential'},points:[[6700,-2600],[6720,-2600]]};
-  const out=clearUnderDecks([under,bridge,away],ground.spans);
+  const out=clearUnderDecks([under,bridge,away],ground.spans,ground.land);
   assert.ok(out.includes(bridge)&&out.includes(away));
   const pieces=out.filter(f=>f.osmId===1);
   assert.equal(pieces.length,2,'cut in two');
-  for(const f of pieces)for(const q of f.points)assert.ok(!ground.spans.contains(q[0],q[1],0),'no point on the deck');
+  for(const f of pieces)for(const q of f.points)assert.ok(!(ground.spans.at(q[0],q[1])-ground.land(q[0],q[1])>3),'no point under the deck');
+  // The street on the approach (the deck meets the land there) keeps its asphalt.
+  const approach={kind:'path',osmId:4,tags:{highway:'secondary'},points:[[6879,-2262],[6877,-2272]]};
+  assert.deepEqual(clearUnderDecks([approach],ground.spans,ground.land),[approach]);
 });

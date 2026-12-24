@@ -4,58 +4,9 @@
  "minDip": 2.5,
  "spans": [
   {
-   "name": "Glen Road bridge (3996340)",
-   "fill": true,
-   "dip": -2.6,
-   "ways": [
-    {
-     "osmId": 3996340,
-     "points": [
-      [
-       7263.04,
-       -2905.59
-      ],
-      [
-       7289.44,
-       -3000
-      ]
-     ],
-     "half": 7
-    },
-    {
-     "osmId": 935142158,
-     "points": [
-      [
-       7283.56,
-       -3000
-      ],
-      [
-       7257.67,
-       -2907.3
-      ]
-     ],
-     "half": 2.5
-    },
-    {
-     "osmId": 935142159,
-     "points": [
-      [
-       7268.24,
-       -2903.92
-      ],
-      [
-       7294.97,
-       -3000
-      ]
-     ],
-     "half": 2.5
-    }
-   ]
-  },
-  {
    "name": "Mount Pleasant Road bridge (3998143)",
    "fill": true,
-   "dip": -7.2,
+   "dip": -8,
    "ways": [
     {
      "osmId": 3998143,
@@ -102,9 +53,9 @@
    ]
   },
   {
-   "name": "Bloor Street East bridge (5134869)",
+   "name": "Bloor Street East bridge (5134869+301633824)",
    "fill": true,
-   "dip": -8,
+   "dip": -17.4,
    "ways": [
     {
      "osmId": 5134869,
@@ -114,18 +65,32 @@
        -2201.74
       ],
       [
-       7677.35,
-       -2268.06
+       7698.13,
+       -2287.56
       ]
      ],
      "half": 9
+    },
+    {
+     "osmId": 55639056,
+     "points": [
+      [
+       7613.8,
+       -2193.45
+      ],
+      [
+       7705.11,
+       -2280.32
+      ]
+     ],
+     "half": 2.5
     }
    ]
   },
   {
    "name": "Aldburn Road bridge (7657568)",
    "fill": true,
-   "dip": -4.4,
+   "dip": -3.1,
    "ways": [
     {
      "osmId": 7657568,
@@ -174,7 +139,7 @@
   {
    "name": "Spadina Avenue bridge (22689354)",
    "fill": true,
-   "dip": -7.7,
+   "dip": -6,
    "ways": [
     {
      "osmId": 22689354,
@@ -209,7 +174,7 @@
   {
    "name": "Spadina Avenue bridge (22689358)",
    "fill": true,
-   "dip": -8.9,
+   "dip": -6.9,
    "ways": [
     {
      "osmId": 22689358,
@@ -242,9 +207,58 @@
    ]
   },
   {
-   "name": "Sherbourne Street North bridge (25366675)",
+   "name": "Bathurst Street bridge (23502722+669650559)",
    "fill": true,
-   "dip": -6.6,
+   "dip": -5.3,
+   "ways": [
+    {
+     "osmId": 23502722,
+     "points": [
+      [
+       5178.5,
+       1482.33
+      ],
+      [
+       5125.43,
+       1303.58
+      ]
+     ],
+     "half": 8
+    },
+    {
+     "osmId": 41789270,
+     "points": [
+      [
+       5151.63,
+       1423.5
+      ],
+      [
+       5116.62,
+       1303.37
+      ]
+     ],
+     "half": 2.5
+    },
+    {
+     "osmId": 41789272,
+     "points": [
+      [
+       5168.81,
+       1421.04
+      ],
+      [
+       5133.34,
+       1299.05
+      ]
+     ],
+     "half": 2.5
+    }
+   ]
+  },
+  {
+   "name": "Sherbourne Street North bridge (25366675+302297806)",
+   "fill": true,
+   "dip": -17.8,
    "ways": [
     {
      "osmId": 25366675,
@@ -254,18 +268,46 @@
        -2373.52
       ],
       [
-       7078.38,
-       -2307.81
+       7088.06,
+       -2269.1
       ]
      ],
      "half": 7
+    },
+    {
+     "osmId": 81799181,
+     "points": [
+      [
+       7053.42,
+       -2371.21
+      ],
+      [
+       7079.26,
+       -2266.88
+      ]
+     ],
+     "half": 2.5
+    },
+    {
+     "osmId": 81799183,
+     "points": [
+      [
+       7096.25,
+       -2271.09
+      ],
+      [
+       7070.41,
+       -2375.84
+      ]
+     ],
+     "half": 2.5
     }
    ]
   },
   {
    "name": "Elm Ridge Drive bridge (40248095)",
    "fill": true,
-   "dip": -4.3,
+   "dip": -3.3,
    "ways": [
     {
      "osmId": 40248095,
@@ -314,7 +356,7 @@
   {
    "name": "Bathurst Street bridge (41833930)",
    "fill": true,
-   "dip": -14.9,
+   "dip": -14.4,
    "ways": [
     {
      "osmId": 41833930,
@@ -363,7 +405,7 @@
   {
    "name": "Mount Pleasant Road bridge (42965138)",
    "fill": true,
-   "dip": -7.7,
+   "dip": -6.9,
    "ways": [
     {
      "osmId": 42965138,
@@ -412,7 +454,7 @@
   {
    "name": "Ridelle Avenue bridge (183924421)",
    "fill": true,
-   "dip": -4.6,
+   "dip": -3.2,
    "ways": [
     {
      "osmId": 183924421,
@@ -461,7 +503,7 @@
   {
    "name": "Dundas Street West bridge (557114975)",
    "fill": true,
-   "dip": -5.7,
+   "dip": -4.5,
    "ways": [
     {
      "osmId": 557114975,
@@ -478,28 +520,14 @@
      "half": 8
     }
    ]
-  },
-  {
-   "name": "Bathurst Street bridge (669650559)",
-   "fill": true,
-   "dip": -2.7,
-   "ways": [
-    {
-     "osmId": 669650559,
-     "points": [
-      [
-       5144.02,
-       1365.99
-      ],
-      [
-       5125.43,
-       1303.58
-      ]
-     ],
-     "half": 8
-    }
-   ]
   }
  ],
- "skipped": []
+ "skipped": [
+  {
+   "osmId": 3996340,
+   "name": "Glen Road",
+   "why": "cut by the map edge",
+   "dip": -3.7
+  }
+ ]
 }

@@ -38,16 +38,39 @@ export async function buildLandSpans(){
     }
   }
   const ways=[...found.values()].map(w=>({...w,points:join(w.pieces)}));
-  const roads=ways.filter(w=>w.kind==='roads'&&STREET_CLASSES[w.highway]&&length(w.points)>=MIN_LENGTH).sort((a,b)=>a.osmId-b.osmId);
+  // A long bridge is often several OSM ways end to end (Sherbourne St N, Bloor St E): they are one deck.
+  const streets=ways.filter(w=>w.kind==='roads'&&STREET_CLASSES[w.highway]).sort((a,b)=>a.osmId-b.osmId),used=new Set(),chains=[];
+  const meet=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.6;
+  for(const first of streets){
+    if(used.has(first.osmId))continue;used.add(first.osmId);
+    let chain={osmId:first.osmId,name:first.name,highway:first.highway,kind:'roads',points:first.points.slice(),members:[first.osmId]};
+    for(let again=true;again;){again=false;
+      for(const w of streets){
+        if(used.has(w.osmId)||w.name!==chain.name||w.highway!==chain.highway)continue;
+        const head=chain.points[0],tail=chain.points.at(-1);
+        if(meet(tail,w.points[0]))chain.points=[...chain.points,...w.points.slice(1)];
+        else if(meet(tail,w.points.at(-1)))chain.points=[...chain.points,...w.points.slice(0,-1).reverse()];
+        else if(meet(head,w.points.at(-1)))chain.points=[...w.points.slice(0,-1),...chain.points];
+        else if(meet(head,w.points[0]))chain.points=[...w.points.slice(1).reverse(),...chain.points];
+        else continue;
+        used.add(w.osmId);chain.members.push(w.osmId);again=true;
+      }
+    }
+    chains.push(chain);
+  }
+  const roads=chains.filter(w=>length(w.points)>=MIN_LENGTH);
   const spans=[],skipped=[];
   for(const road of roads){
     const [a,b]=[road.points[0],road.points.at(-1)],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
     const dip=ground.at(...mid)-(ground.at(...a)+ground.at(...b))/2;
     if(dip>-MIN_DIP||ground.spans.contains(...mid,0))continue;
+    // A way that ends on a sector border was cut where the playable map ends: its other half is not in the data.
+    const edge=p=>p.some(v=>Math.abs(v/200-Math.round(v/200))<1e-6);
+    if(edge(a)||edge(b)){skipped.push({osmId:road.osmId,name:road.name,why:'cut by the map edge',dip:+dip.toFixed(1)});continue;}
     if(Math.max(...road.points.map(p=>nearSegment(p,a,b)))>MAX_BEND){skipped.push({osmId:road.osmId,name:road.name,why:'curved',dip:+dip.toFixed(1)});continue;}
     const walks=ways.filter(w=>w.kind==='walks'&&length(w.points)>=.6*length(road.points)&&[w.points[0],w.points.at(-1)].every(p=>nearSegment(p,a,b)<12));
     const r=p=>[Math.round(p[0]*100)/100,Math.round(p[1]*100)/100];
-    spans.push({name:`${road.name??road.highway} bridge (${road.osmId})`,fill:true,dip:+dip.toFixed(1),
+    spans.push({name:`${road.name??road.highway} bridge (${road.members.join('+')})`,fill:true,dip:+dip.toFixed(1),
       ways:[{osmId:road.osmId,points:[r(a),r(b)],half:STREET_CLASSES[road.highway]},...walks.map(w=>({osmId:w.osmId,points:[r(w.points[0]),r(w.points.at(-1))],half:WALK_HALF}))]});
   }
   return {version:1,dataset:'toronto-land-spans',minDip:MIN_DIP,spans,skipped};

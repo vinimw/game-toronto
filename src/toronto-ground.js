@@ -233,7 +233,7 @@ const resample=(points,step)=>{
   pts.push(points.at(-1));
   return pts;
 };
-export function regradeStreets(terrain,data,roads,water=null,{step=4,window:baseWindow=28,verge:baseVerge=7,walks:baseWalks=4,zones=SMOOTH_ZONES}={}){
+export function regradeStreets(terrain,data,roads,water=null,{step=4,window:baseWindow=48,verge:baseVerge=7,walks:baseWalks=4,zones=SMOOTH_ZONES}={}){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
   const best=new Float32Array(width*height).fill(Infinity),target=new Float32Array(width*height),reach=new Float32Array(width*height),fades=new Float32Array(width*height);
   const x0=xAt(0),z0=zAt(0);
@@ -261,7 +261,7 @@ export function regradeStreets(terrain,data,roads,water=null,{step=4,window:base
     const around=(x,z,visit)=>{const i=Math.floor(x/cut),j=Math.floor(z/cut);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)for(const s of bucket.get(key(a,b))??[])visit(s);};
     for(const s of samples){
       let sum=0,n=0;
-      around(s.x,s.z,o=>{const d=Math.hypot(o.x-s.x,o.z-s.z);if(d>cut)return;const w=Math.exp(-(d*d)/(2*sigma*sigma));sum+=o.raw*w;n+=w;});
+      around(s.x,s.z,o=>{const d=Math.hypot(o.x-s.x,o.z-s.z);if(d>cut||Math.abs(o.raw-s.raw)>.15*d+5)return;const w=Math.exp(-(d*d)/(2*sigma*sigma));sum+=o.raw*w;n+=w;});
       s.smooth=sum/n;
     }
     // Per cell: nearest distance for the fade, inverse-distance blend of the samples for the height.
