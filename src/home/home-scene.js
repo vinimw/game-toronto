@@ -13,7 +13,7 @@ import {createWorldMarkers} from '../world-markers.js';
 import {createHomeSounds} from './home-sounds.js';
 import {buildHomeArt} from './home-art.js';
 import {DELIVERY,DISHES} from './home-actions.js';
-import {ANCHORS,HOME_BBOX,HOME_ID,HANGING,HOME_RADIUS,HOME_SCALE,HOME_SPAWN,MEMORY_SPOTS,START_SPOTS,homeCameraWalls,homeSolids,nearestAnchor,placed,toWorld} from './home-layout.js';
+import {ANCHORS,HOME_BBOX,HOME_ID,HANGING,HOME_RADIUS,HOME_SCALE,HOME_SPAWN,MEMORY_SPOTS,PHONE_SPAWN,START_SPOTS,homeCameraWalls,homeSolids,nearestAnchor,placed,toWorld} from './home-layout.js';
 
 const DELIVERY_IDS=DELIVERY.map(o=>o.id),MEAL_IDS=[...DISHES.map(o=>o.id),...DELIVERY_IDS];
 export const homeMemoryPoints=()=>memories.filter(m=>m.regionId===HOME_ID&&m.homeSpot)
@@ -27,7 +27,8 @@ export async function openHome(spot){
   const lease=acquireEnvironmentAsset(TREE_PACK_KEY);let pack=null;
   try{pack=await lease.ready;}catch(error){console.warn('The trees of the view did not load:',error);}
   const world={mode:'home',home:true,label:'Interior',bbox:HOME_BBOX,features:homeSolids(),city:null};
-  return {world,spawn:START_SPOTS[spot]?toWorld(START_SPOTS[spot].at):HOME_SPAWN.position,yaw:HOME_SPAWN.yaw,buildScene:scene=>buildHome(scene,world,{pack,release:()=>lease.release()})};
+  const phone=spot==='phone'; // Spec 0129
+  return {world,spawn:phone?PHONE_SPAWN.position:START_SPOTS[spot]?toWorld(START_SPOTS[spot].at):HOME_SPAWN.position,yaw:phone?PHONE_SPAWN.yaw:HOME_SPAWN.yaw,buildScene:scene=>buildHome(scene,world,{pack,release:()=>lease.release()})};
 }
 
 function buildHome(scene,world,{pack,release}){

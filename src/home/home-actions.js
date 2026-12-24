@@ -39,7 +39,8 @@ const MEALS=new Map([...DISHES,...DELIVERY].map(o=>[o.id,o])),COURIER=new Set(DE
 const HUNGRY='Eat what is on the table first.',AT_DOOR='Your order is waiting at the front door.';
 
 // One thing at a time: `start` begins it, `tick` finishes it (a delivery is paid then), `use` takes what is waiting. Leaving halfway costs nothing.
-export function createHomeActions(economy,gs){
+// Spec 0129: `farewellOpen()` says whether the phone offers the farewell ride.
+export function createHomeActions(economy,gs,{farewellOpen=()=>false}={}){
   let task=null,revision=0;
   const waiting=()=>{
     const p=gs.state.progress;if(!p.home||typeof p.home!=='object'||Array.isArray(p.home))p.home={};
@@ -73,6 +74,7 @@ export function createHomeActions(economy,gs){
         return h.door?{label:`Pick up your order: ${MEALS.get(h.door).name}`,use:true}:{label:'Leave the apartment'};
       }
       if(task)return null;
+      if(id==='phone')return farewellOpen()?{label:'Call an Uber to the airport'}:null;
       if(id==='coffee')return h.coffee?{label:'Drink the coffee',use:true}:{label:'Make coffee'};
       if(id==='table')return h.table?{label:`Eat: ${MEALS.get(h.table).name}`,use:true}:h.door?null:{label:'Order Uber Eats'};
       return id==='stove'?{label:'Cook something'}:null;

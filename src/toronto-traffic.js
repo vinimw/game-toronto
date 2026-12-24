@@ -188,9 +188,9 @@ export function splitAvenuePlan({east,west},{speed=11,lane=1.4}={}){
 // each direction of each street is the shortest way along them, end to end; two lanes per direction, counted from the kerb (the turn lanes are on
 // the other side). The lateral offset is eased over 30 m where the number of lanes changes. The two streets meet at one signalled crossing.
 const CROSS_STREETS=[{id:'yonge',axis:1,names:['Yonge Street']},{id:'sheppard',axis:0,names:['Sheppard Avenue West','Sheppard Avenue East']}];
-export function crossingTrafficPlan(drives,{speed=11}={}){
+export function crossingTrafficPlan(drives,{speed=11,streets=CROSS_STREETS}={}){
   const routes=[],sources=[],key=p=>p.map(v=>Math.round(v*10)).join(',');
-  for(const [phase,street] of CROSS_STREETS.entries()){
+  for(const [phase,street] of streets.entries()){
     const edges=new Map(),nodes=new Map();
     for(const way of drives??[]){
       if(!street.names.includes(way.tags?.name))continue;
@@ -243,6 +243,20 @@ export function crossingTrafficPlan(drives,{speed=11}={}){
   }
   return {routes,sources,parked:[],lanes:true,signals:true,every:[2,5]};
 }
+// Spec 0127: Yonge St downtown, from Bloor St to Front St, two lanes each way on its own carriageways at College St. No other street with cars crosses
+// it, so its lights stay green, like Bloor St's. A car every 70 m or so each way, close to Yonge St at Sheppard Ave. South of King St the cars that
+// turn onto Front St (src/front-street.js) already come down the southbound side, so these leave it to them there (z over `SOUTHBOUND_END`).
+export const YONGE_SPACING=70,SOUTHBOUND_END=-12;
+export function yongeTrafficPlan(drives,{speed=10}={}){
+  const plan=crossingTrafficPlan(drives,{speed,streets:[CROSS_STREETS[0]]});if(!plan.routes.length)return plan;
+  const routes=plan.routes.map(({phase,stop,...r})=>{
+    if(!r.id.startsWith('yonge-up'))return r;
+    const end=r.points.findIndex(p=>p[1]>SOUTHBOUND_END);
+    return end>2?{...route(r.id,r.points.slice(0,end),{speed:r.speed})}:r;
+  });
+  routes.sort((a,b)=>b.length-a.length); // the first route is the one that tells how near the street is: the whole of it
+  return {routes,sources:plan.sources.map(s=>({...s,spacing:YONGE_SPACING,every:[4,6]})),parked:[],lanes:true};
+}
 const STOP_BACK=11,CAR_LANE=2.5;
 
 // Parallel parking only along ways tagged parking:lane=parallel, clear of junctions,
@@ -290,6 +304,7 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
   const wanted=plan.sources.reduce((n,s)=>n+(s.spacing?routes.get(s.routes[0]).length/s.spacing:0),0),thin=Math.max(1,wanted/(maxCars*.9));
   const cars=[];let nextId=0,clock=0,lights=crossingLights(0);
   const timers=plan.sources.map(()=>random()*3);
+  let clear=null; // spec 0129: where no car may be (the farewell car's lane); a car that is there is taken off the road
   const pose=(car)=>{
     const r=routes.get(car.route),p=at(r.points,r.cum,car.s);
     car.x=p.x;car.z=p.z;car.dx=p.dx;car.dz=p.dz;
@@ -354,6 +369,7 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
       pose(car);cars.push(car);}}
   return {
     cars,
+    setClear(fn){clear=fn;},
     get lights(){return lights;},
     step(dt,avatar=null){
       if(plan.signals){clock+=dt;lights=crossingLights(clock);}
@@ -378,7 +394,7 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
           if(carDistance(car,avatar)<AVATAR+.1&&carDistance(car,avatar)<carDistance(before,avatar)-1e-4){Object.assign(car,before);car.v=0;}
         }else{car.s+=car.v*dt;if(car.s<r.length)pose(car);}
       }
-      for(let i=cars.length-1;i>=0;i--)if(cars[i].s>=routes.get(cars[i].route).length)cars.splice(i,1);
+      for(let i=cars.length-1;i>=0;i--)if(cars[i].s>=routes.get(cars[i].route).length||clear?.(cars[i].x,cars[i].z))cars.splice(i,1);
     },
   };
 }
@@ -532,6 +548,7 @@ export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:
   draw();
   return {
     root,plan,traffic,
+    setClear(fn){traffic.setClear(fn);},
     obstacles:parkedObstacles(plan.parked),
     update(dt,avatar){if(drawRadius<Infinity)viewer=avatar;traffic.step(Math.min(dt,.1),avatar);if(plan.signals)showLights(traffic.lights);draw();},
     // Keeps one obstacle per moving car in the scene's obstacle grid.

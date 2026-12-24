@@ -32,6 +32,10 @@ export const GROUND_FILLS=[
   // its roof barely over the street. Filled to the plane fitted (least squares, residuals under 1.6 m) through the ground
   // 6 m around the footprint.
   {name:'77 Clarendon Ave excavation',box:[4716,-3362,4790,-3298],plane:[4750,-3330,34.51,.044,-.081]},
+  // Spec 0127: the building site at the southeast corner of Yonge St and Gerrard St E (OSM landuse 737177265) is a 20 m deep pit in the HRDEM, and
+  // O'Keefe Lane and the shops beside it broke over its rim. `heal`: only the cells `heal` metres or more under the plane (and the ones that touch
+  // them) are redrawn, as a smooth skin stretched between the good ground around them, so nothing steps at the edge of the box.
+  {name:'Yonge and Gerrard excavation',box:[6696,-768,6792,-620],plane:[6700,-690,-17.6,.02,-.0165],heal:.7},
 ];
 // Spec 0085 (V15.02): bridges over land (not the rail cutting of spec 0072), drawn and walked like the waterfront spans.
 // Spadina Rd crosses the Nordheimer Ravine on a bridge (OSM 774660127, `bridge=yes`, `layer=1`, ~107 m; its two
@@ -74,13 +78,20 @@ export const LAND_SPANS=[{name:'Spadina Road bridge (Nordheimer Ravine)',ways:[
 const onSpan=(road,spans)=>spans.some(span=>road.points.every(p=>span.ways.some(w=>w.points.slice(1).some((q,i)=>segmentDistance(p,w.points[i],q)<3))));
 export function fillPits(terrain,data,fills=GROUND_FILLS){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;
-  for(const {box:[w,n,e,s],plane:[x0,z0,h0,sx,sz]} of fills){
+  for(const {box:[w,n,e,s],plane:[x0,z0,h0,sx,sz],heal=0} of fills){
+    const sunk=new Set();
     const col0=Math.max(0,Math.floor((w-xAt(0))/(xAt(1)-xAt(0)))),col1=Math.min(width-1,Math.ceil((e-xAt(0))/(xAt(1)-xAt(0))));
     const row0=Math.max(0,Math.floor((n-zAt(0))/(zAt(1)-zAt(0)))),row1=Math.min(height-1,Math.ceil((s-zAt(0))/(zAt(1)-zAt(0))));
     for(let row=row0;row<=row1;row++)for(let col=col0;col<=col1;col++){
       const x=xAt(col),z=zAt(row);if(x<w||x>e||z<n||z>s)continue;
       const k=row*width+col,target=Math.round((h0+sx*(x-x0)+sz*(z-z0)+zero)*100);
-      if(data.heightsCm[k]<target)data.heightsCm[k]=target;
+      if(heal){if(data.heightsCm[k]<target-heal*100)for(const n of [0,-1,1,-width,width,-width-1,-width+1,width-1,width+1])sunk.add(k+n);}
+      else if(data.heightsCm[k]<target)data.heightsCm[k]=target;
+    }
+    if(sunk.size){
+      const skin=new Map([...sunk].map(k=>[k,(h0+zero)*100])),read=k=>skin.get(k)??data.heightsCm[k];
+      for(let turn=0;turn<240;turn++)for(const k of skin.keys())skin.set(k,(read(k-1)+read(k+1)+read(k-width)+read(k+width))/4);
+      for(const [k,h] of skin)data.heightsCm[k]=Math.round(h);
     }
   }
 }
@@ -208,7 +219,8 @@ export const STREET_CLASSES={primary:9,trunk:9,secondary:8,tertiary:7,residentia
 // Spec 0109: and the streets around Yonge & Sheppard, whose wide sidewalks and short OSM ways showed the same steps.
 // Spec 0114: and Broadview Ave with the streets east of it, along the rim of the valley.
 export const SMOOTH_ZONES=[{box:[4470,-6110,5400,-5780],window:64,verge:16,walks:8},{box:[3400,-13800,5600,-11400],window:48,verge:12,walks:6},
-  {box:[8860,-3000,9200,-1600],window:48,verge:10,walks:6}];
+  {box:[8860,-3000,9200,-1600],window:48,verge:10,walks:6},
+  {box:[6380,-1700,6960,-60],window:48,verge:10,walks:6}]; // spec 0127: downtown Yonge St, whose two carriageways at College St sat at two heights
 const zoneOf=(road,zones)=>{const p=road.points[Math.floor(road.points.length/2)];return zones.find(({box:[w,n,e,s]})=>p[0]>=w&&p[0]<=e&&p[1]>=n&&p[1]<=s);};
 const resample=(points,step)=>{
   const pts=[];let carried=0;

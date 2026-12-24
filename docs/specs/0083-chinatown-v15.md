@@ -140,3 +140,4 @@ O dono mandou um print em McCaul St, 5869 E · 388 N: a calçada encostada na fa
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-23 · [0127](0127-quadra-da-kream-na-yonge.md) (revisão 1): coberturas (`building=roof`) não recebem mais a faixa de recuo das fachadas.
