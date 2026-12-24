@@ -30,3 +30,4 @@ Rota, círculo e cartão somem ao chegar; selos por tipo no mapa e no minimapa. 
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-24: spec 0137 gira o minimapa com a câmera; os selos continuam na vertical.
