@@ -1,0 +1,51 @@
+/* Spec 0129: the farewell ride. Words sit low on the picture, large and calm; the pause button is always in reach. */
+.farewell {
+  position: absolute; inset: 0; z-index: 22; overflow: hidden; color: #f4f1e8; pointer-events: none;
+  font-family: 'DM Sans', system-ui, sans-serif; touch-action: none; user-select: none;
+  background: linear-gradient(#0008, transparent 22%, transparent 55%, #000a);
+  --edge: max(18px, 4.5vw, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+.farewell.hidden { display: none; }
+.fw-top {
+  position: absolute; left: var(--edge); right: var(--edge); top: max(14px, env(safe-area-inset-top));
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+}
+.fw-place { margin: 0; display: grid; gap: 2px; text-shadow: 0 1px 8px #000b; }
+.fw-place small { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #bcc6e6; }
+.fw-place b { font-size: clamp(18px, 3.2vw, 26px); font-weight: 600; }
+.farewell.is-paused { background: #0007; }
+.fw-pause {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 16px 0 12px;
+  border: 1px solid #ffffff55; border-radius: 22px; background: #0a1228cc; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.fw-pause:hover, .fw-pause:focus-visible { background: #1b2a55e6; border-color: #fff; outline: none; }
+.fw-pause svg { width: 22px; height: 22px; fill: currentColor; }
+.fw-icon-play { display: none; }
+.farewell.is-paused .fw-icon-play { display: inline; }
+.farewell.is-paused .fw-icon-pause { display: none; }
+.fw-words {
+  position: absolute; left: var(--edge); right: var(--edge); bottom: max(46px, 11vh); display: grid; justify-items: center; gap: 10px; text-align: center; pointer-events: none;
+}
+.fw-line {
+  margin: 0; max-width: 34em; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(20px, 3.6vw, 34px); line-height: 1.35; font-style: italic;
+  text-shadow: 0 2px 14px #000, 0 0 3px #000; opacity: 0;
+}
+.fw-line[data-system='1'] { font-family: 'DM Sans', system-ui, sans-serif; font-style: normal; font-size: clamp(16px, 2.6vw, 22px); color: #d3dcf5; }
+.fw-draft { margin: 0; padding: 2px 9px; border: 1px dashed #ffffff77; border-radius: 10px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #ffd98a; }
+.fw-paused {
+  position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); margin: 0; display: grid; gap: 6px; justify-items: center; text-align: center;
+  pointer-events: auto; padding: 16px 22px; border-radius: 16px; background: #0a1228d9; border: 1px solid #ffffff33; max-width: min(88vw, 26em); text-shadow: 0 1px 6px #000;
+}
+.fw-paused[hidden] { display: none; }
+.fw-paused b { font-size: 22px; letter-spacing: .18em; text-transform: uppercase; }
+.fw-paused span { font-size: 14px; color: #c9d2ee; }
+.fw-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #ffffff22; }
+.fw-bar i { display: block; height: 100%; width: 0; background: #ffd98a; }
+@media (max-width: 600px) { .fw-words { bottom: max(40px, 14vh); } .fw-pause span { display: none; } .fw-pause { padding: 0 12px; } }
+@keyframes fw-in { from { opacity: 0; } to { opacity: 1; } }
+.farewell:not(.hidden) { animation: fw-in .6s ease-out; }
+/* The ride is the picture: the rest of the game's controls stay out of it. */
+#app.farewell-ride .topbar, #app.farewell-ride .scene-tag, #app.farewell-ride .side-rail, #app.farewell-ride #objective, #app.farewell-ride #toast:empty, #app.farewell-ride .mission-card, #app.farewell-ride .compass, #app.farewell-ride #minimap-button, #app.farewell-ride #navigation-hud,
+#app.farewell-ride #mobile-controls, #app.farewell-ride #speed-panel, #app.farewell-ride .bottom-left, #app.farewell-ride .footer-bar, #app.farewell-ride #effect-hud,
+#app.farewell-ride #job-hud, #app.farewell-ride #station-label, #app.farewell-ride #streetcar-info, #app.farewell-ride #save-note, #app.farewell-ride #action-wrap { display: none !important; }

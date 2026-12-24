@@ -248,12 +248,13 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   // Spec 0096: a few cars on Eglinton Ave (W and E), built the first time she comes within 350 m of it (the warm-up fills the
   // whole avenue, so it is not paid at start), moved and drawn only while she is near.
   // Spec 0099: the same on St Clair Ave, whose cars run beside the streetcar.
+  let clearLane=null; // spec 0129
   const avenueOf=(plan,{cars,prefix,name})=>{
     if(!plan?.routes.length)return null;
     // Spec 0109: Yonge and Sheppard are two streets: near either of them counts.
     const probe=(plan.signals?[0,1].map(k=>plan.routes.find(r=>r.phase===k)):[plan.routes[0]]).flatMap(r=>r?.points.filter((_,i)=>i%40===0)??[]);let built=null,level=quality,near=false,check=0;
     const drop=()=>{built?.clearObstacles(physicalObstacles);built?.dispose();built=null;};
-    const build=()=>{drop();built=buildTraffic(world,level,{plan,cars,warm:2,scatter:true,drawRadius:420,prefix,name});scene.add(built.root);};
+    const build=()=>{drop();built=buildTraffic(world,level,{plan,cars,warm:2,scatter:true,drawRadius:420,prefix,name});built.setClear(clearLane);scene.add(built.root);};
     return {
       get stats(){return built?.stats??null;},
       update(dt,position,now){
@@ -261,6 +262,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         if(!built)return;built.root.visible=near;
         if(near&&position){built.update(dt,position);built.syncObstacles(physicalObstacles,position);}else built.clearObstacles(physicalObstacles);
       },
+      setClear(fn){built?.setClear(fn);},
       setQuality(next){level=next;if(built)build();},
       dispose:drop,
     };
@@ -311,9 +313,19 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
     surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,quayTraffic:quay?.stats??null,avenueTraffic:avenue?.stats??null,stClairTraffic:stClair?.stats??null,sheppardTraffic:sheppard?.stats??null,yongeTraffic:yonge?.stats??null,frontTraffic:front?.stats??null,streetcar:streetcar?.stats??null,furniture:furniture?.stats??null,
     sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,landmarks:landmarks?.stats()??null,metroPortals:portals.count,waterfront:waterfront?.stats()??null,streetTreesDropped:streetTrees.dropped.length});
+  let frozen=false,away=0;
   return {
+    setFrozen(value){frozen=Boolean(value);},
+    // Spec 0129: `fn(x,z)` true where no moving car may be (the farewell car's lane, ahead of it); null puts the traffic back.
+    setClearLane(fn){clearLane=fn;for(const t of [traffic,quay,avenue,stClair,sheppard,front])t?.setClear(fn);},
+    // Spec 0129: for the farewell car: whether a square of the city exists at all, and the distance to a car on the road at a point.
+    sectorExists:id=>sectors.some(s=>s.id===id),
+    carAt(x,z,radius){const hit=physicalObstacles.query(x,z,radius);return hit?.obstacle.kind==='car'?hit.distance:null;},
     update(position,velocity,_view,frame){
-      const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
+      // Spec 0129: while the farewell ride is paused the clocks of the scene stand still: no traffic, streetcar or water moves.
+      const real=performance.now();
+      if(frozen){away+=real-lastTick;lastTick=real;}
+      const now=real-away,dt=frozen?0:Math.min(.1,(real-lastTick)/1000);if(!frozen)lastTick=real;
       aura.update(dt,position??null);portals.update(dt,position??null);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
       if(quay){

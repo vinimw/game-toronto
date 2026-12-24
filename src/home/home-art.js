@@ -273,6 +273,8 @@ function hall(b){
   b.box('gloss',3.64,.74,11.2,3.95,.78,12,0x5a2c26);b.box('gloss',3.68,.62,11.25,3.94,.74,11.95,0x5a2c26);for(const [x,z] of [[3.67,11.24],[3.92,11.24],[3.67,11.96],[3.92,11.96]])b.rod('gloss',x,0,z,.64,.013,.02,0x5a2c26,8);
   b.box('gloss',3.925,1,11.3,3.95,1.86,11.9,0xb48a45);b.ball('gloss',3.935,1.89,11.6,.02,.08,.16,0xb48a45);b.box('gloss',3.918,1.06,11.36,3.926,1.8,11.84,0xbfc9c9);
   b.rod('gloss',3.8,.78,11.4,.93,.03,.045,0xe8edf5);const r=seeded(5);for(let i=0;i<14;i++)b.ball('plain',3.8+(r()-.5)*.17,.98+r()*.13,11.4+(r()-.5)*.17,.03,.03,.03,i%3?0xf4f1e6:0x6f8f57);b.soft('plain',3.8,.8,11.75,.14,.05,.18,0xb5322f,{r:.02});
+  // Spec 0129: the phone, face up on the console, its screen lit.
+  b.soft('plain',3.82,.795,11.55,.075,.012,.15,0x14161c,{r:.006});b.box('glow',3.805,.802,11.485,3.835,.804,11.615,0x9fc3ff);
   tallBag(b,3.8,11.6);
   // The row of shoes by the front door.
   const shoe=(x,z,color,sole,h=.07)=>{b.soft('plain',x,.018,z,.27,.03,.095,sole,{r:.014});b.soft('plain',x-.045,.02+h/2,z,.16,h,.085,color,{r:.03});b.ball('plain',x+.06,.042,z,.07,.034,.043,color);};

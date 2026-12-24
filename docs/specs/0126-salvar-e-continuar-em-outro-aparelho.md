@@ -62,3 +62,4 @@ em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, 
 - Ficou de fora: painel do dono, medição em celular real, conta Google.
 
 ## Notas posteriores
+- 0129: durante a viagem de despedida `currentPlace()` não devolve lugar; fechar o jogo no meio traz a personagem de volta ao apartamento.
