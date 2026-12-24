@@ -58,10 +58,11 @@ export async function loadTorontoCity(onProgress=()=>{}){
   // Spec 0019: the map's streets are their own file; the skyline (distant towers) too. Both are
   // scenery for the map and the horizon: the scene works without them.
   // Spec 0043: the CN Tower district's landmarks (OSM geometry for their models and collision).
-  const [overview,skyline,landmarks]=await Promise.all([
+  const [overview,skyline,landmarks,landSpans]=await Promise.all([
     data.overview?.file?readGeography(data.overview.file,report).catch(error=>{console.warn('Toronto: map streets unavailable.',error);return null;}):null,
     data.corridor?readGeography('data/toronto-skyline.json',report).catch(error=>{console.warn('Toronto: skyline unavailable.',error);return null;}):null,
-    data.corridor?readGeography('data/toronto-landmarks.json',report).catch(error=>{console.warn('Toronto: landmarks unavailable.',error);return null;}):null]);
+    data.corridor?readGeography('data/toronto-landmarks.json',report).catch(error=>{console.warn('Toronto: landmarks unavailable.',error);return null;}):null,
+    data.overview?.file?readGeography('data/toronto-land-spans.json',report).catch(error=>{console.warn('Toronto: bridge decks unavailable.',error);return null;}):null]); // spec 0134
   if(landmarks?.origin?.lat===world.origin.lat&&landmarks.origin.lon===world.origin.lon)world.city.landmarks=landmarks;
   if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads,drives:overview.drives??[],crossDrives:overview.crossDrives??[],bloorDrives:overview.bloorDrives??[],yongeDrives:overview.yongeDrives??[]}:{roads:[],drives:[],crossDrives:[],bloorDrives:[],yongeDrives:[]}; // specs 0096, 0109 and 0115: the carriageways cars drive on
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
@@ -72,7 +73,7 @@ export async function loadTorontoCity(onProgress=()=>{}){
   // Spec 0072: the waterfront (shore, decks, parks). Without it the scene has no lake.
   const waterfront=data.waterfront?.file?await readGeography(data.waterfront.file,report).catch(error=>{console.warn('Toronto: waterfront unavailable.',error);return null;}):null;
   const valid=waterfront?.origin?.lat===world.origin.lat&&waterfront.origin.lon===world.origin.lon&&waterfront.water?.length>3;
-  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[],water:valid?waterfront:null,roads:data.overview?.file?(overview?.roads??[]).filter(r=>!r.walk):[]});}
+  try{world.city.ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[],water:valid?waterfront:null,landSpans:landSpans?.spans??[],roads:data.overview?.file?(overview?.roads??[]).filter(r=>!r.walk):[]});}
   catch(error){console.warn('Toronto: invalid terrain, flat ground.',error);world.city.ground=null;}
   if(valid&&world.city.ground){
     world.city.waterfront=waterfront;
