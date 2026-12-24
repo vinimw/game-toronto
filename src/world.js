@@ -13,6 +13,8 @@ import {mapleWay,mapleGardenBase} from './maple-garden.js';
 import {cafeWay,trainFootprints} from './grenadier-stop.js';
 import {tennisBlocks} from './park-sports.js';
 import {buildPortal} from './portal-arch.js';
+import {volleyballNets,buildVolleyballNets} from './beach-volleyball.js'; // Spec 0131
+import {woodbineArt,sandTexture,foamTexture} from './woodbine-art.js';
 import {pondWater} from './grenadier-pond.js';
 import {buildWaterEdge,smoothOutline} from './water-edge.js';
 import {hillSurface,cherrySky} from './cherry-hill-surfaces.js';
@@ -21,7 +23,7 @@ import {resolveMemoryPoints} from './memories.js';
 import {addMemoryMarkers} from './memory-markers.js';
 import * as THREE from 'three';
 import {createWalkTest, buildingHeight} from './movement.js';
-import {nearSegment,seeded} from './geo.js';
+import {nearSegment,seeded,pointInPolygon} from './geo.js';
 import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {findLandmark} from './landmarks.js';
 import {buildDemoCafe} from './demo-cafe.js';
@@ -127,10 +129,10 @@ export function buildWorld(scene,world,portals=[],evidence){
   scene.background=new THREE.Color(style.sky);scene.fog=new THREE.Fog(style.sky,...style.fog);
   // Spec 0019: the corridor's towers read kilometres away; the fog thins accordingly.
   if(world.dataset==='toronto-city'&&world.city?.corridor)scene.fog=new THREE.Fog(style.sky,style.fog[0]*2.4,3600);
-  if(world.dataset==='toronto-city')scene.fog.color.setHex(CITY_SKY.horizon); // Spec 0122: far streets fade into the horizon of the sky
+  if(world.dataset==='toronto-city'||world.dataset==='woodbine-beach')scene.fog.color.setHex(CITY_SKY.horizon); // Spec 0122: far streets fade into the horizon of the sky
   const hemi=new THREE.HemisphereLight(style.hemisphere.sky,style.hemisphere.ground,style.hemisphere.strength);scene.add(hemi);
   const sun=new THREE.DirectionalLight(style.sun.color,style.sun.strength);sun.position.set(...style.sun.position);scene.add(sun);
-  if(world.dataset==='toronto-city')scene.userData.citySky=createCitySky(scene,sun.position); // its sun stands where the light comes from
+  if(world.dataset==='toronto-city'||world.dataset==='woodbine-beach')scene.userData.citySky=createCitySky(scene,sun.position); // its sun stands where the light comes from
   const characterShadow=createCharacterShadow(scene,sun,world.terrain?new THREE.Vector3(-44,63,-32):null);
   if(world.city?.riverdale)world.city.sunset=createSunset(scene,{hemi,sun,shadow:characterShadow}); // spec 0116
   const {terrain}=world;
@@ -149,6 +151,8 @@ export function buildWorld(scene,world,portals=[],evidence){
     worldUVs(groundGeometry,true,real);
     const plane=new THREE.Mesh(groundGeometry,new THREE.MeshLambertMaterial({color:style.ground,map:texture}));
     plane.rotation.x=-Math.PI/2;plane.position.y=ground?borderLevel(ground)-.6:-.1;plane.receiveShadow=true;scene.add(plane);
+    // Spec 0131: a lake to the horizon lies within centimetres of the plane; depth units (not metres) keep them apart at any distance.
+    if(world.dataset==='woodbine-beach')Object.assign(plane.material,{polygonOffset:true,polygonOffsetFactor:3,polygonOffsetUnits:3});
     if(ground){
       plane.position.x=3400;
       // Spec 0019: the detailed ground is one tile per streamed sector (toronto-scene.js); this
@@ -185,6 +189,21 @@ export function buildWorld(scene,world,portals=[],evidence){
     scene.add(mesh);
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   }
+  // Spec 0131: sand (beach polygons, the wet band, the foam and the clear shallows along the waterline), just over the lawn and the lake.
+  if(!terrain){
+    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.9,foam:true},swell:{y:.025,color:0xffffff,opacity:.7,foam:true},shallows:{y:.024,color:0x6fcfd0,opacity:.11}};
+    const sandMap=world.dataset==='woodbine-beach'?sandTexture():null,foamMap=sandMap?foamTexture():null;
+    for(const feature of world.features.filter(f=>f.kind==='sand')){
+      const surface=feature.tags?.surface,look=looks[surface]??{y:-.014,color:style.sand},mesh=flat(feature.points,look.y,look.color);
+      worldUVs(mesh.geometry,true,real);mesh.material.map=look.foam?foamMap:look.opacity?null:(sandMap??texture);
+      if(mesh.material.map&&sandMap)mesh.material.map.repeat.set(5.2,5.2);
+      if(look.opacity){mesh.material.transparent=true;mesh.material.opacity=look.opacity;mesh.material.depthWrite=false;}
+      const level=look.opacity?-4:look.y<-.01?-2:-3;
+      Object.assign(mesh.material,{polygonOffset:true,polygonOffsetFactor:level,polygonOffsetUnits:level});
+      mesh.name='osm-sand:'+feature.osmId+(surface?':'+surface:'');scene.add(mesh);
+    }
+  }
+  if(world.dataset==='woodbine-beach')scene.add(buildVolleyballNets(volleyballNets(world.features)).root);
   let entrance=null,quality='high',detailFocus=[];
   const forestTrees=terrain&&world.dataset==='high-park-expanded'?createForestPlacements(world):[];
   if(hill){
@@ -205,12 +224,13 @@ export function buildWorld(scene,world,portals=[],evidence){
       const base=mesh.material,pond=pondWater(base);ponds.push(pond);mesh.material=pond.material;base.dispose();
     }
     if(terrain)scene.add(buildWaterEdge({points:feature.points,level:terrain.waterLevel(feature.points),terrain,osmId:feature.osmId}));
+    if(world.dataset==='woodbine-beach')Object.assign(mesh.material,{polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
     mesh.name='osm-water:'+feature.osmId;mesh.userData={osmId:feature.osmId,system:'osm-water-surface'};
     scene.add(mesh);
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   });
   // Toronto scene: asphalt, sidewalks and paint are drawn by toronto-street-art.js (spec 0017).
-  const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):paths;
+  const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):world.dataset==='woodbine-beach'?paths.filter(feature=>feature.tags?.boardwalk!=='yes'):paths; // Woodbine's planks are drawn by woodbine-art.js
   const routeMeshes=terrain||ground?drawnPaths.map(feature=>({...feature,points:densify(feature.points)})):drawnPaths;
   addPathBatches(scene,routeMeshes,style,pathWidth,texture,evidence?.strip,real,terrain??ground??undefined,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
     hill?((feature,base)=>feature.osmId===cherryHill.trailId&&(base?hillSurface(base,'path'):true)):null);
@@ -256,6 +276,8 @@ export function buildWorld(scene,world,portals=[],evidence){
     const record={feature,placement,height:contextHeight(feature)};
     buildingPlacements.push(record);
     const blocker={kind:'building',id:feature.osmId??null,points:feature.points,minHeight:terrain||ground?placement.bottom:floor};
+    // Spec 0131: Woodbine's buildings are batched by woodbine-art.js (the Toronto generator); only their blocker stays here.
+    if(world.dataset==='woodbine-beach'){cameraObstacles.push({...blocker,height:contextHeight(feature)+floor});return;}
     // The station's exterior is its own model (src/high-park-station.js, Toronto scene).
     if(feature.visual==='station'){cameraObstacles.push({...blocker,height:floor+(feature.stationPart==='head-house'?5.6:4.6)});return;}
     // Toronto scene (spec 0017): buildings are merged by toronto-buildings.js; houses keep the shared generator.
@@ -318,6 +340,8 @@ export function buildWorld(scene,world,portals=[],evidence){
   const debugCollisions=import.meta.env?.DEV&&new URLSearchParams(globalThis.location?.search).has('collision-debug');
   const physicalObstacles=createObstacleGrid();
   if(world.dataset==='toronto-city')streaming=torontoCityArt(scene,world,physicalObstacles,cameraObstacles);
+  const beachArt=world.dataset==='woodbine-beach'?woodbineArt(scene,world,{physicalObstacles,quality:'balanced'}):null;
+  if(beachArt)scene.userData.disposeRegionArt=beachArt.dispose;
   // Spec 0019: with the corridor the walk spans every sector; outside the 0018 box she may stand
   // only on a playable corridor sector that is built (an unbuilt one blocks, never an empty void).
   const corridor=world.dataset==='toronto-city'&&world.city?.corridor&&world.city?.sectors?.length;
@@ -330,8 +354,10 @@ export function buildWorld(scene,world,portals=[],evidence){
   if(furniture.length&&!real)clearings.push([60,114.5,10]);
   // The Maple Leaf Garden middle is open lawn and flower beds: no planted trees inside its walls.
   if(world.dataset==='high-park-expanded')for(const [x,z] of [[-139,1022],[-150,1010],[-128,1010],[-150,1036],[-128,1036]])clearings.push([x,z,14]);
+  // Spec 0131: no tree grows on the beach itself (the park polygon that holds it is wider than the sand).
+  const sands=world.features.filter(f=>f.kind==='sand'&&f.tags?.surface!=='wet_sand'),onSand=point=>sands.some(f=>pointInPolygon(point,f.points));
   vegetation=world.vegetation===false?{trees:0,cameraVolumes:[],setQuality(){}}:
-    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius),clearings,environment,forestTrees);
+    plantPark(scene,world,portals,(point,radius)=>!canWalk(point[0],point[1],radius)||onSand(point),clearings,environment,forestTrees);
   for(const obstacle of vegetation.physicalObstacles??[])physicalObstacles.add(obstacle);
   if(world.entranceEnabled)for(const obstacle of [...entranceTreeObstacles,...entranceDressingObstacles(world)])physicalObstacles.add(obstacle);
   if(world.dataset==='high-park-expanded')for(const obstacle of corridorTreeObstacles(world))physicalObstacles.add(obstacle);
@@ -372,11 +398,11 @@ export function buildWorld(scene,world,portals=[],evidence){
   const regionId=scene.name.startsWith('region:')?scene.name.slice('region:'.length):null;
   const memoryPoints=resolveMemoryPoints(regionId,world,canWalk);
   const animateMarkers=addMemoryMarkers(scene,memoryPoints,terrain);
-  const animateMemoryMarkers=clock=>{animateMarkers(clock);for(const pond of ponds)pond.update(clock);};
+  const animateMemoryMarkers=clock=>{animateMarkers(clock);for(const pond of ponds)pond.update(clock);beachArt?.update(clock);};
   // Spec 0116: in the real park the way back to Toronto is a plain circle of touch; it gets a ring portal (glow, column of light and
   // the name), so the exit reads as a way out like the gate does from the city. Drawn only; the interaction circle is unchanged.
   const exitPortals=world.mode==='osm'?portals.filter(portal=>!portal.aura).map(portal=>{
-    const [px,pz]=portal.position,drawn=buildPortal({box:{center:[px,pz],yaw:0,halfAlong:portal.radius,halfAcross:portal.radius,height:.1},variant:'ring',radius:portal.radius,label:portal.label});
+    const [px,pz]=portal.position,drawn=buildPortal({box:{center:[px,pz],yaw:0,halfAlong:portal.radius,halfAcross:portal.radius,height:.1},variant:'ring',radius:portal.radius,label:portal.label,beacon:world.dataset!=='woodbine-beach'});
     drawn.root.position.y=terrain?.at(px,pz)??0;drawn.root.name='portal:'+portal.id;scene.add(drawn.root);return drawn;
   }):[];
   const updatePortals=(dt,position)=>{for(const p of exitPortals)p.update(dt,position);};

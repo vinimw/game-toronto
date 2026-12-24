@@ -16,6 +16,8 @@ import {insideAura} from './regions.js';
 
 // Spec 0077 (V11): the Midtown stations cannot be reached on foot from the rest of the world (the areas are islands of
 // playable sectors), so the "only stations reached on foot" setting never hides them.
+// Spec 0131: Woodbine is a destination too, but it opens another region (Woodbine Beach), not a station of this one.
+export const REGION_STATIONS=[{id:'woodbine-station',name:'Woodbine',lines:[2],ready:true,region:{id:'woodbine-beach',entry:'boardwalk'},source:'0131'}];
 export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station','sheppard-yonge-station','north-york-centre-station','broadview-station']);
 // Spec 0083 (revisão 2): stations with a metro portal at every street entrance, not only the main one (St Patrick: the
 // walk to Chinatown and Baldwin Village starts at any of its four corners). Each extra portal stands 2.4 m from its
@@ -117,7 +119,7 @@ export function metroPortalAt(stations,position){
 
 export function metroDestinations(stations,from,hasArrived,{requireDiscovery=false}={}){
   return stations.map(s=>({...s,current:s.id===from,discovered:hasArrived(s.id),
-    available:s.id!==from&&s.ready&&(!requireDiscovery||hasArrived(s.id)||REMOTE_STATIONS.has(s.id))&&Boolean(ttcRoute(from,s.id))}));
+    available:s.id!==from&&s.ready&&(!requireDiscovery||hasArrived(s.id)||REMOTE_STATIONS.has(s.id)||Boolean(s.region))&&Boolean(ttcRoute(from,s.id))}));
 }
 
 export function routeText(from,to){

@@ -66,3 +66,4 @@ Nomes "Eglinton West" e "Dundas" seguem a referência e o jogo. Os nomes oficiai
 
 ## Notas posteriores
 *(append-only)*
+- 0131: a Linha 2 segue de Broadview até Woodbine, e Woodbine abre a região Woodbine Beach (`REGION_STATIONS`).

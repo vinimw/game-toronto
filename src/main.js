@@ -8,7 +8,7 @@ import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
-import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites} from './metro.js';
+import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,REGION_STATIONS} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
@@ -76,7 +76,7 @@ import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 
-import {drawLocalMap} from './local-map.js';
+import {drawLocalMap,WOODBINE_TARGET} from './local-map.js';
 import {renderPlaceKey} from './map-icons.js';
 import {paintLoadingScene} from './loading-scene.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
@@ -273,6 +273,14 @@ async function startGame(){
     await ensureAvatar();
     const returning=Boolean(journey.name&&gameState.state.progress.location); // false on the first visit
     if(await resumePlace())return;
+    // Spec 0131: `?spawn=woodbine-beach` opens the game on the boardwalk of Woodbine Beach (owner test link).
+    if(/^woodbine(-beach)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
+      await manager.load('woodbine-beach','boardwalk',{keepProgress:true});
+      boundaryToastAt=performance.now();
+      showToast('Test link: you start on the sand at Woodbine Beach.');
+      afterFirstScene();
+      return;
+    }
     // Spec 0123: the game starts at home. Links and tools that name a place, and the demo map without the building, start outside.
     const homeOf=place=>startsAtHome?homeEntry(place.city?.landmarks?.landmarks):null;
     await manager.load('toronto','start',{keepProgress:true,behind:place=>Boolean(homeOf(place))});
@@ -463,7 +471,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${placeName} · ${note}`;
     $('place-name').textContent=placeName;
-    $('brand-region').textContent=isCityRegion(active.id)?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':'TORONTO · HIGH PARK';
+    $('brand-region').textContent=isCityRegion(active.id)?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':active.id==='woodbine-beach'?'TORONTO · THE BEACHES':'TORONTO · HIGH PARK';
     $('map-title').textContent=placeName;
     $('game').setAttribute('aria-label',`3D scene of ${placeName}`);
     if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
@@ -720,6 +728,11 @@ $('btn-map').addEventListener('click',()=>toggleMap());
 $('close-map').addEventListener('click',()=>toggleMap(false));
 $('map-backdrop').addEventListener('click',()=>toggleMap(false));
 new ResizeObserver(()=>{if(mapOpen)drawExpandedMap();}).observe($('map-canvas'));
+// Spec 0131: back from Woodbine Beach she steps out of a station of the main map (Broadview), not at the game's first gate.
+const arrivalAtStation=id=>place=>{
+  const station=place.city?.corridorStations?.find(s=>s.id===id);
+  return station?.destination?{position:station.destination,yaw:station.heading??0}:null;
+};
 async function interact(){
   if(manager.loading||modalOpen||mapOpen)return;
   if(streetcarAction){streetcarAction.run();return;}
@@ -727,7 +740,7 @@ async function interact(){
   if(nearFerry&&!nearPortal){showFerry(nearFerry);return;}
   if(nearWorld&&!nearPortal){runWorldInteraction(nearWorld);return;}
   if(nearPortal){
-    try{await manager.travel(nearPortal.id);}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
+    try{await manager.travel(nearPortal.id,nearPortal.arrivesAt?{resume:arrivalAtStation(nearPortal.arrivesAt)}:{});}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
     const point=nearbyMemory(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
@@ -926,7 +939,7 @@ function refreshWorld(){
 function setupWorldInteractions(city,scene){
   worldMarkers?.dispose();worldMarkers=null;placedShops=[];homeDoor=null;jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;backpackTried=null;backpackWaits=0;
   renderWallet();applyEffects(true);
-  if(!city?.landmarks||!scene){updateJobHud();return;}
+  if(!city?.landmarks||!scene){updateJobHud();if(avatar?.hasBackpack)avatar.setBackpackWorn(gameState.itemCount(PARCEL)>0);return;} // a region without the city's jobs: the bag still follows the parcel
   const anchors=spawnAnchors(city.landmarks);
   placedShops=resolveShops(anchors);
   const stations=(city.corridorStations??[]).map(s=>({id:s.id,destination:s.destination}));
@@ -1347,14 +1360,14 @@ async function travelFerry(terminalId,destinationId){
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
   void preloadSubwayTravel(); // spec 0112
-  showModal(metroMarkup(metroStations,from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
+  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
   bindMetroMap($('modal-content'),{onTravel:to=>travelMetro(from.id,to)});
 }
 // Spec 0112: the trip has its own screen, written for the two stations.
 const subwayTravel=createSubwayTravel($('app'));
 async function travelMetro(fromId,toId){
-  const to=metroStations.find(s=>s.id===toId);
-  const trip=to&&subwayTrip(fromId,toId,Object.fromEntries(metroStations.map(s=>[s.id,s.name])));
+  const to=[...metroStations,...REGION_STATIONS].find(s=>s.id===toId);
+  const trip=to&&subwayTrip(fromId,toId,Object.fromEntries([...metroStations,...REGION_STATIONS].map(s=>[s.id,s.name])));
   if(!trip||metroBusy||manager.loading)return;
   metroBusy=true;closeModal();controls.reset();hideToast();
   $('action-wrap').classList.add('hidden');nearMetro=null;
@@ -1362,6 +1375,16 @@ async function travelMetro(fromId,toId){
   const streaming=stats.streaming;
   try{
     await subwayTravel.open(trip);
+    // Spec 0131: Woodbine opens another region, Woodbine Beach; the trip screen stays over its loading.
+    if(to.region){
+      subwayTravel.report({done:1,total:4});
+      await manager.load(to.region.id,to.region.entry,{keepProgress:true});
+      subwayTravel.report({done:3,total:4});
+      boundaryToastAt=performance.now();
+      await subwayTravel.arrive();
+      message='Arrived at Woodbine Beach. The lake is just ahead.';
+      return;
+    }
     // The sectors around the exit are built before she stands there (no pop-in, no void).
     await streaming?.primeSurroundings?.(to.destination,{report:subwayTravel.report});
     const bloorExit=to.source==='0018';
@@ -1586,6 +1609,7 @@ expandedCanvas.addEventListener('click',event=>{
   selectMapTarget(target,{toggle:true});
 });
 function selectMapTarget(target,{toggle=false}={}){
+  if(target.remote){showBeachRoute();return;}
   stopNavigationWorker();
   navigation=toggle&&navigation?.target.id===target.id?null:{target,points:null,steps:['Calculating route…']};
   navigationAt=null;minimapFrame=null;
@@ -1593,10 +1617,20 @@ function selectMapTarget(target,{toggle=false}={}){
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
 }
+// Spec 0131: the beach is a separate scene; the map shows the way there instead of a walking route.
+function showBeachRoute(){
+  navigation=null;stopNavigationWorker();renderNavigationSteps();
+  const title=document.createElement('strong');title.textContent='Woodbine Beach';
+  const list=document.createElement('ol');
+  for(const step of ['Walk into any subway entrance (a glowing portal at a station).','On the subway map, pick Woodbine Station on Line 2.','The ride ends on the sand at Woodbine Beach, a few steps from the lake.']){
+    const item=document.createElement('li');item.textContent=step;list.append(item);
+  }
+  const panel=$('navigation-map');panel.replaceChildren(title,list);panel.hidden=false;drawExpandedMap();
+}
 // Spec 0108: a searchable list of places (nearest first), so the map never needs a lucky click on a tiny marker.
 function renderMapPlaces(){
   const query=$('map-search').value.trim().toLowerCase(),[px,pz]=[avatar.root.position.x,avatar.root.position.z];
-  const rows=arrivalList.filter(a=>!query||(a.full+' '+(a.address??'')).toLowerCase().includes(query))
+  const rows=[...arrivalList,WOODBINE_TARGET].filter(a=>!query||(a.full+' '+(a.address??'')).toLowerCase().includes(query))
     .map(a=>({a,d:Math.hypot(a.entrance[0]-px,a.entrance[1]-pz)})).sort((x,y)=>x.d-y.d).slice(0,query?40:10);
   const items=rows.map(({a,d})=>{
     const item=document.createElement('li'),button=document.createElement('button');
@@ -1611,7 +1645,9 @@ function renderMapPlaces(){
 $('map-search').addEventListener('input',renderMapPlaces);
 renderPlaceKey($('map-place-key')); // spec 0130: the key shows the same badges as the map
 $('map-places').addEventListener('click',event=>{
-  const target=arrivalList.find(a=>a.id===event.target.closest('button')?.dataset.id);
+  const id=event.target.closest('button')?.dataset.id;
+  if(id==='woodbine-beach'){showBeachRoute();return;}
+  const target=arrivalList.find(a=>a.id===id);
   if(!target)return;
   mapCenter=[...target.entrance];mapRadius=450;
   selectMapTarget(target);
@@ -1746,7 +1782,7 @@ const target=new THREE.Vector3();
 // Stage reproducible camera routes without changing the saved game or
 // bypassing the scene transition. This hook is stripped from production.
 if(reviewCapture)window.stageCameraReview=([x,z],yaw)=>{
-  if(manager.loading||!(manager.active?.id==='high-park'||world.city)||world.mode!=='osm'||
+  if(manager.loading||!(manager.active?.id==='high-park'||manager.active?.id==='woodbine-beach'||world.city)||world.mode!=='osm'||
     !stats.canWalk(x,z)||!Number.isFinite(yaw))throw new Error('Invalid High Park review pose.');
   avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
   avatar.root.rotation.y=current.yaw=yaw;

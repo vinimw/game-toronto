@@ -20,6 +20,9 @@ export function insideAura([x,z],aura=GATE_AURA,center=aura.center){
   const dx=x-center[0],dz=z-center[1],c=Math.cos(aura.yaw),s=Math.sin(aura.yaw);
   return Math.abs(dx*c-dz*s)<=aura.halfAlong&&Math.abs(dx*s+dz*c)<=aura.halfAcross;
 }
+// Spec 0131: Woodbine Beach, in the east end. Its own region, with its own local frame (metres east/south of this point), reached by
+// subway (Line 2, Woodbine Station). `tools/import_woodbine_beach.py` writes the data in the same frame.
+export const WOODBINE_ORIGIN = {lat:43.6620, lon:-79.3085};
 export const regionManifest = {
   toronto: {
     id:'toronto', name:'Toronto', loader:'toronto-city',
@@ -43,4 +46,11 @@ export const regionManifest = {
   },
   // Spec 0133: the airport's mainland terminal. The same city, opened at the drop-off the farewell ride (spec 0129) arrives at.
   [BILLY_BISHOP_REGION]: billyBishopRegion({...HIGH_PARK_GATE}),
+  // Spec 0131: she arrives on the sand a few steps from the water, facing the lake. The way back is the same kind of ring as the park's.
+  'woodbine-beach': {
+    id:'woodbine-beach', name:'Woodbine Beach', loader:'woodbine-beach',
+    entries:{boardwalk:{geo:localToLatLon([232,33],WOODBINE_ORIGIN), yaw:-1.7}},
+    portals:[{id:'woodbine-beach:toronto', geo:localToLatLon([212,62],WOODBINE_ORIGIN), radius:4.5,
+      label:'Subway · Back to Toronto', target:{region:'toronto', entry:'start'}, arrivesAt:'broadview-station'}],
+  },
 };
