@@ -81,10 +81,14 @@ export async function loadTorontoCity(onProgress=()=>{}){
   }
   // Spec 0099: St Clair's streetcar line (its axis, tracks and platforms), laid on this ground.
   if(data.corridor){
-    const {createLine,TORONTO_STREETCAR_DATA}=await import('./streetcar-line.js');
-    const file=await readGeography(TORONTO_STREETCAR_DATA,report).catch(error=>{console.warn('Toronto: streetcar line unavailable.',error);return null;});
+    const {createLine,TORONTO_STREETCAR_DATA,TORONTO_SPADINA_DATA}=await import('./streetcar-line.js');
+    const [file,spadina]=await Promise.all([TORONTO_STREETCAR_DATA,TORONTO_SPADINA_DATA].map(path=>readGeography(path,report).catch(error=>{console.warn('Toronto: streetcar line unavailable.',error);return null;})));
     const ground=world.city.ground;
-    if(file)world.city.streetcar=createLine(file,ground?(x,z)=>ground.at(x,z):undefined);
+    const height=ground?(x,z)=>ground.at(x,z):undefined;
+    if(file)world.city.streetcar=createLine(file,height);
+    // Spec 0138: the 510 on Spadina Ave, a line of its own; `streetcarLines` are all of them.
+    if(spadina)world.city.spadina=createLine(spadina,height);
+    world.city.streetcarLines=[world.city.streetcar,world.city.spadina].filter(Boolean);
   }
   if(validParkEdge(edge)&&edge.origin.lat===world.origin.lat&&edge.origin.lon===world.origin.lon)world.city.parkEdge=edge;
   return world;

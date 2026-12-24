@@ -65,7 +65,7 @@ test('shops and job points never share a spot, and shop anchors exist',()=>{
 
 test('Second Cup: four drinks at exactly $3, a compact menu, immediate effect, no bag slot',()=>{
   const cup=SHOPS.find(s=>s.id==='second-cup');
-  assert.deepEqual(cup.products,['coffee','iced-coffee','iced-americano','matcha']);
+  assert.deepEqual(cup.products,['coffee','iced-americano','matcha','iced-coffee']);
   for(const id of cup.products){assert.equal(PRODUCTS[id].price,3);assert.equal(PRODUCTS[id].policy,'consume');assert.equal(PRODUCTS[id].effect,'drink-boost');}
   assert.equal(shopAction(cup).mode,'menu');
   const html=shopMenuMarkup(cup,{wallet:10,effects:EFFECTS});
