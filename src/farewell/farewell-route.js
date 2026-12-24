@@ -53,7 +53,9 @@ function resample(points,step){
 export function createRoute(route=data,{lane=LANE,radius=CORNER,cruise=CRUISE}={}){
   const centre=resample(roundCorners(route.points,radius),STEP),n=centre.length;
   const headings=centre.map((p,i)=>{const a=centre[Math.max(0,i-1)],b=centre[Math.min(n-1,i+1)];return Math.atan2(b[0]-a[0],b[1]-a[1]);}); // atan2(dx,dz)
-  let line=centre.map((p,i)=>{const h=headings[i];return [p[0]-Math.cos(h)*lane,p[1]+Math.sin(h)*lane];}); // the right-hand side of the way she faces
+  // The lane narrows to the middle of the way over the last 70 m: the drop-off loop is a single narrow road, and a car at its right edge has its wheels on the verge.
+  const centreCum=lengths(centre),centreLength=centreCum.at(-1),fade=i=>Math.max(0,Math.min(1,(centreLength-centreCum[i]-8)/70));
+  let line=centre.map((p,i)=>{const h=headings[i],l=lane*fade(i);return [p[0]-Math.cos(h)*l,p[1]+Math.sin(h)*l];}); // the right-hand side of the way she faces
   // A tight corner pushes the offset line into a kink on its inner side: a few passes of averaging take it out, ends kept where they are.
   for(let pass=0;pass<3;pass++){
     const before=line.map(p=>[...p]);

@@ -50,7 +50,7 @@ import './subway-travel.css';
 import './farewell/farewell.css';
 import {SceneManager,freeSpot} from './scene-manager.js';
 import {regionManifest} from './regions.js';
-import {ARRIVAL_PLACE_ID,DROP_OFF,createTrip,farewellFlag,farewellOpen} from './farewell/farewell-trip.js';
+import {DROP_OFF,createTrip,farewellFlag,farewellOpen} from './farewell/farewell-trip.js';
 import {createRoute} from './farewell/farewell-route.js';
 import {createFarewellCar} from './farewell/farewell-car.js';
 import {createFarewellScreen,farewellMenuMarkup} from './farewell/farewell-screen.js';
@@ -1123,16 +1123,18 @@ function rideFarewell(dt){
   farewellScreen.update();
   if(trip.done&&(ride.hold+=dt)>2.6)finishFarewell();
 }
-// She gets out at the drop-off: at the car's right, facing the terminal.
+// She gets out at the drop-off, on the road's paving beside or behind the car (never on the verge), facing the terminal. The airport's own
+// arrival (its text and its progress, spec 0133) happens by itself when she stands there.
 function finishFarewell(){
   const ride=endFarewellDrive();if(!ride)return;
-  const {pose}=ride.trip,side=[Math.cos(pose.heading)*-1,Math.sin(pose.heading)]; // the right of the way the car faces
-  const spot=freeSpot([pose.x+side[0]*2.8,pose.z+side[1]*2.8],stats.canWalk)??[pose.x,pose.z];
+  const {pose}=ride.trip,forward=[Math.sin(pose.heading),Math.cos(pose.heading)],right=[-Math.cos(pose.heading),Math.sin(pose.heading)];
+  const candidates=[[-5.5,0],[-7.5,0],[0,2.8],[0,-2.8],[-3.5,2.4],[-3.5,-2.4]].map(([f,r])=>[pose.x+forward[0]*f+right[0]*r,pose.z+forward[1]*f+right[1]*r]);
+  const stand=at=>freeSpot(at,stats.canWalk),paved=at=>{const surface=stats.surfaceAt?.(at[0],at[1]);return !surface||surface==='pavement';};
+  const spot=candidates.map(stand).filter(Boolean).find(paved)??candidates.map(stand).find(Boolean)??[pose.x,pose.z];
   avatar.root.position.set(spot[0],stats.standAt?.(...spot)??stats.terrain?.at(...spot)??0,spot[1]);
   avatar.root.rotation.y=current.yaw=view.yaw=DROP_OFF.yaw;avatar.resetMotion();
   recentering.reset();coupledRig.reset(DROP_OFF.yaw);cameraClearance=null;
-  gameState.markArrival(ARRIVAL_PLACE_ID);gameState.save();
-  showToast('Billy Bishop Toronto City Airport',6000);
+  gameState.save();
   setTimeout(()=>ride.car.dispose(),60000); // the car waits where she left it
 }
 function showHomeMenu(id,message=null){
