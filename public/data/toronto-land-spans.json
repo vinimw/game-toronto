@@ -6,7 +6,6 @@
   {
    "name": "Mount Pleasant Road bridge (3998143)",
    "fill": true,
-   "approach": 32,
    "dip": -8,
    "ways": [
     {
@@ -92,7 +91,6 @@
   {
    "name": "Aldburn Road bridge (7657568)",
    "fill": true,
-   "approach": 20,
    "dip": -3.1,
    "ways": [
     {
@@ -191,7 +189,6 @@
   {
    "name": "Sherbourne Street North bridge (25366675+302297806)",
    "fill": true,
-   "approach": 32,
    "dip": -17.8,
    "ways": [
     {
@@ -290,7 +287,6 @@
   {
    "name": "Bathurst Street bridge (41833930)",
    "fill": true,
-   "approach": 20,
    "dip": -14.4,
    "ways": [
     {
@@ -340,7 +336,6 @@
   {
    "name": "Mount Pleasant Road bridge (42965138)",
    "fill": true,
-   "approach": 32,
    "dip": -6.9,
    "ways": [
     {
