@@ -4,7 +4,7 @@
 - **Data:** 2026-12-23
 - **Área:** memorias, ui, assets
 - **Depende de:** 0123 (postcard da cama), 0125 (álbum), 0118 (pontos de memória da casa)
-- **Afeta:** `src/memories.js`, `src/memory-texts.js`, `src/memory-ui.js`, `src/memory.css`, `tools/art/build_balcony_postcard.py`, `tools/art/memory-font-letters.txt`, `tools/check-pages-dist.mjs`, `public/assets/memories/`, `tests/memories.test.js`, `tests/parkwood-home.test.js`, `tools/art/build_kitchen_postcard.py`, `src/main.js`, `src/spawn-link.js`, `src/home/home-layout.js`, `src/home/home-scene.js`, `tools/art/build_coffee_postcard.py`, `tools/art/postcard_layers.py`, `tools/art/build_delivery_postcard.py`, `src/home/home-actions.js`, `tools/art/build_bathtub_postcard.py`, `src/memory-art.js`, `tools/memory-art.mjs`, `vite.config.js`, `.gitignore`
+- **Afeta:** `src/memories.js`, `src/memory-texts.js`, `src/memory-ui.js`, `src/memory.css`, `tools/art/build_balcony_postcard.py`, `tools/art/memory-font-letters.txt`, `tools/check-pages-dist.mjs`, `public/assets/memories/`, `tests/memories.test.js`, `tests/parkwood-home.test.js`, `tools/art/build_kitchen_postcard.py`, `src/main.js`, `src/spawn-link.js`, `src/home/home-layout.js`, `src/home/home-scene.js`, `tools/art/build_coffee_postcard.py`, `tools/art/postcard_layers.py`, `tools/art/build_delivery_postcard.py`, `src/home/home-actions.js`, `tools/art/build_bathtub_postcard.py`, `src/memory-art.js`, `tools/art/build_memory_postcard.py`, `tools/art/build_memory_album.py`, `tools/review/memory-covers.mjs`, `docs/art/asset-licenses.md`, `tools/memory-art.mjs`, `vite.config.js`, `.gitignore`
 - **Specs lidas antes de começar:** 0123, 0125, 0118
 
 ## Contexto
@@ -90,3 +90,11 @@ O dono vai hospedar as imagens em outro lugar. Elas não entram no git; `.gitign
 - **Alternativas:** variável de ambiente (exigiria configurar o GitHub Actions; o endereço é público de qualquer jeito, pois vai no site); um link por imagem (42 endereços para manter).
 - **Textos** continuam em `src/memory-texts.js`.
 - **Pendente do dono:** o endereço das imagens; aprovar as animações da entrega e do banho; permitir baixar a fonte coreana, cujo teste falha até lá.
+
+### Revisão 7 (2026-12-24): nova arte da personagem, e cama e varanda também fora do repositório
+O dono mudou a personagem feminina (cabelo preto e liso) nas seis imagens. Os textos não mudaram.
+- **Recortes refeitos** com as mesmas animações. A composição é a mesma, então as formas valem; mudaram as pálpebras de varanda, café e banho e o corte das folhas, que estão num tom mais quente. A varanda passou a usar o piscar de `postcard_layers.py`, como as outras.
+- **Cama e varanda** seguem a revisão 6: 7 imagens saíram de `public/` e entraram em `HOSTED_FILES`, que agora tem 49. As cópias de referência das duas também saíram. As versões antigas continuam no histórico do git.
+- **Continuam no repositório:** papel, selo, desenhos, fontes, fundo do quarto, cabeçalho do álbum e a capa do High Park.
+- **`build_memory_postcard.py`** exige o caminho da imagem da cama e recorta só o casal e a capa; com `--paper`, também as peças comuns.
+- **Verificado no Chromium** (1280 × 800 e 390 × 780, três idiomas): cada memória aberta pela própria ação, os quadros das animações e o álbum com as seis capas. No computador, o botão Album da varanda fica um pouco abaixo da tela, como antes.

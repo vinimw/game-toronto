@@ -63,5 +63,5 @@ for cx, cy, reach, power in ((184, 414, 30, 1), (283, 374, 18, .8), (489, 434, 2
     blush = np.maximum(blush, power * np.exp(-(np.hypot(xx - cx, (yy - cy) * 1.35) / reach) ** 2 * 1.5))
 total = np.maximum(lamp + blush, 1e-4)[..., None]
 save('glow', (lamp[..., None] * np.array([255, 190, 100]) + blush[..., None] * np.array([255, 74, 70])) / total, 150 * np.maximum(lamp, .7 * blush) * oval, 80)
-card.blink([((180, 384), (48, 25), -10), ((262, 357), (19, 21), 8, 45), ((391, 427), (22, 33), -8), ((456, 407), (34, 35), -8)])
+card.blink([((178, 384), (53, 26), -10), ((262, 357), (19, 21), 8, 45), ((391, 427), (22, 33), -8), ((456, 407), (34, 35), -8)])
 card.finish((130, 270, 690, 670))

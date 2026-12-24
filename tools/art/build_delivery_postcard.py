@@ -30,7 +30,7 @@ PLANT = [(130, 742), (215, 742), (290, 800), (290, 862), (240, 862), (232, 800),
 SPARK = [(540, 160), (600, 160), (600, 222), (560, 222), (540, 196)]
 
 bag, fry = card.cut(BAG, 4), card.cut(FRY, 4)
-vine, plant = card.leaves(VINE, 28, 24), card.leaves(PLANT, 45, 40)
+vine, plant = card.leaves(VINE, 26, 30), card.leaves(PLANT, 45, 40)
 # The marks are pale lines on dark wood.
 spark = np.where((polygon(SPARK) > 0) & (radius < .97) & (frame.astype(np.int32).sum(2) > 420), 255, 0).astype(np.uint8)
 

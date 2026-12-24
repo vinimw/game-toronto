@@ -34,7 +34,7 @@ arm = card.cut(ARM, 5)
 basil = card.cut(BASIL, 4)
 heart = card.cut(HEART, 3)
 # The leaves are the only green up there; jars and shelf stay behind them.
-vine = card.leaves(VINE)
+vine = card.leaves(VINE, 26, 20)
 
 # Above the shoulder line the arm stays in the picture, and the layer fades in below it: the turn hides there.
 SHOULDER = 440

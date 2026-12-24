@@ -3,8 +3,8 @@
 
   python3 tools/art/build_memory_album.py <photos-dir> [album-model.png]
 
-<photos-dir> has the PNG files of tools/review/memory-covers.mjs. The bed's cover comes from the postcard
-approved by the owner. The optional second argument is the album model sent by the owner: its skyline and
+<photos-dir> has the PNG files of tools/review/memory-covers.mjs. The covers of the home
+memories come with their pictures (build_memory_postcard.py and build_*_postcard.py). The optional second argument is the album model sent by the owner: its skyline and
 cherry tree become the header (only needed to rebuild header.webp).
 """
 import sys
@@ -17,7 +17,6 @@ OUT = ROOT / 'public/assets/memories/album'
 SIZE = (840, 600)
 # Photo -> crop box (left, top, right, bottom) in the 1000 x 700 photo, all 7:5.
 CROPS = {
-    'home-balcony': (190, 120, 1000, 698),
     'memory-001': (0, 0, 1000, 700),
 }
 
@@ -44,8 +43,6 @@ def main():
     photos = Path(sys.argv[1])
     for name, box in CROPS.items():
         save(Image.open(photos / f'{name}.png').convert('RGB').crop(box).resize(SIZE, Image.LANCZOS), name)
-    postcard = Image.open(ROOT / 'docs/references/memories/cama-postcard-aprovado-v3.webp').convert('RGB')
-    save(postcard.crop((170, 235, 660, 585)).resize(SIZE, Image.LANCZOS), 'home-bed')
     if len(sys.argv) > 2:
         header(sys.argv[2])
 

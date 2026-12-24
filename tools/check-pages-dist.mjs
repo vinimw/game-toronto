@@ -30,11 +30,11 @@ const approved=new Set([
   'assets/characters/man.glb',
   'assets/characters/street-resident.glb', // Spec 0117: seated NPC supplied by the owner, optimized.
   // Spec 0123: the memory postcard, cut from the picture approved by the owner, and its handwritten fonts (OFL).
-  ...['bed-illustration','balcony-illustration','balcony-arm','balcony-glow','balcony-blink','bedroom','branch','divider','heart','label-frame','leaves-left','leaves-right','paper','paper-border','sparkles-bottom','sparkles-top','stamp']
+  ...['bedroom','branch','divider','heart','label-frame','leaves-left','leaves-right','paper','paper-border','sparkles-bottom','sparkles-top','stamp']
     .map(name=>'assets/memories/'+name+'.webp'),
   ...['caveat-700.woff2','shantell-sans-400.woff2','gamja-flower-ko.woff2','source-serif-4-700.woff2','OFL.txt'].map(name=>'assets/memories/fonts/'+name),
   // Spec 0125: the memory album, its header and one cover per memory.
-  ...['header','home-balcony','home-bed','memory-001'].map(name=>'assets/memories/album/'+name+'.webp'),
+  ...['header','memory-001'].map(name=>'assets/memories/album/'+name+'.webp'),
   'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3', // Spec 0121: CC0 recordings and the game's own music.
   ...['normal','rare','legendary'].map(rarity=>'assets/audio/postcard-'+rarity+'.mp3'), // Spec 0123: CC0 paper and the game's own melodies.
   'assets/home/balcony-steps.wav', // Spec 0120: steps on the balcony, cut from a CC0 recording.
@@ -68,7 +68,7 @@ for(const file of await files('dist')){
   const bundle=/^assets\/[\w.-]+\.(?:js|css)$/.test(file);
   assert.ok(file==='index.html'||approved.has(file)||bundle,'Unapproved deployment file: '+file);
 }
-// Spec 0128: the pictures of home memories 3 to 6 are hosted elsewhere and never part of the site.
+// Spec 0128: the pictures of the six home memories are hosted elsewhere and never part of the site.
 assert.equal(memoryArtProblem(),null);
 assert.ok((await readFile('dist/index.html','utf8')).includes('type="module"'));
 console.log('Pages artifact verified. Only app bundles and approved public assets are present.');

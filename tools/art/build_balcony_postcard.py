@@ -3,7 +3,7 @@
     python3 tools/art/build_balcony_postcard.py path/to/2.png
 
 The picture is the owner's illustration (memory 2). Like the bed (build_memory_postcard.py) only the couple in the oval is used;
-the paper, stamp and words are the page's. Writes public/assets/memories/balcony-*.webp, all 680 x 880 and stacked on one another:
+the paper, stamp and words are the page's. Writes assets/memory-uploads/memories/balcony-*.webp, all 680 x 880 and stacked on one another:
   balcony-illustration  the couple, with the pointing arm painted out of it
   balcony-arm           the arm alone, which the page sways a few degrees about the shoulder
   balcony-glow          warm light over the lantern and the lamp, which the page lets breathe
@@ -12,13 +12,11 @@ The album cover (album/home-balcony.webp) is cut from the same picture.
 Needs Pillow, NumPy and opencv-python-headless.
 """
 import sys
-from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
+from postcard_layers import OUT, Postcard
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'public/assets/memories'
 BOX = (76, 74, 756, 954)            # the couple's frame in the picture, as for the bed
 OVAL = (416, 514, 331, 432)         # centre and radii of the painted oval
 src = np.asarray(Image.open(sys.argv[1]).convert('RGB'))
@@ -66,28 +64,8 @@ fade = 1 - smooth(shoulder[1] - 4, shoulder[1] + 10, yy)
 save('balcony-illustration.webp', still, oval)
 save('balcony-arm.webp', arm_rgb, arm_alpha * fade * (oval / 255))
 
-# Eyelids: each eye (ellipse) is painted over with skin from around it and a lash line is drawn across.
-eyes = [((241, 478), (35, 17), -12), ((305, 462), (13, 18), -8), ((617, 436), (24, 17), 18), ((563, 462), (12, 17), 8)]
-mask = np.zeros((H, W), np.uint8)
-for c, (a, bb), ang in eyes:
-    cv2.ellipse(mask, local(*c), (a, bb), ang, 0, 360, 255, -1)
-mask = cv2.dilate(mask, np.ones((5, 5), np.uint8))
-lids = frame.copy()
-skin_like = ((r - b) > 40) & (r > 170) & (g > 105)
-for c, (a, bb), ang in eyes:
-    one = np.zeros((H, W), np.uint8)
-    cv2.ellipse(one, local(*c), (a, bb), ang, 0, 360, 255, -1)
-    ring = (cv2.dilate(one, np.ones((25, 25), np.uint8)) > 0) & (cv2.dilate(one, np.ones((7, 7), np.uint8)) == 0) & skin_like
-    lids[one > 0] = np.median(frame[ring], axis=0)
-lids = cv2.GaussianBlur(lids, (0, 0), 1.2)
-ink = np.zeros((H, W), np.float32)
-for c, (a, bb), ang in eyes:
-    line = np.zeros((H, W), np.uint8)
-    cv2.ellipse(line, local(*c), (a, max(3, bb // 3)), ang, 15, 165, 255, 2)  # a downward curve: the closed lid
-    ink = np.maximum(ink, cv2.GaussianBlur(line, (0, 0), 0.9).astype(np.float32) / 255)
-lids = lids.astype(np.float32) * (1 - ink[..., None] * .85) + np.array([58, 30, 20], np.float32) * ink[..., None] * .85
-soft = cv2.GaussianBlur(mask, (0, 0), 2.2).astype(np.float32)
-save('balcony-blink.webp', lids, soft * (oval / 255))
+# Eyelids, as in the other memories.
+Postcard('balcony', sys.argv[1]).blink([((165, 404), (37, 19), -8), ((229, 388), (13, 18), -8), ((540, 362), (31, 25), -14), ((487, 388), (14, 19), 8)])
 
 # Warm light for the candle lantern and the lamp: the page lets it breathe (screen blend), so they seem to flicker.
 glow = np.zeros((H, W), np.float32)
@@ -97,6 +75,5 @@ for (cx, cy), reach, power in (((497, 785), 62, 1.0), ((171, 285), 95, .8)):
 save('balcony-glow.webp', np.broadcast_to(np.array([255, 178, 84], np.float32), (H, W, 3)), glow * 150 * (oval / 255), 80)
 print(*(f'{p.name} {p.stat().st_size}' for p in sorted(OUT.glob('balcony-*'))), sep='\n')
 
-# The album cover (840 x 600, as the others) and the reference kept in the repository.
+# The album cover (840 x 600, as the others).
 Image.fromarray(src[300:740, 120:748]).resize((840, 600), Image.LANCZOS).save(OUT / 'album/home-balcony.webp', quality=82, method=6)
-Image.fromarray(src).save(ROOT / 'docs/references/memories/varanda-postcard-aprovado.webp', quality=88, method=6)

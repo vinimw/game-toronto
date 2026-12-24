@@ -1,4 +1,4 @@
-// Spec 0128: the pictures of home memories 3 to 6 are not in the repository. The owner hosts them, in the same folders as his
+// Spec 0128: the pictures of the six home memories are not in the repository. The owner hosts them, in the same folders as his
 // copy (assets/memory-uploads/: memories/ and memories/album/).
 import {assetUrl} from './asset-url.js';
 
@@ -12,8 +12,8 @@ export const MOTION_LAYERS={balcony:['arm','glow','blink'],kitchen:['vine','pin'
   delivery:['vine','plant','bag','fry','steam','spark','glow','blink','rim'],
   bathtub:['vine','towel','steam','thumb','scent','spark','glow','blink']};
 
-export const HOSTED_FILES=['kitchen','coffee','delivery','bathtub'].flatMap(name=>[
-  ...['illustration',...MOTION_LAYERS[name]].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/home-${name}.webp`]);
+export const HOSTED_FILES=['bed','balcony','kitchen','coffee','delivery','bathtub'].flatMap(name=>[
+  ...['illustration',...(MOTION_LAYERS[name]??[])].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/home-${name}.webp`]);
 
 // Like assetUrl, for any picture of a memory. They are only shown in <img> elements, so the host needs no CORS header.
 export function memoryArtUrl(path,base=import.meta.env?.DEV?'':MEMORY_ART_BASE){

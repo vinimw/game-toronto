@@ -16,7 +16,7 @@ The album cover (album/home-coffee.webp) is cut from the same picture.
 import sys
 import cv2
 import numpy as np
-from postcard_layers import H, W, Postcard, noise, oval, polygon, smooth, soft, wisp, xx, yy
+from postcard_layers import H, W, Postcard, noise, oval, polygon, radius, smooth, soft, wisp, xx, yy
 
 card = Postcard('coffee', sys.argv[1])
 frame, save = card.frame, card.save
@@ -31,7 +31,7 @@ FLOWERS = [(131, 604), (150, 588), (178, 571), (212, 571), (242, 584), (260, 606
 HEART = [(346, 424), (397, 424), (397, 478), (346, 478)]
 
 hers, his = card.cut(HERS, 4), card.cut(HIS, 4)
-vine, ivy = card.leaves(VINE, 30, 30), card.leaves(IVY, 22, 24)
+vine, ivy = card.leaves(VINE, 27, 37), card.leaves(IVY, 19, 30) & np.where(radius < .97, 255, 0).astype(np.uint8)
 # The flowers go with the little that is seen between them, so the picture keeps its own under the patch: they only turn a hair.
 flowers = polygon(FLOWERS)
 # The heart is a line of light: how much brighter it is than the wall behind it.
@@ -61,6 +61,6 @@ for cx, cy, reach, power in ((256, 378, 30, 1), (340, 402, 15, .7), (492, 342, 2
 total = np.maximum(beam + blush, 1e-4)[..., None]
 save('glow', (beam[..., None] * np.array([255, 205, 120]) + blush[..., None] * np.array([255, 74, 70])) / total, 125 * np.maximum(beam, .8 * blush) * oval, 80)
 
-EYES = [((267, 354), (42, 29), 14), ((338, 382), (15, 21), 14), ((392, 366), (16, 21), -14), ((452, 330), (37, 36), 14)]
+EYES = [((265, 353), (47, 30), 14), ((338, 382), (15, 21), 14), ((392, 366), (16, 21), -14), ((452, 330), (37, 36), 14)]
 card.blink(EYES)
 card.finish((151, 269, 681, 648))

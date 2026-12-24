@@ -210,7 +210,7 @@ test('spec 0128: the balcony memory is memory 02, in three languages, with a pic
   assert.doesNotMatch(memoryMarkup(bed,false),/postcard-motion/,'the other memories stay still');
   const css=await readFile(new URL('../src/memory.css',import.meta.url),'utf8');
   assert.match(css,/prefers-reduced-motion: no-preference\) \{\s*\.postcard-motion-arm \{ animation/,'the picture only moves when motion is allowed');
-  for(const name of ['illustration','arm','glow','blink'])await readFile(new URL(`../public/assets/memories/balcony-${name}.webp`,import.meta.url));
+  for(const name of ['illustration','arm','glow','blink'])assert.ok(HOSTED_FILES.includes(`assets/memories/balcony-${name}.webp`));
 });
 
 const MADE_AT_HOME={ // number on the card, layers that move over the picture
@@ -236,12 +236,13 @@ test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06
   for(const [,rule] of css.matchAll(/^(?:\[data-motion=\w+\] )?\.postcard-motion-\w+ \{([^}]*)\}/gm))assert.doesNotMatch(rule,/animation/,'pictures only move when motion is allowed');
 });
 
-test('spec 0128: the pictures of memories 3 to 6 come from the owner\'s host once its address is set; the others stay on the site',()=>{
-  assert.equal(HOSTED_FILES.length,42);
+test('spec 0128: the pictures of the home memories come from the owner\'s host once its address is set; the paper stays on the site',()=>{
+  assert.equal(HOSTED_FILES.length,49);
   for(const base of ['https://host.example/toronto','https://host.example/toronto/']){
     assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',base),'https://host.example/toronto/memories/coffee-vine.webp');
     assert.equal(memoryArtUrl('/assets/memories/album/home-bathtub.webp',base),'https://host.example/toronto/memories/album/home-bathtub.webp');
-    assert.equal(memoryArtUrl('/assets/memories/balcony-arm.webp',base),'/assets/memories/balcony-arm.webp');
+    assert.equal(memoryArtUrl('/assets/memories/album/home-bed.webp',base),'https://host.example/toronto/memories/album/home-bed.webp');
+    for(const file of ['/assets/memories/paper.webp','/assets/memories/album/memory-001.webp'])assert.equal(memoryArtUrl(file,base),file);
   }
   assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',''),'/assets/memories/coffee-vine.webp');
 });
