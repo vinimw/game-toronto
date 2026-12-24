@@ -1700,14 +1700,14 @@ function updateMinimap(time){
   // Spec 0108: the 11 MB map layer waits until the scene has been running a few seconds (the overview streets draw meanwhile).
   minimapReadyAt??=time+5000;
   if(time>=minimapReadyAt)ensureMapDetail(world,refreshMapDetail);
-  minimapNextUpdate=time+125;
-  const {x,z}=avatar.root.position,yaw=avatar.root.rotation.y;
+  minimapNextUpdate=time+30; // spec 0137: the map turns with the view, so it follows at up to 30 times a second
+  const {x,z}=avatar.root.position,yaw=avatar.root.rotation.y,up=view.yaw;
   updateNavigation([x,z]);
   if(minimapFrame?.world===world&&Math.hypot(x-minimapFrame.x,z-minimapFrame.z)<.5&&
-    Math.abs(Math.atan2(Math.sin(yaw-minimapFrame.yaw),Math.cos(yaw-minimapFrame.yaw)))<.04)return;
+    Math.abs(angleDelta(yaw,minimapFrame.yaw))<.02&&Math.abs(angleDelta(up,minimapFrame.up))<.005)return;
   const nearbyPlaces=arrivalList.filter(a=>a.entrance&&Math.abs(a.entrance[0]-x)<260&&Math.abs(a.entrance[1]-z)<260).map(a=>({...a,reached:hasArrived(a.id)}));
-  drawLocalMap(minimapCanvas,world,[],[x,z],[],nearbyPlaces,yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
-  minimapFrame={world,x,z,yaw};
+  drawLocalMap(minimapCanvas,world,[],[x,z],[],nearbyPlaces,yaw,{zoom:'minimap',up,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
+  minimapFrame={world,x,z,yaw,up};
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;
