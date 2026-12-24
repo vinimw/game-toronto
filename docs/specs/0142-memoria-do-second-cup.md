@@ -32,7 +32,7 @@ O dono pediu a memória 07, a primeira fora de casa: ela abre depois de comprar 
 ## Resultado
 - 21 sílabas novas na fonte coreana (313 no total, 24 KB).
 - **Verificado:** os testes do jogo passam, com build e `check-pages-dist`. No Chromium, no jogo, em 1000 × 640 e em celular emulado de 390 × 780: comprar café (não abre), comprar iced coffee (abre), álbum, aviso ao fechar e segunda compra sem reabrir. O cartão foi medido nos três idiomas em 7 tamanhos, de 360 × 640 a 1920 × 1080, sem título cortado; só em 360 × 640 é preciso rolar.
-- **Falha que não é desta PR:** `test_snapshot_is_reproducible` (importador do mapa) acusa diferença em `toronto-city.osm.json`. Esta PR não toca o importador nem os dados do mapa.
+- O teste `test_snapshot_is_reproducible`, que falhava na main, foi corrigido pela spec 0141 (PR 147).
 - **De fora:** celular real, FPS e revisão do coreano por falante nativo.
 
 ## Notas posteriores
