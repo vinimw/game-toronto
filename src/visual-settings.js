@@ -45,7 +45,7 @@ export function realPathAppearance(feature){
   const {highway,footway,surface,width,est_width:estimated}=feature.tags??{};
   const measured=mappedWidth(width)??mappedWidth(estimated);
   if(feature.kind==='rail')return {width:pathWidth(feature),surface:'rail'};
-  if(feature.tags?.boardwalk==='yes'&&(highway==='footway'||highway==='path'))return {width:measured??3.2,surface:'boardwalk'}; // spec 0131: planks, wider than a trail
+  if(feature.tags?.boardwalk==='yes'&&(highway==='footway'||highway==='path'))return {width:measured??5.6,surface:'boardwalk'}; // spec 0131: planks, wider than a trail
   if(highway==='footway'&&footway==='crossing')return {width:measured??1.45,surface:'paved',crossing:true};
   if(Object.hasOwn(realTrailWidths,highway)||highway==='pedestrian'){
     const hard=surface?['asphalt','concrete','paved','paving_stones'].includes(surface):footway==='sidewalk';

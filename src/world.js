@@ -114,6 +114,12 @@ function makeBuilding(f,index){
   }
   return group;
 }
+// Spec 0131: the beach's trails are wider than the park's default presentation (the Waterfront Trail is a shared 3.5 m path; footpaths are ~2.6 m).
+function widenBeachPath(feature){
+  const t=feature.tags??{};if(t.width||t.footway==='crossing'||t.footway==='sidewalk')return feature;
+  const width=t.highway==='cycleway'?'3.6':t.highway==='path'&&/Trail/.test(t.name??'')?'3.6':t.highway==='footway'||t.highway==='path'?'2.6':null;
+  return width?{...feature,tags:{...t,width}}:feature;
+}
 export function buildWorld(scene,world,portals=[],evidence){
   const real=world.mode==='osm',environment=parkEnvironment(world),{style}=environment;
   // Spec 0083 (revisão 4): the facade setback of the corridor also on the Bloor St W blocks of the first area (spec 0018):
@@ -191,10 +197,12 @@ export function buildWorld(scene,world,portals=[],evidence){
   }
   // Spec 0131: sand (beach polygons, the wet band, the foam and the clear shallows along the waterline), just over the lawn and the lake.
   if(!terrain){
-    const looks={wet_sand:{y:-.008,color:style.wetSand},foam:{y:.026,color:0xffffff,opacity:.9,foam:true},swell:{y:.025,color:0xffffff,opacity:.7,foam:true},shallows:{y:.024,color:0x6fcfd0,opacity:.11}};
+    // Woodbine's sand is grey-beige and the lake blue-grey (colours taken from photos of the beach); the park's sand is warmer.
+    const beachLook=world.dataset==='woodbine-beach',sandColor=beachLook?0xd3c8b4:style.sand,wetColor=beachLook?0xa89c88:style.wetSand;
+    const looks={wet_sand:{y:-.008,color:wetColor},foam:{y:.026,color:0xffffff,opacity:.9,foam:true},swell:{y:.025,color:0xffffff,opacity:.7,foam:true},shallows:{y:.024,color:beachLook?0x86b2c6:0x6fcfd0,opacity:.11}};
     const sandMap=world.dataset==='woodbine-beach'?sandTexture():null,foamMap=sandMap?foamTexture():null;
     for(const feature of world.features.filter(f=>f.kind==='sand')){
-      const surface=feature.tags?.surface,look=looks[surface]??{y:-.014,color:style.sand},mesh=flat(feature.points,look.y,look.color);
+      const surface=feature.tags?.surface,look=looks[surface]??{y:-.014,color:sandColor},mesh=flat(feature.points,look.y,look.color);
       worldUVs(mesh.geometry,true,real);mesh.material.map=look.foam?foamMap:look.opacity?null:(sandMap??texture);
       if(mesh.material.map&&sandMap)mesh.material.map.repeat.set(5.2,5.2);
       if(look.opacity){mesh.material.transparent=true;mesh.material.opacity=look.opacity;mesh.material.depthWrite=false;}
@@ -230,7 +238,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     evidence?.polygon(sourceWaters.find(item=>item.osmId===feature.osmId)??feature,mesh);
   });
   // Toronto scene: asphalt, sidewalks and paint are drawn by toronto-street-art.js (spec 0017).
-  const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):world.dataset==='woodbine-beach'?paths.filter(feature=>feature.tags?.boardwalk!=='yes'):paths; // Woodbine's planks are drawn by woodbine-art.js
+  const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):world.dataset==='woodbine-beach'?paths.filter(feature=>feature.tags?.boardwalk!=='yes').map(widenBeachPath):paths; // Woodbine's planks are drawn by woodbine-art.js
   const routeMeshes=terrain||ground?drawnPaths.map(feature=>({...feature,points:densify(feature.points)})):drawnPaths;
   addPathBatches(scene,routeMeshes,style,pathWidth,texture,evidence?.strip,real,terrain??ground??undefined,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
     hill?((feature,base)=>feature.osmId===cherryHill.trailId&&(base?hillSurface(base,'path'):true)):null);

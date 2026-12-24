@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fetch_toronto_sources as f  # noqa: E402
 
-BOX = (43.6570, -79.3230, 43.6680, -79.2980)  # (south, west, north, east), WGS84
+BOX = (43.6570, -79.3230, 43.6700, -79.2880)  # (south, west, north, east), WGS84
 OUTPUT = f.ROOT / 'tools' / 'data' / 'woodbine-beach.osm-source.json.gz'
 
 

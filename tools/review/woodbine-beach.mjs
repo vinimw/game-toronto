@@ -9,10 +9,12 @@ import {corridorProfiles} from './station-corridor.mjs';
 export const VIEWS=[
   {name:'01-arrival',at:[232,33],eye:[0,0,0]},
   {name:'02-boardwalk-lake',at:[51.8,-113.8],eye:[-9,2.4,-6],look:[30,2,18]},
+  {name:'03a-waterline',at:[250,30],eye:[-3,1.1,-1],look:[30,0.2,8]},
   {name:'03-the-bowl',at:[-20,0],eye:[-14,3.2,-4],look:[60,.5,40]},
   {name:'03b-courts-above',at:[-20,0],eye:[0,40,30],look:[0,0,0]},
   {name:'04-from-above',at:[51.8,-113.8],eye:[-130,120,-60],look:[60,0,60]},
   {name:'05-boardwalk-north-east',at:[300,-290],eye:[-8,2.6,6],look:[30,2,-18]},
+  {name:'05b-kew-beach',at:[900,-520],eye:[-10,2.6,6],look:[30,2,-18]},
   {name:'06-woodbine-park',at:[-300,-120],eye:[-8,2.6,6],look:[30,2,-18]},
 ];
 const [base='http://127.0.0.1:5293',out='out',profile='desktop-balanced',only]=process.argv.slice(2);

@@ -27,12 +27,12 @@ OUTPUT = ROOT / 'public' / 'data' / 'woodbine-beach.osm.json'
 ORIGIN = {'lat': 43.6620, 'lon': -79.3085}
 K = 111_320 * math.cos(math.radians(ORIGIN['lat']))
 # Playable box, local metres (west, north, east, south): from the Ashbridges Bay marina to the start of Kew Beach, Lake Shore Blvd E to the water.
-BOX = (-560, -330, 850, 500)
+BOX = (-560, -600, 1150, 500)
 MARGIN = 40  # scenery just past the box, so nothing is cut at the edge of the walk
 LAKE_RELATION = 1206310
-BEACH_SHORE_NORTH = 43.6655  # the sandy stretch of the waterline (wet sand band), by latitude
+BEACH_SHORE_NORTH = 43.6672  # the sandy stretch of the waterline (wet sand band), by latitude
 BEACH_SHORE_SOUTH = 43.6598
-WET_SAND_WIDTH = 5.0
+WET_SAND_WIDTH = 3.2
 HIGHWAYS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street', 'footway',
             'path', 'pedestrian', 'cycleway', 'steps', 'primary_link', 'secondary_link', 'tertiary_link'}
 GREEN_LANDUSE = {'grass', 'meadow', 'recreation_ground', 'forest'}

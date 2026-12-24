@@ -73,10 +73,10 @@ function plankTexture(){
     const rand=seeded(5),planks=8,h=size/planks;
     for(let i=0;i<planks;i++){
       const v=.82+rand()*.26;
-      ctx.fillStyle=`rgb(${Math.round(176*v)},${Math.round(138*v)},${Math.round(94*v)})`;ctx.fillRect(0,i*h,size,h);
-      ctx.strokeStyle=`rgba(90,62,38,${.12+rand()*.1})`;ctx.lineWidth=1;
+      ctx.fillStyle=`rgb(${Math.round(200*v)},${Math.round(192*v)},${Math.round(181*v)})`;ctx.fillRect(0,i*h,size,h);
+      ctx.strokeStyle=`rgba(96,88,78,${.12+rand()*.1})`;ctx.lineWidth=1;
       for(let g=0;g<3;g++){const y=i*h+h*(.2+rand()*.6);ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(size*.3,y+2,size*.6,y-2,size,y);ctx.stroke();}
-      ctx.fillStyle='rgba(50,34,20,.55)';ctx.fillRect(0,i*h,size,2);
+      ctx.fillStyle='rgba(70,62,54,.28)';ctx.fillRect(0,i*h,size,1);
       ctx.fillStyle='rgba(60,42,26,.5)';for(const x of [10,size-10])ctx.fillRect(x,i*h+h/2-1,2,2);
     }
   });
@@ -122,25 +122,28 @@ function along(points,step,start=step/2){
   return out;
 }
 
+// A lifeguard chair as it stands on Woodbine Beach: an open, high, peeling-red frame, no cabin or roof; four legs that splay out toward the sand,
+// a seat midway up, a rail round it and steps up one side.
 export function lifeguardTower(x,z,yaw){
-  const wood=0xf1ede2,roof=0x2f6fa6,red=0xc8473f,parts=[];
+  const red=0xb8382f,worn=0xd9d1c4,parts=[];
   const at=g=>{g.rotateY(yaw);g.translate(x,0,z);return g;};
-  for(const [dx,dz] of [[-.9,-.9],[.9,-.9],[-.9,.9],[.9,.9]])parts.push(cyl(.07,.09,2.3,dx,1.15,dz,wood,5));
-  // Cross braces between the legs.
-  for(const s of [-1,1])parts.push(box(.05,.05,2.2,s*.9,1.0,0,wood),box(2.2,.05,.05,0,1.0,s*.9,wood));
-  parts.push(box(2.4,.12,2.4,0,2.3,0,wood));
-  // Cabin: walls reach the roof, a red band and an open front window; the roof sits straight on them.
-  parts.push(box(2.2,1.2,.06,0,2.96,-.95,wood),box(.06,1.2,2,-1.05,2.96,0,wood),box(.06,1.2,2,1.05,2.96,0,wood));
-  parts.push(box(.7,.5,.06,-.75,2.66,.95,wood),box(.7,.5,.06,.75,2.66,.95,wood),box(2.2,.3,.06,0,3.35,.95,wood));
-  parts.push(box(2.2,.22,.08,0,2.6,-.97,red),box(.08,.22,2,-1.07,2.6,0,red),box(.08,.22,2,1.07,2.6,0,red));
-  parts.push(box(2.8,.12,2.8,0,3.62,0,roof),box(2,.12,2,0,3.74,0,roof));
-  // Ladder: two rails from the sand to the deck's edge, with rungs.
-  const tilt=Math.atan2(.6,2.3),len=Math.hypot(.6,2.3);
-  const rail=dx=>{const g=new THREE.BoxGeometry(.07,len,.07);g.rotateX(-tilt);g.translate(dx,1.15,1.225);return colored(g,wood);};
-  parts.push(rail(-.28),rail(.28));
-  for(let r=1;r<=6;r++){const t=r/7;parts.push(box(.56,.04,.05,0,2.3*t,.9+.65*(1-t)+.0,wood));}
-  // Flag pole standing on the deck corner, with its flag.
-  parts.push(box(.06,2.2,.06,1.15,3.4,1.15,0xdedbd2),box(.6,.34,.02,1.47,4.35,1.15,red));
+  const tube=(x1,y1,z1,x2,y2,z2,r,color)=>{
+    const dx=x2-x1,dy=y2-y1,dz=z2-z1,len=Math.hypot(dx,dy,dz),g=new THREE.CylinderGeometry(r,r,len,5);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx,dy,dz).normalize()));
+    g.translate((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);return colored(g,color);
+  };
+  const top=.55,base=1.05;
+  for(const sx of [-1,1])for(const sz of [-1,1])parts.push(tube(sx*base,0,sz*base,sx*top,3.0,sz*top,.055,red));
+  // Frames across the legs, a seat at 2.4 m, and a backrest and arm rails.
+  for(const y of [.9,1.7]){const w=base-(base-top)*y/3.0;for(const sz of [-1,1])parts.push(box(w*2,.05,.05,0,y,sz*w,red));for(const sx of [-1,1])parts.push(box(.05,.05,w*2,sx*w,y,0,red));}
+  const w=base-(base-top)*2.4/3.0;
+  parts.push(box(w*2,.07,w*2,0,2.4,0,worn));
+  parts.push(box(w*2,.55,.05,0,2.78,-w,red));
+  for(const sx of [-1,1])parts.push(box(.05,.05,w*2,sx*top,3.0,0,red));
+  parts.push(box(top*2,.05,.05,0,3.0,-top,red));
+  // Steps up the front-left: two rails and four treads.
+  parts.push(tube(-.35-.02,0,1.6,-.35-.02,2.4,.65,.04,red),tube(.35,0,1.6,.35,2.4,.65,.04,red));
+  for(let r=1;r<=4;r++){const t=r/5;parts.push(box(.7,.04,.2,0,2.4*t,1.6-.95*t,worn));}
   return mergeGeometries(parts.map(g=>at(g)));
 }
 
@@ -189,6 +192,59 @@ export function planTrees(world,{spacing=9,seed=11}={}){
   return trees;
 }
 
+// The surf: a mesh of the water along the sandy shore, laid out in rows parallel to the waterline from the swash out to ~90 m. Its swells travel
+// toward the beach (displaced in the vertex shader, with the matching normals), grow and steepen near it, and whiten on the crests; the colour goes
+// from clear green over the sand to the lake's blue. Out past the last row the swells are zero, so it meets the flat lake without a seam.
+// The real Boardwalk is about 6 m across (two lanes of strollers, plus the Waterfront Trail beside it).
+const BOARDWALK_WIDTH=5.6;
+const SURF_ROWS=[0,-1,-2.5,-4.5,-7,-10,-14,-19,-25,-32,-40,-50,-62,-76,-92];
+export function surfGeometry(shore,lake,step=2){
+  const positions=[],offsets=[],index=[],pts=shore.filter((_,i)=>i%step===0);
+  if(pts.length<3)return null;
+  pts.forEach((p,i)=>{
+    const a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,pts.length-1)];
+    let nx=-(b[1]-a[1]),nz=b[0]-a[0];const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
+    if(pointInPolygon([p[0]+nx*6,p[1]+nz*6],lake)){nx=-nx;nz=-nz;}
+    for(const off of SURF_ROWS){positions.push(p[0]+nx*off,.02,p[1]+nz*off);offsets.push(off);}
+    if(i){const r=SURF_ROWS.length,k=(i-1)*r;for(let j=0;j<r-1;j++)index.push(k+j,k+j+r,k+j+1,k+j+1,k+j+r,k+j+r+1);}
+  });
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('aOff',new THREE.Float32BufferAttribute(offsets,1));
+  g.setIndex(index);g.computeBoundingSphere();return g;
+}
+const SURF_GLSL=`
+uniform float uTime;uniform vec2 uDir;
+attribute float aOff;varying float vH;varying float vOff;
+float swell(vec2 p,float off){
+  float fade=smoothstep(-95.,-34.,off)*(1.-smoothstep(-7.,-1.2,off));
+  float u=dot(p,uDir),v=dot(p,vec2(-uDir.y,uDir.x));
+  float near=smoothstep(-60.,-12.,off);
+  float h=.55*sin(u*.42-uTime*1.25+.7*sin(v*.05))+.35*sin(u*.83-uTime*1.7+v*.11)*(.5+.5*near)+.18*sin(u*1.9-uTime*2.3+v*.31);
+  return h*fade*(.11+.17*near);
+}`;
+export function surfMaterial(){
+  const material=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xdff0f7,shininess:90,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+  const uniforms={uTime:{value:0},uDir:{value:new THREE.Vector2(1,0)}};
+  material.userData.uniforms=uniforms;
+  material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,uniforms);
+    shader.vertexShader=shader.vertexShader.replace('void main() {',SURF_GLSL+'\nvoid main() {')
+      .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+        float e=.6;float h0=swell(position.xz,aOff);
+        float hx=swell(position.xz+vec2(e,0.),aOff),hz=swell(position.xz+vec2(0.,e),aOff);
+        objectNormal=normalize(vec3(-(hx-h0)/e,1.,-(hz-h0)/e));vH=h0;vOff=aOff;`)
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.y+=h0;');
+    shader.fragmentShader=shader.fragmentShader.replace('void main() {','varying float vH;varying float vOff;\nvoid main() {')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 deep=vec3(.30,.48,.64),mid=vec3(.42,.60,.70),shallow=vec3(.60,.74,.74);
+        vec3 col=mix(deep,mid,smoothstep(-45.,-14.,vOff));col=mix(col,shallow,smoothstep(-9.,-1.5,vOff));
+        col=mix(col,vec3(1.),smoothstep(.07,.14,vH)*.65*smoothstep(-70.,-14.,vOff));
+        diffuseColor.rgb*=col;`);
+  };
+  return material;
+}
+
 export function woodbineArt(scene,world,{physicalObstacles=null,quality='balanced'}={}){
   setActiveGround(null); // the Toronto ground model must not lift this flat region's batches
   const root=new THREE.Group();root.name='woodbine:art';scene.add(root);
@@ -204,10 +260,8 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   const walks=world.features.filter(f=>f.tags?.boardwalk==='yes'&&f.points.length>1);
   const planks=plankTexture();
   if(walks.length){
-    const decks=mergeGeometries(walks.map(f=>faceUp(stripGeometry(f.points,3,.045,1.6))));
+    const decks=mergeGeometries(walks.map(f=>faceUp(stripGeometry(f.points,BOARDWALK_WIDTH,.045,2.4))));
     const deck=new THREE.Mesh(decks,new THREE.MeshLambertMaterial({color:0xffffff,map:planks}));deck.name='woodbine:boardwalk';deck.receiveShadow=true;root.add(deck);
-    const rails=mergeGeometries(walks.flatMap(f=>[-1.5,1.5].map(o=>faceUp(stripGeometry(f.points,.16,.07,2,o)))));
-    const rail=new THREE.Mesh(rails,new THREE.MeshLambertMaterial({color:0x6d4d33}));rail.name='woodbine:boardwalk-beams';root.add(rail);
     ownTextures.push(planks);
   }
   // Furniture along the boardwalk, and its obstacles (benches, lamp posts, bins).
@@ -215,13 +269,13 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   for(const f of walks){
     along(f.points,34,12).forEach(({at:[x,z],d},i)=>{
       const nx=-d[1],nz=d[0],side=i%2?1:-1,yaw=Math.atan2(-d[1],d[0]);
-      const bx=x+nx*side*2.1,bz=z+nz*side*2.1;
+      const bx=x+nx*side*3.3,bz=z+nz*side*3.3;
       parts.push(box(1.7,.07,.48,bx,.46,bz,0x8a6a45,yaw),box(1.7,.4,.06,bx-nx*side*.2,.7,bz-nz*side*.2,0x8a6a45,yaw),
         box(.08,.46,.44,bx+d[0]*.7,.23,bz+d[1]*.7,0x2e3234,yaw),box(.08,.46,.44,bx-d[0]*.7,.23,bz-d[1]*.7,0x2e3234,yaw));
-      const lx=x-nx*side*1.9,lz=z-nz*side*1.9;
-      parts.push(cyl(.05,.07,4.2,lx,2.1,lz,0x2c3033,6),box(.5,.12,.2,lx,4.25,lz,0x2c3033,yaw),box(.22,.1,.14,lx,4.17,lz,0xfff3c8,yaw));
+      const lx=x-nx*side*3.2,lz=z-nz*side*3.2;
+      parts.push(cyl(.06,.08,4.4,lx,2.2,lz,0x437ca5,6),box(.55,.1,.1,lx+nx*side*.25,4.42,lz+nz*side*.25,0x437ca5,yaw),cyl(.08,.26,.28,lx+nx*side*.5,4.3,lz+nz*side*.5,0x437ca5,8),box(.22,.1,.14,lx,4.17,lz,0xfff3c8,yaw));
       obstacles.push({id:`woodbine:lamp:${obstacles.length}`,sector:'woodbine',kind:'prop',x:lx,z:lz,radius:.12,height:4.2});
-      if(i%3===0){parts.push(cyl(.26,.22,.8,x+nx*side*1.9+d[0]*3,.4,z+nz*side*1.9+d[1]*3,0x3d5a45,8));}
+      if(i%3===0){parts.push(cyl(.26,.22,.8,x+nx*side*3.4+d[0]*3,.4,z+nz*side*3.4+d[1]*3,0x3d5a45,8));}
     });
   }
   // Lifeguard towers along the waterline (the foam band marks it), a umbrella field on the dry sand of the bowl.
@@ -232,7 +286,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
     const shore=foam.points.slice(0,Math.floor(foam.points.length/2)-1);
     // Towers spread along the beach; one is fixed at the point of the waterline nearest the arrival, so the first view has it.
     const nearest=(x,z)=>shore.reduce((best,p,i)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(shore[best][0]-x,shore[best][1]-z)?i:best,0);
-    const spots=[nearest(232,22),...[.12,.3,.5,.7,.88].map(t=>Math.floor(shore.length*t))].filter((i,k,all)=>all.every((j,m)=>m>=k||Math.hypot(shore[i][0]-shore[j][0],shore[i][1]-shore[j][1])>60));
+    const spots=[nearest(250,-60),...[.12,.3,.5,.7,.88].map(t=>Math.floor(shore.length*t))].filter((i,k,all)=>all.every((j,m)=>m>=k||Math.hypot(shore[i][0]-shore[j][0],shore[i][1]-shore[j][1])>60));
     for(const index of spots){
       const p=shore[index],q=shore[Math.min(shore.length-1,index+6)];
       let nx=-(q[1]-p[1]),nz=q[0]-p[0];const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
@@ -248,18 +302,18 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   const dry=p=>!(lake&&pointInPolygon(p,lake.points))&&!wetBands.some(f=>pointInPolygon(p,f.points));
   // A cluster on dry sand all around the arrival point, so the first view already has life in it.
   const umbrellas=[],near=seeded(5);
-  for(let tries=0;tries<600&&umbrellas.length<12;tries++){
+  for(let tries=0;tries<600&&umbrellas.length<6;tries++){
     const a=near()*Math.PI*2,r=9+near()*34,p=[232+Math.cos(a)*r,33+Math.sin(a)*r];
     if(dry(p)&&(!beach||pointInPolygon(p,beach.points))&&!umbrellas.some(u=>Math.hypot(u[0]-p[0],u[1]-p[1])<6))umbrellas.push(p);
   }
   if(beach){
     const xs=beach.points.map(p=>p[0]),zs=beach.points.map(p=>p[1]);
-    for(let tries=0;tries<4000&&umbrellas.length<150;tries++){
+    for(let tries=0;tries<4000&&umbrellas.length<45;tries++){
       const x=Math.min(...xs)+rand()*(Math.max(...xs)-Math.min(...xs)),z=Math.min(...zs)+rand()*(Math.max(...zs)-Math.min(...zs));
       if(!pointInPolygon([x,z],beach.points))continue;
       if(world.features.some(f=>f.kind==='sand'&&['shallows','foam','wet_sand'].includes(f.tags?.surface)&&pointInPolygon([x,z],f.points)))continue;
       if(world.features.some(f=>f.kind==='sand'&&f.tags?.sport==='beachvolleyball'&&pointInPolygon([x,z],f.points)))continue;
-      if(umbrellas.some(u=>Math.hypot(u[0]-x,u[1]-z)<5.5))continue;
+      if(umbrellas.some(u=>Math.hypot(u[0]-x,u[1]-z)<9))continue;
       umbrellas.push([x,z]);
     }
   }
@@ -271,7 +325,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   if(umbrellaGeometries.length){const mesh=new THREE.Mesh(mergeGeometries(umbrellaGeometries),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mesh.name='woodbine:umbrellas';mesh.castShadow=true;root.add(mesh);}
   for(const o of obstacles)physicalObstacles?.add(o);
   // Trees: the Handpainted Tree Pack of the streets, instanced.
-  const trees=planTrees(world,{spacing:quality==='low'?12:9});
+  const trees=planTrees(world,{spacing:quality==='low'?12:8});
   const species=buildSpeciesTrees(trees,{quality,far:t=>quality==='low',chunk:()=>'woodbine'});
   root.add(species.root);
   for(const t of trees)physicalObstacles?.add({id:`woodbine:tree:${t.id}`,sector:'woodbine',kind:'tree',x:t.x,z:t.z,radius:.32,height:6});
@@ -286,7 +340,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   if(lakeMesh&&wavesA){
     wavesA.repeat.set(1/16,1/16);wavesB.repeat.set(1/9,1/9);
     lakeMesh.material.dispose();
-    lakeMesh.material=new THREE.MeshPhongMaterial({color:0x2f86b6,map:wavesA,specular:0xcfe8f5,shininess:70,
+    lakeMesh.material=new THREE.MeshPhongMaterial({color:0x4c80a8,map:wavesA,specular:0xcfe8f5,shininess:70,
       polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
     // A second pass of ripples, a hair above the first, blended on top.
     const second=lakeMesh.clone();second.material=new THREE.MeshBasicMaterial({map:wavesB,transparent:true,opacity:.35,depthWrite:false,color:0xdff2fb,
@@ -295,6 +349,15 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
     ownTextures.push(wavesA,wavesB);
   }
   const foamMesh=scene.getObjectByName('osm-sand:'+(foam?.osmId??0)+':foam');
+  // The surf mesh takes over from the flat shallows and the painted swell lines.
+  let surf=null;
+  if(foam&&lake&&quality!=='low'){
+    const half=Math.floor(foam.points.length/2)-1,geometry=surfGeometry(foam.points.slice(0,half),lake.points);
+    if(geometry){
+      const material=surfMaterial();surf=new THREE.Mesh(geometry,material);surf.name='woodbine:surf';surf.frustumCulled=false;scene.add(surf);
+      for(const o of scene.children)if(/^osm-sand:\d+:(shallows|swell)$/.test(o.name??''))o.visible=false;
+    }
+  }
   // Swash: the foam bands slide up the beach and back (the way inland is the mean of inner minus outer edge of the foam ring).
   const swells=scene.children.filter(o=>o.name?.endsWith(':swell'));
   let inland=[0,0];
@@ -306,13 +369,14 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   return {
     root,trees:trees.length,
     update(clock){
+      if(surf){const u=surf.material.userData.uniforms;u.uTime.value=clock;u.uDir.value.set(inland[0],inland[1]);}
       if(wavesA){wavesA.offset.set(clock*.010,clock*.004);wavesB.offset.set(-clock*.006,clock*.009);}
       const surge=Math.sin(clock*.55);
       if(foamMesh){foamMesh.material.opacity=.7+.25*Math.sin(clock*.9);const m=1.1*surge;foamMesh.position.set(inland[0]*m,foamMesh.position.y,inland[1]*m);}
       swells.forEach((mesh,i)=>{const m=2.4*Math.sin(clock*.4+i*2.3);mesh.position.set(inland[0]*m,mesh.position.y,inland[1]*m);});
     },
     dispose(){
-      disposed=true;lease?.release?.();species.dispose();for(const d of disposers)d();for(const t of ownTextures)t.dispose();root.removeFromParent();
+      disposed=true;if(surf){surf.geometry.dispose();surf.material.dispose();surf.removeFromParent();}lease?.release?.();species.dispose();for(const d of disposers)d();for(const t of ownTextures)t.dispose();root.removeFromParent();
     },
   };
 }
