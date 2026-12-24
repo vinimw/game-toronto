@@ -166,39 +166,60 @@ const placed=(parts,fp)=>parts.map(g=>{g.rotateY(fp.yaw);g.translate(fp.cx,0,fp.
 function hipRoof(w,d,h,x,y,z,hex){
   const g=new THREE.ConeGeometry(.5,1,4,1);g.rotateY(Math.PI/4);g.scale(w*Math.SQRT2,h,d*Math.SQRT2);g.translate(x,y+h/2,z);return colored(g,hex);
 }
-// Woodbine Bathing Station: weathered grey-brown boards, an L of two hip roofs in dark green, a band of high windows, a covered entrance on
-// posts with a blue sign (its text is painted by `bathingSign`), planters in front.
+// The walls follow the mapped outline exactly (so collision and drawing agree): the outline extruded, with a roof slab and a raised ridge slab.
+function slab(points,y0,height,scale,hex){
+  const cx=points.reduce((t,p)=>t+p[0],0)/points.length,cz=points.reduce((t,p)=>t+p[1],0)/points.length;
+  const shape=new THREE.Shape(points.map(p=>new THREE.Vector2(cx+(p[0]-cx)*scale,-(cz+(p[1]-cz)*scale))));
+  const g=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});g.rotateX(-Math.PI/2);g.translate(0,y0,0);
+  return colored(g.toNonIndexed(),hex);
+}
+// Longest wall whose outward normal points toward the lake (east): where the entrance goes.
+function frontEdge(points){
+  const ring=points[0][0]===points[points.length-1][0]&&points[0][1]===points[points.length-1][1]?points.slice(0,-1):points;
+  const area=ring.reduce((t,p,i)=>{const q=ring[(i+1)%ring.length];return t+(p[0]*q[1]-q[0]*p[1]);},0);
+  let best=null;
+  ring.forEach((p,i)=>{
+    const q=ring[(i+1)%ring.length],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz)||1;
+    let nx=dz/len,nz=-dx/len;if(area<0){nx=-nx;nz=-nz;}
+    const score=len*(nx>0?1:.3)*(1+Math.max(0,nx));
+    if(!best||score>best.score)best={score,len,p,q,nx,nz,mx:(p[0]+q[0])/2,mz:(p[1]+q[1])/2,yaw:Math.atan2(nx,nz)};
+  });
+  return best;
+}
+// Woodbine Bathing Station: weathered grey-brown boards, dark green roof, a band of high windows, a covered entrance on posts with a blue sign
+// (its text is painted by `bathingSign`), planters in front.
 export function bathingStation(points){
-  const fp=footprint(points),{w,d}=fp,cx=0,cz=0,parts=[],board=0x9c8f80,roof=0x2f4a3b,glass=0x4a5a66,trim=0xd8d2c6,post=0xe6e1d6;
-  const backD=d*.55,frontW=w*.55,frontD=d-backD,fx=cx-w/2+frontW/2,bz=cz-d/2+backD/2,fz=cz-d/2+backD+frontD/2;
-  parts.push(box(w,3.6,backD,cx,1.8,bz,board),hipRoof(w+1.2,backD+1.2,2.4,cx,3.6,bz,roof));
-  parts.push(box(frontW,3.6,frontD,fx,1.8,fz,board),hipRoof(frontW+1.2,frontD+1.2,2.4,fx,3.6,fz,roof));
-  for(let i=0;i<7;i++){const x=cx-w/2+(i+.5)*w/7;parts.push(box(w/10,.9,.08,x,2.7,cz-d/2-.03,glass));}
-  for(let i=0;i<4;i++){const x=cx-w/2+(i+.5)*frontW/4;parts.push(box(frontW/6,.9,.08,x,2.7,cz+d/2+.03,glass));}
-  for(let i=0;i<4;i++){const z=cz-d/2+(i+.5)*d/4;parts.push(box(.08,.9,d/7,cx-w/2-.03,2.7,z,glass),box(.08,.9,d/7,cx+w/2+.03,2.7,bz+(i-1.5)*backD/4*.9,glass));}
-  // Covered entrance on the front wing: four posts, a flat roof, double doors.
-  const ex=fx,ez=cz+d/2+1.7;
-  parts.push(box(frontW*.7,.2,3.4,ex,3.1,ez,trim));
-  for(const sx of [-1,1])for(const sz of [-1,1])parts.push(cyl(.1,.1,3,ex+sx*frontW*.33,1.5,ez+sz*1.4,post,6));
-  parts.push(box(2.4,2.3,.1,ex,1.15,cz+d/2+.06,0x4d4338));
-  for(let i=0;i<5;i++)parts.push(cyl(.35,.3,.6,cx-w/2+2.5+i*(w-5)/4,.3,cz+d/2+4,0x7d5a44,8));
-  return placed(parts,fp);
+  const parts=[slab(points,0,3.6,1,0x9c8f80),slab(points,3.6,.35,1.06,0x2f4a3b),slab(points,3.95,.9,.62,0x2f4a3b),slab(points,4.85,.25,.4,0x274034)];
+  const ring=points.slice(0,-1),e=frontEdge(points);
+  ring.forEach((p,i)=>{
+    const q=ring[(i+1)%ring.length],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz);if(len<5)return;
+    const n=Math.floor(len/3.2),yaw=Math.atan2(dz,dx);
+    for(let k=0;k<n;k++){const t=(k+.5)/n,g=new THREE.BoxGeometry(1.6,.9,.5);g.rotateY(-yaw);g.translate(p[0]+dx*t,2.7,p[1]+dz*t);parts.push(colored(g,0x4a5a66));}
+  });
+  // Entrance on the front wall.
+  const ux=(e.q[0]-e.p[0])/e.len,uz=(e.q[1]-e.p[1])/e.len,at=(along,out,y)=>[e.mx+ux*along+e.nx*out,y,e.mz+uz*along+e.nz*out];
+  const porchW=Math.min(9,e.len*.6);
+  {const g=new THREE.BoxGeometry(porchW,.2,3.4);g.rotateY(e.yaw);const c=at(0,1.7,3.1);g.translate(c[0],c[1],c[2]);parts.push(colored(g,0xd8d2c6));}
+  for(const sa of [-1,1])for(const so of [.3,3.1]){const c=at(sa*porchW/2*.9,so,1.5);parts.push(cyl(.1,.1,3,c[0],c[1],c[2],0xe6e1d6,6));}
+  {const g=new THREE.BoxGeometry(2.4,2.3,.15);g.rotateY(e.yaw);const c=at(0,.08,1.15);g.translate(c[0],c[1],c[2]);parts.push(colored(g,0x4d4338));}
+  for(let i=0;i<5;i++){const c=at((i-2)*porchW/4.5,4.2,.3);parts.push(cyl(.35,.3,.6,c[0],c[1],c[2],0x7d5a44,8));}
+  return parts;
 }
 // The blue name board above the entrance, painted with the building's name.
 export function bathingSign(points){
-  const fp=footprint(points),{w,d}=fp,cx=0,cz=0,frontW=w*.55,fx=cx-w/2+frontW/2;
+  const e=frontEdge(points),w=Math.min(9,e.len*.6)*.8;
   const texture=paint(512,(ctx,size)=>{
     ctx.fillStyle='#2b5d8c';ctx.fillRect(0,0,size,size/4);ctx.fillStyle='#fff';ctx.font='bold 33px sans-serif';ctx.textAlign='center';ctx.fillText('WOODBINE BATHING STATION',size/2,size/8+12);
   },{repeat:false});
   if(!texture)return null;
-  const g=new THREE.PlaneGeometry(frontW*.7,frontW*.7/4);g.translate(fx,3.75,cz+d/2+.2);
-  placed([g],fp);return {texture,geometry:g};
+  const g=new THREE.PlaneGeometry(w,w/4);g.rotateY(e.yaw);g.translate(e.mx+e.nx*3.3,3.8,e.mz+e.nz*3.3);
+  return {texture,geometry:g};
 }
 // Leuty Lifeguard Station: a small white house with green eaves, a red roof, windows and a door, and an open white lattice tower beside it with a
 // platform and rail on top.
 export function leutyStation(points){
   const fp=footprint(points),{w,d}=fp,cx=0,cz=0,parts=[],white=0xf2f0ea,red=0xa83a30,green=0x3f7a52,glass=0x56717f;
-  const hw=Math.min(w,d)*.7;
+  const hw=Math.min(w,d)*.95;
   parts.push(box(hw,3,hw,cx,1.5,cz,white),box(hw+1.2,.18,hw+1.2,cx,3.05,cz,green),hipRoof(hw+1,hw+1,1.6,cx,3.1,cz,red));
   parts.push(box(1,1.9,.1,cx-hw*.2,.95,cz+hw/2+.05,0x6a4a35),box(.9,.9,.1,cx+hw*.22,1.6,cz+hw/2+.05,glass));
   parts.push(box(.1,.9,.9,cx+hw/2+.05,1.6,cz,glass),box(.1,.9,.9,cx-hw/2-.05,1.6,cz,glass),box(hw*.6,.5,.08,cx,2.6,cz+hw/2+.06,green),box(hw*.5,.35,.06,cx,2.75,cz-hw/2-.06,white));
