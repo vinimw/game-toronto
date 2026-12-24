@@ -45,3 +45,12 @@ for(const {sector,building} of BRIDGES){
     assert.ok(!b.sourcePoints);
   });
 }
+
+// Spec 0135: the glass passage over Mount Pleasant Rd (building 995774008, `building:min_level=1`, no `min_height`) had a setback strip across the street.
+test('a passage raised by building:min_level has no facing edge over the street',async()=>{
+  const data=await read('toronto_34_-11'),w=corridorWorld({city:{}},data);
+  const b=data.buildings.find(f=>f.osmId===995774008);
+  assert.ok(b,'the passage is in its sector');
+  const mine=p=>b.points.some(q=>q[0]===p[0]&&q[1]===p[1]);
+  assert.ok(!w.facing.some(e=>mine(e.a)&&mine(e.b)),'no invisible barrier on the passage');
+});
