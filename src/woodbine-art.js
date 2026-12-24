@@ -224,7 +224,7 @@ float swell(vec2 p,float off){
   return h*fade*(.11+.17*near);
 }`;
 export function surfMaterial(){
-  const material=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xdff0f7,shininess:90,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+  const material=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xdff0f7,shininess:90,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   const uniforms={uTime:{value:0},uDir:{value:new THREE.Vector2(1,0)}};
   material.userData.uniforms=uniforms;
   material.onBeforeCompile=shader=>{
@@ -239,7 +239,7 @@ export function surfMaterial(){
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 deep=vec3(.30,.48,.64),mid=vec3(.42,.60,.70),shallow=vec3(.60,.74,.74);
         vec3 col=mix(deep,mid,smoothstep(-45.,-14.,vOff));col=mix(col,shallow,smoothstep(-9.,-1.5,vOff));
-        col=mix(col,vec3(1.),smoothstep(.07,.14,vH)*.65*smoothstep(-70.,-14.,vOff));
+        col=mix(col,vec3(1.),smoothstep(.12,.26,vH)*.35*smoothstep(-70.,-14.,vOff));
         diffuseColor.rgb*=col;`);
   };
   return material;

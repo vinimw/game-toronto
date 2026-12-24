@@ -32,7 +32,7 @@ MARGIN = 40  # scenery just past the box, so nothing is cut at the edge of the w
 LAKE_RELATION = 1206310
 BEACH_SHORE_NORTH = 43.6672  # the sandy stretch of the waterline (wet sand band), by latitude
 BEACH_SHORE_SOUTH = 43.6598
-WET_SAND_WIDTH = 3.2
+WET_SAND_WIDTH = 2.4
 HIGHWAYS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street', 'footway',
             'path', 'pedestrian', 'cycleway', 'steps', 'primary_link', 'secondary_link', 'tertiary_link'}
 GREEN_LANDUSE = {'grass', 'meadow', 'recreation_ground', 'forest'}
@@ -147,7 +147,7 @@ def main():
                      'tags': {'natural': 'water', 'water': 'lake', 'name': 'Lake Ontario'}, 'points': rounded(lake)})
     # The sand OSM maps stops short of the water: a wet band (it also runs 1.5 m under the water), foam on the waterline and clear shallows out to 34 m (five nested bands, so the water deepens in steps).
     # Each band has its own wobble, so the edges of wet sand and foam are never straight; 'swell' lines are the breakers further out.
-    for surface, near, far, wobble, phase in (('wet_sand', -1.5, WET_SAND_WIDTH, 1.6, 0.0), ('foam', -1.9, 0.2, 1.1, 2.1),
+    for surface, near, far, wobble, phase in (('wet_sand', -1.5, WET_SAND_WIDTH, 1.6, 0.0), ('foam', -1.0, 0.35, 1.3, 2.1),
                                               *[('shallows', width, 0.4, 0.0, 0.0) for width in (-34.0, -28.0, -23.0, -18.0, -14.0, -10.5, -7.5, -5.0, -3.0, -1.5)],
                                               ('swell', -9.0, -7.8, 1.5, 4.0), ('swell', -19.0, -17.8, 2.0, 1.0)):
         for ring in shore_band(shore, lake, near, far, wobble, phase):
