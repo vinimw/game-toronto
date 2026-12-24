@@ -147,6 +147,39 @@ export function lifeguardTower(x,z,yaw){
   return mergeGeometries(parts.map(g=>at(g)));
 }
 
+
+function footprint(points){
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+  return {cx:(Math.min(...xs)+Math.max(...xs))/2,cz:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)};
+}
+// A pyramid (hip) roof over a w x d rectangle.
+function hipRoof(w,d,h,x,y,z,hex){
+  const g=new THREE.ConeGeometry(.5,1,4,1);g.rotateY(Math.PI/4);g.scale(w*Math.SQRT2,h,d*Math.SQRT2);g.translate(x,y+h/2,z);return colored(g,hex);
+}
+// Woodbine Bathing Station: one storey of weathered grey-brown boards, a band of high windows, a dark green hip roof, a blue sign, planters in front.
+export function bathingStation(points){
+  const {cx,cz,w,d}=footprint(points),parts=[],board=0x9c8f80,roof=0x2f4a3b,glass=0x4a5a66,blue=0x2b5d8c;
+  parts.push(box(w,3.6,d,cx,1.8,cz,board),hipRoof(w+1.2,d+1.2,2.6,cx,3.6,cz,roof));
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++){const x=cx-w/2+(i+.5)*w/6;parts.push(box(w/9,.9,.08,x,2.7,cz+side*(d/2+.03),glass));}
+  }
+  parts.push(box(w*.5,.9,.12,cx,3.35,cz+d/2+.08,blue));
+  for(let i=0;i<5;i++)parts.push(cyl(.35,.3,.6,cx-w/2+3+i*(w-6)/4,.3,cz+d/2+1.2,0x7d5a44,8));
+  return parts;
+}
+// Leuty Lifeguard Station: a small white house with green eaves and a red roof, and a white lattice tower beside it.
+export function leutyStation(points){
+  const {cx,cz,w,d}=footprint(points),parts=[],white=0xf2f0ea,red=0xa83a30,green=0x3f7a52;
+  const hw=Math.min(w,d)*.7;
+  parts.push(box(hw,3,hw,cx,1.5,cz,white),box(hw+1.2,.18,hw+1.2,cx,3.05,cz,green),hipRoof(hw+1,hw+1,1.6,cx,3.1,cz,red));
+  parts.push(box(1,1.5,.08,cx,1.1,cz+hw/2+.05,0x6a4a35));
+  const tx=cx+hw/2+1.6,tz=cz;
+  for(const sx of [-1,1])for(const sz of [-1,1])parts.push(cyl(.06,.09,8,tx+sx*.8,4,tz+sz*.8,white,5));
+  for(let y=1;y<=7;y+=1.5)for(const sz of [-1,1])parts.push(box(1.7,.05,.05,tx,y,tz+sz*.8,white),box(.05,.05,1.7,tx+sz*.8,y,tz,white));
+  parts.push(box(2.2,1.6,2.2,tx,8.8,tz,white),hipRoof(2.6,2.6,1,tx,9.6,tz,red));
+  return parts;
+}
+
 function umbrella(x,z,hex,tilt,yaw){
   const pole=cyl(.02,.02,2,0,1,0,0xe8e6e0,4),top=new THREE.ConeGeometry(1.05,.38,8,1,true);top.translate(0,2.05,0);
   const shade=mergeGeometries([pole,colored(top,hex)]);
@@ -179,10 +212,10 @@ export function planTrees(world,{spacing=9,seed=11}={}){
   };
   for(const park of parks){
     const xs=park.points.map(p=>p[0]),zs=park.points.map(p=>p[1]);
-    const wood=['wood','scrub'].includes(park.tags?.natural),step=wood?spacing*.8:spacing;
+    const wood=['wood','scrub'].includes(park.tags?.natural),step=wood?spacing*.65:spacing;
     for(let x=Math.min(...xs);x<Math.max(...xs);x+=step)for(let z=Math.min(...zs);z<Math.max(...zs);z+=step){
       const px=x+rand()*step,pz=z+rand()*step;
-      if(pointInPolygon([px,pz],park.points)&&rand()<(wood?.8:.5))add(px,pz);
+      if(pointInPolygon([px,pz],park.points)&&rand()<(wood?.95:.5))add(px,pz);
     }
   }
   // Yards: a tree for every third house, a few metres off its wall.
@@ -224,7 +257,7 @@ float swell(vec2 p,float off){
   return h*fade*(.11+.17*near);
 }`;
 export function surfMaterial(){
-  const material=new THREE.MeshPhongMaterial({color:0xffffff,specular:0xdff0f7,shininess:90,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+  const material=new THREE.MeshPhongMaterial({color:0xffffff,specular:0x6f8796,shininess:35,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   const uniforms={uTime:{value:0},uDir:{value:new THREE.Vector2(1,0)}};
   material.userData.uniforms=uniforms;
   material.onBeforeCompile=shader=>{
@@ -234,12 +267,12 @@ export function surfMaterial(){
         float e=.6;float h0=swell(position.xz,aOff);
         float hx=swell(position.xz+vec2(e,0.),aOff),hz=swell(position.xz+vec2(0.,e),aOff);
         objectNormal=normalize(vec3(-(hx-h0)/e,1.,-(hz-h0)/e));vH=h0;vOff=aOff;`)
-      .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.y+=h0;');
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.y+=h0+.2*smoothstep(-3.,-12.,aOff)*(1.-smoothstep(-55.,-92.,aOff));');
     shader.fragmentShader=shader.fragmentShader.replace('void main() {','varying float vH;varying float vOff;\nvoid main() {')
       .replace('#include <color_fragment>',`#include <color_fragment>
         vec3 deep=vec3(.30,.48,.64),mid=vec3(.42,.60,.70),shallow=vec3(.60,.74,.74);
         vec3 col=mix(deep,mid,smoothstep(-45.,-14.,vOff));col=mix(col,shallow,smoothstep(-9.,-1.5,vOff));
-        col=mix(col,vec3(1.),smoothstep(.12,.26,vH)*.35*smoothstep(-70.,-14.,vOff));
+        col=mix(col,vec3(1.),smoothstep(.2,.34,vH)*.3*smoothstep(-70.,-14.,vOff));
         diffuseColor.rgb*=col;`);
   };
   return material;
@@ -251,11 +284,18 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   const disposers=[];
   const ownTextures=[];
   // Buildings: the game's own batched generator (houses, walk-ups, apartments), the same as the streets of Toronto.
-  const buildingFeatures=world.features.filter(f=>f.kind==='building');
+  const landmarkIds=new Set([368230403,222965063]);
+  const buildingFeatures=world.features.filter(f=>f.kind==='building'&&!landmarkIds.has(f.osmId));
   try{
     const built=buildTorontoBuildings({features:world.features.filter(f=>f.kind==='path'),city:{points:[],buildingParts:[]}},buildingFeatures,quality);
     root.add(built.root);disposers.push(()=>built.dispose());
   }catch(error){console.warn('Woodbine: buildings fell back to plain boxes.',error);}
+  // The two buildings every photo of the beach has: the Bathing Station and the Leuty lifeguard station.
+  const landmarks=[];
+  const bathing=world.features.find(f=>f.osmId===368230403),leuty=world.features.find(f=>f.osmId===222965063);
+  if(bathing)landmarks.push(...bathingStation(bathing.points));
+  if(leuty)landmarks.push(...leutyStation(leuty.points));
+  if(landmarks.length){const mesh=new THREE.Mesh(mergeGeometries(landmarks),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mesh.name='woodbine:landmarks';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);}
   // Boardwalk: planks across the path, a beam along each side.
   const walks=world.features.filter(f=>f.tags?.boardwalk==='yes'&&f.points.length>1);
   const planks=plankTexture();
@@ -281,7 +321,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   // Lifeguard towers along the waterline (the foam band marks it), a umbrella field on the dry sand of the bowl.
   const foam=world.features.find(f=>f.kind==='sand'&&f.tags?.surface==='foam');
   const lake=world.features.find(f=>f.name==='Lake Ontario');
-  const towers=[];
+  const towers=[],signSpots=[];
   if(foam&&lake){
     const shore=foam.points.slice(0,Math.floor(foam.points.length/2)-1);
     // Towers spread along the beach; one is fixed at the point of the waterline nearest the arrival, so the first view has it.
@@ -292,7 +332,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
       let nx=-(q[1]-p[1]),nz=q[0]-p[0];const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
       if(pointInPolygon([p[0]+nx*6,p[1]+nz*6],lake.points)){nx=-nx;nz=-nz;}
       const x=p[0]+nx*14,z=p[1]+nz*14;
-      towers.push(lifeguardTower(x,z,Math.atan2(nx,nz)+Math.PI));
+      towers.push(lifeguardTower(x,z,Math.atan2(nx,nz)+Math.PI));signSpots.push([x-nx*3.4,z-nz*3.4,Math.atan2(-nx,-nz)]);
       obstacles.push({id:`woodbine:tower:${towers.length}`,sector:'woodbine',kind:'prop',x,z,radius:1.5,height:3.6});
     }
   }
@@ -323,10 +363,24 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   if(mergedProps){const mesh=new THREE.Mesh(mergedProps,new THREE.MeshLambertMaterial({vertexColors:true}));mesh.name='woodbine:furniture';mesh.castShadow=true;root.add(mesh);}
   if(towers.length){const mesh=new THREE.Mesh(mergeGeometries(towers),new THREE.MeshLambertMaterial({vertexColors:true}));mesh.name='woodbine:lifeguard-towers';mesh.castShadow=true;root.add(mesh);}
   if(umbrellaGeometries.length){const mesh=new THREE.Mesh(mergeGeometries(umbrellaGeometries),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mesh.name='woodbine:umbrellas';mesh.castShadow=true;root.add(mesh);}
+  // The white board in front of each chair, the way it stands out of season.
+  const signTexture=paint(256,(ctx,size)=>{
+    ctx.fillStyle='#f4f2ec';ctx.fillRect(0,0,size,size);ctx.fillStyle='#b8382f';ctx.fillRect(0,0,size,34);
+    ctx.fillStyle='#fff';ctx.font='bold 22px sans-serif';ctx.textAlign='center';ctx.fillText('WOODBINE BEACH',size/2,25);
+    ctx.fillStyle='#222';ctx.font='bold 40px sans-serif';for(const [i,t] of ['NO','LIFEGUARD','ON DUTY'].entries())ctx.fillText(t,size/2,90+i*52);
+  },{repeat:false});
+  if(signTexture&&signSpots.length){
+    const geos=signSpots.map(([sx,sz,yaw])=>{const g=new THREE.PlaneGeometry(1.1,1.1);g.translate(0,1.75,0);g.rotateY(yaw);g.translate(sx,0,sz);return g;});
+    const mesh=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshLambertMaterial({map:signTexture,side:THREE.DoubleSide}));mesh.name='woodbine:signs';root.add(mesh);
+    const posts=mergeGeometries(signSpots.map(([sx,sz])=>cyl(.04,.04,1.8,sx,.9,sz,0x5a4a3a,5)));
+    root.add(new THREE.Mesh(posts,new THREE.MeshLambertMaterial({vertexColors:true})));ownTextures.push(signTexture);
+  }
   for(const o of obstacles)physicalObstacles?.add(o);
   // Trees: the Handpainted Tree Pack of the streets, instanced.
   const trees=planTrees(world,{spacing:quality==='low'?12:8});
-  const species=buildSpeciesTrees(trees,{quality,far:t=>quality==='low',chunk:()=>'woodbine'});
+  const walkPoints=world.features.filter(f=>f.tags?.boardwalk==='yes').flatMap(f=>f.points.filter((_,i)=>i%4===0));
+  const nearWalk=t=>walkPoints.some(p=>Math.hypot(p[0]-t.x,p[1]-t.z)<170);
+  const species=buildSpeciesTrees(trees,{quality,far:t=>quality==='low'||!nearWalk(t),chunk:()=>'woodbine'});
   root.add(species.root);
   for(const t of trees)physicalObstacles?.add({id:`woodbine:tree:${t.id}`,sector:'woodbine',kind:'tree',x:t.x,z:t.z,radius:.32,height:6});
   let lease=null,disposed=false;
