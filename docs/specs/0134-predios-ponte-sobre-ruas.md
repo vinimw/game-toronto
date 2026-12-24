@@ -53,3 +53,8 @@ Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildi
 - Mancha verde na pista oeste da Spadina (5719, 1100): tampa de vala (`trench-caps`) invadia o asfalto. `buildTrenches` recebe `onStreet` (de `ground.onStreet`, ruas de carro do overview) e não desenha a tampa onde o meio dela cai sobre uma rua.
 - Dundas (1626, 136): conferido de cima, a borda é calçada e talude; sem asfalto faltando.
 - Sherbourne sul: a calçada separada da rua com gramado no meio é o mapeamento do OSM (`sidewalk=separate`); sem piso faltando.
+
+## Revisão 7
+
+- Manchas beges na Mount Pleasant ao norte da ponte (z ≈ -2405): o calçamento de bulevar só era retirado a `half+4` m do deck; agora a `half+30` m.
+- Manchas marrons nas bordas da pista na ponta norte da ponte da Bathurst (5131, 1308): são o terreno do corte da ferrovia subindo sobre a borda da pista; não são tampas de vala (testado). Fica registrado como limitação conhecida.

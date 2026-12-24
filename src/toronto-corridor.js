@@ -268,7 +268,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     const half=baldwin?10:yonge?17:12; // spec 0127: downtown Yonge's walls stand further back on the east side
     for(let i=1;i<r.points.length;i++){
       const a=r.points[i-1],c=r.points[i],l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<.3)continue;
-      if(deckSpans?.contains((a[0]+c[0])/2,(a[1]+c[1])/2,half+4))continue; // spec 0134: no boulevard paving over a bridge deck or its approaches (it hid the asphalt there)
+      if(deckSpans?.contains((a[0]+c[0])/2,(a[1]+c[1])/2,half+30))continue; // spec 0134: no boulevard paving over a bridge deck or its approaches (it hid the asphalt there)
       const n=[-(c[1]-a[1])/l*half,(c[0]-a[0])/l*half],e=[(c[0]-a[0])/l*2,(c[1]-a[1])/l*2];
       plazas.push([[{points:[[a[0]-n[0]-e[0],a[1]-n[1]-e[1]],[c[0]-n[0]+e[0],c[1]-n[1]+e[1]],[c[0]+n[0]+e[0],c[1]+n[1]+e[1]],[a[0]+n[0]-e[0],a[1]+n[1]-e[1]]]}],paving.concrete,.006]);
     }
