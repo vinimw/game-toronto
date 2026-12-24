@@ -1520,7 +1520,7 @@ function showBeachRoute(){
   for(const step of ['Walk into any subway entrance (a glowing portal at a station).','On the subway map, pick Woodbine Station on Line 2.','The ride ends on the sand at Woodbine Beach, a few steps from the lake.']){
     const item=document.createElement('li');item.textContent=step;list.append(item);
   }
-  const panel=$('navigation-map');panel.replaceChildren(title,list);panel.hidden=false;
+  const panel=$('navigation-map');panel.replaceChildren(title,list);panel.hidden=false;drawExpandedMap();
 }
 // Spec 0108: a searchable list of places (nearest first), so the map never needs a lucky click on a tiny marker.
 function renderMapPlaces(){
