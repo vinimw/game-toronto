@@ -73,6 +73,15 @@ export async function buildLandSpans(){
     spans.push({name:`${road.name??road.highway} bridge (${road.members.join('+')})`,fill:true,dip:+dip.toFixed(1),
       ways:[{osmId:road.osmId,points:[r(a),r(b)],half:STREET_CLASSES[road.highway]},...walks.map(w=>({osmId:w.osmId,points:[r(w.points[0]),r(w.points.at(-1))],half:WALK_HALF}))]});
   }
+  // The two carriageways of one dual road over the same cutting (Spadina Ave) are one deck: as two overlapping decks they met in a step.
+  const dir=sp=>{const [a,b]=sp.ways[0].points,l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];};
+  const centre=sp=>{const [a,b]=sp.ways[0].points;return [(a[0]+b[0])/2,(a[1]+b[1])/2];};
+  for(let i=0;i<spans.length;i++)for(let j=i+1;j<spans.length;j++){
+    const [u,v]=[dir(spans[i]),dir(spans[j])],[c,d]=[centre(spans[i]),centre(spans[j])];
+    if(Math.abs(u[0]*v[0]+u[1]*v[1])<.97||Math.hypot(c[0]-d[0],c[1]-d[1])>45)continue;
+    spans[i]={...spans[i],name:spans[i].name.replace(/\)$/,'')+'+'+spans[j].name.match(/\(([^)]*)\)$/)[1]+')',dip:Math.min(spans[i].dip,spans[j].dip),ways:[...spans[i].ways,...spans[j].ways]};
+    spans.splice(j,1);j--;
+  }
   return {version:1,dataset:'toronto-land-spans',minDip:MIN_DIP,spans,skipped};
 }
 

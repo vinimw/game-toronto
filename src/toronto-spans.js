@@ -18,11 +18,19 @@ export function spanDecks(spans,at){
     const s0=Math.min(...all.map(a=>a.s)),s1=Math.max(...all.map(a=>a.s));
     const o0=Math.min(...all.map(a=>a.o-a.half)),o1=Math.max(...all.map(a=>a.o+a.half));
     const point=(s,o)=>[p[0]+u[0]*s+n[0]*o,p[1]+u[1]*s+n[1]*o];
-    const abutment=(s,out)=>Math.max(...[0,.5,1].flatMap(f=>[0,.25,.5,.75,1].map(k=>at(...point(s+out*approach*f,o0+(o1-o0)*k)))));
+    // Spec 0134: a `fill` span's deck line starts from the land at the outer edge of each approach, where the street meets it: the highest land under the approach itself made a step there.
+    const abutment=(s,out)=>Math.max(...(span.fill?[1]:[0,.5,1]).flatMap(f=>[0,.25,.5,.75,1].map(k=>at(...point(s+out*approach*f,o0+(o1-o0)*k)))));
     return {name:span.name,approach,fill:Boolean(span.fill),drop:span.drop??DROP,p,u,n,s0:s0-approach,s1:s1+approach,o0,o1,y0:abutment(s0,-1),y1:abutment(s1,1),point};
   });
   const local=(d,x,z)=>[(x-d.p[0])*d.u[0]+(z-d.p[1])*d.u[1],(x-d.p[0])*d.n[0]+(z-d.p[1])*d.n[1]];
-  const height=(d,s)=>d.y0+(d.y1-d.y0)*Math.max(0,Math.min(1,(s-d.s0)/(d.s1-d.s0)));
+  // Spec 0134: a `fill` deck keeps the street's own level up to where the land first falls away under it (the cutting's edge) and slopes only between those
+  // two points: a line from the outer edge of one approach to the other's dipped below the street at the edge, a step of half a metre.
+  for(const d of decks){
+    if(!d.fill){d.e0=d.s0;d.e1=d.s1;continue;}
+    const edge=(from,step,y)=>{let s=from;for(let i=0;i<400;i++,s+=step){if(s<d.s0||s>d.s1)break;const m=[.25,.5,.75].map(k=>at(...d.point(s,d.o0+(d.o1-d.o0)*k)));if(Math.max(...m)<y-.75)return s-step;}return from;};
+    d.e0=Math.min(edge(d.s0,1,d.y0),(d.s0+d.s1)/2);d.e1=Math.max(edge(d.s1,-1,d.y1),(d.s0+d.s1)/2);
+  }
+  const height=(d,s)=>d.y0+(d.y1-d.y0)*Math.max(0,Math.min(1,(s-d.e0)/(d.e1-d.e0)));
   const find=(x,z,margin=0)=>decks.find(d=>{const [s,o]=local(d,x,z);return s>=d.s0-margin&&s<=d.s1+margin&&o>=d.o0-margin&&o<=d.o1+margin;});
   return {decks,height,contains:(x,z,margin=0)=>Boolean(find(x,z,margin)),
     // The ground over the deck. Across its first and last `approach` metres it rises from the land

@@ -137,9 +137,9 @@
    ]
   },
   {
-   "name": "Spadina Avenue bridge (22689354)",
+   "name": "Spadina Avenue bridge (22689354+22689358)",
    "fill": true,
-   "dip": -6,
+   "dip": -6.9,
    "ways": [
     {
      "osmId": 22689354,
@@ -168,14 +168,7 @@
       ]
      ],
      "half": 2.5
-    }
-   ]
-  },
-  {
-   "name": "Spadina Avenue bridge (22689358)",
-   "fill": true,
-   "dip": -6.9,
-   "ways": [
+    },
     {
      "osmId": 22689358,
      "points": [
