@@ -11,6 +11,7 @@ test('a bridge sidewalk over a street is dropped; the street, the bridge road an
   const over=path(3,'footway',[[-20,8],[20,8]],'yes');
   const beside=path(4,'footway',[[-20,8],[-5,8]],'yes');
   const ground=path(5,'footway',[[-20,-8],[20,-8]]);
-  const out=dropWalksOverStreets([street,bridgeRoad,over,beside,ground]);
-  assert.deepEqual(out.map(f=>f.osmId),[1,2,4,5]);
+  const footbridge=path(6,'footway',[[-30,-60],[30,-60]],'yes'),farStreet=path(7,'residential',[[0,-80],[0,-40]]);
+  const out=dropWalksOverStreets([street,bridgeRoad,over,beside,ground,footbridge,farStreet]);
+  assert.deepEqual(out.map(f=>f.osmId),[1,2,4,5,6,7],'a footbridge of its own stays');
 });

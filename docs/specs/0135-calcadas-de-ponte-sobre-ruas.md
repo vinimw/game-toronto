@@ -23,3 +23,7 @@ A rampa de 24–31 % na entrada oeste da Bloor E (7590, -2194) é a descida real
 ## Validação
 - `tests/bridge-walks.test.js`; suíte completa.
 - Captura de cima do cruzamento sem tiras sobre o asfalto.
+
+## Revisão 1
+- Só as calçadas da própria ponte de carros (todos os pontos a menos de 12 m de uma rua com `bridge`) deixam de ser desenhadas; passarelas de pedestres independentes (como as de (6849,-2055) e (6805,-2499)) continuam.
+- A entrada oeste do Viaduto da Bloor (7590,-2194), com rampa de 24-31 %: a rua caía 3 m nos últimos 10 m antes do deck por causa da borda do vale (o terreno cai antes do início do `bridge=yes`). `tools/build_land_spans.mjs` agora alarga o `approach` do deck (16 a 32 m) até o terreno ficar calmo (< 6 % em 8 m); a rua corre nivelada (≈ 2 m) até o viaduto. Pontes afetadas: Mount Pleasant (3998143, 42965138), Bloor, Aldburn, Sherbourne, Bathurst 41833930.

@@ -177,7 +177,10 @@ const cross=(a,b,c,d)=>{const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[
 const crossesLine=(p,q)=>p.some((a,i)=>i&&q.some((c,j)=>j&&cross(p[i-1],a,q[j-1],c)));
 export function dropWalksOverStreets(features){
   const under=features.filter(f=>f.kind==='path'&&isCarRoad(f)&&!(f.tags?.bridge&&f.tags.bridge!=='no')&&f.points?.length>1);
-  return features.filter(f=>!(f.kind==='path'&&!isCarRoad(f)&&f.tags?.bridge&&f.tags.bridge!=='no'&&f.points?.length>1&&under.some(r=>crossesLine(f.points,r.points))));
+  // Only a bridge road's own sidewalks (within 12 m of a bridge street along their length); a footbridge of its own is a structure over the street and stays.
+  const deckRoads=features.filter(f=>f.kind==='path'&&isCarRoad(f)&&f.tags?.bridge&&f.tags.bridge!=='no'&&f.points?.length>1);
+  const alongDeck=w=>deckRoads.some(r=>w.points.every(p=>r.points.some((q,i)=>i&&nearSegment(p,r.points[i-1],q)<12)));
+  return features.filter(f=>!(f.kind==='path'&&!isCarRoad(f)&&f.tags?.bridge&&f.tags.bridge!=='no'&&f.points?.length>1&&alongDeck(f)&&under.some(r=>crossesLine(f.points,r.points))));
 }
 const spansCross=(points,under)=>points.some((a,i)=>{if(!i)return false;const b=points[i-1],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/2));{const l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;for(let j=0;j<=n;j++)if(under(b[0]+(a[0]-b[0])*j/n,b[1]+(a[1]-b[1])*j/n,(a[0]-b[0])/l,(a[1]-b[1])/l))return true;}return false;});
 
