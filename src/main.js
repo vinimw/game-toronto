@@ -54,6 +54,9 @@ import {ARRIVAL_PLACE_ID,DROP_OFF,createTrip,farewellFlag,farewellOpen} from './
 import {createRoute} from './farewell/farewell-route.js';
 import {createFarewellCar} from './farewell/farewell-car.js';
 import {createFarewellScreen,farewellMenuMarkup} from './farewell/farewell-screen.js';
+import {BILLY_BISHOP_REGION} from './exhibition-place.js';
+// Spec 0133: the airport region is the same city, opened at another entry.
+const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
 import {pageJourney} from './journey/journey.js';
@@ -74,6 +77,7 @@ import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 
 import {drawLocalMap} from './local-map.js';
+import {renderPlaceKey} from './map-icons.js';
 import {paintLoadingScene} from './loading-scene.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
@@ -253,7 +257,7 @@ async function resumePlace(){
     await manager.load(saved.region,Object.keys(regionManifest[saved.region].entries)[0],{keepProgress:true,
       resume:place=>place.mode==='osm'?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
   }catch(error){
-    if(saved.region==='toronto')throw error; // the usual start would fail the same way
+    if(saved.region==='toronto'||saved.region===BILLY_BISHOP_REGION)throw error; // the usual start would fail the same way
     console.error('The saved place did not open:',error);return false;
   }
   boundaryToastAt=performance.now();
@@ -459,14 +463,14 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${placeName} · ${note}`;
     $('place-name').textContent=placeName;
-    $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':'TORONTO · HIGH PARK';
+    $('brand-region').textContent=isCityRegion(active.id)?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':'TORONTO · HIGH PARK';
     $('map-title').textContent=placeName;
     $('game').setAttribute('aria-label',`3D scene of ${placeName}`);
     if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${placeName}`;
     $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',world.home||!stats.memoryPoints.length);
-    showStationObjective(world.city&&active.id==='toronto'?world.city:null,active.scene);
+    showStationObjective(world.city&&isCityRegion(active.id)?world.city:null,active.scene);
     if(mapOpen)drawExpandedMap();
   },
 });
@@ -1460,6 +1464,11 @@ function updateNavigation(position){
     stopNavigationWorker();
     navigation=null;navigationWorld=world;navigationAt=null;
   }
+  // Spec 0130: arriving at the chosen place takes the route, the minimap ring and the instruction card away.
+  if(navigation&&!navigation.target.job&&navigation.target.destination&&
+    Math.hypot(position[0]-navigation.target.destination[0],position[1]-navigation.target.destination[1])<=Math.max(10,navigation.target.arrivalRadius??0)){
+    stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;
+  }
   if(!navigation){
     if(navigationGraph)stopNavigationWorker();
     if(!$('navigation-hud').hidden)renderNavigationSteps();
@@ -1598,6 +1607,7 @@ function renderMapPlaces(){
   $('map-places').replaceChildren(...items);
 }
 $('map-search').addEventListener('input',renderMapPlaces);
+renderPlaceKey($('map-place-key')); // spec 0130: the key shows the same badges as the map
 $('map-places').addEventListener('click',event=>{
   const target=arrivalList.find(a=>a.id===event.target.closest('button')?.dataset.id);
   if(!target)return;
@@ -1675,7 +1685,8 @@ function updateMinimap(time){
   updateNavigation([x,z]);
   if(minimapFrame?.world===world&&Math.hypot(x-minimapFrame.x,z-minimapFrame.z)<.5&&
     Math.abs(Math.atan2(Math.sin(yaw-minimapFrame.yaw),Math.cos(yaw-minimapFrame.yaw)))<.04)return;
-  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
+  const nearbyPlaces=arrivalList.filter(a=>a.entrance&&Math.abs(a.entrance[0]-x)<260&&Math.abs(a.entrance[1]-z)<260).map(a=>({...a,reached:hasArrived(a.id)}));
+  drawLocalMap(minimapCanvas,world,[],[x,z],[],nearbyPlaces,yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
   minimapFrame={world,x,z,yaw};
 }
 function requestRecenter(){
@@ -2013,7 +2024,7 @@ function animate(now){
   syncBackpack();
   if(!manager.loading){
     coyoteDemo?.update(dt);
-    montclairCoyotes.update(dt,manager.active.id==='toronto'?manager.active.scene:null,avatar.root.position,
+    montclairCoyotes.update(dt,isCityRegion(manager.active.id)?manager.active.scene:null,avatar.root.position,
       (x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,
       stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true);
   }

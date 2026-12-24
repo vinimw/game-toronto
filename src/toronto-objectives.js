@@ -12,6 +12,8 @@ import {spadinaEntrance} from './spadina-house.js';
 import {izakayaEntrance} from './baldwin-23.js';
 import {LOOKOUT} from './riverdale-park.js';
 import {sankofaArrival} from './downtown-east.js';
+import {EXHIBITION_PLACES,exhibitionArrivals} from './exhibition-place.js';
+import {villageShopAnchors} from './village-shops.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
 // discovery in `progress.arrivals` (never in the album); the objective points at the first one
@@ -45,7 +47,7 @@ export const TORONTO_ARRIVALS=[
   ...[['king-station','King','at Yonge St and King St. Union Station is south along Yonge St; the Financial District towers stand to the west.'],
     ['queen-station','Queen','at Yonge St and Queen St. The Eaton Centre is just to the north; Queen St runs east and west.'],
     ['dundas-station','Dundas','at Yonge St and Dundas St, beside Sankofa Square. Walk a block north to College Park and Carlton St.'],
-    ['college-station','College','at Yonge St and Carlton St. College Park is at the doors; Wellesley Station is two blocks north.'],
+    ['college-station','College','at Yonge St and Carlton St. College Park is at the doors; Wellesley Station is a short walk north.'],
     ['wellesley-station','Wellesley','on Yonge St at Wellesley St. Bloor St is a short walk north; Church St is a block east.'],
     ['bloor-yonge-station','Bloor–Yonge','at Yonge St and Bloor St, where Lines 1 and 2 meet. Yorkville is west along Bloor; Bloor St E leads east to Sherbourne.'],
     ['rosedale-station','Rosedale','on Crescent Rd, north of Bloor St. The Rosedale Valley ravine runs just to the south-east.'],
@@ -55,6 +57,11 @@ export const TORONTO_ARRIVALS=[
     .map(([id,name,where])=>({id,name,full:name+' Station',discovery:true,reached:`${name} station discovered, ${where} It is now available on the subway.`})),
   {id:'sankofa-square',name:'Sankofa Square',full:'Sankofa Square · Yonge-Dundas',discovery:true,place:true,address:'1 Dundas St E',
     reached:'Sankofa Square discovered, at Yonge St and Dundas St: the square of screens and billboards, with the Eaton Centre beside it.'},
+  // Spec 0133: Exhibition Place and the airport's mainland terminal (discoveries on the way, never objectives).
+  ...EXHIBITION_PLACES.map(p=>({id:p.id,name:p.name,full:p.full,place:true,discovery:true,address:p.address,reached:p.reached})),
+  // Spec 0127: Kream, a memory place (its memory is written later): a discovery at its door.
+  {id:'kream',name:'Kream',full:'Kream · Yonge St',discovery:true,place:true,address:'526 Yonge St',
+    reached:'You found Kream, at 526 Yonge St, just south of Breadalbane St. They sell Ddujjonku, the chewy pistachio sweet. Wellesley Station is a short walk north.'},
   // Spec 0114: Riverdale, reached by subway: Broadview Station, and the lookout of the park (a place discovery).
   {id:'broadview-station',name:'Broadview',full:'Broadview Station',discovery:true,
     reached:'Broadview station discovered. Riverdale Park is a ten-minute walk south on Broadview Ave; Danforth Ave and its restaurants start at the corner.'},
@@ -155,6 +162,7 @@ export const TORONTO_ARRIVALS=[
 ];
 
 // The arrivals with their places in this world, in order; those without a place are left out.
+const kreamArrival=landmarks=>{const a=villageShopAnchors((landmarks??[]).filter(l=>l.id==='shop-156529595')).find(a=>a.id==='shop:kream');return a?{kream:{destination:a.position,entrance:a.position,arrivalRadius:4}}:{};};
 export function torontoArrivals(city){
   if(!city)return [];
   const places={...Object.fromEntries(broadwayAnchors(city.landmarks?.landmarks).map(a=>[a.landmark,{entrance:a.position,destination:a.position,arrivalRadius:7}])),
@@ -179,7 +187,9 @@ export function torontoArrivals(city){
     ...(city.landmarks?.landmarks?.length?{chinatown:{...chinatownArrival(),entrance:chinatownArrival().destination}}:{}),
     ...Object.fromEntries((city.landmarks?.landmarks??[]).filter(l=>l.entrances?.[0]).map(l=>{const e=l.id==='cn-tower'?l.entrances.find(e=>e.osmId===768961090)??l.entrances[0]:l.entrances[0];
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
+    ...kreamArrival(city.landmarks?.landmarks), // spec 0127
     ...(city.corridorStations?.length?{'sankofa-square':sankofaArrival()}:{}), // Spec 0119
+    ...exhibitionArrivals(), // Spec 0133
     ...(city.riverdale?{'riverdale-park':{destination:[LOOKOUT.x,LOOKOUT.z],entrance:[LOOKOUT.x,LOOKOUT.z],arrivalRadius:14}}:{}), // spec 0114
     ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};
   return TORONTO_ARRIVALS.filter(a=>places[a.landmark??a.id]?.destination).map(a=>{

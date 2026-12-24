@@ -14,7 +14,7 @@ import {buildRiverdalePark} from './riverdale-park.js';
 import {atSunset,nearSunset} from './sunset.js'; // spec 0114, 0119
 import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
-import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,splitAvenuePlan,crossingTrafficPlan,parkedObstacles} from './toronto-traffic.js';
+import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,splitAvenuePlan,crossingTrafficPlan,yongeTrafficPlan,parkedObstacles} from './toronto-traffic.js';
 import * as THREE from 'three';
 import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto-context.js';
 import {createSectorStreaming,sectorId,sectorDistance} from './toronto-sectors.js';
@@ -271,6 +271,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const avenue=avenueOf(world.city?.overview?.drives?.length?avenueTrafficPlan(world.city.overview.drives):null,{cars:96,prefix:'toronto-avenue-car:',name:'toronto:avenue-traffic'});
   const stClair=avenueOf(line?splitAvenuePlan(line.data.carriageways):null,{cars:48,prefix:'toronto-stclair-car:',name:'toronto:stclair-traffic'});
   const sheppard=avenueOf(world.city?.overview?.crossDrives?.length?crossingTrafficPlan(world.city.overview.crossDrives):null,{cars:112,prefix:'toronto-sheppard-car:',name:'toronto:sheppard-traffic'}); // spec 0109
+  const yonge=avenueOf(world.city?.overview?.yongeDrives?.length?yongeTrafficPlan(world.city.overview.yongeDrives):null,{cars:84,prefix:'toronto-yonge-car:',name:'toronto:yonge-traffic'}); // spec 0127
   const front=avenueOf(world.city?.corridor?frontStreetPlan():null,{cars:28,prefix:'toronto-front-car:',name:'toronto:front-traffic'}); // spec 0113
   // Spec 0099: the 512 St Clair streetcar. She steps off only where she can stand.
   const streetcar=line?createStreetcarService({scene,line,quality,obstacles:physicalObstacles,canStand:([x,z])=>!physicalObstacles.query(x,z,.38)}):null;
@@ -310,7 +311,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const state=()=>({station:station?'detailed':'massing',gate:gate?'detailed':'pending',streets:streets?'active':'pending',
     parkEdge:{trees:edgeTrees.length,drawn:forest?.trees??0,triangles:forest?.triangles??0,signTriangles:sign.triangles},
     plan:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length},
-    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,quayTraffic:quay?.stats??null,avenueTraffic:avenue?.stats??null,stClairTraffic:stClair?.stats??null,sheppardTraffic:sheppard?.stats??null,frontTraffic:front?.stats??null,streetcar:streetcar?.stats??null,furniture:furniture?.stats??null,
+    surfaces:surfaces?.stats??null,traffic:traffic?.stats??null,quayTraffic:quay?.stats??null,avenueTraffic:avenue?.stats??null,stClairTraffic:stClair?.stats??null,sheppardTraffic:sheppard?.stats??null,yongeTraffic:yonge?.stats??null,frontTraffic:front?.stats??null,streetcar:streetcar?.stats??null,furniture:furniture?.stats??null,
     sectors:sectorSummary(),skyline:skyline?{...skyline.stats,placeholders:skyline.placeholders}:null,landmarks:landmarks?.stats()??null,metroPortals:portals.count,waterfront:waterfront?.stats()??null,streetTreesDropped:streetTrees.dropped.length});
   let frozen=false,away=0;
   return {
@@ -331,7 +332,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         const near=Boolean(position)&&atQuay(position);quay.root.visible=near;
         if(near){quay.update(dt,position);quay.syncObstacles(physicalObstacles,position);}else quay.clearObstacles(physicalObstacles);
       }
-      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);front?.update(dt,position??null,now);streetcar?.update(dt,position??null);
+      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);yonge?.update(dt,position??null,now);front?.update(dt,position??null,now);streetcar?.update(dt,position??null);
       if(position)streaming.update(position,velocity);
       const sunset=world.city?.sunset;sunset?.update(position,frame?.camera??null);
       // Spec 0122: the day's sky is not drawn once the sunset covers it whole.
@@ -361,7 +362,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     // Spec 0101: a playable square of the city that is still on its way (she waits at its edge).
     sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectors.find(s=>s.id===id)?.corridor);},
     landmarkBounds:()=>null,
-    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);riverdale?.view.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);stClair?.setQuality(profile);sheppard?.setQuality(profile);front?.setQuality(profile);streetcar?.setQuality(profile);buildForest();streaming.rebuild();},
+    setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);riverdale?.view.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);stClair?.setQuality(profile);sheppard?.setQuality(profile);yonge?.setQuality(profile);front?.setQuality(profile);streetcar?.setQuality(profile);buildForest();streaming.rebuild();},
     city:state,
     stats:()=>({sectors:[
       ...streaming.stats().sectors,
@@ -375,7 +376,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();ferry?.dispose();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();riverdale?.park.dispose();riverdale?.view.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();front?.dispose();streetcar?.dispose();streaming.dispose();furniture?.dispose();
+      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();yonge?.dispose();front?.dispose();streetcar?.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
   };

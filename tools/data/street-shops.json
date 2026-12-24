@@ -7402,6 +7402,21 @@ null
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 112653988,
+"faces": [
+[
+0.41,
+0.91
+]
+],
+"nodes": [
+3474264112,
+11108809035
+],
+"street": "Queens Quay West",
+"area": "Exhibition Place, Fort York and Bathurst Quay"
+},
+{
 "osmId": 112757720,
 "faces": [
 [
@@ -8404,17 +8419,308 @@ null
 "area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
 {
-"osmId": 156529587,
-"faces": [
+"osmId": 156529565,
+"faces": [],
+"nodes": [
+7685034193
+],
+"fronts": [
 [
-0.96,
--0.29
+6511.04,
+-1258.7,
+6508.4,
+-1267.62
 ]
 ],
+"units": [
+[
+7685034193,
+null
+]
+],
+"turn": -1,
+"cuts": [
+[
+0.4,
+4.5,
+7.7
+]
+],
+"levels": 2,
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529570,
+"faces": [],
+"nodes": [
+3786150784
+],
+"fronts": [
+[
+6522.38,
+-1223.95,
+6524.98,
+-1215.17
+]
+],
+"units": [
+[
+3786150784,
+null
+]
+],
+"turn": 1,
+"cuts": [
+[
+0.41,
+4.56,
+8.76
+]
+],
+"levels": 3,
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529579,
+"faces": [],
+"nodes": [
+13191728475,
+13374499846
+],
+"fronts": [
+[
+6527.58,
+-1206.39,
+6530.78,
+-1195.53
+],
+[
+6530.78,
+-1195.53,
+6492.64,
+-1184.26
+]
+],
+"units": [
+[
+13191728475,
+13374499846
+],
+[]
+],
+"turn": 1,
+"cuts": [
+[
+0.42,
+4.62,
+10.92
+],
+null
+],
+"levels": 2,
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529582,
+"faces": [],
+"nodes": [
+13191728473,
+13191728474
+],
+"fronts": [
+[
+6524.98,
+-1215.17,
+6527.58,
+-1206.39
+]
+],
+"units": [
+[
+13191728473,
+13191728474
+]
+],
+"turn": 1,
+"cuts": [
+[
+0.41,
+4.86,
+8.76
+]
+],
+"levels": 3,
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529587,
+"faces": [],
 "nodes": [
 3786150785,
 3786150786
 ],
+"fronts": [
+[
+6516.2,
+-1241.26,
+6518.87,
+-1232.21
+]
+],
+"units": [
+[
+3786150786,
+3786150785
+]
+],
+"turn": 1,
+"cuts": [
+[
+0.44,
+4.74,
+9.04
+]
+],
+"levels": 1,
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529589,
+"faces": [],
+"nodes": [
+13191728470
+],
+"fronts": [
+[
+6511.04,
+-1258.7,
+6513.67,
+-1249.81
+]
+],
+"units": [
+[
+13191728470
+]
+],
+"turn": 1,
+"cuts": [
+[
+2.27,
+8.87
+]
+],
+"levels": 3,
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529592,
+"faces": [],
+"nodes": [
+3778077744
+],
+"fronts": [
+[
+6513.67,
+-1249.81,
+6516.2,
+-1241.26
+]
+],
+"units": [
+[
+null,
+3778077744
+]
+],
+"turn": 1,
+"cuts": [
+[
+0.42,
+4.42,
+8.52
+]
+],
+"levels": 2,
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529595,
+"faces": [],
+"nodes": [
+3778077741,
+9602281429
+],
+"fronts": [
+[
+6505.73,
+-1276.64,
+6508.4,
+-1267.62
+],
+[
+6482.32,
+-1269.72,
+6505.73,
+-1276.64
+]
+],
+"units": [
+[
+9602281429,
+3778077741
+],
+[]
+],
+"turn": 1,
+"cuts": [
+[
+0.41,
+4.66,
+9.01
+],
+null
+],
+"levels": 2,
+"street": "Yonge Street",
+"area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
+},
+{
+"osmId": 156529597,
+"faces": [],
+"nodes": [
+7685069099
+],
+"fronts": [
+[
+6522.38,
+-1223.95,
+6519.85,
+-1232.5
+]
+],
+"units": [
+[
+null,
+7685069099
+]
+],
+"turn": -1,
+"cuts": [
+[
+0.4,
+4.5,
+8.5
+]
+],
+"levels": 3,
 "street": "Yonge Street",
 "area": "Downtown east of Bay St (Yonge, Dundas, Bloor)"
 },
@@ -18573,6 +18879,20 @@ null
 "area": "South of Bloor St W (Lansdowne to Spadina)"
 },
 {
+"osmId": 806532821,
+"faces": [
+[
+0.96,
+-0.27
+]
+],
+"nodes": [
+14499455991
+],
+"street": "Fraser Avenue",
+"area": "Exhibition Place, Fort York and Bathurst Quay"
+},
+{
 "osmId": 806544566,
 "faces": [
 [
@@ -18846,6 +19166,36 @@ null
 "levels": 2,
 "street": "Yonge Street",
 "area": "Yonge St and Sheppard Ave (North York Centre)"
+},
+{
+"osmId": 1004706297,
+"faces": [
+[
+-0.96,
+0.26
+]
+],
+"nodes": [
+13137022842,
+13137022843
+],
+"street": "Atlantic Avenue",
+"area": "Exhibition Place, Fort York and Bathurst Quay"
+},
+{
+"osmId": 1004706298,
+"faces": [
+[
+-0.96,
+0.26
+]
+],
+"nodes": [
+13137022841,
+14293814601
+],
+"street": "Atlantic Avenue",
+"area": "Exhibition Place, Fort York and Bathurst Quay"
 },
 {
 "osmId": 1047364215,

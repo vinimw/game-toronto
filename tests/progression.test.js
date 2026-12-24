@@ -131,6 +131,6 @@ test('interaction descriptors cover The Parker, Broadway, Parkwood, Chinatown an
   const ids=INTERACTION_DESCRIPTORS.map(d=>d.id);
   for(const need of ['the-parker','parkwood-6','chinatown','home-coffee-machine','home-stove','home-uber-eats'])assert.ok(ids.includes(need),need);
   assert.ok(ids.some(id=>id.startsWith('broadway')));
-  for(const d of INTERACTION_DESCRIPTORS){assert.equal(d.free,d.id!=='home-uber-eats');assert.equal(validateTrigger(d.kind==='object'?{type:'interaction',objectId:'x'}:d.event),null,d.id);}
+  for(const d of INTERACTION_DESCRIPTORS){assert.equal(d.free,!['home-uber-eats','kream-ddujjonku'].includes(d.id));assert.equal(validateTrigger(d.kind==='object'?{type:'interaction',objectId:'x'}:d.event),null,d.id);}
   assert.ok(!INTERACTION_DESCRIPTORS.some(d=>d.narrative||d.dialogue));
 });

@@ -1,5 +1,6 @@
 import {deckRing} from './waterfront-geo.js';
 import {corridorPolyline} from './toronto-city.js';
+import {placeKind,drawPlaceIcon,drawObjectiveRing} from './map-icons.js';
 
 // Spec 0018: in Toronto the map frames the whole extract. Three states: the playable box (drawn in
 // full), the surroundings (visual context only, from the sectors' overview streets) and what is not
@@ -13,7 +14,8 @@ const DISTRICTS=[
   {name:'Annex · Bathurst–St George',stations:['bathurst-station','spadina-station','st-george-station']},
   {name:"Queen's Park · University Ave · Union",stations:['museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
   {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
-  {name:'Downtown · Yonge St · King to Wellesley',stations:['king-station','queen-station','dundas-station','sankofa-square','college-station','wellesley-station']}, // Spec 0119
+  {name:'Exhibition Place · Fort York · Billy Bishop Airport',stations:['bmo-field','coca-cola-coliseum','princes-gates','billy-bishop:drop-off']}, // Spec 0133
+  {name:'Downtown · Yonge St · King to Wellesley',stations:['king-station','queen-station','dundas-station','sankofa-square','college-station','kream','wellesley-station']}, // Spec 0119
   {name:'Yorkville · Bloor–Yonge · Rosedale',stations:['bay-station','bloor-yonge-station','rosedale-station']}, // Spec 0119
   {name:'Cabbagetown · Sherbourne to Castle Frank',stations:['sherbourne-station','castle-frank-station']}, // Spec 0119
   {name:'Midtown · Yonge & Eglinton',stations:['eglinton-station']}, // spec 0077
@@ -282,17 +284,16 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     for(const arrival of arrivals){
       const [sx,sy]=xy(arrival.entrance);
       if(arrival.place){
-        // Spec 0072: a place of the waterfront, a teal dot.
-        ctx.beginPath();ctx.arc(sx,sy,5,0,Math.PI*2);ctx.fillStyle='#2f7d86';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
+        // Spec 0072: a place of the waterfront; spec 0130: its badge by kind.
+        drawPlaceIcon(ctx,placeKind(arrival),sx,sy,8,{done:arrival.reached});
         if(corridor&&zoom!=='corridor')label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:'#1f5960',anywhere:true,priority:arrival.next?5:3,marker:arrival.entrance});
         continue;
       }
       if(arrival.landmark){
         // Spec 0043: a landmark discovery, the tower's silhouette instead of a station square.
-        ctx.beginPath();ctx.moveTo(sx,sy-11);ctx.lineTo(sx+6,sy+5);ctx.lineTo(sx-6,sy+5);ctx.closePath();
-        ctx.fillStyle='#b75d70';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.5;ctx.stroke();
+        drawPlaceIcon(ctx,placeKind(arrival),sx,sy,9,{done:arrival.reached}); // spec 0130
         label((arrival.reached?'✓ ':'')+arrival.full,[arrival.entrance[0],arrival.entrance[1]-18/Math.min(1,scale)],{color:'#93475b',size:11,anywhere:true,priority:arrival.next?5:4,marker:arrival.entrance});
-        if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,10,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+        if(arrival.next){const [dx,dy]=xy(arrival.destination);drawObjectiveRing(ctx,dx,dy,15);}
         continue;
       }
       if(arrival.id==='union-station'){
@@ -302,9 +303,9 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
         label((arrival.reached?'✓ ':'')+'Union Station',[arrival.entrance[0],arrival.entrance[1]-16/scale],{color:'#93475b',size:11,anywhere:true,priority:6,marker:arrival.entrance});
         continue;
       }
-      ctx.fillStyle='#da291c';ctx.fillRect(sx-5,sy-5,10,10);ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.strokeRect(sx-5,sy-5,10,10);
+      drawPlaceIcon(ctx,placeKind(arrival),sx,sy,8,{done:arrival.reached}); // spec 0130
       label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4,marker:arrival.entrance});
-      if(arrival.next){const [dx,dy]=xy(arrival.destination);ctx.beginPath();ctx.arc(dx,dy,8,0,Math.PI*2);ctx.strokeStyle='#b75d70';ctx.lineWidth=2.2;ctx.stroke();}
+      if(arrival.next){const [dx,dy]=xy(arrival.destination);drawObjectiveRing(ctx,dx,dy,14);}
     }
     // Spec 0108: district names go through the same overlap check as every other label (lowest priority).
     if(corridor)for(const d of DISTRICTS){
@@ -324,6 +325,13 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     });
   }
 
+  // Spec 0130: the places near her also carry their badge on the minimap, small.
+  if(compact)for(const arrival of arrivals){
+    if(!arrival.entrance)continue;
+    const [px,py]=xy(arrival.entrance);
+    if(px<8||px>width-8||py<8||py>height-8)continue;
+    drawPlaceIcon(ctx,arrival.id==='union-station'?'subway':placeKind(arrival),px,py,6,{done:arrival.reached});
+  }
   const targets=arrivals.map(arrival=>({...arrival,pixel:xy(arrival.entrance)}));
   if(navigation){
     const points=navigation.points??[];
@@ -363,8 +371,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   for(const portal of portals)marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
     offset:close(portal.position,position,18)?17:0});
   // Spec 0116: the travel portals (subway entrances, ferry gates, the park gate) as blue diamonds, on the map and the minimap.
+  // Spec 0130: a diamond over a place badge would hide it; the badge already marks the entrance.
+  const stationPixels=arrivals.filter(a=>a.entrance).map(a=>xy(a.entrance));
   for(const travel of travelMarkers){
     const [x,y]=xy(travel.at);if(x<-8||x>width+8||y<-8||y>height+8)continue;
+    if(stationPixels.some(([sx,sy])=>Math.hypot(sx-x,sy-y)<14))continue;
     const r=compact?5:6;
     ctx.beginPath();ctx.moveTo(x,y-r-1);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r+1);ctx.lineTo(x-r,y);ctx.closePath();
     ctx.fillStyle='#3d82d6';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=1.8;ctx.stroke();

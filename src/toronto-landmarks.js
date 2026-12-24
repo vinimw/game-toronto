@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import {assets} from './asset-fetch.js';
 import {landmarkOrigin,landmarkBaseY,toLandmark} from './landmark-frame.js';
 import {polygonObstacle} from './world-obstacles.js';
+import {princesGatesRings} from './exhibition-place.js';
 import {disposeScene} from './scene-resources.js';
 import {parkObstacles,parkerAnchors} from './the-parker.js';
 import {redpathRoehamptonObstacles,redpathRoehamptonAnchors,parkedCars} from './redpath-roehampton.js';
@@ -69,6 +70,7 @@ export const LANDMARK_MODELS={
 };
 // Spec 0088: Forest Hill Village's shopfronts (one model per building; far is the plain massing).
 for(const {id} of ALL_SHOPS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:300};
+for(const [id,far] of [['bmo-field',true],['coca-cola-coliseum',true],['princes-gates',false],['billy-bishop-terminal',true]])LANDMARK_MODELS[id]={...(far?{far:`assets/landmarks/${id}-far.glb`}:{}),near:`assets/landmarks/${id}-near.glb`,nearRadius:400}; // spec 0133
 LANDMARK_MODELS['wychwood-library']={far:'assets/landmarks/wychwood-library-far.glb',near:'assets/landmarks/wychwood-library-near.glb',nearRadius:300}; // spec 0091
 LANDMARK_MODELS['tower-hill-plaza']={near:'assets/landmarks/tower-hill-plaza-near.glb',nearRadius:300}; // spec 0088
 for(const id of BROADWAY_IDS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:350};
@@ -104,6 +106,7 @@ export function landmarkObstacles(data){
     if(l.id==='redpath-roehampton'){out.push(...redpathRoehamptonObstacles(l));continue;} // spec 0078 (revisão 4): hoarding, columns, furniture
     if(l.id==='tower-hill-plaza'){out.push(...plazaObstacles());continue;} // spec 0088: the rocks, lamps, wall and fence; the lawn is ground
     if(l.walkable){if(l.id==='ntci-athletics')out.push(...athleticsObstacles(l));if(l.id==='redpath-parkette')out.push(...parkObstacles(l));if(l.id==='churchill-park'||l.id==='montclair-parkette')out.push(...dressingObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
+    if(l.id==='princes-gates'){princesGatesRings(l.points.slice(0,-1)).forEach((r,i)=>out.push(polygonObstacle(`landmark:${l.id}:${i}`,r,{kind:'building',osmId:l.osmId,landmark:l.id})));continue;} // spec 0133: walk through the arch
     out.push(polygonObstacle(`landmark:${l.id}`,l.points.slice(0,-1),{kind:'building',osmId:l.osmId,landmark:l.id}));
     if(l.id==='casa-loma'||l.id==='spadina-house'||l.id==='loblaws-st-clair')out.push(...dressingObstacles(l)); // spec 0085 (revisões 1 e 2): walls, hedges, fountains, the ramp's parapets
     if(l.id==='casa-loma')out.push({...polygonObstacle('landmark:casa-loma:vintage-car',casaLomaCar(l).ring,{kind:'furniture',landmark:l.id}),height:2.1}); // revisão 2
