@@ -15,6 +15,8 @@ No OSM o prédio (way 1002170070) é `building=yes` com `layer=1` e sem altura: 
 
 **Revisão 1 (teste no Mac com GPU):** com o prédio suspenso a personagem ainda parava numa parede invisível: a faixa de recuo da fachada (spec 0083) continuava no chão. Prédios com `min_height` ≥ 2,5 m saem de `facingEdges` e do recuo das fachadas (`src/toronto-corridor.js`), e a ponte ganha a face de baixo (`soffit`, `src/toronto-buildings.js`). Teste novo: nenhuma aresta de recuo na ponte.
 
+**Revisão 2 (pedido do dono):** o prédio suspenso da Mount Pleasant não agradou: a rua deve ficar livre, sem prédio flutuante. A passarela de tijolos (way 1002170070) liga duas alas da escola dos dois lados da rua e não há lote livre ao lado; as pontas dela são menores que o recuo da rua. Ela foi removida (`drop` em `MIDTOWN_EDITS`, JSON do setor ajustado); as alas da escola ficam como estão. A ponte da Elizabeth St continua elevada.
+
 ## Alternativas consideradas
 - Descartar os prédios: a ponte é real e some da paisagem.
 - Regra genérica em tempo de execução para todo `layer>=1`: muitos são telhados e coberturas já tratados à parte; arriscado. Uma varredura achou só estes dois sobre ruas com nome.

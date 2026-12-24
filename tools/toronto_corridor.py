@@ -300,15 +300,15 @@ def estimate_park_trees(parks, walks, avoid, names=None):
 #   extend/tags: the lane west of 150 Redpath (208293365) runs on, one narrow lane, to the parking behind the tower;
 #   add: that parking (the lawn between the lane, the Radley and the shops: cars in the imagery);
 #   tags: 150 Redpath's two 7-storey east wings stand over an open plaza (columns, recessed ground floor).
-# Spec 0130: bridge buildings (OSM layer 1 and 2) that cross a street, with no height in OSM: Mount Pleasant Rd at
-# Elm Ave (1002170070) and Elizabeth St at the hospitals (1364392677). The street runs under them, so they start
-# above the traffic (way id → tags added before anything is read; tests/bridge-buildings.test.js).
-BRIDGE_BUILDINGS = {1002170070: {'height': '9', 'min_height': '5'}, 1364392677: {'height': '11', 'min_height': '6'}}
+# Spec 0130: a bridge building (OSM layer 2) that crosses a street, with no height in OSM: Elizabeth St at the
+# hospitals (1364392677). The street runs under it, so it starts above the traffic. The brick connector over Mount
+# Pleasant Rd (1002170070) is dropped instead (owner: street clear, no floating building) (way id → tags added before anything is read; tests/bridge-buildings.test.js).
+BRIDGE_BUILDINGS = {1364392677: {'height': '11', 'min_height': '6'}}
 MIDTOWN_EDITS = {
     # Revisão 5: 1422572229 (landuse=construction around The Corner on Broadway) is finished: Untitled Toronto.
     # Revisão 6: 167925771 is a Bing-traced loop through the lawn north of Roehampton (satellite: grass and trees).
     # 798778855: the footpath from the Eglinton lot along 60185759 to Eglinton (the buildings stand side by side).
-    'drop': {122453292, 1422572229, 167925771, 798778855},
+    'drop': {122453292, 1422572229, 167925771, 798778855, 1002170070},
     # Revisão 6: the aisle 208295496 stops at the court behind 150 Redpath (way id → nodes kept).
     'truncate': {208295496: 4},
     'extend': {208293365: [(5719.4, -6252.0), (5722.6, -6241.0), (5724.0, -6236.0)]},

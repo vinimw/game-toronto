@@ -5,7 +5,6 @@ import {readFile} from 'node:fs/promises';
 
 const read=async name=>JSON.parse(await readFile(new URL(`../public/data/toronto-context/${name}.json`,import.meta.url)));
 const BRIDGES=[
-  {sector:'toronto_34_-13',building:1002170070,road:435639570,clearance:5},   // Mount Pleasant Rd at Elm Ave
   {sector:'toronto_31_-3',building:1364392677,road:10390227,clearance:6},     // Elizabeth St at the hospitals
 ];
 const crosses=(ring,line)=>{
@@ -16,6 +15,13 @@ const crosses=(ring,line)=>{
   }
   return false;
 };
+
+test('Mount Pleasant Rd stays clear: the brick connector over it (1002170070) is gone and no building crosses the street',async()=>{
+  const data=await read('toronto_34_-13');
+  assert.ok(!data.buildings.some(b=>b.osmId===1002170070));
+  const road=data.roads.find(r=>r.osmId===435639570);
+  assert.ok(!data.buildings.some(b=>crosses(b.points,road.points)),'no building outline crosses the street');
+});
 
 for(const {sector,building,road,clearance} of BRIDGES){
   test(`building ${building} crosses street ${road} on a deck at least ${clearance} m up`,async()=>{
