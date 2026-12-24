@@ -273,7 +273,7 @@ export function surfMaterial(){
         vec3 deep=vec3(.30,.48,.64),mid=vec3(.42,.60,.70),shallow=vec3(.60,.74,.74);
         vec3 col=mix(deep,mid,smoothstep(-45.,-14.,vOff));col=mix(col,shallow,smoothstep(-9.,-1.5,vOff));
         col=mix(col,vec3(1.),smoothstep(.2,.34,vH)*.3*smoothstep(-70.,-14.,vOff));
-        diffuseColor.rgb*=col;`);
+        diffuseColor.rgb*=pow(col,vec3(2.2));`);
   };
   return material;
 }
@@ -332,7 +332,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
       let nx=-(q[1]-p[1]),nz=q[0]-p[0];const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
       if(pointInPolygon([p[0]+nx*6,p[1]+nz*6],lake.points)){nx=-nx;nz=-nz;}
       const x=p[0]+nx*14,z=p[1]+nz*14;
-      towers.push(lifeguardTower(x,z,Math.atan2(nx,nz)+Math.PI));signSpots.push([x-nx*3.4,z-nz*3.4,Math.atan2(-nx,-nz)]);
+      towers.push(lifeguardTower(x,z,Math.atan2(nx,nz)+Math.PI));signSpots.push([x-nx*1.2,z-nz*1.2,Math.atan2(-nx,-nz)]);
       obstacles.push({id:`woodbine:tower:${towers.length}`,sector:'woodbine',kind:'prop',x,z,radius:1.5,height:3.6});
     }
   }
@@ -370,10 +370,9 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
     ctx.fillStyle='#222';ctx.font='bold 40px sans-serif';for(const [i,t] of ['NO','LIFEGUARD','ON DUTY'].entries())ctx.fillText(t,size/2,90+i*52);
   },{repeat:false});
   if(signTexture&&signSpots.length){
-    const geos=signSpots.map(([sx,sz,yaw])=>{const g=new THREE.PlaneGeometry(1.1,1.1);g.translate(0,1.75,0);g.rotateY(yaw);g.translate(sx,0,sz);return g;});
-    const mesh=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshLambertMaterial({map:signTexture,side:THREE.DoubleSide}));mesh.name='woodbine:signs';root.add(mesh);
-    const posts=mergeGeometries(signSpots.map(([sx,sz])=>cyl(.04,.04,1.8,sx,.9,sz,0x5a4a3a,5)));
-    root.add(new THREE.Mesh(posts,new THREE.MeshLambertMaterial({vertexColors:true})));ownTextures.push(signTexture);
+    const plane=(sx,sz,yaw,flip)=>{const g=new THREE.PlaneGeometry(1,1);g.translate(0,1.3,.02);if(flip)g.rotateY(Math.PI);g.rotateY(yaw);g.translate(sx,0,sz);return g;};
+    const geos=signSpots.flatMap(([sx,sz,yaw])=>[plane(sx,sz,yaw,false),plane(sx,sz,yaw,true)]);
+    const mesh=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshLambertMaterial({map:signTexture}));mesh.name='woodbine:signs';root.add(mesh);ownTextures.push(signTexture);
   }
   for(const o of obstacles)physicalObstacles?.add(o);
   // Trees: the Handpainted Tree Pack of the streets, instanced.
