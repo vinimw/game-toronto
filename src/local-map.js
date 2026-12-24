@@ -391,6 +391,15 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const close=(a,b,pixels)=>Math.hypot(a[0]-b[0],a[1]-b[1])*scale<pixels;
   for(const portal of portals)marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
     offset:close(portal.position,position,18)?17:0});
+  // Spec 0131: the way out of Woodbine Beach is a TTC bus stop: a red "TTC" badge with its name, so it is easy to find.
+  for(const portal of portals.filter(p=>p.id==='woodbine-beach:toronto')){
+    const [x,y]=xy(portal.position);if(x<-20||x>width+20||y<-20||y>height+20)continue;
+    const w=compact?24:28,h=compact?13:15;
+    ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,4);ctx.fillStyle='#da291c';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font=`800 ${compact?9:10}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('TTC',x,y+.5);
+    if(!compact){ctx.fillStyle='#7a1a12';ctx.font='700 11px system-ui';ctx.fillText('TTC bus · Woodbine Beach Loop',x,y-h/2-8);}
+    ctx.textBaseline='alphabetic';
+  }
   // Spec 0116: the travel portals (subway entrances, ferry gates, the park gate) as blue diamonds, on the map and the minimap.
   // Spec 0130: a diamond over a place badge would hide it; the badge already marks the entrance.
   const stationPixels=arrivals.filter(a=>a.entrance).map(a=>xy(a.entrance));
