@@ -171,6 +171,14 @@ export function clearUnderDecks(features,spans,land=null){
   return out;
 }
 const UNDER=3;
+// Spec 0134: a bridge's sidewalk that crosses a street at grade (the Bloor St E viaduct over Mount Pleasant Rd) is not drawn: the ground has one height there,
+// so it lay as a strip across the asphalt below. The street under the bridge keeps its asphalt.
+const cross=(a,b,c,d)=>{const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;};
+const crossesLine=(p,q)=>p.some((a,i)=>i&&q.some((c,j)=>j&&cross(p[i-1],a,q[j-1],c)));
+export function dropWalksOverStreets(features){
+  const under=features.filter(f=>f.kind==='path'&&isCarRoad(f)&&!(f.tags?.bridge&&f.tags.bridge!=='no')&&f.points?.length>1);
+  return features.filter(f=>!(f.kind==='path'&&!isCarRoad(f)&&f.tags?.bridge&&f.tags.bridge!=='no'&&f.points?.length>1&&under.some(r=>crossesLine(f.points,r.points))));
+}
 const spansCross=(points,under)=>points.some((a,i)=>{if(!i)return false;const b=points[i-1],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/2));{const l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;for(let j=0;j<=n;j++)if(under(b[0]+(a[0]-b[0])*j/n,b[1]+(a[1]-b[1])*j/n,(a[0]-b[0])/l,(a[1]-b[1])/l))return true;}return false;});
 
 // Spec 0096: the build runs in steps (streets, ground, stations, buildings, trees) so the scene can hand the frame back between
@@ -184,7 +192,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const sector=corridorWorld(world,data);
   const id=data.sector,obstacles=[],cameraObstacles=[];
   const ground=activeGround();
-  sector.features=clearUnderDecks(sector.features,ground?.spans,ground?.land); // spec 0134
+  sector.features=dropWalksOverStreets(clearUnderDecks(sector.features,ground?.spans,ground?.land)); // spec 0134
   const downtown=inDowntown(data.bounds); // spec 0113
   // Ground tile with the very triangles of `at()`.
   if(ground&&material){
