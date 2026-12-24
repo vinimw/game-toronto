@@ -688,6 +688,7 @@ def project_bbox(box):
 # Spec 0096: the avenues with moving cars (src/toronto-traffic.js `avenueTrafficPlan`).
 AVENUE_TRAFFIC = ('Eglinton Avenue West', 'Eglinton Avenue East')
 CROSS_TRAFFIC = ('Yonge Street', 'Sheppard Avenue West', 'Sheppard Avenue East')  # spec 0109 (revisão 2), inside YONGE_SHEPPARD_BOX
+YONGE_DOWNTOWN_BOX = (6280, -1985, 7100, 615)  # spec 0127: Yonge St from Bloor St (its cars have their own plan) to Front St
 BLOOR_TRAFFIC = ('Bloor Street West', 'Bloor Street East')  # spec 0115: outside the scene's own box, whose stretch is in `features`
 
 
@@ -730,7 +731,11 @@ def overview(context, corridor=None, surroundings=None):
     bloor = [{'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points') and not k.startswith('inventory')}, 'points': road['points']}
              for _, body in sorted(sectors.items()) for road in body['roads']
              if road.get('name') in BLOOR_TRAFFIC and road['highway'] == 'primary' and road.get('oneway') != 'yes' and len(road['points']) >= 2]
-    return {'roads': roads, **({'drives': drives} if drives else {}), **({'crossDrives': cross} if cross else {}), **({'bloorDrives': bloor} if bloor else {})}
+    yw, yn, ye, ys = YONGE_DOWNTOWN_BOX
+    yonge = [{'osmId': road['osmId'], 'tags': {k: v for k, v in road.items() if k not in ('osmId', 'points') and not k.startswith('inventory')}, 'points': road['points']}
+             for _, body in sorted(sectors.items()) for road in body['roads']
+             if road.get('name') == 'Yonge Street' and road['highway'] == 'primary' and len(road['points']) >= 2 and all(yw <= x <= ye and yn <= z <= ys for x, z in road['points'])]
+    return {'roads': roads, **({'drives': drives} if drives else {}), **({'crossDrives': cross} if cross else {}), **({'bloorDrives': bloor} if bloor else {}), **({'yongeDrives': yonge} if yonge else {})}
 
 
 def sidewalk_index(body):

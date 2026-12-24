@@ -142,7 +142,7 @@ function frontedLayout(l,spec){
       for(let i=n-1;i>=1;i--)cut[i]=Math.min(cut[i],cut[i+1]-min);
       fr.units.forEach((u,i)=>{u.t0=cut[i];u.t1=cut[i+1];});
     }
-    fr.units.forEach((u,i)=>{u.look=shopLook(l.osmId,u,i);u.sign=signText(u.name);u.style=u.blank?blankStyle(u.blank):unitStyle(u.name,u.kind);u.front=fi;u.slug=(u.name||`unit-${u.blank??l.osmId}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');});
+    fr.units.forEach((u,i)=>{u.look=shopLook(l.osmId,u,i);u.dir=-turn;if(u.look?.kind)u.kind=u.look.kind;u.sign=signText(u.name);u.style=u.blank?blankStyle(u.blank):unitStyle(u.name,u.kind);u.front=fi;u.slug=(u.name||`unit-${u.blank??l.osmId}`).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');});
   });
   const upper=(spec.upper??[]).map(id=>byNode.get(id)).filter(Boolean).map(f=>({...unit(f,0),sign:signText(f.tags.name),style:unitStyle(f.tags.name,unitKind(f.tags))}));
   return {spec,fronts:fronts.filter(f=>f.units.length),sides:fronts.filter(f=>!f.units.length),upper};
@@ -225,7 +225,8 @@ export function villageShopLayout(l){
   return {spec,fronts:fronts.filter(f=>f.units.length),sides:spec.corner?fronts.filter(f=>!f.units.length):[]};
 }
 // The unit's door: centred in a narrow unit, a third of the way in a wide one.
-export const unitDoor=u=>{const w=u.t1-u.t0;return u.t0+(w<6.2?w/2:Math.min(w/2,w*.34+.4));};
+// Spec 0127: `doorAt` in a look places it, as a fraction of the unit from the reader's left.
+export const unitDoor=u=>{const w=u.t1-u.t0,f=u.look?.doorAt;if(f)return u.dir>0?u.t0+f*w:u.t1-f*w;return u.t0+(w<6.2?w/2:Math.min(w/2,w*.34+.4));};
 
 // Stable ids for `?spawn=`: `fhv:<slug>` stands on the walk in front of that shop, looking at its door.
 // Spec 0102: 525624208 (Queen St W at MacDonell Ave), 690972969 and 956436757 stand where the spot in front of their door is

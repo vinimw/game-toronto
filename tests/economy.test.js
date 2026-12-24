@@ -12,7 +12,7 @@ const setup=(clock={t:1_000_000})=>{const storage=memory(),gs=createGameState(st
 const buy=(eco,productId,locationId='second-cup',n=Math.random())=>eco.purchase({eventId:'e'+n,locationId,productId});
 
 test('approved prices are exact whole dollars and live in one place',()=>{
-  assert.deepEqual({...PRICES},{cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10});
+  assert.deepEqual({...PRICES},{cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10,dessert:18});
   for(const id of ['coffee','iced-coffee','iced-americano','matcha'])assert.equal(PRODUCTS[id].price,3);
   assert.equal(PRODUCTS['soft-drink'].price,4);assert.equal(PRODUCTS.beer.price,4);assert.equal(PRODUCTS.meal.price,10);assert.equal(PRODUCTS['ferry-ticket'].price,2);
   for(const p of Object.values(PRODUCTS))assert.ok(isDollars(p.price),p.id);
