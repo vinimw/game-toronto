@@ -72,6 +72,7 @@ import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 
 import {drawLocalMap} from './local-map.js';
+import {renderPlaceKey} from './map-icons.js';
 import {paintLoadingScene} from './loading-scene.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
 import {AssetLoadError,assets} from './asset-fetch.js';
@@ -1363,6 +1364,11 @@ function updateNavigation(position){
     stopNavigationWorker();
     navigation=null;navigationWorld=world;navigationAt=null;
   }
+  // Spec 0130: arriving at the chosen place takes the route, the minimap ring and the instruction card away.
+  if(navigation&&!navigation.target.job&&navigation.target.destination&&
+    Math.hypot(position[0]-navigation.target.destination[0],position[1]-navigation.target.destination[1])<=Math.max(10,navigation.target.arrivalRadius??0)){
+    stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;
+  }
   if(!navigation){
     if(navigationGraph)stopNavigationWorker();
     if(!$('navigation-hud').hidden)renderNavigationSteps();
@@ -1501,6 +1507,7 @@ function renderMapPlaces(){
   $('map-places').replaceChildren(...items);
 }
 $('map-search').addEventListener('input',renderMapPlaces);
+renderPlaceKey($('map-place-key')); // spec 0130: the key shows the same badges as the map
 $('map-places').addEventListener('click',event=>{
   const target=arrivalList.find(a=>a.id===event.target.closest('button')?.dataset.id);
   if(!target)return;
@@ -1578,7 +1585,8 @@ function updateMinimap(time){
   updateNavigation([x,z]);
   if(minimapFrame?.world===world&&Math.hypot(x-minimapFrame.x,z-minimapFrame.z)<.5&&
     Math.abs(Math.atan2(Math.sin(yaw-minimapFrame.yaw),Math.cos(yaw-minimapFrame.yaw)))<.04)return;
-  drawLocalMap(minimapCanvas,world,[],[x,z],[],[],yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
+  const nearbyPlaces=arrivalList.filter(a=>a.entrance&&Math.abs(a.entrance[0]-x)<260&&Math.abs(a.entrance[1]-z)<260).map(a=>({...a,reached:hasArrived(a.id)}));
+  drawLocalMap(minimapCanvas,world,[],[x,z],[],nearbyPlaces,yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
   minimapFrame={world,x,z,yaw};
 }
 function requestRecenter(){
