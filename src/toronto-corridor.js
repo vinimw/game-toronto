@@ -139,6 +139,31 @@ export function kerbsOffTracks(kerbs,tracks,clear=2.2){
   });
 }
 
+// Spec 0134: the ground is a height field, so whatever passes under a bridge deck (Rosedale Valley Rd under Mount Pleasant Rd) would be draped
+// up onto it. Pieces of streets and walks that are not the bridge's own are dropped under the deck, as spec 0072 does for rail tracks.
+export function clearUnderDecks(features,spans){
+  if(!spans?.decks?.length)return features;
+  const out=[];
+  for(const f of features){
+    const bridge=f.tags?.bridge&&f.tags.bridge!=='no';
+    if(f.kind!=='path'||bridge||!f.points||f.points.length<2||!spansCross(f.points,spans)){out.push(f);continue;}
+    let run=[f.points[0]],pieces=[];
+    const flush=()=>{if(run.length>1)pieces.push(run);run=[];};
+    for(let i=1;i<f.points.length;i++){
+      const a=f.points[i-1],b=f.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/2));
+      for(let j=1;j<=n;j++){
+        const q=[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n];
+        if(spans.contains(q[0],q[1],1)){if(run.length)flush();}
+        else{if(!run.length)run=[[a[0]+(b[0]-a[0])*(j-1)/n,a[1]+(b[1]-a[1])*(j-1)/n]];run.push(j===n?b:q);}
+      }
+    }
+    flush();
+    pieces.forEach((points,k)=>out.push({...f,points,...(k?{pieceOf:f.osmId}:{})}));
+  }
+  return out;
+}
+const spansCross=(points,spans)=>points.some((a,i)=>{if(!i)return false;const b=points[i-1],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/2));for(let j=0;j<=n;j++)if(spans.contains(b[0]+(a[0]-b[0])*j/n,b[1]+(a[1]-b[1])*j/n,1))return true;return false;});
+
 // Spec 0096: the build runs in steps (streets, ground, stations, buildings, trees) so the scene can hand the frame back between
 // them while she runs: one sector at a time no longer stalls the frame for the whole build. Tests and tools run it in one go.
 export function buildCorridorSector(...args){const steps=corridorSectorSteps(...args);let r;while(!(r=steps.next()).done);return r.value;}
@@ -150,6 +175,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const sector=corridorWorld(world,data);
   const id=data.sector,obstacles=[],cameraObstacles=[];
   const ground=activeGround();
+  sector.features=clearUnderDecks(sector.features,ground?.spans); // spec 0134
   const downtown=inDowntown(data.bounds); // spec 0113
   // Ground tile with the very triangles of `at()`.
   if(ground&&material){

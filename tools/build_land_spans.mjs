@@ -1,0 +1,64 @@
+// Spec 0134: bridges over land the HRDEM does not know about. The terrain is bare earth, so a street on a bridge over a valley dived into it
+// (Mount Pleasant Rd into the Rosedale Valley, 16 m down). Every mapped `bridge=yes` street of the context sectors whose ground sits 2.5 m or
+// more under the line between its two ends, and that no deck covers yet, becomes a straight deck between its abutments (the sidewalks that
+// run beside it join it). Writes public/data/toronto-land-spans.json.
+//   node tools/build_land_spans.mjs [--check]
+import {readFile,readdir,writeFile} from 'node:fs/promises';
+import {prepareTorontoCity} from '../src/toronto-city.js';
+import {torontoGround,STREET_CLASSES} from '../src/toronto-ground.js';
+import {nearSegment} from '../src/geo.js';
+
+const root=new URL('../',import.meta.url);
+const read=async path=>JSON.parse(await readFile(new URL(path,root)));
+const OUT='public/data/toronto-land-spans.json',MIN_DIP=2.5,MIN_LENGTH=25,MAX_BEND=3,WALK_HALF=2.5;
+const bridge=w=>w.bridge&&w.bridge!=='no';
+const length=p=>p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0);
+
+// OSM ways are cut at the sector borders: join the pieces of one way end to end.
+function join(pieces){
+  const rest=[...pieces];let chain=rest.shift().slice();
+  const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.05;
+  for(let again=true;again&&rest.length;){again=false;
+    for(let i=0;i<rest.length;i++){const p=rest[i];
+      if(near(chain.at(-1),p[0])){chain.push(...p.slice(1));rest.splice(i,1);again=true;break;}
+      if(near(p.at(-1),chain[0])){chain=[...p.slice(0,-1),...chain];rest.splice(i,1);again=true;break;}}}
+  return chain;
+}
+
+export async function buildLandSpans(){
+  const data=await read('public/data/toronto-city.osm.json'),world=prepareTorontoCity(data),terrain=await read('public/data/toronto-terrain.json'),overview=await read('public/data/toronto-overview.json');
+  const ground=torontoGround(terrain,world.city.terrainBox??world.city.context,{underpasses:data.underpasses??[],cutWalls:data.cutWalls??[],roads:overview.roads.filter(r=>!r.walk)});
+  const found=new Map();
+  for(const file of (await readdir(new URL('public/data/toronto-context/',root))).sort()){
+    const sector=await read('public/data/toronto-context/'+file);
+    for(const kind of ['roads','walks'])for(const w of sector[kind]??[]){
+      if(!bridge(w)||!w.points?.length)continue;
+      const e=found.get(w.osmId)??{osmId:w.osmId,kind,name:w.name,highway:w.highway,footway:w.footway,pieces:[]};
+      e.pieces.push(w.points);found.set(w.osmId,e);
+    }
+  }
+  const ways=[...found.values()].map(w=>({...w,points:join(w.pieces)}));
+  const roads=ways.filter(w=>w.kind==='roads'&&STREET_CLASSES[w.highway]&&length(w.points)>=MIN_LENGTH).sort((a,b)=>a.osmId-b.osmId);
+  const spans=[],skipped=[];
+  for(const road of roads){
+    const [a,b]=[road.points[0],road.points.at(-1)],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const dip=ground.at(...mid)-(ground.at(...a)+ground.at(...b))/2;
+    if(dip>-MIN_DIP||ground.spans.contains(...mid,0))continue;
+    if(Math.max(...road.points.map(p=>nearSegment(p,a,b)))>MAX_BEND){skipped.push({osmId:road.osmId,name:road.name,why:'curved',dip:+dip.toFixed(1)});continue;}
+    const walks=ways.filter(w=>w.kind==='walks'&&length(w.points)>=.6*length(road.points)&&[w.points[0],w.points.at(-1)].every(p=>nearSegment(p,a,b)<12));
+    const r=p=>[Math.round(p[0]*100)/100,Math.round(p[1]*100)/100];
+    spans.push({name:`${road.name??road.highway} bridge (${road.osmId})`,fill:true,dip:+dip.toFixed(1),
+      ways:[{osmId:road.osmId,points:[r(a),r(b)],half:STREET_CLASSES[road.highway]},...walks.map(w=>({osmId:w.osmId,points:[r(w.points[0]),r(w.points.at(-1))],half:WALK_HALF}))]});
+  }
+  return {version:1,dataset:'toronto-land-spans',minDip:MIN_DIP,spans,skipped};
+}
+
+if(import.meta.url===`file://${process.argv[1]}`){
+  const body=await buildLandSpans(),text=JSON.stringify(body,null,1)+'\n';
+  if(process.argv.includes('--check')){
+    const now=await readFile(new URL(OUT,root),'utf8');
+    if(now!==text){console.error(`${OUT} is out of date: run node tools/build_land_spans.mjs`);process.exit(1);}
+  }else await writeFile(new URL(OUT,root),text);
+  console.log(body.spans.map(s=>`${s.name}: dip ${s.dip} m, ${s.ways.length-1} sidewalk(s)`).join('\n'));
+  console.log('skipped',JSON.stringify(body.skipped));
+}

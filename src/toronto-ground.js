@@ -136,7 +136,8 @@ export function terrainPatches(data,terrain,roads=[]){
 }
 const inPatch=(p,x,z)=>x>=p.bounds[0]&&x<=p.bounds[2]&&z>=p.bounds[1]&&z<=p.bounds[3];
 
-export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null,roads=[]}={}){
+// Spec 0134: `landSpans`: the mapped bridges over land of public/data/toronto-land-spans.json (tools/build_land_spans.mjs), decks like LAND_SPANS.
+export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=null,roads=[],landSpans=[]}={}){
   if(!data||!context?.bbox||!context?.bboxWgs84)return null;
   data=expandTerrain(data);
   if(underpasses.length||cutWalls.length||water||roads.length||GROUND_FILLS.length)data={...data,heightsCm:Array.from(data.heightsCm)}; // edited on a copy
@@ -149,7 +150,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   fillPits(terrain,data); // spec 0078 (revisão 7)
   // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
   const patches=terrainPatches(data,terrain,roads),patchAt=(x,z)=>patches.find(p=>inPatch(p,x,z)); // spec 0109
-  if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)&&!(patches.length&&r.points?.length&&patchAt(...r.points[0]))),lake); // spec 0085: a bridge way is the deck's
+  if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)&&!onSpan(r,landSpans)&&!(patches.length&&r.points?.length&&patchAt(...r.points[0]))),lake); // spec 0085: a bridge way is the deck's
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
@@ -159,7 +160,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   // furniture, buildings and she follow them (the tiles keep the 8 m grid, under the caps).
   const land=trenches.length?(x,z)=>Math.max(terrain.at(x,z),trenchCapAt(trenches,x,z)):terrain.at;
   // Spec 0072: bridge decks are ground too; `land` is what lies under them.
-  const spans=spanDecks([...(water?.spans??[]),...LAND_SPANS],land); // spec 0085: the land bridges too
+  const spans=spanDecks([...(water?.spans??[]),...LAND_SPANS,...landSpans],land); // spec 0085: the land bridges too
   const main=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
   // Spec 0109: only points north of the grid look for a patch.
   const north=terrain.zAt(0),at=patches.length?(x,z)=>{const p=z<north?patchAt(x,z):null;return p?p.at(x,z):main(x,z);}:main;
@@ -241,21 +242,17 @@ export function regradeStreets(terrain,data,roads,water=null,{step=4,window:base
     const r0=Math.max(0,Math.ceil((z-outer-z0)/dz)),r1=Math.min(height-1,Math.floor((z+outer-z0)/dz));
     for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const d=Math.hypot(xAt(c)-x,zAt(r)-z);if(d<=outer)visit(r*width+c,d);}
   };
+  const everywhere={window:baseWindow,verge:baseVerge,walks:baseWalks};
   const zoned=new Map(zones.map(zone=>[zone,[]]));
   for(const road of roads){
     const half=STREET_CLASSES[road.highway];if(!half||road.tunnel||road.bridge||road.points?.length<2)continue;
-    const zone=zoneOf(road,zones);
+    // Spec 0134: every street is smoothed together with the streets it joins (a zone of its own where no zone is listed):
+    // smoothing each OSM way alone left a plateau per way and a step at every join (Mount Pleasant Rd, Bathurst St...).
+    const zone=zoneOf(road,zones)??everywhere;
     const pts=resample(road.points,step);
     if(pts.length<2)continue;
-    if(zone){for(const [x,z] of pts)zoned.get(zone).push({x,z,raw:terrain.at(x,z),flat:half+zone.walks});continue;}
-    const flat=half+baseWalks,outer=flat+baseVerge;
-    // Resample every `step` metres and read the terrain under the centreline.
-    const raw=pts.map(([x,z])=>terrain.at(x,z)),span=Math.max(1,Math.round(baseWindow/step));
-    const smooth=raw.map((_,i)=>{let sum=0,n=0;for(let j=Math.max(0,i-span);j<=Math.min(raw.length-1,i+span);j++){sum+=raw[j];n++;}return sum/n;});
-    for(let i=0;i<pts.length;i++){
-      const [x,z]=pts[i];
-      cells(x,z,outer,(k,d)=>{if(d>=best[k])return;best[k]=d;target[k]=smooth[i];reach[k]=flat;fades[k]=baseVerge;});
-    }
+    if(!zoned.has(zone))zoned.set(zone,[]);
+    for(const [x,z] of pts)zoned.get(zone).push({x,z,raw:terrain.at(x,z),flat:half+zone.walks});
   }
   for(const [zone,samples] of zoned){
     if(!samples.length)continue;

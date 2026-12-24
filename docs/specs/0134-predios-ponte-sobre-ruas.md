@@ -1,10 +1,10 @@
-# 0134 · Prédios-ponte sobre ruas (Mount Pleasant Rd e Elizabeth St)
+# 0134 · Prédios-ponte sobre ruas e relevo das ruas (Mount Pleasant Rd e outras)
 
 - **Status:** implementada (validação visual do dono pendente)
 - **Data:** 2026-12-23
-- **Área:** mapa-dados, render
-- **Depende de:** 0043 (volumes elevados por `min_height`), 0078 (`MIDTOWN_EDITS`), 0097 (Mount Pleasant ao norte da Eglinton)
-- **Afeta:** `src/toronto-corridor.js`, `src/toronto-buildings.js`, `tools/toronto_corridor.py`, `public/data/toronto-context/toronto_34_-13.json` e `toronto_31_-3.json`
+- **Área:** mapa-dados, render, build-tooling
+- **Depende de:** 0043 (volumes elevados por `min_height`), 0072 (regrade das ruas, decks de ponte), 0078 (`MIDTOWN_EDITS`), 0085 (pontes sobre terra), 0097 (Mount Pleasant ao norte da Eglinton)
+- **Afeta:** `src/toronto-ground.js`, `src/toronto-spans.js`, `src/map-loader.js`, `public/data/toronto-land-spans.json`, `tools/build_land_spans.mjs`, `src/toronto-corridor.js`, `src/toronto-buildings.js`, `tools/toronto_corridor.py`, `public/data/toronto-context/toronto_34_-13.json` e `toronto_31_-3.json`
 - **Specs lidas antes de começar:** 0043, 0078, 0097, 0119
 
 ## Contexto
@@ -17,15 +17,22 @@ No OSM o prédio (way 1002170070) é `building=yes` com `layer=1` e sem altura: 
 
 **Revisão 2 (pedido do dono):** o prédio suspenso da Mount Pleasant não agradou: a rua deve ficar livre, sem prédio flutuante. A passarela de tijolos (way 1002170070) liga duas alas da escola dos dois lados da rua e não há lote livre ao lado; as pontas dela são menores que o recuo da rua. Ela foi removida (`drop` em `MIDTOWN_EDITS`, JSON do setor ajustado); as alas da escola ficam como estão. A ponte da Elizabeth St continua elevada.
 
+**Revisão 3 (vídeo do dono andando pela Mount Pleasant até a Bloor, e carros estranhos):** as ruas tinham subidas, degraus e faixas tortas. Duas causas no relevo, não nas faixas:
+1. A Mount Pleasant passa por uma ponte de 110 m sobre o Rosedale Valley (OSM 3998143, `bridge=yes`). O HRDEM é o chão do vale, 16 m abaixo, e a rua mergulhava até 40 % de inclinação (e os carros junto). Faltava o deck.
+2. O regrade das ruas (spec 0072) nivelava cada way do OSM sozinho; as ways têm 25 a 60 m, então cada uma virava um patamar, com degrau na junção (só as zonas de `SMOOTH_ZONES` suavizavam junto).
+Correção na raiz: (a) todas as ruas passam a ser suavizadas junto com as que se ligam a elas (o caminho das zonas vale em todo o mapa; as zonas só mudam os parâmetros); (b) `tools/build_land_spans.mjs` acha todas as pontes mapeadas (`bridge=yes`) cujo chão fica 2,5 m ou mais abaixo da reta entre as pontas e gera `public/data/toronto-land-spans.json`, um deck reto entre os encontros com `fill` (a rua fica na linha do deck nas rampas, em vez de afundar na terra); 13 pontes, entre elas Mount Pleasant (2), Bloor St E, Sherbourne St N, Spadina Ave (2), Bathurst St (2), Dundas St W, Glen Rd, Aldburn Rd, Elm Ridge Dr, Ridelle Ave; (c) o que passa por baixo de um deck (Rosedale Valley Rd) é cortado ali (`clearUnderDecks`), como já era com os trilhos, porque o chão é uma função só de x,z e a rua subiria no deck.
+Medido nas ruas do mapa (394 458 amostras a cada 4 m): inclinação acima de 14 % de 1 789 para 438; quebras de inclinação acima de 10 % de 2 057 para 137. Na Mount Pleasant a inclinação máxima caiu de 98 % para 14 % entre a Bloor e o vale. `tests/street-grade.test.js` guarda esses números e confere que o arquivo de decks é o que a ferramenta gera.
+
 ## Alternativas consideradas
+- Remendar só a Mount Pleasant: o vídeo mostrou o mesmo padrão em outras ruas e a medida confirmou (Bathurst, Spadina, Bloor E, Sherbourne), então a correção ficou na raiz.
 - Descartar os prédios: a ponte é real e some da paisagem.
 - Regra genérica em tempo de execução para todo `layer>=1`: muitos são telhados e coberturas já tratados à parte; arriscado. Uma varredura achou só estes dois sobre ruas com nome.
 
 ## Impactos e riscos
-Só dois prédios mudam. Não há custo de FPS. O importador reproduz os dois ajustes (não rodei o importador completo: depende do download do OSM).
+Só dois prédios mudam. Não há custo de FPS. Revisão 3 muda o chão de ruas do mapa inteiro (`regradeStreets`), então mexe em toda altura de rua e de quem anda nela (carros, personagem, mobiliário); o custo de CPU do regrade subiu de 1,9 s para 4,8 s no Node (carga do mapa). O importador reproduz os dois ajustes (não rodei o importador completo: depende do download do OSM).
 
 ## Resultado
-Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildings.test.js` (a planta cruza a rua e o vão livre é de pelo menos 5 m e 6 m). Em captura no jogo (software, lenta) o prédio da Mount Pleasant aparece suspenso; a captura direta da rua por baixo não terminou de carregar no contêiner. **Fica de fora:** conferência visual do dono; outros prédios de `layer` ≥ 1 sobre vielas particulares.
+Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildings.test.js` (a planta cruza a rua e o vão livre é de pelo menos 5 m e 6 m). Em captura no jogo (software, lenta) o prédio da Mount Pleasant aparece suspenso; a captura direta da rua por baixo não terminou de carregar no contêiner. Testes: 800 de JS (suíte inteira) e importador. Os arquivos `toronto-map-detail.json` e `toronto-land-spans.json` foram regerados. **Fica de fora:** carros e caminhada conferidos no jogo com GPU (feito no Mac do dono, ver a PR); as ruas ainda com inclinação acima de 14 % são morros reais (Glen Rd, Sherbourne St N); conferência visual do dono; outros prédios de `layer` ≥ 1 sobre vielas particulares.
 
 ## Notas posteriores
 *(append-only)*
