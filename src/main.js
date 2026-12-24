@@ -77,6 +77,7 @@ import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 
 import {drawLocalMap} from './local-map.js';
+import {MIN_RADIUS,wheelFactor,zoomView,drawPreview} from './map-wheel.js'; // spec 0136
 import {renderPlaceKey} from './map-icons.js';
 import {paintLoadingScene} from './loading-scene.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
@@ -1553,6 +1554,7 @@ const expandedCanvas=$('map-canvas');
 let mapDragged=false;
 const mapPanKeys={arrowleft:[64,0],arrowright:[-64,0],arrowup:[0,64],arrowdown:[0,-64]};
 function panExpandedMap(dx,dy){
+  settleMapWheel();
   if(!mapOpen||mapZoom!=='local'||!mapView?.center)return;
   const [x,z]=mapCenter??mapView.center;
   mapCenter=[x-dx/mapView.scale,z-dy/mapView.scale];
@@ -1564,6 +1566,7 @@ function panExpandedMap(dx,dy){
   });
 }
 expandedCanvas.addEventListener('pointerdown',event=>{
+  settleMapWheel();
   if(!expandedCanvas.classList.contains('pannable')||mapDrag||event.button!==0)return;
   mapDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
   mapDragged=false;
@@ -1587,12 +1590,11 @@ $('map-recenter').addEventListener('click',()=>{
   drawExpandedMap();
   $('close-map').focus({preventScroll:true});
 });
-function syncMapZoom(){
-  const zoom=mapZoom;
-  $('map-zoom').textContent=zoom==='local'?'Whole map':'Near you';
-  $('map-zoom').setAttribute('aria-pressed',String(zoom==='corridor'));
-  drawExpandedMap();
+function syncMapZoomButton(){
+  $('map-zoom').textContent=mapZoom==='local'?'Whole map':'Near you';
+  $('map-zoom').setAttribute('aria-pressed',String(mapZoom==='corridor'));
 }
+function syncMapZoom(){syncMapZoomButton();drawExpandedMap();}
 function setMapZoom(zoom){mapZoom=zoom;syncMapZoom();}
 $('map-zoom').addEventListener('click',()=>setMapZoom(mapZoom==='local'?'corridor':'local'));
 expandedCanvas.addEventListener('click',event=>{
@@ -1635,35 +1637,67 @@ $('map-places').addEventListener('click',event=>{
   selectMapTarget(target);
   setMapZoom('local');
 });
-function zoomMap(factor,point){
+function zoomMap(factor){
+  settleMapWheel();
   if(!mapView||!world.city?.corridor)return;
   const rect=expandedCanvas.getBoundingClientRect();
-  const fromButton=!point;
-  point??=mapView.pointAt(rect.width/2,rect.height/2);
-  if(!point||mapZoom==='corridor'&&factor>=1)return;
-  // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
-  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(3000,mapView.radius*factor));setMapZoom('local');return;} // spec 0109: 3 km, the step it had before the map reached Sheppard
-  const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
-  if(radius>=18000){setMapZoom('corridor');return;}
-  const ratio=radius/mapView.radius;
-  const centre=mapView.center??mapView.pointAt(rect.width/2,rect.height/2);
-  mapCenter=[point[0]+(centre[0]-point[0])*ratio,point[1]+(centre[1]-point[1])*ratio];
-  mapRadius=radius;setMapZoom('local');
+  if(mapZoom==='corridor'){
+    if(factor>=1)return;
+    // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
+    mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(MIN_RADIUS,Math.min(3000,mapView.radius*factor));setMapZoom('local');return; // spec 0109: 3 km, the step it had before the map reached Sheppard
+  }
+  applyMapView(zoomView(mapView,factor,0,0,wholeMapRadius(rect)));
+  syncMapZoom();
+}
+function applyMapView(view){
+  mapZoom=view?'local':'corridor';
+  mapCenter=view?.center??null;
+  if(view)mapRadius=view.radius;
+}
+// Zooming out past the whole map returns to it.
+function wholeMapRadius({width,height}){
+  return mapWhole?.width===width&&mapWhole.height===height?mapWhole.radius:18000;
 }
 $('map-zoom-in').addEventListener('click',()=>zoomMap(.65));
 $('map-zoom-out').addEventListener('click',()=>zoomMap(1/.65));
+// Spec 0136: a full drawing of the map takes far longer than a frame, so while the wheel moves the last drawing
+// is stretched once per frame, and the map is drawn again when the wheel rests (or now and then in a long zoom).
+const mapPicture=document.createElement('canvas');
+let mapWheel=null,mapWheelAt=-Infinity,mapDrawnAt=0,mapDrawCost=0,mapWhole=null;
 expandedCanvas.addEventListener('wheel',event=>{
   if(!mapOpen||!mapView||!world.city?.corridor)return;
   event.preventDefault();
-  const rect=expandedCanvas.getBoundingClientRect();
-  const point=mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top);
-  if(!point)return;
-  if(mapZoom==='corridor'&&event.deltaY>=0)return;
-  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
-  zoomMap(Math.exp(Math.max(-.12,Math.min(.12,delta*.00065))),point);
+  const now=performance.now(),rect=expandedCanvas.getBoundingClientRect();
+  const factor=wheelFactor(event,{gap:now-mapWheelAt,height:rect.height});
+  mapWheelAt=now;
+  if(factor===1)return;
+  if(!mapWheel&&mapZoom==='corridor'&&(factor>1||!mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top)))return;
+  if(!mapWheel){
+    const from={center:mapView.center??mapView.middle,radius:mapView.radius,scale:mapView.scale};
+    mapPicture.width=expandedCanvas.width;mapPicture.height=expandedCanvas.height;
+    mapPicture.getContext('2d').drawImage(expandedCanvas,0,0);
+    mapWheel={from,view:from,frame:0,timer:0};
+  }
+  const dx=event.clientX-rect.left-rect.width/2,dy=event.clientY-rect.top-rect.height/2;
+  const view=zoomView(mapWheel.view,factor,dx,dy,wholeMapRadius(rect));
+  applyMapView(view);syncMapZoomButton();
+  if(!view){drawExpandedMap();return;}
+  mapWheel.view=view;
+  clearTimeout(mapWheel.timer);
+  mapWheel.timer=setTimeout(settleMapWheel,140);
+  mapWheel.frame||=requestAnimationFrame(()=>{
+    if(!mapWheel)return;
+    mapWheel.frame=0;
+    if(!mapOpen)return;
+    if(performance.now()-mapDrawnAt>Math.max(400,mapDrawCost*5))settleMapWheel();
+    else drawPreview(expandedCanvas,mapPicture,mapWheel.from,mapWheel.view);
+  });
 },{passive:false});
+function settleMapWheel(){if(mapWheel&&mapOpen)drawExpandedMap();}
 function refreshMapDetail(){minimapFrame=null;if(mapOpen)drawExpandedMap();}
 function drawExpandedMap(){
+  if(mapWheel){clearTimeout(mapWheel.timer);cancelAnimationFrame(mapWheel.frame);mapWheel=null;}
+  const drawStart=performance.now();
   ensureMapDetail(world,refreshMapDetail);
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
@@ -1672,6 +1706,8 @@ function drawExpandedMap(){
   updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
     known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
+  mapDrawnAt=performance.now();mapDrawCost=mapDrawnAt-drawStart;
+  if(mapView&&mapZoom==='corridor'){const {width,height}=expandedCanvas.getBoundingClientRect();mapWhole={width,height,radius:mapView.radius};}
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
 
   if(mapCenter&&mapView?.center)mapCenter=mapView.center;
