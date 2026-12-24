@@ -1,7 +1,7 @@
 // Spec 0106 (V18): shops and restaurants. Data-driven definitions on top of the one economy: a shop is an establishment id, the
 // anchor it is used from (an existing interaction anchor of a landmark, never an invented place) and the product ids it lists.
 // It carries no price (economy.js owns them), no effect and no memory binding. Second Cup's four drinks are the owner's menu, with the iced coffee
-// last (spec 0137: it opens memory 07);
+// last (spec 0142: it opens memory 07);
 // the bar and restaurant bindings below are PROVISIONAL (spec 0106): they only wire the shared beer, soft drink and meal products
 // to places that already exist so the loop can be tried, and the owner replaces them with the real menus and places.
 import {PRODUCTS} from './economy.js';

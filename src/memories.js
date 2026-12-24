@@ -48,7 +48,7 @@ export const memories=[{
   {spot:'bathtub',number:6,texts:MEMORY_TEXTS['home-bathtub'],style:'postcard',image:{src:'/assets/memories/bathtub-illustration.webp'},motion:'bathtub',long:'extra',demo:false},
 ].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
   image:null,cover:{src:`/assets/memories/album/home-${spot}.webp`},visual:'glow',demo:true,...entry})),
-// Spec 0137: the seventh one opens after an iced coffee at Second Cup. `scene`: its card is a whole picture, a table with the words on a sheet of paper.
+// Spec 0142: the seventh one opens after an iced coffee at Second Cup. `scene`: its card is a whole picture, a table with the words on a sheet of paper.
 localizeMemory({id:'second-cup',number:7,regionId:'toronto',rarity:'normal',place:'Second Cup, 415 Spadina Rd',texts:MEMORY_TEXTS['second-cup'],style:'postcard',
   scene:'cafe',image:{src:'/assets/memories/second-cup-illustration.webp'},cover:{src:'/assets/memories/album/second-cup.webp'},motion:'second-cup',visual:'glow',demo:false,
   trigger:{type:'purchase',locationId:'second-cup',productId:'iced-coffee'}})];

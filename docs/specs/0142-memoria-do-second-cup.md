@@ -1,6 +1,6 @@
-# 0137 · Memória 07: o iced coffee no Second Cup
+# 0142 · Memória 07: o iced coffee no Second Cup
 
-- **Status:** implementada (validação do dono pendente)
+- **Status:** implementada (aprovada pelo dono em 2026-12-24)
 - **Data:** 2026-12-24
 - **Área:** memorias, ui, assets
 - **Depende de:** 0123 (postcard e idiomas), 0125 (álbum), 0128 (ilustração em movimento e imagens fora do repositório), 0106 (compras e gatilhos), 0088 (Second Cup)

@@ -43,4 +43,4 @@ Para a próxima memória: dar o próximo `number`, um `cover` em `public/assets/
 
 ## Notas posteriores
 *(append-only)*
-- 2026-12-24 · [0137](0137-memoria-do-second-cup.md): a memória do High Park foi para o bloco 15; o 07 é a do Second Cup.
+- 2026-12-24 · [0142](0142-memoria-do-second-cup.md): a memória do High Park foi para o bloco 15; o 07 é a do Second Cup.

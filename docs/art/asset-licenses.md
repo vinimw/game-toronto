@@ -56,4 +56,4 @@ O estudo do quimono foi derivado do STL `asian-girl-in-kimono.stl` fornecido pel
 
 - **Álbum de memórias (spec 0125):** `public/assets/memories/album/header.webp`, recorte do modelo fornecido pelo usuário (`docs/references/memories/album-modelo.webp`); autoria e licença de redistribuição não informadas. As outras miniaturas são fotos do próprio jogo. Montagem em `tools/art/build_memory_album.py`.
 - **Source Serif 4 (spec 0125):** `source-serif-4-700.woff2`, pacote `@fontsource/source-serif-4` 5.3.2, SIL Open Font License 1.1, copiada em `public/assets/memories/fonts/OFL.txt`.
-- **Ilustrações das seis memórias da casa (spec 0128) e da memória do Second Cup (spec 0137):** fornecidas pelo usuário e hospedadas por ele fora do repositório; a cópia local fica em `assets/memory-uploads/`, ignorada pelo git. Autoria e licença de redistribuição não informadas.
+- **Ilustrações das seis memórias da casa (spec 0128) e da memória do Second Cup (spec 0142):** fornecidas pelo usuário e hospedadas por ele fora do repositório; a cópia local fica em `assets/memory-uploads/`, ignorada pelo git. Autoria e licença de redistribuição não informadas.

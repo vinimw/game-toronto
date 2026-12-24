@@ -268,7 +268,7 @@ test('spec 0128: a dish unlocks the kitchen memory a coffee the coffee one and a
   assert.deepEqual(make({objectId:PICK_UP}),only('home-delivery'));
 });
 
-test('spec 0137: memory 07 opens after an iced coffee at Second Cup, and nothing else opens it',()=>{
+test('spec 0142: memory 07 opens after an iced coffee at Second Cup, and nothing else opens it',()=>{
   const cup=memories.find(m=>m.id==='second-cup');
   assert.equal(cup.number,7,'as its postcard says');assert.equal(rarityOf(cup),'normal');
   const gs=createGameState({getItem:()=>null,setItem(){}}),engine=createProgression(gs,{memories});

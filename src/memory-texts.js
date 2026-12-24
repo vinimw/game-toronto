@@ -216,7 +216,7 @@ export const MEMORY_TEXTS={
       imageAlt:'욕실에 있는 두 사람. 그녀는 자랑스럽게 팔을 들고, 그는 몸을 기울여 냄새를 맡으며 엄지를 치켜세운다.',
     },
   },
-  // Spec 0137: at Second Cup, after an iced coffee.
+  // Spec 0142: at Second Cup, after an iced coffee.
   'second-cup':{
     en:{
       label:'SECOND CUP · MEMORY 07',

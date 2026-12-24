@@ -50,7 +50,7 @@ const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
 
 // In letters; a Korean one is as wide as two.
 const titleWidth=title=>title.length+(title.match(/[\uac00-\ud7a3]/g)?.length??0);
-// Spec 0123: paper, stamp and drawings are pictures; every word is text. Spec 0137: with a `scene` the whole card is one picture, stamp and
+// Spec 0123: paper, stamp and drawings are pictures; every word is text. Spec 0142: with a `scene` the whole card is one picture, stamp and
 // branch included, and `image` is its left side cut out, for narrow screens.
 function postcardMarkup(memory,rarity){
   const src=imagePath(memory),last=memory.paragraphs.length-1;

@@ -1,4 +1,4 @@
-"""Spec 0137: cut the Second Cup memory into its table, its couple and the layers that move over them.
+"""Spec 0142: cut the Second Cup memory into its table, its couple and the layers that move over them.
 
     python3 tools/art/build_second_cup_postcard.py path/to/7.jpeg
 

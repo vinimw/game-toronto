@@ -477,7 +477,7 @@
   .postcard[data-long=extra]:lang(ko) .postcard-message { font-size: clamp(12.5px, 3.5dvh, 19px); line-height: 1.28; }
 }
 
-/* Spec 0137: a card that is one whole picture (`scene`): a café table with a photo, the couple and a sheet of paper for the words. */
+/* Spec 0142: a card that is one whole picture (`scene`): a café table with a photo, the couple and a sheet of paper for the words. */
 .modal-layer:has([data-scene=cafe]) .modal-backdrop { background: radial-gradient(circle at 30% 25%, #6b3a22, #2a150f 60%, #160a07); }
 .modal-card:has([data-scene]) { max-width: calc((100dvh - 124px) * 1.502 + 144px); }
 .postcard[data-scene] { display: block; min-height: 66.59cqw; border-radius: 1.2cqw; background: #2c1610; }
