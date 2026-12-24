@@ -23,6 +23,7 @@ import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {buildYongeStreetLife} from './yonge-street-life.js';
+import {buildCouchMonster} from './couch-monster.js';
 import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
@@ -464,6 +465,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
+  // Spec 0143: the bronze elephant outside the Art Gallery of Ontario.
+  const elephant=buildCouchMonster(id,quality);
+  if(elephant){root.add(elephant.root);obstacles.push(...elephant.obstacles);cameraObstacles.push(...elephant.cameraObstacles);disposers.push(()=>elephant.dispose());}
   const residents=buildStreetResidents(id,residentModel,quality);
   if(residents){root.add(residents.mesh);obstacles.push(...residents.obstacles);disposers.push(()=>residents.dispose());}
   // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.
