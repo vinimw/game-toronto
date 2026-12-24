@@ -1,6 +1,11 @@
 import {deckRing} from './waterfront-geo.js';
 import {corridorPolyline} from './toronto-city.js';
 import {placeKind,drawPlaceIcon,drawObjectiveRing} from './map-icons.js';
+import {latLonToLocal,localToLatLon} from './geo.js';
+import {HIGH_PARK_GATE,WOODBINE_ORIGIN} from './regions.js';
+
+// Spec 0131: Woodbine Beach in the city's own frame (it is a separate scene, 4 km past the end of the walkable corridor).
+export const WOODBINE_ON_CITY_MAP=latLonToLocal(...(({lat,lon})=>[lat,lon])(localToLatLon([232,33],WOODBINE_ORIGIN)),HIGH_PARK_GATE);
 
 // Spec 0018: in Toronto the map frames the whole extract. Three states: the playable box (drawn in
 // full), the surroundings (visual context only, from the sectors' overview streets) and what is not
@@ -305,6 +310,15 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       drawPlaceIcon(ctx,placeKind(arrival),sx,sy,8,{done:arrival.reached}); // spec 0130
       label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4,marker:arrival.entrance});
       if(arrival.next){const [dx,dy]=xy(arrival.destination);drawObjectiveRing(ctx,dx,dy,14);}
+    }
+    // Spec 0131: the beach, at its real place. Past the frame it is pinned to the edge, on the line from the middle of the map, like a signpost.
+    if(corridor&&zoom==='corridor'){
+      const [bx,by]=xy(WOODBINE_ON_CITY_MAP),inset=22;
+      const px=Math.min(width-inset-60,Math.max(inset,bx)),py=Math.min(height-inset-12,Math.max(inset+8,by));
+      drawPlaceIcon(ctx,'beach',px,py,9,{done:false});
+      ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='right';ctx.fillStyle='#8a5a12';
+      ctx.fillText('Woodbine Beach',px-14,py-2);ctx.font='600 9px system-ui';ctx.fillStyle='#6d6658';ctx.fillText(bx>width||bx<0||by>height||by<0?'→ Line 2 · Woodbine':'Line 2 · Woodbine',px-14,py+9);
+      ctx.restore();
     }
     // Spec 0108: district names go through the same overlap check as every other label (lowest priority).
     if(corridor)for(const d of DISTRICTS){
