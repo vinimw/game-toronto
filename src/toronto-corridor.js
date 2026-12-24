@@ -54,6 +54,17 @@ function landmarkRings(list){
 }
 
 // The sector as a small world for the street and building builders.
+// Spec 0135: OSM outlines a raised connector between two wings of one building as part of the ground-level outline (Nestle Canada on Sterling Rd), which put a brick wall
+// across the street under it. The connector's own building:part keeps its raised level; the outline splits into the two wings.
+const WING_CUTS=new Map([[67741496,{connector:[[1681.68,-73.4],[1682.82,-69.74],[1659.41,-62.7],[1658.44,-66.27]]}]]);
+export function splitConnector(b){
+  const cut=WING_CUTS.get(b.osmId);if(!cut)return [b];
+  const ring=b.points.slice(0,-1),near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05,at=q=>ring.findIndex(p=>near(p,q));
+  const [a,c,d,e]=cut.connector.map(at);if([a,c,d,e].some(i=>i<0))return [b];
+  // ring runs e(1658,-66) -> a(1681,-73) ... c(1682,-69) -> d(1659,-62) ...; wing 1 is a..c, wing 2 is d..e
+  const span=(i,j)=>{const out=[];for(let k=i;;k=(k+1)%ring.length){out.push(ring[k]);if(k===j)break;}out.push(out[0]);return out;};
+  return [{...b,points:span(a,c)},{...b,osmId:b.osmId+'b',points:span(d,e)}];
+}
 export function corridorWorld(world,data){
   // Spec 0086: the private service ways OSM draws on top of the streetcar tracks are not streets.
   const trams=tramWays(data.rails),trackRoads=trackRoadIds(data.roads,trams);
@@ -68,7 +79,7 @@ export function corridorWorld(world,data){
   // Spec 0113: the city now has thousands of these outlines, so only those whose box overlaps are sampled.
   const rings=data.district==='cn-tower'?landmarkRings(world.city?.landmarks?.landmarks):[];
   const own=b=>{if(!rings.length)return false;const box=ringBox(b.points);return rings.some(r=>!boxesApart(box,r.box)&&insideShare(b.points,r.points)>=.4);};
-  const buildings=data.buildings.filter(b=>!own(b)).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
+  const buildings=data.buildings.filter(b=>!own(b)).flatMap(b=>splitConnector(b)).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
   const features=[...roads,...walks,...edge,...buildings];
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
   const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds,tracks:trackIndex(trams)}).features;

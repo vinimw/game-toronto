@@ -31,3 +31,6 @@ A rampa de 24–31 % na entrada oeste da Bloor E (7590, -2194) é a descida real
 ## Revisão 2 (passarela de vidro sobre a Mount Pleasant, 6884 m E · 2043 m N)
 - A personagem não passava pela Mount Pleasant sob a passarela de vidro entre os dois prédios: a passarela (OSM 995774008) tem `building:min_level=1` e `layer=1`, sem `min_height`, e a faixa de recuo de fachada (spec 0083) criava barreiras invisíveis na rua sob ela. `raised()` em `corridorWorld` agora também vale para `building:min_level` ≥ 1 (sem recuo e sem fachada).
 - Varredura em todos os setores: 20 prédios ou partes elevados cruzam ruas de carro. Com as personagens andando pelos eixos das ruas, só restou bloqueio em `Sterling Road` (1672,-67): o prédio industrial 67741496 (Nestlé, `layer=1`) tem o contorno inteiro sobre a rua, com a parte elevada só no conector; fica como pendência (não pedido).
+
+## Revisão 3 (Sterling Road, Nestlé Canada)
+- O contorno do prédio industrial 67741496 inclui o conector elevado entre as duas alas como parte do contorno no chão (a parte 1563400794 tem `min_level=2`), e isso era uma parede de tijolo sobre a Sterling Road (1672,-67): o jogador parava dos dois lados. `splitConnector` (em `corridorWorld`) divide o contorno nas duas alas; o conector continua sendo a parte elevada.

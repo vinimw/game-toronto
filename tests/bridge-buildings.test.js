@@ -54,3 +54,12 @@ test('a passage raised by building:min_level has no facing edge over the street'
   const mine=p=>b.points.some(q=>q[0]===p[0]&&q[1]===p[1]);
   assert.ok(!w.facing.some(e=>mine(e.a)&&mine(e.b)&&Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])>10),'no long facing edge (the walls over the street) on the passage');
 });
+
+// Spec 0135: Sterling Rd runs under the raised connector of the Nestle building: the ground-level outline is split into its two wings.
+test('Sterling Rd is not crossed by a ground-level outline of the Nestle building',async()=>{
+  const data=await read('toronto_8_-1'),w=corridorWorld({city:{}},data);
+  const road=data.roads.find(r=>r.name==='Sterling Road'&&r.points.some(p=>Math.abs(p[0]-1672)<12));
+  const wings=w.features.filter(f=>f.kind==='building'&&String(f.osmId).startsWith('67741496'));
+  assert.equal(wings.length,2,'two wings');
+  assert.ok(!wings.some(f=>crosses(f.points,road.points)),'no outline crosses the street');
+});
