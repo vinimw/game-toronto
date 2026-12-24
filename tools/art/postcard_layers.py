@@ -1,4 +1,4 @@
-"""Spec 0128: what the pictures of the memory postcards share (build_kitchen_, build_coffee_, build_delivery_ and build_bathtub_postcard.py).
+"""Spec 0128: what the pictures of the memory postcards share (build_kitchen_, build_coffee_, build_delivery_, build_bathtub_ and build_second_cup_postcard.py).
 
 A Postcard is the couple's frame of the owner's illustration, 680 x 880, with the painted oval. Its layers are saved at that same size.
 Needs Pillow, NumPy and opencv-python-headless.
@@ -27,6 +27,14 @@ def smooth(a, b, x):
 
 
 oval = 1 - smooth(1.0, 1.035, radius)
+
+
+def use_frame(box):
+    """For a picture without the oval: its layers are the size of `box` (left, top, right, bottom). Call it before anything else here."""
+    global BOX, W, H, yy, xx, oval
+    BOX, W, H = box, box[2] - box[0], box[3] - box[1]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    oval = np.ones((H, W), np.float32)
 
 
 def polygon(points):
@@ -106,8 +114,8 @@ class Postcard:
         lids = lids * (1 - ink[..., None] * .92) + np.array([48, 24, 16], np.float32) * ink[..., None] * .92
         self.save('blink', lids, soft(mask, 1.6) * oval)
 
-    def finish(self, cover):
+    def finish(self, cover, prefix='home-'):
         """The album cover (840 x 600, cut at left, top, right, bottom of the picture). None of these files goes to the repository."""
         x0, y0, x1, y1 = cover
-        Image.fromarray(self.src[y0:y1, x0:x1]).resize((840, 600), Image.LANCZOS).save(OUT / f'album/home-{self.name}.webp', quality=82, method=6)
+        Image.fromarray(self.src[y0:y1, x0:x1]).resize((840, 600), Image.LANCZOS).save(OUT / f'album/{prefix}{self.name}.webp', quality=82, method=6)
         print(*(f'{p.name} {p.stat().st_size}' for p in sorted(OUT.glob(self.name + '-*'))), sep='\n')

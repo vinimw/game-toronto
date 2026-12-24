@@ -476,8 +476,8 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
 });
 updateMemoryProgress();
 function updateMemoryProgress(){
-  // The mission card is about the park's memory; the home ones (spec 0118) only count in the album.
-  const mission=memories.filter(memory=>memory.regionId!==HOME_ID),count=mission.filter(memory=>isUnlocked(memory.id)).length;
+  // The mission card is about the park's memory; the owner's own (specs 0118 and 0137) only count in the album.
+  const mission=memories.filter(memory=>memory.regionId==='high-park'),count=mission.filter(memory=>isUnlocked(memory.id)).length;
   // The button says how much of what can be found is found; the album counts its blocks, empty ones included.
   const {found,total,percent}=memoryProgress(gameState.state,memories);
   $('album-count').textContent=percent+'%';$('album-bar').style.width=percent+'%';
@@ -1152,27 +1152,28 @@ function startHomeTask(kind,option){
   closeModal();showToast(started.message,option.seconds*1000+600);
   postcardSounds?.prepare('normal');
 }
-// Spec 0128: a postcard unlocked by what she cooked, brewed or took at the door. It waits for any open panel to close, and the note about it waits for the card.
+// Spec 0128: a postcard unlocked by what she cooked, brewed, took at the door or bought (spec 0137). It waits for any open panel to close, and the note about it waits for the card.
 let servedMemory=null,servedNote='';
 function presentServed(){
   if(!servedNote||modalOpen||mapOpen)return;
   if(servedMemory){const memory=servedMemory;servedMemory=null;showMemory(memory,{firstOpening:true,entrance:true});return;}
   showToast(servedNote,6500);servedNote='';
 }
-// Tells her what happened at home; a postcard it unlocks opens first.
+// Tells her what happened and what it unlocked; a postcard opens first, so the note does not announce it.
+function announceUnlocks(message,duration){
+  const {achievements,memories:found}=flushUnlocks(),card=found.find(memory=>memory.style==='postcard');
+  const note=message+unlockText({achievements,memories:found.filter(memory=>memory!==card)});
+  if(card){servedMemory=card;servedNote=note;hideToast();}
+  else showToast(note,duration);
+}
 function announceHome(message,objectId){
   const unlocked=progression.handle({type:'interaction',objectId});
-  const card=unlocked.memories.find(memory=>memory.style==='postcard');
-  if(card){updateMemoryProgress();unlocked.memories=unlocked.memories.filter(memory=>memory!==card);} // it opens, so the toast does not announce it
   if(unlocked.memories.length||unlocked.achievements.length){unlockNotes.push(unlocked);updateMemoryProgress();}
-  const note=message+unlockText(flushUnlocks());
-  if(card){servedMemory=card;servedNote=note;hideToast();}
-  else showToast(note,6500);
+  announceUnlocks(message,6500);
 }
 const homeWork=option=>option===COFFEE?'coffee':HOME_MENUS.stove.options.includes(option)?'stove':null;
 function updateHome(dt){
   if(!stats.home||manager.loading)return;
-  presentServed();
   const finished=homeActions.tick(dt);
   if(stats.home.revision!==homeActions.revision){
     const task=homeWork(homeActions.task?.option);
@@ -1189,10 +1190,9 @@ function updateHome(dt){
 function buyProduct(shop,productId,{fromMenu=false}={}){
   const result=economy.purchase({eventId:economy.nextEventId(`${shop.id}:${productId}`),locationId:shop.id,productId});
   if(result.ok){renderWallet();renderBagCount();applyEffects(true);}
-  const notes=result.ok?unlockText(flushUnlocks()):'';
   if(fromMenu&&!result.ok){showShopMenu(shop,result.message);return;}
   if(fromMenu)closeModal();
-  showToast(result.message+notes,result.ok?3600:3200);
+  if(result.ok)announceUnlocks(result.message,3600);else showToast(result.message,3200);
 }
 function showShopMenu(shop,message=null){
   showModal(shopMenuMarkup(shop,{wallet:economy.balance(),message,effects:economy.effects}));
@@ -2083,6 +2083,7 @@ function animate(now){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
   }
+  if(!manager.loading)presentServed();
   updateHome(dt);
   if(ferryBusy)rideFerry(dt);
   else if(ridingStreetcar())rideStreetcar(dt);

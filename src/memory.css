@@ -476,3 +476,80 @@
   .postcard[data-long=extra] .postcard-message { font-size: clamp(12px, 3.35dvh, 18px); line-height: 1.28; }
   .postcard[data-long=extra]:lang(ko) .postcard-message { font-size: clamp(12.5px, 3.5dvh, 19px); line-height: 1.28; }
 }
+
+/* Spec 0137: a card that is one whole picture (`scene`): a café table with a photo, the couple and a sheet of paper for the words. */
+.modal-layer:has([data-scene=cafe]) .modal-backdrop { background: radial-gradient(circle at 30% 25%, #6b3a22, #2a150f 60%, #160a07); }
+.modal-card:has([data-scene]) { max-width: calc((100dvh - 124px) * 1.502 + 144px); }
+.postcard[data-scene] { display: block; min-height: 66.59cqw; border-radius: 1.2cqw; background: #2c1610; }
+.postcard[data-scene]::before { display: none; }
+.postcard-scene { inset: 0; width: 100%; border-radius: inherit; }
+.postcard[data-scene] .postcard-picture { position: absolute; left: 0; top: 0; width: 51.282%; aspect-ratio: 640 / 831; margin: 0; }
+.postcard[data-scene] .postcard-picture::before { display: none; }
+.postcard[data-scene] .postcard-words { min-height: 66.59cqw; margin-left: 43.4cqw; padding: 3.6cqw 6.4cqw 8cqw 0; }
+.postcard[data-scene] .postcard-label { align-self: center; margin: 0 7cqw 0 0; font-size: 1.4cqw; }
+.postcard[data-scene] .postcard-title, .postcard[data-scene]:lang(ko) .postcard-title { width: 41cqw; margin: .5cqw 0 0; font-size: 5cqw; line-height: 1.1; white-space: nowrap; }
+.postcard[data-scene]:lang(ko) .postcard-title { font-size: 3.5cqw; line-height: 1.5; }
+.postcard[data-scene] .postcard-divider { margin: 0 0 0 9.5cqw; }
+.postcard[data-scene] .postcard-message, .postcard[data-scene]:lang(ko) .postcard-message { margin: 1.3cqw 0 0; font-size: 1.8cqw; line-height: 1.32; }
+.postcard[data-scene]:lang(ko) .postcard-message { font-size: 1.95cqw; }
+.postcard[data-scene] .postcard-message p { max-width: none; margin-bottom: .75em; }
+.postcard[data-scene] .postcard-message p:last-child { margin: 0 0 0 4.4cqw; }
+.postcard[data-scene] .memory-languages { gap: 4px; margin-left: 7.5cqw; padding-top: 4px; }
+.postcard[data-scene] .memory-languages button { padding: 0 min(14px, 1.4cqw); }
+[data-rarity=normal] .postcard[data-scene] .postcard-shine { display: none; }
+.postcard-motion-tassel { transform-origin: 18.6% 57.5%; }
+.postcard-motion-hand { transform-origin: 63.3% 81.2%; }
+[data-motion=second-cup] .postcard-motion-flowers { transform-origin: 10.6% 88.8%; }
+[data-motion=second-cup] .postcard-motion-steam { transform-origin: 64.4% 81%; }
+@media (prefers-reduced-motion: no-preference) {
+  .postcard-motion-tassel { animation: cafe-tassel 3.6s ease-in-out infinite alternate; }
+  .postcard-motion-hand { animation: cafe-whisper 5.6s ease-in-out infinite; }
+  [data-motion=second-cup] .postcard-motion-flowers { animation: coffee-flowers 4.4s ease-in-out infinite alternate; }
+  [data-motion=second-cup] .postcard-motion-steam { animation: coffee-steam 4.4s linear infinite; }
+  [data-motion=second-cup] .postcard-motion-glow { animation: coffee-sun 4.6s ease-in-out infinite alternate; }
+}
+@keyframes cafe-tassel { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+/* He whispers: the hand flutters by his mouth twice, then rests. */
+@keyframes cafe-whisper {
+  0%, 58%, 100% { transform: rotate(0); }
+  12% { transform: rotate(-1.5deg); }
+  22% { transform: rotate(-.3deg); }
+  32% { transform: rotate(-1.3deg); }
+  42% { transform: rotate(-.2deg); }
+}
+/* Narrow or low screens: only the cut-out left side, and the words on a sheet of paper below it or beside it. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard-scene { display: none; }
+  .postcard[data-scene] { background: radial-gradient(circle at 40% 20%, #4a2718, #2c1610 70%); border-radius: 22px; overflow: hidden; }
+  .postcard[data-scene] .postcard-picture { position: relative; }
+  .postcard[data-scene] .postcard-words { display: flex; min-height: 0; background: url('/assets/memories/paper.webp') 0 0 / 540px, #fde9d2; box-shadow: 0 0 14px #0008; }
+  .postcard[data-scene] .postcard-label { align-self: flex-start; margin: 0; }
+  .postcard[data-scene] .postcard-title, .postcard[data-scene]:lang(ko) .postcard-title { width: auto; }
+  .postcard[data-scene] .postcard-message p { margin-bottom: .5em; }
+  .postcard[data-scene] .postcard-message p:last-child { margin: 0; }
+  .postcard[data-scene] .memory-languages { gap: 6px; margin-left: 0; }
+  .postcard[data-scene] .memory-languages button { padding: 0 12px; }
+}
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard[data-scene] { display: flex; min-height: calc(100dvh - var(--top) - var(--bottom)); padding: 0; }
+  .postcard[data-scene] .postcard-picture { flex: 1 1 160px; width: auto; aspect-ratio: auto; }
+  /* The couple fills the space; of the photo above them only the lower part is seen. */
+  .postcard[data-scene] .postcard-picture img { inset: auto 0 0; width: auto; max-width: none; height: 145%; margin: 0 auto; -webkit-mask: linear-gradient(90deg, #0000, #000 12%); mask: linear-gradient(90deg, #0000, #000 12%); }
+  .postcard[data-scene] .postcard-words { margin: 0; padding: 12px 22px 14px; }
+  .postcard[data-scene] .postcard-label { order: 0; font-size: 11px; }
+  .postcard[data-scene] .postcard-title, .postcard[data-scene]:lang(ko) .postcard-title { align-self: center; margin: 2px 0 0; font-size: min(10cqw, 5dvh); }
+  .postcard[data-scene]:lang(ko) .postcard-title { font-size: min(6.6cqw, 4dvh); }
+  .postcard[data-scene] .postcard-divider { margin: 0; }
+  .postcard[data-scene] .postcard-message, .postcard[data-scene]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); }
+}
+@media (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .modal-card:has([data-scene]) { max-width: 1080px; }
+  .postcard[data-scene] { display: grid; min-height: calc(100dvh - 24px); }
+  .postcard[data-scene] .postcard-picture { width: auto; height: calc(100dvh - 24px); }
+  .postcard[data-scene] .postcard-words { margin: 0; padding: 2.4dvh 24px; }
+  .postcard[data-scene] .postcard-label { font-size: max(10px, min(2.6dvh, 1.6cqw)); }
+  .postcard[data-scene] .postcard-title { font-size: min(8.6dvh, 4.8cqw); }
+  .postcard[data-scene]:lang(ko) .postcard-title { font-size: min(6.4dvh, 3.4cqw); }
+  .postcard[data-scene] .postcard-divider { margin: 0; }
+  .postcard[data-scene] .postcard-message, .postcard[data-scene]:lang(ko) .postcard-message { margin-top: 1.2dvh; font-size: clamp(12px, 3.3dvh, 18px); line-height: 1.26; }
+}

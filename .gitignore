@@ -53,7 +53,7 @@ Desktop.ini
 # Third-party and local source assets (Fab downloads, videos, character sources): never versioned
 /assets/
 
-# Pictures of the six home memories (spec 0128): they live in assets/memory-uploads/ and on the owner's host, never here
+# Pictures of the owner's memories (specs 0128 and 0137): they live in assets/memory-uploads/ and on the owner's host, never here
 /public/assets/memories/kitchen-*.webp
 /public/assets/memories/album/home-kitchen.webp
 /public/assets/memories/coffee-*.webp
@@ -66,3 +66,5 @@ Desktop.ini
 /public/assets/memories/album/home-bed.webp
 /public/assets/memories/balcony-*.webp
 /public/assets/memories/album/home-balcony.webp
+/public/assets/memories/second-cup-*.webp
+/public/assets/memories/album/second-cup.webp

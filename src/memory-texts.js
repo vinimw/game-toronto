@@ -216,4 +216,40 @@ export const MEMORY_TEXTS={
       imageAlt:'욕실에 있는 두 사람. 그녀는 자랑스럽게 팔을 들고, 그는 몸을 기울여 냄새를 맡으며 엄지를 치켜세운다.',
     },
   },
+  // Spec 0137: at Second Cup, after an iced coffee.
+  'second-cup':{
+    en:{
+      label:'SECOND CUP · MEMORY 07',
+      title:'Over coffee and plans',
+      paragraphs:[
+        'My love, it feels so good to remember our coffees at Second Cup. Between sips, we’d talk, make plans, and simply enjoy each other’s company.',
+        'That was where you met your “best friend,” Paul. Hahaha. I always found your reaction so funny and sweet when you saw him, because you didn’t really want to chat much.',
+        'But he did end up recommending a few places where we could go out and eat together, just the two of us.',
+        'That café holds so many funny stories and so much of our affection. I love remembering all of it with you. I love you so much, my love.',
+      ],
+      imageAlt:'The two of them at a café table: she sips her coffee and glances at him while he whispers to her behind his hand. Over them, a photo of Second Cup on Spadina Road.',
+    },
+    'pt-BR':{
+      label:'SECOND CUP · LEMBRANÇA 07',
+      title:'Entre cafés e planos',
+      paragraphs:[
+        'Meu amor, como é bom lembrar dos nossos cafés no Second Cup. Entre um gole e outro, a gente conversava, fazia planos e aproveitava a companhia um do outro.',
+        'Foi ali que você conheceu o seu “melhor amigo”, o Paul. Hahaha. Eu achava tão engraçadinha a sua reação quando via ele, porque você não queria conversar muito.',
+        'Mas ele acabou nos indicando alguns lugares para sairmos e comermos juntos, só nós dois.',
+        'Esse café guardou tantas histórias engraçadas e tanto carinho nosso. Eu amo lembrar de tudo isso com você. Te amo muito, meu amor.',
+      ],
+      imageAlt:'Os dois à mesa do café: ela toma um gole e olha para ele, que cochicha com a mão na boca. Acima deles, uma foto do Second Cup na Spadina Road.',
+    },
+    ko:{
+      label:'SECOND CUP · 추억 07',
+      title:'커피 한 잔에 담긴 이야기와 계획',
+      paragraphs:[
+        '자기야, Second Cup에서 함께 마시던 커피를 떠올리면 참 좋아. 한 모금씩 마시면서 이야기도 나누고, 이런저런 계획도 세우고, 그냥 서로 곁에 있는 시간을 즐겼잖아.',
+        '거기서 네 “절친” 폴도 만났지. 하하. 사실 넌 별로 오래 이야기하고 싶지 않았잖아. 그래서 그를 볼 때마다 네가 보이던 반응이 난 참 귀엽고 웃겼어.',
+        '그래도 그가 우리 둘이 데이트하면서 함께 밥 먹으러 갈 만한 곳을 몇 군데 알려주기도 했지.',
+        '그 카페에는 웃긴 이야기들도, 우리가 나눈 사랑도 참 많이 담겨 있어. 너와 그 모든 순간을 추억하는 게 좋아. 정말 많이 사랑해, 자기야.',
+      ],
+      imageAlt:'카페 테이블에 앉은 두 사람. 그녀는 커피를 마시며 그를 바라보고, 그는 손으로 입을 가린 채 속삭인다. 위에는 스파다이나 로드의 Second Cup 사진이 있다.',
+    },
+  },
 };

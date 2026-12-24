@@ -48,3 +48,4 @@ As três tarefas entram numa única PR porque formam uma cadeia de dependência:
 - 2026-12-23 · [0127](0127-quadra-da-kream-na-yonge.md): loja `kream` com o produto único `ddujjonku` ($18, definido pelo dono) e o descritor `kream-ddujjonku` para a memória futura.
 - 2026-12-23 · [0125](0125-album-de-memorias.md): o álbum deixou de ser lista e passou a ter blocos numerados, com data da descoberta e conquistas em aba própria.
 - [0126](0126-salvar-e-continuar-em-outro-aparelho.md): o save viaja entre aparelhos, e dois saves divergentes são juntados.
+- 2026-12-24 · [0137](0137-memoria-do-second-cup.md): o iced coffee passou a ser o último do cardápio do Second Cup e abre a memória 07.
