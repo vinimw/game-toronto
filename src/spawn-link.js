@@ -23,10 +23,11 @@ import {churchillAnchors} from './park-dressing.js';
 import {MEMORY_SPOTS} from './home/home-layout.js';
 import {riverdaleAnchors} from './riverdale-park.js';
 import {downtownAnchors} from './downtown-east.js'; // Spec 0119
+import {exhibitionAnchors} from './exhibition-place.js'; // Spec 0133
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [residentTestSpawn(),...riverdaleAnchors(),...downtownAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
+  return [residentTestSpawn(),...riverdaleAnchors(),...downtownAnchors(),...exhibitionAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
     ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`

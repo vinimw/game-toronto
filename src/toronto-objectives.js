@@ -12,6 +12,7 @@ import {spadinaEntrance} from './spadina-house.js';
 import {izakayaEntrance} from './baldwin-23.js';
 import {LOOKOUT} from './riverdale-park.js';
 import {sankofaArrival} from './downtown-east.js';
+import {EXHIBITION_PLACES,exhibitionArrivals} from './exhibition-place.js';
 import {villageShopAnchors} from './village-shops.js';
 // Arrival points of the Toronto scene in walking order (docs/specs/0018): High Park Station
 // (spec 0015), then east along Bloor St W to Keele and Dundas West. Reaching any of them records a
@@ -56,6 +57,8 @@ export const TORONTO_ARRIVALS=[
     .map(([id,name,where])=>({id,name,full:name+' Station',discovery:true,reached:`${name} station discovered, ${where} It is now available on the subway.`})),
   {id:'sankofa-square',name:'Sankofa Square',full:'Sankofa Square · Yonge-Dundas',discovery:true,place:true,address:'1 Dundas St E',
     reached:'Sankofa Square discovered, at Yonge St and Dundas St: the square of screens and billboards, with the Eaton Centre beside it.'},
+  // Spec 0133: Exhibition Place and the airport's mainland terminal (discoveries on the way, never objectives).
+  ...EXHIBITION_PLACES.map(p=>({id:p.id,name:p.name,full:p.full,place:true,discovery:true,address:p.address,reached:p.reached})),
   // Spec 0127: Kream, a memory place (its memory is written later): a discovery at its door.
   {id:'kream',name:'Kream',full:'Kream · Yonge St',discovery:true,place:true,address:'526 Yonge St',
     reached:'You found Kream, at 526 Yonge St, just south of Breadalbane St. They sell Ddujjonku, the chewy pistachio sweet. Wellesley Station is a short walk north.'},
@@ -186,6 +189,7 @@ export function torontoArrivals(city){
       return [l.id,{destination:e.point,entrance:e.point,arrivalRadius:7}];})),
     ...kreamArrival(city.landmarks?.landmarks), // spec 0127
     ...(city.corridorStations?.length?{'sankofa-square':sankofaArrival()}:{}), // Spec 0119
+    ...exhibitionArrivals(), // Spec 0133
     ...(city.riverdale?{'riverdale-park':{destination:[LOOKOUT.x,LOOKOUT.z],entrance:[LOOKOUT.x,LOOKOUT.z],arrivalRadius:14}}:{}), // spec 0114
     ...Object.fromEntries(Object.entries(city.waterfront?.places??{}).map(([id,point])=>[id,{destination:point,entrance:point,arrivalRadius:12}]))};
   return TORONTO_ARRIVALS.filter(a=>places[a.landmark??a.id]?.destination).map(a=>{
