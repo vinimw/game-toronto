@@ -103,3 +103,6 @@ O dono mudou a personagem feminina (cabelo preto e liso) nas seis imagens. Os te
 - **Endereço do dono:** `https://viniciusweber.com.br/toronto/`, com tudo em `memories/`. As próximas memórias usam o mesmo lugar.
 - **Conferidas as 49 imagens:** HTTP 200, `image/webp` e conteúdo igual ao da pasta local.
 - **Versão no endereço** (`?v=`, `MEMORY_ART_VERSION`): o servidor deixa o navegador guardar cada imagem por dez anos; sem mudar a versão, uma troca com o mesmo nome não apareceria para quem já a viu.
+
+### Revisão 9 (2026-12-24): coreano completo na letra manuscrita
+Com o ok do dono, a Gamja Flower (12,6 MB, 11 172 sílabas) foi baixada só para gerar o recorte: 292 letras, as que os textos usam. Sem as instruções de ajuste de pixel (`--no-hinting`), o arquivo publicado tem cerca de 24 KB, menos que o anterior, e o desenho das letras é o mesmo. O original não entra no repositório. Fecha a pendência da fonte das revisões 2 a 6.

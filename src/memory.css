@@ -447,7 +447,7 @@
 }
 /* A memory with a long title and long text (`long`): the title stays on one line, as in the owner's card, and the lines sit closer. */
 .postcard[data-long] .postcard-title { font-size: 4.1cqw; white-space: nowrap; }
-.postcard[data-long]:lang(ko) .postcard-title { font-size: 3.8cqw; }
+.postcard[data-long]:lang(ko) .postcard-title { font-size: 3.6cqw; }
 .postcard[data-long] .postcard-message { margin-top: 1.4cqw; }
 .postcard[data-long] .postcard-message p:not(:last-child) { margin-bottom: .8em; }
 @media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
