@@ -8,6 +8,9 @@ import {PRODUCTS} from './economy.js';
 export const SHOPS=Object.freeze([
   {id:'second-cup',name:'Second Cup',kind:'cafe',anchor:'second-cup:entrance',district:'St Clair West',
     products:['coffee','iced-coffee','iced-americano','matcha'],approved:true},
+  // Spec 0127: a single product, bought straight from the action key. Its memory comes later: a memory with the trigger
+  // {type:'purchase',locationId:'kream',productId:'ddujjonku'} (the event in interaction-descriptors.js) unlocks on this purchase.
+  {id:'kream',name:'Kream',kind:'bakery',anchor:'shop:kream',district:'Yonge St, Downtown',products:['ddujjonku'],approved:true},
   {id:'sake-bar-kushi',name:'Sake Bar Kushi',kind:'bar',anchor:'sake-bar-kushi:entrance',district:'Midtown',products:['beer'],approved:false},
   {id:'japanese-yakitori-izakaya',name:'Japanese Yakitori Izakaya',kind:'bar',anchor:'japanese-yakitori-izakaya:entrance',district:'Chinatown',products:['beer'],approved:false},
   {id:'street-grill-bar',name:'Street Grill Bar',kind:'restaurant',anchor:'street-grill-bar:entrance',district:'Chinatown',products:['meal','soft-drink'],approved:false},
@@ -34,7 +37,7 @@ export const nearestShop=(placed,[x,z],radius=SHOP_RADIUS)=>placed
 
 // What the action key shows for a shop: a single product buys straight away, several open a compact menu.
 export function shopAction(shop,products=PRODUCTS){
-  if(shop.products.length===1){const p=products[shop.products[0]];return {mode:'direct',productId:p.id,label:`${p.id==='meal'?'Order':'Buy'} ${p.name.toLowerCase()} ($${p.price})`};}
+  if(shop.products.length===1){const p=products[shop.products[0]];return {mode:'direct',productId:p.id,label:`${p.id==='meal'?'Order':'Buy'} ${p.properName?p.name:p.name.toLowerCase()} ($${p.price})`};}
   return {mode:'menu',label:`${shop.name} · menu`};
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

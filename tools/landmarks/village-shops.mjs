@@ -229,6 +229,15 @@ export function buildVillageShop(l,detail='near',{ground=()=>0,taken=()=>false}=
       case 'cleaner':{
         ib(M.wood,mid,1.8,Y(.55),[Math.max(1,w-1.4),1.1,.6]);ib(M.steel,mid,D-1,Y(1.75),[Math.max(1,w-1),.03,.03]);
         for(let t=mid-w/2+1,i=0;t<mid+w/2-1;t+=.4,i++)ib(M.garment[i%4],t,D-1,Y(1.2),[.28,1,.08]);break;}
+      case 'bakery':{ // spec 0127: Kream: a glass case of sweets by the window, a pale counter, pendant lamps, small wall tables
+        const treats=[0x4a2a1c,0x4a2a1c,0x7f9a4e,0xd9b27a],left=e.normal[1]*e.d[0]-e.normal[0]*e.d[1]>0?u.t0:u.t1,sign=left===u.t0?1:-1,c=left+sign*w*.28,cw=w*.42;
+        ib(M.wood,c,1.15,Y(.4),[cw,.8,.7]);ib(M.top,c,1.15,Y(.82),[cw+.06,.05,.76]);ib(M.glass,c,.86,Y(1.12),[cw,.55,.03]);ib(M.top,c,1.15,Y(1.42),[cw+.06,.05,.76]);
+        for(let row=0;row<2;row++)for(let i=0,n=Math.max(4,Math.round(cw/.24));i<n;i++){const q=at(e,c-cw/2+(i+.5)*cw/n,-(1.0+row*.28));
+          B.add(colour('treat',treats[(i>>1)%4],{roughness:.9}),SPH,new THREE.Matrix4().makeTranslation(q[0],Y(.94+row*.02),q[1]).multiply(new THREE.Matrix4().makeScale(.095,.09,.095)));}
+        ib(M.white,mid+sign*w*.05,D-1.4,Y(.55),[w*.7,1.1,.7]);ib(M.top,mid+sign*w*.05,D-1.4,Y(1.12),[w*.7+.08,.06,.8]);ib(M.steel,mid-sign*w*.18,D-1.4,Y(1.42),[.7,.55,.5]);
+        for(const k of [-1,0,1])ib(M.board,mid+k*1.25,D-.1,Y(2.5),[1.1,.8,.04]);
+        for(const k of [1.9,2.9]){ib(M.wood,left+sign*(w-.35),k,Y(.78),[.5,.05,.6]);ib(M.pot,left+sign*(w-.3),k,Y(.92),[.16,.22,.16]);ib(M.leaf,left+sign*(w-.3),k,Y(1.16),[.3,.3,.3]);}
+        break;}
       case 'optician':{
         ib(M.wood,mid,D-.3,Y(1.1),[w-.5,2.2,.4]);ib(M.glass,mid,1.6,Y(.5),[w*.7,1,.6]);ib(M.wood,mid,1.6,Y(.2),[w*.7+.1,.4,.62]);break;}
       default:{
