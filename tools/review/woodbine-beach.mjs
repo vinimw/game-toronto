@@ -9,7 +9,7 @@ import {corridorProfiles} from './station-corridor.mjs';
 export const VIEWS=[
   {name:'01-arrival',at:[232,33],eye:[0,0,0]},
   {name:'02-boardwalk-lake',at:[51.8,-113.8],eye:[-9,2.4,-6],look:[30,2,18]},
-  {name:'02b-bathing-station',at:[45,-60],eye:[-4,1.8,3],look:[0,2,-35]},
+  {name:'02b-bathing-station',at:[45,-50],eye:[-6,1.8,10],look:[0,2,-35]},
   {name:'02c-leuty',at:[1060,-480],eye:[-14,2,10],look:[30,4,-20]},
   {name:'03a-waterline',at:[250,30],eye:[-3,1.1,-1],look:[30,0.2,8]},
   {name:'03-the-bowl',at:[-20,0],eye:[-14,3.2,-4],look:[60,.5,40]},

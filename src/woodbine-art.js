@@ -156,27 +156,50 @@ function footprint(points){
 function hipRoof(w,d,h,x,y,z,hex){
   const g=new THREE.ConeGeometry(.5,1,4,1);g.rotateY(Math.PI/4);g.scale(w*Math.SQRT2,h,d*Math.SQRT2);g.translate(x,y+h/2,z);return colored(g,hex);
 }
-// Woodbine Bathing Station: one storey of weathered grey-brown boards, a band of high windows, a dark green hip roof, a blue sign, planters in front.
+// Woodbine Bathing Station: weathered grey-brown boards, an L of two hip roofs in dark green, a band of high windows, a covered entrance on
+// posts with a blue sign (its text is painted by `bathingSign`), planters in front.
 export function bathingStation(points){
-  const {cx,cz,w,d}=footprint(points),parts=[],board=0x9c8f80,roof=0x2f4a3b,glass=0x4a5a66,blue=0x2b5d8c;
-  parts.push(box(w,3.6,d,cx,1.8,cz,board),hipRoof(w+1.2,d+1.2,2.6,cx,3.6,cz,roof));
-  for(const side of [-1,1]){
-    for(let i=0;i<6;i++){const x=cx-w/2+(i+.5)*w/6;parts.push(box(w/9,.9,.08,x,2.7,cz+side*(d/2+.03),glass));}
-  }
-  parts.push(box(w*.5,.9,.12,cx,3.35,cz+d/2+.08,blue));
-  for(let i=0;i<5;i++)parts.push(cyl(.35,.3,.6,cx-w/2+3+i*(w-6)/4,.3,cz+d/2+1.2,0x7d5a44,8));
+  const {cx,cz,w,d}=footprint(points),parts=[],board=0x9c8f80,roof=0x2f4a3b,glass=0x4a5a66,trim=0xd8d2c6,post=0xe6e1d6;
+  const backD=d*.55,frontW=w*.55,frontD=d-backD,fx=cx-w/2+frontW/2,bz=cz-d/2+backD/2,fz=cz-d/2+backD+frontD/2;
+  parts.push(box(w,3.6,backD,cx,1.8,bz,board),hipRoof(w+1.2,backD+1.2,2.4,cx,3.6,bz,roof));
+  parts.push(box(frontW,3.6,frontD,fx,1.8,fz,board),hipRoof(frontW+1.2,frontD+1.2,2.4,fx,3.6,fz,roof));
+  for(let i=0;i<7;i++){const x=cx-w/2+(i+.5)*w/7;parts.push(box(w/10,.9,.08,x,2.7,cz-d/2-.03,glass));}
+  for(let i=0;i<4;i++){const x=cx-w/2+(i+.5)*frontW/4;parts.push(box(frontW/6,.9,.08,x,2.7,cz+d/2+.03,glass));}
+  for(let i=0;i<4;i++){const z=cz-d/2+(i+.5)*d/4;parts.push(box(.08,.9,d/7,cx-w/2-.03,2.7,z,glass),box(.08,.9,d/7,cx+w/2+.03,2.7,bz+(i-1.5)*backD/4*.9,glass));}
+  // Covered entrance on the front wing: four posts, a flat roof, double doors.
+  const ex=fx,ez=cz+d/2+1.7;
+  parts.push(box(frontW*.7,.2,3.4,ex,3.1,ez,trim));
+  for(const sx of [-1,1])for(const sz of [-1,1])parts.push(cyl(.1,.1,3,ex+sx*frontW*.33,1.5,ez+sz*1.4,post,6));
+  parts.push(box(2.4,2.3,.1,ex,1.15,cz+d/2+.06,0x4d4338));
+  for(let i=0;i<5;i++)parts.push(cyl(.35,.3,.6,cx-w/2+2.5+i*(w-5)/4,.3,cz+d/2+4,0x7d5a44,8));
   return parts;
 }
-// Leuty Lifeguard Station: a small white house with green eaves and a red roof, and a white lattice tower beside it.
+// The blue name board above the entrance, painted with the building's name.
+export function bathingSign(points){
+  const {cx,cz,w,d}=footprint(points),frontW=w*.55,fx=cx-w/2+frontW/2;
+  const texture=paint(512,(ctx,size)=>{
+    ctx.fillStyle='#2b5d8c';ctx.fillRect(0,0,size,size/4);ctx.fillStyle='#fff';ctx.font='bold 33px sans-serif';ctx.textAlign='center';ctx.fillText('WOODBINE BATHING STATION',size/2,size/8+12);
+  },{repeat:false});
+  if(!texture)return null;
+  const g=new THREE.PlaneGeometry(frontW*.7,frontW*.7/4);g.translate(fx,3.75,cz+d/2+.2);
+  return {texture,geometry:g};
+}
+// Leuty Lifeguard Station: a small white house with green eaves, a red roof, windows and a door, and an open white lattice tower beside it with a
+// platform and rail on top.
 export function leutyStation(points){
-  const {cx,cz,w,d}=footprint(points),parts=[],white=0xf2f0ea,red=0xa83a30,green=0x3f7a52;
+  const {cx,cz,w,d}=footprint(points),parts=[],white=0xf2f0ea,red=0xa83a30,green=0x3f7a52,glass=0x56717f;
   const hw=Math.min(w,d)*.7;
   parts.push(box(hw,3,hw,cx,1.5,cz,white),box(hw+1.2,.18,hw+1.2,cx,3.05,cz,green),hipRoof(hw+1,hw+1,1.6,cx,3.1,cz,red));
-  parts.push(box(1,1.5,.08,cx,1.1,cz+hw/2+.05,0x6a4a35));
-  const tx=cx+hw/2+1.6,tz=cz;
+  parts.push(box(1,1.9,.1,cx-hw*.2,.95,cz+hw/2+.05,0x6a4a35),box(.9,.9,.1,cx+hw*.22,1.6,cz+hw/2+.05,glass));
+  parts.push(box(.1,.9,.9,cx+hw/2+.05,1.6,cz,glass),box(.1,.9,.9,cx-hw/2-.05,1.6,cz,glass),box(hw*.6,.5,.08,cx,2.6,cz+hw/2+.06,green));
+  const tx=cx+hw/2+1.8,tz=cz;
   for(const sx of [-1,1])for(const sz of [-1,1])parts.push(cyl(.06,.09,8,tx+sx*.8,4,tz+sz*.8,white,5));
-  for(let y=1;y<=7;y+=1.5)for(const sz of [-1,1])parts.push(box(1.7,.05,.05,tx,y,tz+sz*.8,white),box(.05,.05,1.7,tx+sz*.8,y,tz,white));
-  parts.push(box(2.2,1.6,2.2,tx,8.8,tz,white),hipRoof(2.6,2.6,1,tx,9.6,tz,red));
+  for(let y=1;y<=7;y+=1.2)for(const sz of [-1,1])parts.push(box(1.7,.05,.05,tx,y,tz+sz*.8,white),box(.05,.05,1.7,tx+sz*.8,y,tz,white));
+  // Diagonal bracing between the rungs.
+  for(let y=1;y<7;y+=1.2)for(const sz of [-1,1]){const g=new THREE.BoxGeometry(.04,1.45,.04);g.rotateZ(.55*sz);g.translate(tx,y+.6,tz+.8);parts.push(colored(g,white));}
+  parts.push(box(2.4,.12,2.4,tx,8.05,tz,white));
+  for(const sx of [-1,1])parts.push(box(.05,.9,2.4,tx+sx*1.2,8.55,tz,white));
+  parts.push(box(2.4,.9,.05,tx,8.55,tz-1.2,white),box(.9,.12,.9,tx,8.35,tz,0xb9b3a6));
   return parts;
 }
 
@@ -207,7 +230,7 @@ export function planTrees(world,{spacing=9,seed=11}={}){
     if(x<w+6||x>e-6||z<n+6||z>s-6)return;
     if(forbidden.some(f=>pointInPolygon([x,z],f.points)))return;
     if(nearRoad(x,z,1.6)||!free(x,z))return;
-    const tree={id:trees.length+1,x,z,species:speciesTable[Math.floor(rand()*speciesTable.length)],dbh:24+rand()*34,source:'woodbine'};
+    const tree={id:trees.length+1,x,z,species:speciesTable[Math.floor(rand()*speciesTable.length)],dbh:38+rand()*34,source:'woodbine'};
     trees.push(tree);const k=`${Math.floor(x/tcell)}:${Math.floor(z/tcell)}`;if(!taken.has(k))taken.set(k,[]);taken.get(k).push(tree);
   };
   for(const park of parks){
@@ -295,6 +318,8 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   const bathing=world.features.find(f=>f.osmId===368230403),leuty=world.features.find(f=>f.osmId===222965063);
   if(bathing)landmarks.push(...bathingStation(bathing.points));
   if(leuty)landmarks.push(...leutyStation(leuty.points));
+  const bsign=bathing?bathingSign(bathing.points):null;
+  if(bsign){const m=new THREE.Mesh(bsign.geometry,new THREE.MeshLambertMaterial({map:bsign.texture}));m.name='woodbine:bathing-sign';root.add(m);ownTextures.push(bsign.texture);}
   if(landmarks.length){const mesh=new THREE.Mesh(mergeGeometries(landmarks),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mesh.name='woodbine:landmarks';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);}
   // Boardwalk: planks across the path, a beam along each side.
   const walks=world.features.filter(f=>f.tags?.boardwalk==='yes'&&f.points.length>1);
