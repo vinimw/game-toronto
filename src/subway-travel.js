@@ -29,7 +29,7 @@ export const STATION_TIPS={
   'st-clair-west-station':'The *512* streetcar stops here, and *Casa Loma* is a walk to the south.',
   'sheppard-yonge-station':'*Yonge St* is lined with restaurants in both directions.',
   'north-york-centre-station':'*Mel Lastman Square* is just across *Yonge St*.',
-  'broadview-station':'Walk south on *Broadview Ave* to watch the sunset from *Riverdale Park*.',
+  'broadview-station':'Walk south on *Broadview Ave* to watch the sunset from *Riverdale Park*, or ride *Line 2* east to *Woodbine* for the beach.',
 };
 // Spec 0119: the stations east of University Ave. Their tips are written, their round pictures are not made yet (the screen uses the subway icon).
 export const NEW_STATION_TIPS={
