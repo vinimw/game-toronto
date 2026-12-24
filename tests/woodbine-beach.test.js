@@ -86,3 +86,16 @@ test('the trip screen says Woodbine Beach in English',async()=>{
   assert.equal(trip.to.name,'Woodbine');
   assert.match(trip.tip,/Woodbine Beach/);
 });
+
+test('no tree stands on the boardwalk', async()=>{
+  const {planTrees}=await import('../src/woodbine-art.js');
+  const world=JSON.parse(readFileSync(new URL('../public/data/woodbine-beach.osm.json',import.meta.url),'utf8'));
+  const walks=world.features.filter(f=>f.tags?.boardwalk==='yes');
+  for(const t of planTrees(world,{spacing:8})){
+    for(const f of walks)for(let i=1;i<f.points.length;i++){
+      const [ax,az]=f.points[i-1],[bx,bz]=f.points[i],l2=(bx-ax)**2+(bz-az)**2||1;
+      const u=Math.max(0,Math.min(1,((t.x-ax)*(bx-ax)+(t.z-az)*(bz-az))/l2));
+      assert.ok(Math.hypot(t.x-(ax+u*(bx-ax)),t.z-(az+u*(bz-az)))>3.2,`tree ${t.id} on the boardwalk at ${t.x.toFixed(0)},${t.z.toFixed(0)}`);
+    }
+  }
+});

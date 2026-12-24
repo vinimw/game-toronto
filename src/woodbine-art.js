@@ -148,10 +148,20 @@ export function lifeguardTower(x,z,yaw){
 }
 
 
+// The footprint as an oriented rectangle: its long wall sets the angle (OSM buildings are rarely aligned to the map axes).
 function footprint(points){
-  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
-  return {cx:(Math.min(...xs)+Math.max(...xs))/2,cz:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)};
+  let best=0,yaw=0;
+  for(let i=1;i<points.length;i++){const l=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);if(l>best){best=l;yaw=Math.atan2(points[i][1]-points[i-1][1],points[i][0]-points[i-1][0]);}}
+  const c=Math.cos(yaw),sn=Math.sin(yaw),us=points.map(p=>p[0]*c+p[1]*sn),vs=points.map(p=>-p[0]*sn+p[1]*c);
+  const u0=Math.min(...us),u1=Math.max(...us),v0=Math.min(...vs),v1=Math.max(...vs),mu=(u0+u1)/2,mv=(v0+v1)/2;
+  let rot=-yaw; // local x runs along the long wall
+  const cx=mu*c-mv*sn,cz=mu*sn+mv*c;
+  // Face the front (+z local) toward the lake, which lies east of the beach buildings.
+  let front=[Math.sin(rot),Math.cos(rot)];
+  if(front[0]<0)rot+=Math.PI;
+  return {cx,cz,w:u1-u0,d:v1-v0,yaw:rot,local:true};
 }
+const placed=(parts,fp)=>parts.map(g=>{g.rotateY(fp.yaw);g.translate(fp.cx,0,fp.cz);return g;});
 // A pyramid (hip) roof over a w x d rectangle.
 function hipRoof(w,d,h,x,y,z,hex){
   const g=new THREE.ConeGeometry(.5,1,4,1);g.rotateY(Math.PI/4);g.scale(w*Math.SQRT2,h,d*Math.SQRT2);g.translate(x,y+h/2,z);return colored(g,hex);
@@ -159,7 +169,7 @@ function hipRoof(w,d,h,x,y,z,hex){
 // Woodbine Bathing Station: weathered grey-brown boards, an L of two hip roofs in dark green, a band of high windows, a covered entrance on
 // posts with a blue sign (its text is painted by `bathingSign`), planters in front.
 export function bathingStation(points){
-  const {cx,cz,w,d}=footprint(points),parts=[],board=0x9c8f80,roof=0x2f4a3b,glass=0x4a5a66,trim=0xd8d2c6,post=0xe6e1d6;
+  const fp=footprint(points),{w,d}=fp,cx=0,cz=0,parts=[],board=0x9c8f80,roof=0x2f4a3b,glass=0x4a5a66,trim=0xd8d2c6,post=0xe6e1d6;
   const backD=d*.55,frontW=w*.55,frontD=d-backD,fx=cx-w/2+frontW/2,bz=cz-d/2+backD/2,fz=cz-d/2+backD+frontD/2;
   parts.push(box(w,3.6,backD,cx,1.8,bz,board),hipRoof(w+1.2,backD+1.2,2.4,cx,3.6,bz,roof));
   parts.push(box(frontW,3.6,frontD,fx,1.8,fz,board),hipRoof(frontW+1.2,frontD+1.2,2.4,fx,3.6,fz,roof));
@@ -172,35 +182,35 @@ export function bathingStation(points){
   for(const sx of [-1,1])for(const sz of [-1,1])parts.push(cyl(.1,.1,3,ex+sx*frontW*.33,1.5,ez+sz*1.4,post,6));
   parts.push(box(2.4,2.3,.1,ex,1.15,cz+d/2+.06,0x4d4338));
   for(let i=0;i<5;i++)parts.push(cyl(.35,.3,.6,cx-w/2+2.5+i*(w-5)/4,.3,cz+d/2+4,0x7d5a44,8));
-  return parts;
+  return placed(parts,fp);
 }
 // The blue name board above the entrance, painted with the building's name.
 export function bathingSign(points){
-  const {cx,cz,w,d}=footprint(points),frontW=w*.55,fx=cx-w/2+frontW/2;
+  const fp=footprint(points),{w,d}=fp,cx=0,cz=0,frontW=w*.55,fx=cx-w/2+frontW/2;
   const texture=paint(512,(ctx,size)=>{
     ctx.fillStyle='#2b5d8c';ctx.fillRect(0,0,size,size/4);ctx.fillStyle='#fff';ctx.font='bold 33px sans-serif';ctx.textAlign='center';ctx.fillText('WOODBINE BATHING STATION',size/2,size/8+12);
   },{repeat:false});
   if(!texture)return null;
   const g=new THREE.PlaneGeometry(frontW*.7,frontW*.7/4);g.translate(fx,3.75,cz+d/2+.2);
-  return {texture,geometry:g};
+  placed([g],fp);return {texture,geometry:g};
 }
 // Leuty Lifeguard Station: a small white house with green eaves, a red roof, windows and a door, and an open white lattice tower beside it with a
 // platform and rail on top.
 export function leutyStation(points){
-  const {cx,cz,w,d}=footprint(points),parts=[],white=0xf2f0ea,red=0xa83a30,green=0x3f7a52,glass=0x56717f;
+  const fp=footprint(points),{w,d}=fp,cx=0,cz=0,parts=[],white=0xf2f0ea,red=0xa83a30,green=0x3f7a52,glass=0x56717f;
   const hw=Math.min(w,d)*.7;
   parts.push(box(hw,3,hw,cx,1.5,cz,white),box(hw+1.2,.18,hw+1.2,cx,3.05,cz,green),hipRoof(hw+1,hw+1,1.6,cx,3.1,cz,red));
   parts.push(box(1,1.9,.1,cx-hw*.2,.95,cz+hw/2+.05,0x6a4a35),box(.9,.9,.1,cx+hw*.22,1.6,cz+hw/2+.05,glass));
-  parts.push(box(.1,.9,.9,cx+hw/2+.05,1.6,cz,glass),box(.1,.9,.9,cx-hw/2-.05,1.6,cz,glass),box(hw*.6,.5,.08,cx,2.6,cz+hw/2+.06,green));
+  parts.push(box(.1,.9,.9,cx+hw/2+.05,1.6,cz,glass),box(.1,.9,.9,cx-hw/2-.05,1.6,cz,glass),box(hw*.6,.5,.08,cx,2.6,cz+hw/2+.06,green),box(hw*.5,.35,.06,cx,2.75,cz-hw/2-.06,white));
   const tx=cx+hw/2+1.8,tz=cz;
-  for(const sx of [-1,1])for(const sz of [-1,1])parts.push(cyl(.06,.09,8,tx+sx*.8,4,tz+sz*.8,white,5));
+  for(const sx of [-1,1])for(const sz of [-1,1])parts.push(cyl(.1,.14,8,tx+sx*.9,4,tz+sz*.9,white,5));
   for(let y=1;y<=7;y+=1.2)for(const sz of [-1,1])parts.push(box(1.7,.05,.05,tx,y,tz+sz*.8,white),box(.05,.05,1.7,tx+sz*.8,y,tz,white));
   // Diagonal bracing between the rungs.
   for(let y=1;y<7;y+=1.2)for(const sz of [-1,1]){const g=new THREE.BoxGeometry(.04,1.45,.04);g.rotateZ(.55*sz);g.translate(tx,y+.6,tz+.8);parts.push(colored(g,white));}
   parts.push(box(2.4,.12,2.4,tx,8.05,tz,white));
   for(const sx of [-1,1])parts.push(box(.05,.9,2.4,tx+sx*1.2,8.55,tz,white));
   parts.push(box(2.4,.9,.05,tx,8.55,tz-1.2,white),box(.9,.12,.9,tx,8.35,tz,0xb9b3a6));
-  return parts;
+  return placed(parts,fp);
 }
 
 function umbrella(x,z,hex,tilt,yaw){
@@ -222,14 +232,14 @@ export function planTrees(world,{spacing=9,seed=11}={}){
   const forbidden=world.features.filter(f=>['building','water','sand'].includes(f.kind));
   const roads=world.features.filter(f=>f.kind==='path'&&f.points.length>1);
   const cell=24,hash=new Map(),key=(x,z)=>Math.floor(x/cell)+':'+Math.floor(z/cell);
-  roads.forEach((r,i)=>{const seen=new Set();for(const [x,z] of r.points){for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const k=key(x+dx*cell,z+dz*cell);if(seen.has(k))continue;seen.add(k);if(!hash.has(k))hash.set(k,[]);hash.get(k).push(i);}}});
-  const nearRoad=(x,z,clear)=>(hash.get(key(x,z))??[]).some(i=>{const p=roads[i].points,half=(roads[i].tags?.highway==='primary'||roads[i].tags?.highway==='secondary'?8:roads[i].tags?.boardwalk?3.2:2.4);for(let k=1;k<p.length;k++)if(nearSegment([x,z],p[k-1],p[k])<half+clear)return true;return false;});
+  roads.forEach((r,i)=>{const seen=new Set();const dense=[];for(let k=1;k<r.points.length;k++){const [ax,az]=r.points[k-1],[bx,bz]=r.points[k],n=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/8));for(let q=0;q<n;q++)dense.push([ax+(bx-ax)*q/n,az+(bz-az)*q/n]);}dense.push(r.points[r.points.length-1]);for(const [x,z] of dense){for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const k=key(x+dx*cell,z+dz*cell);if(seen.has(k))continue;seen.add(k);if(!hash.has(k))hash.set(k,[]);hash.get(k).push(i);}}});
+  const nearRoad=(x,z,clear)=>(hash.get(key(x,z))??[]).some(i=>{const p=roads[i].points,half=(roads[i].tags?.highway==='primary'||roads[i].tags?.highway==='secondary'?8:roads[i].tags?.boardwalk||roads[i].tags?.surface==='wood'?4.6:2.4);for(let k=1;k<p.length;k++)if(nearSegment([x,z],p[k-1],p[k])<half+clear)return true;return false;});
   const trees=[],taken=new Map(),tcell=spacing;
   const free=(x,z)=>{const cx=Math.floor(x/tcell),cz=Math.floor(z/tcell);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const t of taken.get(`${cx+a}:${cz+b}`)??[])if(Math.hypot(t.x-x,t.z-z)<spacing)return false;return true;};
   const add=(x,z)=>{
     if(x<w+6||x>e-6||z<n+6||z>s-6)return;
     if(forbidden.some(f=>pointInPolygon([x,z],f.points)))return;
-    if(nearRoad(x,z,1.6)||!free(x,z))return;
+    if(nearRoad(x,z,2.4)||!free(x,z))return;
     const tree={id:trees.length+1,x,z,species:speciesTable[Math.floor(rand()*speciesTable.length)],dbh:38+rand()*34,source:'woodbine'};
     trees.push(tree);const k=`${Math.floor(x/tcell)}:${Math.floor(z/tcell)}`;if(!taken.has(k))taken.set(k,[]);taken.get(k).push(tree);
   };
@@ -293,7 +303,7 @@ export function surfMaterial(){
       .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.y+=h0+.2*smoothstep(-3.,-12.,aOff)*(1.-smoothstep(-55.,-92.,aOff));');
     shader.fragmentShader=shader.fragmentShader.replace('void main() {','varying float vH;varying float vOff;\nvoid main() {')
       .replace('#include <color_fragment>',`#include <color_fragment>
-        vec3 deep=vec3(.30,.48,.64),mid=vec3(.42,.60,.70),shallow=vec3(.60,.74,.74);
+        vec3 deep=vec3(.34,.52,.68),mid=vec3(.42,.60,.70),shallow=vec3(.60,.74,.74);
         vec3 col=mix(deep,mid,smoothstep(-45.,-14.,vOff));col=mix(col,shallow,smoothstep(-9.,-1.5,vOff));
         col=mix(col,vec3(1.),smoothstep(.2,.34,vH)*.3*smoothstep(-70.,-14.,vOff));
         diffuseColor.rgb*=pow(col,vec3(2.2));`);
@@ -357,7 +367,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
       let nx=-(q[1]-p[1]),nz=q[0]-p[0];const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
       if(pointInPolygon([p[0]+nx*6,p[1]+nz*6],lake.points)){nx=-nx;nz=-nz;}
       const x=p[0]+nx*14,z=p[1]+nz*14;
-      towers.push(lifeguardTower(x,z,Math.atan2(nx,nz)+Math.PI));signSpots.push([x-nx*1.2,z-nz*1.2,Math.atan2(-nx,-nz)]);
+      towers.push(lifeguardTower(x,z,Math.atan2(nx,nz)+Math.PI));signSpots.push([x-nx*1.5,z-nz*1.5,Math.atan2(-nx,-nz)]);
       obstacles.push({id:`woodbine:tower:${towers.length}`,sector:'woodbine',kind:'prop',x,z,radius:1.5,height:3.6});
     }
   }
@@ -395,7 +405,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
     ctx.fillStyle='#222';ctx.font='bold 40px sans-serif';for(const [i,t] of ['NO','LIFEGUARD','ON DUTY'].entries())ctx.fillText(t,size/2,90+i*52);
   },{repeat:false});
   if(signTexture&&signSpots.length){
-    const plane=(sx,sz,yaw,flip)=>{const g=new THREE.PlaneGeometry(1,1);g.translate(0,1.3,.02);if(flip)g.rotateY(Math.PI);g.rotateY(yaw);g.translate(sx,0,sz);return g;};
+    const plane=(sx,sz,yaw,flip)=>{const g=new THREE.PlaneGeometry(1.4,1.4);g.translate(0,1.6,.02);if(flip)g.rotateY(Math.PI);g.rotateY(yaw);g.translate(sx,0,sz);return g;};
     const geos=signSpots.flatMap(([sx,sz,yaw])=>[plane(sx,sz,yaw,false),plane(sx,sz,yaw,true)]);
     const mesh=new THREE.Mesh(mergeGeometries(geos),new THREE.MeshLambertMaterial({map:signTexture}));mesh.name='woodbine:signs';root.add(mesh);ownTextures.push(signTexture);
   }
