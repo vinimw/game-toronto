@@ -1,26 +1,28 @@
-"""Spec 0123: cut the pieces of the memory postcard out of the approved picture.
+"""Spec 0123: cut the pieces of the memory postcard out of the owner's picture of the bed (memory 1).
 
-    python3 tools/art/build_memory_postcard.py [reference]
+    python3 tools/art/build_memory_postcard.py path/to/1.png [--paper]
 
-The approved picture (docs/references/memories/cama-postcard-aprovado-v3.webp; pass the original PNG for the best quality) has
-its words painted in. This keeps only what is not text: the couple in their oval, the paper and its worn border, the stamp, the
-leaves and small drawings, and the blurred bedroom behind. The game lays them out again around real text.
-Needs Pillow and NumPy. Writes public/assets/memories/.
+The picture (assets/memories/1.png in the main checkout, never in the repository: spec 0128) has its words painted in. This keeps only
+what is not text. The couple in their oval and the album cover go to assets/memory-uploads/memories/. With --paper it also cuts what every
+postcard shares into public/assets/memories/: the paper and its worn border, the stamp, the leaves and small drawings, and the blurred
+bedroom behind. The game lays them out again around real text.
+Needs Pillow, NumPy and opencv-python-headless.
 """
 import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from postcard_layers import OUT as COUPLES
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/assets/memories'
 CARD = (80, 67, 1452, 960)          # the card in the picture
 OVAL = (416, 514, 331, 432)         # centre and radii of the painted oval
-picture = Image.open(sys.argv[1] if len(sys.argv) > 1 else ROOT / 'docs/references/memories/cama-postcard-aprovado-v3.webp').convert('RGB')
+picture = Image.open(sys.argv[1]).convert('RGB')
 pixels = np.asarray(picture).astype(np.float32)
 
 
-def save(name, array, quality=88):
+def save(name, array, quality=88, OUT=OUT):
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray(np.clip(array, 0, 255).astype(np.uint8)).save(OUT / name, quality=quality, method=6)
 
@@ -63,7 +65,11 @@ def ink(box, keep=None, opaque=None, paper_size=None, floor=.09):
 # The couple. The brushed edge stays, and the paper around it fades out.
 box = (76, 74, 756, 954)
 rgb = pixels[box[1]:box[3], box[0]:box[2]]
-save('bed-illustration.webp', np.dstack([rgb, 255 * (1 - smooth(1.0, 1.035, oval_radius(box)))]), 90)
+save('bed-illustration.webp', np.dstack([rgb, 255 * (1 - smooth(1.0, 1.035, oval_radius(box)))]), 90, COUPLES)
+cover = picture.crop((170, 235, 660, 585)).resize((840, 600), Image.LANCZOS)
+save('album/home-bed.webp', np.asarray(cover), 82, COUPLES)
+if '--paper' not in sys.argv:
+    sys.exit()
 
 # Paper: a clean patch, flattened and mirrored so it repeats without a seam.
 patch = picture.crop((790, 862, 1160, 932))

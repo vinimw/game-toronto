@@ -9,8 +9,8 @@ import {memories} from '../src/memories.js';
 import {SceneManager} from '../src/scene-manager.js';
 import {spawnPoint} from '../src/spawn-link.js';
 import {readFile} from 'node:fs/promises';
-import {ANCHORS,HOME_BBOX,HOME_ID,HOME_RADIUS,HOME_SPAWN,MEMORY_SPOTS,homeSolids,moveOf,nearestAnchor,toWorld} from '../src/home/home-layout.js';
-import {COFFEE,DELIVERY,DISHES,HOME_LOCATION,HOME_MENUS,createHomeActions,homeMenuMarkup} from '../src/home/home-actions.js';
+import {ANCHORS,HOME_BBOX,HOME_ID,HOME_RADIUS,HOME_SPAWN,MEMORY_SPOTS,START_SPOTS,homeSolids,moveOf,nearestAnchor,toWorld} from '../src/home/home-layout.js';
+import {COFFEE,DELIVERY,DISHES,HOME_LOCATION,HOME_MENUS,PICK_UP,createHomeActions,homeMenuMarkup} from '../src/home/home-actions.js';
 
 const canWalk=createWalkTest(homeSolids(),HOME_BBOX);
 const setup=(clock={t:1_000_000})=>{const data=new Map(),gs=createGameState({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)});return {gs,clock,eco:createEconomy(gs,{now:()=>clock.t})};};
@@ -56,10 +56,10 @@ test('the bathroom is long: from its door she faces the tub across the far end, 
   assert.ok(size('bath-south')[0]>1.7*size('bath-west')[1],'longer than wide');
 });
 
-test('three memories at home: the bed is the owner\'s, the bathtub and the balcony are still provisional',()=>{
+test('six memories at home, all the owner\'s, and those opened by food or coffee have no spot',()=>{
   const home=memories.filter(m=>m.regionId===HOME_ID);
-  assert.deepEqual(home.map(m=>m.homeSpot).sort(),['balcony','bathtub','bed']);
-  for(const m of home){const own=m.homeSpot==='bed';assert.equal(m.demo,!own);assert.equal(Boolean(m.image),own);assert.ok(MEMORY_SPOTS[m.homeSpot]);}
+  assert.deepEqual(home.map(m=>m.id).sort(),['home-balcony','home-bathtub','home-bed','home-coffee','home-delivery','home-kitchen']);
+  for(const m of home){assert.equal(m.demo,false);assert.ok(m.image);assert.equal(m.style,'postcard');if(m.trigger)assert.equal(m.homeSpot,null);else assert.ok(MEMORY_SPOTS[m.homeSpot]);}
 });
 
 test('coffee and the three dishes are free, take a moment, and give the boost only when she has them',()=>{
@@ -92,7 +92,7 @@ test('a delivery is charged once, on arrival; then the door only hands it over, 
   // A reload with the order at the door: a new set of actions over the same save.
   const later=createHomeActions(eco,createGameState({getItem:()=>JSON.stringify({version:3,...gs.state}),setItem(){}}));
   assert.equal(later.at('door').label,'Pick up your order: Hot pot');
-  assert.ok(actions.use('door').ok);assert.equal(actions.at('door').label,'Leave the apartment');
+  assert.equal(actions.use('door').objectId,PICK_UP,'taking it is what opens the delivery memory');assert.equal(actions.at('door').label,'Leave the apartment');
   assert.equal(eco.activeEffects().length,0);
   assert.ok(actions.use('table').ok);assert.deepEqual(eco.activeEffects().map(e=>e.id),['meal-boost']);
   assert.equal(eco.balance(),before-PRODUCTS['hot-pot'].price,'eating is not a second charge');
@@ -118,6 +118,7 @@ test('?spawn=home starts at the front door and asks for the interior; the exteri
   assert.equal(spawnPoint(landmarks,'parkwood-6').interior,undefined);
   assert.equal(spawnPoint(landmarks,'home').interiorSpot,undefined);
   const bed=spawnPoint(landmarks,'home-bed');assert.equal(bed.interior,HOME_ID);assert.equal(bed.interiorSpot,'bed');
+  for(const spot of ['kitchen','coffee','delivery']){assert.equal(spawnPoint(landmarks,'home-'+spot).interiorSpot,spot);assert.ok(canWalk(...toWorld(START_SPOTS[spot].at),HOME_RADIUS),'she can stand there: '+spot);}
   assert.equal(spawnPoint(landmarks,'home-attic'),null);
 });
 

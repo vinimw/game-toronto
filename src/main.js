@@ -1035,6 +1035,7 @@ function runHomeAction(id){
   if(offer.use){
     const result=homeActions.use(id);
     if(result.consumed){applyEffects(true);stats.home?.sounds?.done(id==='coffee'?'drink':'eat');}
+    if(result.objectId){announceHome(result.message,result.objectId);return;}
     showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?4500:2500);
     return;
   }
@@ -1149,10 +1150,29 @@ function startHomeTask(kind,option){
   const started=homeActions.start(option);
   if(!started.ok){if(HOME_MENUS[kind]&&modalOpen)showHomeMenu(kind,started.message);else showToast(started.message);return;}
   closeModal();showToast(started.message,option.seconds*1000+600);
+  postcardSounds?.prepare('normal');
+}
+// Spec 0128: a postcard unlocked by what she cooked, brewed or took at the door. It waits for any open panel to close, and the note about it waits for the card.
+let servedMemory=null,servedNote='';
+function presentServed(){
+  if(!servedNote||modalOpen||mapOpen)return;
+  if(servedMemory){const memory=servedMemory;servedMemory=null;showMemory(memory,{firstOpening:true,entrance:true});return;}
+  showToast(servedNote,6500);servedNote='';
+}
+// Tells her what happened at home; a postcard it unlocks opens first.
+function announceHome(message,objectId){
+  const unlocked=progression.handle({type:'interaction',objectId});
+  const card=unlocked.memories.find(memory=>memory.style==='postcard');
+  if(card){updateMemoryProgress();unlocked.memories=unlocked.memories.filter(memory=>memory!==card);} // it opens, so the toast does not announce it
+  if(unlocked.memories.length||unlocked.achievements.length){unlockNotes.push(unlocked);updateMemoryProgress();}
+  const note=message+unlockText(flushUnlocks());
+  if(card){servedMemory=card;servedNote=note;hideToast();}
+  else showToast(note,6500);
 }
 const homeWork=option=>option===COFFEE?'coffee':HOME_MENUS.stove.options.includes(option)?'stove':null;
 function updateHome(dt){
   if(!stats.home||manager.loading)return;
+  presentServed();
   const finished=homeActions.tick(dt);
   if(stats.home.revision!==homeActions.revision){
     const task=homeWork(homeActions.task?.option);
@@ -1164,9 +1184,7 @@ function updateHome(dt){
   if(!result.ok){showToast(result.message,3200);return;}
   stats.home.sounds?.done(homeWork(option)??'delivery');
   renderWallet();
-  const unlocked=progression.handle({type:'interaction',objectId:option.objectId});
-  if(unlocked.memories.length||unlocked.achievements.length){unlockNotes.push(unlocked);updateMemoryProgress();}
-  showToast(result.message+unlockText(flushUnlocks()),6500);
+  announceHome(result.message,option.objectId);
 }
 function buyProduct(shop,productId,{fromMenu=false}={}){
   const result=economy.purchase({eventId:economy.nextEventId(`${shop.id}:${productId}`),locationId:shop.id,productId});

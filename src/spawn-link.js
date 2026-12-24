@@ -20,7 +20,7 @@ import {plazaAnchors} from './tower-hill-plaza.js';
 import {libraryAnchors} from './wychwood-library.js';
 import {schoolAnchors} from './bishop-strachan.js';
 import {churchillAnchors} from './park-dressing.js';
-import {MEMORY_SPOTS} from './home/home-layout.js';
+import {START_SPOTS} from './home/home-layout.js';
 import {riverdaleAnchors} from './riverdale-park.js';
 import {downtownAnchors} from './downtown-east.js'; // Spec 0119
 import {exhibitionAnchors} from './exhibition-place.js'; // Spec 0133
@@ -36,8 +36,9 @@ export function spawnAnchors(landmarks){
 export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;
   // Spec 0118 (V20): `?spawn=home` starts inside the apartment (outside it, she stands at its front door).
-  // Spec 0123: `?spawn=home-bed` (or another memory spot of the home) starts inside, next to that memory.
-  const spot=id.startsWith('home-')&&(id.slice(5) in MEMORY_SPOTS||id==='home-phone')?id.slice(5):undefined; // `home-phone`: Spec 0129
+  // Spec 0123: `?spawn=home-bed` (or another memory of the home) starts inside, next to that memory; `home-kitchen` is at the stove,
+  // `home-coffee` at the coffee machine and `home-delivery` at the table, where food is ordered.
+  const spot=id.startsWith('home-')&&(id.slice(5) in START_SPOTS||id==='home-phone')?id.slice(5):undefined; // `home-phone`: Spec 0129
   if(id==='home'||id==='parkwood-6:home'||spot){
     const entry=homeEntry(landmarks?.landmarks);
     return entry?{id:'parkwood-6:home',label:'the apartment at 6 Parkwood Ave',...entry.exteriorArrival,interior:entry.interiorScene,interiorSpot:spot}:null;
