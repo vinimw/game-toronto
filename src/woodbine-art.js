@@ -171,7 +171,7 @@ function slab(points,y0,height,scale,hex){
   const cx=points.reduce((t,p)=>t+p[0],0)/points.length,cz=points.reduce((t,p)=>t+p[1],0)/points.length;
   const shape=new THREE.Shape(points.map(p=>new THREE.Vector2(cx+(p[0]-cx)*scale,-(cz+(p[1]-cz)*scale))));
   const g=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});g.rotateX(-Math.PI/2);g.translate(0,y0,0);
-  return colored(g.toNonIndexed(),hex);
+  return colored(g,hex);
 }
 // Longest wall whose outward normal points toward the lake (east): where the entrance goes.
 function frontEdge(points){
@@ -212,8 +212,14 @@ export function bathingSign(points){
     ctx.fillStyle='#2b5d8c';ctx.fillRect(0,0,size,size/4);ctx.fillStyle='#fff';ctx.font='bold 33px sans-serif';ctx.textAlign='center';ctx.fillText('WOODBINE BATHING STATION',size/2,size/8+12);
   },{repeat:false});
   if(!texture)return null;
+  texture.repeat.set(1,.25);texture.offset.set(0,.75);
   const g=new THREE.PlaneGeometry(w,w/4);g.rotateY(e.yaw);g.translate(e.mx+e.nx*3.3,3.8,e.mz+e.nz*3.3);
   return {texture,geometry:g};
+}
+// Where the Leuty tower stands in the map, for its collision.
+export function leutyTowerSpot(points){
+  const fp=footprint(points),hw=Math.min(fp.w,fp.d)*.95,tx=hw/2+1.8,c=Math.cos(fp.yaw),sn=Math.sin(fp.yaw);
+  return [fp.cx+tx*c,fp.cz-tx*sn];
 }
 // Leuty Lifeguard Station: a small white house with green eaves, a red roof, windows and a door, and an open white lattice tower beside it with a
 // platform and rail on top.
@@ -348,7 +354,7 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
   const landmarks=[];
   const bathing=world.features.find(f=>f.osmId===368230403),leuty=world.features.find(f=>f.osmId===222965063);
   if(bathing)landmarks.push(...bathingStation(bathing.points));
-  if(leuty)landmarks.push(...leutyStation(leuty.points));
+  if(leuty){landmarks.push(...leutyStation(leuty.points));const [lx,lz]=leutyTowerSpot(leuty.points);physicalObstacles?.add({id:'woodbine:leuty-tower',sector:'woodbine',kind:'prop',x:lx,z:lz,radius:1.5,height:9});}
   const bsign=bathing?bathingSign(bathing.points):null;
   if(bsign){const m=new THREE.Mesh(bsign.geometry,new THREE.MeshLambertMaterial({map:bsign.texture}));m.name='woodbine:bathing-sign';root.add(m);ownTextures.push(bsign.texture);}
   if(landmarks.length){const mesh=new THREE.Mesh(mergeGeometries(landmarks),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));mesh.name='woodbine:landmarks';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);}
