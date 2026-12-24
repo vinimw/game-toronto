@@ -1979,6 +1979,11 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
 };
 if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,barriers:(stats?.streaming?.ferry?.barriers??[]).map(b=>({id:b.id,visible:b.arm.visible,solid:Boolean(stats.physicalObstacles.list().find(o=>o.id===b.obstacle.id))})),boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
 if(reviewCapture)window.streetcarReview=()=>{const s=streetcarService();return s&&{...s.stats,service:s,info:$('streetcar-label').textContent,action:streetcarAction?.label??null};};
+if(reviewCapture)window.spadinaReview=place=>{ // spec 0138: the 510, and one of them put on the track nearest to `place`
+  const service=stats?.streaming?.spadinaCar;if(!service)return null;
+  if(place){const s=service.line.route.project(place).s,next=service.line.stops.findIndex(t=>t.s>s);Object.assign(service.sim.cars[0],{s,next:next<0?service.line.stops.length:next,v:6,state:'running',hidden:false,door:0,stop:null});}
+  return service.stats;
+};
 if(reviewCapture)window.mapDetailReview=()=>({loaded:Boolean(world.city?.mapDetail),sectors:world.city?.mapDetail?.tiles.length??0});
 if(reviewCapture)window.coyotesReview=()=>montclairCoyotes.snapshot();
 if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,obstacle:c.diagnostics.obstacle,walk:stats.canWalk(x,z,character.collisionRadius)};};

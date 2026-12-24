@@ -110,3 +110,4 @@ Problema: canteiros centrais pareciam morros ou buracos (Spadina com a Front) e 
 
 - 2026-12-20 — [0086](0086-trilhos-de-streetcar.md): a regra "nenhum meio-fio cruza os trilhos" vale agora em todo setor com streetcar, não só na orla.
 - 2026-12-20: spec 0085 usa o mesmo tabuleiro de ponte (`spanDecks`/`buildSpans`) para a ponte da Spadina Rd sobre o Nordheimer Ravine (`LAND_SPANS`, fora da orla).
+- **2026-12-24, spec 0138:** os carros da Queens Quay param para o streetcar 510.
