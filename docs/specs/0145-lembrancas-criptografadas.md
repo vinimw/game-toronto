@@ -34,7 +34,7 @@ A trava da spec 0135 só barra quem abre o site. Quem lê o repositório públic
 - Os testes usam textos inventados onde não há chave; os que dependem dos reais são pulados.
 
 ## Resultado
-- **Arquivos:** novos `src/memory-cipher.js`, `src/memory-vault.js`, `tools/memories.mjs`, `tests/memory-lock.test.js`, `tests/memory-words.js`, `docs/MEMORIES.md`, `public/assets/memories/locked/` (59 arquivos). Alterados os da lista em **Afeta**, `tests/memories.test.js`, `tests/access-code.test.js`, `tests/english-only.test.js`, `tools/art/build_memory_font.py`, `.gitignore`, `package.json`.
+- **Arquivos:** novos `src/memory-cipher.js`, `src/memory-vault.js`, `tools/memories.mjs`, `tests/memory-lock.test.js`, `tests/memory-words.js`, `docs/LEMBRANCAS-CRIPTOGRAFADAS.md`, `public/assets/memories/locked/` (59 arquivos). Alterados os da lista em **Afeta**, `tests/memories.test.js`, `tests/access-code.test.js`, `tests/english-only.test.js`, `tools/art/build_memory_font.py`, `.gitignore`, `package.json`.
 - **Verificado:** testes de lembranças, acesso, inglês, casa, despedida e progressão passando, com a chave e sem ela. Build com o código: `check-pages-dist` passa, a chave não aparece em `dist/`, o build falha com uma chave que não abre os selados. No Chromium contra o build: nada selado é baixado antes do código; com o código, o álbum mostra as sete capas e os cartões da varanda e do Second Cup abrem com texto e camadas. O servidor de desenvolvimento mostra as mesmas lembranças a partir da pasta do dono.
 - **Antes do merge:** criar o secret `MEMORY_KEY` com o conteúdo de `assets/memory-uploads/memory.key`.
 - **Ficou de fora:** limpar o histórico do git e remover as imagens do site do dono.

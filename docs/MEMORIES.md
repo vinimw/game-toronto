@@ -1,31 +1,38 @@
-# Lembranças criptografadas
+# Descobertas e álbum
 
-As imagens e os textos das lembranças do dono (as seis da casa e a do Second Cup) não ficam no repositório em texto claro. O que vai para o git e para o site são arquivos selados com AES-256-GCM em `public/assets/memories/locked/`. A chave abre só depois que o jogador digita o código de acesso (spec 0145).
+O fluxo reutiliza o prompt de interação do HUD, o modal compartilhado,
+o álbum, a missão introdutória, o estado local e as transições do
+SceneManager. O estado do jogador continua independente das cenas.
 
-## Chaves
+## Primeira memória
 
-- `GAME_ACCESS_CODE`, secret do GitHub: o código que o jogador digita (spec 0135).
-- `MEMORY_KEY`, secret do GitHub: a chave que sela as lembranças, 32 bytes em base64. Fica também em `assets/memory-uploads/memory.key`, na pasta principal do projeto (o git ignora `/assets/`). **Guarde uma cópia fora do computador**: sem ela, as lembranças seladas não abrem mais.
+`memory-001`, **Uma pausa no parque**, é uma demonstração fictícia.
+A posição usa uma âncora geográfica sobre a calçada OSM 225583279,
+junto ao Nature Centre. A projeção usa a origem da região. Se a
+feição se afastar mais de três metros da âncora ou a posição deixar
+de ser caminhável, o ponto não é colocado. No mapa ilustrativo
+do High Park, o fluxo usa o ponto demonstrativo anterior.
 
-Trocar o código não exige selar nada de novo: o site guarda a chave selada com o código. Trocar a `MEMORY_KEY` exige `npm run memories -- lock` e um novo commit.
+O brilho indica uma memória disponível. Entrar no raio de cinco
+metros registra a descoberta e revela a ação. Pressionar E ou tocar
+no botão de interação desbloqueia a narrativa. O álbum permite
+reabrir uma memória já desbloqueada.
 
-## Pasta do dono (`assets/memory-uploads/`)
+## Dados e persistência
 
-- `memories/` e `memories/album/`: as imagens, como antes.
-- `memory-texts.json`: os textos das sete lembranças, nos três idiomas.
-- `memory.key`.
+Definições ficam em [memories.js](../src/memories.js). Cada entrada
+tem ID, região, âncora, título, resumo, narrativa, raio e referência
+visual opcionais conforme o caso. Para incluir uma foto autorizada,
+configure `image: {src, alt}` com um caminho local público. A
+apresentação tem uma ilustração para memórias sem foto. O conteúdo
+incluído no build fica acessível no cliente, portanto use no build
+público apenas textos e imagens autorizados para publicação.
 
-O servidor de desenvolvimento lê essa pasta. Sem ela, as lembranças aparecem como "A locked memory".
+O formato do salvamento local está na versão 2 e preserva o ID da
+memória antiga, o inventário e o progresso. Encontros e desbloqueios
+são registrados uma vez por ID. O álbum e o mapa local usam esse
+estado para mostrar o conteúdo e os pontos conhecidos.
 
-## Rotinas
+## Lembranças criptografadas
 
-- **Mudou uma imagem ou um texto:** edite na pasta, rode `npm run memories -- lock` e faça o commit de `public/assets/memories/locked/`. Só os arquivos que mudaram são selados de novo.
-- **Lembrança nova:** acrescente os arquivos em `memories/`, o texto em `memory-texts.json`, a lista de camadas em `src/memory-art.js` (`LOCKED_FILES`) e a entrada em `src/memories.js` com `texts:LOCKED_TEXTS`. Depois, `lock`.
-- **Outro computador:** coloque a chave em `assets/memory-uploads/memory.key` e rode `npm run memories -- unlock`.
-- **Letra coreana:** `tools/art/build_memory_font.py` lê o `memory-texts.json`.
-
-Sem a chave, os testes usam textos inventados e os que dependem dos textos reais são pulados.
-
-## O que isto protege
-
-O site publicado e o repositório mostram só bytes selados. Quem não tem o código não vê imagens nem textos novos. **Não protege** o que já foi publicado em claro antes: as imagens antigas da cama e da varanda e os textos antigos estão no histórico do git, e as imagens do endereço `https://viniciusweber.com.br/toronto/` seguem abertas até serem removidas de lá. Quem tem o código e a chave abre tudo, e quem abre o jogo com o código pode ler a chave no navegador.
+As imagens e os textos das lembranças do dono ficam selados no repositório (spec 0145). Veja [Lembranças criptografadas](LEMBRANCAS-CRIPTOGRAFADAS.md).

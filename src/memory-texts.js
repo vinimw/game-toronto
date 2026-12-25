@@ -1,6 +1,6 @@
 // Specs 0123 and 0145: the languages a memory can be read in. English is the language of the game and the default; the player can switch on
 // the memory itself. The words are the owner's and are not in the repository: they live in assets/memory-uploads/memory-texts.json and,
-// sealed, in public/assets/memories/locked/. How to add or change one: docs/MEMORIES.md.
+// sealed, in public/assets/memories/locked/. How to add or change one: docs/LEMBRANCAS-CRIPTOGRAFADAS.md.
 export const DEFAULT_LANGUAGE='en';
 export const LANGUAGES={en:'English','pt-BR':'Português',ko:'한국어'};
 

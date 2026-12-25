@@ -15,7 +15,7 @@ export async function openMemories(memoryKey){
   if(DEV){
     const response=await fetch(assetUrl(TEXTS_FILE)).catch(()=>null);
     if(response?.ok)openMemoryTexts(await response.json());
-    else console.warn('The memories are locked: run "npm run memories -- unlock" (docs/MEMORIES.md).');
+    else console.warn('The memories are locked: run "npm run memories -- unlock" (docs/LEMBRANCAS-CRIPTOGRAFADAS.md).');
     return;
   }
   if(!memoryKey)return;

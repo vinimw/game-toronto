@@ -1,6 +1,6 @@
 // Spec 0145: `npm run memories -- lock` seals the owner's memories (assets/memory-uploads/) into public/assets/memories/locked/, the only
 // form that goes to git and to the site. `npm run memories -- unlock` does the opposite, for a computer that only has the key.
-// See docs/MEMORIES.md.
+// See docs/LEMBRANCAS-CRIPTOGRAFADAS.md.
 import {mkdir,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {sealedPath} from '../src/memory-art.js';
