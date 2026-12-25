@@ -3,7 +3,7 @@
 import {assetUrl} from './asset-url.js';
 import {ALBUM_SLOTS,RARITIES,localizeMemory,rarityOf} from './memories.js';
 import {DEFAULT_LANGUAGE} from './memory-texts.js';
-import {imagePath,langOf,regionName,showPhotoFallbacks,text} from './memory-ui.js';
+import {langOf,pictureOf,regionName,showPictures,text} from './memory-ui.js';
 import {achievementsMarkup} from './progression.js';
 
 export const PAGE_SIZE=15;
@@ -40,8 +40,8 @@ const LOCKED=`${svg('<path d="M0 60V47h9v-9h9v7h8V32h10v13h7v-6h9v8h11V30h9v14h8
 const label=number=>String(number).padStart(2,'0');
 // A memory without its own cover shows its picture; without either, the soft landscape drawn in CSS.
 const coverMarkup=memory=>{
-  const src=imagePath({image:memory.cover??memory.image});
-  return `<span class="album-cover">${src?`<img data-album-cover src="${src}" alt="">`:''}</span>`;
+  const picture=pictureOf({image:memory.cover??memory.image});
+  return `<span class="album-cover">${picture?`<img data-album-cover ${picture} alt="">`:''}</span>`;
 };
 const formatDate=at=>new Date(at).toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric'});
 
@@ -102,7 +102,7 @@ export function mountAlbum(root,{memories,achievements,state,language,selected,o
   const render=focus=>{
     const scroll=root.querySelector('.album-body')?.scrollTop??0;
     root.innerHTML=albumMarkup(memories,state,{achievements,language,total,...view});
-    showPhotoFallbacks(root);
+    showPictures(root);
     root.querySelector('.album-body').scrollTop=scroll;
     if(focus)root.querySelector(focus)?.focus({preventScroll:true});
   };

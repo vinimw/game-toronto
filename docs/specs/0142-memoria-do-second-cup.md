@@ -37,3 +37,4 @@ O dono pediu a memória 07, a primeira fora de casa: ela abre depois de comprar 
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-25, [0145](0145-lembrancas-criptografadas.md): imagens e textos da memória 07 também selados; ver `docs/LEMBRANCAS-CRIPTOGRAFADAS.md` para lembranças novas.
