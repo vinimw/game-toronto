@@ -74,7 +74,9 @@ for(const file of await files('dist')){
 // Spec 0145: a memory only leaves here sealed. A picture in the clear would start with RIFF; the words are looked for in every bundle.
 for(const file of MEMORY_FILES)assert.notEqual((await readFile('dist/'+sealedPath(file))).toString('latin1',0,4),'RIFF',file);
 const words=await memoryTexts(),bundles=(await Promise.all((await files('dist')).filter(file=>/\.(?:js|css|html)$/.test(file)).map(file=>readFile('dist/'+file,'utf8')))).join('\n');
+// A title that is only the name of a real place (spec 0146: "Churchill Park") is public: the map and the landmark labels already carry it.
+const PLACE_TITLES=new Set(['Churchill Park']);
 for(const [id,languages] of Object.entries(words??{}))for(const {title,paragraphs} of Object.values(languages))
-  for(const part of [title,...paragraphs])assert.ok(!bundles.includes(part),'The words of '+id+' are in the clear');
+  for(const part of [...PLACE_TITLES.has(title)?[]:[title],...paragraphs])assert.ok(!bundles.includes(part),'The words of '+id+' are in the clear');
 assert.ok((await readFile('dist/index.html','utf8')).includes('type="module"'));
 console.log('Pages artifact verified. Only app bundles and approved public assets are present.');
