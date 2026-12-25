@@ -277,10 +277,11 @@ async function startGame(){
     // Spec 0123: the game starts at home. Links and tools that name a place, and the demo map without the building, start outside.
     const homeOf=place=>startsAtHome?homeEntry(place.city?.landmarks?.landmarks):null;
     await manager.load('toronto','start',{keepProgress:true,behind:place=>Boolean(homeOf(place))});
-    const home=homeOf(world);
+    // Spec 0148: behind the apartment the city is only data (`manager.deferred`); its scene is built on the first walk outside.
+    const home=homeOf(manager.deferred?.world??world);
     if(home){
       const {position:[x,z],yaw}=home.exteriorArrival; // where she is if the apartment cannot open
-      avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);avatar.root.rotation.y=current.yaw=yaw;
+      avatar.root.position.set(x,(manager.deferred?.world??world).terrain?.at(x,z)??0,z);avatar.root.rotation.y=current.yaw=yaw;
       Object.assign(view,current);boundaryToastAt=performance.now();
       void assets.prune();
       const saved=gameState.state.progress.location,inside=keepsPlace&&saved?.region===HOME_ID&&[saved.x,saved.z,saved.yaw].every(Number.isFinite);

@@ -175,3 +175,22 @@ test('manifest IDs are unique and invalid geographic references never activate',
   await assert.rejects(manager.load('toronto','start'),/geographic/);
   assert.equal(manager.active,null);assert.equal(manager.loading,false);
 });
+
+test('spec 0148: a region opened behind an interior is not built until she walks out',async()=>{
+  let builds=0;
+  const manager=makeManager({buildScene(scene,world,portals){builds++;return buildWorld(scene,world,portals);}});
+  await manager.load('toronto','start',{behind:()=>true});
+  assert.equal(builds,0,'the city scene waits');
+  assert.equal(manager.active,null);
+  assert.ok(manager.deferred?.world,'its data is ready');
+  const room=()=>({world:{home:true},spawn:[0,0],yaw:0,buildScene:scene=>({canWalk:()=>true,dispose(){}})});
+  await manager.enterInterior('parkwood-home','Home',async()=>room());
+  assert.equal(builds,0,'the apartment alone does not build the city');
+  assert.equal(manager.outside.lazy,true);
+  await manager.leaveInterior([0,0],0);
+  assert.equal(builds,1,'the city is built on the first exit');
+  assert.equal(manager.active.id,'toronto');
+  assert.equal(manager.outside,null);
+  assert.equal(manager.deferred,null);
+  assert.equal(manager.avatar.root.parent,manager.active.scene);
+});
