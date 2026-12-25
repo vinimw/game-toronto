@@ -24,6 +24,7 @@ import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {buildYongeStreetLife} from './yonge-street-life.js';
 import {buildCouchMonster} from './couch-monster.js';
+import {buildParkBench} from './park-bench.js';
 import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
@@ -490,6 +491,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0144: the bronze elephant outside the Art Gallery of Ontario.
   const elephant=buildCouchMonster(id,quality);
   if(elephant){root.add(elephant.root);obstacles.push(...elephant.obstacles);cameraObstacles.push(...elephant.cameraObstacles);disposers.push(()=>elephant.dispose());}
+  // Spec 0146: the bench of memory 08 in Sir Winston Churchill Park.
+  const parkBench=buildParkBench(id);
+  if(parkBench){root.add(parkBench.root);obstacles.push(...parkBench.obstacles);cameraObstacles.push(...parkBench.cameraObstacles);disposers.push(()=>parkBench.dispose());}
   const residents=buildStreetResidents(id,residentModel,quality);
   if(residents){root.add(residents.mesh);obstacles.push(...residents.obstacles);disposers.push(()=>residents.dispose());}
   // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.

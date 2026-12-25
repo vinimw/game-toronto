@@ -22,7 +22,7 @@ test('a sealed file opens only with its key and its name, and never twice the sa
 });
 
 test('the repository has every memory sealed, and none in the clear',async()=>{
-  assert.equal(LOCKED_FILES.length,58);
+  assert.equal(LOCKED_FILES.length,66);
   const folder=new URL('../public/assets/memories/',import.meta.url),present=(await readdir(folder,{recursive:true})).map(file=>'assets/memories/'+file);
   assert.deepEqual(present.filter(file=>file.endsWith('.enc')).sort(),MEMORY_FILES.map(sealedPath).sort());
   for(const file of LOCKED_FILES)assert.ok(!present.includes(file),file);
