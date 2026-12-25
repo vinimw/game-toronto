@@ -9,6 +9,7 @@ import {mountLoadingScene} from './loading-scene.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
 import {pageJourney} from './journey/journey.js';
 import {openMemories} from './memory-vault.js';
+import {mark,showPreviousTrace} from './crash-log.js';
 
 // Spec 0126: whose journey this is, before choosing a character. A journey already in this browser opens straight away; the cloud
 // gets a few seconds to say whether another device went further, and otherwise the browser's save is what opens.
@@ -25,6 +26,8 @@ async function openJourney(flags){
 }
 
 mountLoadingScene();
+mark('boot');
+showPreviousTrace(); // spec 0149
 
 // Spec 0135: only the published site asks for the code. Every address goes through here, direct links included.
 const ACCESS=typeof __ACCESS__==='undefined'?null:__ACCESS__;
@@ -36,6 +39,7 @@ async function boot(){
     ({memoryKey}=await askAccessCode(ACCESS));
   }
   await openMemories(memoryKey); // Spec 0145: before the game reads any memory.
+  mark('boot:memories-open');
   const flags=new URLSearchParams(location.search);
   const direct=directEntry(flags,{dev:import.meta.env.DEV});
   if(!direct)await openJourney(flags);
@@ -43,6 +47,7 @@ async function boot(){
     const {chooseCharacter}=await import('./characters/selection-screen.js');
     setHandoff(await chooseCharacter({flags}));
   }
+  mark('boot:game-code');
   await import('./main.js');
 }
 

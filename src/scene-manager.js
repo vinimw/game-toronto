@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {latLonToLocal} from './geo.js';
 import {createWalkTest, finitePoint} from './movement.js';
 import {collectResources, disposeScene} from './scene-resources.js';
+import {mark} from './crash-log.js';
 
 function localPoint(geo, origin) {
   if(!geo || !origin || ![geo.lat,geo.lon,origin.lat,origin.lon].every(Number.isFinite) ||
@@ -103,6 +104,7 @@ export class SceneManager {
       await this.fade(true,definition.name);
       // Region files first, with measured bytes, so a network failure leaves
       // the current scene untouched and tells the player what failed.
+      mark('load:download',id);
       progress?.begin('download');
       await this.prepareDownloads(definition);
       progress?.complete('download');
@@ -120,13 +122,16 @@ export class SceneManager {
         // Spec 0148: the apartment opens first, so the city scene is not built yet. Only its data waits; the scene is built the first
         // time she walks out (`leaveInterior`), which keeps the first load small on phones.
         this.deferred={...prepared,lazy:true};
+        mark('load:city-deferred',id);
         progress?.complete('build');progress?.complete('arrival');
         return true;
       }
       let destination;
       try {
         await this.yieldToPaint(); // Show the phase before the blocking build.
+        mark('load:build-scene',id);
         destination=this.create(prepared);
+        mark('load:scene-built',id);
         progress?.complete('build');
         progress?.begin('arrival',{total:1,detail:'Arrival surroundings'});
         if(prepared.world.streamingEager)await destination.stats.streaming?.prime();
@@ -170,14 +175,18 @@ export class SceneManager {
   // Spec 0148: builds the scene of a deferred region (data only until now). Nothing is shown; the caller activates it.
   async materialize(lazy,prepare=async()=>{}) {
     await this.yieldToPaint();
+    mark('city:build-scene',lazy.id);
     const instance=this.create(lazy);
+    mark('city:scene-built',lazy.id);
     delete instance.lazy;
+    mark('city:surroundings');
     try{await prepare(instance,this.progress);}
     catch(error){
       instance.stats.streaming?.dispose();
       disposeScene(instance.scene,this.sharedResources);
       throw error;
     }
+    mark('city:surroundings-ready');
     instance.cold=true;
     return instance;
   }
@@ -195,6 +204,7 @@ export class SceneManager {
       this.onBusy(true);if(!keepProgress)progress?.reset();
       await this.fade(true,name);
       progress?.begin('download');
+      mark('interior:open',id);
       const {world,buildScene,spawn,yaw}=await open();
       progress?.complete('download');progress?.begin('build',{total:1,detail:'Opening the door'});
       await this.yieldToPaint();
@@ -245,6 +255,7 @@ export class SceneManager {
       active.stats.dispose?.();
       disposeScene(active.scene,this.sharedResources);
       this.outside=null;
+      mark('city:activate');
       this.activate(city,position,yaw);
       if(city.cold){city.cold=false;await this.warmup(city,progress);}
       progress?.finish();

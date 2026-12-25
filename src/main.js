@@ -89,6 +89,7 @@ import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
 import {takeHandoff} from './characters/handoff.js';
 import {createRenderer} from './renderer.js';
+import {mark,setProbe,setLoading} from './crash-log.js';
 import {manActions} from './man-character/man-animation.js';
 import {corridorPolyline,distanceToRoute} from './toronto-city.js';
 const $=id=>document.getElementById(id);
@@ -122,6 +123,9 @@ const camera=new THREE.PerspectiveCamera(53,innerWidth/innerHeight,.1,1600);
 const handoff=takeHandoff();
 const renderer=handoff?.renderer??createRenderer(flags);
 let quality=mobile?'balanced':'high';
+setProbe(()=>({geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,programs:renderer.info.programs?.length??0,triangles:renderer.info.render.triangles})); // spec 0149
+mark('game:start',`quality ${quality} · max texture ${renderer.capabilities.maxTextureSize}`);
+renderer.domElement.addEventListener('webglcontextlost',()=>mark('webgl:context-lost'));
 function applyQuality(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,qualityProfiles[quality].pixelRatio,mobile?1.25:1.65));
   stats?.setQuality(quality);
@@ -394,6 +398,7 @@ async function warmUp(destination,phases){
     warm.updateMatrixWorld(true);
   };
   const programsBefore=renderer.info.programs?.length??0;
+  mark('warmup:compile');
   phases?.begin('compile',{total:1,detail:'Shader programs'});
   try{
     destination.stats.updateCharacterShadow?.(avatar.root.position);
@@ -403,6 +408,7 @@ async function warmUp(destination,phases){
   phases?.complete('compile');
   phases?.begin('frame',{total:4,detail:'Sending the scene to the GPU'});
   for(let index=0;index<4;index++){
+    mark('warmup:frame',String(index));
     try{place(index);renderer.render(destination.scene,warm);}
     catch(error){console.warn('Warm-up render skipped:',error);break;}
     phases?.advance('frame',1);
@@ -428,6 +434,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   },
   onBusy(busy){
     controls.reset();
+    setLoading(busy,manager.active?.id??'');
     if(busy)montclairCoyotes.detach();
     if(busy&&ridingStreetcar()){streetcarService().ride.cancel();endStreetcarRide();} // spec 0099
     if(busy){transitionStarted=performance.now();firstImageMs=movementReadyMs=firstLandmarkVisibleMs=firstLandmarkDetailedMs=null;gameState.save();hideToast();closeModal();toggleMap(false);nearPortal=null;nearMemory=null;nearWorld=null;$('action-wrap').classList.add('hidden');}
@@ -1037,7 +1044,7 @@ async function leaveHome(){
   const cancelled=homeActions.cancel(),{position,yaw}=homeEntry(manager.outside.world.city.landmarks.landmarks).exteriorExit;
   try{
     await manager.leaveInterior(position,yaw,(outside,phases)=>outside.stats.streaming?.primeSurroundings?.(position,{report:({done,total,sector})=>{
-      if(!done&&total)phases?.begin('arrival',{total,detail:'0 of '+total+' sections'});
+      if(!done&&total){mark('sectors:planned',String(total));phases?.begin('arrival',{total,detail:'0 of '+total+' sections'});}
       else if(sector)phases?.advance('arrival',1,{detail:done+' of '+total+' sections'});
     }}));
   }catch(error){console.error('The city did not come back:',error);showToast('Could not open the door. Check your connection and try again.',5000);return;}
