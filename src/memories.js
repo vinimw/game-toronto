@@ -1,4 +1,5 @@
 import {latLonToLocal,nearestOnPath} from './geo.js';
+import {PARK_BENCH_MEMORY} from './park-bench.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -51,7 +52,10 @@ export const memories=[{
 // Spec 0142: the seventh one opens after an iced coffee at Second Cup. `scene`: its card is a whole picture, a table with the words on a sheet of paper.
 localizeMemory({id:'second-cup',number:7,regionId:'toronto',rarity:'normal',place:'Second Cup, 415 Spadina Rd',texts:LOCKED_TEXTS,style:'postcard',
   scene:'cafe',image:{src:'/assets/memories/second-cup-illustration.webp'},cover:{src:'/assets/memories/album/second-cup.webp'},motion:'second-cup',visual:'glow',demo:false,
-  trigger:{type:'purchase',locationId:'second-cup',productId:'iced-coffee'}})];
+  trigger:{type:'purchase',locationId:'second-cup',productId:'iced-coffee'}}),
+// Spec 0146: the eighth one waits on the lawn of Sir Winston Churchill Park, in front of a bench that faces Spadina Rd. `at` is a spot in the city's local metres.
+localizeMemory({id:'park-bench',number:8,regionId:'toronto',rarity:'normal',place:'Sir Winston Churchill Park',texts:LOCKED_TEXTS,style:'postcard',
+  image:{src:'/assets/memories/park-illustration.webp'},cover:{src:'/assets/memories/album/park.webp'},at:PARK_BENCH_MEMORY,radius:3.5,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.
@@ -72,6 +76,8 @@ export function resolveMemoryPoints(regionId,world,canWalk,definitions=memories)
   for(const memory of definitions){
     if(memory.regionId!==regionId)continue;
     let position;
+    // A spot in local metres (`at`) is chosen by hand on the walkable ground; the city streams in by sector, so its sector may not be built yet and canWalk cannot tell.
+    if(world.mode==='osm'&&memory.at){points.push({memory,position:memory.at});continue;}
     if(world.mode==='osm'&&world.origin&&memory.anchor){
       const {lat,lon,pathId}=memory.anchor;
       const projected=latLonToLocal(lat,lon,world.origin);

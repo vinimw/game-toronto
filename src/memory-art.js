@@ -8,8 +8,8 @@ export const MOTION_LAYERS={balcony:['arm','glow','blink'],kitchen:['vine','pin'
   bathtub:['vine','towel','steam','thumb','scent','spark','glow','blink'],
   'second-cup':['tassel','hand','flowers','steam','glow','blink']};
 
-export const LOCKED_FILES=['bed','balcony','kitchen','coffee','delivery','bathtub','second-cup'].flatMap(name=>[
-  ...['illustration',...(name==='second-cup'?['scene']:[]),...(MOTION_LAYERS[name]??[])].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/${name==='second-cup'?'':'home-'}${name}.webp`]);
+export const LOCKED_FILES=['bed','balcony','kitchen','coffee','delivery','bathtub','second-cup','park'].flatMap(name=>[
+  ...['illustration',...(name==='second-cup'?['scene']:[]),...(MOTION_LAYERS[name]??[])].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/${['second-cup','park'].includes(name)?'':'home-'}${name}.webp`]);
 
 // The words, in every language. In assets/memory-uploads/ it is memory-texts.json.
 export const TEXTS_FILE='assets/memories/texts.json';

@@ -15,6 +15,7 @@ import {createSettings} from '../src/settings.js';
 import {nearestOnPath} from '../src/geo.js';
 import {prepareHighParkMap} from '../src/map-loader.js';
 import {buildWorld} from '../src/world.js';
+import {PARK_BENCH_MEMORY} from '../src/park-bench.js';
 
 test('location uses the OSM footway by the Nature Centre and matches its scene marker',async()=>{
   const data=JSON.parse(await readFile(new URL('../public/data/high-park.osm.json',import.meta.url)));
@@ -29,7 +30,9 @@ test('location uses the OSM footway by the Nature Centre and matches its scene m
   assert.deepEqual(scene.getObjectByName('memory:'+MEMORY_ID).position.toArray(),[x,0,z]);
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius+.01,z]),null);
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius-.01,z]),point);
-  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk),[]);
+  // Spec 0146: the only Toronto memory with a place of its own is the park bench's, at a spot in local metres.
+  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY]]);
+  assert.deepEqual(resolveMemoryPoints('toronto',{...world,mode:'demo'},stats.canWalk),[]);
   assert.deepEqual(resolveMemoryPoints('high-park',{...world,features:[]},stats.canWalk),[]);
 });
 
