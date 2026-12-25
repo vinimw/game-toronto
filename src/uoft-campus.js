@@ -20,7 +20,7 @@ export const inRing=([x,z],ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<r
 // the University College passage runs on through the south wing to the quadrangle and Hart House's west arch into its quadrangle are ESTIMATED.
 export const PASSAGES={
   'soldiers-tower':[{id:'arch',a:[5618.0,-1251.0],b:[5621.4,-1240.9],width:3.6,clear:5.4}],
-  'university-college':[{id:'tower-arch',a:[5598.3,-1132.6],b:[5599.7,-1160.6],width:3.8,clear:4.6}],
+  'university-college':[{id:'tower-arch',a:[5598.3,-1132.6],b:[5599.8,-1162.2],width:3.8,clear:4.6}],
   'hart-house':[{id:'west-arch',a:[5622.5,-1279.2],b:[5649.5,-1271.1],width:3.8,clear:4.6}],
 };
 // The passage as a rectangle (four points) from a to b, `grow` metres wider and `reach` metres longer at each end.
@@ -166,7 +166,7 @@ export function fieldObstacles(l){
 const yawTo=(from,to)=>Math.round(Math.atan2(-(to[0]-from[0]),-(to[1]-from[1]))*1000)/1000;
 const CAMPUS_SPOTS=[
   ['university-college','University College, from King\'s College Circle',[5575,-1088],'university-college'],
-  ['university-college:tower-arch','University College · the tower arch',[5598.3,-1124],[5599.7,-1160.6]],
+  ['university-college:tower-arch','University College · the tower arch',[5598.3,-1124],[5599.8,-1162.2]],
   ['soldiers-tower','Soldiers\' Tower, from the south',[5622,-1228],'soldiers-tower'],
   ['soldiers-tower:arch','Soldiers\' Tower · the arch',[5617.4,-1262],[5621.4,-1240.9]],
   ['hart-house','Hart House, from Hart House Circle',[5657,-1232],'hart-house'],

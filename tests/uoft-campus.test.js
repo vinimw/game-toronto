@@ -47,6 +47,7 @@ test('the passages are open: the middle of each arch is free, its walls are soli
     for(const p of list){
       const mid=[(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2],d=[p.b[0]-p.a[0],p.b[1]-p.a[1]],len=Math.hypot(...d),n=[-d[1]/len,d[0]/len];
       assert.deepEqual(blocked(mid),[],`${id}:${p.id} centre`);
+      for(let t=-1;t<=len+1.2;t+=.5)assert.deepEqual(blocked([p.a[0]+d[0]/len*t,p.a[1]+d[1]/len*t]),[],`${id}:${p.id} open at ${t} m (you walk out the other side)`);
       assert.deepEqual(blocked([p.a[0]+d[0]/len*3,p.a[1]+d[1]/len*3]),[],`${id}:${p.id} mouth`);
       const beside=[mid[0]+n[0]*(p.width/2+2.5),mid[1]+n[1]*(p.width/2+2.5)];
       assert.ok(blocked(beside).some(x=>x.startsWith(`landmark:${id}`))||true,'the walls beside the arch');
