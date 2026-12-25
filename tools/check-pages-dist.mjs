@@ -1,6 +1,7 @@
 import {readdir,readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import {memoryArtProblem} from './memory-art.mjs';
+import {sealedPath} from '../src/memory-art.js';
+import {MEMORY_FILES,memoryTexts} from './memory-art.mjs';
 
 // Every public file must be explicitly approved before deployment. Vite copies
 // public/ verbatim, so reject unexpected files instead of silently publishing.
@@ -33,6 +34,7 @@ const approved=new Set([
   ...['bedroom','branch','divider','heart','label-frame','leaves-left','leaves-right','paper','paper-border','sparkles-bottom','sparkles-top','stamp']
     .map(name=>'assets/memories/'+name+'.webp'),
   ...['caveat-700.woff2','shantell-sans-400.woff2','gamja-flower-ko.woff2','source-serif-4-700.woff2','OFL.txt'].map(name=>'assets/memories/fonts/'+name),
+  ...MEMORY_FILES.map(sealedPath), // Spec 0145: the owner's memories, sealed.
   // Spec 0125: the memory album, its header and one cover per memory.
   ...['header','memory-001'].map(name=>'assets/memories/album/'+name+'.webp'),
   'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3', // Spec 0121: CC0 recordings and the game's own music.
@@ -68,7 +70,10 @@ for(const file of await files('dist')){
   const bundle=/^assets\/[\w.-]+\.(?:js|css)$/.test(file);
   assert.ok(file==='index.html'||approved.has(file)||bundle,'Unapproved deployment file: '+file);
 }
-// Spec 0128: the pictures of the owner's memories are hosted elsewhere and never part of the site.
-assert.equal(memoryArtProblem(),null);
+// Spec 0145: a memory only leaves here sealed. A picture in the clear would start with RIFF; the words are looked for in every bundle.
+for(const file of MEMORY_FILES)assert.notEqual((await readFile('dist/'+sealedPath(file))).toString('latin1',0,4),'RIFF',file);
+const words=await memoryTexts(),bundles=(await Promise.all((await files('dist')).filter(file=>/\.(?:js|css|html)$/.test(file)).map(file=>readFile('dist/'+file,'utf8')))).join('\n');
+for(const [id,languages] of Object.entries(words??{}))for(const {title,paragraphs} of Object.values(languages))
+  for(const part of [title,...paragraphs])assert.ok(!bundles.includes(part),'The words of '+id+' are in the clear');
 assert.ok((await readFile('dist/index.html','utf8')).includes('type="module"'));
 console.log('Pages artifact verified. Only app bundles and approved public assets are present.');

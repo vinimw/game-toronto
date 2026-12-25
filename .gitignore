@@ -53,7 +53,7 @@ Desktop.ini
 # Third-party and local source assets (Fab downloads, videos, character sources): never versioned
 /assets/
 
-# Pictures of the owner's memories (specs 0128 and 0142): they live in assets/memory-uploads/ and on the owner's host, never here
+# Pictures of the owner's memories in the clear: only the sealed ones in public/assets/memories/locked/ go to git (spec 0143)
 /public/assets/memories/kitchen-*.webp
 /public/assets/memories/album/home-kitchen.webp
 /public/assets/memories/coffee-*.webp
@@ -68,3 +68,7 @@ Desktop.ini
 /public/assets/memories/album/home-balcony.webp
 /public/assets/memories/second-cup-*.webp
 /public/assets/memories/album/second-cup.webp
+
+# The words and the key of the owner's memories (spec 0143), wherever a copy lands
+memory-texts.json
+memory.key

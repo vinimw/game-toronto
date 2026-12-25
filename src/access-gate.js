@@ -2,10 +2,12 @@
 import './journey/journey.css';
 import {assetUrl} from './asset-url.js';
 import {selectionConfig} from './characters/selection-config.js';
-import {accessRemembered,accessVerifier,normalizeAccessCode,rememberAccess} from './access-code.js';
+import {normalizeAccessCode,rememberAccess,rememberedAccess,tryAccessCode} from './access-code.js';
 
-export function askAccessCode(verifier){
-  if(accessRemembered(verifier))return Promise.resolve();
+// Resolves with {memoryKey} once the code is right.
+export function askAccessCode(access){
+  const known=rememberedAccess(access);
+  if(known)return Promise.resolve(known);
   const app=document.getElementById('app');
   const element=document.createElement('section');
   element.className='journey';
@@ -31,9 +33,10 @@ export function askAccessCode(verifier){
       let problem='';
       if(!normalizeAccessCode(input.value))problem='Type the access code.';
       else try{
-        if(await accessVerifier(input.value)===verifier){
-          rememberAccess(verifier);
-          element.remove();app.inert=false;resolve();
+        const opened=await tryAccessCode(input.value,access);
+        if(opened){
+          rememberAccess(access,opened);
+          element.remove();app.inert=false;resolve(opened);
           return;
         }
         problem='That code is not right. Check it and try again.';

@@ -1,5 +1,6 @@
 import {assetUrl} from './asset-url.js';
-import {MOTION_LAYERS,memoryArtUrl} from './memory-art.js';
+import {MOTION_LAYERS,isLocked} from './memory-art.js';
+import {memoryPicture} from './memory-vault.js';
 import {regionManifest} from './regions.js';
 import {RARITIES,localizeMemory,rarityOf} from './memories.js';
 import {DEFAULT_LANGUAGE,LANGUAGES} from './memory-texts.js';
@@ -9,11 +10,13 @@ export const text=value=>String(value??'').replace(/[&<>"']/g,char=>({
 })[char]);
 export const regionName=memory=>text(memory.place??regionManifest[memory.regionId]?.name??memory.regionId);
 
-// Published images use paths under public/. Reject external and special URLs.
-export function imagePath({image}){
+// Published images use paths under public/. Reject external and special URLs. Returns the attribute that shows the picture: `src`, or for a
+// locked one its path, which showPictures() opens once the markup is on the page.
+const pictureAttribute=path=>isLocked(path)?`data-memory-picture="${text(path)}"`:`src="${text(assetUrl(path))}"`;
+export function pictureOf({image}){
   const path=image?.src;
   return typeof path==='string'&&/^\/(?!\/)[\p{L}\p{N}._/ -]+$/u.test(path)&&
-    !path.split('/').some(part=>part==='..'||part==='.')?text(memoryArtUrl(path)):null;
+    !path.split('/').some(part=>part==='..'||part==='.')?pictureAttribute(path):null;
 }
 const landscape=()=>'<div class="memory-art" aria-hidden="true"><div class="memory-sun">✦</div><div class="memory-hill"></div></div>';
 
@@ -46,17 +49,17 @@ function effectsMarkup(rarity){
 
 // Spec 0128: layers laid over the picture that make it move (blinking eyelids, a swaying arm, candle light, flour, steam), bottom first. All are decoration.
 const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
-  `<img class="postcard-motion postcard-motion-${name}" src="${text(memoryArtUrl('/assets/memories/'+motion+'-'+name+'.webp'))}" alt="" aria-hidden="true">`).join('');
+  `<img class="postcard-motion postcard-motion-${name}" ${pictureAttribute('/assets/memories/'+motion+'-'+name+'.webp')} alt="" aria-hidden="true">`).join('');
 
 // In letters; a Korean one is as wide as two.
 const titleWidth=title=>title.length+(title.match(/[\uac00-\ud7a3]/g)?.length??0);
 // Spec 0123: paper, stamp and drawings are pictures; every word is text. Spec 0142: with a `scene` the whole card is one picture, stamp and
 // branch included, and `image` is its left side cut out, for narrow screens.
 function postcardMarkup(memory,rarity){
-  const src=imagePath(memory),last=memory.paragraphs.length-1;
+  const picture=pictureOf(memory),last=memory.paragraphs.length-1;
   return `<div class="postcard"${memory.scene?` data-scene="${text(memory.scene)}"`:''}${memory.long?` data-long${memory.long==='extra'||titleWidth(memory.title)>30?'="extra"':''}`:''}${langOf(memory)}>${memory.scene?`
-      <img class="postcard-scene" src="${text(memoryArtUrl(memory.image.src.replace('illustration','scene')))}" alt="">`:''}
-      <div class="postcard-picture"${memory.motion&&src?` data-motion="${text(memory.motion)}"`:''}>${src?`<img src="${src}" alt="${text(memory.image.alt)}">`:''}${src?motionMarkup(memory):''}
+      <img class="postcard-scene" ${pictureAttribute(memory.image.src.replace('illustration','scene'))} alt="">`:''}
+      <div class="postcard-picture"${memory.motion&&picture?` data-motion="${text(memory.motion)}"`:''}>${picture?`<img ${picture} alt="${text(memory.image.alt)}">`:''}${picture?motionMarkup(memory):''}
         ${rarity==='normal'?'':`<p class="postcard-rarity" lang="en"><span>${RARITIES[rarity]}</span></p>`}</div>
       ${memory.scene?'':decor('sparkles-top')+decor('sparkles-bottom')+decor('stamp')+decor('branch')}
       <div class="postcard-words">
@@ -78,8 +81,8 @@ export function memoryMarkup(definition,firstOpening,{language=DEFAULT_LANGUAGE,
     return `${open} data-rarity="${rarity}" class="memory-postcard${entrance?' postcard-entering':''}">${effectsMarkup(rarity)}
       <div class="postcard-stage">${postcardMarkup(memory,rarity)}</div>${navMarkup(preview&&rarity)}</article>`;
   }
-  const src=imagePath(memory);
-  const art=src?'<div class="memory-photo"><img src="'+src+'" alt="'+text(memory.image.alt)+'">'+landscape()+'</div>':landscape();
+  const picture=pictureOf(memory);
+  const art=picture?'<div class="memory-photo"><img '+picture+' alt="'+text(memory.image.alt)+'">'+landscape()+'</div>':landscape();
   return `${open}${firstOpening?' class="memory-reveal"':''}>
     <p class="eyebrow">${memory.demo?'Fictional demo memory':'Memory'}</p>
     <h2 id="modal-title" class="memory-title"${langOf(memory)}>${text(memory.title)}</h2>
@@ -90,10 +93,13 @@ export function memoryMarkup(definition,firstOpening,{language=DEFAULT_LANGUAGE,
   </article>`;
 }
 
-export function showPhotoFallbacks(root){
+// Call it after putting any of this markup on the page. A picture that cannot be shown is hidden.
+export function showPictures(root){
   for(const image of root.querySelectorAll('.memory-photo img, .postcard img, [data-album-cover]')){
     const hide=()=>{image.hidden=true;};
     image.addEventListener('error',hide,{once:true});
-    if(image.complete&&!image.naturalWidth)hide();
+    const locked=image.dataset.memoryPicture;
+    if(locked)memoryPicture(locked).then(address=>{image.src=address;},error=>{console.warn('Memory picture not shown:',error);hide();});
+    else if(image.complete&&!image.naturalWidth)hide();
   }
 }

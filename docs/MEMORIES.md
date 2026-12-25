@@ -32,3 +32,7 @@ O formato do salvamento local está na versão 2 e preserva o ID da
 memória antiga, o inventário e o progresso. Encontros e desbloqueios
 são registrados uma vez por ID. O álbum e o mapa local usam esse
 estado para mostrar o conteúdo e os pontos conhecidos.
+
+## Lembranças criptografadas
+
+As imagens e os textos das lembranças do dono ficam selados no repositório (spec 0145). Veja [Lembranças criptografadas](LEMBRANCAS-CRIPTOGRAFADAS.md).

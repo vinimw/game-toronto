@@ -19,6 +19,7 @@
     "review:station:quick": "node tools/review/station-export.mjs --quick",
     "review:bloor": "node tools/review/bloor-walk.mjs",
     "review:bloor:quick": "node tools/review/bloor-walk.mjs --quick",
+    "memories": "node tools/memories.mjs",
     "map:detail": "node tools/build-map-detail.mjs",
     "prebuild": "npm run map:detail",
     "predev": "npm run map:detail"

@@ -1,5 +1,5 @@
-import {memoryArtProblem} from '../tools/memory-art.mjs';
-import {HOSTED_FILES,MEMORY_ART_VERSION,memoryArtUrl} from '../src/memory-art.js';
+import {HAS_KEY,MEMORY_WORDS} from './memory-words.js';
+import {LOCKED_FILES,sealedPath} from '../src/memory-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -8,7 +8,7 @@ import {createGameState} from '../src/game-state.js';
 import {ALBUM_SLOTS,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
 import {ENTRANCE_MS,memoryMarkup} from '../src/memory-ui.js';
 import {albumMarkup,albumProgress,albumSlots} from '../src/memory-album.js';
-import {LANGUAGES,MEMORY_TEXTS} from '../src/memory-texts.js';
+import {LANGUAGES} from '../src/memory-texts.js';
 import {createProgression,validateDefinitions} from '../src/progression.js';
 import {COFFEE,DELIVERY,DISHES,PICK_UP} from '../src/home/home-actions.js';
 import {createSettings} from '../src/settings.js';
@@ -93,21 +93,21 @@ const bed=memories.find(m=>m.id==='home-bed');
 
 test('the bed memory is a postcard in real text, in English by default and in each of its languages',()=>{
   for(const code of Object.keys(LANGUAGES)){
-    const html=memoryMarkup(bed,false,{language:code}),words=MEMORY_TEXTS['home-bed'][code];
+    const html=memoryMarkup(bed,false,{language:code}),words=MEMORY_WORDS['home-bed'][code];
     assert.equal(words.paragraphs.length,4,code);
     for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),code+': '+part);
     assert.match(html,new RegExp(`class="postcard" lang="${code}"`));
     assert.match(html,new RegExp(`data-memory-language="${code}" aria-pressed="true"`));
     assert.equal(html.match(/aria-pressed="true"/g).length,1);
   }
-  assert.ok(memoryMarkup(bed,false).includes('Our place in the world'));
+  assert.ok(memoryMarkup(bed,false).includes(MEMORY_WORDS['home-bed'].en.title));
   assert.equal(localizeMemory(bed,'fr').language,'en');
-  assert.match(albumMarkup([bed],save(bed.id),{language:'ko',selected:bed.id}),/<h3 lang="ko">세상 속/);
+  assert.match(albumMarkup([bed],save(bed.id),{language:'ko',selected:bed.id}),new RegExp('<h3 lang="ko">'+MEMORY_WORDS['home-bed'].ko.title));
 });
 
 test('a plain memory with translations also gets the language buttons; one without does not',()=>{
   const plain={...bed,style:undefined,image:null};
-  assert.match(memoryMarkup(plain,false,{language:'pt-BR'}),/Nosso lugar no mundo[^]*data-memory-language="ko"/);
+  assert.match(memoryMarkup(plain,false,{language:'pt-BR'}),new RegExp(MEMORY_WORDS['home-bed']['pt-BR'].title+'[^]*data-memory-language="ko"'));
   assert.doesNotMatch(memoryMarkup(memories[0],false,{language:'ko'}),/data-memory-language/);
 });
 
@@ -126,9 +126,9 @@ test('the language chosen on a memory is remembered, and an unknown one is refus
   assert.equal(createSettings(storage).get('memoryLanguage'),'ko');
 });
 
-test('the Korean font has every letter of the Korean texts',async()=>{
+test('the Korean font has every letter of the Korean texts',{skip:!HAS_KEY&&'needs the key of the memories'},async()=>{
   const letters=new Set(await readFile(new URL('../tools/art/memory-font-letters.txt',import.meta.url),'utf8'));
-  const used=Object.values(MEMORY_TEXTS).flatMap(t=>[...JSON.stringify(t.ko??'')]).filter(c=>/[\u3130-\u318f\uac00-\ud7a3]/.test(c));
+  const used=Object.values(MEMORY_WORDS).flatMap(t=>[...JSON.stringify(t.ko??'')]).filter(c=>/[\u3130-\u318f\uac00-\ud7a3]/.test(c));
   assert.deepEqual([...new Set(used)].filter(c=>!letters.has(c)),[],'run tools/art/build_memory_font.py');
 });
 
@@ -149,7 +149,7 @@ test('the entrance plays only when asked for, and the words are on the page from
   assert.doesNotMatch(memoryMarkup(bed,true),/postcard-entering/);
   const html=memoryMarkup(bed,true,{entrance:true});
   assert.match(html,/postcard-entering/);
-  assert.ok(html.includes(MEMORY_TEXTS['home-bed'].en.paragraphs[3]));
+  assert.ok(html.includes(MEMORY_WORDS['home-bed'].en.paragraphs[3]));
   assert.doesNotMatch(html,/data-preview-rarity/);
 });
 
@@ -169,7 +169,10 @@ test('each memory has its own block: unlocking one opens that block and no other
 });
 
 test('the covers of the memories exist',async()=>{
-  for(const {cover} of memories)if(!HOSTED_FILES.includes(cover.src.slice(1)))await readFile(new URL('../public'+cover.src,import.meta.url));
+  for(const {cover} of memories){
+    const file=cover.src.slice(1);
+    await readFile(new URL('../public/'+(LOCKED_FILES.includes(file)?sealedPath(file):file),import.meta.url));
+  }
 });
 
 test('the date of a discovery is kept, and never made up for an older save',()=>{
@@ -204,13 +207,13 @@ test('spec 0128: the balcony memory is memory 02, in three languages, with a pic
   assert.equal(rarityOf(balcony),'normal');
   for(const language of Object.keys(LANGUAGES)){
     const html=memoryMarkup(balcony,false,{language});
-    assert.ok(html.includes(MEMORY_TEXTS['home-balcony'][language].title),language);
+    assert.ok(html.includes(MEMORY_WORDS['home-balcony'][language].title),language);
     assert.match(html,/postcard-motion-arm/);assert.match(html,/postcard-motion-blink/);assert.match(html,/postcard-motion-glow/);
   }
   assert.doesNotMatch(memoryMarkup(bed,false),/postcard-motion/,'the other memories stay still');
   const css=await readFile(new URL('../src/memory.css',import.meta.url),'utf8');
   assert.match(css,/prefers-reduced-motion: no-preference\) \{\s*\.postcard-motion-arm \{ animation/,'the picture only moves when motion is allowed');
-  for(const name of ['illustration','arm','glow','blink'])assert.ok(HOSTED_FILES.includes(`assets/memories/balcony-${name}.webp`));
+  for(const name of ['illustration','arm','glow','blink'])assert.ok(LOCKED_FILES.includes(`assets/memories/balcony-${name}.webp`));
 });
 
 const MADE_AT_HOME={ // number on the card, layers that move over the picture
@@ -225,33 +228,15 @@ test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06
     const memory=memories.find(m=>m.id==='home-'+name);
     assert.equal(memory.number,number,'as its postcard says');assert.equal(rarityOf(memory),'normal');
     for(const language of Object.keys(LANGUAGES)){
-      const html=memoryMarkup(memory,false,{language}),words=MEMORY_TEXTS[memory.id][language];
+      const html=memoryMarkup(memory,false,{language}),words=MEMORY_WORDS[memory.id][language];
       for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),language+': '+part);
       assert.ok(words.label.endsWith('0'+number));
       assert.deepEqual([...html.matchAll(/class="postcard-motion postcard-motion-(\w+)"/g)].map(m=>m[1]),layers);
     }
-    for(const file of [memory.image.src,memory.cover.src,...layers.map(layer=>`/assets/memories/${name}-${layer}.webp`)])assert.ok(HOSTED_FILES.includes(file.slice(1)),file);
+    for(const file of [memory.image.src,memory.cover.src,...layers.map(layer=>`/assets/memories/${name}-${layer}.webp`)])assert.ok(LOCKED_FILES.includes(file.slice(1)),file);
   }
   const css=await readFile(new URL('../src/memory.css',import.meta.url),'utf8');
   for(const [,rule] of css.matchAll(/^(?:\[data-motion=[\w-]+\] )?\.postcard-motion-\w+ \{([^}]*)\}/gm))assert.doesNotMatch(rule,/animation/,'pictures only move when motion is allowed');
-});
-
-test('spec 0128: the pictures of the home memories come from the owner\'s host once its address is set; the paper stays on the site',()=>{
-  assert.equal(HOSTED_FILES.length,58);
-  const version='?v='+MEMORY_ART_VERSION;
-  for(const base of ['https://host.example/toronto','https://host.example/toronto/']){
-    assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',base),'https://host.example/toronto/memories/coffee-vine.webp'+version);
-    assert.equal(memoryArtUrl('/assets/memories/album/home-bathtub.webp',base),'https://host.example/toronto/memories/album/home-bathtub.webp'+version);
-    assert.equal(memoryArtUrl('/assets/memories/album/home-bed.webp',base),'https://host.example/toronto/memories/album/home-bed.webp'+version);
-    for(const file of ['/assets/memories/paper.webp','/assets/memories/album/memory-001.webp'])assert.equal(memoryArtUrl(file,base),file);
-  }
-  assert.equal(memoryArtUrl('/assets/memories/coffee-vine.webp',''),'/assets/memories/coffee-vine.webp');
-});
-
-test('spec 0128: the site cannot be built until the pictures have an https address',()=>{
-  assert.match(memoryArtProblem(''),/MEMORY_ART_BASE is empty/);assert.match(memoryArtProblem('http://host.example/'),/https/);
-  assert.equal(memoryArtProblem('https://host.example/toronto/'),null);
-  assert.equal(memoryArtProblem(),null,'the address in use');
 });
 
 test('spec 0128: a dish unlocks the kitchen memory a coffee the coffee one and an order taken at the door the delivery one, once each',()=>{
@@ -277,10 +262,10 @@ test('spec 0142: memory 07 opens after an iced coffee at Second Cup, and nothing
   assert.deepEqual(buy('kream','iced-coffee'),[]);
   assert.deepEqual(buy('second-cup','iced-coffee'),['second-cup']);assert.deepEqual(buy('second-cup','iced-coffee'),[],'only the first time');
   for(const language of Object.keys(LANGUAGES)){
-    const html=memoryMarkup(cup,false,{language}),words=MEMORY_TEXTS['second-cup'][language];
+    const html=memoryMarkup(cup,false,{language}),words=MEMORY_WORDS['second-cup'][language];
     for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),language+': '+part);
     assert.match(html,/data-scene="cafe"/);assert.match(html,/second-cup-scene\.webp/);assert.doesNotMatch(html,/postcard-stamp/,'the stamp is part of the picture');
   }
-  for(const name of ['scene','illustration','tassel','hand','flowers','steam','glow','blink'])assert.ok(HOSTED_FILES.includes(`assets/memories/second-cup-${name}.webp`),name);
-  assert.ok(HOSTED_FILES.includes(cup.cover.src.slice(1)));
+  for(const name of ['scene','illustration','tassel','hand','flowers','steam','glow','blink'])assert.ok(LOCKED_FILES.includes(`assets/memories/second-cup-${name}.webp`),name);
+  assert.ok(LOCKED_FILES.includes(cup.cover.src.slice(1)));
 });
