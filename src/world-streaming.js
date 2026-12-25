@@ -1,6 +1,8 @@
 const distance=([x,z],[west,north,east,south])=>Math.hypot(Math.max(west-x,0,x-east),Math.max(north-z,0,z-south));
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 
+import {mark} from './crash-log.js';
+
 export class WorldStreaming {
   constructor(sectors,{now=()=>performance.now(),frame=nextFrame,graceMs=1400,precompile=async()=>{}}={}){
     this.sectors=sectors.map(sector=>({...sector,state:'idle',lastUsed:null,priority:null,activationMs:null,
@@ -22,12 +24,14 @@ export class WorldStreaming {
       try{
         await this.frame();
         controller.signal.throwIfAborted();
+        mark('sector:build',sector.id);
         result=await sector.load(controller.signal,this.frame);
         controller.signal.throwIfAborted();
         // Programs for the new meshes compile in parallel before they enter the scene.
         if(result.root)await this.precompile(result.root,controller.signal).catch(()=>{});
         controller.signal.throwIfAborted();
         result.mount();
+        mark('sector:mounted',sector.id);
         sector.result=result;
         sector.state='active';
         sector.activations++;

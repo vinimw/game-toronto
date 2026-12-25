@@ -1,4 +1,5 @@
 import {assets} from './asset-fetch.js';
+import {mark} from './crash-log.js';
 import {makeDemoWorld} from './demo-world.js';
 import {latLonToLocal,nearestOnPath} from './geo.js';
 import {createWalkTest} from './movement.js';
@@ -41,6 +42,7 @@ export function prepareHighParkMap(data){
 async function readGeography(path,report){
   const bytes=await assets.load(path);
   report(bytes.byteLength);
+  mark('map:parse',`${path} ${(bytes.byteLength/1048576).toFixed(1)} MB`);
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
