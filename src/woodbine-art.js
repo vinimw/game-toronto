@@ -309,7 +309,14 @@ export function surfGeometry(shore,lake,step=2){
     const a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,pts.length-1)];
     let nx=-(b[1]-a[1]),nz=b[0]-a[0];const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
     if(pointInPolygon([p[0]+nx*6,p[1]+nz*6],lake)){nx=-nx;nz=-nz;}
-    for(const off of SURF_ROWS){positions.push(p[0]+nx*off,.02,p[1]+nz*off);offsets.push(off);}
+    // A row only exists where it lies on the lake: past a curve of the coast or over land it collapses onto the last wet row, so it can never cover land.
+    let lastX=p[0],lastZ=p[1],dry=false;
+    for(const off of SURF_ROWS){
+      const x=p[0]+nx*off,z=p[1]+nz*off;
+      if(!dry&&off<0&&!pointInPolygon([x,z],lake))dry=true;
+      if(!dry){lastX=x;lastZ=z;}
+      positions.push(lastX,.02,lastZ);offsets.push(off);
+    }
     if(i){const r=SURF_ROWS.length,k=(i-1)*r;for(let j=0;j<r-1;j++)index.push(k+j,k+j+r,k+j+1,k+j+1,k+j+r,k+j+r+1);}
   });
   const g=new THREE.BufferGeometry();

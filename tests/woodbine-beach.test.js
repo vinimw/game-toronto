@@ -99,3 +99,12 @@ test('no tree stands on the boardwalk', async()=>{
     }
   }
 });
+
+test('the wet sand and foam bands follow the beach only, never cross the land to the lagoon',()=>{
+  const world=JSON.parse(readFileSync(new URL('../public/data/woodbine-beach.osm.json',import.meta.url),'utf8'));
+  for(const f of world.features.filter(f=>f.kind==='sand'&&['wet_sand','foam'].includes(f.tags?.surface))){
+    const xs=f.points.map(p=>p[0]);
+    assert.ok(Math.min(...xs)>100,`${f.tags.surface} band reaches x=${Math.min(...xs).toFixed(0)}`);
+    for(let i=1;i<f.points.length;i++)assert.ok(Math.hypot(f.points[i][0]-f.points[i-1][0],f.points[i][1]-f.points[i-1][1])<80,`${f.tags.surface} band has a long straight cut`);
+  }
+});

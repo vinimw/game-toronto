@@ -99,7 +99,19 @@ def shore_band(shore, lake, near, far, wobble=0.0, phase=0.0):
     """A ring along the sandy part of the waterline from `near` to `far` metres inland (negative: out over the water)."""
     south = project(BEACH_SHORE_SOUTH, ORIGIN['lon'])[1]
     north = project(BEACH_SHORE_NORTH, ORIGIN['lon'])[1]
-    part = [p for p in shore if north <= p[1] <= south and BOX[0] - 100 <= p[0] <= BOX[2] + 100]
+    wanted = lambda p: north <= p[1] <= south and BOX[0] - 100 <= p[0] <= BOX[2] + 100
+    # The longest unbroken run of the shoreline inside those limits: the sandy beach itself. (Other stretches, such as the shore of the
+    # lagoon west of it, would otherwise be joined to it by a band straight across the land.)
+    runs, current = [], []
+    for p in shore:
+        if wanted(p):
+            current.append(p)
+        elif current:
+            runs.append(current)
+            current = []
+    if current:
+        runs.append(current)
+    part = max(runs, key=lambda r: sum(math.dist(a, b) for a, b in zip(r, r[1:])), default=[])
     if len(part) < 3:
         return []
     # Resample every 2 m, so the wobble of the edge is smooth and not a few straight stretches.

@@ -12,6 +12,8 @@ export const VIEWS=[
   {name:'02b-bathing-station',at:[45,-50],eye:[-6,1.8,10],look:[0,2,-35]},
   {name:'02c-leuty',at:[1060,-480],eye:[-14,2,10],look:[30,4,-20]},
   {name:'02d-bus-stop',at:[-52,-139],eye:[8,2.2,10],look:[-6,1.5,-6]},
+  {name:'02e-west-water',at:[-122,118],eye:[0,260,60],look:[0,0,0]},
+  {name:'02f-south-top',at:[100,250],eye:[0,520,30],look:[0,0,0]},
   {name:'03a-waterline',at:[250,30],eye:[-3,1.1,-1],look:[30,0.2,8]},
   {name:'03-the-bowl',at:[-20,0],eye:[-14,3.2,-4],look:[60,.5,40]},
   {name:'03b-courts-above',at:[-20,0],eye:[0,40,30],look:[0,0,0]},
