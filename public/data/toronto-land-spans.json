@@ -55,6 +55,7 @@
   {
    "name": "Bloor Street East bridge (5134869+301633824)",
    "fill": true,
+   "approach": 28,
    "dip": -17.4,
    "ways": [
     {

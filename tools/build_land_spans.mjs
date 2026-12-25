@@ -10,6 +10,7 @@ import {nearSegment} from '../src/geo.js';
 
 const root=new URL('../',import.meta.url);
 const read=async path=>JSON.parse(await readFile(new URL(path,root)));
+const WIDE_APPROACH=new Set([5134869]); // the Bloor Viaduct: its valley rim drops 3 m before the mapped bridge; elsewhere the wider approach moved steps around
 const OUT='public/data/toronto-land-spans.json',MIN_DIP=2.5,MIN_LENGTH=25,MAX_BEND=3,WALK_HALF=2.5;
 const bridge=w=>w.bridge&&w.bridge!=='no';
 const length=p=>p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0);
@@ -73,7 +74,12 @@ export async function buildLandSpans(){
     if(Math.max(...road.points.map(p=>nearSegment(p,a,b)))>MAX_BEND){skipped.push({osmId:road.osmId,name:road.name,why:'curved',dip:+dip.toFixed(1)});continue;}
     const walks=ways.filter(w=>w.kind==='walks'&&length(w.points)>=.6*length(road.points)&&[w.points[0],w.points.at(-1)].every(p=>nearSegment(p,a,b)<12));
     const r=p=>[Math.round(p[0]*100)/100,Math.round(p[1]*100)/100];
-    spans.push({name:`${road.name??road.highway} bridge (${road.members.join('+')})`,fill:true,dip:+dip.toFixed(1),
+    // Where the ground still falls steeply beyond the first 16 m (the Don Valley's rim at the Bloor Viaduct), the deck's approach reaches out to calmer ground,
+    // so the street runs level onto the viaduct instead of dropping 2-3 m in the last few metres.
+    const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/L,(b[1]-a[1])/L];
+    const calm=(p,dir)=>{for(let A=16;A<=32;A+=4){const h1=ground.at(p[0]+dir*u[0]*A,p[1]+dir*u[1]*A),h2=ground.at(p[0]+dir*u[0]*(A+8),p[1]+dir*u[1]*(A+8));if(Math.abs(h1-h2)/8<.06)return A;}return 32;};
+    const approach=WIDE_APPROACH.has(road.osmId)?Math.max(calm(a,-1),calm(b,1)):16;
+    spans.push({name:`${road.name??road.highway} bridge (${road.members.join('+')})`,fill:true,...(approach>16?{approach}:{}),dip:+dip.toFixed(1),
       ways:[{osmId:road.osmId,points:[r(a),r(b)],half:STREET_CLASSES[road.highway]},...walks.map(w=>({osmId:w.osmId,points:[r(w.points[0]),r(w.points.at(-1))],half:WALK_HALF}))]});
   }
   // The two carriageways of one dual road over the same cutting (Spadina Ave) are one deck: as two overlapping decks they met in a step.

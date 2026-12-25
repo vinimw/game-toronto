@@ -45,3 +45,23 @@ for(const {sector,building} of BRIDGES){
     assert.ok(!b.sourcePoints);
   });
 }
+
+// Spec 0144: the glass passage over Mount Pleasant Rd (building 995774008, `building:min_level=1`, no `min_height`) had a setback strip across the street.
+test('a passage raised by building:min_level has no facing edge over the street',async()=>{
+  const data=await read('toronto_34_-11'),w=corridorWorld({city:{}},data);
+  const b=data.buildings.find(f=>f.osmId===995774008);
+  assert.ok(b,'the passage is in its sector');
+  const mine=p=>b.points.some(q=>q[0]===p[0]&&q[1]===p[1]);
+  assert.ok(!w.facing.some(e=>mine(e.a)&&mine(e.b)&&Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])>10),'no long facing edge (the walls over the street) on the passage');
+});
+
+// Spec 0144: Sterling Rd runs under the raised connector of the Nestle building: the ground-level outline is split into its two wings.
+test('Sterling Rd is not crossed by a ground-level outline of the Nestle building',async()=>{
+  const data=await read('toronto_8_-1'),w=corridorWorld({city:{}},data);
+  const road=data.roads.find(r=>r.name==='Sterling Road'&&r.points.some(p=>Math.abs(p[0]-1672)<12));
+  const pieces=w.features.filter(f=>f.kind==='building'&&String(f.osmId).startsWith('67741496')),connector=pieces.find(f=>String(f.osmId).endsWith('c')),wings=pieces.filter(f=>f!==connector);
+  assert.equal(wings.length,2,'two wings');
+  assert.ok(connector&&Number(connector.tags['building:min_level'])>=1,'the connector is a raised building of its own');
+  assert.ok(!wings.some(f=>crosses(f.points,road.points)),'no wing outline crosses the street');
+  assert.ok(!w.city.buildingParts.some(p=>p.osmId===1563400794),'its part is not drawn twice');
+});

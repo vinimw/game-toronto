@@ -55,6 +55,19 @@ function landmarkRings(list){
 }
 
 // The sector as a small world for the street and building builders.
+// Spec 0144: OSM outlines a raised connector between two wings of one building as part of the ground-level outline (Nestle Canada on Sterling Rd), which put a brick wall
+// across the street under it. The connector's own building:part keeps its raised level; the outline splits into the two wings.
+const WING_CUTS=new Map([[67741496,{connector:[[1681.68,-73.4],[1682.82,-69.74],[1659.41,-62.7],[1658.44,-66.27]]}]]);
+export function splitConnector(b){
+  const cut=WING_CUTS.get(b.osmId);if(!cut)return [b];
+  const ring=b.points.slice(0,-1),near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05,at=q=>ring.findIndex(p=>near(p,q));
+  const [a,c,d,e]=cut.connector.map(at);if([a,c,d,e].some(i=>i<0))return [b];
+  // ring runs e(1658,-66) -> a(1681,-73) ... c(1682,-69) -> d(1659,-62) ...; wing 1 is a..c, wing 2 is d..e
+  const span=(i,j)=>{const out=[];for(let k=i;;k=(k+1)%ring.length){out.push(ring[k]);if(k===j)break;}out.push(out[0]);return out;};
+  // The connector itself becomes a raised building of its own (its building:part, 3 levels from level 2, would otherwise belong to neither wing).
+  const tags={building:'yes','building:levels':'3','building:min_level':'2',...(b.tags.name?{name:b.tags.name}:{})};
+  return [{...b,points:span(a,c)},{...b,osmId:b.osmId+'b',points:span(d,e)},{...b,osmId:b.osmId+'c',tags,points:[...cut.connector,cut.connector[0]]}];
+}
 export function corridorWorld(world,data){
   // Spec 0086: the private service ways OSM draws on top of the streetcar tracks are not streets.
   const trams=tramWays(data.rails),trackRoads=trackRoadIds(data.roads,trams);
@@ -69,7 +82,7 @@ export function corridorWorld(world,data){
   // Spec 0113: the city now has thousands of these outlines, so only those whose box overlaps are sampled.
   const rings=data.district==='cn-tower'?landmarkRings(world.city?.landmarks?.landmarks):[];
   const own=b=>{if(!rings.length)return false;const box=ringBox(b.points);return rings.some(r=>!boxesApart(box,r.box)&&insideShare(b.points,r.points)>=.4);};
-  const buildings=data.buildings.filter(b=>!own(b)).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
+  const buildings=data.buildings.filter(b=>!own(b)).flatMap(b=>splitConnector(b)).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
   const features=[...roads,...walks,...edge,...buildings];
   // Sidewalks a street should have and OSM does not draw (spec 0018 precedence), inside the sector.
   const extra=inventorySidewalks({features:[...roads,...walks,...buildings],bbox:data.bounds,tracks:trackIndex(trams)}).features;
@@ -82,15 +95,16 @@ export function corridorWorld(world,data){
   const doors=(data.points??[]).filter(p=>p.type==='subway_entrance').map(p=>[p.x,p.z]);
   // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
   const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
-  const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building)&&!(Number.parseFloat(b.tags?.min_height)>=2.5)); // Spec 0134: a raised bridge building is not moved back
+  // Spec 0134/0144: a building raised above the street (a bridge: `min_height` of 2.5 m or more, or `building:min_level` 1 or more) is not moved back and has no wall to stand off from.
+  const raised=b=>Number.parseFloat(b.tags?.min_height)>=2.5||Number.parseFloat(b.tags?.['building:min_level'])>=1;
+  const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building)&&!raised(b));
   const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
   const lawns=setbackLawns(insetFacades(movable,sidewalks,carRoads,walkHalf,{exempt:doors,alleys}));
   // Spec 0127: a canopy has no wall to stand back from (the stage roof of Sankofa Square had an invisible strip along its edge).
   // Spec 0134: nor does a building raised above the street (a bridge): the way under it stays open.
-  const raised=b=>Number.parseFloat(b.tags?.min_height)>=2.5;
   const facing=facingEdges([...buildings,...containers].filter(b=>b.tags?.building!=='roof'&&!raised(b)).map(b=>b.points),carRoads);
   return {features,containers,facing,lawns,trams,tracks:trackIndex(trams),bbox:data.bounds,cornerArea:data.bounds,clips:[world.bbox],chinatown:Boolean(data.chinatown),v15:onV15Walk(data), // spec 0083 (v15: the St Patrick–Baldwin walk, revisão 2)
-    city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p))},terrain:activeGround()??{at:()=>0}};
+    city:{points:data.points??[],buildingParts:(data.parts??[]).filter(p=>!own(p)&&!WING_CUTS.has(p.osmId)&&p.osmId!==1563400794)},terrain:activeGround()??{at:()=>0}};
 }
 
 // Spec 0113: the Financial District and Union Station (Simcoe St to Yonge St, down to the rail corridor). Its open ground is
@@ -172,6 +186,14 @@ export function clearUnderDecks(features,spans,land=null){
   return out;
 }
 const UNDER=3;
+// Spec 0134: a bridge's sidewalk that crosses a street at grade (the Bloor St E viaduct over Mount Pleasant Rd) is not drawn: the ground has one height there,
+// so it lay as a strip across the asphalt below. The street under the bridge keeps its asphalt.
+const cross=(a,b,c,d)=>{const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;};
+const crossesLine=(p,q)=>p.some((a,i)=>i&&q.some((c,j)=>j&&cross(p[i-1],a,q[j-1],c)));
+export function dropWalksOverStreets(features){
+  const under=features.filter(f=>f.kind==='path'&&isCarRoad(f)&&!(f.tags?.bridge&&f.tags.bridge!=='no')&&f.points?.length>1);
+  return features.filter(f=>!(f.kind==='path'&&!isCarRoad(f)&&f.tags?.bridge&&f.tags.bridge!=='no'&&f.points?.length>1&&under.some(r=>crossesLine(f.points,r.points))));
+}
 const spansCross=(points,under)=>points.some((a,i)=>{if(!i)return false;const b=points[i-1],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/2));{const l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;for(let j=0;j<=n;j++)if(under(b[0]+(a[0]-b[0])*j/n,b[1]+(a[1]-b[1])*j/n,(a[0]-b[0])/l,(a[1]-b[1])/l))return true;}return false;});
 
 // Spec 0096: the build runs in steps (streets, ground, stations, buildings, trees) so the scene can hand the frame back between
@@ -185,7 +207,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const sector=corridorWorld(world,data);
   const id=data.sector,obstacles=[],cameraObstacles=[];
   const ground=activeGround();
-  sector.features=clearUnderDecks(sector.features,ground?.spans,ground?.land); // spec 0134
+  sector.features=dropWalksOverStreets(clearUnderDecks(sector.features,ground?.spans,ground?.land)); // spec 0134
   const downtown=inDowntown(data.bounds); // spec 0113
   // Ground tile with the very triangles of `at()`.
   if(ground&&material){
@@ -465,7 +487,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
-  // Spec 0143: the bronze elephant outside the Art Gallery of Ontario.
+  // Spec 0144: the bronze elephant outside the Art Gallery of Ontario.
   const elephant=buildCouchMonster(id,quality);
   if(elephant){root.add(elephant.root);obstacles.push(...elephant.obstacles);cameraObstacles.push(...elephant.cameraObstacles);disposers.push(()=>elephant.dispose());}
   const residents=buildStreetResidents(id,residentModel,quality);

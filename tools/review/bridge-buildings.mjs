@@ -16,6 +16,7 @@ export const VIEWS=[
   {name:'08-sherbourne-walk',at:[7096,-2259],eye:[0,20,5],look:[0,0,0]},
   {name:'09-mp-z2405',at:[6860,-2385],eye:[0,14,-1],look:[0,0,-2]},
   {name:'10-bathurst-north',at:[5128,1311],eye:[0,20,5],look:[0,0,0]},
+  {name:'11-bloor-mp-junction',at:[6885,-2230],eye:[0,40,55],look:[0,0,60]},
   {name:'03-elizabeth-street',at:[6358,-575],eye:[0,2.4,24],look:[0,5,-30]},
 ];
 const [base='http://127.0.0.1:5293',out='out',profile='desktop-balanced',only]=process.argv.slice(2);
