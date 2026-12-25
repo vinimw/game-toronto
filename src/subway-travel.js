@@ -29,7 +29,7 @@ export const STATION_TIPS={
   'st-clair-west-station':'The *512* streetcar stops here, and *Casa Loma* is a walk to the south.',
   'sheppard-yonge-station':'*Yonge St* is lined with restaurants in both directions.',
   'north-york-centre-station':'*Mel Lastman Square* is just across *Yonge St*.',
-  'broadview-station':'Walk south on *Broadview Ave* to watch the sunset from *Riverdale Park*.',
+  'broadview-station':'Walk south on *Broadview Ave* to watch the sunset from *Riverdale Park*, or ride *Line 2* east to *Woodbine* for the beach.',
 };
 // Spec 0119: the stations east of University Ave. Their tips are written, their round pictures are not made yet (the screen uses the subway icon).
 export const NEW_STATION_TIPS={
@@ -44,6 +44,8 @@ export const NEW_STATION_TIPS={
   'sherbourne-station':'*Bloor St E* leads east to the *Prince Edward Viaduct*; *Cabbagetown* is to the south.',
   'castle-frank-station':'The *Don Valley* starts just east; *Bloor St E* crosses it on the viaduct.',
 };
+// Spec 0131: Woodbine is the way to the beach.
+export const BEACH_TIPS={'woodbine-station':'Take the *92 Woodbine* bus south to *Woodbine Beach* and the boardwalk along *Lake Ontario*.'};
 export const GENERAL_TIP='Use *subway stations* to move quickly around *Toronto*.';
 
 // Everything the screen shows about one trip, or null when there is no route.
@@ -66,7 +68,7 @@ export function subwayTrip(from,to,names={}){
     from:{id:from,name:name(from)},to:{id:to,name:name(to)},
     color:segments.at(-1).color,stops,segments,
     transfers:stops.filter(stop=>stop.transfer).map(stop=>stop.name),
-    tip:STATION_TIPS[to]??NEW_STATION_TIPS[to]??GENERAL_TIP,
+    tip:STATION_TIPS[to]??NEW_STATION_TIPS[to]??BEACH_TIPS[to]??GENERAL_TIP,
   };
 }
 

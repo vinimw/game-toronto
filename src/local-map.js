@@ -1,6 +1,12 @@
 import {deckRing} from './waterfront-geo.js';
 import {corridorPolyline} from './toronto-city.js';
 import {placeKind,drawPlaceIcon,drawObjectiveRing} from './map-icons.js';
+import {latLonToLocal,localToLatLon} from './geo.js';
+import {HIGH_PARK_GATE,WOODBINE_ORIGIN} from './regions.js';
+
+// Spec 0131: Woodbine Beach in the city's own frame (it is a separate scene, 4 km past the end of the walkable corridor).
+export const WOODBINE_TARGET={id:'woodbine-beach',name:'Woodbine Beach',full:'Woodbine Beach',address:'Lake Shore · The Beaches',place:true,remote:true,get entrance(){return WOODBINE_ON_CITY_MAP;}};
+export const WOODBINE_ON_CITY_MAP=latLonToLocal(...(({lat,lon})=>[lat,lon])(localToLatLon([232,33],WOODBINE_ORIGIN)),HIGH_PARK_GATE);
 
 // Spec 0018: in Toronto the map frames the whole extract. Three states: the playable box (drawn in
 // full), the surroundings (visual context only, from the sectors' overview streets) and what is not
@@ -86,6 +92,13 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     return [width/2+dx*turnCos-dz*turnSin,height/2+dx*turnSin+dz*turnCos];
   };
   const [left,top]=xy(world.bbox.slice(0,2)),[right,bottom]=xy(world.bbox.slice(2));
+  // Spec 0131: where the beach pin stands on this map (whole-map view only).
+  let beachPin=null,beachOff=false;
+  if(corridor&&zoom==='corridor'){
+    const [bx,by]=xy(WOODBINE_ON_CITY_MAP),inset=22;
+    beachPin=[Math.min(width-inset-60,Math.max(inset,bx)),Math.min(height-inset-12,Math.max(inset+8,by))];
+    beachOff=bx>width||bx<0||by>height||by<0;
+  }
   // The still part of the map, always painted north up.
   const paintBase=(ctx,width,height,frame,xy)=>{
   const [west,north,east,south]=frame;
@@ -170,8 +183,8 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   ctx.fillStyle='#dce2cd';ctx.fillRect(left,top,right-left,bottom-top);
   ctx.save();
   ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
-  const fills={green:'#b7cb9b',water:'#9dc9c7',building:'#baaa97',sport:'#a6b87b'};
-  for(const kind of ['green','sport','water','building','path','rail']){
+  const fills={green:'#b7cb9b',sand:'#e6d39c',water:'#9dc9c7',building:'#baaa97',sport:'#a6b87b'}; // spec 0131: sand
+  for(const kind of ['green','sand','sport','water','building','path','rail']){
     for(const feature of world.features){
       if(feature.kind!==kind||!feature.points.length||compact&&!mapIntersects(feature.points,frame))continue;
       ctx.beginPath();
@@ -338,6 +351,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
       label((arrival.reached?'✓ ':'')+arrival.name,[arrival.entrance[0],arrival.entrance[1]-12/Math.min(1,scale)],{color:arrival.reached?'#4d5f51':'#9b2418',anywhere:corridor,priority:arrival.next?5:4,marker:arrival.entrance});
       if(arrival.next){const [dx,dy]=xy(arrival.destination);drawObjectiveRing(ctx,dx,dy,14);}
     }
+    // Spec 0131: the beach, at its real place. Past the frame it is pinned to the edge, like a signpost.
+    if(beachPin){
+      const [px,py]=beachPin,off=beachOff;
+      drawPlaceIcon(ctx,'beach',px,py,9,{done:false});
+      ctx.save();ctx.font='700 10px system-ui';ctx.textAlign='right';ctx.fillStyle='#8a5a12';
+      ctx.fillText('Woodbine Beach',px-14,py-2);ctx.font='600 9px system-ui';ctx.fillStyle='#6d6658';ctx.fillText(off?'→ Line 2 · Woodbine':'Line 2 · Woodbine',px-14,py+9);
+      ctx.restore();
+    }
     // Spec 0108: district names go through the same overlap check as every other label (lowest priority).
     if(corridor)for(const d of DISTRICTS){
       const pts=arrivals.filter(a=>d.stations.includes(a.id)).map(a=>a.entrance);if(!pts.length)continue;
@@ -364,6 +385,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     drawPlaceIcon(ctx,arrival.id==='union-station'?'subway':placeKind(arrival),px,py,6,{done:arrival.reached});
   }
   const targets=arrivals.map(arrival=>({...arrival,pixel:xy(arrival.entrance)}));
+  if(beachPin)targets.push({...WOODBINE_TARGET,pixel:beachPin}); // a signpost to the subway, not a walk
   if(navigation){
     const points=navigation.points??[];
     ctx.beginPath();
@@ -406,8 +428,17 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
   }
   const close=(a,b,pixels)=>Math.hypot(a[0]-b[0],a[1]-b[1])*scale<pixels;
-  for(const portal of portals)marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
+  for(const portal of portals.filter(p=>p.id!=='woodbine-beach:toronto'))marker(portal.position,{color:'#9b6b2f',radius:5,square:true,
     offset:close(portal.position,position,18)?17:0});
+  // Spec 0131: the way out of Woodbine Beach is a TTC bus stop: a red "TTC" badge with its name, so it is easy to find.
+  for(const portal of portals.filter(p=>p.id==='woodbine-beach:toronto')){
+    const [x,y]=xy(portal.position);if(x<-20||x>width+20||y<-20||y>height+20)continue;
+    const w=compact?24:28,h=compact?13:15;
+    ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,4);ctx.fillStyle='#da291c';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font=`800 ${compact?9:10}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('TTC',x,y+.5);
+    if(!compact){ctx.fillStyle='#7a1a12';ctx.font='700 11px system-ui';ctx.fillText('TTC bus · Woodbine Beach Loop',x,y-h/2-8);}
+    ctx.textBaseline='alphabetic';
+  }
   // Spec 0116: the travel portals (subway entrances, ferry gates, the park gate) as blue diamonds, on the map and the minimap.
   // Spec 0130: a diamond over a place badge would hide it; the badge already marks the entrance.
   const stationPixels=arrivals.filter(a=>a.entrance).map(a=>xy(a.entrance));

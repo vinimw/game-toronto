@@ -135,7 +135,7 @@ export function addPathBatches(scene,paths,style,pathWidth,texture,onGeometry,re
     const key=materialFor?.(feature)?feature:color;
     colors.set(key,color);
     const road=color!==style.trail;
-    const height=real?(appearance.crossing?.035:road?.033:.031):.032;
+    const height=real?(appearance.crossing?.035:appearance.surface==='boardwalk'?.037:road?.033:.031):.032; // spec 0131: planks over the asphalt trail that crosses them
     let strip;
     if(real){
       if(!batches.has(key))batches.set(key,[]);

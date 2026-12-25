@@ -119,3 +119,17 @@ export async function loadWorld(onProgress=()=>{}){
     return {...makeDemoWorld(),fallbackReason:error.message};
   }
 }
+
+// Spec 0131: Woodbine Beach and its boardwalk, an OSM snapshot of its own (tools/import_woodbine_beach.py).
+export function prepareWoodbineBeach(data){
+  const {origin,bbox,features}=data;
+  if(data.version!==2||data.mode!=='osm'||data.dataset!=='woodbine-beach'||!data.sourceUrl?.startsWith('https://api.openstreetmap.org/api/0.6/map.json?')||
+    !/^[0-9a-f]{64}$/.test(data.sourceSha256)||![origin?.lat,origin?.lon].every(Number.isFinite)||bbox?.length!==4||!bbox.every(Number.isFinite)||
+    !Array.isArray(features)||!features.some(f=>f.kind==='water')||!features.some(f=>f.kind==='sand')||
+    !features.every(f=>Number.isSafeInteger(f.osmId)&&f.points?.length>=2&&f.points.every(p=>p.length===2&&p.every(Number.isFinite))))
+    throw new Error('Woodbine Beach data missing or invalid.');
+  return {...data,environment:'woodbine-beach',vegetation:false,label:'Woodbine Beach · © OpenStreetMap contributors'};
+}
+export async function loadWoodbineBeach(onProgress=()=>{}){
+  return prepareWoodbineBeach(await readGeography('data/woodbine-beach.osm.json',bytes=>onProgress('Geographic data',bytes)));
+}

@@ -27,6 +27,19 @@ export const environmentPresets={
       paved:0xb4b1aa,road:0x5a5b5d,
     },
   },
+  // Spec 0131: Woodbine Beach on a clear afternoon: far air, bright sand, a blue lake and an oak-brown boardwalk. The sky dome is the city's.
+  'woodbine-beach':{
+    style:{
+      ...realParkStyle,
+      sky:0xdde6ea,fog:[260,1500],
+      hemisphere:{sky:0xe8f0fa,ground:0x8c8a78,strength:1.3},
+      sun:{color:0xfff0d6,strength:2.5,position:[-65,52,-54]},
+      ground:0x8fa466,meadow:0x93a869,woodland:0x7d9261,
+      paved:0xb9b6ae,road:0x5e5f61,trail:0xe2cf9f,
+      sand:0xe9d9a8,wetSand:0xc9b88a,boardwalk:0xb08a5c,water:0x3f87b4,
+      treeLimit:420,detailLimit:2000,treeSpacing:5.2,
+    },
+  },
   'high-park-sakura':{
     grove:westRoadSakura,
     style:{

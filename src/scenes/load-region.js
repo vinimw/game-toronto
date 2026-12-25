@@ -18,5 +18,9 @@ export async function loadRegion(definition,onProgress) {
     // local zero while retaining every path, memory and building unchanged.
     return world.mode==='demo' ? {...world,origin:{...definition.demoOrigin}} : world;
   }
+  if(definition.loader==='woodbine-beach') {
+    const {loadWoodbineBeach}=await import('../map-loader.js');
+    return loadWoodbineBeach(onProgress);
+  }
   throw new Error(`Unknown region loader: ${definition.loader}`);
 }

@@ -228,9 +228,9 @@ export class SceneManager {
       Math.hypot(position[0]-p.position[0],position[1]-p.position[1])<p.radius)??null;
   }
 
-  travel(portalId) {
+  travel(portalId,options={}) {
     const portal=this.nearbyPortal([this.avatar.root.position.x,this.avatar.root.position.z]);
     if(!portal || portal.id!==portalId)return Promise.resolve(false);
-    return this.load(portal.target.region,portal.target.entry);
+    return this.load(portal.target.region,portal.target.entry,options);
   }
 }
