@@ -23,6 +23,7 @@ import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {buildYongeStreetLife} from './yonge-street-life.js';
+import {buildCouchMonster} from './couch-monster.js';
 import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
@@ -54,7 +55,7 @@ function landmarkRings(list){
 }
 
 // The sector as a small world for the street and building builders.
-// Spec 0143: OSM outlines a raised connector between two wings of one building as part of the ground-level outline (Nestle Canada on Sterling Rd), which put a brick wall
+// Spec 0144: OSM outlines a raised connector between two wings of one building as part of the ground-level outline (Nestle Canada on Sterling Rd), which put a brick wall
 // across the street under it. The connector's own building:part keeps its raised level; the outline splits into the two wings.
 const WING_CUTS=new Map([[67741496,{connector:[[1681.68,-73.4],[1682.82,-69.74],[1659.41,-62.7],[1658.44,-66.27]]}]]);
 export function splitConnector(b){
@@ -94,7 +95,7 @@ export function corridorWorld(world,data){
   const doors=(data.points??[]).filter(p=>p.type==='subway_entrance').map(p=>[p.x,p.z]);
   // Spec 0043: buildings of other sectors this sector's buildings stand within (not drawn here).
   const containers=(data.containers??[]).map(b=>({kind:'building',osmType:'way',osmId:b.osmId,tags:b.tags,points:b.points,massingHeight:b.massingHeight}));
-  // Spec 0134/0143: a building raised above the street (a bridge: `min_height` of 2.5 m or more, or `building:min_level` 1 or more) is not moved back and has no wall to stand off from.
+  // Spec 0134/0144: a building raised above the street (a bridge: `min_height` of 2.5 m or more, or `building:min_level` 1 or more) is not moved back and has no wall to stand off from.
   const raised=b=>Number.parseFloat(b.tags?.min_height)>=2.5||Number.parseFloat(b.tags?.['building:min_level'])>=1;
   const movable=[...buildings,...containers].filter(b=>!['train_station','roof'].includes(b.tags?.building)&&!raised(b));
   const alleys=roads.filter(r=>r.tags?.highway==='service').map(r=>({points:r.points,half:roadHalf(r)}));
@@ -486,6 +487,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     obstacles.push(...streetLife.obstacles);
     disposers.push(()=>streetLife.dispose());
   }
+  // Spec 0144: the bronze elephant outside the Art Gallery of Ontario.
+  const elephant=buildCouchMonster(id,quality);
+  if(elephant){root.add(elephant.root);obstacles.push(...elephant.obstacles);cameraObstacles.push(...elephant.cameraObstacles);disposers.push(()=>elephant.dispose());}
   const residents=buildStreetResidents(id,residentModel,quality);
   if(residents){root.add(residents.mesh);obstacles.push(...residents.obstacles);disposers.push(()=>residents.dispose());}
   // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.

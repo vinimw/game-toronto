@@ -56,4 +56,8 @@ O recálculo completo da rota rodava no laço de renderização a cada oito metr
 
 Organizar o mapa como superfície cartográfica com barra superior, controles de zoom agrupados e uma coluna estável para legenda e instruções. No celular, usar uma faixa inferior rolável. Mostrar o destino e permitir cancelar a orientação. Melhorar a hierarquia da tela de carga com percentual grande, etapa, barra e dados de transferência reais. Paleta de creme, verde escuro e azul da rota, fontes já carregadas pelo jogo. A spec 0005 foi consultada para preservar o progresso real.
 - 2026-12-22: spec 0108 refina o desenho e os rótulos do mapa e adia a camada detalhada.
+
+## Notas posteriores
+*(append-only)*
+- 2026-12-24 · [0136](0136-zoom-do-mapa-mais-rapido.md): substitui só a frase "Reduzir a sensibilidade da roda" desta revisão, por força proporcional ao movimento e prévia esticada durante a rolagem. Esta spec não é marcada como substituída; zoom em torno do cursor e escala contínua seguem.
 - 2026-12-24: spec 0137 substitui a orientação ao norte do minimapa: ele gira com a câmera. O mapa grande continua com o norte para cima.

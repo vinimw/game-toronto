@@ -36,3 +36,4 @@ Arquivos: `src/local-map.js`, `src/main.js`, `index.html`, `src/map-hud.css`, `t
 ## Notas posteriores
 *(append-only)*
 - 2026-12-22 (0109): o primeiro "+" a partir do mapa inteiro fica limitado a 3 km em volta da personagem, porque o mapa cresceu até North York.
+- 2026-12-24 · [0136](0136-zoom-do-mapa-mais-rapido.md): a rolagem passa a esticar o último desenho por quadro e redesenha o mapa completo 140 ms após o último evento (ou a cada `max(400 ms, 5 × custo)` em rolagem longa); ao afastar além da visão geral, volta à visão geral no tamanho dela (18 km só como reserva).

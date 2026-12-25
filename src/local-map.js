@@ -459,7 +459,7 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
         .map(t=>({target:t,distance:Math.hypot(t.pixel[0]-px,t.pixel[1]-py)}))
         .filter(t=>t.distance<=15).sort((a,b)=>a.distance-b.distance)[0]?.target??null;
     },
-    center:localCenter,scale,radius:(width-34)/(2*scale),
+    center:localCenter,middle:[(west+east)/2,(north+south)/2],scale,radius:(width-34)/(2*scale),
     pointAt(px,py){
       const x=(px-width/2)/scale+(west+east)/2;
       const z=(py-height/2)/scale+(north+south)/2;

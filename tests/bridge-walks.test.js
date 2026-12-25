@@ -1,4 +1,4 @@
-// Spec 0143: a bridge's sidewalk that crosses a street at grade is not drawn (the ground has one height there).
+// Spec 0144: a bridge's sidewalk that crosses a street at grade is not drawn (the ground has one height there).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dropWalksOverStreets} from '../src/toronto-corridor.js';
