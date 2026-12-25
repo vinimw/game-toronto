@@ -196,6 +196,9 @@ OPEN_PARKS = {'Sherwood Park': {'step': 15.0, 'density': .34}, 'Blythwood Ravine
 OPEN_GRASS = {122480059: 'Keewatin Park lawn'}
 # Spec 0097: where the pitches, play areas and pools are drawn on the ground (their `sports` list in the sector): Sherwood Park and its streets.
 SPORTS_BOXES = (YONGE_SHEPPARD_BOX, (5371, -7703, 7328, -6807),)
+# spec 0147: the St. George campus of the University of Toronto (Queen's Park to Spadina Ave, Bloor St W to College St). It is not a Midtown box (no boulevard
+# paving along its streets): only its mapped paved areas (the Circle, the quads, the plazas) are drawn, and its footways with no surface are paved.
+UOFT_BOX = (5130, -1960, 5860, -780)
 
 
 def sports_kind(tags):
@@ -1056,6 +1059,24 @@ MIDTOWN_REFERENCE = {
     # reads as blue-tinted glass, the apartment block west of it as a light one.
     236106304: {'building:material': 'glass'},
     42474461: {'building:material': 'concrete', 'building:colour': '#e3dfd5'},
+    # spec 0147: the St. George campus, buildings that stay generic (OSM is silent on their walls): what each is built of.
+    7948423: {'building:material': 'concrete', 'building:colour': '#a9a79f'},      # Sidney Smith Hall (1973, precast concrete)
+    204323029: {'building:material': 'stone', 'building:colour': '#b3a58b'},       # Victoria College, Old Vic (Romanesque Revival, buff stone)
+    12873850: {'building:material': 'stone', 'building:colour': '#a89d88'},        # Burwash Hall (Collegiate Gothic)
+    23436623: {'building:material': 'brick', 'building:colour': '#8c4a3a'},        # Annesley Hall (red brick)
+    204323317: {'building:material': 'stone', 'building:colour': '#b0a48e'},       # Emmanuel College
+    12000629: {'building:material': 'brick', 'building:colour': '#a04e3c'},        # Flavelle House
+    12000657: {'building:material': 'brick', 'building:colour': '#a04e3c'},        # Falconer Hall
+    12874564: {'building:material': 'concrete', 'building:colour': '#b5b2aa'},     # Gerstein Science Information Centre
+    141691917: {'building:material': 'brick', 'building:colour': '#8d4f3c'},       # Bahen Centre
+    403302492: {'building:material': 'glass'},                                     # Myhal Centre
+    12000960: {'building:material': 'glass'},                                      # Rotman School of Management
+    20252184: {'building:material': 'stone', 'building:colour': '#d2c3a4'},        # Lillian Massey Building
+    8099753: {'building:material': 'concrete', 'building:colour': '#a8a6a0'},      # Earth Sciences Centre
+    10336058: {'building:material': 'brick', 'building:colour': '#b9683f'},        # Wilson Hall (New College)
+    7685383: {'building:material': 'brick', 'building:colour': '#b9683f'},         # Wetmore Hall (New College)
+    22372215: {'building:material': 'brick', 'building:colour': '#9a4b3a'},        # Innis College
+    9916090: {'building:material': 'concrete', 'building:colour': '#a8a69e'},      # Thomas Fisher Rare Book Library
 }
 
 # Spec 0085 (revisão 1): Sir Winston Churchill Park's mapped nodes: the 18 tennis floodlight masts (`man_made=mast`,
@@ -1218,6 +1239,28 @@ LANDMARKS += [
     {'id': 'princes-gates', 'name': "Princes' Gates", 'address': "Princes' Blvd at Strachan Ave", 'outline': 22952678, 'extra': [], 'entrances': []},
     {'id': 'billy-bishop-terminal', 'name': 'Billy Bishop Toronto City Airport', 'address': '2 Eireann Quay', 'outline': 160135295, 'extra': [], 'entrances': []},
 ]
+# spec 0147: the University of Toronto's St. George campus. Buildings drawn from their OSM outline and building:part ways (heights, roofs); `holes` are the
+# courtyards (inner ways of the multipolygon relations), `chain` the outer ways of Hart House's relation, joined end to end.
+LANDMARKS += [
+    {'id': 'university-college', 'name': 'University College', 'address': "15 King's College Circle", 'outline': 8032167, 'extra': [], 'entrances': [], 'nodes': [784790083]},
+    {'id': 'hart-house', 'name': 'Hart House', 'address': '7 Hart House Circle', 'outline': 7948422, 'chain': [7948422, 1236717408, 1236717407, 1236717405, 1236717403],
+     'holes': [8166915], 'extra': [], 'entrances': [703098885]},
+    {'id': 'soldiers-tower', 'name': "Soldiers' Tower", 'address': '7 Hart House Circle', 'outline': 28822997, 'extra': [], 'entrances': []},
+    {'id': 'trinity-college', 'name': 'Trinity College', 'address': '6 Hoskin Ave', 'outline': 10334992, 'holes': [10334993, 920166370], 'extra': [], 'entrances': [333554744]},
+    {'id': 'knox-college', 'name': 'Knox College', 'address': '59 St George St', 'outline': 8033824, 'holes': [8169055], 'extra': [], 'entrances': [2143493381]},
+    {'id': 'convocation-hall', 'name': 'Convocation Hall', 'address': "31 King's College Circle", 'outline': 330718925, 'extra': [], 'entrances': []},
+    {'id': 'simcoe-hall', 'name': 'Simcoe Hall', 'address': "27 King's College Circle", 'outline': 10336055, 'extra': [], 'entrances': []},
+    {'id': 'robarts-library', 'name': 'Robarts Library', 'address': '130 St George St', 'outline': 7991747, 'extra': [], 'entrances': []},
+    {'id': 'massey-college', 'name': 'Massey College', 'address': '4 Devonshire Pl', 'outline': 20898047, 'holes': [20898049], 'extra': [], 'entrances': []},
+    {'id': 'wycliffe-college', 'name': 'Wycliffe College', 'address': '5 Hoskin Ave', 'outline': 12001167, 'holes': [27991229], 'extra': [], 'entrances': []},
+    {'id': 'sanford-fleming', 'name': 'Sanford Fleming Building', 'address': "10 King's College Rd", 'outline': 13403180, 'extra': [], 'entrances': []},
+    # Varsity Stadium (stadium way 6147259): the grandstand, the soccer pitch and the Canadian-football pitch inside the running track (relation 3173952).
+    {'id': 'varsity-stadium', 'name': 'Varsity Stadium', 'address': '299 Bloor St W', 'outline': 6147259, 'extra': [58741954, 306463941, 235859937, 235859935, 235859934],
+     'entrances': [], 'walkable': True, 'keepGround': True, 'dressing': [5380, -1740, 5560, -1530]},
+    # Back Campus Fields: the two artificial-turf pitches between University College and Hoskin Ave.
+    {'id': 'back-campus-fields', 'name': 'Back Campus Fields', 'address': '20 Tower Rd', 'outline': 890560465, 'extra': [], 'entrances': [], 'walkable': True, 'keepGround': True,
+     'dressing': [5440, -1360, 5620, -1200]},
+]
 # Spec 0089: the same shopfronts for the commercial strips of the new areas (tools/select_street_shops.py writes the list).
 _STREET_SHOPS = json.loads((pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').read_text()) if (pathlib.Path(__file__).resolve().parent / 'data' / 'street-shops.json').exists() else []
 LANDMARKS += [{'id': f'shop-{s["osmId"]}', 'name': f'Shopfronts, {s["street"]}', 'outline': s['osmId'], 'extra': [], 'entrances': [], 'nodes': s['nodes']} for s in _STREET_SHOPS]
@@ -1250,6 +1293,16 @@ def landmark_layer(raw, nodes, project):
         if not outline or any(n not in nodes for n in outline['nodes']):
             continue
         ring = pts(outline)
+        if spec.get('chain'):  # spec 0147: a multipolygon's outer ways, joined end to end into one ring
+            links = [ways.get(i) for i in spec['chain']]
+            if any(w is None or any(n not in nodes for n in w['nodes']) for w in links):
+                continue
+            ring = []
+            for w in links:
+                ring += pts(w) if not ring else pts(w)[1:]
+            excluded.update(w['id'] for w in links)
+        holes = [pts(ways[h]) for h in spec.get('holes', []) if h in ways and all(n in nodes for n in ways[h]['nodes'])]
+        excluded.update(h for h in spec.get('holes', []) if h in ways)
         if not spec.get('keepGround'):
             excluded.add(outline['id'])
         member_parts = {m['ref'] for m in relations.get(spec.get('relation'), {}).get('members', []) if m['type'] == 'way' and m['role'] == 'part'}
@@ -1312,6 +1365,7 @@ def landmark_layer(raw, nodes, project):
                     **({'address': spec['address']} if 'address' in spec else {}), 'osmId': outline['id'],
                     'tags': {k: t[k] for k in ('building', 'height', 'building:levels', 'man_made', 'leisure', 'tourism', 'railway', 'bridge', 'layer', 'level', 'indoor', 'highway') if k in t},
                     'points': ring, 'parts': sorted(mine, key=lambda m: m['osmId']), 'extras': extras, 'entrances': entrances, 'features': features,
+                    **({'holes': holes} if holes else {}),
                     **({'overhead': spec['overhead']} if spec.get('overhead') else {}), **({'walkable': True, 'paths': paths} if spec.get('walkable') else {'paths': paths} if spec.get('dressing') else {}), **({'refs': refs} if refs else {})})
     return out, excluded
 

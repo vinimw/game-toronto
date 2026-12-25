@@ -860,7 +860,15 @@ export function buildTorontoBuildings(world,features,quality='high'){
       else if(plan.osmId===EDISON)volumes.push({ring:plan.ring,y0:0,y1:GROUND_SHOP,draw:'brick'});
       else if(plan.osmId===TEAHOUSE)volumes.push({ring:plan.ring,y0:0,y1:PODIUM_TOP,draw:'glass'}); // spec 0127: its street front is src/teahouse-podium.js
       else if(own||!plan.parts.some(p=>p.levels))volumes.push({ring:plan.ring,y0:plan.minY,y1:plan.towerTop??(own??plan.levels)*storey,draw:'outline'});
-      for(const part of plan.parts){
+      // Spec 0147: a building whose parts carry a height but no storeys (the Medical Sciences Building: one part has `levels`, the other six only
+      // `height`) left its outline out and drew just the part with storeys, so most of it was a collider with no walls. Those parts get their storeys from the height.
+      const heightOnly=!own&&plan.parts.some(p=>p.levels)&&plan.parts.some(p=>!p.levels&&p.height>0);
+      const drawParts=heightOnly?plan.parts.map(p=>p.levels||!(p.height>0)?p:{...p,levels:p.height/storey,minLevel:(p.minHeight??0)/storey}):plan.parts;
+      // Parts that cover under 60% of the outline leave the rest of the footprint without walls: it stands at the height of the lowest part (Woodsworth College).
+      const partArea=drawParts.reduce((a,p)=>{const r=!own&&p.levels?normalizeRing(p.points):null;return a+(r?ringArea(r):0);},0);
+      if(!own&&drawParts.some(p=>p.levels)&&partArea<.6*ringArea(plan.ring))
+        volumes.push({ring:plan.ring,y0:plan.minY,y1:Math.max(1,Math.min(...drawParts.filter(p=>p.levels).map(p=>p.levels)))*storey,draw:'outline'});
+      for(const part of drawParts){
         if(plan.osmId===TEAHOUSE){
           const ring=TEAHOUSE_PARTS[part.osmId]&&normalizeRing(part.points);
           if(ring)volumes.push({ring,y0:PODIUM_TOP,y1:TEAHOUSE_PARTS[part.osmId],draw:'tower'});
