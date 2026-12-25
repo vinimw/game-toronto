@@ -27,6 +27,8 @@ export const VIEWS=[
   {name:'knox',at:[5560,-1030],eye:[6,3,-8],look:[-32,9,14]},
   {name:'robarts',at:[5350,-1385],eye:[12,4,-20],look:[-50,28,40]},
   {name:'walk',at:[5640,-1500],eye:[3,2.6,12],look:[-6,3,-30]},
+  {name:'medsci',at:[5683,-917],eye:[-4,2.4,6],look:[30,5,-10]},
+  {name:'medsci-aerial',at:[5720,-930],eye:[-60,90,90],look:[0,0,-20]},
   {name:'gerstein',at:[5700,-1050],eye:[-16,3,14],look:[24,10,-10]},
 ];
 if(process.argv[1]?.endsWith('uoft-campus.mjs')){

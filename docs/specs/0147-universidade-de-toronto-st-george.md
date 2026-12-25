@@ -4,7 +4,7 @@
 - **Data:** 2026-12-25
 - **Área:** mapa-dados, render, performance
 - **Depende de:** 0043 (marcos: importador, gerador, GLBs near/far, runtime), 0085 (marco com partes OSM e entorno), 0100/0104 (marcos com `walkable` e `keepGround`), 0133 (links de teste e âncoras), 0134 (prédios que passam sobre vias: a mesma planta vazada)
-- **Afeta:** 0043 (mais 13 marcos e dois campos), 0133 (novos `?spawn=`), o mapa detalhado `public/data/toronto-map-detail.json` (regenerado com os 13 marcos), 0077 (as quadras gramadas do campus não viram praça pavimentada)
+- **Afeta:** o gerador genérico de prédios (`src/toronto-buildings.js`, revisão 1), 0043 (mais 13 marcos e dois campos), 0133 (novos `?spawn=`), o mapa detalhado `public/data/toronto-map-detail.json` (regenerado com os 13 marcos), 0077 (as quadras gramadas do campus não viram praça pavimentada)
 - **Specs lidas antes de começar:** INDEX, 0043, 0083, 0085, 0089, 0100, 0104, 0119, 0133, 0134
 
 ## Contexto
@@ -18,6 +18,8 @@ Treze marcos novos pelo pipeline da 0043, cada um desenhado a partir do contorno
 - **Campos:** Varsity Stadium (pista azul, gramado listrado, marcações do futebol canadense e do futebol, arquibancada com degraus, quatro refletores, placar, cerca com portões) e Back Campus Fields (dois campos de hóquei sobre grama, linhas, círculos, gols, refletores). O terreno continua caminhável; arquibancada, cerca (com portões), gols e mastros são obstáculos.
 - **Dados:** `UOFT_BOX` no importador (calçadas sem `surface` do campus viram `paved`; as quadras `place=square` ficam gramadas); `landmark_layer` aceita `chain` (junta vias que formam um contorno) e `holes` (pátios, também excluídos do mapa genérico).
 - **Links de teste:** `?spawn=university-college`, `hart-house`, `soldiers-tower`, `trinity-college`, `knox-college`, `convocation-hall`, `robarts-library`, `varsity-stadium`, `back-campus-fields`, e as passagens `university-college:tower-arch`, `soldiers-tower:arch`, `hart-house:arch`.
+
+**Revisão 1 (bloqueio sem parede).** O dono ficou preso a 0,3 m de um prédio que não aparecia (Medical Sciences Building, 5683 E · 917 N). Causa, já na `main`: o prédio tem sete `building:part`, um com `building:levels` e seis só com `height`; o gerador genérico omitia o contorno (porque uma parte tinha andares) e só desenhava as partes com andares, então quase todo o prédio era colisor sem malha. Correção em `src/toronto-buildings.js`: partes só com `height` ganham andares pela altura, e quando as partes cobrem menos de 60% do contorno o resto da pegada sobe até a menor parte (Woodsworth College). A varredura (malha de cada prédio do campus contra o seu contorno, 141 prédios) não acha mais nenhum sem parede. Efeito colateral aceito: 46 prédios da cidade com esse padrão de dados passam a ter as paredes que lhes faltavam. Também: a saída do arco da torre do University College estava fechada por 30 cm; o teste agora percorre cada arco de ponta a ponta.
 
 **Fonte x estimado.** Fonte: contornos, pátios, alturas, `min_height`, formas de telhado e a quadra/pista/arquibancada do OSM. Estimado: cores, altura de andar, tamanho e ritmo das janelas, ameias, contrafortes, a altura dos telhados (o OSM não traz `roof:height` aqui), a largura das passagens (a da Hart House é estimada: no OSM o `building_passage` ali era ambíguo), cor da pista e do gramado, refletores, placar e cerca. As referências (descrições da Wikipédia, do site da universidade e do Landmark Project) foram só lidas; nenhuma geometria, imagem ou dado do Google foi usado.
 
