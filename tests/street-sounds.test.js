@@ -9,13 +9,25 @@ import {FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
 
 const asset=name=>new URL('../public/assets/audio/'+name,import.meta.url);
 
-test('the running and grass steps start at once, never clip and end in silence',async()=>{
-  const file=await readFile(asset('street-steps.wav')),count=STEP_BANKS.run+STEP_BANKS.grass;
+test('the steps start at once, never clip and end in silence',async()=>{
+  const file=await readFile(asset('street-steps.wav')),count=Object.values(STEP_BANKS).reduce((a,b)=>a+b);
   const clips=cutClips(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),count,STREET_STEP_SECONDS);
   assert.equal(clips.length,count);
   for(const {rate,data} of clips){
     const peak=data.reduce((m,v)=>Math.max(m,Math.abs(v)),0);assert.ok(peak>.4&&peak<=.9,String(peak));
     assert.ok(data.findIndex(v=>Math.abs(v)>peak*.3)/rate<.02);assert.ok(Math.abs(data.at(-1))<2e-3);
+  }
+});
+
+test('a step on the street does not ring like a hollow floor, and grass is a soft rustle with little weight',async()=>{
+  const file=await readFile(asset('street-steps.wav')),total=Object.values(STEP_BANKS).reduce((a,b)=>a+b);
+  const clips=cutClips(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),total,STREET_STEP_SECONDS);
+  // Share of the energy between two pitches (a plain Fourier sum every 20 Hz).
+  const share=({rate,data},from,to)=>{let some=0,all=0;for(let f=60;f<8000;f+=20){let re=0,im=0;const w=2*Math.PI*f/rate;for(let i=0;i<data.length;i++){re+=data[i]*Math.cos(w*i);im+=data[i]*Math.sin(w*i);}const e=re*re+im*im;all+=e;if(f>=from&&f<to)some+=e;}return some/all;};
+  let at=0;
+  for(const [bank,count] of Object.entries(STEP_BANKS))for(const clip of clips.slice(at,at+=count)){
+    if(bank==='grass'){assert.ok(share(clip,1200,8000)>.5);assert.ok(share(clip,60,300)<.25);}
+    else{assert.ok(share(clip,300,1200)<.4,'the hollow recording had 95% here');assert.ok(share(clip,1200,8000)>.15,'the grit of the ground');}
   }
 });
 

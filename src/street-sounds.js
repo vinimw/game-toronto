@@ -1,15 +1,15 @@
 // Spec 0121: the sounds outside: steps and running on pavement and grass, birds now and then, and quiet music that repeats.
 // The files load after the scene is on screen and the player has touched the page, never during the loading screen; the music only if it is on.
-import {STEP_CLIPS,STEP_CLIP_SECONDS,audioOutput,createStepClock,cutClips,loudness,toBuffer} from './audio-output.js';
+import {audioOutput,createStepClock,cutClips,loudness,toBuffer} from './audio-output.js';
 import {assetUrl} from './asset-url.js';
 
-// street-steps.wav: these many steps of each kind, one after the other. The walk on pavement is the balcony's recording (spec 0120).
-export const STEP_BANKS={run:5,grass:6},STREET_STEP_SECONDS=.2;
+// street-steps.wav: these many steps of each kind, one after the other (spec 0145).
+export const STEP_BANKS={walk:6,run:6,grass:6},STREET_STEP_SECONDS=.24;
 // birds.mp3: one call per slot, after a short lead that absorbs the silence a decoder adds.
 export const BIRDS={calls:10,slot:2,lead:.1,wait:[3.5,10]};
 // street-music.mp3: 24 bars at 72 beats per minute, plus `spare` seconds of the same circle at both ends (see tools/art/build_street_music.mjs).
 export const MUSIC={seconds:80,spare:.25,rate:24000,loop:[.2,80.2]};
-export const GAINS={walk:.15,run:.24,grass:.13,grassRun:.2,birds:.075,music:.32};
+export const GAINS={walk:.125,run:.19,grass:.05,grassRun:.08,birds:.075,music:.32};
 // At home the music stays, further away; there it is night, so no birds.
 const HOME_MUSIC=.45;
 
@@ -43,9 +43,8 @@ export function createStreetSounds(){
   };
   const decode=(data,channels,rate)=>new OfflineAudioContext(channels,1,rate).decodeAudioData(data);
   const loadSteps=async()=>{
-    const [walk,rest]=await Promise.all([file('assets/home/balcony-steps.wav'),file('assets/audio/street-steps.wav')]);
-    const clips=cutClips(rest,STEP_BANKS.run+STEP_BANKS.grass,STREET_STEP_SECONDS),make=list=>list.map(({rate,data})=>toBuffer(data,rate));
-    return {walk:make(cutClips(walk,STEP_CLIPS,STEP_CLIP_SECONDS)),run:make(clips.slice(0,STEP_BANKS.run)),grass:make(clips.slice(STEP_BANKS.run))};
+    const total=Object.values(STEP_BANKS).reduce((a,b)=>a+b),clips=cutClips(await file('assets/audio/street-steps.wav'),total,STREET_STEP_SECONDS).map(({rate,data})=>toBuffer(data,rate));
+    return Object.fromEntries(Object.entries(STEP_BANKS).map(([bank,count])=>[bank,clips.splice(0,count)]));
   };
   function play(name,buffer,{gain,rate=1,pan=0,wait=0,offset=0,duration}){
     const {context}=audio,source=context.createBufferSource(),amount=context.createGain(),side=context.createStereoPanner();
