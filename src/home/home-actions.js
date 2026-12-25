@@ -17,6 +17,7 @@ export const DELIVERY=[
   {id:'hot-pot',note:'Simmering broth, meat and vegetables'},
   {id:'burger',note:'With fries on the side'},
 ].map(d=>({...d,name:PRODUCTS[d.id].name,seconds:6,busy:'Order placed · your courier is on the way…',objectId:'home:uber-eats',productId:d.id}));
+export const PICK_UP='home:front-door-order'; // the object of taking a delivery at the door (spec 0128)
 export const HOME_MENUS={
   stove:{eyebrow:'KITCHEN',title:'What are we cooking?',options:DISHES,foot:'Cooking at home is free. The boost starts when you eat.'},
   table:{eyebrow:'DELIVERY',title:'Uber Eats',options:DELIVERY,foot:'You pay when the order arrives at your door. The boost starts when you eat.'},
@@ -38,7 +39,8 @@ const MEALS=new Map([...DISHES,...DELIVERY].map(o=>[o.id,o])),COURIER=new Set(DE
 const HUNGRY='Eat what is on the table first.',AT_DOOR='Your order is waiting at the front door.';
 
 // One thing at a time: `start` begins it, `tick` finishes it (a delivery is paid then), `use` takes what is waiting. Leaving halfway costs nothing.
-export function createHomeActions(economy,gs){
+// Spec 0129: `farewellOpen()` says whether the phone offers the farewell ride.
+export function createHomeActions(economy,gs,{farewellOpen=()=>false}={}){
   let task=null,revision=0;
   const waiting=()=>{
     const p=gs.state.progress;if(!p.home||typeof p.home!=='object'||Array.isArray(p.home))p.home={};
@@ -72,6 +74,7 @@ export function createHomeActions(economy,gs){
         return h.door?{label:`Pick up your order: ${MEALS.get(h.door).name}`,use:true}:{label:'Leave the apartment'};
       }
       if(task)return null;
+      if(id==='phone')return farewellOpen()?{label:'Call an Uber to the airport'}:null;
       if(id==='coffee')return h.coffee?{label:'Drink the coffee',use:true}:{label:'Make coffee'};
       if(id==='table')return h.table?{label:`Eat: ${MEALS.get(h.table).name}`,use:true}:h.door?null:{label:'Order Uber Eats'};
       return id==='stove'?{label:'Cook something'}:null;
@@ -81,7 +84,7 @@ export function createHomeActions(economy,gs){
       if(id==='door'){
         if(!h.door)return {ok:false,message:'Your courier is almost here. Wait for your order.'};
         const meal=MEALS.get(h.door);h.table=h.door;h.door=null;save();
-        return {ok:true,message:`${meal.name} is on the table. Go there and eat it to get the boost.`};
+        return {ok:true,objectId:PICK_UP,message:`${meal.name} is on the table. Go there and eat it to get the boost.`};
       }
       if(id==='coffee'&&h.coffee){h.coffee=false;return consume(COFFEE,'Coffee finished · 2× Speed Boost for when you go out');}
       if(id==='table'&&h.table){const meal=MEALS.get(h.table);h.table=null;return consume(meal,`${meal.name} eaten · 2× Speed Boost for when you go out`);}

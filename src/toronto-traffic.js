@@ -257,6 +257,25 @@ export function yongeTrafficPlan(drives,{speed=10}={}){
   routes.sort((a,b)=>b.length-a.length); // the first route is the one that tells how near the street is: the whole of it
   return {routes,sources:plan.sources.map(s=>({...s,spacing:YONGE_SPACING,every:[4,6]})),parked:[],lanes:true};
 }
+// Spec 0138: Spadina Ave from Bloor St to the Gardiner, two lanes each way on the carriageways either side of the 510 streetcar's tracks (`drives` and
+// `route` of toronto-spadina.json). As on Yonge St its lights stay green. Round the west side of Spadina Crescent the asphalt leaves room for one
+// lane beside the track: the inner lane joins the outer one there, so the cars look at every car ahead, whatever its lane.
+export const SPADINA_SPACING=80;
+const TRAM_CLEAR=2.4,TRACK_ROOM=2.8,MERGE=36;
+export function spadinaTrafficPlan({drives,route:track}={},{speed=11}={}){
+  const plan=crossingTrafficPlan(drives,{speed,streets:[{id:'spadina',axis:1,names:['Spadina Avenue','Spadina Crescent']}]});if(!plan.routes.length)return plan;
+  const crescent=track.filter(p=>p[1]>-920&&p[1]<-700),smooth=t=>t*t*(3-2*t);
+  const routes=plan.routes.map(({phase,stop,...r})=>{
+    const tight=r.points.flatMap((p,i)=>p[1]>-930&&p[1]<-690&&distanceTo(p,crescent)<TRACK_ROOM?[i]:[]);if(!tight.length||!r.id.endsWith('-1'))return r;
+    const outer=plan.routes.find(o=>o.id===r.id.replace(/1$/,'0')),reach=MERGE/STEP,from=tight[0],to=tight.at(-1);
+    return route(r.id,r.points.map((p,i)=>{
+      const away=Math.max(0,from-i,i-to);if(away>=reach)return p;
+      const q=outer.points.reduce((a,b)=>Math.hypot(b[0]-p[0],b[1]-p[1])<Math.hypot(a[0]-p[0],a[1]-p[1])?b:a),k=smooth(1-away/reach);
+      return [p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k];
+    }),{speed:r.speed});
+  });
+  return {routes,sources:plan.sources.map(s=>({...s,spacing:SPADINA_SPACING,every:[5,6]})),parked:[]};
+}
 const STOP_BACK=11,CAR_LANE=2.5;
 
 // Parallel parking only along ways tagged parking:lane=parallel, clear of junctions,
@@ -304,6 +323,8 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
   const wanted=plan.sources.reduce((n,s)=>n+(s.spacing?routes.get(s.routes[0]).length/s.spacing:0),0),thin=Math.max(1,wanted/(maxCars*.9));
   const cars=[];let nextId=0,clock=0,lights=crossingLights(0);
   const timers=plan.sources.map(()=>random()*3);
+  let trams=null; // spec 0138: () => points of the streetcars that cross this street, {x, z, ahead}
+  let clear=null; // spec 0129: where no car may be (the farewell car's lane); a car that is there is taken off the road
   const pose=(car)=>{
     const r=routes.get(car.route),p=at(r.points,r.cum,car.s);
     car.x=p.x;car.z=p.z;car.dx=p.dx;car.dz=p.dz;
@@ -322,8 +343,14 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
     pose(car);cars.push(car);return true;
   };
   // Gap to the nearest thing in the car's lane ahead: another car or the avatar.
-  const gapAhead=(car,avatar)=>{
+  const gapAhead=(car,avatar,crossing)=>{
     let gap=Infinity;
+    if(crossing.length){
+      const r=routes.get(car.route),hits=d=>{const p=at(r.points,r.cum,Math.max(0,Math.min(r.length,car.s+d)));return crossing.filter(t=>Math.hypot(p.x-t.x,p.z-t.z)<TRAM_CLEAR);};
+      // Already over the track when a streetcar comes: it drives on, and the streetcar waits for it.
+      const over=[-LENGTH/2,-LENGTH/4,0,LENGTH/4,LENGTH/2].some(d=>hits(d).length);
+      for(let d=LENGTH/2;d<26;d+=.8)if(hits(d).some(t=>!over||!t.ahead)){gap=Math.min(gap,d-LENGTH/2-.8);break;}
+    }
     for(const other of cars){
       if(other===car||plan.lanes&&other.route!==car.route&&!(plan.signals&&routes.get(other.route).phase!==routes.get(car.route).phase))continue; // spec 0096: an avenue's lanes never cross
       const rx=other.x-car.x,rz=other.z-car.z,along=rx*car.dx+rz*car.dz,side=Math.abs(rx*car.dz-rz*car.dx);
@@ -368,6 +395,8 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
       pose(car);cars.push(car);}}
   return {
     cars,
+    setClear(fn){clear=fn;},
+    setTrams(fn){trams=fn;},
     get lights(){return lights;},
     step(dt,avatar=null){
       if(plan.signals){clock+=dt;lights=crossingLights(clock);}
@@ -375,8 +404,9 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
         timers[i]-=dt;
         if(timers[i]<=0&&cars.length<maxCars){if(spawn(source,avatar)){const [least,more]=source.every??every;timers[i]=(least+random()*more)*(source.spacing?thin:1);}else timers[i]=1;}
       });
+      const crossing=trams?.()??[];
       for(const car of cars){
-        const r=routes.get(car.route),gap=gapAhead(car,avatar);
+        const r=routes.get(car.route),gap=gapAhead(car,avatar,crossing);
         let target=r.speed;
         if(r.slow&&car.s>r.slow[0]-8&&car.s<r.slow[1])target=Math.min(target,4.5);
         target=Math.min(target,Math.sqrt(Math.max(0,2*4*(gap-1.5))));
@@ -392,7 +422,7 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
           if(carDistance(car,avatar)<AVATAR+.1&&carDistance(car,avatar)<carDistance(before,avatar)-1e-4){Object.assign(car,before);car.v=0;}
         }else{car.s+=car.v*dt;if(car.s<r.length)pose(car);}
       }
-      for(let i=cars.length-1;i>=0;i--)if(cars[i].s>=routes.get(cars[i].route).length)cars.splice(i,1);
+      for(let i=cars.length-1;i>=0;i--)if(cars[i].s>=routes.get(cars[i].route).length||clear?.(cars[i].x,cars[i].z))cars.splice(i,1);
     },
   };
 }
@@ -533,7 +563,9 @@ export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:
     const counts=meshes.map(()=>0);
     const put=(car,heading)=>{
       const mesh=meshes[car.model],i=counts[car.model]++;
-      mesh.setMatrixAt(i,matrix.copy(place(car.x,.04+groundY(car.x,car.z),car.z,heading)));
+      // Spec 0134: the car lies on the road under its wheels (axles 1.3 m either side of its middle), nose up on a climb.
+      const fx=Math.sin(heading)*1.3,fz=Math.cos(heading)*1.3,yf=groundY(car.x+fx,car.z+fz),yb=groundY(car.x-fx,car.z-fz);
+      mesh.setMatrixAt(i,matrix.copy(place(car.x,.04+(yf+yb)/2,car.z,heading,[1,1,1],-Math.atan2(yf-yb,2.6))));
       colour.setHex(car.model===3?TAXI:PAINTS[car.tone%PAINTS.length]);mesh.setColorAt(i,colour);
     };
     for(const car of parked)put(car,car.heading);
@@ -546,6 +578,8 @@ export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:
   draw();
   return {
     root,plan,traffic,
+    setClear(fn){traffic.setClear(fn);},
+    setTrams(fn){traffic.setTrams(fn);},
     obstacles:parkedObstacles(plan.parked),
     update(dt,avatar){if(drawRadius<Infinity)viewer=avatar;traffic.step(Math.min(dt,.1),avatar);if(plan.signals)showLights(traffic.lights);draw();},
     // Keeps one obstacle per moving car in the scene's obstacle grid.

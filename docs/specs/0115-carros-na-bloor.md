@@ -38,3 +38,4 @@ Link de teste: `?spawn=3772,-1264,1.87`.
 *(append-only)*
 - 0119 (2026-12-23): o tráfego passou a respeitar faixas mais estreitas que o carro (`CAR_HALF`).
 - 2026-12-23 · [0127](0127-quadra-da-kream-na-yonge.md) (revisão 1): a Yonge do centro ganha carros próprios (`yongeTrafficPlan`), da Bloor à Front.
+- **2026-12-24, spec 0138:** a Spadina ganhou carros com o mesmo sistema (`spadinaTrafficPlan`).

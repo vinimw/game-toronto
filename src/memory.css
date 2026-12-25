@@ -272,3 +272,284 @@
 @keyframes postcard-shine { to { transform: translateX(430%) skewX(-18deg); } }
 @keyframes postcard-shine-idle { 0%, 75% { transform: translateX(-160%) skewX(-18deg); } 100% { transform: translateX(430%) skewX(-18deg); } }
 @keyframes postcard-foil { to { background-position: 100% 0; } }
+
+/* Spec 0128: a picture that moves. Each layer is the size of the picture, laid over it. Only with motion allowed. */
+.postcard-picture img.postcard-motion { position: absolute; inset: 0; pointer-events: none; }
+.postcard-motion-blink { opacity: 0; }
+.postcard-motion-glow { mix-blend-mode: screen; opacity: .55; }
+.postcard-motion-arm { transform-origin: 35.6% 53.7%; }
+/* The kitchen: everything turns where it is held. The flour and the steam only exist while they move. */
+.postcard-motion-vine { transform-origin: 40% 3%; }
+.postcard-motion-pin { transform-origin: 91% 50%; }
+.postcard-motion-basil { transform-origin: 77% 89.5%; }
+.postcard-motion-heart { transform-origin: 41.8% 70%; }
+.postcard-motion-flour { transform-origin: 16% 74%; opacity: 0; }
+.postcard-motion-steam { transform-origin: 54% 85%; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .postcard-motion-vine { animation: kitchen-sway 7s ease-in-out infinite alternate; }
+  .postcard-motion-pin { animation: kitchen-roll 4.8s ease-in-out infinite; }
+  .postcard-motion-basil { animation: kitchen-basil 3.4s ease-in-out infinite alternate; }
+  .postcard-motion-heart { animation: kitchen-beat 2.4s ease-in-out infinite; }
+  [data-motion=kitchen] .postcard-motion-glow { animation: kitchen-glow 2.4s ease-in-out infinite; }
+  .postcard-motion-flour { animation: kitchen-flour 4.8s ease-out infinite; }
+  .postcard-motion-steam { animation: kitchen-steam 5.2s linear infinite; }
+}
+@keyframes kitchen-sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.8deg); } }
+/* Two strokes of the pin and a rest; the flour jumps with the first. */
+@keyframes kitchen-roll {
+  0%, 62%, 100% { transform: rotate(0); }
+  14% { transform: rotate(1.5deg); }
+  30% { transform: rotate(-.7deg); }
+  46% { transform: rotate(1.2deg); }
+}
+@keyframes kitchen-basil { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+/* A heartbeat: two quick beats, then still. The light swells with it. */
+@keyframes kitchen-beat {
+  0%, 44%, 100% { transform: scale(1); }
+  12% { transform: scale(1.09); }
+  22% { transform: scale(1.02); }
+  32% { transform: scale(1.07); }
+}
+@keyframes kitchen-glow { 0%, 60%, 100% { opacity: .3; } 14% { opacity: .95; } 24% { opacity: .6; } 34% { opacity: .85; } }
+@keyframes kitchen-flour {
+  0%, 8% { opacity: 0; transform: translateY(2.5%) scale(.7); }
+  22% { opacity: .95; }
+  60%, 100% { opacity: 0; transform: translateY(-3.5%) scale(1.3); }
+}
+@keyframes kitchen-steam {
+  0% { opacity: 0; transform: translateY(2%) scaleY(.85); }
+  35% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(-4.5%) scale(1.12, 1.1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .postcard-motion-arm { animation: balcony-point 5.5s ease-in-out infinite; }
+  .postcard-motion-glow { animation: balcony-glow 3.7s ease-in-out infinite alternate; }
+  .postcard-motion-blink { animation: balcony-blink 6.3s steps(1, end) infinite; }
+}
+/* She keeps pointing at the lights: the arm lifts a little and settles, with a short extra nudge. */
+@keyframes balcony-point {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-3.2deg); }
+  42% { transform: rotate(-1.4deg); }
+  52% { transform: rotate(-2.6deg); }
+  70% { transform: rotate(.4deg); }
+}
+@keyframes balcony-glow { from { opacity: .35; } 45% { opacity: .75; } to { opacity: .5; } }
+/* Both of them blink together, and now and then twice. */
+@keyframes balcony-blink {
+  0%, 100% { opacity: 0; }
+  62% { opacity: 1; }
+  64% { opacity: 0; }
+  90% { opacity: 1; }
+  91.5% { opacity: 0; }
+  93.5% { opacity: 1; }
+  95% { opacity: 0; }
+}
+/* The coffee: the mugs rise from the elbows and touch, and the heart of steam answers. Its vine, steam, heart and light move their own way. */
+[data-motion=coffee] .postcard-motion-vine { transform-origin: 61% 4%; }
+.postcard-motion-ivy { transform-origin: 90% 19%; }
+.postcard-motion-hers { transform-origin: 21% 67%; }
+.postcard-motion-his { transform-origin: 91% 67%; }
+.postcard-motion-flowers { transform-origin: 29.4% 74%; }
+[data-motion=coffee] .postcard-motion-steam { transform-origin: 55% 55%; }
+[data-motion=coffee] .postcard-motion-heart { transform-origin: 54.7% 54%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=coffee] .postcard-motion-vine { animation: kitchen-sway 7s ease-in-out infinite alternate; }
+  .postcard-motion-ivy { animation: kitchen-sway 5.6s ease-in-out -2s infinite alternate; }
+  .postcard-motion-hers { animation: coffee-hers 5.2s ease-in-out infinite; }
+  .postcard-motion-his { animation: coffee-his 5.2s ease-in-out infinite; }
+  .postcard-motion-flowers { animation: coffee-flowers 4.4s ease-in-out infinite alternate; }
+  [data-motion=coffee] .postcard-motion-steam { animation: coffee-steam 4.4s linear infinite; }
+  [data-motion=coffee] .postcard-motion-heart { animation: coffee-heart 5.2s ease-in-out infinite; }
+  [data-motion=coffee] .postcard-motion-glow { animation: coffee-sun 6.5s ease-in-out infinite alternate; }
+}
+@keyframes coffee-hers { 0%, 44%, 100% { transform: rotate(0); } 18% { transform: rotate(-2.4deg); } 27% { transform: rotate(.2deg); } 33% { transform: rotate(-.7deg); } }
+@keyframes coffee-his { 0%, 44%, 100% { transform: rotate(0); } 18% { transform: rotate(2.4deg); } 27% { transform: rotate(-.2deg); } 33% { transform: rotate(.7deg); } }
+@keyframes coffee-flowers { from { transform: rotate(-1.4deg); } to { transform: rotate(1.6deg); } }
+@keyframes coffee-steam {
+  0% { opacity: 0; transform: translateY(1%) scaleY(.85); }
+  35% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(-3.5%) scaleY(1.1); }
+}
+/* It gives way to the mugs, comes back when they touch and beats twice. */
+@keyframes coffee-heart {
+  0%, 100% { opacity: 1; transform: none; }
+  16% { opacity: .35; transform: translateY(-1.6%) scale(.92); }
+  28% { opacity: 1; transform: translateY(-.6%) scale(1.22); }
+  38% { transform: translateY(-.3%) scale(1.04); }
+  48% { transform: translateY(-.5%) scale(1.16); }
+  60% { transform: none; }
+}
+@keyframes coffee-sun { from { opacity: .3; } to { opacity: 1; } }
+/* The delivery: the bag swings from his hand, the fry goes for his mouth twice, and the marks over his head jump: caught. */
+[data-motion=delivery] .postcard-motion-vine { transform-origin: 16% 7%; }
+.postcard-motion-plant { transform-origin: 28% 91%; }
+.postcard-motion-bag { transform-origin: 73.5% 69%; }
+.postcard-motion-fry { transform-origin: 90% 71%; }
+[data-motion=delivery] .postcard-motion-steam { transform-origin: 76% 73%; }
+.postcard-motion-spark { transform-origin: 79% 26%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=delivery] .postcard-motion-vine { animation: kitchen-sway 7s ease-in-out infinite alternate; }
+  .postcard-motion-plant { animation: coffee-flowers 4.4s ease-in-out infinite alternate; }
+  .postcard-motion-bag { animation: delivery-bag 3.2s ease-in-out infinite alternate; }
+  .postcard-motion-fry { animation: delivery-fry 5.6s ease-in-out infinite; }
+  [data-motion=delivery] .postcard-motion-steam { animation: coffee-steam 4.4s linear infinite; }
+  .postcard-motion-spark { animation: delivery-spark 5.6s ease-out infinite; }
+  [data-motion=delivery] .postcard-motion-glow { animation: coffee-sun 4.6s ease-in-out infinite alternate; }
+}
+@keyframes delivery-bag { from { transform: rotate(-1.5deg); } to { transform: rotate(1.7deg); } }
+@keyframes delivery-fry {
+  0%, 56%, 100% { transform: rotate(0); }
+  14% { transform: translate(-.7%, -1.1%) rotate(.8deg); }
+  24% { transform: translate(-.2%, -.3%) rotate(.2deg); }
+  34% { transform: translate(-.8%, -1.3%) rotate(1deg); }
+}
+@keyframes delivery-spark {
+  0%, 30% { opacity: 0; transform: scale(.5); }
+  38% { opacity: 1; transform: scale(1.3); }
+  44%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+/* The bathroom: a little flower floats from her to his nose, the marks jump and his thumb goes up: approved. */
+[data-motion=bathtub] .postcard-motion-vine { transform-origin: 43% 3%; }
+.postcard-motion-towel { transform-origin: 89% 24%; }
+[data-motion=bathtub] .postcard-motion-steam { transform-origin: 68% 27%; }
+.postcard-motion-thumb { transform-origin: 89% 73%; }
+.postcard-motion-scent { transform-origin: 51% 53.5%; }
+[data-motion=bathtub] .postcard-motion-spark { transform-origin: 75% 31%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=bathtub] .postcard-motion-vine { animation: kitchen-sway 7s ease-in-out infinite alternate; }
+  .postcard-motion-towel { animation: coffee-flowers 5s ease-in-out infinite alternate; }
+  [data-motion=bathtub] .postcard-motion-steam { animation: coffee-steam 5.6s linear infinite; }
+  .postcard-motion-thumb { animation: bathtub-thumb 5.6s ease-in-out infinite; }
+  .postcard-motion-scent { animation: bathtub-scent 5.6s ease-in-out infinite; }
+  [data-motion=bathtub] .postcard-motion-spark { animation: delivery-spark 5.6s ease-out infinite; }
+  [data-motion=bathtub] .postcard-motion-glow { animation: coffee-sun 4.6s ease-in-out infinite alternate; }
+}
+@keyframes bathtub-scent {
+  0% { opacity: 0; transform: translate(-3%, 1.2%) scale(.6) rotate(-14deg); }
+  12% { opacity: 1; }
+  30%, 78% { opacity: 1; transform: none; }
+  54% { transform: translate(.5%, -.7%) scale(1.08) rotate(9deg); }
+  100% { opacity: 0; transform: translate(1.8%, -1.6%) scale(.7) rotate(16deg); }
+}
+@keyframes bathtub-thumb {
+  0%, 30%, 72%, 100% { transform: rotate(0); }
+  38% { transform: rotate(3.4deg); }
+  46% { transform: rotate(.6deg); }
+  54% { transform: rotate(2.8deg); }
+}
+/* A turning layer must not make the card scroll. */
+.postcard-picture:has(.postcard-motion) { overflow: clip; }
+/* Where the picture is fitted inside a wider box, the layers take its exact size, so they turn about the right point. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard-picture img.postcard-motion { width: auto; max-width: 100%; margin: auto; }
+}
+/* A memory with a long title and long text (`long`): the title stays on one line, as in the owner's card, and the lines sit closer. */
+.postcard[data-long] .postcard-title { font-size: 4.1cqw; white-space: nowrap; }
+.postcard[data-long]:lang(ko) .postcard-title { font-size: 3.6cqw; }
+.postcard[data-long] .postcard-message { margin-top: 1.4cqw; }
+.postcard[data-long] .postcard-message p:not(:last-child) { margin-bottom: .8em; }
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard[data-long] .postcard-title, .postcard[data-long]:lang(ko) .postcard-title { margin-inline: 12px; font-size: min(8.4cqw, 5.4dvh); }
+  .postcard[data-long]:lang(ko) .postcard-title { font-size: min(7cqw, 4.8dvh); }
+  .postcard[data-long] .postcard-message p:not(:last-child) { margin-bottom: .6em; }
+}
+@media (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-long] .postcard-title, .postcard[data-long]:lang(ko) .postcard-title { font-size: min(7dvh, 3.9cqw); }
+  .postcard[data-long] .postcard-message { margin-top: 1.2dvh; }
+  .postcard[data-long] .postcard-message p:not(:last-child) { margin-bottom: .4em; }
+}
+/* The longest titles (over 30 letters) and texts (`long:'extra'`) still take one line, clear of the stamp, and their text is a little smaller. */
+.postcard[data-long=extra] .postcard-title { font-size: 3.1cqw; }
+.postcard[data-long=extra]:lang(ko) .postcard-title { font-size: 3.4cqw; }
+@media (min-width: 748px) and (min-height: 720px) {
+  .postcard[data-long=extra] .postcard-message { margin-top: 1cqw; font-size: max(14px, 1.78cqw); }
+  .postcard[data-long=extra]:lang(ko) .postcard-message { font-size: max(15px, 1.95cqw); }
+  .postcard[data-long=extra] .postcard-message p:not(:last-child) { margin-bottom: .65em; }
+}
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard[data-long=extra] .postcard-title, .postcard[data-long=extra]:lang(ko) .postcard-title { font-size: min(6.6cqw, 5.4dvh); }
+}
+@media (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-long=extra] .postcard-title, .postcard[data-long=extra]:lang(ko) .postcard-title { font-size: min(6dvh, 3.2cqw); }
+  .postcard[data-long=extra] .postcard-message { font-size: clamp(12px, 3.35dvh, 18px); line-height: 1.28; }
+  .postcard[data-long=extra]:lang(ko) .postcard-message { font-size: clamp(12.5px, 3.5dvh, 19px); line-height: 1.28; }
+}
+
+/* Spec 0142: a card that is one whole picture (`scene`): a café table with a photo, the couple and a sheet of paper for the words. */
+.modal-layer:has([data-scene=cafe]) .modal-backdrop { background: radial-gradient(circle at 30% 25%, #6b3a22, #2a150f 60%, #160a07); }
+.modal-card:has([data-scene]) { max-width: calc((100dvh - 124px) * 1.502 + 144px); }
+.postcard[data-scene] { display: block; min-height: 66.59cqw; border-radius: 1.2cqw; background: #2c1610; }
+.postcard[data-scene]::before { display: none; }
+.postcard-scene { inset: 0; width: 100%; border-radius: inherit; }
+.postcard[data-scene] .postcard-picture { position: absolute; left: 0; top: 0; width: 51.282%; aspect-ratio: 640 / 831; margin: 0; }
+.postcard[data-scene] .postcard-picture::before { display: none; }
+.postcard[data-scene] .postcard-words { min-height: 66.59cqw; margin-left: 43.4cqw; padding: 3.6cqw 6.4cqw 8cqw 0; }
+.postcard[data-scene] .postcard-label { align-self: center; margin: 0 7cqw 0 0; font-size: 1.4cqw; }
+.postcard[data-scene] .postcard-title, .postcard[data-scene]:lang(ko) .postcard-title { width: 41cqw; margin: .5cqw 0 0; font-size: 5cqw; line-height: 1.1; white-space: nowrap; }
+.postcard[data-scene]:lang(ko) .postcard-title { font-size: 3.5cqw; line-height: 1.5; }
+.postcard[data-scene] .postcard-divider { margin: 0 0 0 9.5cqw; }
+.postcard[data-scene] .postcard-message, .postcard[data-scene]:lang(ko) .postcard-message { margin: 1.3cqw 0 0; font-size: 1.8cqw; line-height: 1.32; }
+.postcard[data-scene]:lang(ko) .postcard-message { font-size: 1.95cqw; }
+.postcard[data-scene] .postcard-message p { max-width: none; margin-bottom: .75em; }
+.postcard[data-scene] .postcard-message p:last-child { margin: 0 0 0 4.4cqw; }
+.postcard[data-scene] .memory-languages { gap: 4px; margin-left: 7.5cqw; padding-top: 4px; }
+.postcard[data-scene] .memory-languages button { padding: 0 min(14px, 1.4cqw); }
+[data-rarity=normal] .postcard[data-scene] .postcard-shine { display: none; }
+.postcard-motion-tassel { transform-origin: 18.6% 57.5%; }
+.postcard-motion-hand { transform-origin: 63.3% 81.2%; }
+[data-motion=second-cup] .postcard-motion-flowers { transform-origin: 10.6% 88.8%; }
+[data-motion=second-cup] .postcard-motion-steam { transform-origin: 64.4% 81%; }
+@media (prefers-reduced-motion: no-preference) {
+  .postcard-motion-tassel { animation: cafe-tassel 3.6s ease-in-out infinite alternate; }
+  .postcard-motion-hand { animation: cafe-whisper 5.6s ease-in-out infinite; }
+  [data-motion=second-cup] .postcard-motion-flowers { animation: coffee-flowers 4.4s ease-in-out infinite alternate; }
+  [data-motion=second-cup] .postcard-motion-steam { animation: coffee-steam 4.4s linear infinite; }
+  [data-motion=second-cup] .postcard-motion-glow { animation: coffee-sun 4.6s ease-in-out infinite alternate; }
+}
+@keyframes cafe-tassel { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+/* He whispers: the hand flutters by his mouth twice, then rests. */
+@keyframes cafe-whisper {
+  0%, 58%, 100% { transform: rotate(0); }
+  12% { transform: rotate(-1.5deg); }
+  22% { transform: rotate(-.3deg); }
+  32% { transform: rotate(-1.3deg); }
+  42% { transform: rotate(-.2deg); }
+}
+/* Narrow or low screens: only the cut-out left side, and the words on a sheet of paper below it or beside it. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard-scene { display: none; }
+  .postcard[data-scene] { background: radial-gradient(circle at 40% 20%, #4a2718, #2c1610 70%); border-radius: 22px; overflow: hidden; }
+  .postcard[data-scene] .postcard-picture { position: relative; }
+  .postcard[data-scene] .postcard-words { display: flex; min-height: 0; background: url('/assets/memories/paper.webp') 0 0 / 540px, #fde9d2; box-shadow: 0 0 14px #0008; }
+  .postcard[data-scene] .postcard-label { align-self: flex-start; margin: 0; }
+  .postcard[data-scene] .postcard-title, .postcard[data-scene]:lang(ko) .postcard-title { width: auto; }
+  .postcard[data-scene] .postcard-message p { margin-bottom: .5em; }
+  .postcard[data-scene] .postcard-message p:last-child { margin: 0; }
+  .postcard[data-scene] .memory-languages { gap: 6px; margin-left: 0; }
+  .postcard[data-scene] .memory-languages button { padding: 0 12px; }
+}
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard[data-scene] { display: flex; min-height: calc(100dvh - var(--top) - var(--bottom)); padding: 0; }
+  .postcard[data-scene] .postcard-picture { flex: 1 1 160px; width: auto; aspect-ratio: auto; }
+  /* The couple fills the space; of the photo above them only the lower part is seen. */
+  .postcard[data-scene] .postcard-picture img { inset: auto 0 0; width: auto; max-width: none; height: 145%; margin: 0 auto; -webkit-mask: linear-gradient(90deg, #0000, #000 12%); mask: linear-gradient(90deg, #0000, #000 12%); }
+  .postcard[data-scene] .postcard-words { margin: 0; padding: 12px 22px 14px; }
+  .postcard[data-scene] .postcard-label { order: 0; font-size: 11px; }
+  .postcard[data-scene] .postcard-title, .postcard[data-scene]:lang(ko) .postcard-title { align-self: center; margin: 2px 0 0; font-size: min(10cqw, 5dvh); }
+  .postcard[data-scene]:lang(ko) .postcard-title { font-size: min(6.6cqw, 4dvh); }
+  .postcard[data-scene] .postcard-divider { margin: 0; }
+  .postcard[data-scene] .postcard-message, .postcard[data-scene]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); }
+}
+@media (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .modal-card:has([data-scene]) { max-width: 1080px; }
+  .postcard[data-scene] { display: grid; min-height: calc(100dvh - 24px); }
+  .postcard[data-scene] .postcard-picture { width: auto; height: calc(100dvh - 24px); }
+  .postcard[data-scene] .postcard-words { margin: 0; padding: 2.4dvh 24px; }
+  .postcard[data-scene] .postcard-label { font-size: max(10px, min(2.6dvh, 1.6cqw)); }
+  .postcard[data-scene] .postcard-title { font-size: min(8.6dvh, 4.8cqw); }
+  .postcard[data-scene]:lang(ko) .postcard-title { font-size: min(6.4dvh, 3.4cqw); }
+  .postcard[data-scene] .postcard-divider { margin: 0; }
+  .postcard[data-scene] .postcard-message, .postcard[data-scene]:lang(ko) .postcard-message { margin-top: 1.2dvh; font-size: clamp(12px, 3.3dvh, 18px); line-height: 1.26; }
+}

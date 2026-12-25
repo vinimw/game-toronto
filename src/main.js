@@ -47,8 +47,16 @@ import './journey/journey.css';
 import './map-hud.css';
 import './loading-screen.css';
 import './subway-travel.css';
-import {SceneManager} from './scene-manager.js';
+import './farewell/farewell.css';
+import {SceneManager,freeSpot} from './scene-manager.js';
 import {regionManifest} from './regions.js';
+import {DROP_OFF,createTrip,farewellFlag,farewellOpen} from './farewell/farewell-trip.js';
+import {createRoute} from './farewell/farewell-route.js';
+import {createFarewellCar} from './farewell/farewell-car.js';
+import {createFarewellScreen,farewellMenuMarkup} from './farewell/farewell-screen.js';
+import {BILLY_BISHOP_REGION} from './exhibition-place.js';
+// Spec 0133: the airport region is the same city, opened at another entry.
+const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
 import {pageJourney} from './journey/journey.js';
@@ -56,7 +64,7 @@ import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
 import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
 import {RARITIES,memories,nearbyMemory,rarityOf} from './memories.js';
-import {ENTRANCE_MS,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
+import {ENTRANCE_MS,memoryMarkup,showPictures} from './memory-ui.js';
 import {mountAlbum} from './memory-album.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
@@ -69,6 +77,7 @@ import {PlayerController} from './player-controller.js';
 import {bindSpeedPanel} from './speed-panel.js';
 
 import {drawLocalMap,WOODBINE_TARGET} from './local-map.js';
+import {MIN_RADIUS,wheelFactor,zoomView,drawPreview} from './map-wheel.js'; // spec 0136
 import {renderPlaceKey} from './map-icons.js';
 import {paintLoadingScene} from './loading-scene.js';
 import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-progress.js';
@@ -162,7 +171,7 @@ const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)
 const recentering=new CameraRecentering(followModeDefault);
 const coupledRig=new ThirdPersonRig();
 const usesCoupledRig=()=>recentering.mode==='third-person-coupled';
-let modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
+let farewellRide=null,modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
 let clock=0;
 const transition=$('scene-transition');
 const retry=$('transition-retry');
@@ -234,7 +243,7 @@ const montclairCoyotes=createMontclairCoyotes();
 // ---- Spec 0126: back to the place where she stopped. Links and tools that name a place neither read nor change it ----
 const keepsPlace=!['spawn','city','at','review','movement-scenario','coyote','map'].some(flag=>flags.has(flag));
 function currentPlace(){
-  if(!keepsPlace||!manager.active||manager.loading||metroBusy||ferryBusy||ridingStreetcar())return undefined;
+  if(!keepsPlace||!manager.active||manager.loading||metroBusy||ferryBusy||farewellRide||ridingStreetcar())return undefined;
   const {position,rotation}=avatar.root,here={region:manager.active.id,x:Math.round(position.x*10)/10,z:Math.round(position.z*10)/10,yaw:Math.round(rotation.y*100)/100};
   if(world.home)return {...here,region:HOME_ID};
   // On the islands the last mainland place stays: a new visit starts on the mainland and ends the ticket (spec 0075).
@@ -249,7 +258,7 @@ async function resumePlace(){
     await manager.load(saved.region,Object.keys(regionManifest[saved.region].entries)[0],{keepProgress:true,
       resume:place=>place.mode==='osm'?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
   }catch(error){
-    if(saved.region==='toronto')throw error; // the usual start would fail the same way
+    if(saved.region==='toronto'||saved.region===BILLY_BISHOP_REGION)throw error; // the usual start would fail the same way
     console.error('The saved place did not open:',error);return false;
   }
   boundaryToastAt=performance.now();
@@ -284,6 +293,7 @@ async function startGame(){
       void assets.prune();
       const saved=gameState.state.progress.location,inside=keepsPlace&&saved?.region===HOME_ID&&[saved.x,saved.z,saved.yaw].every(Number.isFinite);
       await enterHome(undefined,{keepProgress:true,resume:inside?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
+      if(farewellFlagValue==='ride'&&world.home){void startFarewell();return;} // Spec 0129: test link
       if(world.home&&returning)showToast(`Welcome back, ${journey.name}.`,4000);
       else if(world.home)showToast('Home, sweet home. The golden glows are things to do and memories to find. Toronto is behind the door.',6500);
       return;
@@ -310,6 +320,7 @@ async function startGame(){
       Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
       if(spawn.interior)await enterHome(spawn.interiorSpot);
+      if(farewellFlagValue==='ride'&&world.home)void startFarewell(); // Spec 0129: test link
       showToast(`Test link: you start at ${spawn.label}.`);
     }
     // Dev-only deep link: ?at=x,z,yaw opens High Park with the character standing there.
@@ -461,21 +472,21 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${placeName} · ${note}`;
     $('place-name').textContent=placeName;
-    $('brand-region').textContent=active.id==='toronto'?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':active.id==='woodbine-beach'?'TORONTO · THE BEACHES':'TORONTO · HIGH PARK';
+    $('brand-region').textContent=isCityRegion(active.id)?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':active.id==='woodbine-beach'?'TORONTO · THE BEACHES':'TORONTO · HIGH PARK';
     $('map-title').textContent=placeName;
     $('game').setAttribute('aria-label',`3D scene of ${placeName}`);
     if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${placeName}`;
     $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
     $('mission-card').classList.toggle('hidden',world.home||!stats.memoryPoints.length);
-    showStationObjective(world.city&&active.id==='toronto'?world.city:null,active.scene);
+    showStationObjective(world.city&&isCityRegion(active.id)?world.city:null,active.scene);
     if(mapOpen)drawExpandedMap();
   },
 });
 updateMemoryProgress();
 function updateMemoryProgress(){
-  // The mission card is about the park's memory; the home ones (spec 0118) only count in the album.
-  const mission=memories.filter(memory=>memory.regionId!==HOME_ID),count=mission.filter(memory=>isUnlocked(memory.id)).length;
+  // The mission card is about the park's memory; the owner's own (specs 0118 and 0142) only count in the album.
+  const mission=memories.filter(memory=>memory.regionId==='high-park'),count=mission.filter(memory=>isUnlocked(memory.id)).length;
   // The button says how much of what can be found is found; the album counts its blocks, empty ones included.
   const {found,total,percent}=memoryProgress(gameState.state,memories);
   $('album-count').textContent=percent+'%';$('album-bar').style.width=percent+'%';
@@ -608,7 +619,7 @@ function showMemory(memory,{firstOpening=false,entrance=false}={}){
   showModal(memoryMarkup(memory,firstOpening,{language:settings.get('memoryLanguage'),
     entrance:entrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches,preview:postcardPreview}));
   const box=$('modal-content');
-  showPhotoFallbacks(box);
+  showPictures(box);
   box.closest('.modal-card').scrollTop=0;
   playEntrance(box);
   for(const button of box.querySelectorAll('[data-memory-language]'))button.onclick=()=>{
@@ -778,7 +789,7 @@ function rideStreetcar(dt){
 }
 // What the action button offers at the streetcar, and the line above it (the wait on a platform, the next stop aboard).
 function updateStreetcarHud(dt,blocked){
-  const service=streetcarService(),show=Boolean(service)&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy;
+  const service=streetcarService(),show=Boolean(service)&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy&&!farewellRide;
   streetcarAction=null;
   let text='';
   if(show&&service.ride.active){
@@ -984,7 +995,9 @@ function runWorldInteraction(action){
 }
 // ---- Spec 0118 (V20): the apartment at 6 Parkwood Ave ---------------------------------------------------------------------------
 let homeDoor=null,outdoorCamera=null;
-const homeActions=createHomeActions(economy,gameState);
+// Spec 0129: the phone offers the farewell ride once the memories are found (or a test link opens it).
+const farewellFlagValue=farewellFlag(flags.get('farewell'));
+const homeActions=createHomeActions(economy,gameState,{farewellOpen:()=>farewellOpen(gameState.state.unlockedMemories,memories,{override:Boolean(farewellFlagValue)})});
 const HOME_CAMERA={distance:3.3,pitch:.3,minDistance:1.6,maxDistance:5,maxPitch:1.15,minimumBodyDistance:1.25};
 // On the balcony the camera comes closer and levels out, so that the sky is not cut by the top of the window. Dragging still works.
 const BALCONY_CAMERA={distance:2.5,pitch:.06};
@@ -1036,14 +1049,108 @@ function runHomeAction(id){
   if(offer.use){
     const result=homeActions.use(id);
     if(result.consumed){applyEffects(true);stats.home?.sounds?.done(id==='coffee'?'drink':'eat');}
+    if(result.objectId){announceHome(result.message,result.objectId);return;}
     showToast(result.message+(result.ok?unlockText(flushUnlocks()):''),result.ok?4500:2500);
     return;
   }
   if(id==='door'){void leaveHome();return;}
   if(id==='coffee'){startHomeTask('coffee',COFFEE);return;}
+  if(id==='phone'){showFarewellMenu();return;}
   const no=homeActions.refusal(HOME_MENUS[id].options[0]);
   if(no){showToast(no,3500);return;}
   showHomeMenu(id);
+}
+// Spec 0129: the farewell ride. A real car drives the road from 6 Parkwood Ave to the airport's drop-off (farewell-route.js) through the
+// streets of the map, with her as the passenger: she is hidden, the camera follows the car, and farewell-screen.js puts the street, the
+// words and the pause over it. Pausing sets the frame's time to zero, so the car, the traffic, the people and the sounds all stand still.
+// The ride saves no place (`currentPlace()`), so closing the game halfway brings her back at home, with nothing lost and nothing counted.
+const farewellScreen=createFarewellScreen($('app'));
+function showFarewellMenu(){
+  showModal(farewellMenuMarkup());
+  const go=$('modal-content').querySelector('[data-farewell-go]');
+  go.onclick=()=>{if(!frozenAction())void startFarewell();};
+  go.focus({preventScroll:true});
+}
+async function startFarewell(){
+  if(metroBusy||farewellRide||manager.loading||!world?.home)return;
+  metroBusy=true;closeModal();controls.reset();hideToast();$('action-wrap').classList.add('hidden'); // busy until the street is ready: no place is saved
+  try{
+    await leaveHome();
+    if(world?.home)return;
+    beginFarewellDrive();
+  }catch(error){
+    console.error('The ride did not start:',error);endFarewellDrive();showToast('The ride is not available right now. Try again.',5000);
+  }finally{metroBusy=false;}
+}
+function beginFarewellDrive(){
+  const route=createRoute(),trip=createTrip(route),car=createFarewellCar(),pose=trip.pose;
+  manager.active.scene.add(car.root);
+  farewellRide={trip,car,route,ease:1,hold:0,blocked:0,skip:0,camera:{distance:current.distance,pitch:current.pitch}};
+  const y=stats.standAt?.(pose.x,pose.z)??stats.terrain?.at(pose.x,pose.z)??0;
+  car.place(pose,y);
+  avatar.root.position.set(pose.x,y,pose.z);avatar.root.rotation.y=pose.yaw;avatar.root.visible=false;avatar.resetMotion();
+  current.yaw=view.yaw=pose.yaw;current.distance=Math.max(current.distance,9);current.pitch=.3;
+  Object.assign(view,{distance:4,pitch:current.pitch}); // the camera starts close and drawn back, so it is never behind a wall of the street
+  recentering.reset();coupledRig.reset(pose.yaw);cameraClearance=null;
+  $('app').classList.add('farewell-ride');
+  farewellScreen.show(trip,{onPause:paused=>stats.streaming?.setFrozen?.(paused)});
+}
+// Puts everything back as it was: the ride may end at the airport or on any failure.
+function endFarewellDrive(){
+  const ride=farewellRide;farewellRide=null;
+  farewellScreen.hide();stats.streaming?.setFrozen?.(false);stats.streaming?.setClearLane?.(null);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
+  if(ride){current.distance=ride.camera.distance;current.pitch=ride.camera.pitch;Object.assign(view,{distance:current.distance,pitch:current.pitch});}
+  return ride;
+}
+if(import.meta.env.DEV)window.farewellReview=Object.assign(()=>farewellRide&&{share:farewellRide.trip.share,distance:farewellRide.trip.distance,ease:farewellRide.ease,speed:farewellRide.trip.speed,paused:farewellRide.trip.paused},{seek:d=>farewellRide?.trip.seek(d)});
+function rideFarewell(dt){
+  const ride=farewellRide,{trip,car,route}=ride,art=stats.streaming;
+  // The car does not outrun the map: while the streets ahead are still being built it creeps, and the words wait with it. A square that
+  // does not exist (the edge of the data) is not waited for.
+  const ahead=route.pose(Math.min(route.length,trip.distance+Math.max(160,trip.speed*6))),square=sectorId(ahead.x,ahead.z);
+  const built=!art?.sectorExists?.(square)||(art?.sectorReady?.(square)??true);
+  // The lane ahead is kept free of cars, so the ride flows (cars in a 3 m strip along the route, from just behind to 150 m ahead, are taken off).
+  if(ride.zoneAt===undefined||Math.abs(trip.distance-ride.zoneAt)>8){
+    ride.zoneAt=trip.distance;const zone=[];
+    for(let d=Math.max(0,trip.distance-20);d<=Math.min(route.length,trip.distance+150);d+=4){const p=route.pose(d);zone.push(p.x,p.z);}
+    art?.setClearLane?.((x,z)=>{for(let i=0;i<zone.length;i+=2)if((x-zone[i])**2+(z-zone[i+1])**2<11)return true;return false;});
+  }
+  // Nor does it drive through another car that still gets in the way: it slows behind one in its lane, and passes after waiting a few seconds (a parked or stopped one).
+  let follow=1;
+  if(ride.skip>0)ride.skip-=dt;
+  else for(const gap of [6,10,15,21]){
+    const p=route.pose(Math.min(route.length,trip.distance+gap));
+    if(art?.carAt?.(p.x,p.z,1.3)!=null){follow=Math.max(0,Math.min(1,(gap-6)/12));break;}
+  }
+  ride.blocked=follow<.5?ride.blocked+dt:0;
+  if(ride.blocked>4){ride.skip=7;ride.blocked=0;}
+  ride.ease+=((built?follow:Math.min(follow,.1))-ride.ease)*Math.min(1,dt*3);
+  trip.step(dt,ride.ease);
+  const pose=trip.pose,height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
+  // The car stands on the ground exactly. The camera's target (the hidden passenger) follows it a little behind, so the drop at the end of
+  // a bridge moves the car, not the view.
+  const y=height(pose.x,pose.z),moved=Math.abs(trip.distance-(ride.lastDistance??trip.distance));ride.lastDistance=trip.distance;
+  ride.eye=ride.eye===undefined?y:Math.max(y,ride.eye+(y-ride.eye)*(1-Math.exp(-moved/6))); // never below the road: only a drop is eased
+  const front=route.pose(Math.min(route.length,trip.distance+2.5)),back=route.pose(Math.max(0,trip.distance-2.5));
+  car.place(pose,y,Math.atan2(height(front.x,front.z)-height(back.x,back.z),5));
+  avatar.root.position.set(pose.x,ride.eye,pose.z);avatar.root.rotation.y=pose.yaw;
+  current.yaw=advanceCameraYaw(current.yaw,pose.yaw,dt,{rate:2.2});
+  farewellScreen.update();
+  if(trip.done&&(ride.hold+=dt)>2.6)finishFarewell();
+}
+// She gets out at the drop-off, on the road's paving beside or behind the car (never on the verge), facing the terminal. The airport's own
+// arrival (its text and its progress, spec 0133) happens by itself when she stands there.
+function finishFarewell(){
+  const ride=endFarewellDrive();if(!ride)return;
+  const {pose}=ride.trip,forward=[Math.sin(pose.heading),Math.cos(pose.heading)],right=[-Math.cos(pose.heading),Math.sin(pose.heading)];
+  const candidates=[[-5.5,0],[-7.5,0],[0,2.8],[0,-2.8],[-3.5,2.4],[-3.5,-2.4]].map(([f,r])=>[pose.x+forward[0]*f+right[0]*r,pose.z+forward[1]*f+right[1]*r]);
+  const stand=at=>freeSpot(at,stats.canWalk),paved=at=>{const surface=stats.surfaceAt?.(at[0],at[1]);return !surface||surface==='pavement';};
+  const spot=candidates.map(stand).filter(Boolean).find(paved)??candidates.map(stand).find(Boolean)??[pose.x,pose.z];
+  avatar.root.position.set(spot[0],stats.standAt?.(...spot)??stats.terrain?.at(...spot)??0,spot[1]);
+  avatar.root.rotation.y=current.yaw=view.yaw=DROP_OFF.yaw;avatar.resetMotion();
+  recentering.reset();coupledRig.reset(DROP_OFF.yaw);cameraClearance=null;
+  gameState.save();
+  setTimeout(()=>ride.car.dispose(),60000); // the car waits where she left it
 }
 function showHomeMenu(id,message=null){
   const menu=HOME_MENUS[id];
@@ -1057,6 +1164,26 @@ function startHomeTask(kind,option){
   const started=homeActions.start(option);
   if(!started.ok){if(HOME_MENUS[kind]&&modalOpen)showHomeMenu(kind,started.message);else showToast(started.message);return;}
   closeModal();showToast(started.message,option.seconds*1000+600);
+  postcardSounds?.prepare('normal');
+}
+// Spec 0128: a postcard unlocked by what she cooked, brewed, took at the door or bought (spec 0142). It waits for any open panel to close, and the note about it waits for the card.
+let servedMemory=null,servedNote='';
+function presentServed(){
+  if(!servedNote||modalOpen||mapOpen)return;
+  if(servedMemory){const memory=servedMemory;servedMemory=null;showMemory(memory,{firstOpening:true,entrance:true});return;}
+  showToast(servedNote,6500);servedNote='';
+}
+// Tells her what happened and what it unlocked; a postcard opens first, so the note does not announce it.
+function announceUnlocks(message,duration){
+  const {achievements,memories:found}=flushUnlocks(),card=found.find(memory=>memory.style==='postcard');
+  const note=message+unlockText({achievements,memories:found.filter(memory=>memory!==card)});
+  if(card){servedMemory=card;servedNote=note;hideToast();}
+  else showToast(note,duration);
+}
+function announceHome(message,objectId){
+  const unlocked=progression.handle({type:'interaction',objectId});
+  if(unlocked.memories.length||unlocked.achievements.length){unlockNotes.push(unlocked);updateMemoryProgress();}
+  announceUnlocks(message,6500);
 }
 const homeWork=option=>option===COFFEE?'coffee':HOME_MENUS.stove.options.includes(option)?'stove':null;
 function updateHome(dt){
@@ -1072,17 +1199,14 @@ function updateHome(dt){
   if(!result.ok){showToast(result.message,3200);return;}
   stats.home.sounds?.done(homeWork(option)??'delivery');
   renderWallet();
-  const unlocked=progression.handle({type:'interaction',objectId:option.objectId});
-  if(unlocked.memories.length||unlocked.achievements.length){unlockNotes.push(unlocked);updateMemoryProgress();}
-  showToast(result.message+unlockText(flushUnlocks()),6500);
+  announceHome(result.message,option.objectId);
 }
 function buyProduct(shop,productId,{fromMenu=false}={}){
   const result=economy.purchase({eventId:economy.nextEventId(`${shop.id}:${productId}`),locationId:shop.id,productId});
   if(result.ok){renderWallet();renderBagCount();applyEffects(true);}
-  const notes=result.ok?unlockText(flushUnlocks()):'';
   if(fromMenu&&!result.ok){showShopMenu(shop,result.message);return;}
   if(fromMenu)closeModal();
-  showToast(result.message+notes,result.ok?3600:3200);
+  if(result.ok)announceUnlocks(result.message,3600);else showToast(result.message,3200);
 }
 function showShopMenu(shop,message=null){
   showModal(shopMenuMarkup(shop,{wallet:economy.balance(),message,effects:economy.effects}));
@@ -1140,7 +1264,7 @@ function syncGateBarriers(force=false){
   for(const b of service.barriers){if(open&&b.available)stats.physicalObstacles.remove(b.obstacle.id);else stats.physicalObstacles.add(b.obstacle);}
 }
 function showFerry(from){
-  if(manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy)return;
+  if(manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide)return;
   if(from.kind==='counter'){if(frozenAction())return;buyFerryTicket();return;}
   // A gate lets her through only with a valid ticket, and only to an island that is running.
   if(from.kind==='gate'){
@@ -1453,6 +1577,7 @@ const expandedCanvas=$('map-canvas');
 let mapDragged=false;
 const mapPanKeys={arrowleft:[64,0],arrowright:[-64,0],arrowup:[0,64],arrowdown:[0,-64]};
 function panExpandedMap(dx,dy){
+  settleMapWheel();
   if(!mapOpen||mapZoom!=='local'||!mapView?.center)return;
   const [x,z]=mapCenter??mapView.center;
   mapCenter=[x-dx/mapView.scale,z-dy/mapView.scale];
@@ -1464,6 +1589,7 @@ function panExpandedMap(dx,dy){
   });
 }
 expandedCanvas.addEventListener('pointerdown',event=>{
+  settleMapWheel();
   if(!expandedCanvas.classList.contains('pannable')||mapDrag||event.button!==0)return;
   mapDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
   mapDragged=false;
@@ -1487,12 +1613,11 @@ $('map-recenter').addEventListener('click',()=>{
   drawExpandedMap();
   $('close-map').focus({preventScroll:true});
 });
-function syncMapZoom(){
-  const zoom=mapZoom;
-  $('map-zoom').textContent=zoom==='local'?'Whole map':'Near you';
-  $('map-zoom').setAttribute('aria-pressed',String(zoom==='corridor'));
-  drawExpandedMap();
+function syncMapZoomButton(){
+  $('map-zoom').textContent=mapZoom==='local'?'Whole map':'Near you';
+  $('map-zoom').setAttribute('aria-pressed',String(mapZoom==='corridor'));
 }
+function syncMapZoom(){syncMapZoomButton();drawExpandedMap();}
 function setMapZoom(zoom){mapZoom=zoom;syncMapZoom();}
 $('map-zoom').addEventListener('click',()=>setMapZoom(mapZoom==='local'?'corridor':'local'));
 expandedCanvas.addEventListener('click',event=>{
@@ -1548,35 +1673,67 @@ $('map-places').addEventListener('click',event=>{
   selectMapTarget(target);
   setMapZoom('local');
 });
-function zoomMap(factor,point){
+function zoomMap(factor){
+  settleMapWheel();
   if(!mapView||!world.city?.corridor)return;
   const rect=expandedCanvas.getBoundingClientRect();
-  const fromButton=!point;
-  point??=mapView.pointAt(rect.width/2,rect.height/2);
-  if(!point||mapZoom==='corridor'&&factor>=1)return;
-  // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
-  if(fromButton&&mapZoom==='corridor'){mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(70,Math.min(3000,mapView.radius*factor));setMapZoom('local');return;} // spec 0109: 3 km, the step it had before the map reached Sheppard
-  const radius=Math.max(70,Math.min(18000,mapView.radius*factor));
-  if(radius>=18000){setMapZoom('corridor');return;}
-  const ratio=radius/mapView.radius;
-  const centre=mapView.center??mapView.pointAt(rect.width/2,rect.height/2);
-  mapCenter=[point[0]+(centre[0]-point[0])*ratio,point[1]+(centre[1]-point[1])*ratio];
-  mapRadius=radius;setMapZoom('local');
+  if(mapZoom==='corridor'){
+    if(factor>=1)return;
+    // Spec 0108: the first + on the whole map zooms in on the character, not on the middle of the city.
+    mapCenter=[avatar.root.position.x,avatar.root.position.z];mapRadius=Math.max(MIN_RADIUS,Math.min(3000,mapView.radius*factor));setMapZoom('local');return; // spec 0109: 3 km, the step it had before the map reached Sheppard
+  }
+  applyMapView(zoomView(mapView,factor,0,0,wholeMapRadius(rect)));
+  syncMapZoom();
+}
+function applyMapView(view){
+  mapZoom=view?'local':'corridor';
+  mapCenter=view?.center??null;
+  if(view)mapRadius=view.radius;
+}
+// Zooming out past the whole map returns to it.
+function wholeMapRadius({width,height}){
+  return mapWhole?.width===width&&mapWhole.height===height?mapWhole.radius:18000;
 }
 $('map-zoom-in').addEventListener('click',()=>zoomMap(.65));
 $('map-zoom-out').addEventListener('click',()=>zoomMap(1/.65));
+// Spec 0136: a full drawing of the map takes far longer than a frame, so while the wheel moves the last drawing
+// is stretched once per frame, and the map is drawn again when the wheel rests (or now and then in a long zoom).
+const mapPicture=document.createElement('canvas');
+let mapWheel=null,mapWheelAt=-Infinity,mapDrawnAt=0,mapDrawCost=0,mapWhole=null;
 expandedCanvas.addEventListener('wheel',event=>{
   if(!mapOpen||!mapView||!world.city?.corridor)return;
   event.preventDefault();
-  const rect=expandedCanvas.getBoundingClientRect();
-  const point=mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top);
-  if(!point)return;
-  if(mapZoom==='corridor'&&event.deltaY>=0)return;
-  const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?rect.height:1);
-  zoomMap(Math.exp(Math.max(-.12,Math.min(.12,delta*.00065))),point);
+  const now=performance.now(),rect=expandedCanvas.getBoundingClientRect();
+  const factor=wheelFactor(event,{gap:now-mapWheelAt,height:rect.height});
+  mapWheelAt=now;
+  if(factor===1)return;
+  if(!mapWheel&&mapZoom==='corridor'&&(factor>1||!mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top)))return;
+  if(!mapWheel){
+    const from={center:mapView.center??mapView.middle,radius:mapView.radius,scale:mapView.scale};
+    mapPicture.width=expandedCanvas.width;mapPicture.height=expandedCanvas.height;
+    mapPicture.getContext('2d').drawImage(expandedCanvas,0,0);
+    mapWheel={from,view:from,frame:0,timer:0};
+  }
+  const dx=event.clientX-rect.left-rect.width/2,dy=event.clientY-rect.top-rect.height/2;
+  const view=zoomView(mapWheel.view,factor,dx,dy,wholeMapRadius(rect));
+  applyMapView(view);syncMapZoomButton();
+  if(!view){drawExpandedMap();return;}
+  mapWheel.view=view;
+  clearTimeout(mapWheel.timer);
+  mapWheel.timer=setTimeout(settleMapWheel,140);
+  mapWheel.frame||=requestAnimationFrame(()=>{
+    if(!mapWheel)return;
+    mapWheel.frame=0;
+    if(!mapOpen)return;
+    if(performance.now()-mapDrawnAt>Math.max(400,mapDrawCost*5))settleMapWheel();
+    else drawPreview(expandedCanvas,mapPicture,mapWheel.from,mapWheel.view);
+  });
 },{passive:false});
+function settleMapWheel(){if(mapWheel&&mapOpen)drawExpandedMap();}
 function refreshMapDetail(){minimapFrame=null;if(mapOpen)drawExpandedMap();}
 function drawExpandedMap(){
+  if(mapWheel){clearTimeout(mapWheel.timer);cancelAnimationFrame(mapWheel.frame);mapWheel=null;}
+  const drawStart=performance.now();
   ensureMapDetail(world,refreshMapDetail);
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
@@ -1585,6 +1742,8 @@ function drawExpandedMap(){
   updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
     known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
+  mapDrawnAt=performance.now();mapDrawCost=mapDrawnAt-drawStart;
+  if(mapView&&mapZoom==='corridor'){const {width,height}=expandedCanvas.getBoundingClientRect();mapWhole={width,height,radius:mapView.radius};}
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
 
   if(mapCenter&&mapView?.center)mapCenter=mapView.center;
@@ -1613,14 +1772,14 @@ function updateMinimap(time){
   // Spec 0108: the 11 MB map layer waits until the scene has been running a few seconds (the overview streets draw meanwhile).
   minimapReadyAt??=time+5000;
   if(time>=minimapReadyAt)ensureMapDetail(world,refreshMapDetail);
-  minimapNextUpdate=time+125;
-  const {x,z}=avatar.root.position,yaw=avatar.root.rotation.y;
+  minimapNextUpdate=time+30; // spec 0137: the map turns with the view, so it follows at up to 30 times a second
+  const {x,z}=avatar.root.position,yaw=avatar.root.rotation.y,up=view.yaw;
   updateNavigation([x,z]);
   if(minimapFrame?.world===world&&Math.hypot(x-minimapFrame.x,z-minimapFrame.z)<.5&&
-    Math.abs(Math.atan2(Math.sin(yaw-minimapFrame.yaw),Math.cos(yaw-minimapFrame.yaw)))<.04)return;
+    Math.abs(angleDelta(yaw,minimapFrame.yaw))<.02&&Math.abs(angleDelta(up,minimapFrame.up))<.005)return;
   const nearbyPlaces=arrivalList.filter(a=>a.entrance&&Math.abs(a.entrance[0]-x)<260&&Math.abs(a.entrance[1]-z)<260).map(a=>({...a,reached:hasArrived(a.id)}));
-  drawLocalMap(minimapCanvas,world,manager.active.portals.filter(p=>p.id==='woodbine-beach:toronto'),[x,z],[],nearbyPlaces,yaw,{zoom:'minimap',navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
-  minimapFrame={world,x,z,yaw};
+  drawLocalMap(minimapCanvas,world,manager.active.portals.filter(p=>p.id==='woodbine-beach:toronto'),[x,z],[],nearbyPlaces,yaw,{zoom:'minimap',up,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
+  minimapFrame={world,x,z,yaw,up};
 }
 function requestRecenter(){
   if(manager.loading||modalOpen||mapOpen)return;
@@ -1649,13 +1808,13 @@ manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward 
 manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,
   play:()=>{const on=avatar.toggleHoldRun();showToast(on?'Running in place · open Actions and tap again to stop':'Running stopped',3500);return true;}});
 const gestureActions=character.actions==='clips'?manButtons:approvedActions;
-const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||ridingStreetcar();
+const gestureBlocked=()=>manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar();
 function updateGestureActions(){
   if(!modalOpen)return;
   for(const {id,available} of gestureActions){
     const button=$(id);
     if(!button)continue;
-    const disabled=manager.loading||metroBusy||ferryBusy||ridingStreetcar()||!available();
+    const disabled=manager.loading||metroBusy||ferryBusy||farewellRide||ridingStreetcar()||!available();
     if(button.disabled!==disabled)button.disabled=disabled;
   }
 }
@@ -1892,6 +2051,11 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
 };
 if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,barriers:(stats?.streaming?.ferry?.barriers??[]).map(b=>({id:b.id,visible:b.arm.visible,solid:Boolean(stats.physicalObstacles.list().find(o=>o.id===b.obstacle.id))})),boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
 if(reviewCapture)window.streetcarReview=()=>{const s=streetcarService();return s&&{...s.stats,service:s,info:$('streetcar-label').textContent,action:streetcarAction?.label??null};};
+if(reviewCapture)window.spadinaReview=place=>{ // spec 0138: the 510, and one of them put on the track nearest to `place`
+  const service=stats?.streaming?.spadinaCar;if(!service)return null;
+  if(place){const s=service.line.route.project(place).s,next=service.line.stops.findIndex(t=>t.s>s);Object.assign(service.sim.cars[0],{s,next:next<0?service.line.stops.length:next,v:6,state:'running',hidden:false,door:0,stop:null});}
+  return service.stats;
+};
 if(reviewCapture)window.mapDetailReview=()=>({loaded:Boolean(world.city?.mapDetail),sectors:world.city?.mapDetail?.tiles.length??0});
 if(reviewCapture)window.coyotesReview=()=>montclairCoyotes.snapshot();
 if(reviewCapture)window.cameraProbe=(x,z,yaw)=>{const y=stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;const c=resolveGameplayCamera([x,y+character.cameraTargetHeight,z],{...current,yaw},stats,null,0,cameraSettings);return {y,distance:c.distance,pitch:c.pitch,pos:c.position,prox:c.diagnostics.excessiveProximity,obstacle:c.diagnostics.obstacle,walk:stats.canWalk(x,z,character.collisionRadius)};};
@@ -1952,16 +2116,16 @@ function syncBackpack(){
   if(want?avatar.wearBackpack({whileMoving:true}):avatar.removeBackpack({whileMoving:true}))backpackTried=want;
 }
 function animate(now){
-  const timing=frameTiming(now,previous);const dt=timing.simulation;previous=now;clock+=dt;
+  const timing=frameTiming(now,previous);const dt=farewellRide?.trip.paused?0:timing.simulation;previous=now;clock+=dt; // a paused ride stops the whole world (spec 0129)
   if(!manager.active)return;
   syncBackpack();
   if(!manager.loading){
     coyoteDemo?.update(dt);
-    montclairCoyotes.update(dt,manager.active.id==='toronto'?manager.active.scene:null,avatar.root.position,
+    montclairCoyotes.update(dt,isCityRegion(manager.active.id)?manager.active.scene:null,avatar.root.position,
       (x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,
       stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true);
   }
-  const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||ridingStreetcar();
+  const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar();
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
   const [inputRight,inputForward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
@@ -1996,9 +2160,11 @@ function animate(now){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
   }
+  if(!manager.loading)presentServed();
   updateHome(dt);
   if(ferryBusy)rideFerry(dt);
   else if(ridingStreetcar())rideStreetcar(dt);
+  else if(farewellRide)rideFarewell(dt);
   if(turn?.planar){
     avatar.root.rotation.y=turn.locomotionHeading=coupledRig.faceKeyboardMotion(motion.heading,dt,turn.diagonal);
   }else if(turn)avatar.root.rotation.y=turn.locomotionHeading;
@@ -2093,10 +2259,10 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);
   nearPortal=manager.nearbyPortal([avatar.root.position.x,avatar.root.position.z]);
-  nearMetro=!blocked&&!nearPortal&&!metroBusy&&!ferryBusy&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
+  nearMetro=!blocked&&!nearPortal&&!metroBusy&&!ferryBusy&&!farewellRide&&world.city?metroPortalAt(metroStations,[avatar.root.position.x,avatar.root.position.z]):null;
   nearFerry=!blocked&&!nearPortal&&!nearMetro&&ferryTerminals.length?ferryTerminalAt(ferryTerminals,[avatar.root.position.x,avatar.root.position.z]):null;
   nearWorld=!blocked&&!nearPortal&&!nearMetro&&!nearFerry?worldInteraction([avatar.root.position.x,avatar.root.position.z]):null;
-  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry&&!nearWorld)||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy);
+  $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry&&!nearWorld)||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide);
   updateStreetcarHud(dt,blocked);
   if(streetcarAction){$('action-wrap').classList.remove('hidden');$('action-label').textContent=streetcarAction.label;}
   else if(nearPortal||nearMetro||nearFerry||nearWorld||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?(nearFerry.kind==='counter'?`Buy Toronto Islands ticket ($${PRICES.ferry})`:interactionLabel(nearFerry)):nearWorld?nearWorld.label:nearMemory.memory.shortTitle);

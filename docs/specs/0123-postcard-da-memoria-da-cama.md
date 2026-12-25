@@ -74,3 +74,5 @@ O dono aprovou a memória e pediu dois ajustes: sem barra de rolagem e sem os bo
 ## Notas posteriores
 *(append-only)*
 - 2026-12-23 · [0125](0125-album-de-memorias.md): o álbum deixou de ser lista e passou a ter blocos numerados, com data da descoberta e conquistas em aba própria.
+- 2026-12-24 · [0142](0142-memoria-do-second-cup.md): o postcard ganhou uma variante de cena inteira (`scene`), usada pela memória 07.
+- 2026-12-25, [0145](0145-lembrancas-criptografadas.md): os textos saem de `src/memory-texts.js` e vão selados; o arquivo só lista os idiomas.

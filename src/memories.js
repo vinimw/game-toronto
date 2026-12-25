@@ -1,5 +1,5 @@
 import {latLonToLocal,nearestOnPath} from './geo.js';
-import {DEFAULT_LANGUAGE,MEMORY_TEXTS} from './memory-texts.js';
+import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
 
@@ -14,7 +14,7 @@ export const ALBUM_SLOTS=15;
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:4,
+  number:15, // the last block, out of the way of the owner's numbered cards
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   rarity:'normal',
@@ -29,16 +29,29 @@ export const memories=[{
   demo:true,
   useDemoAnchor:true,
 },
-// Spec 0118 (V20): three spots at home. The bathtub and the balcony still have PROVISIONAL texts: the owner replaces them.
+// Spec 0118 (V20): the memories at home, all six written by the owner.
 ...[
-  {spot:'bathtub',number:2,title:'A long, warm bath',shortTitle:'Long, warm bath',description:'The end of a cold day, behind the patterned curtain.',
-    narrative:'The mirror fogged over and the city went quiet behind the door. For a while there was nothing to do but stay in the warm water.'},
-  // Spec 0123: the first memory written by the owner, drawn as a postcard. Its words live in memory-texts.js.
-  {spot:'bed',number:1,texts:MEMORY_TEXTS['home-bed'],style:'postcard',image:{src:'/assets/memories/bed-illustration.webp'},demo:false},
-  {spot:'balcony',number:3,title:'Two chairs outside',shortTitle:'Two chairs outside',description:'The balcony, the mosaic table and the trees.',
-    narrative:'Two chairs, a small mosaic table and the tops of the pines. The coffee went cold, but the conversation did not.'},
+  // Spec 0123: the first memory written by the owner, drawn as a postcard. The words of all of them arrive with openMemoryTexts().
+  {spot:'bed',number:1,texts:LOCKED_TEXTS,style:'postcard',image:{src:'/assets/memories/bed-illustration.webp'},demo:false},
+  // Spec 0128: the second memory written by the owner. Its picture moves a little: blinking, a swaying arm and candle light.
+  {spot:'balcony',number:2,texts:LOCKED_TEXTS,style:'postcard',image:{src:'/assets/memories/balcony-illustration.webp'},motion:'balcony',demo:false},
+  // Spec 0128: the third one has no spot of its own. It opens when a dish cooked at the stove is ready (progression.js handles `trigger`).
+  {spot:'kitchen',homeSpot:null,number:3,texts:LOCKED_TEXTS,style:'postcard',image:{src:'/assets/memories/kitchen-illustration.webp'},motion:'kitchen',long:true,demo:false,
+    trigger:{type:'interaction',objectId:'home:stove'}},
+  // The fourth one opens the same way, when her coffee is ready.
+  {spot:'coffee',homeSpot:null,number:4,texts:LOCKED_TEXTS,style:'postcard',image:{src:'/assets/memories/coffee-illustration.webp'},motion:'coffee',long:true,demo:false,
+    trigger:{type:'interaction',objectId:'home:coffee-machine'}},
+  // The fifth one opens when she takes a delivery at the front door.
+  {spot:'delivery',homeSpot:null,number:5,texts:LOCKED_TEXTS,style:'postcard',image:{src:'/assets/memories/delivery-illustration.webp'},motion:'delivery',long:true,demo:false,
+    trigger:{type:'interaction',objectId:'home:front-door-order'}},
+  // The sixth and last one waits by the bathtub.
+  {spot:'bathtub',number:6,texts:LOCKED_TEXTS,style:'postcard',image:{src:'/assets/memories/bathtub-illustration.webp'},motion:'bathtub',long:'extra',demo:false},
 ].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
-  image:null,cover:{src:`/assets/memories/album/home-${spot}.webp`},visual:'glow',demo:true,...entry}))];
+  image:null,cover:{src:`/assets/memories/album/home-${spot}.webp`},visual:'glow',demo:true,...entry})),
+// Spec 0142: the seventh one opens after an iced coffee at Second Cup. `scene`: its card is a whole picture, a table with the words on a sheet of paper.
+localizeMemory({id:'second-cup',number:7,regionId:'toronto',rarity:'normal',place:'Second Cup, 415 Spadina Rd',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'cafe',image:{src:'/assets/memories/second-cup-illustration.webp'},cover:{src:'/assets/memories/album/second-cup.webp'},motion:'second-cup',visual:'glow',demo:false,
+  trigger:{type:'purchase',locationId:'second-cup',productId:'iced-coffee'}})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.
@@ -47,6 +60,11 @@ export function localizeMemory(memory,language=DEFAULT_LANGUAGE){
   const lang=memory.texts[language]?language:DEFAULT_LANGUAGE,text=memory.texts[lang];
   return {...memory,...text,language:lang,shortTitle:text.title,narrative:text.paragraphs.join('\n\n'),
     image:memory.image&&{...memory.image,alt:text.imageAlt}};
+}
+
+// Spec 0145: puts the owner's words ({[memory id]: texts}) in place of the locked ones. Called once, before the game starts (memory-vault.js).
+export function openMemoryTexts(words){
+  for(const memory of memories)if(Object.hasOwn(words,memory.id))Object.assign(memory,localizeMemory({...memory,texts:words[memory.id]}));
 }
 
 export function resolveMemoryPoints(regionId,world,canWalk,definitions=memories){

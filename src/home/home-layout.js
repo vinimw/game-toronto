@@ -87,12 +87,18 @@ export const ANCHORS={
   coffee:{at:[.92,.84],radius:.95,label:'Make coffee'},
   stove:{at:[.92,1.55],radius:.95,label:'Cook something'},
   table:{at:[2.95,1.75],radius:1.5,label:'Order Uber Eats'},
+  // Spec 0129: the phone on the console by the door. Only offered once the farewell ride is open (home-actions.js).
+  phone:{at:[3.8,11.55],radius:1.1,label:'Call an Uber to the airport'},
 };
+// Where `?spawn=home-phone` stands: in the hall, facing the console.
+export const PHONE_SPAWN={position:[toWorld(ANCHORS.phone.at)[0]-.8,toWorld(ANCHORS.phone.at)[1]],yaw:Math.PI/2};
 export const MEMORY_SPOTS={
   bathtub:{at:[.8,11],radius:.95},
   bed:{at:[2.31,6.5],radius:.95},
   balcony:{at:[2.35,-.95],radius:.95},
 };
+// Where a test link (`?spawn=home-<id>`) can start her: next to a memory, or where she makes or orders what opens one.
+export const START_SPOTS={...MEMORY_SPOTS,kitchen:ANCHORS.stove,coffee:ANCHORS.coffee,delivery:{at:[2.1,1.75]}};
 export const HOME_SPAWN={position:toWorld([3.1,11]),yaw:0}; // just inside, facing the hall and the balcony
 
 const rect=r=>{

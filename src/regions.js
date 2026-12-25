@@ -1,4 +1,5 @@
 import {localToLatLon} from './geo.js';
+import {billyBishopRegion,BILLY_BISHOP_REGION} from './exhibition-place.js';
 
 // OSM sidewalk at the north entrance, just south of Bloor Street West.
 // Toronto and High Park DEMO use it only as an illustrative scene anchor.
@@ -50,4 +51,6 @@ export const regionManifest = {
     portals:[{id:'woodbine-beach:toronto', geo:localToLatLon([-52,-139],WOODBINE_ORIGIN), radius:4.5,
       label:'TTC bus · Back to Toronto', target:{region:'toronto', entry:'start'}, arrivesAt:'broadview-station'}],
   },
+  // Spec 0133: the airport's mainland terminal. The same city, opened at the drop-off the farewell ride (spec 0129) arrives at.
+  [BILLY_BISHOP_REGION]: billyBishopRegion({...HIGH_PARK_GATE}),
 };

@@ -28,12 +28,19 @@ jobs:
         id: pages
       - run: npm ci
       - run: npm test
+        env:
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
       - name: Build Pages site
         env:
           PAGES_BASE_PATH: ${{ vars.PAGES_BASE_PATH || format('{0}/', steps.pages.outputs.base_path) }}
+          GAME_ACCESS_CODE: ${{ secrets.GAME_ACCESS_CODE }}
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
+          ACCESS_CODE_REQUIRED: '1'
         run: npm run build
       - name: Verify public files
         run: node tools/check-pages-dist.mjs
+        env:
+          MEMORY_KEY: ${{ secrets.MEMORY_KEY }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

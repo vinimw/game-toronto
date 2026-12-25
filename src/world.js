@@ -164,7 +164,7 @@ export function buildWorld(scene,world,portals=[],evidence){
       // Spec 0019: the detailed ground is one tile per streamed sector (toronto-scene.js); this
       // coarse copy (32 m, just under it) is the ground seen beyond them.
       const geometry=coarseGroundGeometry(ground,4);
-      if(world.city?.streetcar)sinkUnderRamps(geometry,world.city.streetcar,32); // spec 0099
+      for(const line of world.city?.streetcarLines??[])sinkUnderRamps(geometry,line,32); // spec 0099
       worldUVs(geometry,false,real);
       const mesh=new THREE.Mesh(geometry,plane.material);mesh.position.y=-.1;mesh.name='toronto:ground-far';mesh.receiveShadow=false;
       mesh.userData={system:'toronto-ground',source:'HRDEM 2 m DTM averaged to 8 m (Natural Resources Canada, OGL – Canada)'};

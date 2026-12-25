@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {Batch,place,bar} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
-import {TUNNEL} from './streetcar-line.js';
+import {CAR_HALF,TUNNEL} from './streetcar-line.js';
 
 const WALL={inner:3.4,outer:3.78,parapet:.95};
 const CONCRETE=0xa9a59c,CONCRETE_DARK=0x8b8780,JOINT=0x77736c,CAP=0xbdb9b0,FLOOR=0x7f7c76,STEEL=0x9a9690,METAL=0x3a3f42,YELLOW=0xe8b923,BLACK=0x17181a;
@@ -17,6 +17,12 @@ export function rampOpening(line,tunnel){
 }
 export const openingTouches=(o,[w,n,e,s])=>{const r=Math.hypot(o.halfLength,o.halfWidth);return o.x+r>w&&o.x-r<e&&o.z+r>n&&o.z-r<s;};
 export function inOpening(o,x,z,pad=0){const dx=x-o.x,dz=z-o.z;return Math.abs(dx*o.ux+dz*o.uz)<o.halfLength+pad&&Math.abs(dz*o.ux-dx*o.uz)<o.halfWidth+pad;}
+
+// Whether something of radius `r` at (x,z) stands clear of the streetcars of the line and of its ramps (spec 0138).
+export function trackClear(line,x,z,r=.2){
+  const [w,n,e,s]=line.box;if(x<w||x>e||z<n||z>s)return true;
+  return line.route.project([x,z]).d>CAR_HALF+.25+r&&!line.tunnels.some(t=>inOpening(rampOpening(line,t),x,z,.3+r));
+}
 
 // The material no longer draws inside the opening (the fragments there are discarded). It wraps whatever the material already compiles.
 export function cutOpening(material,o){
@@ -41,12 +47,12 @@ export function sinkUnderRamps(geometry,line,cell){
   position.needsUpdate=true;geometry.computeVertexNormals();
 }
 
-function signTexture(){
+function signTexture(line){
   if(typeof document==='undefined')return null;
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=160;const c=canvas.getContext('2d');
   c.fillStyle='#1d2023';c.fillRect(0,0,1024,160);c.fillStyle='#c8102e';c.fillRect(0,0,190,160);
-  c.fillStyle='#fff';c.textBaseline='middle';c.textAlign='center';c.font='bold 92px Arial, Helvetica, sans-serif';c.fillText('512',95,84);
-  c.textAlign='left';c.font='bold 66px Arial, Helvetica, sans-serif';c.fillText('St Clair West Station',222,84,780);
+  c.fillStyle='#fff';c.textBaseline='middle';c.textAlign='center';c.font='bold 92px Arial, Helvetica, sans-serif';c.fillText(line.number,95,84);
+  c.textAlign='left';c.font='bold 66px Arial, Helvetica, sans-serif';c.fillText(line.names.tunnel,222,84,780);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
 function stopSignTexture(){
@@ -129,7 +135,7 @@ export function buildTunnel(line,tunnel,{sector='toronto-streetcar',quality='hig
     const q=p(d,r),mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:texture,roughness:.5,side:THREE.DoubleSide}));
     mesh.position.set(q.x,y,q.z);mesh.rotation.y=Math.atan2(q.dx*tunnel.dir,q.dz*tunnel.dir);mesh.name='toronto:streetcar-sign';root.add(mesh);
   };
-  plate(signTexture(),L-.83,0,(mouth+.18+brow)/2,5.8,.9);
+  plate(signTexture(line),L-.83,0,(mouth+.18+brow)/2,5.8,.9);
   const only=stopSignTexture();
   for(const r of signSpots)plate(only,-.62,r,street(0,r)+1.75,.62,.62);
   box.dispose();

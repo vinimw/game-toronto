@@ -20,6 +20,7 @@ const DISTRICTS=[
   {name:'Annex · Bathurst–St George',stations:['bathurst-station','spadina-station','st-george-station']},
   {name:"Queen's Park · University Ave · Union",stations:['museum-station','queens-park-station','st-patrick-station','osgoode-station','st-andrew-station','union-station']},
   {name:'CN Tower district · Bremner Blvd',stations:['cn-tower']}, // spec 0043
+  {name:'Exhibition Place · Fort York · Billy Bishop Airport',stations:['bmo-field','coca-cola-coliseum','princes-gates','billy-bishop:drop-off']}, // Spec 0133
   {name:'Downtown · Yonge St · King to Wellesley',stations:['king-station','queen-station','dundas-station','sankofa-square','college-station','kream','wellesley-station']}, // Spec 0119
   {name:'Yorkville · Bloor–Yonge · Rosedale',stations:['bay-station','bloor-yonge-station','rosedale-station']}, // Spec 0119
   {name:'Cabbagetown · Sherbourne to Castle Frank',stations:['sherbourne-station','castle-frank-station']}, // Spec 0119
@@ -56,11 +57,13 @@ function mapIntersects(points,frame){
   return bounds[0]<=frame[2]&&bounds[2]>=frame[0]&&bounds[1]<=frame[3]&&bounds[3]>=frame[1];
 }
 
-export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null,jobMarkers=[],travelMarkers=[]}={}){
+// Spec 0137: the minimap turns so that the direction `up` (a yaw, the camera's) is at its top. The big map stays north up.
+const MINIMAP_STEP=40;
+export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=[],heading=null,{zoom='local',center=position,radius=800,navigation=null,jobMarkers=[],travelMarkers=[],up=0}={}){
   const {width,height}=canvas.getBoundingClientRect();
   if(!width||!height)return;
   const compact=zoom==='minimap';
-  const ratio=Math.min(devicePixelRatio,compact?1.5:2);
+  const ratio=Math.min(devicePixelRatio,2);
   const pixelsWide=Math.round(width*ratio),pixelsHigh=Math.round(height*ratio);
   if(canvas.width!==pixelsWide)canvas.width=pixelsWide;
   if(canvas.height!==pixelsHigh)canvas.height=pixelsHigh;
@@ -83,7 +86,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     [localCenter[0]-radius,localCenter[1]-radius*aspect,localCenter[0]+radius,localCenter[1]+radius*aspect];
   const [west,north,east,south]=frame;
   const scale=Math.max(.01,Math.min((width-2*padding)/(east-west),(height-2*padding)/(south-north)));
-  const xy=([x,z])=>[width/2+(x-(west+east)/2)*scale,height/2+(z-(north+south)/2)*scale];
+  const turnCos=compact?Math.cos(up):1,turnSin=compact?Math.sin(up):0;
+  const xy=([x,z])=>{
+    const dx=(x-(west+east)/2)*scale,dz=(z-(north+south)/2)*scale;
+    return [width/2+dx*turnCos-dz*turnSin,height/2+dx*turnSin+dz*turnCos];
+  };
   const [left,top]=xy(world.bbox.slice(0,2)),[right,bottom]=xy(world.bbox.slice(2));
   // Spec 0131: where the beach pin stands on this map (whole-map view only).
   let beachPin=null,beachOff=false;
@@ -92,11 +99,10 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     beachPin=[Math.min(width-inset-60,Math.max(inset,bx)),Math.min(height-inset-12,Math.max(inset+8,by))];
     beachOff=bx>width||bx<0||by>height||by<0;
   }
-  const cacheKey=[canvas.width,canvas.height,zoom,...frame].join(',');
-  const cached=baseCache.get(canvas);
-  if(cached?.world===world&&cached.detail===city?.mapDetail&&cached.key===cacheKey){
-    ctx.drawImage(cached.canvas,0,0,width,height);
-  }else{
+  // The still part of the map, always painted north up.
+  const paintBase=(ctx,width,height,frame,xy)=>{
+  const [west,north,east,south]=frame;
+  const [left,top]=xy(world.bbox.slice(0,2)),[right,bottom]=xy(world.bbox.slice(2));
   ctx.fillStyle='#e8ebd9';ctx.fillRect(0,0,width,height);
   if(city){
     // Not in the game: hatched; the surroundings: plain, with their streets.
@@ -206,11 +212,37 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   }
   ctx.restore();
   if(!city?.mapDetail){ctx.strokeStyle=city?'#5f7a5a':'#9faa90';ctx.lineWidth=city?1.6:1;ctx.strokeRect(left,top,right-left,bottom-top);}
-    const surface=cached?.canvas??canvas.ownerDocument?.createElement('canvas');
-    if(surface){
-      surface.width=canvas.width;surface.height=canvas.height;
-      surface.getContext('2d').drawImage(canvas,0,0);
-      baseCache.set(canvas,{world,detail:city?.mapDetail,key:cacheKey,canvas:surface});
+  };
+  const cached=baseCache.get(canvas);
+  const fresh=key=>cached?.world===world&&cached.detail===city?.mapDetail&&cached.key===key;
+  const keep=(key,surface)=>baseCache.set(canvas,{world,detail:city?.mapDetail,key,canvas:surface});
+  if(compact){
+    // Spec 0137: a north-up square larger than the minimap is painted once per MINIMAP_STEP metres; turning and walking only move it.
+    const cx=Math.round(x/MINIMAP_STEP)*MINIMAP_STEP,cz=Math.round(z/MINIMAP_STEP)*MINIMAP_STEP;
+    const half=Math.hypot(width,height)/2/scale+MINIMAP_STEP*.75,size=2*half*scale;
+    const key=[canvas.width,canvas.height,zoom,cx,cz].join(',');
+    const surface=cached?.canvas??canvas.ownerDocument.createElement('canvas');
+    if(!fresh(key)){
+      surface.width=surface.height=Math.ceil(size*ratio);
+      const base=surface.getContext('2d');
+      base.setTransform(surface.width/size,0,0,surface.height/size,0,0);
+      paintBase(base,size,size,[cx-half,cz-half,cx+half,cz+half],([px,pz])=>[(px-cx+half)*scale,(pz-cz+half)*scale]);
+      keep(key,surface);
+    }
+    ctx.save();ctx.translate(width/2,height/2);ctx.rotate(up);
+    ctx.drawImage(surface,(cx-half-x)*scale,(cz-half-z)*scale,size,size);
+    ctx.restore();
+  }else{
+    const key=[canvas.width,canvas.height,zoom,...frame].join(',');
+    if(fresh(key))ctx.drawImage(cached.canvas,0,0,width,height);
+    else{
+      paintBase(ctx,width,height,frame,xy);
+      const surface=cached?.canvas??canvas.ownerDocument?.createElement('canvas');
+      if(surface){
+        surface.width=canvas.width;surface.height=canvas.height;
+        surface.getContext('2d').drawImage(canvas,0,0);
+        keep(key,surface);
+      }
     }
   }
   // Spec 0108: labels are queued and drawn by priority; one that would overlap a label already placed, or repeat
@@ -362,7 +394,14 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     ctx.setLineDash([]);
     ctx.strokeStyle='#326fa0';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
     const [tx,ty]=xy(navigation.target.entrance);
-    const x=Math.max(12,Math.min(width-12,tx)),y=Math.max(12,Math.min(height-12,ty));
+    let x=Math.max(12,Math.min(width-12,tx)),y=Math.max(12,Math.min(height-12,ty));
+    if(compact&&(x!==tx||y!==ty)){
+      // Spec 0137: a target off the minimap sits on the edge in its true direction from her.
+      const dx=tx-width/2,dy=ty-height/2;
+      let k=Math.min((width/2-12)/Math.abs(dx),(height/2-12)/Math.abs(dy));
+      if(dx>0)k=Math.min(k,Math.max((width/2-46)/dx,(height/2-36)/Math.abs(dy))); // clear of the N and M badges on the right
+      x=width/2+dx*k;y=height/2+dy*k;
+    }
     ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.strokeStyle='#326fa0';ctx.lineWidth=3;ctx.stroke();
     if(compact){
       const angle=Math.atan2(ty-y,tx-x);
@@ -420,12 +459,12 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     ctx.fillStyle='#f7c948';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.stroke();
     ctx.fillStyle='#5b3b08';ctx.font=`900 ${r+3}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(job.kind==='receiver'?'✓':'?',x,y+.5);ctx.textBaseline='alphabetic';
   }
-  // Spec 0018: the character's dot carries a pointer toward where she faces (north is up).
+  // Spec 0018: the character's dot carries a pointer toward where she faces (north is up, or `up` on the minimap).
   const [playerX,playerY]=xy(position);
   const showPlayer=playerX>=0&&playerX<=width&&playerY>=0&&playerY<=height;
   if(showPlayer&&Number.isFinite(heading)){
     const [x,y]=xy(position),at=Math.max(9,Math.min(width-9,x)),row=Math.max(9,Math.min(height-9,y));
-    const dx=-Math.sin(heading),dy=-Math.cos(heading),nx=-dy,ny=dx;
+    const turned=heading-(compact?up:0),dx=-Math.sin(turned),dy=-Math.cos(turned),nx=-dy,ny=dx;
     ctx.beginPath();
     ctx.moveTo(at+dx*17,row+dy*17);
     ctx.lineTo(at+dx*4+nx*7,row+dy*4+ny*7);
@@ -434,14 +473,24 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     ctx.fillStyle='#274c40';ctx.fill();ctx.strokeStyle='#fffaf0';ctx.lineWidth=2;ctx.lineJoin='round';ctx.stroke();
   }
   if(showPlayer)marker(position,{color:'#274c40',radius:7});
-  ctx.fillStyle='#354639';ctx.font='700 12px system-ui';ctx.textAlign='right';ctx.fillText('↑ N',width-8,15);
+  ctx.fillStyle='#354639';ctx.font='700 12px system-ui';
+  if(compact){
+    // Spec 0137: the needle turns with the map and keeps pointing north.
+    ctx.beginPath();ctx.roundRect(width-37,4,33,20,10);ctx.fillStyle='#fff8e6e6';ctx.fill();
+    ctx.fillStyle='#354639';ctx.textAlign='center';ctx.fillText('N',width-13,18.5);
+    ctx.save();ctx.translate(width-27,14);ctx.rotate(up);
+    ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(4.5,6);ctx.lineTo(0,3.2);ctx.lineTo(-4.5,6);ctx.closePath();ctx.fillStyle='#b75d70';ctx.fill();
+    ctx.restore();
+    return null;
+  }
+  ctx.textAlign='right';ctx.fillText('↑ N',width-8,15);
   return {
     targetAt(px,py){
       return targets.filter(t=>t.pixel[0]>=0&&t.pixel[0]<=width&&t.pixel[1]>=0&&t.pixel[1]<=height)
         .map(t=>({target:t,distance:Math.hypot(t.pixel[0]-px,t.pixel[1]-py)}))
         .filter(t=>t.distance<=15).sort((a,b)=>a.distance-b.distance)[0]?.target??null;
     },
-    center:localCenter,scale,radius:(width-34)/(2*scale),
+    center:localCenter,middle:[(west+east)/2,(north+south)/2],scale,radius:(width-34)/(2*scale),
     pointAt(px,py){
       const x=(px-width/2)/scale+(west+east)/2;
       const z=(py-height/2)/scale+(north+south)/2;
