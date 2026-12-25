@@ -1,4 +1,4 @@
-// Spec 0145: the St. George campus of the University of Toronto. Shared by the landmark generator (tools/landmarks/uoft-campus.mjs),
+// spec 0146: the St. George campus of the University of Toronto. Shared by the landmark generator (tools/landmarks/uoft-campus.mjs),
 // the runtime obstacles, the test links and the tests, so what is drawn and what blocks her come from the same numbers.
 // World metres (x east, z south), from the landmark records of public/data/toronto-landmarks.json (OSM ways listed in tools/toronto_corridor.py).
 // SOURCE: OSM outlines, courtyards (inner ways), building:part heights and roofs, the pitches and the running track. ESTIMATED: the storey height,

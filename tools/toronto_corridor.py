@@ -196,7 +196,7 @@ OPEN_PARKS = {'Sherwood Park': {'step': 15.0, 'density': .34}, 'Blythwood Ravine
 OPEN_GRASS = {122480059: 'Keewatin Park lawn'}
 # Spec 0097: where the pitches, play areas and pools are drawn on the ground (their `sports` list in the sector): Sherwood Park and its streets.
 SPORTS_BOXES = (YONGE_SHEPPARD_BOX, (5371, -7703, 7328, -6807),)
-# Spec 0145: the St. George campus of the University of Toronto (Queen's Park to Spadina Ave, Bloor St W to College St). It is not a Midtown box (no boulevard
+# spec 0146: the St. George campus of the University of Toronto (Queen's Park to Spadina Ave, Bloor St W to College St). It is not a Midtown box (no boulevard
 # paving along its streets): only its mapped paved areas (the Circle, the quads, the plazas) are drawn, and its footways with no surface are paved.
 UOFT_BOX = (5130, -1960, 5860, -780)
 
@@ -1059,7 +1059,7 @@ MIDTOWN_REFERENCE = {
     # reads as blue-tinted glass, the apartment block west of it as a light one.
     236106304: {'building:material': 'glass'},
     42474461: {'building:material': 'concrete', 'building:colour': '#e3dfd5'},
-    # Spec 0145: the St. George campus, buildings that stay generic (OSM is silent on their walls): what each is built of.
+    # spec 0146: the St. George campus, buildings that stay generic (OSM is silent on their walls): what each is built of.
     7948423: {'building:material': 'concrete', 'building:colour': '#a9a79f'},      # Sidney Smith Hall (1973, precast concrete)
     204323029: {'building:material': 'stone', 'building:colour': '#b3a58b'},       # Victoria College, Old Vic (Romanesque Revival, buff stone)
     12873850: {'building:material': 'stone', 'building:colour': '#a89d88'},        # Burwash Hall (Collegiate Gothic)
@@ -1239,7 +1239,7 @@ LANDMARKS += [
     {'id': 'princes-gates', 'name': "Princes' Gates", 'address': "Princes' Blvd at Strachan Ave", 'outline': 22952678, 'extra': [], 'entrances': []},
     {'id': 'billy-bishop-terminal', 'name': 'Billy Bishop Toronto City Airport', 'address': '2 Eireann Quay', 'outline': 160135295, 'extra': [], 'entrances': []},
 ]
-# Spec 0145: the University of Toronto's St. George campus. Buildings drawn from their OSM outline and building:part ways (heights, roofs); `holes` are the
+# spec 0146: the University of Toronto's St. George campus. Buildings drawn from their OSM outline and building:part ways (heights, roofs); `holes` are the
 # courtyards (inner ways of the multipolygon relations), `chain` the outer ways of Hart House's relation, joined end to end.
 LANDMARKS += [
     {'id': 'university-college', 'name': 'University College', 'address': "15 King's College Circle", 'outline': 8032167, 'extra': [], 'entrances': [], 'nodes': [784790083]},
@@ -1293,7 +1293,7 @@ def landmark_layer(raw, nodes, project):
         if not outline or any(n not in nodes for n in outline['nodes']):
             continue
         ring = pts(outline)
-        if spec.get('chain'):  # spec 0145: a multipolygon's outer ways, joined end to end into one ring
+        if spec.get('chain'):  # spec 0146: a multipolygon's outer ways, joined end to end into one ring
             links = [ways.get(i) for i in spec['chain']]
             if any(w is None or any(n not in nodes for n in w['nodes']) for w in links):
                 continue

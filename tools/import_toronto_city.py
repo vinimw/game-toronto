@@ -869,9 +869,9 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
     r2 = lambda pts: [[round(x, 2), round(z, 2)] for x, z in pts]
     sw, sn, se, ss = scene_bounds
     in_scene = lambda x, z: sw <= x <= se and sn <= z <= ss
-    boxes = (V5_PAVING_BOX,) + tuple(paving or ()) + MIDTOWN_BOXES + (UOFT_BOX,)  # spec 0145: the campus's paved areas
+    boxes = (V5_PAVING_BOX,) + tuple(paving or ()) + MIDTOWN_BOXES + (UOFT_BOX,)  # spec 0146: the campus's paved areas
     midtown_at = lambda x, z: any(w <= x <= e and n <= z <= s for w, n, e, s in MIDTOWN_BOXES)
-    campus_at = lambda x, z: UOFT_BOX[0] <= x <= UOFT_BOX[2] and UOFT_BOX[1] <= z <= UOFT_BOX[3]  # spec 0145
+    campus_at = lambda x, z: UOFT_BOX[0] <= x <= UOFT_BOX[2] and UOFT_BOX[1] <= z <= UOFT_BOX[3]  # spec 0146
     # Spec 0078 (revisão 3): in Midtown a footpath mapped to end on a driveway (a service road) a few metres from
     # the street's sidewalk (OSM joins it to the driveway, not to the sidewalk) left a loose stub in the
     # driveway mouth. It now runs on to the nearest sidewalk along a curve (quadratic, tangent to the path,
@@ -976,7 +976,7 @@ def corridor_layer(raw, playable, scene_bounds, trees_body, heights, landmark_id
                                                              'points': r2(piece)})
             continue
         land = next((MIDTOWN_GROUND[(k, tags.get(k))] for k in ('landuse',) if (k, tags.get(k)) in MIDTOWN_GROUND), None) if closed else None
-        if closed and (paved_area(tags) or land) and tags.get('layer', '0') == '0' and not (campus_at(*points[0]) and tags.get('place') == 'square' and 'surface' not in tags):  # spec 0145: the campus quads are lawn
+        if closed and (paved_area(tags) or land) and tags.get('layer', '0') == '0' and not (campus_at(*points[0]) and tags.get('place') == 'square' and 'surface' not in tags):  # spec 0146: the campus quads are lawn
             xs, zs = [p[0] for p in points], [p[1] for p in points]
             if paved_at(sum(xs) / len(xs), sum(zs) / len(zs)) and (not land or midtown_at(sum(xs) / len(xs), sum(zs) / len(zs))):
                 surface = land or ('asphalt' if tags.get('amenity') == 'parking' and 'surface' not in tags else PAVED_SURFACES.get(tags.get('surface'), 'stone'))
@@ -1471,12 +1471,12 @@ def main(argv=None):
             b, (pw, pn, pe, ps) = sector_bounds(sid), V5_PAVING_BOX
             district = b[0] < pe and b[2] > pw and b[1] < ps and b[3] > pn
             midtown = any(b[0] < e and b[2] > w and b[1] < s and b[3] > n for w, n, e, s in MIDTOWN_BOXES)
-            campus = b[0] < tc.UOFT_BOX[2] and b[2] > tc.UOFT_BOX[0] and b[1] < tc.UOFT_BOX[3] and b[3] > tc.UOFT_BOX[1]  # spec 0145: the campus's paved areas
+            campus = b[0] < tc.UOFT_BOX[2] and b[2] > tc.UOFT_BOX[0] and b[1] < tc.UOFT_BOX[3] and b[3] > tc.UOFT_BOX[1]  # spec 0146: the campus's paved areas
             for key in ('plazas', 'barriers'):
                 if not body.get(key) or not district and not (key == 'plazas' and (sid in waterfront_sectors or midtown or campus)):
                     body.pop(key, None)  # only the CN Tower district has paved areas and walls (spec 0043)
             if campus and not midtown and not district and sid not in waterfront_sectors and body.get('plazas'):
-                body['plazas'] = [p for p in body['plazas'] if not p.get('under')]  # spec 0145: land cover stays a Midtown-only layer
+                body['plazas'] = [p for p in body['plazas'] if not p.get('under')]  # spec 0146: land cover stays a Midtown-only layer
                 if not body['plazas']:
                     body.pop('plazas')
             if sid in waterfront_sectors:

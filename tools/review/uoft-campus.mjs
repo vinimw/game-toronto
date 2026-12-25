@@ -1,4 +1,4 @@
-// Spec 0145: stills of the University of Toronto campus through the review camera (one page, moved from view to view).
+// spec 0146: stills of the University of Toronto campus through the review camera (one page, moved from view to view).
 //   node tools/review/uoft-campus.mjs <base-url> <out-dir> [profile] [view,view]
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
