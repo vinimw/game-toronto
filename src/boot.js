@@ -8,6 +8,7 @@ import {setHandoff} from './characters/handoff.js';
 import {mountLoadingScene} from './loading-scene.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
 import {pageJourney} from './journey/journey.js';
+import {openMemories} from './memory-vault.js';
 
 // Spec 0126: whose journey this is, before choosing a character. A journey already in this browser opens straight away; the cloud
 // gets a few seconds to say whether another device went further, and otherwise the browser's save is what opens.
@@ -25,14 +26,16 @@ async function openJourney(flags){
 
 mountLoadingScene();
 
-// Spec 0135: only the published site has a verifier. Every address goes through here, direct links included.
-const ACCESS_VERIFIER=typeof __ACCESS_VERIFIER__==='undefined'?'':__ACCESS_VERIFIER__;
+// Spec 0135: only the published site asks for the code. Every address goes through here, direct links included.
+const ACCESS=typeof __ACCESS__==='undefined'?null:__ACCESS__;
 
 async function boot(){
-  if(ACCESS_VERIFIER){
+  let memoryKey='';
+  if(ACCESS){
     const {askAccessCode}=await import('./access-gate.js');
-    await askAccessCode(ACCESS_VERIFIER);
+    ({memoryKey}=await askAccessCode(ACCESS));
   }
+  await openMemories(memoryKey); // Spec 0145: before the game reads any memory.
   const flags=new URLSearchParams(location.search);
   const direct=directEntry(flags,{dev:import.meta.env.DEV});
   if(!direct)await openJourney(flags);

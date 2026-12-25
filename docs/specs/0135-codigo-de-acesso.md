@@ -40,3 +40,4 @@ O dono pediu uma trava no site publicado: antes de abrir o jogo, pedir um códig
 ## Notas posteriores
 *(append-only)* Links para specs futuras que afetam ou substituem esta.
 - Nenhuma até agora.
+- 2026-12-25, [0145](0145-lembrancas-criptografadas.md): o código também abre a chave das lembranças; o navegador guarda `{verifier, lock, memoryKey}` e novas chaves pedem o código de novo.

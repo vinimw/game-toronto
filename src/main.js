@@ -64,7 +64,7 @@ import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
 import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
 import {RARITIES,memories,nearbyMemory,rarityOf} from './memories.js';
-import {ENTRANCE_MS,memoryMarkup,showPhotoFallbacks} from './memory-ui.js';
+import {ENTRANCE_MS,memoryMarkup,showPictures} from './memory-ui.js';
 import {mountAlbum} from './memory-album.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
@@ -611,7 +611,7 @@ function showMemory(memory,{firstOpening=false,entrance=false}={}){
   showModal(memoryMarkup(memory,firstOpening,{language:settings.get('memoryLanguage'),
     entrance:entrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches,preview:postcardPreview}));
   const box=$('modal-content');
-  showPhotoFallbacks(box);
+  showPictures(box);
   box.closest('.modal-card').scrollTop=0;
   playEntrance(box);
   for(const button of box.querySelectorAll('[data-memory-language]'))button.onclick=()=>{

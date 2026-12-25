@@ -109,3 +109,4 @@ Com o ok do dono, a Gamja Flower (12,6 MB, 11 172 sílabas) foi baixada só para
 
 - 2026-12-24, [0135](0135-codigo-de-acesso.md): os links de teste das memórias (`?spawn=home-*`) passam a pedir o código do site publicado antes de abrir o jogo.
 - 2026-12-24 · [0142](0142-memoria-do-second-cup.md): memória 07 no Second Cup, com mais 9 imagens hospedadas pelo dono (58 no total).
+- 2026-12-25, [0145](0145-lembrancas-criptografadas.md): as imagens saem do endereço do dono e passam a ser servidas seladas pelo próprio site; `MEMORY_ART_BASE` e `memoryArtUrl` deixam de existir.
