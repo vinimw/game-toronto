@@ -40,7 +40,7 @@ test('memory 08 is placed at a local spot in Toronto and opens near it',()=>{
   const memory=memories.find(({id})=>id==='park-bench');
   assert.equal(memory.number,8);assert.equal(memory.regionId,'toronto');
   assert.equal(new Set(memories.map(m=>m.number)).size,memories.length,'every block of the album has one memory');
-  const points=resolveMemoryPoints('toronto',{mode:'osm'},()=>false);
+  const points=resolveMemoryPoints('toronto',{mode:'osm'},()=>false).filter(p=>p.memory.id===memory.id);
   assert.deepEqual(points.map(p=>p.position),[PARK_BENCH_MEMORY]);
   assert.equal(nearbyMemory(points,PARK_BENCH.point).memory.id,memory.id,'its radius reaches the bench');
   assert.equal(nearbyMemory(points,benchPoint(memory.radius+PARK_BENCH.reach+.5)),null);

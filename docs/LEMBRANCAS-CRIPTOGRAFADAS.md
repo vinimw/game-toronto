@@ -1,6 +1,6 @@
 # Lembranças criptografadas
 
-As imagens e os textos das lembranças do dono (as seis da casa, a do Second Cup e a do banco no Churchill Park) não ficam no repositório em texto claro. O que vai para o git e para o site são arquivos selados com AES-256-GCM em `public/assets/memories/locked/`. A chave abre só depois que o jogador digita o código de acesso (spec 0145).
+As imagens e os textos das lembranças do dono (as seis da casa, a do Second Cup, a do banco no Churchill Park e a do Loblaws) não ficam no repositório em texto claro. O que vai para o git e para o site são arquivos selados com AES-256-GCM em `public/assets/memories/locked/`. A chave abre só depois que o jogador digita o código de acesso (spec 0145).
 
 ## Chaves
 
@@ -12,7 +12,7 @@ Trocar o código não exige selar nada de novo: o site guarda a chave selada com
 ## Pasta do dono (`assets/memory-uploads/`)
 
 - `memories/` e `memories/album/`: as imagens, como antes.
-- `memory-texts.json`: os textos das sete lembranças, nos três idiomas.
+- `memory-texts.json`: os textos das nove lembranças, nos três idiomas.
 - `memory.key`.
 
 O servidor de desenvolvimento lê essa pasta. Sem ela, as lembranças aparecem como "A locked memory".

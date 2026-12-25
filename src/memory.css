@@ -535,6 +535,31 @@
   [data-motion=park] .postcard-motion-glow { animation: coffee-sun 5.4s ease-in-out infinite alternate; }
 }
 @keyframes park-leaves { from { transform: rotate(-.9deg) translateX(-1px); } to { transform: rotate(1deg) translateX(1.4px); } }
+/* Spec 0151: the Loblaws card. The couple stand in an ornate oval on the left; the words start at the middle of the sheet and stop well short of its right edge, clear of the stamp and the branch. What moves is the three lamps, her tassel, the cold from the ice cream, the light and the blinks. */
+.postcard[data-scene=market] .postcard-words { margin-left: 43.9cqw; padding: 4cqw 9.4cqw 3.2cqw 0; }
+.postcard[data-scene=market] .postcard-label { align-self: center; margin: 0 5cqw 0 0; font-size: 1.14cqw; letter-spacing: -.01em; }
+.postcard[data-scene=market] .postcard-title, .postcard[data-scene=market]:lang(ko) .postcard-title { align-self: center; width: 40cqw; margin: .3cqw 5cqw 0 0; font-size: 4.4cqw; }
+.postcard[data-scene=market]:lang(ko) .postcard-title { width: 34cqw; font-size: 3.1cqw; line-height: 1.25; white-space: normal; text-wrap: balance; }
+.postcard[data-scene=market] .postcard-divider { align-self: center; width: 22cqw; margin: .4cqw 5cqw 0 0; }
+.postcard[data-scene=market] .postcard-message { margin: 1.9cqw 0 0; font-size: 1.7cqw; }
+.postcard[data-scene=market]:lang(ko) .postcard-message { font-size: 1.82cqw; }
+.postcard[data-scene=market] .postcard-message p:not(:last-child) { margin-bottom: .95em; }
+.postcard[data-scene=market] .postcard-message p:last-child { margin: 0; }
+.postcard[data-scene=market] .memory-languages { margin-left: 0; padding-top: 12px; }
+[data-motion=market] .postcard-motion-tassel { transform-origin: 25.9% 41.6%; }
+[data-motion=market] .postcard-motion-lampl { transform-origin: 30.6% 20.4%; }
+[data-motion=market] .postcard-motion-lampm { transform-origin: 35.8% 23.2%; }
+[data-motion=market] .postcard-motion-lampr { transform-origin: 61.7% 20.4%; }
+[data-motion=market] .postcard-motion-frost { transform-origin: 53% 70%; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=market] .postcard-motion-lampl { animation: market-lamp 4.6s ease-in-out infinite alternate; }
+  [data-motion=market] .postcard-motion-lampm { animation: market-lamp 5.7s ease-in-out -1.8s infinite alternate-reverse; }
+  [data-motion=market] .postcard-motion-lampr { animation: market-lamp 5.1s ease-in-out -3.1s infinite alternate; }
+  [data-motion=market] .postcard-motion-frost { animation: market-frost 5.4s ease-out infinite; }
+  [data-motion=market] .postcard-motion-glow { animation: coffee-sun 4.2s ease-in-out infinite alternate; }
+}
+@keyframes market-lamp { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+@keyframes market-frost { 0% { opacity: 0; transform: translateY(5%) scale(.9, .8); } 25% { opacity: .85; } 100% { opacity: 0; transform: translateY(-9%) scale(1.15, 1.2); } }
 /* Narrow or low screens: only the cut-out left side, and the words on a sheet of paper below it or beside it. */
 @media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
   .postcard-scene { display: none; }
@@ -576,4 +601,13 @@
 @media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
   .postcard[data-scene=park] .postcard-picture::before { display: block; }
   .postcard[data-scene=park] .postcard-picture img:not(.postcard-motion) { inset: 0; width: 100%; max-width: 100%; height: 100%; margin: 0; -webkit-mask: none; mask: none; }
+}
+
+/* Spec 0151: on narrow or low screens the Loblaws card shows the whole oval, frame and all, fitted in its box. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-scene=market] .postcard-picture img:not(.postcard-motion) { inset: 0; width: 100%; max-width: 100%; height: 100%; margin: 0; -webkit-mask: none; mask: none; }
+}
+/* On upright phones the café's cut-out is drawn 145% tall, and its layers with it. The park and Loblaws pictures are fitted at 100%, so their layers must be too, or they float away from the couple. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard[data-scene=park] .postcard-picture img.postcard-motion, .postcard[data-scene=market] .postcard-picture img.postcard-motion { inset: 0; width: auto; max-width: 100%; height: 100%; margin: auto; -webkit-mask: none; mask: none; }
 }
