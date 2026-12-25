@@ -518,7 +518,7 @@
   42% { transform: rotate(-.2deg); }
 }
 /* Spec 0146: the park card. The couple walk in an oval on the left; the words start further right than at the café, and what moves is the canopy, her tassel, the sun and the blinks. */
-.postcard[data-scene=park] .postcard-words { margin-left: 49.2cqw; padding: 5.2cqw 5.6cqw 8cqw 0; }
+.postcard[data-scene=park] .postcard-words { margin-left: 49.2cqw; padding: 5.2cqw 11.2cqw 8cqw 0; }
 .postcard[data-scene=park] .postcard-label { align-self: flex-start; margin: 0 0 0 .4cqw; font-size: .98cqw; letter-spacing: -.01em; }
 .postcard[data-scene=park] .postcard-title, .postcard[data-scene=park]:lang(ko) .postcard-title { width: 34cqw; font-size: 4.4cqw; }
 .postcard[data-scene=park]:lang(ko) .postcard-title { font-size: 3.4cqw; }

@@ -23,6 +23,7 @@ O dono quer a oitava lembrança num banco de praça virado para a rua, no Sir Wi
 
 ## Impactos e riscos
 - 8 arquivos selados novos (~290 KB), baixados só depois do código de acesso; o cartão abre a cena e as camadas daquela lembrança.
+- Margem do texto: o pergaminho termina em 94,4% da largura do cartão, então o texto para em ~88,8% (padding direito de 11,2cqw), com os sublinhados do último parágrafo dentro dela, em inglês, português e coreano.
 - Em telas estreitas o cartão mostra só o oval, encaixado, com as camadas por cima (`memory.css`, bloco da 0146).
 - O coreano usava 13 letras que a fonte não tinha: o subconjunto da Gamja Flower (OFL) foi refeito com `tools/art/build_memory_font.py` (327 letras, 25 KB).
 - A pasta `assets/memory-uploads/` do dono precisa de `memory-texts.json` com a entrada `park-bench` e das duas imagens novas, para o servidor de desenvolvimento e para `lock` em outro computador.
