@@ -7,6 +7,7 @@ import {MEMORY_FILES,memoryTexts} from './memory-art.mjs';
 // public/ verbatim, so reject unexpected files instead of silently publishing.
 const approved=new Set([
   'data/toronto-map-detail.json','data/toronto-land-spans.json','data/toronto-spadina.json', // specs 0134 and 0138
+  'data/woodbine-beach.osm.json', // Spec 0131
   'data/high-park.osm.json','data/high-park-expanded.osm.json','data/high-park-terrain.json',
   'data/toronto-city.osm.json','data/toronto-park-edge.json','data/toronto-terrain.json','data/toronto-overview.json','data/toronto-skyline.json','data/toronto-landmarks.json','data/toronto-streetcar.json','data/toronto-waterfront.json','data/toronto-riverdale.json','assets/sunset/riverdale-sky.webp','assets/sky/city-clouds.webp','assets/north-entrance/high-park-station.glb',
   ...['asphalt_track','concrete_pavement','stone_wall','grass_medium_01']

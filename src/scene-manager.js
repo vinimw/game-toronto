@@ -31,7 +31,7 @@ export class SceneManager {
     // blocking steps. All are optional so the manager stays usable headless.
     Object.assign(this,{manifest,loadRegion,buildScene,avatar,onBusy,onProgress,fade,onActivate,preparePresentation,progress,prepareDownloads,warmup,yieldToPaint});
     this.sharedResources=new Set([...collectResources(avatar.root),...sharedResources]);
-    this.active=null;this.outside=null;this.loading=false;
+    this.active=null;this.outside=null;this.deferred=null;this.loading=false;
     const ids=new Set();
     for(const [id,region] of Object.entries(manifest)){
       if(region.id!==id)throw new Error(`Region ID mismatch: ${id}`);
@@ -116,6 +116,13 @@ export class SceneManager {
       if(this.active)previous={prepared:this.active,position:[this.avatar.root.position.x,this.avatar.root.position.z],yaw:this.avatar.root.rotation.y};
       this.onProgress('Terrain and navigation');
       this.unload();
+      if(hidden){
+        // Spec 0148: the apartment opens first, so the city scene is not built yet. Only its data waits; the scene is built the first
+        // time she walks out (`leaveInterior`), which keeps the first load small on phones.
+        this.deferred={...prepared,lazy:true};
+        progress?.complete('build');progress?.complete('arrival');
+        return true;
+      }
       let destination;
       try {
         await this.yieldToPaint(); // Show the phase before the blocking build.
@@ -160,13 +167,28 @@ export class SceneManager {
     }
   }
 
+  // Spec 0148: builds the scene of a deferred region (data only until now). Nothing is shown; the caller activates it.
+  async materialize(lazy,prepare=async()=>{}) {
+    await this.yieldToPaint();
+    const instance=this.create(lazy);
+    delete instance.lazy;
+    try{await prepare(instance,this.progress);}
+    catch(error){
+      instance.stats.streaming?.dispose();
+      disposeScene(instance.scene,this.sharedResources);
+      throw error;
+    }
+    instance.cold=true;
+    return instance;
+  }
+
   // Spec 0118 (V20): a small interior opened from the active region. The region stays built, unrendered and unstreamed, so the
   // way back is immediate; only the interior is created and disposed. `open()` resolves to {world,buildScene,spawn,yaw,name}.
   // `resume` ({position,yaw}, spec 0126) puts her back where she stopped inside, if she still fits there.
   async enterInterior(id,name,open,{keepProgress=false,resume=null}={}) {
-    if(this.loading||!this.active||this.outside)return false;
+    if(this.loading||(!this.active&&!this.deferred)||this.outside)return false;
     this.loading=true;
-    const {progress}=this,outside=this.active,{root}=this.avatar;
+    const {progress}=this,outside=this.active??this.deferred,{root}=this.avatar;
     const position=[root.position.x,root.position.z],heading=root.rotation.y;
     let scene=null;
     try {
@@ -183,6 +205,7 @@ export class SceneManager {
       progress?.complete('build');progress?.complete('arrival');
       this.avatar.root.removeFromParent();
       this.outside=outside;
+      this.deferred=null;
       this.activate(instance);
       await this.warmup(instance,progress);
       progress?.finish();
@@ -190,7 +213,12 @@ export class SceneManager {
     } catch(error) {
       this.avatar.root.removeFromParent();
       if(scene)disposeScene(scene,this.sharedResources);
-      this.outside=null;this.activate(outside,position,heading);
+      this.outside=null;
+      if(outside.lazy){
+        // The apartment did not open and the city was never built: build it now, so she is not left with nothing.
+        try{this.activate(await this.materialize(outside),position,heading);}
+        catch(second){console.error('The city did not open either:',second);this.deferred=outside;}
+      }else this.activate(outside,position,heading);
       progress?.fail(error);
       throw error;
     } finally {
@@ -206,13 +234,19 @@ export class SceneManager {
     try {
       this.onBusy(true);progress?.reset();
       await this.fade(true,this.manifest[outside.id].name);
-      await prepare(outside,progress);
+      let city=outside;
+      if(outside.lazy){
+        // Spec 0148: the second loading screen, the real one: the city is built now.
+        progress?.begin('build',{total:1,detail:'Building terrain, buildings and plants'});
+        city=await this.materialize(outside,prepare);
+        progress?.complete('build');
+      }else await prepare(outside,progress);
       this.avatar.root.removeFromParent();
       active.stats.dispose?.();
       disposeScene(active.scene,this.sharedResources);
       this.outside=null;
-      this.activate(outside,position,yaw);
-      if(outside.cold){outside.cold=false;await this.warmup(outside,progress);}
+      this.activate(city,position,yaw);
+      if(city.cold){city.cold=false;await this.warmup(city,progress);}
       progress?.finish();
       return true;
     } finally {
@@ -228,9 +262,9 @@ export class SceneManager {
       Math.hypot(position[0]-p.position[0],position[1]-p.position[1])<p.radius)??null;
   }
 
-  travel(portalId) {
+  travel(portalId,options={}) {
     const portal=this.nearbyPortal([this.avatar.root.position.x,this.avatar.root.position.z]);
     if(!portal || portal.id!==portalId)return Promise.resolve(false);
-    return this.load(portal.target.region,portal.target.entry);
+    return this.load(portal.target.region,portal.target.entry,options);
   }
 }
