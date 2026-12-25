@@ -1,4 +1,4 @@
-// Varsity Stadium and the Back Campus Fields of the University of Toronto (docs/specs/0146). Frame: src/landmark-frame.js.
+// Varsity Stadium and the Back Campus Fields of the University of Toronto (docs/specs/0147). Frame: src/landmark-frame.js.
 // SOURCES: OSM ways of the two landmark records (the stadium's outline, the grandstand 58741954, the Canadian-football pitch 235859937, the soccer
 // pitch 306463941, the running track's two rings 235859935 and 235859934; the recreation ground 890560465). Layout shared with the runtime: src/uoft-campus.js.
 // ESTIMATED: the turf and track colours (a blue track, green turf), the mowing stripes, the line marking dimensions (a Canadian-football field is

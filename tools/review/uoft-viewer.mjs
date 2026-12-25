@@ -1,4 +1,4 @@
-// Fast stills of campus GLBs (docs/specs/0146): a bare Three.js scene, no game, so a view takes seconds under swiftshader.
+// Fast stills of campus GLBs (docs/specs/0147): a bare Three.js scene, no game, so a view takes seconds under swiftshader.
 // node tools/review/uoft-viewer.mjs <out-dir> <id>[:near|far]:<yawDeg>:<pitchDeg>:<distance>[:ty] ...
 import http from 'node:http';import {readFile} from 'node:fs/promises';import path from 'node:path';import {chromium} from 'playwright-core';
 const root=process.cwd(),[out,...views]=process.argv.slice(2);

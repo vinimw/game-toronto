@@ -1,4 +1,4 @@
-// The University of Toronto's St. George campus: the historic buildings (docs/specs/0146). Frame: src/landmark-frame.js.
+// The University of Toronto's St. George campus: the historic buildings (docs/specs/0147). Frame: src/landmark-frame.js.
 // SOURCES: the OSM outlines, courtyards (inner ways of the multipolygon relations) and building:part ways of the landmark records (heights, minimum
 // heights, roof shapes and heights; `tunnel=building_passage` footways for the passages). Reference descriptions LOOKED AT only, put in our own words
 // (docs/art/uoft-campus.md): University College is Romanesque, about a third dressed stone and the rest pale yellow brick, with a tall central tower
