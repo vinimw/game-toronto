@@ -1,6 +1,6 @@
 # 0146 · Memória 08: banco de praça no Sir Winston Churchill Park
 
-- **Status:** em andamento (falta refazer a fonte coreana)
+- **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-25
 - **Área:** memorias, render, mapa-dados
 - **Depende de:** 0142 (memória 07), 0143 (escultura própria no corredor), 0145 (lembranças criptografadas), 0123 (idiomas)
@@ -23,7 +23,7 @@ O dono quer a oitava lembrança num banco de praça virado para a rua, no Sir Wi
 
 ## Impactos e riscos
 - 2 arquivos selados novos (~140 KB), baixados só depois do código de acesso.
-- O coreano usa 13 letras que a fonte atual não tem: é preciso refazer o subconjunto com `tools/art/build_memory_font.py` e a Gamja Flower (OFL). Até lá o teste da fonte falha.
+- O coreano usava 13 letras que a fonte não tinha: o subconjunto da Gamja Flower (OFL) foi refeito com `tools/art/build_memory_font.py` (327 letras, 25 KB).
 - A pasta `assets/memory-uploads/` do dono precisa de `memory-texts.json` com a entrada `park-bench` e das duas imagens novas, para o servidor de desenvolvimento e para `lock` em outro computador.
 
 ## Validação
