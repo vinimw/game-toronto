@@ -19,6 +19,9 @@ import {buildLine5Condos} from './line-5-condos.mjs';
 import {buildParkwood6} from './parkwood-6.mjs';
 import {buildStreetGrillBar} from './street-grill-bar.mjs';
 import {buildCasaLoma} from './casa-loma.mjs';
+import {buildCampusBuilding} from './uoft-campus.mjs';
+import {buildVarsityStadium,buildBackCampusFields} from './uoft-fields.mjs';
+import {CAMPUS_BUILDINGS} from '../../src/uoft-campus.js';
 import {buildChurchillPark,buildMontclairParkette} from './park-dressing.mjs';
 import {buildSpadinaHouse} from './spadina-house.mjs';
 import {buildBaldwin23} from './baldwin-23.mjs';
@@ -79,6 +82,8 @@ builders['north-toronto-collegiate']=[buildNorthTorontoCollegiate,['near','far']
 builders['ntci-athletics']=[buildNtciAthletics,['near','far']];
 builders['st-monicas-church']=[buildStMonicas,['near','far']];
 builders['bishop-strachan']=[buildBishopStrachan,['near','far']]; // spec 0104
+for(const id of CAMPUS_BUILDINGS){builders[id]=[buildCampusBuilding,['near','far']];REGRADED.add(id);} // spec 0145: the St. George campus
+builders['varsity-stadium']=[buildVarsityStadium,['near','far']];builders['back-campus-fields']=[buildBackCampusFields,['near','far']];REGRADED.add('varsity-stadium');REGRADED.add('back-campus-fields');
 builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0091
 // Spec 0133: Exhibition Place and the airport's mainland terminal (the stadium and the arena read from afar).
 builders['bmo-field']=[buildBmoField,['near','far']];builders['coca-cola-coliseum']=[buildColiseum,['near','far']];
