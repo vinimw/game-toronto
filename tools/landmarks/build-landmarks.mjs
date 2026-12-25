@@ -82,7 +82,7 @@ builders['north-toronto-collegiate']=[buildNorthTorontoCollegiate,['near','far']
 builders['ntci-athletics']=[buildNtciAthletics,['near','far']];
 builders['st-monicas-church']=[buildStMonicas,['near','far']];
 builders['bishop-strachan']=[buildBishopStrachan,['near','far']]; // spec 0104
-for(const id of CAMPUS_BUILDINGS){builders[id]=[buildCampusBuilding,['near','far']];REGRADED.add(id);} // spec 0146: the St. George campus
+for(const id of CAMPUS_BUILDINGS){builders[id]=[buildCampusBuilding,['near','far']];REGRADED.add(id);} // spec 0147: the St. George campus
 builders['varsity-stadium']=[buildVarsityStadium,['near','far']];builders['back-campus-fields']=[buildBackCampusFields,['near','far']];REGRADED.add('varsity-stadium');REGRADED.add('back-campus-fields');
 builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0091
 // Spec 0133: Exhibition Place and the airport's mainland terminal (the stadium and the arena read from afar).

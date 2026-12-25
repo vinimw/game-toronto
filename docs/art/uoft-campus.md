@@ -1,4 +1,4 @@
-# Campus St. George da Universidade de Toronto (spec 0146)
+# Campus St. George da Universidade de Toronto (spec 0147)
 
 Referência de arte e de fontes. Nada aqui é geometria ou imagem de terceiros: as descrições abaixo foram lidas e reescritas com nossas palavras.
 

@@ -298,5 +298,5 @@ function features(l,B,P,S,K){
 function finish(B,l,detail){
   const root=new THREE.Group();root.name=`landmark:${l.id}:${detail}`;
   for(const mesh of B.meshes(l.id))root.add(mesh);
-  root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0146'};return root;
+  root.userData={landmark:l.id,osmId:l.osmId,detail,spec:'0147'};return root;
 }

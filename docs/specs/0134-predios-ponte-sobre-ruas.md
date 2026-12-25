@@ -77,4 +77,4 @@ Dois ajustes de dados, a saída do recuo e a face de baixo, `tests/bridge-buildi
 ## Notas posteriores
 
 - [0141](0141-contador-do-mapa-e-deploy.md): os contadores de `toronto-city.osm.json` não tinham acompanhado a retirada do conector sobre a Mount Pleasant Rd.
-- 2026-12-25 · [0146](0146-universidade-de-toronto-st-george.md): as passagens do campus da Universidade de Toronto usam a mesma ideia (planta menos o corredor, laje por cima da altura livre) para os marcos.
+- 2026-12-25 · [0147](0147-universidade-de-toronto-st-george.md): as passagens do campus da Universidade de Toronto usam a mesma ideia (planta menos o corredor, laje por cima da altura livre) para os marcos.

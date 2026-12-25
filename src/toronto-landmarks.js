@@ -20,7 +20,7 @@ import {line5Anchors} from './line-5-condos.js';
 import {parkwoodAnchors} from './parkwood.js';
 import {chinatownAnchors} from './chinatown.js';
 import {casaLomaAnchors,casaLomaCar} from './casa-loma.js';
-import {CAMPUS_BUILDINGS,CAMPUS_FIELDS,campusObstacles,fieldObstacles} from './uoft-campus.js'; // spec 0146
+import {CAMPUS_BUILDINGS,CAMPUS_FIELDS,campusObstacles,fieldObstacles} from './uoft-campus.js'; // spec 0147
 import {dressingObstacles,churchillAnchors} from './park-dressing.js';
 import {spadinaAnchors,verandahRing} from './spadina-house.js';
 import {streetGrillObstacles} from './street-grill-bar.js';
@@ -68,7 +68,7 @@ export const LANDMARK_MODELS={
   'northern-district-library':{far:'assets/landmarks/northern-district-library-far.glb',near:'assets/landmarks/northern-district-library-near.glb',nearRadius:400},
   'sake-bar-kushi':{near:'assets/landmarks/sake-bar-kushi-near.glb',nearRadius:300},
   'north-toronto-community-centre':{near:'assets/landmarks/north-toronto-community-centre-near.glb',nearRadius:400}, // revisão 1
-  // spec 0146: the University of Toronto's St. George campus (historic buildings, Varsity Stadium and the Back Campus Fields).
+  // spec 0147: the University of Toronto's St. George campus (historic buildings, Varsity Stadium and the Back Campus Fields).
   ...Object.fromEntries(CAMPUS_BUILDINGS.map(id=>[id,{far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:id==='robarts-library'?700:450}])),
   ...Object.fromEntries(CAMPUS_FIELDS.map(id=>[id,{far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:450}])),
 };
@@ -109,7 +109,7 @@ export function landmarkObstacles(data){
     if(l.id==='skywalk'||l.id==='rod-robbie-bridge')continue; // elevated: piers come from src/landmark-crossings.js
     if(l.id==='redpath-roehampton'){out.push(...redpathRoehamptonObstacles(l));continue;} // spec 0078 (revisão 4): hoarding, columns, furniture
     if(l.id==='tower-hill-plaza'){out.push(...plazaObstacles());continue;} // spec 0088: the rocks, lamps, wall and fence; the lawn is ground
-    if(CAMPUS_FIELDS.includes(l.id)){out.push(...fieldObstacles(l));continue;} // spec 0146: fields are ground; stands, fences, goals and masts are solid
+    if(CAMPUS_FIELDS.includes(l.id)){out.push(...fieldObstacles(l));continue;} // spec 0147: fields are ground; stands, fences, goals and masts are solid
     if(CAMPUS_BUILDINGS.includes(l.id)){out.push(...campusObstacles(l));continue;} // the passages stay open
     if(l.walkable){if(l.id==='ntci-athletics')out.push(...athleticsObstacles(l));if(l.id==='redpath-parkette')out.push(...parkObstacles(l));if(l.id==='churchill-park'||l.id==='montclair-parkette')out.push(...dressingObstacles(l));continue;} // spec 0078: a park is ground; its mounds and trunks are solid
     if(l.id==='princes-gates'){princesGatesRings(l.points.slice(0,-1)).forEach((r,i)=>out.push(polygonObstacle(`landmark:${l.id}:${i}`,r,{kind:'building',osmId:l.osmId,landmark:l.id})));continue;} // spec 0133: walk through the arch

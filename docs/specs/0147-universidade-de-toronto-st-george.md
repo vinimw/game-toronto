@@ -1,4 +1,4 @@
-# 0146 · Universidade de Toronto (campus St. George) completa e fiel
+# 0147 · Universidade de Toronto (campus St. George) completa e fiel
 
 - **Status:** implementada (validação visual do dono pendente)
 - **Data:** 2026-12-25
