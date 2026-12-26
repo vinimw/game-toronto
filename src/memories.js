@@ -59,7 +59,7 @@ localizeMemory({id:'park-bench',number:8,regionId:'toronto',rarity:'normal',plac
   scene:'park',image:{src:'/assets/memories/park-illustration.webp'},cover:{src:'/assets/memories/album/park.webp'},motion:'park',at:PARK_BENCH_MEMORY,radius:3.5,visual:'glow',demo:false}),
 // Spec 0151: the ninth one waits on the St Clair Ave W sidewalk between Loblaws and the north entrance of St Clair West Station.
 localizeMemory({id:'loblaws-market',number:9,regionId:'toronto',rarity:'normal',place:'Loblaws, 396 St Clair Ave W',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'market',image:{src:'/assets/memories/market-illustration.webp'},cover:{src:'/assets/memories/album/market.webp'},motion:'market',at:LOBLAWS_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'market',image:{src:'/assets/memories/market-illustration.webp'},cover:{src:'/assets/memories/album/market.webp'},motion:'market',at:LOBLAWS_MEMORY,radius:4,visual:'glow',aura:true,demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

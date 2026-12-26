@@ -64,6 +64,8 @@ import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
 import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
 import {RARITIES,memories,nearbyMemory,rarityOf} from './memories.js';
+import {strongestAura} from './memory-aura.js';
+import {createMemoryHum} from './memory-hum.js';
 import {ENTRANCE_MS,memoryMarkup,showPictures} from './memory-ui.js';
 import {mountAlbum} from './memory-album.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
@@ -670,6 +672,20 @@ function showHelp(){
   select.onchange=()=>{quality=select.value;applyQuality();};
 }
 function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hidden');}
+// Spec 0152: the screen is the warning. Near a memory that is still closed it fades darker and back, over and over, with a warm gold glow at
+// the edges; the closer she is the deeper the dark gets (the speed stays gentle, never a flash). Once she arrives it holds steady, gold and
+// clear. The soft hum (memory-hum.js) swells and fades with it.
+const auraLayer=$('memory-aura'),auraDark=auraLayer.querySelector('.memory-aura-dark'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let auraShown=-1,auraDim=-1,auraPhase=0;
+function updateMemoryAura(dt,blocked){
+  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z],isUnlocked);
+  auraPhase+=dt*Math.PI*2*(.2+.45*screen);
+  const wave=.5-.5*Math.cos(auraPhase),dim=auraReduced?0:Math.round((.35+.65*screen)*(1-settle)*wave*100)/100;
+  memoryHum?.update(dt,screen,wave,settle);
+  const value=screen<.01?0:Math.round(screen*100)/100;
+  if(value!==auraShown){auraShown=value;auraLayer.classList.toggle('hidden',!value);auraLayer.style.opacity=value;}
+  if(dim!==auraDim){auraDim=dim;auraDark.style.opacity=dim;}
+}
 function showToast(msg,duration=3000){
   hideToast();const el=$('toast');el.textContent=msg;el.classList.remove('hidden');
   showToast.timer=setTimeout(hideToast,duration);
@@ -1028,11 +1044,13 @@ function useHomeCamera(on){
 }
 const streetSounds=createStreetSounds(); // spec 0121
 const postcardSounds=createPostcardSounds(); // spec 0123
+const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
 function applyVolume(){
   stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
   streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
   postcardSounds?.setVolume(volumeOf('soundVolume'));
+  memoryHum?.setVolume(volumeOf('soundVolume'));
 }
 async function enterHome(spot,options){
   if(manager.loading||world?.home)return;
@@ -2203,7 +2221,8 @@ function animate(now){
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],isUnlocked,camera);
+  updateMemoryAura(dt,blocked);
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}
