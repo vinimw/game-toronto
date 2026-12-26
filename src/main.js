@@ -13,7 +13,7 @@ import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
 import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
-import {createEconomy,formatClock,PRICES} from './economy.js';
+import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
 import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
@@ -25,6 +25,7 @@ import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
+import {createNeedMoneyTip} from './tutorial/need-money-tip.js'; // spec 0183
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -711,8 +712,8 @@ function showToast(msg,duration=3000){
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
 $('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();
-// Spec 0183: a development test link, `?wallet=30`, tops the wallet up to that many dollars (never lowers it), for the Ddujjonku at Kream.
-if(import.meta.env.DEV&&flags.has('wallet')){const missing=Math.min(Number(flags.get('wallet')),999)-economy.balance();if(missing>=1&&Number.isInteger(missing))economy.credit(missing,{eventId:economy.nextEventId('test:wallet'),reason:'config'});renderWallet();}
+// Spec 0183: a development test link, `?wallet=30` (or `?wallet=0`), sets the wallet to exactly that many dollars, for the Ddujjonku at Kream.
+if(import.meta.env.DEV&&flags.has('wallet')){const dollars=Number(flags.get('wallet'));if(Number.isInteger(dollars)&&dollars>=0&&dollars<=999){gameState.state.wallet=dollars;gameState.save();}renderWallet();}
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;
@@ -1073,6 +1074,14 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
   modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,
   volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+// Spec 0183: the "you need money" tip, for a purchase she cannot pay. Only Kream calls it for now.
+const moneyTip=createNeedMoneyTip({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+function moneyTipFor(shop,productId){
+  const price=PRODUCTS[productId]?.price;if(shop.id!=='kream'||!price)return;
+  const at=[avatar.root.position.x,avatar.root.position.z],givers=worldMarkerList.filter(marker=>marker.kind==='giver'&&marker.at);
+  const near=givers.sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0];
+  moneyTip.offer({shopName:shop.name,missing:price-economy.balance(),giverName:near?.name??null,onJob:Boolean(jobs?.active?.()),position:at});
+}
 function startTutorialIfNew(){
   // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
   if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
@@ -1300,7 +1309,7 @@ function buyProduct(shop,productId,{fromMenu=false}={}){
   if(result.ok){renderWallet();renderBagCount();applyEffects(true);}
   if(fromMenu&&!result.ok){showShopMenu(shop,result.message);return;}
   if(fromMenu)closeModal();
-  if(result.ok)announceUnlocks(result.message,3600);else showToast(result.message,3200);
+  if(result.ok)announceUnlocks(result.message,3600);else{showToast(result.message,3200);if(result.code==='insufficient-funds')moneyTipFor(shop,productId);}
 }
 function showShopMenu(shop,message=null){
   showModal(shopMenuMarkup(shop,{wallet:economy.balance(),message,effects:economy.effects}));
@@ -2308,7 +2317,7 @@ function animate(now){
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(isUnlocked,tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
-  tutorialUi.update();
+  tutorialUi.update();moneyTip.update(dt,[avatar.root.position.x,avatar.root.position.z]);
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}

@@ -48,6 +48,8 @@
 .tutorial-spotlight { position: relative; z-index: 6; outline: 3px solid var(--gold-bright, #f3cf7a); outline-offset: 4px; animation: tutorial-ring 1.4s ease-in-out infinite; }
 @keyframes tutorial-ring { 50% { outline-color: #f3cf7a33; box-shadow: 0 0 22px 6px #f3cf7a88; } }
 
+/* Spec 0183: the money tip is shown out in the city, where the minimap sits at the bottom left: it stands to the right of it. */
+@media (min-width: 701px) and (pointer: fine), (min-width: 701px) and (min-height: 521px) { .tip-card[data-tip=need-money] { left: 236px; } }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 520px) {
   /* On a phone only her or his top half shows, so the face stays readable. */
   .tip-art, .tip-top .tip-art { --tip-art-height: 124px; width: 92px; overflow: hidden; }
