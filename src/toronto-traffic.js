@@ -440,7 +440,7 @@ export const SHAPES=[
   {name:'taxi',L:4.72,W:1.84,deck:.95,hood:.92,cowl:.95,shield:.15,roof:1.45,roofEnd:-1.0,rear:-1.55,tail:.98,wheels:[1.42,-1.36],sign:true},
 ];
 export const PAINTS=[0xe9e7e2,0x1d1f22,0x9ba1a6,0x5f6468,0x8b1e24,0x23344f,0xc8c3b6,0x2f4a3a,0x6b1d2a,0xd9d6cf,0x3d5f82,0x7d7466];
-const TAXI=0xe6a417;
+export const TAXI=0xe6a417;
 const GLASS=0x3f4f5c,TRIM=0x232528,TYRE=0x161718,HUB=0xa9adb1;
 // Extrudes a profile (points [z,y]) across `width`, centred, with a rounded bevel.
 function slab(profile,width,bevel,holes=[]){
@@ -519,7 +519,7 @@ export function carGeometry(c){
   return g;
 }
 
-function carMaterial(){
+export function carMaterial(){
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.15});
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float paint;')
