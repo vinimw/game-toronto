@@ -6,8 +6,8 @@ import {memories} from '../src/memories.js';
 // Spec 0152: the warning grows as the player walks towards a closed memory.
 test('the aura grows steadily as the player gets closer',()=>{
   const radius=4,stages=[80,40,25,15,8,4].map(d=>memoryAura(d,radius));
-  assert.deepEqual(stages[0],{screen:0,ground:0,object:0});
-  for(const key of ['screen','ground','object'])for(let i=1;i<stages.length;i++)assert.ok(stages[i][key]>=stages[i-1][key]);
+  assert.deepEqual(stages[0],{screen:0,ground:0,object:0,settle:0});
+  for(const key of ["screen","ground","object","settle"])for(let i=1;i<stages.length;i++)assert.ok(stages[i][key]>=stages[i-1][key]);
   assert.equal(stages.at(-1).screen,1);assert.equal(stages.at(-1).ground,1);assert.equal(stages.at(-1).object,1);
   assert.ok(memoryAura(30,radius).screen>0&&memoryAura(30,radius).ground===0,'the screen warms up well before the ground shines');
 });
