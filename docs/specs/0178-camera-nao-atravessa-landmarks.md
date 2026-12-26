@@ -1,4 +1,4 @@
-# 0176 · A câmera não atravessa as paredes dos landmarks
+# 0178 · A câmera não atravessa as paredes dos landmarks
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-26
