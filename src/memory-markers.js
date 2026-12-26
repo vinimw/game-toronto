@@ -78,7 +78,9 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
       // A closed memory far away has no object at all, and an opened one no longer needs it.
       const showObject=object>.01;
       m.object.visible=showObject;
-      m.object.scale.setScalar(.15+.85*object);
+      // From far away the postcard would be a speck, so it is drawn larger the further she is (up to 2.6 times), settling to its real size at the spot.
+      const away=Math.max(0,Math.hypot(m.x-px,m.z-pz)-m.memory.radius);
+      m.object.scale.setScalar((.15+.85*object)*Math.min(2.6,1+.07*away));
       m.object.position.y=2.3-(1-object)*.8+pulse*.1;
       m.postcard.material.opacity=Math.min(1,object*1.3);
       if(camera)m.postcard.rotation.y=Math.atan2(camera.position.x-m.x,camera.position.z-m.z);

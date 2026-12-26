@@ -1,12 +1,12 @@
 // Spec 0152: how strongly a memory makes itself felt as the player walks towards it. Everything is a number from 0 to 1 that
 // depends only on the distance to the spot, so the screen filter, the glowing ground and the floating object share one rule.
-// Stages (metres beyond the memory's own `radius`): the screen starts to warm up 40 m out, the ground starts to shine 12 m out
-// and the object starts to form 8 m out; inside the radius all three are at their strongest and E opens the memory.
+// Stages (metres beyond the memory's own `radius`): the screen starts to warm up 45 m out, the ground starts to shine 30 m out
+// and the postcard starts to form 28 m out (spec 0153: it used to be 8 m); inside the radius all three are at their strongest and E opens the memory.
 // Spec 0152 (revision 3): every memory with a spot in the city has the highlight, and so will the ones added later. Only the apartment's memories do not
 // (inside the home the places to look are already lit), and `aura:false` on a memory opts it out.
 export const HOME_REGION='parkwood-home';
 export const hasAura=memory=>memory?.aura??memory?.regionId!==HOME_REGION;
-export const AURA_REACH={screen:40,ground:12,object:8};
+export const AURA_REACH={screen:45,ground:30,object:28};
 
 const smooth=(far,near,distance)=>{const t=Math.min(1,Math.max(0,(distance-far)/(near-far)));return t*t*(3-2*t);};
 

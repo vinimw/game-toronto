@@ -9,7 +9,8 @@ test('the aura grows steadily as the player gets closer',()=>{
   assert.deepEqual(stages[0],{screen:0,ground:0,object:0,settle:0});
   for(const key of ["screen","ground","object","settle"])for(let i=1;i<stages.length;i++)assert.ok(stages[i][key]>=stages[i-1][key]);
   assert.equal(stages.at(-1).screen,1);assert.equal(stages.at(-1).ground,1);assert.equal(stages.at(-1).object,1);
-  assert.ok(memoryAura(30,radius).screen>0&&memoryAura(30,radius).ground===0,'the screen warms up well before the ground shines');
+  assert.ok(memoryAura(40,radius).screen>0&&memoryAura(40,radius).ground===0,'the screen warms up before the ground shines');
+  assert.ok(memoryAura(30,radius).object>0&&memoryAura(30,radius).ground>=memoryAura(30,radius).object,'the ground is lit no later than the postcard');
 });
 
 test('the blinking calms down as she arrives and is gone inside the radius',()=>{
@@ -33,12 +34,12 @@ test('every memory with a spot in the city has the aura, and the home memories d
   assert.equal(hasAura({regionId:'toronto',aura:false}),false);
 });
 
-test('?spawn=memory-market-far starts a short walk away: the filter is on, the ground is not lit yet, E does nothing',async()=>{
+test('?spawn=memory-market-far starts far enough away to see everything build up: nothing is lit yet',async()=>{
   const {spawnPoint}=await import('../src/spawn-link.js'),{LOBLAWS_MEMORY}=await import('../src/loblaws-memory.js');
   const spawn=spawnPoint({landmarks:[]},'memory-market-far'),gap=Math.hypot(spawn.position[0]-LOBLAWS_MEMORY[0],spawn.position[1]-LOBLAWS_MEMORY[1]);
   const aura=memoryAura(gap,4);
-  assert.ok(gap>30&&gap<40);
-  assert.ok(aura.screen>0&&aura.screen<.3&&aura.ground===0&&aura.object===0);
+  assert.ok(gap>50&&gap<56);
+  assert.ok(aura.screen<.3&&aura.ground===0&&aura.object===0,'far enough to see the postcard appear');
 });
 
 test('the memory hum swells with the dark of the screen, and stays soft and steady once she arrives',async()=>{
