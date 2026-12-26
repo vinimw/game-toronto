@@ -29,3 +29,4 @@ Arquivos: `src/memories.js`, `src/memory-album.js`, `src/memory-album.css`, `tes
 
 ## Notas posteriores
 *(append-only)*
+- 0169: terceiro tipo, `the-beginning` (azul, "The Beginning"), só para a memória 12; nome em `BEGINNING_KIND_NAME`.

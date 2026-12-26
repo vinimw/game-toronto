@@ -3,6 +3,7 @@ import {LOCKED_FILES,sealedPath} from '../src/memory-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {createGameState} from '../src/game-state.js';
 import {ALBUM_SLOTS,KINDS,kindOf,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
@@ -281,10 +282,14 @@ test('spec 0166: every memory has an explicit kind; home is green, Toronto purpl
   for(const memory of memories)assert.ok(Object.hasOwn(KINDS,memory.kind),memory.id);
   assert.ok(memories.filter(m=>m.id.startsWith('home-')).every(m=>kindOf(m)==='home'));
   assert.equal(kindOf(memories.find(m=>m.id==='casa-loma')),'toronto');
+  // Spec 0169: the Mujae memory is the only one of the third kind, blue.
+  assert.deepEqual(memories.filter(m=>kindOf(m)==='the-beginning').map(m=>m.id),['mujae']);
   const state=createGameState();
   const html=albumMarkup(memories,{unlockedMemories:[],memoryDates:{}},{});
   assert.match(html,/album-tile-locked" data-kind="home"/);
   assert.match(html,/album-tile-locked" data-kind="toronto"/);
+  assert.match(html,/album-tile-locked" data-kind="the-beginning"/);
+  assert.match(readFileSync(new URL('../src/memory-album.css',import.meta.url),'utf8'),/\[data-kind=the-beginning\] \{ --kind: #2f6fb8; \}/);
   assert.doesNotMatch(html,/Casa Loma|Second Cup/);
 });
 

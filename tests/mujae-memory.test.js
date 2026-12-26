@@ -33,7 +33,7 @@ test('the spot is on the pavement just outside the Spring Garden Avenue front of
 
 test('memory 12 has its own album block, its own card layers and a place in Toronto',()=>{
   const memory=memories.find(({id})=>id==='mujae');
-  assert.equal(memory.number,12);assert.equal(memory.regionId,'toronto');assert.equal(memory.kind,'toronto');assert.equal(memory.scene,'mujae');assert.ok(hasAura(memory));
+  assert.equal(memory.number,12);assert.equal(memory.regionId,'toronto');assert.equal(memory.kind,'the-beginning');assert.equal(memory.scene,'mujae');assert.ok(hasAura(memory));
   assert.equal(new Set(memories.map(m=>m.number)).size,memories.length,'every block of the album has one memory');
   assert.deepEqual(memory.at,MUJAE_MEMORY);
   for(const layer of ['illustration','scene',...MOTION_LAYERS.mujae])assert.ok(LOCKED_FILES.includes(`assets/memories/mujae-${layer}.webp`),layer);
