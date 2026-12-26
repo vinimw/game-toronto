@@ -14,6 +14,7 @@ import {chunkRuns,cutRuns,editGround,trenchCapAt,underpassRuns} from './trenches
 import {createWater} from './waterfront-geo.js';
 import {spanDecks} from './toronto-spans.js';
 import {signedArea} from './building-shape.js';
+import {FOOTPRINT,LEVEL_PLANE,toLocal} from './cne-midway.js'; // spec 0174
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
@@ -76,6 +77,20 @@ export const LAND_SPANS=[{name:'Spadina Road bridge (Nordheimer Ravine)',ways:[
   {osmId:43654690,points:[[8374.0,-2597.0],[7921.3,-2473.9]],half:2},
   {osmId:43654691,points:[[8368.0,-2619.0],[7915.2,-2496.5]],half:2}]}];
 const onSpan=(road,spans)=>spans.some(span=>road.points.every(p=>span.ways.some(w=>w.points.slice(1).some((q,i)=>segmentDistance(p,w.points[i],q)<3))));
+// Spec 0174 (revisão 2): the lot of the CNE midway (the parking lot east of BMO Field) is levelled to one gently falling plane, so the booths, the paths
+// and the benches stand level; over `margin` metres around it the ground blends back into what the HRDEM says, and the streets around are regraded to it.
+export function levelMidway(terrain,data,{margin=12}={}){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,[x0,z0,h0,sx,sz]=LEVEL_PLANE,{u0,u1,v0,v1}=FOOTPRINT;
+  for(let row=0;row<height;row++){
+    const z=zAt(row);if(z<1850||z>2300)continue;
+    for(let col=0;col<width;col++){
+      const x=xAt(col);if(x<3700||x>4100)continue;
+      const [u,v]=toLocal(x,z),d=Math.max(u0-u,u-u1,v0-v,v-v1,0);if(d>=margin)continue;
+      const t=d/margin,w=1-t*t*(3-2*t),k=row*width+col,target=(h0+sx*(x-x0)+sz*(z-z0)+zero)*100;
+      data.heightsCm[k]=Math.round(data.heightsCm[k]+(target-data.heightsCm[k])*w);
+    }
+  }
+}
 export function fillPits(terrain,data,fills=GROUND_FILLS){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0;
   for(const {box:[w,n,e,s],plane:[x0,z0,h0,sx,sz],heal=0} of fills){
@@ -148,6 +163,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   const lake=water?createWater(water,data.zeroMeters??0):null;
   if(lake)shoreGround(terrain,data,lake);
   fillPits(terrain,data); // spec 0078 (revisão 7)
+  levelMidway(terrain,data); // spec 0174
   // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
   const patches=terrainPatches(data,terrain,roads),patchAt=(x,z)=>patches.find(p=>inPatch(p,x,z)); // spec 0109
   if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)&&!onSpan(r,landSpans)&&!(patches.length&&r.points?.length&&patchAt(...r.points[0]))),lake); // spec 0085: a bridge way is the deck's

@@ -1,0 +1,51 @@
+# 0174 · CNE Midway: roda-gigante, brinquedos, barracas de prêmios e comida ao lado do BMO Field, com o Gaming Garage dentro do Coliseum
+
+- **Status:** implementada (validação do dono e FPS em celular real pendentes)
+- **Data:** 2026-12-26
+- **Área:** render, mapa-dados, performance
+- **Depende de:** 0133 (Exhibition Place: BMO Field, Coliseum, Princes' Gates e os links `?spawn=`), 0075 (Centreville: o padrão de brinquedos em lote), 0153/0162 (ciclo de dia e noite, `night.amount`), 0172 (tema de neve: cobertura em todo material com luz), 0043 (peças por setor, como `cn-district-details.js` e `couch-monster.js`)
+- **Afeta:** `src/toronto-ground.js` (nivela o terreno da feira), `src/toronto-landmarks.js` e `tools/landmarks/exhibition-place.mjs` (a porta do Coliseum), `public/assets/landmarks/coca-cola-coliseum-*.glb`, `src/cne-midway.js` (novo, plano puro), `src/cne-midway-build.js` (novo, desenho), `src/toronto-corridor.js` (um gancho por setor), `src/exhibition-place.js` (descoberta e ponto `cne-midway`), `src/spawn-link.js`, `src/local-map.js`, `src/map-icons.js`, `tests/cne-midway.test.js` (novo), `tests/toronto-expansion.test.js` (37 chegadas)
+- **Specs lidas antes de começar:** README, INDEX, 0133, 0075, 0153, 0162, 0172, 0043, 0143
+
+## Contexto
+O dono pediu que a CNE (Canadian National Exhibition) fique bem mais parecida com a de verdade: roda-gigante e as outras atrações, "aquele parque de tipo festa junina americana", com barracas de brinquedos. É o **midway**: o parque itinerante da CNE, com roda-gigante, brinquedos, barracas de jogos com bichos de pelúcia como prêmio e barracas de comida. O pedido é sobre **como o lugar parece**; nada aqui é jogo para jogar (nenhuma interação, nenhum brinquedo que ande com ela).
+
+## Decisão
+1. **Onde (revisão 2):** no estacionamento a leste do BMO Field (OSM: asfalto com ruas de serviço, sem prédios nem trilhos; ~120 × 100 m, quase plano). O dono pediu que a feira fique em volta do estádio e o mapa oficial (theex.com/map) foi projetado nas coordenadas do jogo: a Superwheel real fica logo ao sul do BMO Field, o Kiddie Midway, o Kids' World, o Casino e a Wrestling a oeste dele, entre os prédios grandes (Better Living, Queen Elizabeth), e o Gaming Garage, o NFL Immersive e o Garden Show a nordeste, junto ao Coliseum. Só o lado leste tem terreno livre e plano: a oeste há prédios, vias e a linha do GO. A feira fica ali; o resto (Kiddie Midway etc.) não cabe e fica fora. O lote ao norte do Coliseum, da primeira versão, voltou ao que era (nada foi editado lá).
+2. **Quadro próprio:** `u` corre do portal norte para o sul (70° do eixo leste), `v` atravessa para oeste-sudoeste (rumo ao BMO Field); a alameda central tem 13,8 m e 136 m de comprimento. `src/cne-midway.js` lista cada peça com posição, setor e colisão (plano puro, testável); `src/cne-midway-build.js` desenha.
+2b. **Chão plano, caminhos e gramado (revisão 2):** `levelMidway` (`toronto-ground.js`) nivela o terreno do lote a um plano único (queda de 1,2 m ao longo da alameda) e suaviza 12 m em volta; o chão é desenhado em três camadas (gramado em xadrez de dois verdes, meio-fio claro e pavimento em lajes) por cima do terreno nivelado. Alameda e praça em lajes, calçadas largas em frente às barracas, base pavimentada sob cada brinquedo, 40 árvores e sebes baixas nas bordas. Os fundos das barracas têm porta de serviço, botijões, caixa térmica e exaustor.
+3. **O que tem:** três portais ("CNE MIDWAY", "GAMES OF SKILL", "FOOD & TREATS"); **Superwheel** (roda-gigante de 17 m de raio com 20 gôndolas que giram e ficam niveladas, lâmpadas e plataforma de embarque); carrossel com cavalinhos que sobem e descem; **Wave Swinger** (cadeiras que abrem com a rotação); **Sky Drop** (torre de queda); **Pirate Ship** (balanço); pista de **bumper cars**; **Fun House** com cara de palhaço; **Kiddie Rides** (carrossel pequeno); **High Striker** (o martelo de força); **24 barracas de jogos** frente a frente na alameda (argolas, balões, cestas, latas, patinhos), cada uma com toldo listrado, letreiro, prateleiras de pelúcia (ursinhos e bichos gigantes) e peças do jogo; **14 barracas de comida** (mini donuts, corn dogs, limonada, algodão-doce, pipoca, batata, sorvete, maçã do amor); bilheterias, bancos, lixeiras, postes com fios de lâmpadas e bandeirolas.
+4. **Dia, noite e neve:** as lâmpadas, os letreiros e o interior das barracas acendem com `night.amount` no shader (sem luz real, como a 0153); halos aditivos de uma só `Points` por setor. A neve (0172) vale sem mexer em nada: todo material é `MeshStandardMaterial` com luz.
+5. **Movimento no vertex shader:** a roda, o carrossel, o swinger, a torre e o barco ficam em malhas próprias; o relógio `animation-clock` e atributos por vértice (`aMode`, `aCentre`, `aHang`) movem as peças sem JavaScript por quadro. Essas malhas não projetam sombra (a sombra fixa de uma peça móvel engana).
+6. **Custo e streaming:** cada setor desenha só as peças cujo centro cai nele (como o Couch Monster); letreiros numa só textura (atlas de 1024×512), um lote por tipo, no máximo ~12 malhas por setor. Orçamento medido: ~72 mil triângulos em `high` e ~50 mil em `low` no parque inteiro, dos quais ~55 mil/35 mil no setor da alameda; o teste limita 70 mil/45 mil por setor.
+7. **Colisão:** caixas e círculos por peça (barracas, brinquedos, pilares dos portais). A alameda (|v| < 6 m) fica livre; os postes de luz ficam nos vãos entre barracas.
+8. **Coliseum (revisão 2):** o arena é mapeado dentro do contorno do Enercare Centre; os dois dividem a parede curta do recuo ao sul (onde acaba a passarela coberta vinda do BMO Field). Essa parede ganha uma **porta de 10 m** (`COLISEUM_DOOR`): o modelo (`buildColiseum`) desenha as paredes uma a uma, com dois batentes, uma verga, uma marquise vermelha e o letreiro "CNE GAMING GARAGE"; a colisão deixa de ser um polígono sólido e vira faixas finas ao longo dos contornos (`coliseumWalls`), com o vão da porta aberto. O salão por dentro (que o desenho cobre com um teto) é pavimentado e ganha o **CNE Gaming Garage**: um portal, cinco barracas de jogos de cada lado, três fileiras de fliperamas (uma contra a parede, duas costas com costas) e fios de luz sobre o corredor, que corre da porta para dentro. A frente norte do Coliseum, a que dá para a rua, não foi tocada: fica livre para a lembrança 14. Um teste faz uma busca em grade do portal norte da feira até o corredor para provar que a porta é alcançável (`building=roof` é passarela coberta: dá para passar por baixo).
+9. **Descoberta e links de teste:** "CNE Midway discovered" ao chegar no portal oeste (como as outras descobertas da 0133, nunca objetivo); estação no mapa; `?spawn=cne-midway`, `cne-superwheel`, `cne-games`, `cne-food-row`, `cne-coliseum` (diante da porta) e `cne-gaming-garage` (dentro). Textos em inglês.
+
+## Alternativas consideradas
+- GLB modelado fora (como os marcos da 0133) — descartada: dezenas de peças repetidas (barracas, cadeiras, gôndolas), animação e luz da noite ficam mais baratas e mais ajustáveis como geometria gerada em lote.
+- Rodas e brinquedos girando por objetos separados e `requestAnimationFrame` — descartada: dezenas de chamadas de desenho e trabalho por quadro no celular.
+- Luzes reais (`PointLight`) para a noite — descartada, como na 0153: pesadas demais para iPhone.
+- Colocar o midway ao lado do Princes' Gates — descartada: o terreno ali é parque (Coronation Park) e vias; a faixa ao norte do Coliseum é a única livre e grande.
+- Colocar o midway ao norte do Coliseum (primeira versão) — descartada na revisão 2: ficava a 224 m do estádio e atravessava a faixa de trilhos do GO; o estacionamento do BMO Field é plano, sem trilhos e encosta no estádio.
+- Reaproveitar o interior do apartamento (spec 0118) para o Coliseum — descartado: é um sistema de cena própria, preso ao Parkwood; aqui o salão é só uma sala aberta no mesmo mundo.
+- Brinquedos jogáveis (andar na roda, ganhar prêmios) — fora do pedido; ficam para uma spec própria se o dono quiser.
+
+## Impactos e riscos
+- **FPS em celular real não foi medido.** `low` corta plushes, cavalinhos internos e bichos gigantes (-30%). Se pesar, o primeiro corte é a fileira de pelúcia por barraca.
+- O terreno do midway é uma estimativa visual, não um mapa fiel da CNE: o programa e a disposição mudam todo ano.
+- Mexe na lista de chegadas (37) e no mapa (estação nova no grupo Exhibition Place).
+- Um setor que carrega junto com a alameda (19:8) concentra 70% das peças.
+
+## Resultado
+Implementada. Verificado no navegador do Mac (modo de revisão): dia, noite (21 h), neve e vistas da alameda, da roda, do carrossel, do swinger, da torre, do barco, dos bumper cars e da casa do palhaço; nenhuma barreira invisível no teste de colisão (`tests/cne-midway.test.js`: nada sólido sobre prédios ou ruas, alameda livre, postes nos vãos, orçamento de triângulos e atributos finitos). Suite completa verde.
+Link de teste: `?spawn=cne-midway` (portal oeste, olhando a alameda), `?spawn=cne-superwheel`, `?spawn=cne-games`, `?spawn=cne-food-row`; combine com `&hour=21&hold` (noite) e `&snow=1`.
+Fora: andar nos brinquedos, ganhar prêmios, música e som do parque, pessoas na alameda, o resto do Exhibition Place (Better Living Centre, Food Building).
+
+## Revisão 2 (feedback do dono)
+Pedidos: chão plano e melhor separação entre onde se anda e o gramado; sem trilhos de streetcar na feira (a feira antiga cruzava uma linha); a feira em volta do estádio, com uma parte por dentro do Coliseum; checar contra o mapa oficial. Ver as decisões 1, 2b e 8. Validação: `tests/cne-midway.test.js` (nivelamento até a margem de 12 m, ladrilhos cobrem o terreno, nenhum trilho na feira, nada sólido dentro de outra peça, porta aberta e paredes fechadas, o Gaming Garage dentro do salão, busca em grade até a porta), suíte inteira passando, e vistas no navegador do Mac (dia, noite e neve). O mapa oficial foi usado só para a disposição; nenhum desenho foi copiado.
+Limites: a feira não cobre o oeste do estádio (Kiddie Midway etc.: ali só há prédios e vias); o Gaming Garage é um salão aberto, não um interior com cena própria; FPS em celular real não medido.
+
+## Notas posteriores
+*(append-only)*
+- 2026-12-26: o número 0173 foi tomado pela PR 172 (sons do streetcar); esta spec ficou 0174.

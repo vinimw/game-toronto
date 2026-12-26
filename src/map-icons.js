@@ -4,7 +4,7 @@ const RULES=[
   ['subway',/-station\b|^union-station|sankofa-square|subway|metro/],
   ['ferry',/ferry|dock\b|-dock$/],
   ['beach',/beach/],
-  ['ride',/ferris|carousel|coaster|maze|farm|amusement|centreville/],
+  ['ride',/ferris|carousel|coaster|maze|farm|amusement|centreville|midway/],
   ['church',/church|chapel|cathedral|temple/],
   ['school',/collegiate|bishop-strachan|school|university|college|ec-toronto|athletics|field/],
   ['food',/grill|izakaya|kushi|restaurant|cafe|coffee|tim-hortons|pizza|bakery|diner|bar\b/],

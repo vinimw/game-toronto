@@ -174,7 +174,7 @@ test('arrivals: in walking order, recorded apart from memories, any order reache
   // Spec 0019: the corridor's stations follow, then Union Station, the objective.
   assert.deepEqual(arrivals.slice(0,3).map(a=>a.id),['high-park-station','keele-station','dundas-west-station']);
   assert.equal(arrivals.at(-1).id,'union-station');
-  assert.equal(arrivals.length,36); // Spec 0133: + BMO Field, Coca-Cola Coliseum, Princes' Gates and the Billy Bishop drop-off; spec 0119: + ten stations east of University Ave and Sankofa Square; spec 0077: + Eglinton and St Clair West; spec 0109: + two at North York; spec 0114: + Broadview
+  assert.equal(arrivals.length,37); // Spec 0174: + the CNE Midway; spec 0133: + BMO Field, Coca-Cola Coliseum, Princes' Gates and the Billy Bishop drop-off; spec 0119: + ten stations east of University Ave and Sankofa Square; spec 0077: + Eglinton and St Clair West; spec 0109: + two at North York; spec 0114: + Broadview
   const storage=new Map(),store={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   const state=createGameState(store);
   const has=id=>state.hasArrived(id);
