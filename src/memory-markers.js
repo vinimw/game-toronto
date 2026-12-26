@@ -80,9 +80,10 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
       m.object.visible=showObject;
       // From far away the postcard would be a speck, so it is drawn larger the further she is (up to 2.6 times), settling to its real size at the spot.
       const away=Math.max(0,Math.hypot(m.x-px,m.z-pz)-m.memory.radius);
-      m.object.scale.setScalar((.15+.85*object)*Math.min(2.6,1+.07*away));
+      const seen=Math.sqrt(object); // a quick start: the postcard is already readable well before it is close
+      m.object.scale.setScalar((.3+.7*seen)*Math.min(2.6,1+.07*away));
       m.object.position.y=2.3-(1-object)*.8+pulse*.1;
-      m.postcard.material.opacity=Math.min(1,object*1.3);
+      m.postcard.material.opacity=Math.min(1,seen*1.4);
       if(camera)m.postcard.rotation.y=Math.atan2(camera.position.x-m.x,camera.position.z-m.z);
       m.ring.material.opacity=open?.35:.53+pulse*.12;
       const lit=ground>.01;
@@ -94,7 +95,7 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
       }
       m.halo.visible=showObject;
       if(m.halo.visible){
-        m.halo.material.opacity=object*(.45+.15*pulse);
+        m.halo.material.opacity=seen*(.45+.15*pulse);
         if(camera)m.halo.quaternion.copy(camera.quaternion);
       }
       for(let i=0;i<MOTES;i++){
@@ -102,7 +103,7 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
         if(!mote.visible)continue;
         const angle=time*.9+i*(Math.PI*2/MOTES),reach=.85+.35*object;
         mote.position.set(Math.cos(angle)*reach,Math.sin(time*1.3+i*1.7)*.28,Math.sin(angle)*reach);
-        mote.material.opacity=object*.6;
+        mote.material.opacity=seen*.6;
         if(camera)mote.quaternion.copy(camera.quaternion);
       }
     }
