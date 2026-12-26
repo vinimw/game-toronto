@@ -27,6 +27,7 @@ const ICONS={
   pin:svg('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
   calendar:svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01"/>'),
   check:svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  dot:svg('<circle cx="12" cy="12" r="7"/>'),
   gem:svg('<path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/>'),
   back:svg('<path d="m14.5 6-6 6 6 6"/>'),
   next:svg('<path d="m9.5 6 6 6-6 6"/>'),
@@ -63,7 +64,7 @@ function panelMarkup(definition,number,state,language){
       <p class="album-rarity"><span class="album-gem" data-rarity="${rarity}">${ICONS.gem}</span>${RARITIES[rarity]}</p>
       <h3${langOf(memory)}>${text(memory.title)}</h3>
       <p class="album-description"${langOf(memory)}>${text(memory.description??memory.paragraphs?.[0])}</p>
-      <p class="album-fact album-kind">${ICONS.gem}${KINDS[kindOf(memory)]} memory</p>
+      <p class="album-fact album-kind">${ICONS.dot}${KINDS[kindOf(memory)]} memory</p>
       <p class="album-fact">${ICONS.pin}${regionName(memory)}</p>
       <p class="album-fact">${ICONS.calendar}${at?'Discovered on '+formatDate(at):'Discovery date not recorded'}</p>
       <button type="button" class="album-open" data-open-memory="${text(memory.id)}">Open memory</button>
