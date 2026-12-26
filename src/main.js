@@ -672,13 +672,13 @@ function showHelp(){
 }
 function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hidden');}
 // Spec 0152: the screen warms up like a camera filter as the player nears a memory still closed. It breathes between weak and strong, faster
-// and deeper the closer she is, and holds steady once she arrives (a slow fade, never a flash: the fastest breath is under 1.6 times a second).
+// and deeper the closer she is, and holds steady once she arrives (a slow fade, never a flash: the fastest breath is about once a second).
 const auraLayer=$('memory-aura'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let auraShown=-1,auraPhase=0;
 function updateMemoryAura(dt,blocked){
   const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z],isUnlocked);
-  auraPhase+=dt*Math.PI*2*(.35+1.2*screen);
-  const depth=auraReduced?0:(.2+.5*screen)*(1-settle),wave=.5+.5*Math.sin(auraPhase);
+  auraPhase+=dt*Math.PI*2*(.22+.8*screen);
+  const depth=auraReduced?0:(.15+.4*screen)*(1-settle),wave=.5+.5*Math.sin(auraPhase);
   const value=screen<.01?0:Math.round(screen*(1-depth*wave)*100)/100;
   if(value!==auraShown){auraShown=value;auraLayer.classList.toggle('hidden',!value);auraLayer.style.opacity=value;}
 }

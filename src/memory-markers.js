@@ -60,9 +60,9 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
     const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xffe9b0));
     halo.scale.setScalar(2.6);
     const motes=Array.from({length:MOTES},()=>{const mote=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xfff3c8));mote.scale.setScalar(.26);return mote;});
-    const postcard=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.8),new THREE.MeshBasicMaterial({map:card,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+    const postcard=new THREE.Mesh(new THREE.PlaneGeometry(.96,.64),new THREE.MeshBasicMaterial({map:card,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
     postcard.renderOrder=3;
-    const object=new THREE.Group();object.add(postcard,halo,...motes);object.position.y=1.7;
+    const object=new THREE.Group();object.add(postcard,halo,...motes);object.position.y=2.05;
     marker.add(ring,pad,column,object);
     scene.add(marker);
     markers.push({memory,x,z,group:marker,core,postcard,ring,pad,column,halo,motes,object,baseY:marker.position.y});
@@ -79,7 +79,7 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
       const showObject=object>.01;
       m.object.visible=showObject;
       m.object.scale.setScalar(.15+.85*object);
-      m.object.position.y=1.7-(1-object)*.8+pulse*.1;
+      m.object.position.y=2.05-(1-object)*.8+pulse*.1;
       m.postcard.material.opacity=Math.min(1,object*1.3);
       if(camera)m.postcard.rotation.y=Math.atan2(camera.position.x-m.x,camera.position.z-m.z);
       m.ring.material.opacity=open?.35:.53+pulse*.12;
