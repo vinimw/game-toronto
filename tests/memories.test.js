@@ -283,8 +283,8 @@ test('spec 0166: every memory has an explicit kind; home is green, Toronto purpl
   for(const memory of memories)assert.ok(Object.hasOwn(KINDS,memory.kind),memory.id);
   assert.ok(memories.filter(m=>m.id.startsWith('home-')).every(m=>kindOf(m)==='home'));
   assert.equal(kindOf(memories.find(m=>m.id==='casa-loma')),'toronto');
-  // Spec 0169: the Mujae memory is the only one of the third kind, blue.
-  assert.deepEqual(memories.filter(m=>kindOf(m)==='the-beginning').map(m=>m.id),['mujae']);
+  // Spec 0169: the Mujae and Coliseum memories are the third kind, blue.
+  assert.deepEqual(memories.filter(m=>kindOf(m)==='the-beginning').map(m=>m.id),['mujae','coliseum']);
   const state=createGameState();
   const html=albumMarkup(memories,{unlockedMemories:[],memoryDates:{}},{});
   assert.match(html,/album-tile-locked" data-kind="home"/);

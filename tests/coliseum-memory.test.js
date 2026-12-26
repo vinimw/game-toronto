@@ -37,7 +37,7 @@ test('the spot is on the footway in front of the main doors: outside the arena, 
 
 test('memory 14 has its own album block, its own card layers and a place in Toronto',()=>{
   const memory=memories.find(({id})=>id==='coliseum');
-  assert.equal(memory.number,14);assert.equal(memory.regionId,'toronto');assert.equal(kindOf(memory),'toronto');assert.equal(memory.scene,'coliseum');assert.ok(hasAura(memory));
+  assert.equal(memory.number,14);assert.equal(memory.regionId,'toronto');assert.equal(kindOf(memory),'the-beginning');assert.equal(memory.scene,'coliseum');assert.ok(hasAura(memory));
   assert.equal(new Set(memories.map(m=>m.number)).size,memories.length,'every block of the album has one memory');
   assert.deepEqual(memory.at,COLISEUM_MEMORY);
   for(const layer of ['illustration','scene',...MOTION_LAYERS.coliseum])assert.ok(LOCKED_FILES.includes(`assets/memories/coliseum-${layer}.webp`),layer);
