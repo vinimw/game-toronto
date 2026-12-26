@@ -66,7 +66,7 @@ import {createGameState} from './game-state.js';
 import {gameClock,parseHour} from './game-clock.js'; // Spec 0153
 import {snowTheme,parseSnowFlag,wantsSnow,SNOW_RULE} from './snow-theme.js'; // Spec 0172
 import {createSnowfall,exemptFromSnow} from './snow.js'; // Spec 0172
-import {setBareTrees} from './tree-season.js'; // spec 0183
+import {setBareTrees} from './tree-season.js'; // spec 0184
 import {pageJourney} from './journey/journey.js';
 import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
@@ -2191,7 +2191,7 @@ function animate(now){
   if(!manager.active)return;
   if(!manager.loading){
         snowTheme.set(snowWanted());snowTheme.advance(dt);
-    setBareTrees(snowTheme.amount>.5); // spec 0183: broadleaf trees are bare while it snows (a no-op unless it changed)
+    setBareTrees(snowTheme.amount>.5); // spec 0184: broadleaf trees are bare while it snows (a no-op unless it changed)
     snowfall.update({scene:manager.active.scene,camera,time:clock,amount:snowTheme.amount,outdoors:!world.home});
     gameClock.advance(dt);manager.active.scene?.userData?.dayNight?.update();
   } // Spec 0153: time passes, then the light follows it

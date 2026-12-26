@@ -1,4 +1,4 @@
-// spec 0183: the trees of the snow theme. Broadleaf trees lose their leaves while it snows (conifers keep their needles, as in Toronto's
+// spec 0184: the trees of the snow theme. Broadleaf trees lose their leaves while it snows (conifers keep their needles, as in Toronto's
 // winter) and the city gets lighter: the leaf triangles are not drawn at all. The switch is instant and has no cost: every leaf is drawn
 // with a material registered here, and "bare" only turns those few materials invisible (`material.visible`), so streamed sectors, shadows and
 // every region follow with nothing to rebuild, no new shader and no stutter. Far trees (pictures on two crossed planes) read `bareTrees`,
