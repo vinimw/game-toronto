@@ -10,6 +10,12 @@ export const MEMORY_ID='memory-001';
 export const RARITIES={normal:'Normal',rare:'Rare',legendary:'Legendary'};
 export const rarityOf=memory=>Object.hasOwn(RARITIES,memory?.rarity)?memory.rarity:'normal';
 
+// Spec 0166: the kind of a memory. It colours the border of its block in the album (memory-album.css, `data-kind`). A new kind: add it here and
+// give `[data-kind=<id>]` a colour in memory-album.css. A memory without `kind` counts as Toronto.
+export const KINDS={home:'Home',toronto:'Toronto'};
+export const DEFAULT_KIND='toronto';
+export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
+
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
 export const ALBUM_SLOTS=15;
 
@@ -20,6 +26,7 @@ export const memories=[{
   number:15, // the last block, out of the way of the owner's numbered cards
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
+  kind:'toronto',
   rarity:'normal',
   anchor:{lat:43.65142833,lon:-79.46384251,pathId:225583279},
   title:'A pause in the park',
@@ -49,20 +56,20 @@ export const memories=[{
     trigger:{type:'interaction',objectId:'home:front-door-order'}},
   // The sixth and last one waits by the bathtub.
   {spot:'bathtub',number:6,texts:LOCKED_TEXTS,style:'postcard',image:{src:'/assets/memories/bathtub-illustration.webp'},motion:'bathtub',long:'extra',demo:false},
-].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
+].map(({spot,...entry})=>localizeMemory({id:'home-'+spot,regionId:'parkwood-home',kind:'home',rarity:'normal',place:'6 Parkwood Ave',homeSpot:spot,
   image:null,cover:{src:`/assets/memories/album/home-${spot}.webp`},visual:'glow',demo:true,...entry})),
 // Spec 0142: the seventh one opens after an iced coffee at Second Cup. `scene`: its card is a whole picture, a table with the words on a sheet of paper.
-localizeMemory({id:'second-cup',number:7,regionId:'toronto',rarity:'normal',place:'Second Cup, 415 Spadina Rd',texts:LOCKED_TEXTS,style:'postcard',
+localizeMemory({id:'second-cup',number:7,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Second Cup, 415 Spadina Rd',texts:LOCKED_TEXTS,style:'postcard',
   scene:'cafe',image:{src:'/assets/memories/second-cup-illustration.webp'},cover:{src:'/assets/memories/album/second-cup.webp'},motion:'second-cup',visual:'glow',demo:false,
   trigger:{type:'purchase',locationId:'second-cup',productId:'iced-coffee'}}),
 // Spec 0146: the eighth one waits on the lawn of Sir Winston Churchill Park, in front of a bench that faces Spadina Rd. `at` is a spot in the city's local metres.
-localizeMemory({id:'park-bench',number:8,regionId:'toronto',rarity:'normal',place:'Sir Winston Churchill Park',texts:LOCKED_TEXTS,style:'postcard',
+localizeMemory({id:'park-bench',number:8,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Sir Winston Churchill Park',texts:LOCKED_TEXTS,style:'postcard',
   scene:'park',image:{src:'/assets/memories/park-illustration.webp'},cover:{src:'/assets/memories/album/park.webp'},motion:'park',at:PARK_BENCH_MEMORY,radius:3.5,visual:'glow',demo:false}),
 // Spec 0151: the ninth one waits on the St Clair Ave W sidewalk between Loblaws and the north entrance of St Clair West Station.
-localizeMemory({id:'loblaws-market',number:9,regionId:'toronto',rarity:'normal',place:'Loblaws, 396 St Clair Ave W',texts:LOCKED_TEXTS,style:'postcard',
+localizeMemory({id:'loblaws-market',number:9,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Loblaws, 396 St Clair Ave W',texts:LOCKED_TEXTS,style:'postcard',
   scene:'market',image:{src:'/assets/memories/market-illustration.webp'},cover:{src:'/assets/memories/album/market.webp'},motion:'market',at:LOBLAWS_MEMORY,radius:4,visual:'glow',demo:false}),
 // Spec 0154: the tenth one waits on the forecourt of Casa Loma, in front of the main entrance.
-localizeMemory({id:'casa-loma',number:10,regionId:'toronto',rarity:'normal',place:'Casa Loma, 1 Austin Terrace',texts:LOCKED_TEXTS,style:'postcard',
+localizeMemory({id:'casa-loma',number:10,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Casa Loma, 1 Austin Terrace',texts:LOCKED_TEXTS,style:'postcard',
   scene:'castle',image:{src:'/assets/memories/castle-illustration.webp'},cover:{src:'/assets/memories/album/castle.webp'},motion:'castle',at:CASA_LOMA_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
