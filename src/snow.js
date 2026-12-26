@@ -18,7 +18,7 @@ const ANCHOR='#include <normal_fragment_maps>',IMPOSTOR_ANCHOR='#include <map_fr
 const COVER=`
 	{
 		vec3 snowUp=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
-		float snowFacing=smoothstep(.55,.9,dot(normal,snowUp));
+		float snowFacing=smoothstep(.3,.8,dot(normal,snowUp));
 		float snowLum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
 		diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.97),uSnowCover*snowFacing*mix(.5,.94,smoothstep(.1,.4,snowLum)));
 	}
