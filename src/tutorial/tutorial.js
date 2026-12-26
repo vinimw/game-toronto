@@ -1,7 +1,7 @@
 // Spec 0173: the tutorial's state machine. No DOM, no scene: it reads and writes `progress.tutorial` of the saved game and says which tip
 // is current. A tip with `waitFor` lets go only after the player did the thing (or after a few seconds, so nobody gets stuck).
-//   progress.tutorial = {step, replay?}   absent = never started (an old save), `step` = index in tipsFor(replay)
-import {tipsFor,BED_MEMORY} from './tips.js';
+//   progress.tutorial = {step, replay?, seen?}   absent = never started (an old save), `step` = index in tipsFor(replay); `seen` = {tipId:true} (spec 0180)
+import {tipsFor,BED_MEMORY,MAP_TIPS,METRO_TIP,AFTER_BED_TIP} from './tips.js';
 
 export const WAIT_FALLBACK_SECONDS=8;
 export const MOVE_DISTANCE=3; // metres walked before the movement tip is satisfied
@@ -25,6 +25,17 @@ export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor}
     locksHome:()=>Boolean(raw())&&!raw().replay&&!isUnlocked(BED_MEMORY),
     // The objective chip: shown while the bed memory is the thing to do.
     bedObjective:()=>Boolean(raw())&&!raw().replay&&!isUnlocked(BED_MEMORY),
+    // Spec 0180: the one-shot tips (map, subway trip, after the bed). `seen` is saved with the tutorial; an old save has no tutorial, so none shows.
+    seen:id=>Boolean(raw()?.seen?.[id]),
+    markSeen(id){if(!raw()||api.seen(id))return;data().tutorial.seen={...(raw().seen??{}),[id]:true};save();},
+    // The tip of a view: 'map' (the tutorial's subway map), 'travel' (the trip diagram) or 'home' (back in the house, bed memory found).
+    sideTip(view){
+      if(!raw())return null;
+      if(view==='map')return MAP_TIPS.find(tip=>!api.seen(tip.id))??null;
+      if(view==='travel')return api.seen(METRO_TIP.id)?null:METRO_TIP;
+      if(view==='home')return !raw().replay&&isUnlocked(BED_MEMORY)&&!api.seen(AFTER_BED_TIP.id)?AFTER_BED_TIP:null;
+      return null;
+    },
     advance(){if(!raw())return;data().tutorial.step=index()+1;resetWait();save();},
     // Skipping jumps to the last tip. Nothing is unlocked by it: the house stays locked until the bed memory.
     skip(){if(!raw())return;const last=list().length-1;data().tutorial.step=Math.max(0,last);resetWait();save();},

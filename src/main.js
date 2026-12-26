@@ -8,7 +8,7 @@ import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
-import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,REGION_STATIONS} from './metro.js';
+import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,tutorialStations,REGION_STATIONS} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
@@ -195,7 +195,7 @@ const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)
 const recentering=new CameraRecentering(followModeDefault);
 const coupledRig=new ThirdPersonRig();
 const usesCoupledRig=()=>recentering.mode==='third-person-coupled';
-let farewellRide=null,modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
+let subwayView=null,farewellRide=null,modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
 let clock=0;
 const transition=$('scene-transition');
 const retry=$('transition-retry');
@@ -608,7 +608,7 @@ function updateStationObjective(position){
 let modalTrigger=null;
 function updateOverlay(){
   const active=mapOpen?'map-panel':modalOpen?'modal-layer':null;
-  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop');
+  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop'&&!child.classList.contains('tip-card')); // spec 0180: the tip over the subway map stays clickable
 }
 function showModal(html){
   if(manager.loading||mapOpen)return;
@@ -619,7 +619,7 @@ function showModal(html){
 function closeModal(){
   if(!modalOpen)return;
   endEntrance?.();postcardSounds?.stop(.25);
-  modalOpen=false;$('modal-layer').classList.add('hidden');updateOverlay();
+  modalOpen=false;subwayView=null;$('modal-layer').classList.add('hidden');updateOverlay();
   if(ferryTransport?.state===FERRY_STATES.selecting)ferryTransport.close();
   if(!manager.loading)modalTrigger?.focus({preventScroll:true});
   modalTrigger=null;
@@ -772,7 +772,11 @@ function toggleMap(force){
   if((manager.loading||modalOpen)&&force!==false)return;
   const open=typeof force==='boolean'?force:!mapOpen;
   if(open===mapOpen)return;
-  if(open&&world?.home){showToast('You are at home. The map opens again outside.');return;}
+  if(open&&world?.home){
+    // Spec 0180: during the tutorial the map at home is the subway diagram, with no missions yet.
+    if(tutorial.tip){showTutorialMap();return;}
+    showToast('You are at home. The map opens again outside.');return;
+  }
   if(open)mapTrigger=document.activeElement;
   mapOpen=open;
   controls.reset();
@@ -846,6 +850,11 @@ function rideStreetcar(dt){
   if(service.ride.active){
     const car=riddenCar(service),turn=streetcarView.follow(car,dt);
     current.yaw+=turn;view.yaw+=turn;streetcarShot=streetcarView.place(car,view);
+  }
+  if(pose.done){
+    // Spec 0180: getting off at a subway station's loop is a visit to that station.
+    const visited={'St Clair Station':'st-clair-station','St Clair West Station':'st-clair-west-station'}[stop?.name];
+    if(visited)gameState.markStationVisited(visited);
   }
   if(pose.done){endStreetcarRide();showToast(`${stop?.name??'St Clair Ave'} · St Clair streetcar`,3500);}
 }
@@ -1069,7 +1078,7 @@ const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
 const memoryPointsNow=()=>{const points=stats?.memoryPoints??[];return tutorialLocksHome()?points.filter(point=>point.memory.id===BED_MEMORY):points;};
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
-  modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading});
+  modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,subwayView:()=>subwayView});
 function startTutorialIfNew(){
   if(flags.get('tutorial')==='1'){tutorial.start();return;} // test link: starts it again
   if(tutorial.isNewPlayer(gameState.state))tutorial.start();
@@ -1468,8 +1477,17 @@ async function travelFerry(terminalId,destinationId){
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
   void preloadSubwayTravel(); // spec 0112
-  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
+  gameState.markStationVisited(from.id); // spec 0180: standing at its portal counts as a visit
+  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,gameState.hasVisitedStation,{requireDiscovery:!settings.get('metroAllStations')}));
+  subwayView='travel';
   bindMetroMap($('modal-content'),{onTravel:to=>travelMetro(from.id,to)});
+}
+// Spec 0180: the map of the tutorial, opened at home before the city exists: the subway diagram only, nothing to choose, no missions.
+function showTutorialMap(){
+  if(manager.loading||modalOpen||mapOpen)return;
+  showModal(metroMarkup(tutorialStations(),null,gameState.hasVisitedStation,{viewOnly:true}));
+  subwayView='map';
+  bindMetroMap($('modal-content'),{onTravel:()=>{}});
 }
 // Spec 0112: the trip has its own screen, written for the two stations.
 const subwayTravel=createSubwayTravel($('app'));
@@ -1485,6 +1503,7 @@ async function travelMetro(fromId,toId){
     await subwayTravel.open(trip);
     // Spec 0131: Woodbine opens another region, Woodbine Beach; the trip screen stays over its loading.
     if(to.region){
+      gameState.markStationVisited(to.id);
       subwayTravel.report({done:1,total:4});
       await manager.load(to.region.id,to.region.entry,{keepProgress:true});
       subwayTravel.report({done:3,total:4});
@@ -1515,6 +1534,7 @@ async function travelMetro(fromId,toId){
     avatar.root.rotation.y=current.yaw=arrivalYaw;avatar.resetMotion();
     Object.assign(view,current);recentering.reset();coupledRig.reset(arrivalYaw);cameraClearance=null;
     streaming?.update?.([x,z],[0,0]);
+    gameState.markStationVisited(to.id); // spec 0180: it lights up on the diagram
     gameState.save();
     await subwayTravel.arrive();
     message=`Arrived at ${to.name}.`;

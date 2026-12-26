@@ -3,7 +3,7 @@
 import {createTipCard} from './tip-card.js';
 import {OBJECTIVE_TEXT} from './tips.js';
 
-export function createTutorialUi({root,tutorial,touch=false,atHome,position,looking,modalOpen,mapOpen,loading,byId=id=>document.getElementById(id)}){
+export function createTutorialUi({root,tutorial,touch=false,atHome,position,looking,modalOpen,mapOpen,loading,subwayView=()=>null,byId=id=>document.getElementById(id)}){
   const card=createTipCard(root);
   const chip=document.createElement('div');
   chip.className='objective tutorial-objective hidden';chip.setAttribute('role','status');
@@ -25,13 +25,26 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
     },
     skip(){tutorial.skip();acknowledged=false;},
   };
+  // Spec 0180: the one-shot tips. `Next` only remembers that this one was read; the next unread one takes its place.
+  const sideHandlers={next(){const id=card.tip?.id;if(id)tutorial.markSeen(id);},skip(){}};
+  let sideId=null;
   return {
     card,
     // Called every frame. The wait is counted in real seconds (the frame time is clamped when the device is slow).
     update(){
       const now=performance.now(),dt=lastTime===null?0:Math.min(2,(now-lastTime)/1000);lastTime=now;
-      const tip=atHome()?tutorial.tip:null;
       const covered=modalOpen()||mapOpen()||loading();
+      // A one-shot tip of the subway map or trip diagram (a modal), or the one back in the house; it never shares the screen with the main tip.
+      const view=loading()?null:subwayView();
+      const side=loading()?null:tutorial.sideTip(view??(atHome()&&!covered?'home':null));
+      if(side){
+        light(null);chip.classList.add('hidden');
+        card.show(side,{touch,position:null,showSkip:false,handlers:sideHandlers});
+        card.element.classList.add('tip-over-modal');card.element.classList.remove('hidden');hidden=false;sideId=side.id;
+        return;
+      }
+      if(sideId){card.hide();hidden=true;sideId=null;}
+      const tip=atHome()?tutorial.tip:null;
       if(tip&&tip.id!==tipId){tipId=tip.id;anchor=position();acknowledged=false;}
       if(!tip)tipId=null;
       const moved=tip&&anchor?Math.hypot(...position().map((v,i)=>v-anchor[i])):0;

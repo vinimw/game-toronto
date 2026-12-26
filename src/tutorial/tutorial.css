@@ -59,3 +59,6 @@
 @media (prefers-reduced-motion: reduce) {
   .tip-in, .tip-waiting .tip-next, .tutorial-spotlight { animation: none; }
 }
+
+/* Spec 0180: a tip over the subway map (the modal layer is z-index 10). */
+.tip-card.tip-over-modal { z-index: 11; }

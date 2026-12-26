@@ -192,8 +192,13 @@ button{touch-action:manipulation}
 .subway-link{stroke:#23282b;stroke-width:9;fill:none}
 .subway-stop{outline:none}
 .subway-stop.available{cursor:pointer}
-.subway-stop.available .subway-name{fill:#1d2326;font-weight:700}
-.subway-stop.available .subway-dot{stroke:#23282b;stroke-width:3}
+.subway-stop:not(.open):not(.current) .subway-name{fill:#b3b9b5}
+.subway-stop:not(.open):not(.current) .subway-dot{stroke:#b3b9b5}
+.subway-stop.open.visited .subway-name{fill:#1d2326;font-weight:700}
+.subway-stop.open.visited .subway-dot{stroke:#23282b;stroke-width:3}
+/* Spec 0180: open for travel but not visited yet: gray. */
+.subway-stop.open.unvisited .subway-name{fill:#737b76;font-weight:600}
+.subway-stop.open.unvisited .subway-dot{fill:#e6e9e7;stroke:#8a918c;stroke-width:3}
 .subway-stop.available:hover .subway-name,.subway-stop.available:focus-visible .subway-name{fill:#c8102e;text-decoration:underline}
 .subway-stop.available:hover .subway-dot,.subway-stop.available:focus-visible .subway-dot{fill:#c8102e;stroke:#c8102e}
 .subway-stop.available:focus-visible .subway-hit{stroke:#c8102e;stroke-width:3}
@@ -205,6 +210,7 @@ button{touch-action:manipulation}
 .subway-key{width:30px;height:8px;border-radius:2px}
 .subway-key-dot{width:12px;height:12px;margin:0 9px;border:1.5px solid #7d8580;border-radius:50%;background:#fff}
 .subway-key-dot.open{border:3px solid #23282b}
+.subway-key-dot.gray{border:3px solid #8a918c;background:#e6e9e7}
 .subway-key-dot.here{border-color:#c8102e;background:#c8102e}
 @media(max-width:1130px){.subway-legend{position:static;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px;font-size:12px}.subway-svg{max-height:none}}
 @media(max-width:600px){.modal-layer:has(.subway-map){padding:10px}.modal-card:has(.subway-map){padding:18px 14px}}
