@@ -22,6 +22,16 @@ export function perimeterMedian(ring,at=groundY){
   if(!ys.length)return null;ys.sort((x,y)=>x-y);return ys[ys.length>>1];
 }
 
+// Spec 0176: the floor of a building on ground that falls more than 4 m under it (spec 0043: the median ground along its walls). A median that
+// sits more than BURIAL_LIMIT under the highest ground buried the uphill wall to its windows (the brick hall at Exhibition Place, 1.3 m, with a
+// 9.6 m fall only at the shore). Up to that depth the floor stays on the highest ground, as on every gentler slope.
+export const BURIAL_LIMIT=1.5;
+export function slopeBase(high,low,plan,streetLevel=false,median=perimeterMedian){
+  if(high<=low+4||streetLevel)return high;
+  const around=median(plan.ring)??high;
+  return high-around<=BURIAL_LIMIT?high:around;
+}
+
 // Buildings of the real Toronto scene (docs/specs/0017). OSM gives the footprint,
 // building:levels, building:part (tower massing) and the shops inside; the
 // facade language comes from street-level reference of Bloor St W and High Park
@@ -820,7 +830,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   // it meets the street, and is set into the slope where the ground is higher.
   // Spec 0085 (revisão 2): buildings on the Davenport escarpment whose entrance faces the uphill street keep their floor at
   // that street, with the walk-out storey exposed downhill (77 Clarendon Ave: 4.4 m of fall, the median buried its front).
-  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=high>low+4&&!STREET_LEVEL.has(Number(plan.osmId))?perimeterMedian(plan.ring)??high:high;plan.plinth=plan.base-low;
+  for(const plan of plans){const {high,low}=groundGrade(plan.ring);plan.base=slopeBase(high,low,plan,STREET_LEVEL.has(Number(plan.osmId)));plan.plinth=plan.base-low;
     // Spec 0127: tall buildings of downtown Yonge St sit on the middle of their slope, so the storeys above the shops start low.
     plan.stepped=steppedPlan(plan);if(plan.stepped&&high-low>1.2&&plan.height>8){plan.base=perimeterMedian(plan.ring)??high;plan.plinth=plan.base-low;}}
   for(const plan of plans){
