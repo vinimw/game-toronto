@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
-import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial} from './toronto-batch.js';
+import {acquireTexture,Batch,place,maskedTexture,canvas,canvasTexture,tintedMaterial,windowGlowTexture} from './toronto-batch.js';
+import {night} from './night-lighting.js'; // spec 0153
 import {MALL,ECONDOS,EDISON,isYongeFrontage,yongeUnits,dressYongeWall} from './yonge-frontages.js';
 import {ART_SHOPPE,ART_PODIUM,CANADA_SQUARE,ST_LOUIS,canadaSquareWall,artShoppeWall,artShoppeBalconies,manorTimber} from './midtown-facades.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
@@ -268,6 +269,18 @@ function storefrontTexture(size){
     }else{ctx.fillStyle='#cfcac0';ctx.fillRect(x0+1.75*sx,Y(2.65),.06*sx,2.1*sy);}
   }
   return maskedTexture(paint,maskCanvas);
+}
+// Spec 0153: the display glass of storefrontTexture, lit warm from inside at night (same layout, black elsewhere).
+function storefrontGlowTexture(size){
+  const [paint,ctx]=canvas(size,size),sx=size/7.2,sy=size/4.2,Y=m=>size-m*sy;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,size,size);
+  for(let bay=0;bay<2;bay++){
+    const x0=bay*3.6*sx,g=ctx.createLinearGradient(0,Y(2.65),0,Y(.55));
+    g.addColorStop(0,'#c98a3e');g.addColorStop(.5,'#ffc878');g.addColorStop(1,'#e6a458');
+    ctx.fillStyle=g;ctx.fillRect(x0+.4*sx,Y(2.55),2.8*sx,1.95*sy);
+    if(bay===1){ctx.fillStyle='#000';ctx.fillRect(x0+1.3*sx,Y(2.65),1*sx,2.65*sy);ctx.fillStyle='#e8b36a';ctx.fillRect(x0+1.38*sx,Y(2.55),.84*sx,2.4*sy);}
+  }
+  return canvasTexture(paint);
 }
 // Concrete slab tower (1960s-70s High Park Ave pattern): 2 bays (3.4 m) x 2 storeys (2.85 m).
 // Light concrete slab edges and balcony parapets (tinted), recessed glass behind.
@@ -955,15 +968,19 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const tex=t=>{textures.push(t);return t;};
   // Spec 0018: facade textures are shared by every sector's batch (painted once per size).
   const leases=[],sharedTex=(name,size,make)=>{const lease=acquireTexture(name,size,make);leases.push(lease);return lease.texture;};
-  if(!brick.empty)mesh(brick,tintedMaterial(sharedTex('brick-windows',size,brickWindowsTexture)),'toronto:brick-facades');
+  // Spec 0153: after dark about half the windows are lit (`windowGlow`); the textures are shared, so is their glow.
+  const windowGlow=(name,sz,make,cells,lit=.5)=>({map:sharedTex(name+'-glow',sz,()=>windowGlowTexture(sharedTex(name,sz,make))),cells,lit});
+  if(!brick.empty)mesh(brick,tintedMaterial(sharedTex('brick-windows',size,brickWindowsTexture),{glow:windowGlow('brick-windows',size,brickWindowsTexture,[2,2],.45)}),'toronto:brick-facades');
   if(!plain.empty)mesh(plain,tintedMaterial(sharedTex('brick-plain',Math.min(512,size),brickPlainTexture)),'toronto:party-walls');
-  if(!shopfront.empty)mesh(shopfront,tintedMaterial(sharedTex('storefront',size,storefrontTexture),{roughness:.6}),'toronto:storefronts');
-  if(!tower.empty)mesh(tower,tintedMaterial(sharedTex('tower',size,towerTexture),{roughness:.7}),'toronto:towers');
-  if(!precast.empty)mesh(precast,tintedMaterial(sharedTex('precast',Math.min(512,size),precastTexture),{roughness:.85}),'toronto:precast');
-  if(!condo.empty)mesh(condo,tintedMaterial(sharedTex('condo-glass',Math.min(512,size),condoTexture),{roughness:.35,metalness:.12}),'toronto:condo-glass');
-  if(!curtain.empty)mesh(curtain,tintedMaterial(sharedTex('curtain-wall',Math.min(512,size),curtainTexture),{roughness:.25,metalness:.3}),'toronto:curtain-walls');
+  if(!shopfront.empty)mesh(shopfront,tintedMaterial(sharedTex('storefront',size,storefrontTexture),{roughness:.6,glow:{map:sharedTex('storefront-glow',size,storefrontGlowTexture),cells:[2,1],lit:.85}}),'toronto:storefronts');
+  if(!tower.empty)mesh(tower,tintedMaterial(sharedTex('tower',size,towerTexture),{roughness:.7,glow:windowGlow('tower',size,towerTexture,[2,2],.55)}),'toronto:towers');
+  if(!precast.empty)mesh(precast,tintedMaterial(sharedTex('precast',Math.min(512,size),precastTexture),{roughness:.85,glow:windowGlow('precast',Math.min(512,size),precastTexture,[4,2],.5)}),'toronto:precast');
+  if(!condo.empty)mesh(condo,tintedMaterial(sharedTex('condo-glass',Math.min(512,size),condoTexture),{roughness:.35,metalness:.12,glow:windowGlow('condo-glass',Math.min(512,size),condoTexture,[2,2],.5)}),'toronto:condo-glass');
+  if(!curtain.empty)mesh(curtain,tintedMaterial(sharedTex('curtain-wall',Math.min(512,size),curtainTexture),{roughness:.25,metalness:.3,glow:windowGlow('curtain-wall',Math.min(512,size),curtainTexture,[4,2],.6)}),'toronto:curtain-walls');
   mesh(trim,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),'toronto:trim');
   if(atlas)mesh(signs,new THREE.MeshStandardMaterial({map:tex(atlas.texture),roughness:.5,emissive:0xffffff,emissiveMap:atlas.texture,emissiveIntensity:.12}),'toronto:signs');
+  const signLight=root.children.find(m=>m.name==='toronto:signs')?.material;
+  if(signLight){signLight.onBeforeCompile=shader=>{shader.uniforms.signNight=night.amount;shader.fragmentShader='uniform float signNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n\ttotalEmissiveRadiance*=1.+signNight*7.;');};signLight.customProgramCacheKey=()=>'toronto-signs-night';}
   root.userData={system:'toronto-buildings',representation:'OSM footprints, levels and parts; facades, porches, awnings and colours are illustrative inferences from street-level reference'};
   const counts={};for(const plan of plans)counts[plan.type]=(counts[plan.type]??0)+1;
   return {root,plans,stats:{buildings:plans.length,types:counts,signs:named.length,

@@ -1,4 +1,4 @@
-// Spec 0162: the illustrated intro. The screens follow the owner's pictures (assets/intro/01): the drawn characters are
+// Spec 0167: the illustrated intro. The screens follow the owner's pictures (assets/intro/01): the drawn characters are
 // cut out of them and animated in loops, the panels, highlights and buttons are rebuilt in HTML with the texts of
 // the part files. It runs on top of the character selection (whose 3D scene stays loaded for the hand-off) and ends on
 // its last step, where the player picks the character.

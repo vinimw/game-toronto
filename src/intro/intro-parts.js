@@ -1,4 +1,4 @@
-// Spec 0162: the intro is a list of parts. Each part is a module of steps ({character, title, description,
+// Spec 0167: the intro is a list of parts. Each part is a module of steps ({character, title, description,
 // highlight, previousButton?, nextButton}); to add part 02, drop `part-02.js` (same shape) next to part 01 and list it below.
 import part01 from './part-01.js';
 

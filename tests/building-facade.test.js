@@ -134,7 +134,7 @@ test('facade buildings merge with foundations and boxes into a single batch mesh
   assert.ok(merged.getAttribute('aFacade')&&merged.getAttribute('aSurface'));
   assert.equal(merged.getAttribute('aFacade').count,merged.getAttribute('position').count);
   assert.ok(merged.getAttribute('aSurface').array.some(v=>v===SURFACE.stucco),'foundation carries the plinth surface');
-  assert.ok(scene.children[0].material.customProgramCacheKey().startsWith('facade-v2|'));
+  assert.ok(scene.children[0].material.customProgramCacheKey().startsWith('facade-v3|'));
 });
 
 test('facade shader exposes attributes and the quality switch',()=>{

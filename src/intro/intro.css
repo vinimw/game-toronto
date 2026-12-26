@@ -1,4 +1,4 @@
-/* Spec 0162: the illustrated intro, after the owner's pictures. Landscape: one 1672x941 drawing box scaled to the screen,
+/* Spec 0167: the illustrated intro, after the owner's pictures. Landscape: one 1672x941 drawing box scaled to the screen,
    every piece placed by the picture's pixels (--x --y --w, --u is one picture pixel). Portrait: the same pieces stacked. */
 .il{position:absolute;inset:0;z-index:4;overflow:clip;background:#1b2450;--px:0;--py:0;color:#2b1d17;font-family:'DM Sans',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 .il-bgimg{position:absolute;inset:-3%;background:var(--il-landscape) 50% 72%/cover no-repeat;translate:calc(var(--px)*-1.2vmin) calc(var(--py)*-1.2vmin);transition:opacity .4s}

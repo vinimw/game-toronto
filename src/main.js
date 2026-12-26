@@ -59,6 +59,7 @@ import {BILLY_BISHOP_REGION} from './exhibition-place.js';
 const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
+import {gameClock,parseHour} from './game-clock.js'; // Spec 0153
 import {pageJourney} from './journey/journey.js';
 import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
@@ -158,6 +159,9 @@ const player=new PlayerController();
 // Spec 0126: the journey of this browser (name, code) and its storage; from here on the live state is what it saves.
 const journey=pageJourney();
 const gameState=createGameState(journey.storage);
+// Spec 0153: the game time resumes where this journey left it; `?hour=21:30` (a test link) starts at that hour instead, and `&hold` stops the clock there.
+gameClock.restore(gameState.state.progress.clock);
+if(flags.has('hour')){const hour=parseHour(flags.get('hour'));if(hour!==null)gameClock.setHour(hour,{hold:flags.has('hold')});}
 journey.attach({read:gameState.snapshot,replace(save){gameState.replace(save);showJourneyChanges();}});
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
 // Specs 0106 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
@@ -702,6 +706,8 @@ function showConfig(){
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
+  <div class="config-time"><label><span>Time of day <b id="config-time-label"></b></span><input id="config-time" type="range" min="0" max="23.75" step="0.25"></label>
+    <label class="config-flag"><input id="config-time-hold" type="checkbox"><span><strong>Stop the clock</strong><small>Keep this hour until you turn it off.</small></span></label></div>
   <details class="config-actions">
     <summary>Actions</summary>
     <div class="config-action-options">${gestureActions.map(({id,label,description})=>
@@ -709,6 +715,12 @@ function showConfig(){
     ).join('')}</div>
   </details>`);
   bindJourneyPanel($('modal-content'),journey);
+  // Spec 0162: the hour of the game can be set here (the day keeps its date).
+  const timeSlider=$('config-time'),timeLabel=$('config-time-label'),holdBox=$('config-time-hold');
+  const showTime=()=>{const {hours,minutes}=gameClock.read();timeLabel.textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}`;};
+  timeSlider.value=Math.floor(gameClock.hour*4)/4;holdBox.checked=gameClock.held;showTime();
+  timeSlider.oninput=()=>{gameClock.setHour(timeSlider.valueAsNumber,{hold:holdBox.checked});showTime();};
+  holdBox.onchange=()=>gameClock.setHour(gameClock.hour,{hold:holdBox.checked});
   $('config-add-money').onclick=()=>{
     if(!economy.credit(10,{eventId:economy.nextEventId('config:add-money'),reason:'config'}).ok)return;
     renderWallet();$('config-wallet').textContent=money(economy.balance());
@@ -2144,6 +2156,7 @@ function syncBackpack(){
 function animate(now){
   const timing=frameTiming(now,previous);const dt=farewellRide?.trip.paused?0:timing.simulation;previous=now;clock+=dt; // a paused ride stops the whole world (spec 0129)
   if(!manager.active)return;
+  if(!manager.loading){gameClock.advance(dt);manager.active.scene?.userData?.dayNight?.update();} // Spec 0153: time passes, then the light follows it
   syncBackpack();
   if(!manager.loading){
     coyoteDemo?.update(dt);
@@ -2357,7 +2370,7 @@ function showJourneyChanges(){
   if(stationObjective)renderObjective();
   if(jobs){jobs.reconcile();renderBagCount();refreshWorld();}
 }
-const autosave=createAutosave({gameState,journey,place:currentPlace,notice:showSaveNotice});
+const autosave=createAutosave({gameState,journey,place:currentPlace,notice:showSaveNotice,stamp:()=>{gameState.state.progress.clock=gameClock.save();}});
 setInterval(()=>{if(!document.hidden)void autosave.tick();},LOCAL_SECONDS*1000);
 document.addEventListener('visibilitychange',()=>{void(document.hidden?autosave.leave():autosave.comeBack());});
 addEventListener('blur',()=>{void autosave.lookAway();});

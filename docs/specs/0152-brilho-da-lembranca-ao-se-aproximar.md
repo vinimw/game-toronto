@@ -40,3 +40,4 @@ Implementada. `src/memory-aura.js` (regra), `src/memory-markers.js` (chão, colu
 
 ## Notas posteriores
 *(append-only)*
+- Spec 0153: o mesmo efeito em todas as lembranças da cidade (`aura` passa a ser o padrão fora da casa).

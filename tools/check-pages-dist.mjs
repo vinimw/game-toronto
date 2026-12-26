@@ -22,7 +22,7 @@ const approved=new Set([
   'assets/characters/backpack1.glb', // Spec 0103: mobile derivative of the user-supplied backpack.
   // Spec 0065: background of the selection screen (images sent by the user).
   'assets/selection/background-landscape.webp','assets/selection/background-portrait.webp',
-  // Spec 0162: the intro's drawings, cut from the pictures sent by the owner.
+  // Spec 0167: the intro's drawings, cut from the pictures sent by the owner.
   ...['duo','man-bust','woman-portrait','photo-1','photo-2'].map(name=>'assets/intro/'+name+'.webp'),
   // Spec 0108: street and streetcar of the loading screen, cut from an image sent by the user.
   'assets/loading/street.webp','assets/loading/streetcar.webp',
@@ -77,7 +77,7 @@ for(const file of await files('dist')){
 for(const file of MEMORY_FILES)assert.notEqual((await readFile('dist/'+sealedPath(file))).toString('latin1',0,4),'RIFF',file);
 const words=await memoryTexts(),bundles=(await Promise.all((await files('dist')).filter(file=>/\.(?:js|css|html)$/.test(file)).map(file=>readFile('dist/'+file,'utf8')))).join('\n');
 // A title that is only the name of a real place (specs 0146 and 0151: "Churchill Park", "Loblaws, St. Clair") is public: the map and the landmark labels already carry it.
-const PLACE_TITLES=new Set(['Churchill Park','Loblaws, St. Clair']);
+const PLACE_TITLES=new Set(['Churchill Park','Loblaws, St. Clair','Casa Loma']);
 for(const [id,languages] of Object.entries(words??{}))for(const {title,paragraphs} of Object.values(languages))
   for(const part of [...PLACE_TITLES.has(title)?[]:[title],...paragraphs])assert.ok(!bundles.includes(part),'The words of '+id+' are in the clear');
 assert.ok((await readFile('dist/index.html','utf8')).includes('type="module"'));

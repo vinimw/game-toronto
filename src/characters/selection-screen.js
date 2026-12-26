@@ -111,7 +111,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
 
   const app=$('app');
   const element=markup(mobile);
-  let view=null,revealed=false; // Spec 0162: the illustrated intro, drawn over this screen until its last step lets this one through.
+  let view=null,revealed=false; // Spec 0167: the illustrated intro, drawn over this screen until its last step lets this one through.
   element.prepend(renderer.domElement);
   document.body.append(element);
   app.inert=true;

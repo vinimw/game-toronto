@@ -1,4 +1,4 @@
-// Spec 0162: part 01 of the intro, texts as written by the owner (intro.json).
+// Spec 0167: part 01 of the intro, texts as written by the owner (intro.json).
 export default {
   "intro": {
     "steps": [

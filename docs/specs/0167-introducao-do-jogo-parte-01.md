@@ -1,4 +1,4 @@
-# 0162 · Introdução do jogo, parte 01
+# 0167 · Introdução do jogo, parte 01
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-26
