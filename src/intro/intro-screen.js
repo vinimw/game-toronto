@@ -19,26 +19,22 @@ const PAD='<svg class="il-icon" viewBox="0 0 48 32" aria-hidden="true"><path d="
 // Where the eyes are in each cutout (picture pixels: cx, cy, rx, ry, tilt) and where to copy bare skin from (dx, dy), so a lid can close over them now and then.
 const FIGURES={
   duo:{src:'duo.webp',x:480,y:95,w:760,h:415,
-    eyes:[[722,272,30,19,-14,3,36],[794,244,19,23,-22,-35,-3],[915,248,21,18,0,24,-33],[980,226,24,19,-8,-45,-9]],
-    hand:{points:[[503,414],[528,376],[580,376],[626,404],[642,446],[600,464],[540,452]],pivot:[632,432],tilt:4}},
+    eyes:[[722,272,30,19,-14,3,36],[794,244,19,23,-22,-35,-3],[915,248,21,18,0,24,-33],[980,226,24,19,-8,-45,-9]]},
   man:{src:'man-bust.webp',x:235,y:120,w:485,h:663,
-    eyes:[[458,313,26,23,0,35,-42],[540,287,24,23,-6,-45,-12]],
-    hand:{points:[[250,520],[290,488],[332,498],[378,540],[412,600],[398,658],[330,662],[268,622]],pivot:[395,612],tilt:4}},
+    eyes:[[458,313,26,23,0,35,-42],[540,287,24,23,-6,-45,-12]]},
   portrait:{src:'woman-portrait.webp',x:280,y:90,w:280,h:224,
-    eyes:[[383,199,23,14,-14,2,27],[436,179,13,15,-18,-26,-3]],
-    hand:{points:[[455,255],[480,232],[520,236],[545,258],[540,285],[500,300],[462,295]],pivot:[470,285],tilt:5}},
+    eyes:[[383,199,23,14,-14,2,27],[436,179,13,15,-18,-26,-3]]},
 };
 const pct=(v,total)=>(v/total*100).toFixed(3)+'%';
 
 function figure(name,extra=''){
-  const f=FIGURES[name],at=(x,y)=>`${pct(x-f.x,f.w)} ${pct(y-f.y,f.h)}`;
+  const f=FIGURES[name];
   // The lid is a patch of the cheek below the eye, so it matches the drawing's own skin and shading.
   const eyes=f.eyes.map(([cx,cy,rx,ry,tilt,dx,dy],i)=>{
     const lw=rx*2,lh=ry*2,sx=cx-rx-f.x,sy=cy-ry-f.y,fromX=Math.max(0,Math.min(f.w-lw,sx+dx)),from=Math.max(0,Math.min(f.h-lh,sy+dy));
     return `<i class="il-lid" style="left:${pct(sx,f.w)};top:${pct(sy,f.h)};width:${pct(lw,f.w)};height:${pct(lh,f.h)};--tilt:${tilt}deg;background-image:url('${A(f.src)}');background-size:${pct(f.w,lw)} ${pct(f.h,lh)};background-position:${pct(fromX,f.w-lw)} ${pct(from,f.h-lh)};animation-delay:${(i%2)*.04}s"></i>`;
   }).join('');
-  const hand=f.hand?`<img class="il-hand" src="${A(f.src)}" alt="" style="clip-path:polygon(${f.hand.points.map(([x,y])=>at(x,y)).join(',')});transform-origin:${at(...f.hand.pivot)};--tilt:${f.hand.tilt}deg">`:'';
-  return `<div class="il-fig p ${extra}" style="--x:${f.x};--y:${f.y};--w:${f.w};--h:${f.h}"><img class="il-base" src="${A(f.src)}" alt="">${hand}${eyes}</div>`;
+  return `<div class="il-fig p ${extra}" style="--x:${f.x};--y:${f.y};--w:${f.w};--h:${f.h}"><img class="il-base" src="${A(f.src)}" alt="">${eyes}</div>`;
 }
 
 const sentences=text=>text.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g)?.map(s=>s.trim())??[text];
@@ -77,30 +73,28 @@ const SCENES={
     <section class="il-card p" aria-live="polite"><span class="il-tab pink p">${step.number} / ${step.total}</span>${polaroid(1,'tilt-left')}${STAMP}${SKYLINE}${texts(step)}${dots(steps.length,step.index)}${buttons(step,steps)}</section>`,
   // B: him alone, over the card (second picture).
   B:(step,steps)=>`${LOGO}<section class="il-card wide p" aria-live="polite"><span class="il-tab p">${step.number} / ${step.total}</span>${polaroid(2,'tilt-right')}${STAMP}${SKYLINE}${texts(step,COMPASS)}</section>
-    ${figure('man','front')}${TICKS('man')}
+    ${figure('man','front')}
     <div class="il-bar p">${dots(steps.length,step.index)}${buttons(step,steps)}</div>`,
 };
 
-function choose(step,steps,selected){
-  const pill=(id,label)=>`<button type="button" role="radio" class="il-name p ${id}" data-character="${id}" aria-checked="${selected===id}">${CHECK}<span>${label}</span></button>`;
-  const body=(id,asset,label)=>`<button type="button" class="il-body p ${id}${selected===id?' on':''}" data-character="${id}" tabindex="-1" aria-label="${label}"><i class="il-ring"></i><img src="${A(asset)}" alt=""></button>`;
+// The last step: the drawn woman speaks from her balloon; the characters and their controls are the selection screen
+// underneath, which this layer lets through.
+function choose(step){
   return `${LOGO}${TICKS('talk')}
-    <section class="il-bubble p" aria-live="polite"><span class="il-tab p">${step.number} / ${step.total}</span>${figure('portrait','talker')}<h2 class="il-title p">${titleHtml(step.title)}</h2><p class="il-desc p">${esc(step.description)}</p><p class="il-high p">${PAD}<span>${highlightHtml(step.highlight)}</span></p></section>
-    <div class="il-stage" role="radiogroup" aria-label="Character">${body('man','man-full.webp','Male Character')}${body('woman','woman-full.webp','Female Character')}${pill('man','Male Character')}${pill('woman','Female Character')}</div>
-    ${step.previousButton?`<button type="button" class="il-back p" data-act="back">${BACK}<span>${esc(step.previousButton)}</span></button>`:''}
-    <button type="button" class="il-start p" data-act="start"><span>${esc(step.nextButton)}</span>${CHEVRON}</button>`;
+    <section class="il-bubble" aria-live="polite"><span class="il-tab p">${step.number} / ${step.total}</span>${figure('portrait','talker')}<h2 class="il-title p">${titleHtml(step.title)}</h2><p class="il-desc p">${esc(step.description)}</p><p class="il-high p">${PAD}<span>${highlightHtml(step.highlight)}</span></p></section>
+    ${step.previousButton?`<button type="button" class="il-back p" data-act="back">${BACK}<span>${esc(step.previousButton)}</span></button>`:''}`;
 }
 
 // `steps` come from introSteps(); `select(id)` and `start()` talk to the character selection underneath.
-export function createIntro({steps,selected,select,start,landscape,portrait}){
+export function createIntro({steps,landscape,portrait,reveal}){
   const element=document.createElement('div');
   element.className='il';
   element.lang='en';
   element.style.setProperty('--il-landscape',`url("${assetUrl(landscape)}")`);
   element.style.setProperty('--il-portrait',`url("${assetUrl(portrait)}")`);
-  element.innerHTML='<div class="il-art"></div><button type="button" class="il-skip" hidden>Skip intro</button><div class="il-fade" aria-hidden="true"></div>';
+  element.innerHTML='<div class="il-bgimg" aria-hidden="true"></div><div class="il-art"></div><button type="button" class="il-skip" hidden>Skip intro</button>';
   const art=element.querySelector('.il-art'),skip=element.querySelector('.il-skip');
-  let index=0,current=selected,closed=false;
+  let index=0;
 
   function show(next){
     index=Math.max(0,Math.min(steps.length-1,next));
@@ -108,39 +102,50 @@ export function createIntro({steps,selected,select,start,landscape,portrait}){
     element.dataset.step=String(index);
     element.dataset.scene=step.last?'C':step.speakers.length===1&&step.speakers[0]==='man'?'B':'A';
     art.dataset.scene=element.dataset.scene;
-    art.innerHTML=step.last?choose(step,steps,current):SCENES[element.dataset.scene](step,steps);
+    art.innerHTML=step.last?choose(step):SCENES[element.dataset.scene](step,steps);
+    element.classList.toggle('reveal',step.last);
+    reveal(step);
     art.classList.remove('enter');void art.offsetWidth;art.classList.add('enter');
     skip.hidden=step.last;
-    art.querySelector('[data-act="next"],[data-act="start"]')?.focus({preventScroll:true});
-  }
-  function pick(id){
-    if(closed||id===current)return;
-    current=id;select(id);
-    for(const node of art.querySelectorAll('[data-character]')){
-      const on=node.dataset.character===id;
-      node.classList.toggle('on',on&&node.classList.contains('il-body'));
-      if(node.getAttribute('role')==='radio')node.setAttribute('aria-checked',String(on));
-    }
+    art.querySelector('[data-act="next"]')?.focus({preventScroll:true});
   }
   element.addEventListener('click',event=>{
     const target=event.target.closest('button');
-    if(!target||closed)return;
+    if(!target)return;
     if(target===skip)return show(steps.length-1);
-    if(target.dataset.character)return pick(target.dataset.character);
     if(target.dataset.act==='next')show(index+1);
     else if(target.dataset.act==='back')show(index-1);
-    else if(target.dataset.act==='start'){closed=true;element.classList.add('chosen');start();}
   });
+  // The last step is the selection screen's: its own keys work there.
   addEventListener('keydown',event=>{
-    if(closed||event.ctrlKey||event.metaKey||event.altKey||!element.isConnected)return;
-    const key=event.key.toLowerCase(),step=steps[index];
-    if(step.last){
-      if(key==='arrowleft'||key==='a')pick('man');
-      else if(key==='arrowright'||key==='d')pick('woman');
-      else if(key==='enter'&&!event.target.closest?.('button')){event.preventDefault();closed=true;element.classList.add('chosen');start();}
-    }else if(key==='arrowright'||(key==='enter'&&!event.target.closest?.('button'))){event.preventDefault();show(index+1);}
+    if(!element.isConnected||event.ctrlKey||event.metaKey||event.altKey||steps[index].last)return;
+    const key=event.key.toLowerCase();
+    if(key==='arrowright'||(key==='enter'&&!event.target.closest?.('button'))){event.preventDefault();show(index+1);}
     else if(key==='arrowleft'&&index>0){event.preventDefault();show(index-1);}
   });
+  // Parallax: layers at different depths follow the pointer; on touch screens (and with no pointer) they drift slowly.
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let tx=0,ty=0,x=0,y=0,pointerAt=-1e9;
+  if(!calm){
+    addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch')return;
+      tx=event.clientX/innerWidth*2-1;ty=event.clientY/innerHeight*2-1;pointerAt=performance.now();
+    },{passive:true});
+    const frame=now=>{
+      if(!element.isConnected)return;
+      if(now-pointerAt>4000){tx=Math.sin(now/3600)*.7;ty=Math.cos(now/4700)*.45;}
+      x+=(tx-x)*.06;y+=(ty-y)*.06;
+      element.style.setProperty('--px',x.toFixed(3));element.style.setProperty('--py',y.toFixed(3));
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  // Pixel under the balloon, for placing the 3D characters below it.
+  const bubbleBottom=()=>{
+    const bubble=art.querySelector('.il-bubble'),box=art.getBoundingClientRect();
+    if(!bubble)return 0;
+    return getComputedStyle(bubble).position==='relative'?bubble.getBoundingClientRect().bottom:box.top+box.height*(318/941);
+  };
   show(0);
-  return {element};
+  return {element,bubbleBottom,get last(){return steps[index].last;}};
 }

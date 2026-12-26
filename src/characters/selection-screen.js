@@ -111,7 +111,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
 
   const app=$('app');
   const element=markup(mobile);
-  let view=null; // Spec 0162: the illustrated intro, drawn over this screen.
+  let view=null,revealed=false; // Spec 0162: the illustrated intro, drawn over this screen until its last step lets this one through.
   element.prepend(renderer.domElement);
   document.body.append(element);
   app.inert=true;
@@ -134,7 +134,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
   function layout(){
     const width=innerWidth,height=innerHeight;
     renderer.setSize(width,height);
-    const top=element.querySelector('.selection-header').getBoundingClientRect().bottom+4;
+    const top=(revealed?view.bubbleBottom():element.querySelector('.selection-header').getBoundingClientRect().bottom)+4;
     const footer=element.querySelector('.selection-footer').getBoundingClientRect().top;
     const name=names.values().next().value.offsetHeight;
     // Feet, then the ring, then the name, then the footer.
@@ -194,9 +194,14 @@ export async function chooseCharacter({flags,greeting,intro=null}){
 
   if(intro?.length){
     const {createIntro}=await import('../intro/intro-screen.js');
-    view=createIntro({steps:intro,selected:loadCharacterChoice(storage),select,start:confirm,
-      landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image}).element;
-    element.append(view);
+    element.classList.add('intro-on');
+    view=createIntro({steps:intro,landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image,
+      reveal(step){
+        revealed=step.last;
+        element.classList.toggle('revealed',revealed);
+        if(revealed){start.querySelector('span').textContent=step.nextButton;layout();}
+      }});
+    element.append(view.element);
   }
   for(const [id,button] of names)button.addEventListener('click',()=>select(id),{signal});
   start.addEventListener('click',confirm,{signal});
@@ -213,7 +218,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
     renderer.domElement.style.cursor=stage.pick(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2)?'pointer':'default';
   },{signal});
   addEventListener('keydown',event=>{
-    if(view||event.ctrlKey||event.metaKey||event.altKey||confirmed)return;
+    if((view&&!revealed)||event.ctrlKey||event.metaKey||event.altKey||confirmed)return;
     const key=event.key.toLowerCase();
     const side=key==='arrowleft'||key==='a'?0:key==='arrowright'||key==='d'?characters.length-1:null;
     if(side!==null){
@@ -236,7 +241,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
     previous=now;
     stage.update(dt);
     placeNames();
-    if(!view)renderer.render(stage.scene,stage.camera); // hidden under the intro
+    if(!view||revealed)renderer.render(stage.scene,stage.camera); // hidden under the intro until its last step
   });
   return result;
 }

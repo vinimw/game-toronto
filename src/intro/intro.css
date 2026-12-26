@@ -1,7 +1,10 @@
 /* Spec 0162: the illustrated intro, after the owner's pictures. Landscape: one 1672x941 drawing box scaled to the screen,
    every piece placed by the picture's pixels (--x --y --w, --u is one picture pixel). Portrait: the same pieces stacked. */
-.il{position:absolute;inset:0;z-index:4;overflow:hidden;background:#1b2450 var(--il-landscape) 50% 72%/cover no-repeat;color:#2b1d17;font-family:'DM Sans',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
-.il:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,16,46,.25),transparent 30%,transparent 70%,rgba(12,10,28,.35))}
+.il{position:absolute;inset:0;z-index:4;overflow:clip;background:#1b2450;--px:0;--py:0;color:#2b1d17;font-family:'DM Sans',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+.il-bgimg{position:absolute;inset:-3%;background:var(--il-landscape) 50% 72%/cover no-repeat;translate:calc(var(--px)*-1.2vmin) calc(var(--py)*-1.2vmin);transition:opacity .4s}
+.il-bgimg:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,16,46,.25),transparent 30%,transparent 70%,rgba(12,10,28,.35))}
+.il.reveal{pointer-events:none;background:transparent}.il.reveal .il-bgimg{opacity:0}
+.il.reveal button{pointer-events:auto}
 .il-art{position:absolute;left:50%;top:50%;width:min(100vw,177.78vh);aspect-ratio:1672/941;transform:translate(-50%,-50%);container-type:size;--u:calc(100cqw/1672)}
 :where(.il) button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 :where(.il) button:focus-visible{outline:3px solid #ffd28a;outline-offset:3px}
@@ -21,17 +24,14 @@
 /* Figures: breathing, a hand that moves, blinking and little marks that pulse. */
 .il-fig{aspect-ratio:var(--w)/var(--h);transform-origin:50% 100%;animation:il-breathe 4.6s ease-in-out infinite}
 .il-fig>img,.il-fig .il-base{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.il-hand{animation:il-hand 2.8s ease-in-out infinite}
 .il-lid{position:absolute;border-radius:50%;background-repeat:no-repeat;rotate:var(--tilt);transform-origin:50% 0;scale:1 0;animation:il-blink 5.2s infinite}
 .il-lid:after{content:'';position:absolute;left:4%;right:4%;bottom:22%;height:46%;border-bottom:max(2px,calc(3.2*var(--u))) solid #2a1812;border-radius:0 0 50% 50%}
 .il-fig.front{z-index:2}
 @keyframes il-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(calc(-3*var(--u))) scale(1.008,1.014)}}
-@keyframes il-hand{0%,100%{transform:rotate(0)}50%{transform:rotate(var(--tilt))}}
 @keyframes il-blink{0%,93%,100%{scale:1 0}95.5%,97.5%{scale:1 1}}
 .il-ticks{--w:40;--h:46;height:calc(46*var(--u));pointer-events:none}
-.il-ticks i{position:absolute;left:50%;bottom:0;width:calc(5*var(--u));height:calc(30*var(--u));margin-left:calc(-2.5*var(--u));border-radius:calc(3*var(--u));background:#ffd24d;transform-origin:50% 100%;animation:il-tick 1.8s ease-in-out infinite}
-.il-ticks i:nth-child(1){rotate:-48deg}.il-ticks i:nth-child(2){rotate:-8deg;animation-delay:.15s;height:calc(38*var(--u))}.il-ticks i:nth-child(3){rotate:32deg;animation-delay:.3s}
-.il-ticks.right i:nth-child(1){rotate:-32deg}.il-ticks.right i:nth-child(3){rotate:48deg}
+.il-ticks i{position:absolute;left:50%;bottom:calc(-42*var(--u));width:calc(5*var(--u));height:calc(26*var(--u));margin-left:calc(-2.5*var(--u));border-radius:calc(3*var(--u));background:#ffd24d;transform-origin:50% 240%;animation:il-tick 1.8s ease-in-out infinite}
+.il-ticks i:nth-child(1){rotate:-42deg}.il-ticks i:nth-child(2){rotate:0deg;animation-delay:.15s;height:calc(32*var(--u))}.il-ticks i:nth-child(3){rotate:42deg;animation-delay:.3s}
 .il-ticks.left{--x:572;--y:146}.il-ticks.right{--x:1075;--y:160}.il-ticks.man{--x:330;--y:372;scale:.8}.il-ticks.talk{--x:424;--y:78;scale:.9}
 @keyframes il-tick{0%,100%{opacity:.55;transform:scaleY(.75)}50%{opacity:1;transform:scaleY(1)}}
 
@@ -65,7 +65,7 @@
 .il-polaroid img{display:block;width:100%;height:100%;object-fit:cover}
 .il-tape{position:absolute;left:30%;top:calc(-18*var(--u));width:40%;height:calc(40*var(--u));background:rgba(222,184,122,.9);rotate:-3deg;box-shadow:0 calc(2*var(--u)) calc(5*var(--u)) rgba(0,0,0,.2)}
 .il-polaroid{animation:il-float 5s ease-in-out infinite}
-@keyframes il-float{0%,100%{translate:0 0}50%{translate:0 calc(-5*var(--u))}}
+@keyframes il-float{0%,100%{margin-top:0}50%{margin-top:calc(-5*var(--u))}}
 .il-stamp,.il-skyline{pointer-events:none;opacity:.45}.il-stamp *,.il-skyline *{stroke:none}.il-stamp circle{stroke:#c9a79a}
 .il .il-skyline{aspect-ratio:250/120;height:auto}.il .il-stamp{aspect-ratio:1;height:auto}
 
@@ -107,36 +107,14 @@
 .il-art[data-scene="C"] .il-high{--x:553;--y:244;--w:735;padding:calc(6*var(--u)) calc(20*var(--u)) calc(6*var(--u)) calc(18*var(--u));font-size:calc(21*var(--u));transform:none;border-radius:calc(8*var(--u))}
 .il-art[data-scene="C"] .il .il-icon,.il .il-art[data-scene="C"] .il-icon{width:calc(40*var(--u));height:calc(30*var(--u));animation:none}
 .il-art[data-scene="C"] .il-fig{z-index:2}
-.il-stage{position:absolute;inset:0;pointer-events:none}
-.il-body{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--w)*var(--u));aspect-ratio:var(--w)/var(--h);padding:0;border:0;background:none;pointer-events:auto;transform-origin:50% 100%;animation:il-breathe 4.2s ease-in-out infinite}
-.il-body.man{--x:560;--y:310;--w:200;--h:450}.il-body.woman{--x:900;--y:325;--w:210;--h:435;animation-delay:-1.6s}
-.il-body img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;filter:brightness(.92)}
-.il-body.on img{filter:none}
-.il-ring{position:absolute;left:50%;bottom:calc(-10*var(--u));width:calc(250*var(--u));height:calc(48*var(--u));margin-left:calc(-125*var(--u));border-radius:50%;border:calc(4*var(--u)) solid rgba(225,230,255,.6);background:radial-gradient(closest-side,rgba(150,170,255,.18),transparent 75%);box-shadow:0 0 calc(18*var(--u)) rgba(150,190,255,.35);z-index:-1}
-.il-body.on .il-ring{border-color:#e7f6ff;background:radial-gradient(closest-side,rgba(90,190,255,.35),rgba(60,150,255,.1) 70%,transparent);box-shadow:0 0 calc(26*var(--u)) calc(8*var(--u)) rgba(70,170,255,.9),inset 0 0 calc(20*var(--u)) rgba(70,170,255,.5);animation:il-ring 2.2s ease-in-out infinite}
-.il-body.on{animation:il-hop 3.2s ease-in-out infinite}
-@keyframes il-ring{0%,100%{opacity:.85}50%{opacity:1}}
-@keyframes il-hop{0%,100%{transform:translateY(0)}50%{transform:translateY(calc(-8*var(--u)))}}
-.il-name{--y:765;--w:272;height:calc(48*var(--u));display:flex;align-items:center;justify-content:center;gap:calc(10*var(--u));padding:0;border-radius:calc(40*var(--u));border:calc(2.5*var(--u)) solid rgba(255,255,255,.6);background:rgba(22,22,40,.75);color:#fff;font-size:calc(21*var(--u));font-weight:700;pointer-events:auto}
-.il-name.man{--x:517}.il-name.woman{--x:881;--w:282}
-.il .il-name svg{display:none;width:calc(22*var(--u));height:calc(22*var(--u));stroke:#6fd0ff;stroke-width:3.4}
-.il-name[aria-checked="true"]{border-color:#43aaff;background:rgba(14,30,62,.88);box-shadow:0 0 calc(18*var(--u)) rgba(60,165,255,.75),inset 0 0 calc(12*var(--u)) rgba(60,165,255,.25)}
-.il-name[aria-checked="true"] svg{display:block}
-.il-start{--x:623;--y:838;--w:425;height:calc(66*var(--u));font-size:calc(29*var(--u));text-transform:uppercase;letter-spacing:.02em;color:#161a2e;background:#f7f5f7;box-shadow:0 calc(10*var(--u)) calc(30*var(--u)) rgba(6,8,26,.45)}
 .il-art[data-scene="C"] .il-back{--x:45;--y:840;--w:172;height:calc(50*var(--u));font-size:calc(22*var(--u));color:#fff;background:rgba(14,16,34,.55);box-shadow:inset 0 0 0 calc(2.5*var(--u)) rgba(255,255,255,.75)}
 .il .il-art[data-scene="C"] .il-back svg{width:calc(24*var(--u));height:calc(24*var(--u))}
-
 .il-skip{position:absolute;z-index:6;right:max(18px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));padding:8px 16px;border:0;border-radius:20px;background:rgba(14,16,34,.6);color:#fff;font-size:14px;font-weight:700}
 .il-skip[hidden]{display:none}
-.il-fade{position:absolute;inset:0;z-index:7;background:#0b0f1d;opacity:0;pointer-events:none;transition:opacity .5s ease-in}
-.il.chosen .il-body:not(.on){opacity:0;transition:opacity .4s}
-.il.chosen .il-bubble,.il.chosen .il-name,.il.chosen .il-start,.il.chosen .il-back,.il.chosen .il-fig,.il.chosen .il-ticks{opacity:0;transition:opacity .4s}
-.il.chosen .il-body.on{animation:il-pop .7s ease-out both}
-@keyframes il-pop{0%{transform:none}40%{transform:translateY(calc(-24*var(--u))) scale(1.05)}100%{transform:scale(1.05)}}
 
 /* Portrait phones: the same pieces, stacked. */
 @media (max-aspect-ratio:9/10){
-  .il{background-image:var(--il-portrait);background-position:65% 60%}
+  .il-bgimg{background-image:var(--il-portrait);background-position:65% 60%}
   .il-art{left:0;top:0;width:100%;height:100%;aspect-ratio:auto;transform:none;container-type:normal;--u:calc(100vw/430);display:flex;flex-direction:column;align-items:center;padding:calc(14*var(--u)) calc(12*var(--u)) max(14px,env(safe-area-inset-bottom))}
   .il .p{position:static;width:auto;margin:0}
   .il-logo{--u:calc(100vw/620);margin-top:calc(26*var(--u));width:100%;flex:none}
@@ -166,16 +144,21 @@
   .il .il-bubble{order:1;padding:calc(24*var(--u)) calc(14*var(--u)) calc(12*var(--u)) calc(112*var(--u));margin-top:calc(26*var(--u))}
   .il .il-bubble .il-fig{position:absolute;order:0;left:calc(6*var(--u));bottom:0;top:auto;width:calc(104*var(--u));margin:0;z-index:2}
   .il-art[data-scene="C"] .il-tab{left:calc(112*var(--u))!important}
-  .il .il-stage{order:2;position:relative;inset:auto;flex:1 1 0;min-height:0;width:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;column-gap:calc(10*var(--u));row-gap:calc(8*var(--u));pointer-events:auto;padding-bottom:calc(10*var(--u))}
-  .il-body{position:relative;left:auto;top:auto;width:auto;height:100%;min-height:0;aspect-ratio:auto;grid-row:1;display:flex;justify-content:center}
-  .il-body.man{grid-column:1}.il-body.woman{grid-column:2}
-  .il-body img{position:relative;inset:auto;width:auto;max-width:100%;height:calc(100% - 20px);margin-bottom:20px;object-fit:contain}
-  .il-ring{bottom:0;width:calc(170*var(--u));height:calc(34*var(--u));margin-left:calc(-85*var(--u))}
-  .il-name{grid-row:2;position:relative;left:auto;top:auto;width:auto;height:calc(44*var(--u));font-size:calc(16*var(--u))}
-  .il-name.man{grid-column:1}.il-name.woman{grid-column:2}
-  .il .il-start{order:3;width:100%;height:calc(58*var(--u));font-size:calc(21*var(--u));flex:none}
-  .il .il-art[data-scene="C"] .il-back{order:4;width:auto;height:calc(40*var(--u));font-size:calc(16*var(--u));padding:0 calc(16*var(--u)) 0 calc(8*var(--u));flex:none}
-  .il-art[data-scene="C"] .il-high{margin-bottom:0}
+  .il .il-art[data-scene="C"] .il-back{position:absolute;left:10px;top:max(8px,env(safe-area-inset-top));bottom:auto;order:4;width:auto;height:calc(40*var(--u));font-size:calc(16*var(--u));padding:0 calc(16*var(--u)) 0 calc(8*var(--u));z-index:3}
+  .il .il-art[data-scene="C"] .il-high{margin-bottom:0}
   .il-skip{top:max(8px,env(safe-area-inset-top));right:10px;padding:5px 12px;font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){.il *,.il-art *{animation:none!important}.il-lid{display:none}}
+
+/* Parallax: --px/--py (-1..1) move each layer by its own depth; the background goes the other way. */
+.il-logo{translate:calc(var(--px)*-3*var(--u)) calc(var(--py)*-2*var(--u))}
+.il-card,.il-bubble{translate:calc(var(--px)*4*var(--u)) calc(var(--py)*3*var(--u))}
+.il-bar{translate:calc(var(--px)*5*var(--u)) calc(var(--py)*3*var(--u))}
+.il-fig{translate:calc(var(--px)*14*var(--u)) calc(var(--py)*8*var(--u))}
+.il-bubble .il-fig{translate:calc(var(--px)*10*var(--u)) calc(var(--py)*6*var(--u))}
+.il-polaroid{translate:calc(var(--px)*12*var(--u)) calc(var(--py)*8*var(--u))}
+.il-tab{translate:calc(var(--px)*9*var(--u)) calc(var(--py)*5*var(--u))}
+.il-ticks{translate:calc(var(--px)*18*var(--u)) calc(var(--py)*10*var(--u))}
+.il-stamp,.il-skyline{translate:calc(var(--px)*-5*var(--u)) calc(var(--py)*-3*var(--u))}
+.il-title,.il-desc,.il-high{translate:calc(var(--px)*2*var(--u)) calc(var(--py)*1.5*var(--u))}
+@media (prefers-reduced-motion:reduce){.il *{translate:none!important}.il-bgimg{translate:none}}

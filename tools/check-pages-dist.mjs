@@ -23,7 +23,7 @@ const approved=new Set([
   // Spec 0065: background of the selection screen (images sent by the user).
   'assets/selection/background-landscape.webp','assets/selection/background-portrait.webp',
   // Spec 0162: the intro's drawings, cut from the pictures sent by the owner.
-  ...['duo','man-bust','man-full','woman-full','woman-portrait','photo-1','photo-2'].map(name=>'assets/intro/'+name+'.webp'),
+  ...['duo','man-bust','woman-portrait','photo-1','photo-2'].map(name=>'assets/intro/'+name+'.webp'),
   // Spec 0108: street and streetcar of the loading screen, cut from an image sent by the user.
   'assets/loading/street.webp','assets/loading/streetcar.webp',
   // Spec 0112: the subway trip, its platform (cut from an image sent by the user) and one picture per station.

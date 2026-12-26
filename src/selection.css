@@ -61,3 +61,8 @@
   .selection-name{min-height:32px;min-width:110px;font-size:12px;padding:0 12px}
 }
 @media (prefers-reduced-motion:reduce){.selection *{transition:none!important}}
+/* Spec 0162: with the intro, its balloon replaces the header; its back button takes the left hint's place. */
+.selection.intro-on .selection-header{display:none}
+.selection.intro-on .selection-hint:first-child{visibility:hidden}
+.selection.intro-on.confirmed .il{opacity:0;transition:opacity .4s}
+@media (max-width:600px){.selection.intro-on .selection-hint{display:none}}
