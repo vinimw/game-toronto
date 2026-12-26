@@ -11,16 +11,17 @@ export function memoryAura(distance,radius){
     screen:smooth(radius+AURA_REACH.screen,radius,distance),
     ground:smooth(radius+AURA_REACH.ground,radius,distance),
     object:smooth(radius+AURA_REACH.object,radius,distance),
+    settle:smooth(radius*2,radius,distance), // 0 far, 1 once arrived: the blinking calms down and stops
   };
 }
 
 // Only memories marked `aura` (for now memory 09 only) use it. The strongest screen filter among the memories the player has not opened yet, and the nearest of them (for the first hint).
 export function strongestAura(points,[x,z],isUnlocked){
-  let screen=0,nearest=null;
+  let screen=0,nearest=null,settle=0;
   for(const point of points){
     if(!point.memory.aura||isUnlocked(point.memory.id))continue;
-    const value=memoryAura(Math.hypot(point.position[0]-x,point.position[1]-z),point.memory.radius).screen;
-    if(value>screen){screen=value;nearest=point;}
+    const aura=memoryAura(Math.hypot(point.position[0]-x,point.position[1]-z),point.memory.radius);
+    if(aura.screen>screen){screen=aura.screen;nearest=point;settle=aura.settle;}
   }
-  return {screen,nearest};
+  return {screen,nearest,settle};
 }

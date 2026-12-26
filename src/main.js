@@ -671,14 +671,16 @@ function showHelp(){
   select.onchange=()=>{quality=select.value;applyQuality();};
 }
 function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hidden');}
-// Spec 0152: the screen warms up like a camera filter as the player nears a memory still closed, and says so once per memory.
-const auraLayer=$('memory-aura'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches,auraHinted=new Set();
-let auraShown=-1;
-function updateMemoryAura(time,blocked){
-  const {screen,nearest}=blocked?{screen:0,nearest:null}:strongestAura(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z],isUnlocked);
-  const value=screen<.01?0:Math.round(screen*(auraReduced?1:.82+.18*Math.sin(time*(1.6+screen*2.4)))*100)/100;
+// Spec 0152: the screen warms up like a camera filter as the player nears a memory still closed. It breathes between weak and strong, faster
+// and deeper the closer she is, and holds steady once she arrives (a slow fade, never a flash: the fastest breath is under 1.6 times a second).
+const auraLayer=$('memory-aura'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let auraShown=-1,auraPhase=0;
+function updateMemoryAura(dt,blocked){
+  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z],isUnlocked);
+  auraPhase+=dt*Math.PI*2*(.35+1.2*screen);
+  const depth=auraReduced?0:(.2+.5*screen)*(1-settle),wave=.5+.5*Math.sin(auraPhase);
+  const value=screen<.01?0:Math.round(screen*(1-depth*wave)*100)/100;
   if(value!==auraShown){auraShown=value;auraLayer.classList.toggle('hidden',!value);auraLayer.style.opacity=value;}
-  if(nearest&&screen>.2&&!auraHinted.has(nearest.memory.id)){auraHinted.add(nearest.memory.id);showToast('Something warm glows nearby. A memory is waiting.',4200);}
 }
 function showToast(msg,duration=3000){
   hideToast();const el=$('toast');el.textContent=msg;el.classList.remove('hidden');
@@ -2214,7 +2216,7 @@ function animate(now){
   }
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],isUnlocked,camera);
-  updateMemoryAura(clock,blocked);
+  updateMemoryAura(dt,blocked);
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}

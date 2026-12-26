@@ -12,6 +12,12 @@ test('the aura grows steadily as the player gets closer',()=>{
   assert.ok(memoryAura(30,radius).screen>0&&memoryAura(30,radius).ground===0,'the screen warms up well before the ground shines');
 });
 
+test('the blinking calms down as she arrives and is gone inside the radius',()=>{
+  assert.equal(memoryAura(30,4).settle,0);
+  assert.ok(memoryAura(6,4).settle>0&&memoryAura(6,4).settle<1);
+  assert.equal(memoryAura(4,4).settle,1);
+});
+
 test('only closed memories with the aura switch on the screen filter',()=>{
   const point=aura=>({memory:{id:'m',radius:4,aura},position:[0,0]});
   assert.ok(strongestAura([point(true)],[2,0],()=>false).screen>.9);

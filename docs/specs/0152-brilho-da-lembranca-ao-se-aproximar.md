@@ -12,11 +12,11 @@ Quem chega perto da memória 09 não percebe que há uma memória ali: o marcado
 
 ## Decisão
 1. **Uma regra só, pela distância** (`src/memory-aura.js`), três números de 0 a 1 que sobem de forma suave: *tela* (começa a 40 m além do raio), *chão* (12 m) e *objeto* (8 m). Dentro do raio os três estão no máximo e o E abre a memória.
-2. **Filtro de tela:** uma camada HTML com degradê radial quente (bordas âmbar, centro limpo), com a opacidade guiada pela distância e um pulso lento (sem pulso com `prefers-reduced-motion`). Sem `backdrop-filter` nem pós-processamento: custo de uma camada sobreposta, leve no iPhone.
+2. **Filtro de tela:** uma camada HTML com degradê radial quente (bordas âmbar, centro limpo). A própria tela é o aviso: ela "pisca" com uma subida e descida suave entre brilho fraco e forte, mais fundo e mais rápido quanto mais perto (de 0,35 a 1,55 vezes por segundo, sempre em fade, nunca um clarão) e fica firme ao chegar ao raio. Sem pulso com `prefers-reduced-motion`. Revisão 1: o aviso escrito ("Something warm glows nearby") saiu. Sem `backdrop-filter` nem pós-processamento: custo de uma camada sobreposta, leve no iPhone.
 3. **Chão:** um disco de luz aditivo do tamanho do alcance da memória e uma coluna de luz que sobe, ambos com uma textura de 64 px compartilhada.
-4. **Objeto:** o núcleo octaédrico ganha um halo e seis fagulhas que giram; cresce de 15% a 100% e sobe do chão conforme a pessoa chega perto.
+4. **Objeto:** um postcard (papel creme com borda, selo, linhas e um coração, desenhado num canvas de 300x200 px compartilhado) que se forma flutuando, sempre de frente para a câmera, com um halo suave e seis fagulhas pequenas em volta (fora do cartão). Cresce de 15% a 100% e sobe do chão conforme a pessoa chega perto; ao chegar, o pulso para. Revisão 1: no lugar do losango.
 5. **Só memórias fechadas:** depois de aberta, a memória volta ao anel calmo. O campo `aura:true` em `memories.js` liga tudo; só a memória 09 o tem, e um teste garante isso. As demais memórias usam o marcador de antes, sem mudança.
-6. **Aviso uma vez:** ao passar de 20% do filtro, um aviso curto (“Something warm glows nearby. A memory is waiting.”) aparece uma vez por memória e por sessão.
+6. ~~Aviso escrito uma vez~~ (removido na revisão 1: o filtro piscando já avisa).
 7. **Teste:** `?spawn=memory-market-far` começa a 34 m na calçada, olhando para o ponto.
 
 ## Alternativas consideradas
