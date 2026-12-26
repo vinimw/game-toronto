@@ -20,6 +20,14 @@ O dono quer um tutorial para o jogador novo, logo depois de escolher o personage
 - A espera do tutorial de movimento conta segundos reais (a duração do quadro é limitada em aparelhos lentos) e libera sozinha em 8 s, para ninguém travar.
 - Textos em inglês (regra do jogo). As poses são os desenhos criados pelo dono (WebP 512×768, ~50 KB cada, oito no total).
 
+- **Revisão 1 (teste do dono):**
+  - O desenho é dimensionado pela **altura** (`--tip-art-height`), não pela largura, para aceitar as imagens de corpo inteiro que vêm depois; as poses de cintura para cima continuam servindo.
+  - O postal de exemplo da dica 3 é a imagem `assets/tutorial/example-postcard.webp`; enquanto ela não existe, a moldura não aparece.
+  - **Sons** (`tip-sounds.js`, notas senoidais pelo `audioOutput` e pelo volume de sons): um par ascendente quando a dica aparece e uma nota descendente quando sai; a próxima espera 450 ms para os sons não se misturarem.
+  - As dicas de **painel** (Mapa, Inventário, Objetivos, Configurações) se completam quando o painel é aberto e fechado: o cartão some ao abrir e a próxima vem ao fechar. O botão Next continua funcionando sem abrir.
+  - **Dica da casa** depois da memória da varanda, uma vez só para quem fez o tutorial: nomeia só o que falta entre cozinhar, fazer café e pedir delivery.
+  - **Dinheiro zerado** para o jogador novo (`beginJourney`); o guia de trabalho do delivery vem depois.
+
 ## Alternativas consideradas
 - Mostrar só o botão "Next" em todas as dicas: descartado, o jogo ensina melhor quando a dica espera o jogador fazer (andar, abrir o álbum).
 - Travar todas as memórias do jogo até a primeira: descartado pelo dono; a trava é só da casa.

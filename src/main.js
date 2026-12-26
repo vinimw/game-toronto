@@ -23,7 +23,7 @@ import {createWorldMarkers} from './world-markers.js';
 import {homeEntry} from './parkwood.js';
 import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
-import {createTutorial,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
+import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
@@ -1069,10 +1069,11 @@ const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
 const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocksHome());
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
-  modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading});
+  modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 function startTutorialIfNew(){
-  if(flags.get('tutorial')==='1'){tutorial.start();return;} // test link: starts it again
-  if(tutorial.isNewPlayer(gameState.state))tutorial.start();
+  // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
+  if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
 }
 // Settings → Replay tutorial: it takes her back home, so it asks first.
 function showReplayTutorial(){

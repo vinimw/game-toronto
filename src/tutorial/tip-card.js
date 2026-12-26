@@ -32,10 +32,14 @@ export function createTipCard(parent){
       if(changed){
         art.src=ART(tip.who,tip.pose);card.dataset.who=tip.who;
         words.replaceChildren(...(touch&&tip.touch?tip.touch:tip.text).map(paragraph));
-        picture.hidden=!tip.picture;picture.dataset.picture=tip.picture??'';
+        picture.hidden=true;picture.dataset.picture=tip.picture??'';
         picture.replaceChildren();
-        if(tip.picture){const s=document.createElement('span');s.textContent=tip.picture==='postcard'?'Your postcard':'';picture.append(s);}
-        count.textContent=position?`${position.index+1} / ${position.total}`:'';
+        if(tip.picture){ // a picture that is not there yet (or fails) leaves no empty frame
+          const img=new Image();img.alt='';img.decoding='async';
+          img.onload=()=>{picture.hidden=false;};img.onerror=()=>{picture.hidden=true;};
+          img.src=assetUrl(`assets/tutorial/${tip.picture}.webp`);picture.append(img);
+        }
+        count.textContent=position&&!tip.hint?`${position.index+1} / ${position.total}`:'';
         card.classList.remove('tip-in');void card.offsetWidth;card.classList.add('tip-in');
       }
       next.textContent=tip.button??(tip.waitFor&&waiting?'Try it…':'Next');next.disabled=waiting;

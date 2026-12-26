@@ -133,3 +133,40 @@ test('a player with a saved journey is never locked in',()=>{
   const link=createTutorial({progress:()=>saved.state.progress,save:()=>saved.save(),isUnlocked:id=>saved.state.unlockedMemories.includes(id)});
   link.start();assert.equal(link.locksHome(),false);
 });
+
+import {homeHintText,beginJourney} from '../src/tutorial/tutorial.js';
+
+test('a panel tip is done when the panel was opened and closed, and "Next" works without opening it',()=>{
+  const {tutorial}=make();
+  tutorial.start();for(let i=0;i<4;i++)tutorial.advance(); // welcome, move, memories, album → map
+  assert.equal(tutorial.tip.id,'map');assert.equal(tutorial.canContinue(),true);
+  assert.equal(tutorial.update(.1,{modalOpen:true}),false);
+  assert.equal(tutorial.update(.1,{modalOpen:false}),true);
+});
+
+test('the hint after the balcony names only what is still missing at home, once',()=>{
+  const {tutorial,unlocked}=make([BED_MEMORY]);
+  tutorial.start();tutorial.skip();
+  assert.equal(tutorial.hint,null); // the balcony memory is not open yet
+  unlocked.push('home-balcony');
+  assert.match(tutorial.hint.text[0],/cook, make coffee or even order delivery\?/);
+  unlocked.push('home-kitchen','home-delivery');
+  assert.match(tutorial.hint.text[0],/you can make coffee\?/);
+  assert.doesNotMatch(tutorial.hint.text[0],/cook|delivery/);
+  tutorial.dismissHint();assert.equal(tutorial.hint,null);
+  assert.equal(homeHintText([]),null);
+  assert.equal(homeHintText(['cook','order delivery']),'Congratulations! Did you know you can cook or even order delivery? Look around the house and try to find all the memories.');
+  const done=make([BED_MEMORY,'home-balcony','home-kitchen','home-coffee','home-delivery']);done.tutorial.start();
+  assert.equal(done.tutorial.hint,null);
+});
+
+test('a new player starts with an empty wallet; a player with progress keeps theirs; the test link does not touch it',()=>{
+  const fresh=createGameState(memStorage());
+  const t1=createTutorial({progress:()=>fresh.state.progress,save:()=>fresh.save(),isUnlocked:()=>false});
+  assert.equal(fresh.state.wallet,10);
+  assert.equal(beginJourney(t1,fresh.state),true);assert.equal(fresh.state.wallet,0);assert.equal(t1.started(),true);
+  const old=createGameState(memStorage());old.unlockMemory('home-bed');
+  const t2=createTutorial({progress:()=>old.state.progress,save:()=>old.save(),isUnlocked:id=>old.state.unlockedMemories.includes(id)});
+  assert.equal(beginJourney(t2,old.state),false);assert.equal(old.state.wallet,10);assert.equal(t2.started(),false);
+  assert.equal(beginJourney(t2,old.state,{force:true}),true);assert.equal(old.state.wallet,10);
+});

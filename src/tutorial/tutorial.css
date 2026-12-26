@@ -4,8 +4,8 @@
   pointer-events: none; font-family: inherit;
 }
 .tip-card.hidden { display: none; }
-.tip-art { flex: none; width: clamp(110px, 14vw, 170px); align-self: flex-end; pointer-events: none; }
-.tip-art img { display: block; width: 100%; height: auto; user-select: none; filter: drop-shadow(0 8px 14px #0008); }
+.tip-art { flex: none; height: var(--tip-art-height, clamp(190px, 36vh, 340px)); align-self: flex-end; pointer-events: none; }
+.tip-art img { display: block; height: 100%; width: auto; user-select: none; filter: drop-shadow(0 8px 14px #0008); }
 .tip-body {
   pointer-events: auto; position: relative; margin-bottom: 18px; padding: 16px 18px 12px; min-width: 220px;
   color: var(--ink, #f6ecd6); background: var(--panel-solid, #17130fe6); border: 1px solid var(--gold, #d9ad55); border-radius: 18px;
@@ -26,7 +26,8 @@
 .tip-next:disabled { opacity: .55; cursor: default; }
 .tip-waiting .tip-next { animation: tip-nudge 1.6s ease-in-out infinite; }
 .tip-next:focus-visible, .tip-skip:focus-visible { outline: 3px solid var(--gold-bright, #f3cf7a); outline-offset: 3px; }
-.tip-picture { display: flex; align-items: center; justify-content: center; margin-top: 10px; height: 92px; border: 2px dashed var(--gold-soft, #d9ad5588); border-radius: 12px; font-size: 13px; opacity: .8; }
+.tip-picture { margin-top: 10px; border: 1px solid var(--gold-soft, #d9ad5588); border-radius: 12px; overflow: hidden; }
+.tip-picture img { display: block; width: 100%; max-height: 190px; object-fit: cover; }
 .tip-picture[hidden] { display: none; }
 
 /* Sides: left and right sit above the bottom of the screen, clear of the stick on the left and the menu on the right; top is centred. */
@@ -47,14 +48,14 @@
 @keyframes tutorial-ring { 50% { outline-color: #f3cf7a33; box-shadow: 0 0 22px 6px #f3cf7a88; } }
 
 @media (max-width: 700px), (pointer: coarse) and (max-height: 520px) {
-  .tip-art { width: 84px; }
+  .tip-art { --tip-art-height: clamp(120px, 20vh, 170px); }
   .tip-words p { font-size: 14px; }
   .tip-left, .tip-right { left: 8px; right: 8px; top: 118px; bottom: auto; transform: none; flex-direction: row; max-width: none; }
   .tip-right .tip-art img { transform: none; }
   .tip-right.tip-flip .tip-art img, .tip-left.tip-flip .tip-art img { transform: scaleX(-1); }
   .tip-top { left: 8px; right: 8px; transform: none; max-width: none; }
   .tip-body { min-width: 0; flex: 1; }
-  .tip-picture { height: 64px; }
+  .tip-picture img { max-height: 110px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tip-in, .tip-waiting .tip-next, .tutorial-spotlight { animation: none; }
