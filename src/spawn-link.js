@@ -26,12 +26,13 @@ import {downtownAnchors} from './downtown-east.js'; // Spec 0119
 import {couchMonsterAnchors} from './couch-monster.js'; // Spec 0143
 import {parkBenchAnchors} from './park-bench.js'; // Spec 0146
 import {loblawsMemoryAnchors} from './loblaws-memory.js'; // Spec 0151
+import {casaLomaMemoryAnchors} from './casa-loma-memory.js'; // Spec 0154
 import {exhibitionAnchors} from './exhibition-place.js'; // Spec 0133
 import {campusAnchors} from './uoft-campus.js'; // spec 0147
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [residentTestSpawn(),...riverdaleAnchors(),...downtownAnchors(),...exhibitionAnchors(),...campusAnchors(list),...couchMonsterAnchors(),...parkBenchAnchors(),...loblawsMemoryAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
+  return [residentTestSpawn(),...riverdaleAnchors(),...downtownAnchors(),...exhibitionAnchors(),...campusAnchors(list),...couchMonsterAnchors(),...parkBenchAnchors(),...loblawsMemoryAnchors(),...casaLomaMemoryAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
     ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`

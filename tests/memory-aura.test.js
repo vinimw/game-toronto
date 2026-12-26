@@ -31,6 +31,7 @@ test('every memory with a spot in the city has the aura, and the home memories d
   assert.equal(hasAura({regionId:'toronto',trigger:{type:'purchase'}}),false,'memories that open by an interaction have no spot');
   assert.ok(memories.some(memory=>memory.id==='loblaws-market'&&hasAura(memory)));
   assert.ok(memories.some(memory=>memory.id==='park-bench'&&hasAura(memory)));
+  assert.ok(memories.some(memory=>memory.id==='casa-loma'&&hasAura(memory)));
   assert.equal(hasAura({regionId:'toronto'}),true,'a memory added later has it by default');
   assert.equal(hasAura({regionId:'toronto',aura:false}),false);
 });
