@@ -612,6 +612,9 @@
   .postcard[data-scene=park] .postcard-picture img.postcard-motion, .postcard[data-scene=market] .postcard-picture img.postcard-motion { inset: 0; width: auto; max-width: 100%; height: 100%; margin: auto; -webkit-mask: none; mask: none; }
 }
 
-/* Spec 0152: the warm filter over the whole screen while a memory that is still closed is close. Opacity is set from main.js. */
+/* Spec 0152: the filter over the whole screen while a memory that is still closed is close. The gold glow sits at the edges; the dark layer
+   inside it fades in and out (main.js sets both opacities). */
 .memory-aura{position:absolute;inset:0;z-index:1;pointer-events:none;
   background:radial-gradient(ellipse at 50% 55%,rgba(255,226,170,.06) 30%,rgba(255,205,120,.28) 72%,rgba(255,176,96,.55) 100%)}
+.memory-aura-dark{position:absolute;inset:0;opacity:0;
+  background:radial-gradient(ellipse at 50% 52%,rgba(18,10,28,.28) 0%,rgba(18,10,28,.5) 45%,rgba(10,5,20,.82) 100%)}

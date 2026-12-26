@@ -21,6 +21,8 @@ Quem chega perto da memória 09 não percebe que há uma memória ali: o marcado
 
 Teste no Mac: a primeira piscada (até 1,55 Hz, profundidade 0,7) ficou frenética a 10 m; baixada para até 1 Hz e profundidade 0,15 a 0,55. O postcard (1,2 x 0,8 m) cobria o tronco da personagem; ficou 0,96 x 0,64 m e mais alto.
 
+Revisão 2 (o efeito estava sutil): a tela agora escurece e volta. Uma camada escura (centro 28% a bordas 82%) sobe e desce em fade por cima do brilho dourado das bordas, com profundidade de 35% a 100% conforme a aproximação (a velocidade continua suave, 0,2 a 0,65 vezes por segundo) e para ao chegar ao raio, com a tela dourada e limpa. Novo **sino da memória** (`src/memory-chime.js`, `public/assets/audio/memory-chime.mp3`, 3,6 s, 44 KB, sintetizado por `tools/art/build_memory_chime.mjs`, sem samples): sinos de vidro em ré maior pentatônica sobre um brilho que cresce. Toca enquanto uma memória fechada está perto, mais alto e mais seguido quanto mais perto (de 6,5 s a 3,2 s entre toques), segue o interruptor Sounds e o volume do Config e é diferente do som de abrir o postcard. Afeta também 0120/0121 (mesma saída de áudio) e `tools/check-pages-dist.mjs`.
+
 ## Alternativas consideradas
 - Pós-processamento (bloom, vinheta no shader): pesado demais para o iPhone, que já travou ao carregar a cidade (0148, 0149).
 - `backdrop-filter` ou `mix-blend-mode` sobre o canvas: força o navegador a recompor o WebGL a cada quadro.

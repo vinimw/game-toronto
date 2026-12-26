@@ -36,3 +36,9 @@ test('?spawn=memory-market-far starts a short walk away: the filter is on, the g
   assert.ok(gap>30&&gap<40);
   assert.ok(aura.screen>0&&aura.screen<.3&&aura.ground===0&&aura.object===0);
 });
+
+test('the memory chime gets louder and more frequent as she nears',async()=>{
+  const {chimeEvery,chimeGain}=await import('../src/memory-chime.js');
+  assert.ok(chimeEvery(1)<chimeEvery(.1)&&chimeGain(1)>chimeGain(.1));
+  assert.ok(chimeGain(0)>0&&chimeGain(1)<=1&&chimeEvery(1)>2);
+});
