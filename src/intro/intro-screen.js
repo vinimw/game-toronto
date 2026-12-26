@@ -123,19 +123,12 @@ export function createIntro({steps,landscape,portrait,reveal}){
     if(key==='arrowright'||(key==='enter'&&!event.target.closest?.('button'))){event.preventDefault();show(index+1);}
     else if(key==='arrowleft'&&index>0){event.preventDefault();show(index-1);}
   });
-  // Parallax: layers at different depths follow the pointer; on touch screens (and with no pointer) they drift slowly.
-  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let tx=0,ty=0,x=0,y=0,pointerAt=-1e9;
-  if(!calm){
-    addEventListener('pointermove',event=>{
-      if(event.pointerType==='touch')return;
-      tx=event.clientX/innerWidth*2-1;ty=event.clientY/innerHeight*2-1;pointerAt=performance.now();
-    },{passive:true});
+  // Parallax: the layers drift slowly and endlessly, each at its own depth (--px/--py, -1..1, drive the CSS).
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const frame=now=>{
       if(!element.isConnected)return;
-      if(now-pointerAt>4000){tx=Math.sin(now/3600)*.7;ty=Math.cos(now/4700)*.45;}
-      x+=(tx-x)*.06;y+=(ty-y)*.06;
-      element.style.setProperty('--px',x.toFixed(3));element.style.setProperty('--py',y.toFixed(3));
+      element.style.setProperty('--px',(Math.sin(now/3800)*.85).toFixed(3));
+      element.style.setProperty('--py',(Math.sin(now/5100+1.3)*.6).toFixed(3));
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);

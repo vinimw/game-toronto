@@ -27,7 +27,7 @@
 .il-lid{position:absolute;border-radius:50%;background-repeat:no-repeat;rotate:var(--tilt);transform-origin:50% 0;scale:1 0;animation:il-blink 5.2s infinite}
 .il-lid:after{content:'';position:absolute;left:4%;right:4%;bottom:22%;height:46%;border-bottom:max(2px,calc(3.2*var(--u))) solid #2a1812;border-radius:0 0 50% 50%}
 .il-fig.front{z-index:2}
-@keyframes il-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(calc(-3*var(--u))) scale(1.008,1.014)}}
+@keyframes il-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.008,1.016)}}
 @keyframes il-blink{0%,93%,100%{scale:1 0}95.5%,97.5%{scale:1 1}}
 .il-ticks{--w:40;--h:46;height:calc(46*var(--u));pointer-events:none}
 .il-ticks i{position:absolute;left:50%;bottom:calc(-42*var(--u));width:calc(5*var(--u));height:calc(26*var(--u));margin-left:calc(-2.5*var(--u));border-radius:calc(3*var(--u));background:#ffd24d;transform-origin:50% 240%;animation:il-tick 1.8s ease-in-out infinite}
@@ -154,8 +154,9 @@
 .il-logo{translate:calc(var(--px)*-3*var(--u)) calc(var(--py)*-2*var(--u))}
 .il-card,.il-bubble{translate:calc(var(--px)*4*var(--u)) calc(var(--py)*3*var(--u))}
 .il-bar{translate:calc(var(--px)*5*var(--u)) calc(var(--py)*3*var(--u))}
-.il-fig{translate:calc(var(--px)*14*var(--u)) calc(var(--py)*8*var(--u))}
-.il-bubble .il-fig{translate:calc(var(--px)*10*var(--u)) calc(var(--py)*6*var(--u))}
+/* The drawings are cut flat at the bottom: they only ever sit lower than the card or bar that hides that edge. */
+.il-fig{translate:calc(var(--px)*14*var(--u)) calc((var(--py)*3 + 6)*var(--u))}
+.il-bubble .il-fig{translate:calc(var(--px)*10*var(--u)) 0}
 .il-polaroid{translate:calc(var(--px)*12*var(--u)) calc(var(--py)*8*var(--u))}
 .il-tab{translate:calc(var(--px)*9*var(--u)) calc(var(--py)*5*var(--u))}
 .il-ticks{translate:calc(var(--px)*18*var(--u)) calc(var(--py)*10*var(--u))}
