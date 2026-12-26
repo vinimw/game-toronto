@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {seeded} from './geo.js';
 import {groundY} from './toronto-ground.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {bareTrees,splitLeafGroups,hasLeafSplit,leafMaterialOf} from './tree-season.js'; // spec 0184
 
 // Street-tree species of the Toronto scene (docs/specs/0017). Maples and oaks near the walk use
 // High Park's own GLBs (toronto-park-edge.js); every other tree uses the "Handpainted Tree Pack"
@@ -81,6 +82,13 @@ function impostor(pack,name){
   // Light is baked into the picture (a lit material would darken the back faces); fog still applies.
   const material=new THREE.MeshBasicMaterial({map:texture,alphaTest:.5,side:THREE.DoubleSide,color:new THREE.Color(.9,.9,.88)});
   material.userData.snowImpostor=true; // spec 0172
+  // spec 0184: in the snow theme the far tree is bare: its green and gold leaf pixels are dropped and the grey trunk and boughs stay.
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uBare=bareTrees;
+    shader.fragmentShader='uniform float uBare;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      if(uBare>.5){float hi=max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b),lo=min(min(diffuseColor.r,diffuseColor.g),diffuseColor.b);if(hi>.02&&(hi-lo)/hi>.22)discard;}`);
+  };
+  material.customProgramCacheKey=()=>'tree-impostor-bare';
   const result={geometry,material,height};
   cache.set(name,result);return result;
 }
@@ -123,7 +131,9 @@ export function buildSpeciesTrees(trees,{far=()=>false,quality='high',chunk=()=>
       const near=quality==='high'&&!list.some(far);
       model.traverse(part=>{
         if(!part.isMesh)return;
-        const mesh=new THREE.InstancedMesh(part.geometry,lit(part.material),list.length);
+        // spec 0184: a broadleaf tree is drawn in two groups, bark and leaf cards; while it snows the leaf material is not drawn.
+        const material=lit(part.material),split=hasLeafSplit(name)?splitLeafGroups(part.geometry,name):null;
+        const mesh=new THREE.InstancedMesh(part.geometry,split?[material,leafMaterialOf(material)]:material,list.length);
         mesh.name='toronto:trees:'+key;place(mesh,list,height,part.matrixWorld);
         mesh.castShadow=near;mesh.receiveShadow=true;mesh.computeBoundingSphere();
         root.add(mesh);
