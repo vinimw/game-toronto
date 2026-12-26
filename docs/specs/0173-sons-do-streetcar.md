@@ -41,5 +41,8 @@ O dono ouviu a revisão 1 e disse que ainda não parecia o bonde real (sem dizer
 - Medida (diferença média de espectro em terços de oitava, cruzeiro do vídeo contra o render): a 5,2 dB, b 2,7 dB, c 2,5 dB. Sino e aviso ficaram entre 8 e 19 dB nas três, porque o trecho do vídeo tem ruído de fundo; essa medida não distingue as versões e não substitui ouvir.
 - Se a síntese não chegar perto, o caminho é uma gravação de bonde com licença CC0 (a rede deste ambiente bloqueia os sites de sons; precisaria liberar o host).
 
+## Revisão 3 (2026-12-26)
+O dono ouviu as três versões e escolheu a **b**. Ela é a única que fica: removidos a versão a (motor tonal), a c (zumbido elétrico) e o parâmetro `?streetcarSound=`. O som final é o descrito na revisão 2 para a b: ruído de rodas em faixa média, pancadas de trilho a cada 7 m, chiado de freio, sino grave e aviso pulsante das portas.
+
 ## Notas posteriores
 *(append-only)*

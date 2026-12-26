@@ -1074,7 +1074,7 @@ function useHomeCamera(on){
   }
 }
 const streetSounds=createStreetSounds(); // spec 0121
-const streetcarSounds=createStreetcarSounds({profile:new URLSearchParams(location.search).get('streetcarSound')??undefined}); // spec 0173; `?streetcarSound=a|b|c` picks a take to compare
+const streetcarSounds=createStreetcarSounds(); // spec 0173
 const postcardSounds=createPostcardSounds(); // spec 0123
 const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
