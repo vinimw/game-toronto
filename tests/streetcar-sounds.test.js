@@ -1,7 +1,7 @@
 // Spec 0173: the numbers behind the streetcar's sounds (the Web Audio part is heard, not tested).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CRUISE,GAINS,HEARD,carLoudness,doorCue,motorLevel,motorPitch} from '../src/streetcar-sounds.js';
+import {BELL,bellDue,CRUISE,GAINS,HEARD,carLoudness,doorCue,motorLevel,motorPitch} from '../src/streetcar-sounds.js';
 
 test('the whine rises with speed',()=>{
   assert.ok(motorPitch(0)<motorPitch(10)&&motorPitch(10)<motorPitch(CRUISE));
@@ -20,4 +20,8 @@ test('a car is loud beside her, faint in the distance and gone past HEARD',()=>{
 test('the doors make a sound when they start to open and when they start to close',()=>{
   assert.equal(doorCue('running','opening'),'open');assert.equal(doorCue('opening','open'),null);
   assert.equal(doorCue('open','closing'),'close');assert.equal(doorCue('closing','closing'),null);assert.equal(doorCue('closing','running'),null);
+});
+test('the bell rings once while a moving car slows into its stop',()=>{
+  assert.ok(bellDue(BELL.from-1,8,false));assert.ok(!bellDue(BELL.from-1,8,true));
+  assert.ok(!bellDue(BELL.to-1,8,false));assert.ok(!bellDue(BELL.from+20,8,false));assert.ok(!bellDue(20,.5,false));
 });

@@ -27,5 +27,12 @@ Três vozes de áudio ativas só perto da linha; nada é criado antes do primeir
 ## Resultado
 `src/streetcar-sounds.js` novo, ligado em `src/main.js` (volume e atualização por quadro); `tests/streetcar-sounds.test.js`. Verificado no Chromium: o contexto de áudio roda, os carros próximos entram em `streetcarSoundReview()` e não há erro. O timbre em si depende de ouvir; validação do dono pendente.
 
+## Revisão 1 (2026-12-26)
+O dono enviou o vídeo de referência da TTC (12 s, áudio do bonde chegando a uma parada). Os sons continuam sintetizados; o áudio do vídeo não entra no jogo. Medido no áudio (FFT):
+- **Motor**: zumbido de meio, quase estável entre 310 e 340 Hz ao andar (grave de 90 a 140 Hz só ao frear), e pouca energia abaixo de 250 Hz (15 a 20%). O motor passou a ir de 130 a 330 Hz, com filtro mais aberto, e o ruído das rodas passou de grave (160 Hz) para faixa média (centro em 330 Hz).
+- **Sino**: uma batida metálica a cerca de 3,9 s, com parciais em 190, 287, 366 e 425 Hz, que some em cerca de 0,3 s. Novo som: duas batidas, tocadas uma vez quando o carro se aproxima da parada (entre 40 e 12 m dela).
+- **Aviso das portas**: tom perto de 1,55 kHz (com harmônico em 3,4 kHz) pulsando a cerca de 6 vezes por segundo. Substitui os três bips. A duração (1,3 s) é estimativa minha.
+- **Estimado, não medido**: volumes relativos, a duração do aviso, o momento do sino em relação à parada e o sopro/batida das portas (o trecho do vídeo não traz a porta abrindo de forma clara).
+
 ## Notas posteriores
 *(append-only)*
