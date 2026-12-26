@@ -1,0 +1,31 @@
+# 0173 · Sons do streetcar: motor elétrico e portas
+
+- **Status:** implementada (validação do dono pendente)
+- **Data:** 2026-12-26
+- **Área:** ui, performance
+- **Depende de:** 0099 (o 512 St Clair e suas portas), 0138 (a linha 510 de Spadina), 0121 (saída de áudio e volume "Sound" da Config)
+- **Afeta:** 0121; `src/streetcar-sounds.js`, `src/main.js`
+- **Specs lidas antes de começar:** 0099, 0121, 0138
+
+## Contexto
+O dono notou que o streetcar é silencioso. Pediu o som das portas abrindo e um barulhinho elétrico dele andando.
+
+## Decisão
+- **Sintetizados no navegador** (Web Audio), sem arquivos novos para baixar e sem licença a registrar.
+- **Motor**: dois osciladores (serra e triângulo) por um filtro passa-baixa, cuja altura sobe com a velocidade (110 a 440 Hz, topo em 28 m/s), mais um ruído marrom grave de rodas nos trilhos. Parado, fica mudo; os sons de aceleração e frenagem vêm da própria velocidade do carro.
+- **Portas**: ao começar a abrir, um sopro de ar e uma batida grave. Ao começar a fechar, três bips de aviso, o sopro e a batida.
+- **Distância**: os até 3 carros mais próximos (das duas linhas) soam, com volume que cai com a distância e some aos 110 m. Dentro do carro, o som é constante e mais abafado.
+- **Volume**: segue o controle "Sound volume" e a chave "Sounds" da Config. Mudo dentro de casa e na tela de carregamento.
+
+## Alternativas consideradas
+- Gravações CC0 de streetcar: sem fonte confirmada de licença e mais um download; a síntese basta e acompanha a velocidade de graça.
+- Um som por carro sem limite: custo de áudio no celular; limitado a 3 vozes.
+
+## Impactos e riscos
+Três vozes de áudio ativas só perto da linha; nada é criado antes do primeiro toque (o áudio já fica bloqueado até lá). A altura usa 28 m/s como topo (velocidade da PR 171); com 11 m/s o som fica mais grave, sem quebrar.
+
+## Resultado
+`src/streetcar-sounds.js` novo, ligado em `src/main.js` (volume e atualização por quadro); `tests/streetcar-sounds.test.js`. Verificado no Chromium: o contexto de áudio roda, os carros próximos entram em `streetcarSoundReview()` e não há erro. O timbre em si depende de ouvir; validação do dono pendente.
+
+## Notas posteriores
+*(append-only)*
