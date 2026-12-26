@@ -21,6 +21,7 @@ import {LOBLAWS_MEMORY} from '../src/loblaws-memory.js';
 import {CASA_LOMA_MEMORY} from '../src/casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from '../src/library-memory.js';
 import {MUJAE_MEMORY} from '../src/mujae-memory.js';
+import {COLISEUM_MEMORY} from '../src/coliseum-memory.js';
 
 test('location uses the OSM footway by the Nature Centre and matches its scene marker',async()=>{
   const data=JSON.parse(await readFile(new URL('../public/data/high-park.osm.json',import.meta.url)));
@@ -36,7 +37,7 @@ test('location uses the OSM footway by the Nature Centre and matches its scene m
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius+.01,z]),null);
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius-.01,z]),point);
   // Specs 0146 and 0151: the Toronto memories with a place of their own (the park bench, the Loblaws sidewalk) are at spots in local metres.
-  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY],['mujae',MUJAE_MEMORY]]);
+  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY],['mujae',MUJAE_MEMORY],['coliseum',COLISEUM_MEMORY]]);
   assert.deepEqual(resolveMemoryPoints('toronto',{...world,mode:'demo'},stats.canWalk),[]);
   assert.deepEqual(resolveMemoryPoints('high-park',{...world,features:[]},stats.canWalk),[]);
 });
