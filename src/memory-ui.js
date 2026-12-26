@@ -51,6 +51,8 @@ function effectsMarkup(rarity){
 const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
   `<img class="postcard-motion postcard-motion-${name}" ${pictureAttribute('/assets/memories/'+motion+'-'+name+'.webp')} alt="" aria-hidden="true">`).join('');
 
+// Spec 0168: the sealed labels end in the memory's number ("HOME · MEMORY 01"); the number is dropped when shown, in every language.
+export const unnumbered=label=>String(label??'').replace(/\s*\d+\s*$/u,'');
 // In letters; a Korean one is as wide as two.
 const titleWidth=title=>title.length+(title.match(/[\uac00-\ud7a3]/g)?.length??0);
 // Spec 0123: paper, stamp and drawings are pictures; every word is text. Spec 0142: with a `scene` the whole card is one picture, stamp and
@@ -63,7 +65,7 @@ function postcardMarkup(memory,rarity){
         ${rarity==='normal'?'':`<p class="postcard-rarity" lang="en"><span>${RARITIES[rarity]}</span></p>`}</div>
       ${memory.scene?'':decor('sparkles-top')+decor('sparkles-bottom')+decor('stamp')+decor('branch')}
       <div class="postcard-words">
-        <p class="postcard-label">${decor('leaves-left')}<span>${text(memory.label)}</span>${decor('leaves-right')}</p>
+        <p class="postcard-label">${decor('leaves-left')}<span>${text(unnumbered(memory.label))}</span>${decor('leaves-right')}</p>
         <h2 id="modal-title" class="postcard-title">${text(memory.title)}</h2>
         ${decor('divider')}
         <div class="postcard-message">${memory.paragraphs.map((p,i)=>`<p>${i===last?`<span class="postcard-closing">${text(p)}</span>${decor('heart')}`:text(p)}</p>`).join('')}</div>

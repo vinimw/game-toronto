@@ -49,13 +49,13 @@
 button.album-tile { box-shadow: 0 0 0 3px #fff9f0, 0 3px 9px #6b524040; transition: transform 140ms ease; }
 button.album-tile:hover { transform: translateY(-2px); }
 button.album-tile[aria-pressed=true] { box-shadow: 0 0 0 3px #fffbe9, 0 0 0 6px #f6c453, 0 0 18px 6px #f8cc6480; }
-.album i { position: absolute; top: 7px; left: 7px; min-width: 38px; padding: 3px 9px; border-radius: 14px; background: #fdf3e8; color: #2b3b34; font-size: 16px; line-height: 1.25; text-align: center; }
+
 .album-cover { position: absolute; inset: 0; background: linear-gradient(#f3cdd3 0 45%, #a9bf9a 45%, #7d9f7c); }
 .album-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .album-cover img[hidden] { display: none; }
 
 .album-tile-locked { background: linear-gradient(#928893, #857b87); color: #e4dbe0; box-shadow: 0 0 0 2px #fff9f0; }
-.album-tile-locked i { background: #d9d0cf; }
+
 .album-tile-locked b { position: absolute; inset: 0; display: grid; place-items: center; font: 600 clamp(30px, 5cqw, 56px)/1 'DM Sans', system-ui, sans-serif; }
 .album-tile-locked svg:first-child { position: absolute; bottom: 0; left: 0; width: 100%; fill: #7a707e; stroke: none; }
 .album-tile-locked b + svg { position: absolute; right: 8%; bottom: 9%; width: 19%; stroke: none; color: #f6efec; }
@@ -63,7 +63,7 @@ button.album-tile[aria-pressed=true] { box-shadow: 0 0 0 3px #fffbe9, 0 0 0 6px 
 
 .album-panel { padding: 16px 16px 20px; border-radius: 22px; background: #fffaf3; box-shadow: 0 3px 16px #6b524024; }
 .album-panel-picture { position: relative; aspect-ratio: 1.75; border-radius: 18px; overflow: hidden; }
-.album-panel-picture i { top: 12px; left: 14px; min-width: 52px; border-radius: 18px; font-size: 21px; }
+
 .album-panel-picture em { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 13px 6px 9px; border: 2px solid #ffffffd9; border-radius: 18px; background: #2b7a43; color: #fff; font-size: 13px; font-style: normal; font-weight: 600; }
 .album-panel-picture em svg { width: 17px; stroke-width: 3.4; }
 /* The kind of memory (normal, rare, legendary): only on unlocked ones. */
@@ -125,7 +125,6 @@ button.album-tile[aria-pressed=true] { box-shadow: 0 0 0 3px #fffbe9, 0 0 0 6px 
   .album-header p { font-size: 15px; }
   .album-header-art { opacity: .75; }
   .album-grid { gap: 11px; }
-  .album i { min-width: 32px; font-size: 14px; }
   .album-panel h3 { font-size: 24px; }
 }
 /* Phones in portrait: the selected memory in a short row above the blocks. */
@@ -143,7 +142,6 @@ button.album-tile[aria-pressed=true] { box-shadow: 0 0 0 3px #fffbe9, 0 0 0 6px 
   .album-panel { order: -1; display: grid; grid-template-columns: 42% 1fr; gap: 12px; padding: 12px; }
   .album-panel-empty { display: block; padding: 24px; }
   .album-panel-picture { aspect-ratio: auto; min-height: 130px; }
-  .album-panel-picture i { top: 7px; left: 7px; min-width: 36px; font-size: 15px; }
   .album-panel-picture em { top: auto; right: auto; bottom: 7px; left: 7px; padding: 3px 9px 3px 6px; font-size: 11px; }
   .album-panel-picture em svg { width: 13px; }
   .album-panel h3 { margin: 0; font-size: 20px; }

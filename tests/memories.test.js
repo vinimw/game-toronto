@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {createGameState} from '../src/game-state.js';
 import {ALBUM_SLOTS,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
-import {ENTRANCE_MS,memoryMarkup} from '../src/memory-ui.js';
+import {ENTRANCE_MS,memoryMarkup,unnumbered} from '../src/memory-ui.js';
 import {albumMarkup,albumProgress,albumSlots} from '../src/memory-album.js';
 import {LANGUAGES} from '../src/memory-texts.js';
 import {createProgression,validateDefinitions} from '../src/progression.js';
@@ -100,7 +100,7 @@ test('the bed memory is a postcard in real text, in English by default and in ea
   for(const code of Object.keys(LANGUAGES)){
     const html=memoryMarkup(bed,false,{language:code}),words=MEMORY_WORDS['home-bed'][code];
     assert.equal(words.paragraphs.length,4,code);
-    for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),code+': '+part);
+    for(const part of [unnumbered(words.label),words.title,...words.paragraphs])assert.ok(html.includes(part),code+': '+part);
     assert.match(html,new RegExp(`class="postcard" lang="${code}"`));
     assert.match(html,new RegExp(`data-memory-language="${code}" aria-pressed="true"`));
     assert.equal(html.match(/aria-pressed="true"/g).length,1);
@@ -161,7 +161,7 @@ test('the entrance plays only when asked for, and the words are on the page from
 test('each memory has its own block: unlocking one opens that block and no other',()=>{
   const numbers=memories.map(m=>m.number);
   assert.equal(new Set(numbers).size,memories.length);assert.ok(numbers.every(n=>Number.isInteger(n)&&n>0));
-  assert.equal(bed.number,1,'the postcard says memory 01');
+  assert.equal(bed.number,1,'the slot order stays internal');
   assert.equal(albumSlots(memories).length,ALBUM_SLOTS);
   for(const memory of memories){
     const html=albumMarkup(memories,save(memory.id),{selected:memory.id});
@@ -234,7 +234,7 @@ test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06
     assert.equal(memory.number,number,'as its postcard says');assert.equal(rarityOf(memory),'normal');
     for(const language of Object.keys(LANGUAGES)){
       const html=memoryMarkup(memory,false,{language}),words=MEMORY_WORDS[memory.id][language];
-      for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),language+': '+part);
+      for(const part of [unnumbered(words.label),words.title,...words.paragraphs])assert.ok(html.includes(part),language+': '+part);
       assert.ok(words.label.endsWith('0'+number));
       assert.deepEqual([...html.matchAll(/class="postcard-motion postcard-motion-(\w+)"/g)].map(m=>m[1]),layers);
     }
@@ -268,9 +268,17 @@ test('spec 0142: memory 07 opens after an iced coffee at Second Cup, and nothing
   assert.deepEqual(buy('second-cup','iced-coffee'),['second-cup']);assert.deepEqual(buy('second-cup','iced-coffee'),[],'only the first time');
   for(const language of Object.keys(LANGUAGES)){
     const html=memoryMarkup(cup,false,{language}),words=MEMORY_WORDS['second-cup'][language];
-    for(const part of [words.label,words.title,...words.paragraphs])assert.ok(html.includes(part),language+': '+part);
+    for(const part of [unnumbered(words.label),words.title,...words.paragraphs])assert.ok(html.includes(part),language+': '+part);
     assert.match(html,/data-scene="cafe"/);assert.match(html,/second-cup-scene\.webp/);assert.doesNotMatch(html,/postcard-stamp/,'the stamp is part of the picture');
   }
   for(const name of ['scene','illustration','tassel','hand','flowers','steam','glow','blink'])assert.ok(LOCKED_FILES.includes(`assets/memories/second-cup-${name}.webp`),name);
   assert.ok(LOCKED_FILES.includes(cup.cover.src.slice(1)));
+});
+
+test('spec 0168: the album and the postcard never show the memory number',async()=>{
+  assert.equal(unnumbered('HOME · MEMORY 01'),'HOME · MEMORY');
+  assert.equal(unnumbered('CASA · LEMBRANÇA 02'),'CASA · LEMBRANÇA');
+  assert.equal(unnumbered('우리 집 · 추억 03'),'우리 집 · 추억');
+  const html=albumMarkup(memories,save(bed.id),{selected:bed.id});
+  assert.ok(!/<i>\d+<\/i>/.test(html)&&!/Memory \d/.test(html),'no numbers in the album');
 });
