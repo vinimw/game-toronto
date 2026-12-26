@@ -14,9 +14,9 @@ O dono aprovou o efeito da 0152 na memória 09 (tela que escurece e volta, postc
 1. **Padrão por região:** `hasAura(memory)` vale para toda memória cuja região não seja `parkwood-home`, e `aura:false` na memória desliga. Assim as lembranças futuras da cidade já nascem com o efeito, e o campo `aura:true` da 0152 deixa de ser necessário.
 2. **Quais ficam com o efeito hoje:** a 08 (banco do Churchill Park), a 09 (Loblaws) e a memória do High Park (`memory-001`, perto do Nature Centre). A 07 (Second Cup) abre ao comprar um iced coffee e não tem ponto no chão; as 01 a 06 são da casa. Nenhuma delas muda.
 3. **Altura do marcador:** o brilho pergunta ao chão (`standAt`) e, se ele não existir (o parque), ao terreno (`terrain`), para não ficar enterrado como na primeira versão da 0152.
-4. **Teste:** `?spawn=memory-bench-far` começa a uns 46 m da memória 08, no gramado, olhando para o ponto; `?spawn=memory-market-far` (0152) já leva à 09.
+4. **Teste:** `?spawn=memory-bench-far` começa a uns 46 m da memória 08, no gramado aberto a sudoeste do banco, olhando para o ponto; `?spawn=memory-market-far` (0152) já leva à 09.
 
-5. **Revisão 1: o postcard aparece de mais longe.** O dono pediu uns 20 m a mais. O postcard começa a se formar a 28 m do raio da memória (era 8 m), o chão e a coluna a 30 m (nunca depois do postcard) e o filtro a 45 m. De longe um cartão de 1 m seria um ponto, então ele é desenhado maior quanto mais longe (até 2,6 vezes) e volta ao tamanho real no ponto. O resto fica como aprovado: a tela pulsa até chegar e fica firme.
+5. **Revisão 1: o postcard aparece de mais longe.** O dono pediu uns 20 m a mais. O postcard começa a se formar a 28 m do raio da memória (era 8 m), o chão e a coluna a 30 m (nunca depois do postcard) e o filtro a 45 m. De longe um cartão de 1 m seria um ponto, então ele é desenhado maior quanto mais longe (até 3,2 vezes) e volta ao tamanho real no ponto. O resto fica como aprovado: a tela pulsa até chegar e fica firme.
 6. **Links de teste mais atrás:** `?spawn=memory-market-far` fica a 52 m da memória 09 e `?spawn=memory-bench-far` a 46 m da 08, para ver o postcard aparecer ao andar.
 
 ## Alternativas consideradas
