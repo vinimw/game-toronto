@@ -9,9 +9,12 @@ import {night} from './night-lighting.js';
 
 export const snowCover={value:0};
 
-const eligible=material=>Boolean(
-  (material.isMeshLambertMaterial||material.isMeshStandardMaterial||material.isMeshPhongMaterial)&&!material.transparent&&!material.userData?.noSnow);
-const ANCHOR='#include <normal_fragment_maps>';
+const lit=material=>Boolean(material.isMeshLambertMaterial||material.isMeshStandardMaterial||material.isMeshPhongMaterial);
+// Far trees are two crossed pictures drawn unlit (src/toronto-tree-models.js): they mark themselves, and the cover whitens their crown.
+const impostor=material=>Boolean(material.isMeshBasicMaterial&&material.userData?.snowImpostor);
+const eligible=material=>Boolean((lit(material)&&!material.transparent||impostor(material))&&!material.userData?.noSnow);
+const MARK='uniform float uSnowCover;';
+const ANCHOR='#include <normal_fragment_maps>',IMPOSTOR_ANCHOR='#include <map_fragment>';
 const COVER=`
 	{
 		vec3 snowUp=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
@@ -20,10 +23,25 @@ const COVER=`
 		diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.97),uSnowCover*snowFacing*mix(.5,.94,smoothstep(.1,.4,snowLum)));
 	}
 `;
-export function addSnowCover(shader){
-  if(!shader.fragmentShader.includes(ANCHOR))return false;
+// Leaf cards (alpha-tested foliage) have normals that point sideways, so the crown is frosted by how much it faces the sky instead.
+const LEAVES=`
+	{
+		vec3 snowUp=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+		float snowFacing=smoothstep(.4,.85,dot(normal,snowUp)*.5+.5);
+		diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.97),uSnowCover*snowFacing*.86);
+	}
+`;
+const CROWN=`
+	diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.99),uSnowCover*(.2+.6*smoothstep(.4,.85,vMapUv.y))*step(.5,diffuseColor.a));
+`;
+// Idempotent: other code re-wraps a material's compile hook (src/streetcar-tunnel.js cutOpening reads `material.onBeforeCompile`, which
+// already carries the cover, and sets it back), so the hook can run twice on one shader. Declaring the uniform twice breaks the program.
+export function addSnowCover(shader,{leaves=false,basic=false}={}){
+  if(shader.fragmentShader.includes(MARK))return true;
+  const anchor=basic?IMPOSTOR_ANCHOR:ANCHOR;
+  if(!shader.fragmentShader.includes(anchor))return false;
   shader.uniforms.uSnowCover=snowCover;
-  shader.fragmentShader='uniform float uSnowCover;\n'+shader.fragmentShader.replace(ANCHOR,ANCHOR+COVER);
+  shader.fragmentShader=MARK+'\n'+shader.fragmentShader.replace(anchor,anchor+(basic?CROWN:leaves?LEAVES:COVER));
   return true;
 }
 // Hooks the materials' compile step once: their own onBeforeCompile (and cache key) run first, then the cover is added.
@@ -33,13 +51,15 @@ export function installSnowCover(){
   const proto=THREE.Material.prototype,compile=proto.onBeforeCompile,key=proto.customProgramCacheKey;
   const own=(material,store,original)=>Object.hasOwn(material,store)?material[store]:original;
   const keep=(material,store,fn)=>Object.defineProperty(material,store,{value:fn,writable:true,configurable:true,enumerable:false});
+  const kind=material=>impostor(material)?'|snow-crown':material.alphaTest>0?'|snow-leaves':'|snow-cover';
   Object.defineProperty(proto,'onBeforeCompile',{configurable:true,
     set(fn){keep(this,'_snowCompile',fn);},
     get(){
       const inner=own(this,'_snowCompile',compile);
       if(!eligible(this))return inner;
-      const wrapped=function(shader,renderer){inner.call(this,shader,renderer);addSnowCover(shader);};
-      wrapped.toString=()=>inner.toString()+'|snow-cover';
+      const options={leaves:this.alphaTest>0,basic:impostor(this)};
+      const wrapped=function(shader,renderer){inner.call(this,shader,renderer);addSnowCover(shader,options);};
+      wrapped.toString=()=>inner.toString()+kind(this);
       return wrapped;
     }});
   Object.defineProperty(proto,'customProgramCacheKey',{configurable:true,
@@ -47,7 +67,7 @@ export function installSnowCover(){
     get(){
       const inner=own(this,'_snowKey',key);
       if(!eligible(this))return inner;
-      return function(){return inner.call(this)+'|snow-cover';};
+      return function(){const k=inner.call(this);return k.includes('|snow-')?k:k+kind(this);};
     }});
 }
 installSnowCover();
@@ -62,7 +82,7 @@ export function exemptFromSnow(root){
   });
 }
 
-const SPAN=64,HEIGHT=38; // the box of flakes that follows the camera (metres)
+const SPAN=46,HEIGHT=26; // the box of flakes that follows the camera (metres)
 const vertexShader=`uniform float uTime,uAmount,uPx;uniform vec3 uCenter;attribute vec4 aSeed;varying float vAlpha;
 void main(){
   float speed=1.+aSeed.z*1.1;
@@ -72,7 +92,7 @@ void main(){
   vec4 mv=viewMatrix*vec4(xz.x,uCenter.y-5.+y,xz.y,1.);
   float ring=length(xz-uCenter.xz)/(SPAN*.5);
   vAlpha=uAmount*(1.-smoothstep(.62,1.,ring))*smoothstep(0.,3.,y)*smoothstep(HEIGHT,HEIGHT-5.,y);
-  gl_PointSize=clamp((.07+aSeed.z*.06)*projectionMatrix[1][1]*uPx*.5/max(-mv.z,.5),1.5,9.);
+  gl_PointSize=clamp((.11+aSeed.z*.1)*projectionMatrix[1][1]*uPx*.5/max(-mv.z,.5),1.5,9.);
   gl_Position=projectionMatrix*mv;
 }`.replace(/SPAN/g,SPAN.toFixed(1)).replace(/HEIGHT/g,HEIGHT.toFixed(1));
 const fragmentShader=`uniform float uLight;varying float vAlpha;
@@ -82,7 +102,7 @@ void main(){
   if(a<.01)discard;
   gl_FragColor=vec4(vec3(.96,.98,1.)*uLight,a*.85);
 }`;
-export function createSnowfall({count=1200}={}){
+export function createSnowfall({count=3600}={}){
   const seeds=new Float32Array(count*4);
   let s=7;const rand=()=>(s=(s*16807)%2147483647)/2147483647; // fixed seed: the same sky on every device
   for(let i=0;i<seeds.length;i++)seeds[i]=rand();

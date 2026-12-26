@@ -56,3 +56,24 @@ test('the flakes join the outdoor scene and leave it, with the cover, indoors', 
   assert.equal(fall.points.parent,null);assert.equal(snowCover.value,0);
   fall.update({scene,camera,time:1,amount:0,outdoors:true});assert.equal(fall.points.parent,null);
 });
+test('a material whose compile hook is re-wrapped (cutOpening) still declares the cover once', () => {
+  const material=new THREE.MeshStandardMaterial({vertexColors:true});
+  // What src/streetcar-tunnel.js cutOpening does: read the hook and the key, set new ones that call them.
+  const compile=material.onBeforeCompile,key=material.customProgramCacheKey;
+  material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);shader.fragmentShader+='//cut';};
+  material.customProgramCacheKey=function(){return key.call(this)+'|cut-opening';};
+  const shader={uniforms:{},fragmentShader:'#include <normal_fragment_maps>'};material.onBeforeCompile(shader,null);
+  assert.equal(shader.fragmentShader.split('uniform float uSnowCover;').length-1,1);
+  assert.ok(shader.fragmentShader.includes('//cut'));
+  assert.equal(material.customProgramCacheKey().split('|snow-cover').length-1,1);
+});
+test('leaf cards and far-tree pictures get their own cover', () => {
+  const leaves=new THREE.MeshStandardMaterial({alphaTest:.5});
+  const shader={uniforms:{},fragmentShader:'#include <normal_fragment_maps>'};leaves.onBeforeCompile(shader,null);
+  assert.ok(shader.fragmentShader.includes('*.5+.5'));assert.ok(leaves.customProgramCacheKey().endsWith('|snow-leaves'));
+  const flat=new THREE.MeshBasicMaterial({alphaTest:.5});flat.userData.snowImpostor=true;
+  const picture={uniforms:{},fragmentShader:'#include <map_fragment>'};flat.onBeforeCompile(picture,null);
+  assert.ok(picture.fragmentShader.includes('vMapUv.y'));
+  const plain=new THREE.MeshBasicMaterial();const other={uniforms:{},fragmentShader:'#include <map_fragment>'};plain.onBeforeCompile(other,null);
+  assert.ok(!other.fragmentShader.includes('uSnowCover'));
+});

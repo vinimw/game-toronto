@@ -168,7 +168,7 @@ const gameState=createGameState(journey.storage);
 gameClock.restore(gameState.state.progress.clock);
 if(flags.has('hour')){const hour=parseHour(flags.get('hour'));if(hour!==null)gameClock.setHour(hour,{hold:flags.has('hold')});}
 // Spec 0170: the snow theme. `?snow=1` / `?snow=0` (a test link) beats the Config setting; SNOW_RULE (src/snow-theme.js) is where the memories decide later.
-const snowLink=parseSnowFlag(flags.get('snow')),snowfall=createSnowfall({count:/iPhone|iPad|Android/i.test(navigator.userAgent)?650:1300});
+const snowLink=parseSnowFlag(flags.get('snow')),snowfall=createSnowfall({count:/iPhone|iPad|Android/i.test(navigator.userAgent)?1800:3600});
 const snowWanted=()=>wantsSnow({setting:settings.get('snow'),link:snowLink,rule:SNOW_RULE,state:gameState.state});
 snowTheme.set(snowWanted(),{instant:true});
 journey.attach({read:gameState.snapshot,replace(save){gameState.replace(save);showJourneyChanges();}});
