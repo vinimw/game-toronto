@@ -9,6 +9,7 @@ import {drapeOnGround,groundY} from './toronto-ground.js';
 import {roadPaintProjector} from './toronto-road-paint.js';
 import {PAINT_CLEAR} from './streetcar.js';
 import {zoneHit,zoneHitAny} from './portal-zones.js';
+import {night,lampHalos} from './night-lighting.js'; // spec 0153
 
 // Street surfaces, paint and furniture of the real Toronto scene (docs/specs/0017).
 // Placement is data-driven: asphalt on the mapped road centrelines at the widths
@@ -649,7 +650,7 @@ function signAtlas(stops){
 }
 
 export function buildStreetFurniture(world,plan,quality='high'){
-  const body=new Batch(),glow=new Batch(),signs=new Batch(),glass=new Batch(),lenses=new Map();
+  const body=new Batch(),glow=new Batch(),signs=new Batch(),glass=new Batch(),lenses=new Map(),halos=[];
   const lensOf=(phase,name)=>{const k=`${phase}:${name}`;if(!lenses.has(k))lenses.set(k,new Batch());return lenses.get(k);};
   const box=new THREE.BoxGeometry(1,1,1),seg=quality==='low'?6:10;
   const cyl=new THREE.CylinderGeometry(1,1,1,seg).translate(0,.5,0);
@@ -703,6 +704,7 @@ export function buildStreetFurniture(world,plan,quality='high'){
     piece(g,box,[0,8.25,-1.6],[.09,.09,1.1],CONCRETE,body,0,.05);
     piece(g,box,[0,8.2,-2.35],[.36,.16,.78],0x8b8e8f);
     piece(g,box,[0,8.1,-2.35],[.26,.03,.56],0xfff1cf,glow);
+    halos.push(...at(g,0,8.0,-2.35).map((v,i)=>i===1?v+groundY(g.x,g.z):v)); // spec 0153
   }
   for(const dock of plan.docks??[]){
     const g={x:dock.x,z:dock.z,yaw:dock.yaw},span=dock.count*.72;
@@ -777,10 +779,13 @@ export function buildStreetFurniture(world,plan,quality='high'){
   // Lenses and light boxes glow in their own vertex colour.
   const glowMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.4});
   glowMaterial.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n\ttotalEmissiveRadiance+=vColor.rgb*.85;');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n\ttotalEmissiveRadiance+=vColor.rgb*(.85+facadeNightBoost*1.5);').replace('void main()','uniform float facadeNightBoost;\nvoid main()');
+    shader.uniforms.facadeNightBoost=night.amount; // spec 0153: street lights burn brighter after dark
   };
-  glowMaterial.customProgramCacheKey=()=>'toronto-glow';
+  glowMaterial.customProgramCacheKey=()=>'toronto-glow-night';
   add(glow,glowMaterial,'toronto:lights',false);
+  const lampGlow=lampHalos(halos,{size:1.9,name:'toronto:lamp-halos'}); // spec 0153: a soft halo at every street lamp, only visible after dark
+  if(lampGlow){root.add(lampGlow);owned.push(lampGlow.geometry);}
   for(const [k,batch] of lenses)add(batch,glowMaterial,'toronto:lens:'+k,false);
   const lensMeshes=root.children.filter(m=>m.name.startsWith('toronto:lens:')).map(m=>({m,phase:Number(m.name.split(':')[2]),name:m.name.split(':')[3]}));
   const unwatch=lensMeshes.length?watchLights(lights=>{for(const l of lensMeshes)l.m.visible=lights[l.phase]===l.name;}):null;

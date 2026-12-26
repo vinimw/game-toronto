@@ -5,7 +5,7 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {createGameState} from '../src/game-state.js';
-import {ALBUM_SLOTS,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
+import {ALBUM_SLOTS,KINDS,kindOf,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
 import {ENTRANCE_MS,memoryMarkup} from '../src/memory-ui.js';
 import {albumMarkup,albumProgress,albumSlots} from '../src/memory-album.js';
 import {LANGUAGES} from '../src/memory-texts.js';
@@ -274,4 +274,15 @@ test('spec 0142: memory 07 opens after an iced coffee at Second Cup, and nothing
   }
   for(const name of ['scene','illustration','tassel','hand','flowers','steam','glow','blink'])assert.ok(LOCKED_FILES.includes(`assets/memories/second-cup-${name}.webp`),name);
   assert.ok(LOCKED_FILES.includes(cup.cover.src.slice(1)));
+});
+
+test('spec 0166: every memory has an explicit kind; home is green, Toronto purple, locked blocks show only the kind',()=>{
+  for(const memory of memories)assert.ok(Object.hasOwn(KINDS,memory.kind),memory.id);
+  assert.ok(memories.filter(m=>m.id.startsWith('home-')).every(m=>kindOf(m)==='home'));
+  assert.equal(kindOf(memories.find(m=>m.id==='casa-loma')),'toronto');
+  const state=createGameState();
+  const html=albumMarkup(memories,{unlockedMemories:[],memoryDates:{}},{});
+  assert.match(html,/album-tile-locked" data-kind="home"/);
+  assert.match(html,/album-tile-locked" data-kind="toronto"/);
+  assert.doesNotMatch(html,/Casa Loma|Second Cup/);
 });

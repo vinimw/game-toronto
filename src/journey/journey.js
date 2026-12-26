@@ -24,7 +24,9 @@ export function usableStorage(get=()=>localStorage){
   }
 }
 function fingerprint(save,character){
-  const {savedAt,...content}=save??{},text=character+JSON.stringify(content);
+  // The game clock (spec 0153) moves all the time; it leaves with the next real change, not on its own.
+  const {savedAt,...content}=save??{};if(content.progress?.clock)content.progress={...content.progress,clock:undefined};
+  const text=character+JSON.stringify(content);
   let a=2166136261,b=5381;
   for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
   return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)+'-'+text.length;

@@ -41,7 +41,9 @@ if(globalThis.addEventListener){
   addEventListener('error',event=>mark('error',event.message));
   addEventListener('unhandledrejection',event=>mark('rejection',event.reason?.message??event.reason));
   document.addEventListener?.('visibilitychange',()=>mark(document.hidden?'page:hidden':'page:visible'));
-  addEventListener('pagehide',()=>mark('page:hide'));
+  // A reload, a closed tab or another link is the page leaving on purpose (`persisted` false): not a crash. A phone sending the page to
+  // the background keeps it (`persisted` true) or sends no event at all, and a memory kill sends none, so those still count.
+  addEventListener('pagehide',event=>{if(!event.persisted)run.loading=false;mark(event.persisted?'page:hide':'page:unload');});
   addEventListener('pageshow',event=>{if(event.persisted)mark('page:restored');});
 }
 
