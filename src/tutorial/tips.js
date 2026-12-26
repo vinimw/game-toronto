@@ -2,7 +2,7 @@
 // screen it sits on, the words, the HUD button to highlight (`target`) and what the player has to do before the tip lets go (`waitFor`).
 // The words are the owner's, approved in the thread; `touch` is the same tip for a phone. `**word**` is bold.
 export const SIDES=['left','right','top'];
-export const POSES=['wave','explain','point','thumb'];
+export const POSES=['wave','explain','point','thumb','postcard','playful'];
 
 export const TIPS=[
   {id:'welcome',who:'her',pose:'wave',side:'left',
@@ -10,7 +10,7 @@ export const TIPS=[
   {id:'move',who:'him',pose:'explain',side:'right',waitFor:'move-and-look',
     text:['To walk, use **W A S D** or the arrow keys. Hold **Shift** to run.','Want to look around? Click and drag with the mouse to turn the camera.'],
     touch:['To walk, use the stick at the bottom left. Drag anywhere else to turn the camera. Tap the run button to run.']},
-  {id:'memories',who:'her',pose:'explain',side:'top',picture:'example-postcard',
+  {id:'memories',who:'her',pose:'postcard',side:'top',picture:'example-postcard',
     text:['The whole game is about finding memories hidden around Toronto. Every memory you find becomes a postcard in your collection.']},
   {id:'album',who:'him',pose:'point',side:'left',target:'btn-album',waitFor:'album',
     text:['You can open your collection anytime. Press **J**, or click **Memories** here.'],
