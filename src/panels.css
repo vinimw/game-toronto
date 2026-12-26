@@ -1,0 +1,142 @@
+/* Spec 0170: the panels that open over the game (Map, Inventory, Objectives, Settings, Help, shops, Album frame).
+   Same family as the HUD of spec 0160: a dark header with a gold edge and a warm cream body. Loaded last. */
+#app {
+  --panel-cream: #f4ecd9;
+  --panel-cream-deep: #eadfc6;
+  --panel-line: #d9c9a4;
+  --panel-green: #1f4a38;
+  --panel-head: linear-gradient(160deg, #2a3326, #151c17 70%);
+  --panel-ink: #2a2f25;
+  --panel-ink-soft: #6b6552;
+}
+.modal-backdrop { background: #0c0a08b8; backdrop-filter: blur(6px); }
+
+/* Shell */
+.modal-card:not(:has(.postcard, .subway-map, [data-farewell-go])) {
+  padding: 0;
+  color: var(--panel-ink);
+  background: var(--panel-cream);
+  border: 1px solid var(--gold);
+  border-radius: 22px;
+  box-shadow: 0 30px 90px #000a, 0 0 22px #d9ad5533;
+  scrollbar-width: thin;
+}
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) #modal-content { padding: 0 26px 26px; }
+
+/* Header band: the eyebrow and the title that open every panel */
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) .eyebrow {
+  margin: 0 -26px; padding: 18px 70px 0 26px; background: var(--panel-head);
+  color: var(--gold); font-size: 11px; letter-spacing: .2em;
+}
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) .memory-title {
+  margin: 0 -26px 18px; padding: 4px 70px 16px 26px; background: var(--panel-head);
+  border-bottom: 1px solid var(--gold-soft); color: var(--ink);
+  font-size: 28px; letter-spacing: .005em;
+}
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) #modal-content > :first-child:not(.eyebrow):not(.memory-title) { margin-top: 26px; }
+.modal-card:not(:has(.postcard, .subway-map, [data-farewell-go])) .close-button {
+  top: 12px; right: 14px; width: 38px; height: 38px; z-index: 3;
+  background: #1a1510cc; color: var(--gold-bright); border: 1px solid var(--gold-soft);
+  font-size: 22px; line-height: 1; transition: background 140ms, color 140ms;
+}
+.close-button:hover { background: var(--gold); color: #1a1510; }
+
+/* Body text and rows */
+.modal-card .memory-copy, .modal-card .bag-detail p, .modal-card .bag-hint { color: var(--panel-ink-soft); }
+.modal-card .map-note, .modal-card .config-flag small, .modal-card .bag-detail small { color: var(--panel-ink-soft); }
+.modal-card .help-rows { border-top-color: var(--panel-line); }
+.modal-card .help-rows p { border-bottom-color: var(--panel-line); }
+.modal-card .help-rows strong { color: var(--panel-green); }
+.modal-card .help-rows span { color: var(--panel-ink-soft); }
+.modal-card .config-flag, .modal-card .shop-item, .modal-card .objective-section {
+  background: #fbf6e8; border: 1px solid var(--panel-line); border-radius: 14px;
+}
+.modal-card .objective-section { padding: 6px 14px 12px; }
+.modal-card .objective-section h3 { color: #8a6a22; }
+.modal-card .config-flag strong, .modal-card .shop-name { color: var(--panel-ink); }
+.modal-card .config-flag input, .modal-card .config-level input, .modal-card .config-time input, .modal-card .visual-settings input, .modal-card .visual-settings select { accent-color: var(--panel-green); }
+.modal-card .config-money, .modal-card .config-time, .modal-card .config-actions, .modal-card .bag-detail { border-color: var(--panel-line); }
+.modal-card .config-level, .modal-card .config-money, .modal-card .config-time { color: var(--panel-ink); }
+.modal-card .visual-settings { border-color: var(--panel-line); color: var(--panel-ink); }
+.modal-card .visual-settings select { background: #fbf6e8; border-color: var(--panel-line); }
+.modal-card .shop-item:hover, .modal-card .shop-item:focus-visible { background: #fff1c9; border-color: var(--gold); }
+.modal-card .shop-price { color: #7a5a14; }
+
+/* Bag slots */
+.modal-card .bag-status { color: var(--panel-ink-soft); }
+.modal-card .bag-slot { background: #fbf6e8; border: 1px solid var(--panel-line); border-radius: 12px; }
+.modal-card .bag-slot.empty { background: #efe6d0; border-style: dashed; opacity: .7; }
+.modal-card .bag-slot.selected { background: #fff3d2; border-color: var(--gold); box-shadow: 0 0 0 2px #d9ad5588; }
+.modal-card .bag-qty { background: var(--panel-green); }
+.modal-card .wallet-pill { color: #7a5a14; }
+
+/* Buttons: pills, gold edge; the main action is deep green */
+.modal-card .bag-actions button, .modal-card .confirm-row button, .modal-card .job-actions button,
+.modal-card .config-money button, .modal-card .config-help button, .modal-card .config-action-options button {
+  border: 1px solid var(--panel-line); border-radius: 99px; background: #fbf6e8; color: var(--panel-green); font-weight: 700;
+}
+.modal-card .bag-actions button:not(:disabled):hover, .modal-card .confirm-row button:hover, .modal-card .job-actions button:hover,
+.modal-card .config-money button:hover, .modal-card .config-help button:hover, .modal-card .config-action-options button:hover:not(:disabled) { background: #fff1c9; border-color: var(--gold); }
+.modal-card .job-actions .primary { background: var(--panel-green); border-color: var(--panel-green); color: #fff8ec; }
+.modal-card .job-actions .primary:hover { background: #2a6049; }
+
+/* Album: keep its colours by kind, change only the frame and the header */
+.modal-card:has(.album) { border: 1px solid var(--gold); border-radius: 22px; background: var(--panel-cream); box-shadow: 0 30px 90px #000a, 0 0 22px #d9ad5533; }
+.modal-card:has(.album) .close-button { top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 99px; }
+.album-header { background: var(--panel-head); border-bottom: 1px solid var(--gold-soft); }
+.album-header h2 { color: var(--ink); }
+.album-header p { color: var(--ink-soft); }
+.album-logo svg { filter: sepia(1) saturate(2.4) hue-rotate(5deg) brightness(1.1); }
+.album-body { background: linear-gradient(var(--panel-cream), #efe5cf); border-radius: 22px 22px 0 0; }
+.album-tabs button { background: var(--panel-cream-deep); color: #5b4f35; border: 1px solid var(--panel-line); box-shadow: none; }
+.album-tabs button[aria-selected=true] { background: var(--panel-green); border-color: var(--gold); color: #fff8ec; }
+
+/* Map */
+#map-panel {
+  background: var(--panel-cream); border: 1px solid var(--gold); border-radius: 22px;
+  box-shadow: 0 30px 90px #000a, 0 0 22px #d9ad5533;
+}
+#map-panel .map-heading { background: var(--panel-head); border-bottom: 1px solid var(--gold-soft); padding: 12px 20px; }
+#map-panel .map-heading h2 { font: 600 29px 'Playfair Display', Georgia, serif; letter-spacing: .005em; color: var(--ink); }
+#map-panel .small-button {
+  background: #1a1510cc; color: var(--gold-bright); border: 1px solid var(--gold-soft); border-radius: 99px;
+  backdrop-filter: none; font-weight: 700;
+}
+#map-panel .small-button:hover { background: var(--gold); color: #1a1510; }
+#map-panel .small-button[aria-pressed=true] { background: var(--gold); color: #1a1510; }
+#map-panel .close-button { width: 40px; height: 40px; border-radius: 50%; }
+#map-panel .map-info { background: var(--panel-cream); border-left: 1px solid var(--gold-soft); color: var(--panel-ink); }
+#map-panel .map-guidance { color: var(--panel-ink-soft); }
+#map-panel .map-key, #map-panel .map-note { color: var(--panel-ink-soft); }
+#map-panel .map-search { background: #fbf6e8; border: 1px solid var(--panel-line); border-radius: 99px; color: var(--panel-ink); }
+#map-panel .navigation-clear { border-radius: 99px; }
+#map-panel canvas { border-radius: 0 0 0 21px; }
+.map-backdrop { background: #0c0a08b8; backdrop-filter: blur(6px); }
+
+@media (max-width: 600px) {
+  .modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) #modal-content { padding: 0 18px 22px; }
+  .modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) .eyebrow { margin: 0 -18px; padding-left: 18px; }
+  .modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) .memory-title { margin: 0 -18px 16px; padding-left: 18px; font-size: 24px; }
+}
+#map-panel .map-places button { color: var(--panel-ink); }
+#map-panel .map-places button:hover, #map-panel .map-places button:focus-visible { background: #fff1c9; }
+#map-panel .map-places small, #map-panel .map-places .empty { color: var(--panel-ink-soft); }
+#map-panel .navigation-map, .navigation-hud { color: var(--panel-ink); }
+#map-panel .close-button { background: #1a1510cc; color: var(--gold-bright); border: 1px solid var(--gold-soft); }
+#map-panel .close-button:hover { background: var(--gold); color: #1a1510; }
+
+/* Scroll inside the card so the rounded corners and the close button stay put (no square scrollbar over the corner) */
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) { display: flex; flex-direction: column; overflow: hidden; }
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) #modal-content {
+  min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold) transparent;
+}
+
+/* Header stays pinned while the body scrolls under it, so the close button never covers text */
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) .eyebrow { position: sticky; top: 0; z-index: 2; line-height: 14px; }
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) .memory-title { position: sticky; top: 32px; z-index: 2; }
+.modal-card .visual-settings legend { color: var(--panel-green); }
+.modal-card #camera-recenter {
+  justify-self: start; min-height: 36px; padding: 0 16px; border: 1px solid var(--panel-line); border-radius: 99px;
+  background: #fbf6e8; color: var(--panel-green); font: 700 13px inherit; font-family: inherit; cursor: pointer;
+}
+.modal-card #camera-recenter:hover { background: #fff1c9; border-color: var(--gold); }
