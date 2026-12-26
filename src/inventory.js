@@ -95,7 +95,7 @@ export function bagMarkup(list,{selected=null,wallet=null,catalogue=ITEMS}={}){
       `<button type="button" data-bag-discard ${acts.discard.ok?'':'disabled'}>Throw away</button></div>`+
       `<small class="bag-reason">${esc(!acts.use.ok&&item?.use?acts.use.reason:!acts.discard.ok?acts.discard.reason:'')}</small></div>`;
   }
-  return `<p class="eyebrow">BAG</p><h2 id="modal-title" class="memory-title">Your bag</h2>`+
+  return `<p class="eyebrow">INVENTORY</p><h2 id="modal-title" class="memory-title">Inventory</h2>`+
     `<p class="bag-status" role="status"><span>${slots.length}/${MAX_SLOTS} slots</span>${wallet===null?'':`<span class="wallet-pill">$${wallet}</span>`}</p>`+
     `<ul class="bag-grid" role="list">${cells}</ul>${detail}`;
 }
