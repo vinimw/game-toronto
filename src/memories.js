@@ -5,6 +5,7 @@ import {CASA_LOMA_MEMORY} from './casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from './library-memory.js';
 import {MUJAE_MEMORY} from './mujae-memory.js';
 import {COLISEUM_MEMORY} from './coliseum-memory.js';
+import {KREAM_MEMORY} from './kream-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -22,13 +23,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=15;
+export const ALBUM_SLOTS=16; // spec 0183: 15 numbered cards of the owner on the first page, and the park memory on the second
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:15, // the last block, out of the way of the owner's numbered cards
+  number:16, // the last block, out of the way of the owner's numbered cards (spec 0183: the owner's card 15 is Kream, so this one moved to the second page)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -84,7 +85,10 @@ localizeMemory({id:'mujae',number:12,regionId:'toronto',kind:'the-beginning',rar
   scene:'mujae',image:{src:'/assets/memories/mujae-illustration.webp'},cover:{src:'/assets/memories/album/mujae.webp'},motion:'mujae',at:MUJAE_MEMORY,radius:4,visual:'glow',demo:false}),
 // Spec 0175: the fourteenth one waits on the pavement of Manitoba Drive in front of the main doors of the Coca-Cola Coliseum, at Exhibition Place.
 localizeMemory({id:'coliseum',number:14,regionId:'toronto',kind:'the-beginning',rarity:'normal',place:'Coca-Cola Coliseum, 45 Manitoba Drive',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'coliseum',image:{src:'/assets/memories/coliseum-illustration.webp'},cover:{src:'/assets/memories/album/coliseum.webp'},motion:'coliseum',at:COLISEUM_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'coliseum',image:{src:'/assets/memories/coliseum-illustration.webp'},cover:{src:'/assets/memories/album/coliseum.webp'},motion:'coliseum',at:COLISEUM_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0183: the fifteenth one waits on the Yonge Street pavement in front of the door of Kream, at 526 Yonge Street. Its album kind is this one field (`toronto`, purple, or `the-beginning`, blue).
+localizeMemory({id:'kream',number:15,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Kream, 526 Yonge Street',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'kream',image:{src:'/assets/memories/kream-illustration.webp'},cover:{src:'/assets/memories/album/kream.webp'},motion:'kream',at:KREAM_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.
