@@ -1,7 +1,7 @@
 // Spec 0125: the memory album. Every memory has its own numbered block; a locked block says nothing about what it hides.
 // albumMarkup() is a pure function of the save and the view; mountAlbum() keeps the view (tab, page, selection) and the events.
 import {assetUrl} from './asset-url.js';
-import {ALBUM_SLOTS,RARITIES,localizeMemory,rarityOf} from './memories.js';
+import {ALBUM_SLOTS,KINDS,RARITIES,kindOf,localizeMemory,rarityOf} from './memories.js';
 import {DEFAULT_LANGUAGE} from './memory-texts.js';
 import {langOf,pictureOf,regionName,showPictures,text} from './memory-ui.js';
 import {achievementsMarkup} from './progression.js';
@@ -46,9 +46,10 @@ const coverMarkup=memory=>{
 const formatDate=at=>new Date(at).toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric'});
 
 function tileMarkup(memory,number,unlocked,selected,language){
-  if(!unlocked)return `<li class="album-tile album-tile-locked">${LOCKED}<i>${label(number)}</i><span class="album-hidden-label">Memory ${number}, locked</span></li>`;
+  // A locked block gives away only its kind, through its colour; an empty block has none.
+  if(!unlocked)return `<li class="album-tile album-tile-locked"${memory?` data-kind="${kindOf(memory)}"`:''}>${LOCKED}<i>${label(number)}</i><span class="album-hidden-label">Memory ${number}, locked</span></li>`;
   const {title}=localizeMemory(memory,language),rarity=rarityOf(memory);
-  return `<li><button type="button" class="album-tile" data-select-memory="${text(memory.id)}" aria-pressed="${selected}" aria-label="Memory ${number}: ${text(title)}, ${RARITIES[rarity]}">
+  return `<li><button type="button" class="album-tile" data-kind="${kindOf(memory)}" data-select-memory="${text(memory.id)}" aria-pressed="${selected}" aria-label="Memory ${number}: ${text(title)}, ${RARITIES[rarity]}">
     ${coverMarkup(memory)}<i>${label(number)}</i><span class="album-gem" data-rarity="${rarity}">${ICONS.gem}</span></button></li>`;
 }
 
@@ -56,12 +57,13 @@ function panelMarkup(definition,number,state,language){
   if(!definition)return `<section class="album-panel album-panel-empty" aria-label="Selected memory">
     <h3>No memories yet</h3><p>Look for the golden glow as you explore. Each memory you find appears here.</p></section>`;
   const memory=localizeMemory(definition,language),rarity=rarityOf(memory),at=state.memoryDates?.[memory.id];
-  return `<section class="album-panel" aria-label="Selected memory">
+  return `<section class="album-panel" data-kind="${kindOf(memory)}" aria-label="Selected memory">
     <div class="album-panel-picture">${coverMarkup(memory)}<i>${label(number)}</i><em>${ICONS.check}Unlocked</em></div>
     <div class="album-panel-words">
       <p class="album-rarity"><span class="album-gem" data-rarity="${rarity}">${ICONS.gem}</span>${RARITIES[rarity]}</p>
       <h3${langOf(memory)}>${text(memory.title)}</h3>
       <p class="album-description"${langOf(memory)}>${text(memory.description??memory.paragraphs?.[0])}</p>
+      <p class="album-fact album-kind">${ICONS.gem}${KINDS[kindOf(memory)]} memory</p>
       <p class="album-fact">${ICONS.pin}${regionName(memory)}</p>
       <p class="album-fact">${ICONS.calendar}${at?'Discovered on '+formatDate(at):'Discovery date not recorded'}</p>
       <button type="button" class="album-open" data-open-memory="${text(memory.id)}">Open memory</button>
