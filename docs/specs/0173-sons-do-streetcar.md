@@ -34,5 +34,12 @@ O dono enviou o vídeo de referência da TTC (12 s, áudio do bonde chegando a u
 - **Aviso das portas**: tom perto de 1,55 kHz (com harmônico em 3,4 kHz) pulsando a cerca de 6 vezes por segundo. Substitui os três bips. A duração (1,3 s) é estimativa minha.
 - **Estimado, não medido**: volumes relativos, a duração do aviso, o momento do sino em relação à parada e o sopro/batida das portas (o trecho do vídeo não traz a porta abrindo de forma clara).
 
+## Revisão 2 (2026-12-26)
+O dono ouviu a revisão 1 e disse que ainda não parecia o bonde real (sem dizer qual parte). Comparei a saída real do jogo (renderizada offline com o mesmo código, `OfflineAudioContext`) com o áudio do vídeo da TTC, também em espectrograma:
+- O vídeo não tem um zumbido de motor tonal: é ruído de faixa larga entre 150 e 450 Hz, com pancadas de trilho (linhas verticais), um sino grave, um chiado de freio que cai de cerca de 2,3 para 1,5 kHz ao parar, e o aviso de 1,05 e 1,55 kHz com harmônicos pulsando.
+- Três versões, escolhidas por `?streetcarSound=a|b|c` (padrão `b`): **a** é a da revisão 1 (tom de motor); **b** é guiada pelo ruído, com as pancadas de trilho a cada 7 m, o chiado de freio e o sino grave; **c** é a `b` mais um zumbido elétrico agudo e baixo que sobe com a velocidade.
+- Medida (diferença média de espectro em terços de oitava, cruzeiro do vídeo contra o render): a 5,2 dB, b 2,7 dB, c 2,5 dB. Sino e aviso ficaram entre 8 e 19 dB nas três, porque o trecho do vídeo tem ruído de fundo; essa medida não distingue as versões e não substitui ouvir.
+- Se a síntese não chegar perto, o caminho é uma gravação de bonde com licença CC0 (a rede deste ambiente bloqueia os sites de sons; precisaria liberar o host).
+
 ## Notas posteriores
 *(append-only)*
