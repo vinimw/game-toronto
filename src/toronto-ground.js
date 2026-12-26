@@ -180,14 +180,18 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
 // it take the nearest land height; the tiles are cut at the shore and a quay wall closes the step.
 // Farther out the vertices are the lake bed, never drawn.
 export const FREEBOARD=.8;
+export const WEST_FREEBOARD=1.2,WEST_REACH=500;
 export function shoreGround(terrain,data,water){
   const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,dx=xAt(1)-xAt(0),dz=zAt(1)-zAt(0);
   const floor=Math.round((water.level+FREEBOARD+zero)*100),bed=Math.round((water.level-2+zero)*100);
   const first=Math.max(0,Math.floor((water.north-20-zAt(0))/dz));
-  const wet=new Map();
+  // Spec 0177: the HRDEM holds no land for the artificial shore of the west waterfront (Ontario Place, the Humber Bay parks): its cells sit at the
+  // lake's own level. Within WEST_REACH of the lake's west shore the land stands at least WEST_FREEBOARD over the lake, so nothing drawn there is under water.
+  const west=water.westShore,land=Math.round((water.level+WEST_FREEBOARD+zero)*100),wet=new Map();
   for(let row=first;row<height;row++)for(let col=0;col<width;col++){
     const x=xAt(col),z=zAt(row),k=row*width+col;
     if(water.contains(x,z))wet.set(k,water.shoreDistance(x,z,40));
+    else if(west&&x>=west.x0&&x<west.x1&&data.heightsCm[k]<land&&water.shoreDistance(x,z,WEST_REACH)<WEST_REACH)data.heightsCm[k]=land;
     else if(water.shoreDistance(x,z,10)<10)data.heightsCm[k]=Math.max(data.heightsCm[k],floor);
   }
   const reach=6,values=new Map();
