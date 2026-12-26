@@ -1,4 +1,4 @@
-// Spec 0125: the memory album. Every memory has its own numbered block; a locked block says nothing about what it hides.
+// Spec 0125: the memory album. Every memory has its own block (no number is shown, so the order never gives anything away); a locked block says nothing about what it hides.
 // albumMarkup() is a pure function of the save and the view; mountAlbum() keeps the view (tab, page, selection) and the events.
 import {assetUrl} from './asset-url.js';
 import {ALBUM_SLOTS,KINDS,RARITIES,kindOf,localizeMemory,rarityOf} from './memories.js';
@@ -38,7 +38,6 @@ const LOGO=svg(`<g transform="rotate(-9 48 42)"><rect x="12" y="10" width="72" h
 // The same drawing on every locked block, so nothing hints at the memory behind it.
 const LOCKED=`${svg('<path d="M0 60V47h9v-9h9v7h8V32h10v13h7v-6h9v8h11V30h9v14h8V22l1.5-15L83 22v20h9v-7h10v11h9v-6h9v20z"/>','0 0 120 60')}<b aria-hidden="true">?</b>${svg('<path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="5" y="10" width="14" height="11" rx="2.5" fill="currentColor"/><path d="M12 14v3" stroke="#81788a" stroke-width="2.2" stroke-linecap="round"/>')}`;
 
-const label=number=>String(number).padStart(2,'0');
 // A memory without its own cover shows its picture; without either, the soft landscape drawn in CSS.
 const coverMarkup=memory=>{
   const picture=pictureOf({image:memory.cover??memory.image});
@@ -48,10 +47,10 @@ const formatDate=at=>new Date(at).toLocaleDateString('en-CA',{year:'numeric',mon
 
 function tileMarkup(memory,number,unlocked,selected,language){
   // A locked block gives away only its kind, through its colour; an empty block has none.
-  if(!unlocked)return `<li class="album-tile album-tile-locked"${memory?` data-kind="${kindOf(memory)}"`:''}>${LOCKED}<i>${label(number)}</i><span class="album-hidden-label">Memory ${number}, locked</span></li>`;
+  if(!unlocked)return `<li class="album-tile album-tile-locked"${memory?` data-kind="${kindOf(memory)}"`:''}>${LOCKED}<span class="album-hidden-label">Locked memory</span></li>`;
   const {title}=localizeMemory(memory,language),rarity=rarityOf(memory);
-  return `<li><button type="button" class="album-tile" data-kind="${kindOf(memory)}" data-select-memory="${text(memory.id)}" aria-pressed="${selected}" aria-label="Memory ${number}: ${text(title)}, ${RARITIES[rarity]}">
-    ${coverMarkup(memory)}<i>${label(number)}</i><span class="album-gem" data-rarity="${rarity}">${ICONS.gem}</span></button></li>`;
+  return `<li><button type="button" class="album-tile" data-kind="${kindOf(memory)}" data-select-memory="${text(memory.id)}" aria-pressed="${selected}" aria-label="${text(title)}, ${RARITIES[rarity]}">
+    ${coverMarkup(memory)}<span class="album-gem" data-rarity="${rarity}">${ICONS.gem}</span></button></li>`;
 }
 
 function panelMarkup(definition,number,state,language){
@@ -59,7 +58,7 @@ function panelMarkup(definition,number,state,language){
     <h3>No memories yet</h3><p>Look for the golden glow as you explore. Each memory you find appears here.</p></section>`;
   const memory=localizeMemory(definition,language),rarity=rarityOf(memory),at=state.memoryDates?.[memory.id];
   return `<section class="album-panel" data-kind="${kindOf(memory)}" aria-label="Selected memory">
-    <div class="album-panel-picture">${coverMarkup(memory)}<i>${label(number)}</i><em>${ICONS.check}Unlocked</em></div>
+    <div class="album-panel-picture">${coverMarkup(memory)}<em>${ICONS.check}Unlocked</em></div>
     <div class="album-panel-words">
       <p class="album-rarity"><span class="album-gem" data-rarity="${rarity}">${ICONS.gem}</span>${RARITIES[rarity]}</p>
       <h3${langOf(memory)}>${text(memory.title)}</h3>
