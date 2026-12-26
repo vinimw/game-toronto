@@ -218,3 +218,4 @@ button{touch-action:manipulation}
 .config-level{display:flex;align-items:center;gap:14px;min-height:44px;margin-top:6px;padding:0 14px;font-size:14px;font-weight:700;color:#34463c}
 .config-level input{flex:1;min-width:0;height:44px;accent-color:#b75d70}
 .config-level:has(:disabled){opacity:.5}
+.config-time{margin-top:14px;padding-top:14px;border-top:1px solid #eadfd2;font-size:14px;color:#43584b}.config-time>label:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px}.config-time input[type=range]{flex:1;max-width:60%}.config-time .config-flag{margin-top:10px}

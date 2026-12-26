@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {nearSegment} from './geo.js';
 import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {realPathAppearance} from './visual-settings.js';
+import {night,lampHalos} from './night-lighting.js'; // spec 0153
 import {cityArea} from './toronto-city.js';
 import {cornerPlan} from './street-corners.js';
 
@@ -201,6 +202,9 @@ export function buildStreets(world,plan,quality='high',{furniture=true,kerbTop=.
   const walkWhite=keep(new THREE.MeshStandardMaterial({color:0x303030,emissive:0xf1efe4,emissiveIntensity:.7}));
   const bikeBlue=keep(new THREE.MeshStandardMaterial({color:0x3f6f3a,roughness:.5,metalness:.3}));
   const lamp=keep(new THREE.MeshStandardMaterial({color:0xd9d4c4,emissive:0xfff1cc,emissiveIntensity:.25}));
+  // Spec 0153: the lamp head burns bright after dark.
+  lamp.onBeforeCompile=shader=>{shader.uniforms.lampNight=night.amount;shader.fragmentShader='uniform float lampNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n\ttotalEmissiveRadiance*=1.+lampNight*7.;');};
+  lamp.customProgramCacheKey=()=>'city-lamp-night';
   const y=(x,z)=>terrain.at(x,z);
   // Kerbs: vertical face plus top, 0.16 m wide, 0.12 m above the carriageway.
   const kerbPositions=[];
@@ -250,12 +254,14 @@ export function buildStreets(world,plan,quality='high',{furniture=true,kerbTop=.
     }
     root.add(group);
   }
+  const halos=[];
   for(const light of plan.lamps){
     const group=new THREE.Group();group.position.set(light.x,y(light.x,light.z),light.z);group.rotation.y=light.yaw;
     group.name=light.id;group.userData={osmId:light.osmId,representation:'mapped street lamp; cobra-head shape illustrative'};
     part(pole,metal,[0,0,0],[1.1,7,1.1],0,group);
     part(box,metal,[0,6.95,-.9],[.08,.08,1.8],0,group);
     part(box,lamp,[0,6.85,-1.8],[.32,.12,.62],0,group);
+    halos.push(light.x+Math.sin(light.yaw)*-1.8,y(light.x,light.z)+6.75,light.z+Math.cos(light.yaw)*-1.8); // spec 0153
     root.add(group);
   }
   for(const dock of plan.docks){
@@ -267,6 +273,7 @@ export function buildStreets(world,plan,quality='high',{furniture=true,kerbTop=.
     part(box,metal,[span/2+.15,.95,0],[.35,1.8,.35],0,group);
     root.add(group);
   }
+  const lampGlow=lampHalos(halos,{size:1.9});if(lampGlow){root.add(lampGlow);resources.push(lampGlow.geometry);}
   root.traverse(object=>{if(object.isMesh)object.receiveShadow=true;});
   return {root,dispose(){root.removeFromParent();for(const item of resources)item.dispose();},
     stats:{kerbRuns:plan.kerbs.length,crosswalks:plan.paint.length,signals:plan.poles.length,lamps:plan.lamps.length,docks:plan.docks.length}};

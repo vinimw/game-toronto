@@ -181,9 +181,10 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     if(near)riverdale.view.sync(id=>streaming.isActive(id)); // a square that is built takes its far trees and roofs away
   };
   world.city?.sunset?.attach({skyline,landmarks});
+  scene.userData.dayNight?.attach({skyline,landmarks}); // Spec 0153
   // Spec 0043: `?evening` (dev only) is a still preview of the landmarks' lighting at dusk: the same
   // lights dimmed and a dusk sky. Not a day/night cycle; the game itself stays in daylight.
-  if(evening){const dusk=new THREE.Color(0x2a3350);scene.background=dusk;scene.userData.citySky?.dome.removeFromParent();if(scene.fog)scene.fog.color=dusk;
+  if(evening&&!scene.userData.dayNight){const dusk=new THREE.Color(0x2a3350);scene.background=dusk;scene.userData.citySky?.dome.removeFromParent();if(scene.fog)scene.fog.color=dusk;
     scene.traverse(o=>{if(o.isHemisphereLight)o.intensity*=.28;if(o.isDirectionalLight)o.intensity*=.12;});}
   // Spec 0019: the metro portals' auras at the stations' main entrances.
   const portals=buildMetroPortals(metroRegistry(world.city),groundY);scene.add(portals.root);

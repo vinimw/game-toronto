@@ -5,11 +5,12 @@
 // `facadeDetail` uniform turns them off for the Low quality profile.
 // Windows, doors and materials are illustrative, not surveyed.
 
+import {night} from './night-lighting.js'; // spec 0153
 export const facadeDetail={value:1};
 export function setFacadeDetail(profile){facadeDetail.value=profile==='low'?0:1;}
 
 const declarations=`
-uniform float facadeDetail;
+uniform float facadeDetail,facadeNight;
 varying vec4 vFacade;
 varying vec3 vSurface;
 float facadeGlass=0.;
@@ -85,6 +86,14 @@ if(facadeDetail>.5&&vSurface.x>.5){
     fcOut=glass;
     facadeGlass=1.-bar*.9;
     facadeGlow=glass*.45*(1.-bar*.9*fcFine); // sky glow so panes stay readable on shaded walls
+    if(facadeNight>.001){
+      // Spec 0153: after dark the sky stops lighting the panes; about half of them are lit from inside, in a few warm tones.
+      float on=step(.5,fract(rnd*7.31+fcSeed*3.17))*facadeNight;
+      vec3 warm=mix(vec3(1.,.72,.38),vec3(1.,.9,.62),fract(rnd*13.7));
+      float inner=(1.-smoothstep(.0,.18,min(min(gx,1.-gx),min(gy,1.-gy)))*.35)*(1.-bar*.85*fcFine);
+      facadeGlow=mix(facadeGlow*(1.-.85*facadeNight),warm*.95*inner,on);
+      fcOut=mix(fcOut*(1.-.55*facadeNight),warm*.55,on);
+    }
   }else{
     // Painted trim, doors and shutters with a faint brush grain.
     fcOut=fcBase*(.94+.1*fcNoise(vec2(fcU*3.,fcV*14.)));
@@ -110,10 +119,10 @@ if(facadeDetail>.5&&vSurface.x>.5){
 export function applyFacadeShader(material){
   const previous=material.onBeforeCompile;
   const previousKey=material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey=()=>`facade-v2|${previousKey()}`;
+  material.customProgramCacheKey=()=>`facade-v3|${previousKey()}`;
   material.onBeforeCompile=(shader,renderer)=>{
     previous?.call(material,shader,renderer);
-    shader.uniforms.facadeDetail=facadeDetail;
+    shader.uniforms.facadeDetail=facadeDetail;shader.uniforms.facadeNight=night.amount;
     shader.vertexShader='attribute vec4 aFacade;\nattribute vec3 aSurface;\nvarying vec4 vFacade;\nvarying vec3 vSurface;\n'+
       shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFacade=aFacade;vSurface=aSurface;');
     shader.fragmentShader=declarations+shader.fragmentShader

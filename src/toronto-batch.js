@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {night} from './night-lighting.js';
 
 // Merges many small transformed pieces into one non-indexed BufferGeometry with
 // normals, vertex colours and optional UVs (docs/specs/0017): the Toronto street
@@ -121,16 +122,24 @@ export function canvas(width,height){
 
 // Standard material whose vertex colour tints only where the map's alpha is 1
 // (brick, painted sign bands, concrete), leaving glass and stone untouched.
-export function tintedMaterial(map,options={}){
-  const material=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:.88,metalness:0,...options});
+// Spec 0153: `glow:{map,cells,lit}` lights some windows after dark: `map` is the colour they glow (black elsewhere), `cells` how many windows
+// one tile of the texture holds along u and v and `lit` the share of them that are on, chosen by a hash of the cell so no two storeys repeat.
+export function tintedMaterial(map,{glow=null,...options}={}){
+  const material=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:.88,metalness:0,...options,...(glow?{emissive:0xffffff,emissiveMap:glow.map}:{})});
   material.onBeforeCompile=shader=>{
+    if(glow){
+      shader.uniforms.glowNight=night.amount;shader.uniforms.glowCells={value:new THREE.Vector2(...glow.cells)};shader.uniforms.glowLit={value:1-glow.lit};
+      shader.fragmentShader='uniform float glowNight,glowLit;uniform vec2 glowCells;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        {vec2 cell=floor(vMapUv*glowCells);float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);totalEmissiveRadiance*=step(glowLit,h)*glowNight;}`);
+    }
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',
       `#if defined( USE_MAP ) && defined( USE_COLOR )
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vColor.rgb,sampledDiffuseColor.a);
         diffuseColor.a=opacity;
       #endif`);
   };
-  material.customProgramCacheKey=()=>'toronto-tinted';
+  material.customProgramCacheKey=()=>glow?'toronto-tinted-glow':'toronto-tinted';
   return material;
 }
 
@@ -141,4 +150,19 @@ export function acquireTexture(name,size,make){
   if(!entry){entry={texture:make(size),count:0};sharedTextures.set(key,entry);}
   entry.count++;let released=false;
   return {texture:entry.texture,release(){if(released)return;released=true;if(--entry.count===0){entry.texture.dispose();sharedTextures.delete(key);}}};
+}
+
+// Spec 0153: the colour a painted facade texture gives off at night. Windows are the blue-grey glass pixels (blue clearly above red: brick,
+// stone, frames and mullions are warm or neutral); each glows a warm yellow, a little brighter where the glass was lighter.
+export function windowGlowTexture(source){
+  const {width,height,data}=source.image,out=new Uint8Array(data.length);
+  for(let i=0;i<data.length;i+=4){
+    const r=data[i],g=data[i+1],b=data[i+2];
+    if(b-r>=13&&r+g+b>110){const k=.55+.45*Math.min(1,(r+g+b)/600);out[i]=255*k;out[i+1]=196*k;out[i+2]=112*k;}
+    out[i+3]=255;
+  }
+  const texture=new THREE.DataTexture(out,width,height,THREE.RGBAFormat);
+  texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=4;texture.needsUpdate=true;
+  return texture;
 }
