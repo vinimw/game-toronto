@@ -1,5 +1,6 @@
 import {latLonToLocal,nearestOnPath} from './geo.js';
 import {PARK_BENCH_MEMORY} from './park-bench.js';
+import {LOBLAWS_MEMORY} from './loblaws-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -55,7 +56,10 @@ localizeMemory({id:'second-cup',number:7,regionId:'toronto',rarity:'normal',plac
   trigger:{type:'purchase',locationId:'second-cup',productId:'iced-coffee'}}),
 // Spec 0146: the eighth one waits on the lawn of Sir Winston Churchill Park, in front of a bench that faces Spadina Rd. `at` is a spot in the city's local metres.
 localizeMemory({id:'park-bench',number:8,regionId:'toronto',rarity:'normal',place:'Sir Winston Churchill Park',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'park',image:{src:'/assets/memories/park-illustration.webp'},cover:{src:'/assets/memories/album/park.webp'},motion:'park',at:PARK_BENCH_MEMORY,radius:3.5,visual:'glow',demo:false})];
+  scene:'park',image:{src:'/assets/memories/park-illustration.webp'},cover:{src:'/assets/memories/album/park.webp'},motion:'park',at:PARK_BENCH_MEMORY,radius:3.5,visual:'glow',demo:false}),
+// Spec 0151: the ninth one waits on the St Clair Ave W sidewalk between Loblaws and the north entrance of St Clair West Station.
+localizeMemory({id:'loblaws-market',number:9,regionId:'toronto',rarity:'normal',place:'Loblaws, 396 St Clair Ave W',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'market',image:{src:'/assets/memories/market-illustration.webp'},cover:{src:'/assets/memories/album/market.webp'},motion:'market',at:LOBLAWS_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.
