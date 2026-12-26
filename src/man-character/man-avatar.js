@@ -12,6 +12,7 @@ import {
   ACTION_FADE,CONFIRM_FROM,CONFIRM_RATE,HIPS,HOLD_FROM,HOLD_RATE,HOLD_TO,IDLE_RATE,IDLE_SOURCE,MAN_HEIGHT,GAME_STRIDE,RUN_CLIP,WALK_RATES,idleClip,clipTravelSpeed,dampenSwing,symmetrizeGait,manActions,runPlaybackRate,stripRootMotion,
 } from './man-animation.js';
 import {walkClip} from './man-walk.js';
+import {sitClip} from './man-sit.js'; // spec 0186
 
 export const manAvatarAsset='assets/characters/man.glb';
 
@@ -156,6 +157,15 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
   gameStance.update(0);
   const stroll=mixer.clipAction(walkClip(gameProbe,{stride:GAME_STRIDE,name:'stroll'}));
   const strollSpeed=stroll.getClip().userData.speed*scale;
+  // Spec 0186: he sits on the grass (man-sit.js). The clip goes forward to sit down and backwards to stand up.
+  const sitProbe=clone(scene);
+  const sitStance=new THREE.AnimationMixer(sitProbe);
+  sitStance.clipAction(idle.getClip()).play();
+  sitStance.update(0);
+  const sitAction=mixer.clipAction(sitClip(sitProbe));
+  sitAction.setLoop(THREE.LoopOnce,1);
+  sitAction.clampWhenFinished=true;
+  let seat='standing'; // standing, sitting, seated or rising, like the approved character's
   let idling=false;
   function setIdle(on,fade=.25) {
     if (on===idling) return;
@@ -188,6 +198,7 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
     current=null;
     fading=false;
     holding=false;
+    seat='standing';
     state='Idle';
     lastSpeed=0;
     initialized=false;
@@ -289,10 +300,42 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
     // The arms are already crossed: confirming only holds the pose a moment.
     playConfirm(){return holding;},
     canPlayThumbsUp:false,thumbsUpTime:null,playThumbsUp:none,
-    canPlayIdleAction:false,playWave:none,playSit:none,
+    canPlayIdleAction:false,playWave:none,
+    // Spec 0186: sitting down on the grass, and standing up again when he is asked to move (advanceSit).
+    get canPlaySit(){return seat==='standing'&&canPlayAction();},
+    get sitPhase(){return seat;},
+    playSit(){
+      if(!this.canPlaySit)return false;
+      gait?.fadeOut(.2);
+      gait=null;
+      setIdle(false);
+      sitAction.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).fadeIn(.3).play();
+      current=sitAction;
+      fading=false;
+      state='sit';
+      seat='sitting';
+      return true;
+    },
     canPlaySleepy:false,sleepyTime:null,playSleepy:none,
     reset,
-    advanceSit:none,
+    advanceSit(dt,moving){
+      if(seat==='standing')return false;
+      const end=sitAction.getClip().duration;
+      if(seat==='sitting'&&sitAction.time>=end-.001)seat='seated';
+      if(moving&&(seat==='sitting'||seat==='seated')){
+        seat='rising';
+        sitAction.paused=false;
+        sitAction.setEffectiveTimeScale(-1.2);
+      }
+      if(seat==='rising'&&sitAction.time<=.03){
+        sitAction.fadeOut(.25);
+        current=null;
+        seat='standing';
+        state='Idle';
+        return false;
+      }
+      return true;
+    },
     update(dt,speed,{multiplier=1,castShadow=false,quality='high',discontinuity=false,sprinting=false,walkRate=0,reverse=false}={}) {
       backpackAction?.restore();
       const actualSpeed=speed*multiplier;
@@ -304,7 +347,7 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
       previous.copy(root.position);
       lastSpeed=actualSpeed;
       const moving=actualSpeed>=.1 || holdRun;
-      if (current) {
+      if (current && seat==='standing') {
         if (moving) stopAction(.25);
         else if (holding) {
           // Back and forth inside the part of the clip where the arms stay crossed.
@@ -356,6 +399,6 @@ export function prepareManAvatar({scene,animations,backpack}, root, {height:targ
       if(gait===stroll)return {phase:stroll.time/duration,rate:rate/duration};
       return {phase:run.time/duration*2%1,rate:rate*2/duration}; // spec 0121: the run clip holds two cycles; its feet also land at 0 and .5
     },
-    diagnostics() {return {backpack:backpackAction?.snapshot()??null,state,model:'man',rate,resets,triangles,scale,holdRun};},
+    diagnostics() {return {backpack:backpackAction?.snapshot()??null,state,sitting:seat,model:'man',rate,resets,triangles,scale,holdRun};},
   };
 }

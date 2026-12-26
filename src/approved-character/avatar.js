@@ -245,6 +245,8 @@ export function prepareApprovedAvatar({scene, animations, backpack}, root, {gree
     get canPlayIdleAction(){return canPlayGesture();},
     playWave(){return playAction('greet');},
     playSit(){return playAction('sit');},
+    get sitPhase(){return sit.phase;},
+    get canPlaySit(){return canPlayGesture();},
     get canPlaySleepy(){return Boolean(sleepy&&canPlayGesture());},
     playSleepy(){return this.canPlaySleepy&&playAction('sleepy');},
     get sleepyTime(){return manualGesture?.gesture===sleepy&&manualGesture?sleepy.time??0:null;},

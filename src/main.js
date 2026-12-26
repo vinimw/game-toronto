@@ -25,6 +25,8 @@ import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
+import {createTipCard} from './tutorial/tip-card.js';
+import {SEAT,SIT_OBJECT,createRiverdaleSit,sitTip} from './riverdale-memory.js'; // spec 0186
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -1072,6 +1074,19 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
   modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,
   volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+// Spec 0186: memory 16 opens when she sits down at the Riverdale Park viewpoint. A tip (the card of the tutorial) offers it as she arrives.
+const riverdaleSit=createRiverdaleSit();
+const sitCard=createTipCard($('app'));
+let sitCardOn=false;
+function updateSitTip(blocked){
+  if(isUnlocked('riverdale'))riverdaleSit.finish();
+  const offer=riverdaleSit.offering({position:[avatar.root.position.x,avatar.root.position.z],unlocked:isUnlocked('riverdale'),
+    blocked:blocked||Boolean(world?.home)||tutorialLocksHome(),sitPhase:avatar.sitPhase});
+  if(offer&&!sitCardOn){
+    sitCard.show(sitTip(character.id),{touch:mobile,showSkip:false,handlers:{next:()=>riverdaleSit.press()}});
+    sitCard.element.classList.remove('hidden');sitCardOn=true;
+  }else if(!offer&&sitCardOn){sitCard.hide();sitCardOn=false;}
+}
 function startTutorialIfNew(){
   // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
   if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
@@ -1907,6 +1922,7 @@ const approvedActions=[
 ];
 // Spec 0064: the man's clips replace the approved gestures, one button per clip.
 const manButtons=[...backpackActions,...manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}))];
+manButtons.push({id:'btn-man-sit',label:'Sit',description:'Sit down on the grass',available:()=>avatar.canPlaySit,play:()=>avatar.playSit()}); // spec 0186
 manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward on its own',available:()=>true,
   play:()=>{setAutoRun(true);showToast('Auto running · tap or press a key to stop',4000);return true;}});
 manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,
@@ -2265,7 +2281,11 @@ function animate(now){
   const commandYaw=command.yaw;
   const running=wantsToRun(inputs)&&!player.indoors;
   const previousPosition=[avatar.root.position.x,avatar.root.position.z];
-  const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
+  // Spec 0186: after "Sit down" she walks to the viewpoint by herself; any key or the stick takes it back.
+  if(Math.hypot(inputRight,inputForward)>.08||blocked)riverdaleSit.cancel();
+  const toSeat=riverdaleSit.approach({position:previousPosition,yaw:avatar.root.rotation.y,dt});
+  const motion=toSeat?{position:toSeat.position,speed:toSeat.speed,animationSpeed:toSeat.speed,heading:null}
+    :player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
@@ -2286,6 +2306,10 @@ function animate(now){
     if(motion.heading!==null)
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
+  if(toSeat)avatar.root.rotation.y=toSeat.yaw;
+  if(riverdaleSit.phase==='approach'||riverdaleSit.phase==='sitting'){ // the camera turns to the view she is about to sit in front of
+    view.yaw=current.yaw=advanceCameraYaw(view.yaw,SEAT.yaw,dt,{rate:2.2});
+  }
   const cameraYaw=view.yaw;
   const still=!blocked&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
     &&!right&&!forward&&motion.speed<.05;
@@ -2295,6 +2319,10 @@ function animate(now){
     discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
+  const seatStep=riverdaleSit.sitting({sitPhase:avatar.sitPhase,dt,blocked});
+  if(seatStep.sit)avatar.playSit();
+  if(seatStep.open)announceHome('You sat down and watched the sunset over the city.',SIT_OBJECT); // the note waits for the card (presentServed)
+  updateSitTip(blocked);
   const stride=motion.speed>.3?avatar.stride:null;
   stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride});
   streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',

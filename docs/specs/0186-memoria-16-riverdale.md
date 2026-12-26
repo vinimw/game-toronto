@@ -1,0 +1,35 @@
+# 0186 · Memória 16: sentar no mirante do Riverdale Park
+
+- **Status:** implementada (validação do dono pendente)
+- **Data:** 2026-12-26
+- **Área:** memorias, personagem, ui, mapa-dados
+- **Depende de:** 0114 (memórias por interação), 0145 (memórias seladas), 0175 (cartão `scene`), 0182 (cartão de dica do tutorial, PR 178 ainda não mergeada)
+- **Afeta:** 0183 (memória 15, Kream, também mexe em `src/memories.js`, `memory-art.js`, `texts.json.enc` e na memória de demonstração), 0182 (personagem ganha `sitPhase` e `canPlaySit`)
+- **Specs lidas antes de começar:** 0114, 0145, 0175, 0182, 0183
+
+## Contexto
+A memória 16 é diferente das outras: ao chegar ao mirante do Riverdale Park (colina leste, pista de corrida, skyline com a CN Tower), aparece uma dica pedindo para sentar. Ela/ele senta na grama olhando a vista e isso desbloqueia a memória.
+
+## Decisão
+- **Local:** assento em (8947, -1984), virado para a skyline (yaw -3.94), âncoras `memory-riverdale` (6 m atrás, olhando o assento) e `memory-riverdale-view` (no assento) em `src/riverdale-memory.js`.
+- **Dica:** reaproveita `createTipCard` da PR 178, mostrada uma vez ao chegar a 7 m do assento, com o personagem do outro gênero e o botão "Sit down". Vale para todos os jogadores.
+- **Sentar:** máquina de estados `createRiverdaleSit` (parado, caminhando, sentando, pronto). Caminha até o assento, vira para a vista e toca o sentar existente da mulher (`GroundSitPlayback`). O homem não tinha sentar: `src/man-character/man-sit.js` cria um clipe procedural sobre o rig Mixamo (pés fixos, quadril abaixado), tocado para frente e para trás. Qualquer movimento levanta o personagem.
+- **Desbloqueio:** gatilho `interaction` com `objectId` `riverdale:sit` passando por `announceHome`. Sem destaque de proximidade (memória aberta por interação).
+- **Cartão:** estilo `scene` (uma imagem inteira, texto em CSS, camadas animadas: nuvens, luzes, grama, borla, brilho, piscada), em inglês, português e coreano. Arte gerada por `tools/art/build_riverdale_postcard.py`, tudo selado (`public/assets/memories/locked/riverdale-*.enc`); fonte coreana e letras regeneradas.
+- **Álbum:** `ALBUM_SLOTS` 17; a memória de demonstração passa para o bloco 17.
+
+## Alternativas consideradas
+- Sentar só para a mulher — descartada: a dica precisa funcionar para todos.
+- Gatilho por proximidade, sem sentar — descartada: o pedido é desbloquear ao sentar.
+- Reutilizar o `LOOKOUT` existente (8909, -2065) — descartado: o assento escolhido pelo dono é outro ponto da colina.
+
+## Impactos e riscos
+- Conflito esperado com a PR 182 (memória 15): `ALBUM_SLOTS` e número da demonstração em `src/memories.js`, `SCENES` em `memory-art.js`, `texts.json.enc` (rodar `npm run memories -- lock`), letras/fonte coreana (`build_memory_font.py`), `PLACE_TITLES` em `check-pages-dist.mjs` e contagem em `tests/memory-lock.test.js`.
+- A PR está empilhada sobre a PR 178 (`feat/tutorial-tips` mesclada): precisa entrar depois dela.
+- O pino do link do Maps aponta para o lado oeste do parque; o local da foto e do assento é a colina leste.
+
+## Resultado
+Memória 16 funcionando em ambos os personagens, nos três idiomas e no celular. 990 testes passam (novo `tests/riverdale-memory.test.js`; ajustados os testes do álbum para duas páginas). Verificado no navegador: dica, caminhada, sentar, desbloqueio, cartão e levantar.
+
+## Notas posteriores
+*(append-only)*
