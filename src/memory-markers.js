@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {AURA_REACH,memoryAura} from './memory-aura.js';
+import {AURA_REACH,hasAura,memoryAura} from './memory-aura.js';
 
 // Spec 0152: a soft round light (white in the middle, clear at the edge), tinted by each material. One small texture for every marker.
 function glowTexture(){
@@ -50,7 +50,7 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
     core.position.y=.95;
     ring.rotation.x=-Math.PI/2;ring.position.y=.045;
     // The lit patch of ground the player steps on, as wide as the memory's reach.
-    if(!memory.aura){marker.add(ring,core);scene.add(marker);markers.push({memory,legacy:true,core,ring});continue;}
+    if(!hasAura(memory)){marker.add(ring,core);scene.add(marker);markers.push({memory,legacy:true,core,ring});continue;}
     glow??=glowTexture();beam??=beamTexture();card??=postcardTexture();
     const pad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xffd98a));
     pad.rotation.x=-Math.PI/2;pad.position.y=.05;pad.scale.setScalar(memory.radius*2.1);pad.renderOrder=2;

@@ -2,6 +2,10 @@
 // depends only on the distance to the spot, so the screen filter, the glowing ground and the floating object share one rule.
 // Stages (metres beyond the memory's own `radius`): the screen starts to warm up 40 m out, the ground starts to shine 12 m out
 // and the object starts to form 8 m out; inside the radius all three are at their strongest and E opens the memory.
+// Spec 0152 (revision 3): every memory with a spot in the city has the highlight, and so will the ones added later. Only the apartment's memories do not
+// (inside the home the places to look are already lit), and `aura:false` on a memory opts it out.
+export const HOME_REGION='parkwood-home';
+export const hasAura=memory=>memory?.aura??memory?.regionId!==HOME_REGION;
 export const AURA_REACH={screen:40,ground:12,object:8};
 
 const smooth=(far,near,distance)=>{const t=Math.min(1,Math.max(0,(distance-far)/(near-far)));return t*t*(3-2*t);};
@@ -15,11 +19,11 @@ export function memoryAura(distance,radius){
   };
 }
 
-// Only memories marked `aura` (for now memory 09 only) use it. The strongest screen filter among the memories the player has not opened yet, and the nearest of them (for the first hint).
+// Home memories do not use it (hasAura). The strongest screen filter among the memories the player has not opened yet, and the nearest of them (for the first hint).
 export function strongestAura(points,[x,z],isUnlocked){
   let screen=0,nearest=null,settle=0;
   for(const point of points){
-    if(!point.memory.aura||isUnlocked(point.memory.id))continue;
+    if(!hasAura(point.memory)||isUnlocked(point.memory.id))continue;
     const aura=memoryAura(Math.hypot(point.position[0]-x,point.position[1]-z),point.memory.radius);
     if(aura.screen>screen){screen=aura.screen;nearest=point;settle=aura.settle;}
   }

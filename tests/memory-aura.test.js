@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {memoryAura,strongestAura} from '../src/memory-aura.js';
+import {hasAura,memoryAura,strongestAura} from '../src/memory-aura.js';
 import {memories} from '../src/memories.js';
 
 // Spec 0152: the warning grows as the player walks towards a closed memory.
@@ -19,14 +19,18 @@ test('the blinking calms down as she arrives and is gone inside the radius',()=>
 });
 
 test('only closed memories with the aura switch on the screen filter',()=>{
-  const point=aura=>({memory:{id:'m',radius:4,aura},position:[0,0]});
+  const point=aura=>({memory:{id:'m',radius:4,regionId:'toronto',aura},position:[0,0]});
   assert.ok(strongestAura([point(true)],[2,0],()=>false).screen>.9);
   assert.equal(strongestAura([point(true)],[2,0],()=>true).screen,0);
   assert.equal(strongestAura([point(false)],[2,0],()=>false).screen,0);
 });
 
-test('for now only memory 09 uses the aura',()=>{
-  assert.deepEqual(memories.filter(memory=>memory.aura).map(memory=>memory.number),[9]);
+test('every memory with a spot in the city has the aura, and the home memories do not',()=>{
+  for(const memory of memories)assert.equal(hasAura(memory),memory.regionId!=='parkwood-home',memory.id);
+  assert.ok(memories.some(memory=>memory.id==='loblaws-market'&&hasAura(memory)));
+  assert.ok(memories.some(memory=>memory.id==='park-bench'&&hasAura(memory)));
+  assert.equal(hasAura({regionId:'toronto'}),true,'a memory added later has it by default');
+  assert.equal(hasAura({regionId:'toronto',aura:false}),false);
 });
 
 test('?spawn=memory-market-far starts a short walk away: the filter is on, the ground is not lit yet, E does nothing',async()=>{

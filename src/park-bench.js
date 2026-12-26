@@ -20,7 +20,10 @@ export const PARK_BENCH_MEMORY=benchPoint(PARK_BENCH.reach);
 // `?spawn=memory-bench`: she stands on the road side, three steps from the bench, looking at it.
 export function parkBenchAnchors(){
   const position=benchPoint(3.2),[x,z]=PARK_BENCH.point;
-  return [{id:'memory-bench',landmark:'memory-bench',label:'Sir Winston Churchill Park · the bench',position,yaw:Math.round(Math.atan2(position[0]-x,position[1]-z)*1000)/1000}];
+  // Spec 0153: `?spawn=memory-bench-far` starts about 30 m away on the lawn, looking at the memory spot, to see the highlight build up.
+  const far=benchPoint(-20,-20),[mx,mz]=PARK_BENCH_MEMORY;
+  return [{id:'memory-bench',landmark:'memory-bench',label:'Sir Winston Churchill Park · the bench',position,yaw:Math.round(Math.atan2(position[0]-x,position[1]-z)*1000)/1000},
+    {id:'memory-bench-far',landmark:'memory-bench-far',label:'Sir Winston Churchill Park · a short walk from the memory',position:far,yaw:Math.round(Math.atan2(far[0]-mx,far[1]-mz)*1000)/1000}];
 }
 
 export function parkBenchObstacles(){
