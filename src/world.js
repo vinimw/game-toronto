@@ -2,6 +2,8 @@ import {sinkUnderRamps} from './streetcar-tunnel.js';
 import {createCharacterShadow} from './world-shadows.js';
 import {createSunset} from './sunset.js';
 import {createCitySky,CITY_SKY} from './city-sky.js'; // Spec 0122
+import {createDayNight} from './day-night.js'; // Spec 0153
+import {gameClock} from './game-clock.js';
 import {corridorTreeObstacles} from './park-corridor-trees.js';
 import {cherryPlacements} from './cherry-hill-art.js';
 import {createObstacleGrid} from './world-obstacles.js';
@@ -140,7 +142,9 @@ export function buildWorld(scene,world,portals=[],evidence){
   const sun=new THREE.DirectionalLight(style.sun.color,style.sun.strength);sun.position.set(...style.sun.position);scene.add(sun);
   if(world.dataset==='toronto-city'||world.dataset==='woodbine-beach')scene.userData.citySky=createCitySky(scene,sun.position); // its sun stands where the light comes from
   const characterShadow=createCharacterShadow(scene,sun,world.terrain?new THREE.Vector3(-44,63,-32):null);
-  if(world.city?.riverdale)world.city.sunset=createSunset(scene,{hemi,sun,shadow:characterShadow}); // spec 0116
+  const timed=world.dataset==='toronto-city'||world.dataset==='woodbine-beach'; // Spec 0153: the clock's light, over the city's sky
+  if(world.city?.riverdale)world.city.sunset=createSunset(scene,{hemi,sun,shadow:characterShadow},timed?{base:()=>scene.userData.dayNight?.state??null,weight:()=>scene.userData.dayNight?.sunsetWeight??1}:{}); // spec 0116
+  if(timed)scene.userData.dayNight=createDayNight({scene,hemi,sun,shadow:characterShadow,sky:scene.userData.citySky,clock:gameClock,sunset:world.city?.sunset??null});
   const {terrain}=world;
   // Spec 0018: the Toronto scene's HRDEM ground (not world.terrain, which drives the park's own art).
   const ground=world.dataset==='toronto-city'?world.city?.ground??null:null;
