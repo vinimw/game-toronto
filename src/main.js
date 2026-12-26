@@ -706,6 +706,8 @@ function showConfig(){
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
+  <div class="config-time"><label><span>Time of day <b id="config-time-label"></b></span><input id="config-time" type="range" min="0" max="23.75" step="0.25"></label>
+    <label class="config-flag"><input id="config-time-hold" type="checkbox"><span><strong>Stop the clock</strong><small>Keep this hour until you turn it off.</small></span></label></div>
   <details class="config-actions">
     <summary>Actions</summary>
     <div class="config-action-options">${gestureActions.map(({id,label,description})=>
@@ -713,6 +715,12 @@ function showConfig(){
     ).join('')}</div>
   </details>`);
   bindJourneyPanel($('modal-content'),journey);
+  // Spec 0162: the hour of the game can be set here (the day keeps its date).
+  const timeSlider=$('config-time'),timeLabel=$('config-time-label'),holdBox=$('config-time-hold');
+  const showTime=()=>{const {hours,minutes}=gameClock.read();timeLabel.textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}`;};
+  timeSlider.value=Math.floor(gameClock.hour*4)/4;holdBox.checked=gameClock.held;showTime();
+  timeSlider.oninput=()=>{gameClock.setHour(timeSlider.valueAsNumber,{hold:holdBox.checked});showTime();};
+  holdBox.onchange=()=>gameClock.setHour(gameClock.hour,{hold:holdBox.checked});
   $('config-add-money').onclick=()=>{
     if(!economy.credit(10,{eventId:economy.nextEventId('config:add-money'),reason:'config'}).ok)return;
     renderWallet();$('config-wallet').textContent=money(economy.balance());
