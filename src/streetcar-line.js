@@ -135,7 +135,7 @@ export function createLine(data,ground=()=>0){
 }
 
 // ---------- The cars ----------
-const SPEED=16,ACCELERATION=2,BRAKE=2,HARD_BRAKE=4,LAYOVER=14,GAP=10;
+const SPEED=28,ACCELERATION=3.5,BRAKE=3.5,HARD_BRAKE=6,LAYOVER=14,GAP=10;
 export const carPose=(line,s)=>({...line.route.at(s),y:line.height(s)});
 
 // count cars share the line, evenly apart. `step(dt, avatar)`: avatar [x,z] on foot, or null (aboard: she is not in the way).
