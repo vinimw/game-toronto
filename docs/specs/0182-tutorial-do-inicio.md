@@ -18,10 +18,10 @@ O dono quer um tutorial para o jogador novo, logo depois de escolher o personage
 - **Pular** o tutorial não destrava nada: vai para a última dica ("Go to your bed and look for it!") e a trava continua. Um chip "Find the memory at your bed" fica no topo enquanto isso. Fechar o jogo no meio retoma da dica em que parou.
 - **Repetir:** Configurações → "Replay tutorial" avisa "You'll go back home and do the tutorial again." e leva para casa. O replay termina antes da cama (a memória já está no álbum) e não trava nada. O link `?tutorial=1` inicia o tutorial de novo, para testes.
 - A espera do tutorial de movimento conta segundos reais (a duração do quadro é limitada em aparelhos lentos) e libera sozinha em 8 s, para ninguém travar.
-- Textos em inglês (regra do jogo). As poses são os desenhos criados pelo dono (WebP 512×768, ~50 KB cada, oito no total).
+- Textos em inglês (regra do jogo). As poses são os desenhos criados pelo dono (WebP 395×768, ~40 KB cada, doze, de corpo inteiro).
 
 - **Revisão 1 (teste do dono):**
-  - O desenho é dimensionado pela **altura** (`--tip-art-height`), não pela largura, para aceitar as imagens de corpo inteiro que vêm depois; as poses de cintura para cima continuam servindo.
+  - As poses agora são de corpo inteiro (seis por personagem). No celular só a metade de cima aparece (a caixa do desenho corta embaixo), para o rosto continuar legível. O desenho é dimensionado pela **altura** (`--tip-art-height`), não pela largura, para aceitar as imagens de corpo inteiro que vêm depois; as poses de cintura para cima continuam servindo.
   - O postal de exemplo da dica 3 é a imagem `assets/tutorial/example-postcard.webp`; enquanto ela não existe, a moldura não aparece.
   - **Sons** (`tip-sounds.js`, notas senoidais pelo `audioOutput` e pelo volume de sons): um par ascendente quando a dica aparece e uma nota descendente quando sai; a próxima espera 450 ms para os sons não se misturarem.
   - As dicas de **painel** (Mapa, Inventário, Objetivos, Configurações) se completam quando o painel é aberto e fechado: o cartão some ao abrir e a próxima vem ao fechar. O botão Next continua funcionando sem abrir.
