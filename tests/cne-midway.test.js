@@ -5,7 +5,8 @@ import {existsSync,readFileSync} from 'node:fs';
 import {planMidway,toWorld,toLocal,sectorOf,SIGNS,SIGN_COLUMNS,SIGN_ROWS,signRect,GAME_TYPES,FOOD_STALLS,MIDWAY_POINTS,midwayPoint,midwayAnchors,LAMP_POLES,LANE,FOOTPRINT,LEVEL_PLANE,PAVING,TILE,groundTiles,onPaving} from '../src/cne-midway.js';
 import {levelMidway} from '../src/toronto-ground.js';
 import {buildCneMidway,midwayPlan} from '../src/cne-midway-build.js';
-import {CNE_POINTS,EXHIBITION_PLACES} from '../src/exhibition-place.js';
+import {CNE_POINTS,EXHIBITION_PLACES,COLISEUM_DOOR,coliseumWalls} from '../src/exhibition-place.js';
+import {HALL,hallTiles} from '../src/cne-midway.js';
 import {spawnPoint} from '../src/spawn-link.js';
 import {nearSegment,pointInPolygon} from '../src/geo.js';
 
@@ -22,7 +23,7 @@ function neighbours(){
   const buildings=landmarks.landmarks.filter(l=>!l.id.startsWith('shop')).map(l=>l.points),roads=[];
   for(let i=18;i<=21;i++)for(let j=8;j<=11;j++){
     const data=sector(`toronto:${i}:${j}`);if(!data)continue;
-    for(const b of data.buildings??[])buildings.push(b.points);
+    for(const b of data.buildings??[])if(b.tags?.building!=='roof')buildings.push(b.points); // a canopy on posts is walked under
     for(const r of data.roads??[])if(CAR.has(r.highway))roads.push(r);
   }
   return {buildings,roads};
@@ -51,7 +52,7 @@ test('the frame converts both ways',()=>{
 
 test('nothing solid stands on a building or on the carriageway of a street',()=>{
   const {buildings,roads}=neighbours(),plan=planMidway();
-  for(const o of plan.obstacles)for(const p of corners(o)){
+  for(const o of plan.obstacles.filter(o=>!o.id.startsWith('hall:')))for(const p of corners(o)){
     assert.ok(!buildings.some(b=>pointInPolygon(p,b)),`${o.id} stands in a building at ${p.map(Math.round)}`);
     for(const r of roads){
       const half=(Number(r.lanes)||2)*1.75;
@@ -90,7 +91,7 @@ test('every board names something in English and fits the atlas',()=>{
 });
 
 test('sixteen toy game booths face each other across the lane, every game type among them',()=>{
-  const booths=planMidway().items.filter(i=>i.kind==='booth');
+  const booths=planMidway().items.filter(i=>i.kind==='booth'&&!i.id.startsWith('hall:'));
   assert.equal(booths.length,16);
   assert.deepEqual(new Set(booths.map(b=>b.type)),new Set(GAME_TYPES.map(g=>g.type)));
   assert.equal(booths.filter(b=>b.v<0).length,8);
@@ -138,7 +139,7 @@ test('each sector builds its own pieces in a few meshes and a bounded number of 
     for(const g of geometries)for(const name of ['position','normal','color'])if(g.attributes[name])assert.ok(g.attributes[name].array.every(Number.isFinite),`${id} ${name}`);
     high.dispose();low.dispose();
   }
-  assert.ok(total<=100000&&lowTotal<=60000,`${total} / ${lowTotal}`);
+  assert.ok(total<=125000&&lowTotal<=80000,`${total} / ${lowTotal}`);
   assert.equal(buildCneMidway('toronto:3:3','high'),null);
 });
 
@@ -201,6 +202,63 @@ test('no solid piece stands inside another',()=>{
     const [u,v]=toLocal(a.x,a.z);
     for(const b of obstacles)if(a!==b&&!a.id.split(':')[0].startsWith(b.id.split(':')[0])&&inside(b,u,v))assert.fail(`${a.id} stands inside ${b.id}`);
   }
+});
+
+const coliseum=landmarks.landmarks.find(l=>l.id==='coca-cola-coliseum');
+const inRing=(p,ring)=>pointInPolygon(p,ring);
+
+test('the Coliseum has a south door: its walls are thin bands with a gap, and the hall inside is open',()=>{
+  const walls=coliseumWalls(coliseum),mid=[(COLISEUM_DOOR.a[0]+COLISEUM_DOOR.b[0])/2,(COLISEUM_DOOR.a[1]+COLISEUM_DOOR.b[1])/2];
+  const solid=p=>walls.some(w=>inRing(p,w.ring));
+  assert.ok(!solid(mid),'the middle of the door is open');
+  const d=[COLISEUM_DOOR.b[0]-COLISEUM_DOOR.a[0],COLISEUM_DOOR.b[1]-COLISEUM_DOOR.a[1]],len=Math.hypot(...d),u=[d[0]/len,d[1]/len];
+  for(const t of [-COLISEUM_DOOR.width/2+.6,COLISEUM_DOOR.width/2-.6])assert.ok(!solid([mid[0]+u[0]*t,mid[1]+u[1]*t]),'inside the opening '+t);
+  for(const t of [-COLISEUM_DOOR.width/2-1.2,COLISEUM_DOOR.width/2+1.2])assert.ok(solid([mid[0]+u[0]*t,mid[1]+u[1]*t]),'the wall beside the opening '+t);
+  // The hall is hollow (its middle is not solid), the other walls are closed and the Enercare Centre keeps its own outline.
+  const hall=coliseum.points.slice(0,-1),cx=hall.reduce((a,p)=>a+p[0],0)/hall.length,cz=hall.reduce((a,p)=>a+p[1],0)/hall.length;
+  assert.ok(!solid([cx,cz]));
+  assert.ok(walls.length>150&&walls.every(w=>w.ring.length===4));
+});
+
+test('the Gaming Garage stands inside the hall, clear of its walls and aligned with the door',()=>{
+  const hall=coliseum.points.slice(0,-1),walls=coliseumWalls(coliseum);
+  const plan=planMidway(),mine=plan.items.filter(i=>i.id.startsWith('hall:')),obstacles=plan.obstacles.filter(o=>o.id.startsWith('hall:'));
+  assert.ok(mine.some(i=>i.kind==='arcade')&&mine.filter(i=>i.kind==='booth').length>=8&&mine.some(i=>i.kind==='gate'&&i.sign==='gaming-garage'));
+  for(const i of mine)assert.ok(inRing([i.x,i.z],hall),i.id+' is outside the hall');
+  for(const o of obstacles)for(const p of corners(o)){
+    assert.ok(inRing(p,hall),o.id+' reaches outside the hall');
+    assert.ok(!walls.some(w=>inRing(p,w.ring)),o.id+' touches a wall');
+  }
+  // The aisle runs straight in from the door.
+  const door=toLocal((COLISEUM_DOOR.a[0]+COLISEUM_DOOR.b[0])/2,(COLISEUM_DOOR.a[1]+COLISEUM_DOOR.b[1])/2);
+  assert.ok(Math.abs(door[1]-HALL.aisleV)<1.5&&Math.abs(door[0]-HALL.doorU)<1.5,door.join());
+  for(const t of hallTiles())assert.ok(inRing([t.x,t.z],hall),'floor tile '+t.sector);
+});
+
+test('a walker can get from the north gate of the fair to the Gaming Garage through the door',()=>{
+  // A grid walk (1.4 m cells) over the area, blocked by the OSM buildings (all but the Coliseum and Enercare, which are the wall bands) and by the plan's obstacles.
+  // (neighbours() lists the landmarks too: the Coliseum and the Enercare Centre are left out here, their walls are the bands.)
+  const skip=new Set([coliseum.points,...coliseum.extras.map(e=>e.points)]);
+  const blocks=neighbours().buildings.filter(b=>!skip.has(b)&&!b.every(p=>pointInPolygon(p,coliseum.extras[0].points))),walls=coliseumWalls(coliseum),plan=planMidway();
+  const cell=1.4,x0=3860,z0=1880,nx=Math.ceil(190/cell),nz=Math.ceil(170/cell);
+  const free=(x,z)=>{
+    const p=[x,z];
+    if(blocks.some(b=>pointInPolygon(p,b)))return false;
+    if(walls.some(w=>pointInPolygon(p,w.ring)))return false;
+    return !plan.obstacles.some(o=>{const [u,v]=toLocal(x,z),[ou,ov]=toLocal(o.x,o.z);return o.radius!==undefined?Math.hypot(u-ou,v-ov)<o.radius+.35:Math.abs(u-ou)<o.halfX+.35&&Math.abs(v-ov)<o.halfZ+.35;});
+  };
+  const [sx,sz]=toWorld(-12,0),[gx,gz]=toWorld(-56,HALL.aisleV);
+  const start=[Math.round((sx-x0)/cell),Math.round((sz-z0)/cell)],goal=[Math.round((gx-x0)/cell),Math.round((gz-z0)/cell)];
+  const seen=new Uint8Array(nx*nz),queue=[start];seen[start[1]*nx+start[0]]=1;let reached=false;
+  while(queue.length){
+    const [i,j]=queue.pop();
+    if(Math.abs(i-goal[0])<=1&&Math.abs(j-goal[1])<=1){reached=true;break;}
+    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){
+      const ni=i+a,nj=j+b;if(ni<0||nj<0||ni>=nx||nj>=nz||seen[nj*nx+ni])continue;
+      seen[nj*nx+ni]=1;if(free(x0+ni*cell,z0+nj*cell))queue.push([ni,nj]);
+    }
+  }
+  assert.ok(reached,'no walk from the north gate to the aisle');
 });
 
 test('the game page is English only and the plan names its spec',()=>{

@@ -47,6 +47,7 @@ export const SIGNS=Object.freeze([
   {id:'tickets',text:'TICKETS',bg:'#2e9e5b',ink:'#fff4d6'},{id:'striker',text:'HIGH STRIKER',bg:'#d7263d',ink:'#fff4d6'},
   {id:'pirate',text:'PIRATE SHIP',bg:'#222a36',ink:'#ffd23f'},{id:'bumper',text:'BUMPER CARS',bg:'#1d6fb8',ink:'#fff4d6'},
   {id:'funhouse',text:'FUN HOUSE',bg:'#7b3fa0',ink:'#ffe14d'},{id:'kiddie',text:'KIDDIE RIDES',bg:'#e86aa6',ink:'#fff4d6'},
+  {id:'gaming-garage',text:'GAMING GARAGE',bg:'#222a36',ink:'#7cf0ff'},
 ]);
 export const SIGN_COLUMNS=4,SIGN_ROWS=8,SIGN_TILE=[256,64];
 // The rectangle of a sign in the atlas, as [u0, v0, u1, v1] in texture space (v up).
@@ -61,6 +62,18 @@ export const GAME_TYPES=Object.freeze([
   {type:'ring-toss',signs:['ring-toss-a','ring-toss-b']},{type:'balloons',signs:['balloons-a','balloons-b']},
   {type:'hoops',signs:['hoops-a','hoops-b']},{type:'cans',signs:['cans-a','cans-b']},{type:'ducks',signs:['ducks-a','ducks-b']},
 ]);
+// Inside the Coca-Cola Coliseum (the south door of the hall opens at u = -49.4, v = -127 of this frame; src/exhibition-place.js has the door itself):
+// the CNE Gaming Garage, an arcade, and a short alley of game booths, along the aisle that runs from the door straight into the hall.
+export const HALL={aisleV:-127,doorU:-49.4,floor:{u0:-101,u1:-50.6,v0:-217,v1:-103},booths:{from:-62,count:5},arcade:{u0:-97,u1:-56}};
+// The hall's floor in tiles of the same size as the ground's, each owned by the sector that holds its centre.
+export function hallTiles(){
+  const out=[],{u0,u1,v0,v1}=HALL.floor;
+  for(let u=u0;u<u1;u+=TILE)for(let v=v0;v<v1;v+=TILE){
+    const a=u,b=Math.min(u+TILE,u1),c=v,d=Math.min(v+TILE,v1),[x,z]=toWorld((a+b)/2,(c+d)/2);
+    out.push({u0:a,u1:b,v0:c,v1:d,x,z,sector:sectorOf(x,z)});
+  }
+  return out;
+}
 export const LAMP_POLES=Object.freeze([40.15,52.75,65.35,77.95,98.7,113.5]);
 export const FOOD_STALLS=Object.freeze(['donuts','corndogs','lemonade','candy','popcorn','fries','ice-cream','apples']);
 
@@ -154,6 +167,29 @@ export function planMidway(){
       obstacles.push(box(id,u,s*8.9,STALL.width/2,STALL.depth/2,3.6));
     }
   }
+  // Inside the Coliseum: the Gaming Garage. A board across the aisle, two rows of game booths facing each other, three rows of arcade cabinets
+  // (one against the wall, two back to back) and strings of lights down the aisle.
+  {
+    const av=HALL.aisleV,hb=HALL.booths;
+    add({kind:'gate',id:'hall:gate',u:-99,v:av,sign:'gaming-garage',half:8.2});
+    for(const s of [-1,1])obstacles.push(box(`hall:gate:pillar${s}`,-99,av+s*8.2,.8,.8,7));
+    for(let k=0;k<hb.count;k++){
+      const u=hb.from-k*BOOTH.pitch,game=GAME_TYPES[(k+2)%GAME_TYPES.length];
+      for(const s of [-1,1]){
+        const id=`hall:booth:${s<0?'a':'b'}${k}`;
+        add({kind:'booth',id,u,v:av+s*8.7,yaw:s<0?0:Math.PI,type:game.type,sign:game.signs[(k+(s<0?0:1))%2],tone:k+(s<0?2:5)});
+        obstacles.push(box(id,u,av+s*8.7,BOOTH.width/2,BOOTH.depth/2,3.6));
+      }
+    }
+    const a0=HALL.arcade.u0,a1=HALL.arcade.u1,mid=(a0+a1)/2,half=(a1-a0)/2;
+    for(const [id,v,yaw,tone] of [['hall:arcade:wall',-106,Math.PI,0],['hall:arcade:islandA',-149.5,0,1],['hall:arcade:islandB',-151.3,Math.PI,2]]){
+      add({kind:'arcade',id,u:mid,v,halfU:half,yaw,tone});
+      obstacles.push(box(id,mid,v,half,.55,2.2));
+    }
+    const poles=Array.from({length:hb.count+1},(_,k)=>hb.from+BOOTH.pitch/2-k*BOOTH.pitch);
+    poles.forEach((u,k)=>add({kind:'lights',id:`hall:lights:${k}`,u,v:av,next:k<poles.length-1?BOOTH.pitch:0}));
+    for(const u of poles)for(const s of [-1,1])obstacles.push(box(`hall:lights:${u}:${s}`,u,av+s*7.05,.1,.1,5.5));
+  }
   // Lamp poles holding the strings of lights down the alley and the row (in the gaps between booths and stalls, so no pole stands in front of
   // a counter), and the street furniture of the plaza and the paths.
   for(const u of LAMP_POLES)add({kind:'lights',id:`lights:${u}`,u,v:0});
@@ -199,6 +235,8 @@ export function groundTiles(){
 
 // The test links: the west gateway looking down the lane, the Superwheel from the lane, and the entrance of the games alley.
 export const MIDWAY_POINTS=Object.freeze({
+  'cne-coliseum':{label:'Coca-Cola Coliseum · south door',u:-42,v:-127,look:[-1,0]},
+  'cne-gaming-garage':{label:'Coca-Cola Coliseum · Gaming Garage',u:-56,v:-127,look:[-1,0]},
   'cne-midway':{label:'CNE Midway',u:-9,v:0,look:[1,0]},
   'cne-superwheel':{label:'CNE Midway · Superwheel',u:92,v:-12,look:[0,-1]},
   'cne-games':{label:'CNE Midway · games alley',u:33,v:0,look:[1,0]},

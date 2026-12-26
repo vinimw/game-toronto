@@ -29,7 +29,7 @@ export const EXHIBITION_PLACES=Object.freeze([
   {id:'bmo-field',name:'BMO Field',full:'BMO Field',address:"170 Princes' Blvd",reached:'BMO Field discovered: the home of Toronto FC, on the CNE grounds.'},
   {id:'coca-cola-coliseum',name:'Coca-Cola Coliseum',full:'Coca-Cola Coliseum',address:'45 Manitoba Dr',reached:'Coca-Cola Coliseum discovered, the arena of Exhibition Place.'},
   {id:'princes-gates',name:"Princes' Gates",full:"Princes' Gates",address:"Princes' Blvd",reached:"Princes' Gates discovered: the 1927 stone gateway to the Canadian National Exhibition."},
-  {id:'cne-midway',name:'CNE Midway',full:'CNE Midway',address:'Exhibition Place',reached:'The CNE Midway discovered: the Superwheel, the games of skill and the food row of the Canadian National Exhibition.'},
+  {id:'cne-midway',name:'CNE Midway',full:'CNE Midway',address:'Exhibition Place',reached:'The CNE Midway discovered: the Superwheel, the games of skill and the food row of the Canadian National Exhibition, beside BMO Field. The Gaming Garage is inside the Coliseum.'},
   {id:'billy-bishop:drop-off',name:'Billy Bishop Airport',full:'Billy Bishop Toronto City Airport',address:'2 Eireann Quay',reached:'Billy Bishop Toronto City Airport: the island terminal is across the Western Gap, through the tunnel or by the ferry.'},
 ]);
 export const exhibitionArrivals=()=>Object.fromEntries(EXHIBITION_PLACES.map(p=>{const at=CNE_POINTS[p.id].position;return [p.id,{destination:at,entrance:at,arrivalRadius:16}];}));
@@ -61,4 +61,36 @@ export const princesGatesRects=half=>[[-7.2,6,5],[7.2,6,5],...[-1,1].flatMap(s=>
 export function princesGatesRings(ring){
   const o=orientedBox(ring);
   return princesGatesRects(o.hu).map(([u,w,d])=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[o.c[0]+(u+a*w/2)*o.U[0]+b*d/2*o.V[0],o.c[1]+(u+a*w/2)*o.U[1]+b*d/2*o.V[1]]));
+}
+
+// Spec 0174: the door of the Coca-Cola Coliseum. The arena is mapped inside the Enercare Centre's outline, and both share the short wall of the
+// recess on the south side (the walkway from BMO Field ends in front of it). That wall is opened over `width` m in the middle: the model has no
+// wall there, and the two outlines are solid only as thin bands along their edges (the hall inside is walkable, the rest of the Enercare Centre
+// stays closed because its inner side is the arena's own wall).
+export const COLISEUM_DOOR=Object.freeze({a:[3996.5,1925.9],b:[3971.9,1934.8],width:10,height:4.2});
+const sameEdge=(p,q,a,b,eps=.6)=>(Math.hypot(p[0]-a[0],p[1]-a[1])<eps&&Math.hypot(q[0]-b[0],q[1]-b[1])<eps)||(Math.hypot(p[0]-b[0],p[1]-b[1])<eps&&Math.hypot(q[0]-a[0],q[1]-a[1])<eps);
+// Thin solid bands along every edge of an open ring (`half` m each side of the edge); the edge that is the door's keeps the two stubs either side
+// of the opening.
+export function wallBands(ring,{half=.8,door=null}={}){
+  const out=[];
+  ring.forEach((a,i)=>{
+    const b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(len<.05)return;
+    const d=[(b[0]-a[0])/len,(b[1]-a[1])/len],n=[-d[1],d[0]];
+    const spans=door&&sameEdge(a,b,door.a,door.b)?(()=>{const w=door.width/2,m=len/2,flip=Math.hypot(a[0]-door.a[0],a[1]-door.a[1])>1;return [[0,m-w],[m+w,len]];})():[[0,len]];
+    for(const [t0,t1] of spans){
+      if(t1-t0<.05)continue;
+      const e0=t0===0?half:0,e1=t1===len?half:0,p0=[a[0]+d[0]*(t0-e0),a[1]+d[1]*(t0-e0)],p1=[a[0]+d[0]*(t1+e1),a[1]+d[1]*(t1+e1)];
+      out.push([[p0[0]+n[0]*half,p0[1]+n[1]*half],[p1[0]+n[0]*half,p1[1]+n[1]*half],[p1[0]-n[0]*half,p1[1]-n[1]*half],[p0[0]-n[0]*half,p0[1]-n[1]*half]]);
+    }
+  });
+  return out;
+}
+const closed=r=>r.length>1&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r.slice(0,-1):r;
+// The solid pieces of the Coliseum and of the Enercare Centre around it, in world coordinates: [{id, osmId, ring}].
+export function coliseumWalls(l){
+  const out=[];
+  wallBands(closed(l.points),{door:COLISEUM_DOOR}).forEach((ring,i)=>out.push({id:`wall${i}`,osmId:l.osmId,ring}));
+  for(const e of l.extras??[])if(e.tags?.building)wallBands(closed(e.points),{door:COLISEUM_DOOR}).forEach((ring,i)=>out.push({id:`${e.osmId}:${i}`,osmId:e.osmId,ring}));
+  return out;
 }

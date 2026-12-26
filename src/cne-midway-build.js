@@ -8,7 +8,7 @@ import {groundY,drapeOnGround} from './toronto-ground.js';
 import {clock,startClock} from './animation-clock.js';
 import {night,lampHalos} from './night-lighting.js';
 import {seeded} from './geo.js';
-import {planMidway,groundTiles,PAVING,MIDWAY_ORIGIN,MIDWAY_YAW,AXIS_V,SIGNS,SIGN_COLUMNS,SIGN_ROWS,SIGN_TILE,signRect,AWNINGS,TOYS,BOOTH,STALL,LAMP_POLES} from './cne-midway.js';
+import {planMidway,groundTiles,hallTiles,PAVING,MIDWAY_ORIGIN,MIDWAY_YAW,AXIS_V,SIGNS,SIGN_COLUMNS,SIGN_ROWS,SIGN_TILE,signRect,AWNINGS,TOYS,BOOTH,STALL,LAMP_POLES} from './cne-midway.js';
 
 const RED=0xc0252f,WHITE=0xf4efe2,STEEL=0xdfe3e6,DARK=0x2b3138,GOLD=0xe3b341,CREAM=0xe9dcc0,WARM=0xfff1c0;
 const UNIT={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(1,1,1,12),cone:new THREE.ConeGeometry(1,1,12),ico:new THREE.IcosahedronGeometry(1,0),
@@ -121,10 +121,10 @@ function kit(batch,item,ground){
 }
 
 export function buildCneMidway(sector,quality='high'){
-  const plan=midwayPlan(),mine=plan.items.filter(i=>i.sector===sector),tiles=groundTiles().filter(t=>t.sector===sector);
-  if(!mine.length&&!tiles.length)return null;
+  const plan=midwayPlan(),mine=plan.items.filter(i=>i.sector===sector),tiles=groundTiles().filter(t=>t.sector===sector),floorTiles=hallTiles().filter(t=>t.sector===sector);
+  if(!mine.length&&!tiles.length&&!floorTiles.length)return null;
   startClock();
-  const low=quality==='low',rand=seeded(173+Math.abs(Math.round((mine[0]??tiles[0]).x))%997);
+  const low=quality==='low',rand=seeded(173+Math.abs(Math.round((mine[0]??tiles[0]??floorTiles[0]).x))%997);
   const root=new THREE.Group();root.name='toronto:cne-midway:'+sector;
   const main=new MoveBatch(),signs=new Batch(),lawn=new Batch(),paved=new Batch(),rides=[],halos=[],resources=[];
   const atlas=typeof document==='undefined'?null:acquireTexture('cne-midway-signs',1,signAtlas);
@@ -291,6 +291,17 @@ export function buildCneMidway(sector,quality='high'){
     strand([0,top,-side],[0,top,side],1.2,12,false);
     if(it.next)for(const s of [-1,1])strand([0,top,s*side],[it.next,top,s*side],.8,Math.max(2,Math.round(it.next/1.1)),true);
     bulbs(k,list,WARM,.15);
+  }
+  // A row of arcade cabinets along u, their screens facing +z: a dark body in the row's colour, a lit screen, a marquee, a joystick and buttons.
+  function arcade(k,it){
+    const L=it.halfU*2,n=Math.floor(L/1.15),colours=[0x2a3b8f,0x8f2a62,0x1f7a5a,0x7a3fa0,0xb3552a,0x2a7a9a],lit=[0x7cf0ff,0xffd23f,0xff7ad1,0x8dff7c];
+    for(let i=0;i<n;i++){
+      const x=-L/2+.575+i*1.15,c=colours[(i+it.tone*2)%colours.length],sc=lit[(i*3+it.tone)%lit.length];
+      k.box(x,.55,0,1,1.1,.95,c);k.box(x,1.55,-.12,1,1.8,.7,c);
+      k.box(x,.98,.52,.96,.12,.35,0x1c2229);
+      main.set(0,.5);k.box(x,1.62,.26,.8,.6,.06,sc);k.box(x,2.34,.1,.9,.32,.3,sc);main.set(0);
+      if(!low){k.box(x-.2,1.08,.5,.06,.16,.06,0xd7263d);for(let b=0;b<3;b++)k.put(UNIT.ball,x+.06+b*.13,1.06,.52,[.06,.04,.06],[0xf4c430,0x2e9e5b,0x1d6fb8][b]);}
+    }
   }
   function bench(k){
     k.box(0,.5,0,1.8,.08,.5,0x8a5a32);k.box(0,.9,-.22,1.8,.5,.06,0x8a5a32);
@@ -548,7 +559,8 @@ export function buildCneMidway(sector,quality='high'){
         case 'gate':gate(kit(main,{...it,yaw:-Math.PI/2},g),it);break;
         case 'tickets':tickets(kit(main,it,g),it);break;
         case 'striker':striker(kit(main,it,g),it);break;
-        case 'lights':{const idx=LAMP_POLES.indexOf(it.u),gap=LAMP_POLES[idx+1]-it.u;lights(kit(main,it,g),{...it,next:gap<=15?gap:0});break;}
+        case 'lights':{const idx=LAMP_POLES.indexOf(it.u),gap=it.next!==undefined?it.next:LAMP_POLES[idx+1]-it.u;lights(kit(main,it,g),{...it,next:gap<=15?gap:0});break;}
+        case 'arcade':arcade(kit(main,it,g),it);break;
         case 'bench':bench(kit(main,it,g));break;
         case 'bin':bin(kit(main,it,g));break;
         case 'wheel':rides.push({it,...wheel(it,g)});break;
@@ -579,7 +591,7 @@ export function buildCneMidway(sector,quality='high'){
     const material=signMaterial(atlas.texture),geometry=signs.geometry();resources.push(material,geometry);triangles+=signs.triangles;
     add(new THREE.Mesh(geometry,material),'toronto:cne-midway-signs',{shadow:false});
   }
-  if(tiles.length){
+  if(tiles.length||floorTiles.length){
     // The lawn, the curbs and the paving of the tiles this sector holds, flat in the midway's frame and draped on the (levelled) ground.
     const clip=(poly,u0,u1,v0,v1)=>{ // Sutherland-Hodgman against the tile's rectangle
       let out=poly;
@@ -619,6 +631,13 @@ export function buildCneMidway(sector,quality='high'){
             const cut=clip(slab,t.u0,t.u1,t.v0,t.v1);if(cut.length>=3)fill(paved,cut,TONES[p.tone][(i+j)%2],.09);
           }
         }
+      });
+    });
+    withLift(0,()=>{
+      // the floor of the hall: slabs in two greys, laid over the (unlevelled) ground inside the Coliseum
+      floorTiles.forEach(t=>{
+        for(let u=t.u0,i=0;u<t.u1;u+=5.5,i++)for(let v=t.v0,j=0;v<t.v1;v+=5.5,j++)
+          fill(paved,[[u,v],[Math.min(u+5.5,t.u1),v],[Math.min(u+5.5,t.u1),Math.min(v+5.5,t.v1)],[u,Math.min(v+5.5,t.v1)]],(i+j)%2?0x9a9ea3:0x8a8f95,.09);
       });
     });
     for(const [batch,name,units] of [[lawn,'lawn',-2],[paved,'paving',-4]]){
