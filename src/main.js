@@ -28,7 +28,6 @@ import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boar
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
 import {waitLabel} from './streetcar-ride.js';
 import {createHud} from './hud.js';
-import {gameClock} from './game-clock.js';
 import {carPose} from './streetcar-line.js';
 import {createStreetcarView,angleDelta,STREETCAR_VIEW} from './streetcar-camera.js';
 import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
