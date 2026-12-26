@@ -1,3 +1,4 @@
+import {registerLeafMaterial} from './tree-season.js'; // spec 0183
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import {nearSegment,pointInPolygon,seeded} from './geo.js';
@@ -360,6 +361,7 @@ export function plantPark(scene,world,portals,blocked,clearings=[],environment=p
     const material=contact?new THREE.MeshBasicMaterial({map:contactTexture(),transparent:true,
       opacity:real?style.contactOpacity.high:.29,depthWrite:false}):
       new THREE.MeshLambertMaterial({vertexColors:blossom,...(blossom?{emissive:0xb8849b,emissiveIntensity:.22}:{}),flatShading:true,side:shape==='grass'?THREE.DoubleSide:THREE.FrontSide});
+    if(['round','spread','column','sakuraPale','sakuraRose'].includes(shape))registerLeafMaterial(material); // spec 0183: broadleaf crowns are bare while it snows (conifers, the 'spire' shape, keep theirs)
     const batch=new THREE.InstancedMesh(geometry[shape],material,entries.length);
     batch.name='park:'+shape;
     entries.forEach(({matrix,color,treeId},i)=>{

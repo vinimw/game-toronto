@@ -1,3 +1,4 @@
+import {registerLeafMaterial} from './tree-season.js'; // spec 0183
 // Shared world-metre material variation. No textures or extra render passes.
 export function parkSurfaceFinish(material,kind,expanded=false){
   material.customProgramCacheKey=()=>`park-surface-${kind}-${expanded}`;
@@ -87,6 +88,7 @@ export function warmPathTone(material,strength=.8){
 // Sunlit, slightly yellower foliage with a warm glow when the camera looks
 // toward the sun through the leaves (cheap stand-in for translucency).
 export function leafGlow(material){
+  registerLeafMaterial(material); // spec 0183: every park leaf follows the snow theme's season
   const previous=material.onBeforeCompile,previousKey=material.customProgramCacheKey.bind(material);
   material.customProgramCacheKey=()=>`leaf-glow|${previousKey()}`;
   material.onBeforeCompile=(shader,renderer)=>{
