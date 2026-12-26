@@ -287,7 +287,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   quay?.setTrams(tramsOnQuay);
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
   if(gardiner){scene.add(gardiner.root);obstacles.push(...gardiner.obstacles);world.city.gardinerWalker=gardiner.walker;} // spec 0072: walkable deck
-  if(bridges){scene.add(bridges.root);obstacles.push(...bridges.obstacles);}
+  if(bridges){scene.add(bridges.root);obstacles.push(...bridges.obstacles);cameraObstacles.push(...bridges.cameraObstacles);if(bridges.walker)world.city.bridgeWalker=bridges.walker;} // spec 0179: she walks under the Nordheimer deck
   for(const obstacle of obstacles)physicalObstacles.add(obstacle);
   const leases=[];
   const buildForest=()=>{

@@ -42,7 +42,7 @@ export const GROUND_FILLS=[
 // Spadina Rd crosses the Nordheimer Ravine on a bridge (OSM 774660127, `bridge=yes`, `layer=1`, ~107 m; its two
 // sidewalks 1212388655 and 1212388656, both `bridge=yes`): the HRDEM is the ravine floor, ~14 m below the road, so
 // without a deck Route A to Casa Loma dived into the ravine. The deck runs straight between its abutments.
-export const LAND_SPANS=[{name:'Spadina Road bridge (Nordheimer Ravine)',ways:[
+export const LAND_SPANS=[{name:'Spadina Road bridge (Nordheimer Ravine)',under:true,ways:[
   {osmId:774660127,points:[[4432.19,-3291.06],[4400.86,-3393.96]],half:6},
   {osmId:1212388655,points:[[4406.26,-3395.3],[4436.81,-3293.54]],half:2.5},
   {osmId:1212388656,points:[[4426.23,-3289.91],[4395.47,-3392.35]],half:2.5}]},
@@ -180,12 +180,14 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   const main=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
   // Spec 0109: only points north of the grid look for a patch.
   const north=terrain.zAt(0),at=patches.length?(x,z)=>{const p=z<north?patchAt(x,z):null;return p?p.at(x,z):main(x,z);}:main;
+  // Spec 0179: where she stands. Under a deck with room beneath it (`under`) that is the land; everywhere else, `at`. The deck's own walker lifts her onto it.
+  const standOn=spans.overhead?(x,z)=>spans.overhead(x,z)?land(x,z):at(x,z):at;
   const surface={...terrain,at};
   // Spec 0134: is (x, z) on a vehicular street's carriageway? (the trench caps leave the asphalt alone)
   const carRoads=roads.filter(r=>!r.walk&&STREET_CLASSES[r.highway]&&r.points?.length>1);
   const onStreet=(x,z)=>carRoads.some(r=>{const h=STREET_CLASSES[r.highway]*.8;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];if(Math.min(a[0],b[0])-h>x||Math.max(a[0],b[0])+h<x||Math.min(a[1],b[1])-h>z||Math.max(a[1],b[1])+h<z)continue;if(segmentDistance([x,z],a,b)<h)return true;}return false;});
   return {
-    ...terrain,at,land,spans,trenches,onStreet,water:lake,patches,patchAt,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
+    ...terrain,at,standOn,land,spans,trenches,onStreet,water:lake,patches,patchAt,bbox:context.bbox,source:{url:data.source,license:data.license,datum:data.datum,sha256:data.sourceSha256,zeroMeters:data.zeroMeters},
     // Highest and lowest ground under a footprint (exact for the triangulated surface).
     grade(points){const {high,low}=buildingGrade(patchAt(...points[0])??surface,points);return {high,low};},
   };
