@@ -1,7 +1,7 @@
 // Spec 0173: the tutorial's state machine. No DOM, no scene: it reads and writes `progress.tutorial` of the saved game and says which tip
 // is current. A tip with `waitFor` lets go only after the player did the thing (or after a few seconds, so nobody gets stuck).
-//   progress.tutorial = {step, replay?}   absent = never started (an old save), `step` = index in tipsFor(replay)
-import {tipsFor,BED_MEMORY} from './tips.js';
+//   progress.tutorial = {step, replay?, leftHome?}   absent = never started (an old save), `step` = index in tipsFor(replay)
+import {tipsFor,BED_MEMORY,LEAVE_HOME_TIP} from './tips.js';
 
 export const WAIT_FALLBACK_SECONDS=8;
 export const MOVE_DISTANCE=3; // metres walked before the movement tip is satisfied
@@ -25,6 +25,9 @@ export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor}
     locksHome:()=>Boolean(raw())&&!raw().replay&&!isUnlocked(BED_MEMORY),
     // The objective chip: shown while the bed memory is the thing to do.
     bedObjective:()=>Boolean(raw())&&!raw().replay&&!isUnlocked(BED_MEMORY),
+    // Spec 0179: the tip for the first walk out of the house, once the bed memory is found. Never in a replay or for a save with no tutorial.
+    leaveTip:()=>raw()&&!raw().replay&&!raw().leftHome&&isUnlocked(BED_MEMORY)?LEAVE_HOME_TIP:null,
+    finishLeaveTip(){if(!raw())return;data().tutorial.leftHome=true;save();},
     advance(){if(!raw())return;data().tutorial.step=index()+1;resetWait();save();},
     // Skipping jumps to the last tip. Nothing is unlocked by it: the house stays locked until the bed memory.
     skip(){if(!raw())return;const last=list().length-1;data().tutorial.step=Math.max(0,last);resetWait();save();},
