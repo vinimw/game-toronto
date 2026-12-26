@@ -124,3 +124,19 @@
 #map-panel .navigation-map, .navigation-hud { color: var(--panel-ink); }
 #map-panel .close-button { background: #1a1510cc; color: var(--gold-bright); border: 1px solid var(--gold-soft); }
 #map-panel .close-button:hover { background: var(--gold); color: #1a1510; }
+
+/* Scroll inside the card so the rounded corners and the close button stay put (no square scrollbar over the corner) */
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) { display: flex; flex-direction: column; overflow: hidden; }
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) #modal-content {
+  min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gold) transparent;
+}
+
+/* Header stays pinned while the body scrolls under it, so the close button never covers text */
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) .eyebrow { position: sticky; top: 0; z-index: 2; line-height: 14px; }
+.modal-card:not(:has(.postcard, .album, .subway-map, [data-farewell-go])) .memory-title { position: sticky; top: 32px; z-index: 2; }
+.modal-card .visual-settings legend { color: var(--panel-green); }
+.modal-card #camera-recenter {
+  justify-self: start; min-height: 36px; padding: 0 16px; border: 1px solid var(--panel-line); border-radius: 99px;
+  background: #fbf6e8; color: var(--panel-green); font: 700 13px inherit; font-family: inherit; cursor: pointer;
+}
+.modal-card #camera-recenter:hover { background: #fff1c9; border-color: var(--gold); }
