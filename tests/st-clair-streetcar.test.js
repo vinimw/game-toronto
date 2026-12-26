@@ -67,7 +67,7 @@ test('every car stops at every stop with its doors open for 5 seconds, and its d
 });
 
 test('a car waits for her on the track instead of running her over', () => {
-  const sim=createStreetcars(line,{count:1}),car=sim.cars[0];Object.assign(car,{s:line.stops[1].s+60,next:2,v:11,state:'running',stop:null,door:0});
+  const sim=createStreetcars(line,{count:1}),car=sim.cars[0];Object.assign(car,{s:line.stops[1].s+60,next:2,v:28,state:'running',stop:null,door:0});
   const p=line.route.at(car.s+70),her=[p.x,p.z];
   for(let t=0;t<30;t+=.05)sim.step(.05,her);
   assert.equal(car.v<.05,true);assert.ok(car.s+CAR_LENGTH/2<line.route.project(her).s-.5);

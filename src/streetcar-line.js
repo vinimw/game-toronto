@@ -135,7 +135,7 @@ export function createLine(data,ground=()=>0){
 }
 
 // ---------- The cars ----------
-const SPEED=11,ACCELERATION=1.15,BRAKE=1.3,HARD_BRAKE=3.5,LAYOVER=14,GAP=10;
+const SPEED=28,ACCELERATION=3.5,BRAKE=3.5,HARD_BRAKE=6,LAYOVER=14,GAP=10;
 export const carPose=(line,s)=>({...line.route.at(s),y:line.height(s)});
 
 // count cars share the line, evenly apart. `step(dt, avatar)`: avatar [x,z] on foot, or null (aboard: she is not in the way).
@@ -146,7 +146,7 @@ export function createStreetcars(line,{count=8}={}){
     const s=first+(lastS-first)*(i+.35)/count,next=stops.findIndex(stop=>stop.s>s+1);
     return {id:i,s,v:SPEED*.7,state:'running',next:next<0?stops.length:next,door:0,timer:0,hidden:false,stop:null};
   });
-  const curve=s=>{const a=route.at(Math.max(0,s-6)),b=route.at(Math.min(end,s+6));const c=a.dx*b.dx+a.dz*b.dz;return c<.995?4.2:SPEED;};
+  const curve=s=>{const a=route.at(Math.max(0,s-6)),b=route.at(Math.min(end,s+6));const c=a.dx*b.dx+a.dz*b.dz;return c<.995?5:SPEED;};
   // Metres from the car's nose to the nearest thing in its way.
   const roomAhead=(car,avatar,blocked)=>{
     let room=Infinity;
@@ -191,7 +191,7 @@ export function createStreetcars(line,{count=8}={}){
       const s=car.hidden?first:car.s;let distance=stop.s-s;
       if(distance<1)distance+=total;
       const between=stops.filter(o=>{let d=o.s-s;if(d<1)d+=total;return d<distance-1;}).length;
-      return distance/9+between*13+(stop.s-s<1||car.hidden?LAYOVER:0);
+      return distance/12+between*13+(stop.s-s<1||car.hidden?LAYOVER:0);
     });
     return Math.min(...times);
   };
