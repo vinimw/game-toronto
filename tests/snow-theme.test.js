@@ -24,9 +24,9 @@ test('the snow fades in and out and never overshoots', () => {
   theme.set(false);theme.advance(1);assert.equal(theme.amount,.5);theme.advance(5);assert.equal(theme.amount,0);
   theme.set(true,{instant:true});assert.equal(theme.amount,1);
 });
-test('Snow is a setting that is on by default and can be turned off', () => {
-  assert.equal(FLAGS.snow.default,true);
-  const settings=createSettings(null);assert.equal(settings.get('snow'),true);settings.set('snow',false);assert.equal(settings.get('snow'),false);
+test('Snow is a setting that is off by default and can be turned on', () => {
+  assert.equal(FLAGS.snow.default,false);
+  const settings=createSettings(null);assert.equal(settings.get('snow'),false);settings.set('snow',true);assert.equal(settings.get('snow'),true);
 });
 test('lit materials get the snow cover, the unlit and the exempt ones do not', () => {
   const compile=material=>{const shader={uniforms:{},vertexShader:'',fragmentShader:'void main(){\n#include <normal_fragment_maps>\n}'};material.onBeforeCompile(shader,null);return shader;};

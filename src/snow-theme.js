@@ -16,7 +16,7 @@ export function parseSnowFlag(text){
   return null;
 }
 // The test link wins, then the rule, then the player's setting.
-export function wantsSnow({setting=true,link=null,rule=SNOW_RULE,state=null}={}){
+export function wantsSnow({setting=false,link=null,rule=SNOW_RULE,state=null}={}){
   if(typeof link==='boolean')return link;
   const ruled=typeof rule==='function'?rule(state):null;
   if(typeof ruled==='boolean')return ruled;
