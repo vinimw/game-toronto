@@ -611,3 +611,7 @@
 @media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
   .postcard[data-scene=park] .postcard-picture img.postcard-motion, .postcard[data-scene=market] .postcard-picture img.postcard-motion { inset: 0; width: auto; max-width: 100%; height: 100%; margin: auto; -webkit-mask: none; mask: none; }
 }
+
+/* Spec 0152: the warm filter over the whole screen while a memory that is still closed is close. Opacity is set from main.js. */
+.memory-aura{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 55%,rgba(255,226,170,.06) 30%,rgba(255,205,120,.28) 72%,rgba(255,176,96,.55) 100%)}

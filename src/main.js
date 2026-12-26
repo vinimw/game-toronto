@@ -64,6 +64,7 @@ import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
 import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
 import {RARITIES,memories,nearbyMemory,rarityOf} from './memories.js';
+import {strongestAura} from './memory-aura.js';
 import {ENTRANCE_MS,memoryMarkup,showPictures} from './memory-ui.js';
 import {mountAlbum} from './memory-album.js';
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
@@ -670,6 +671,15 @@ function showHelp(){
   select.onchange=()=>{quality=select.value;applyQuality();};
 }
 function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hidden');}
+// Spec 0152: the screen warms up like a camera filter as the player nears a memory still closed, and says so once per memory.
+const auraLayer=$('memory-aura'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches,auraHinted=new Set();
+let auraShown=-1;
+function updateMemoryAura(time,blocked){
+  const {screen,nearest}=blocked?{screen:0,nearest:null}:strongestAura(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z],isUnlocked);
+  const value=screen<.01?0:Math.round(screen*(auraReduced?1:.82+.18*Math.sin(time*(1.6+screen*2.4)))*100)/100;
+  if(value!==auraShown){auraShown=value;auraLayer.classList.toggle('hidden',!value);auraLayer.style.opacity=value;}
+  if(nearest&&screen>.2&&!auraHinted.has(nearest.memory.id)){auraHinted.add(nearest.memory.id);showToast('Something warm glows nearby. A memory is waiting.',4200);}
+}
 function showToast(msg,duration=3000){
   hideToast();const el=$('toast');el.textContent=msg;el.classList.remove('hidden');
   showToast.timer=setTimeout(hideToast,duration);
@@ -2203,7 +2213,8 @@ function animate(now){
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],isUnlocked,camera);
+  updateMemoryAura(clock,blocked);
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}

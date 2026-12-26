@@ -1,7 +1,31 @@
 import * as THREE from 'three';
+import {memoryAura} from './memory-aura.js';
 
+// Spec 0152: a soft round light (white in the middle, clear at the edge), tinted by each material. One small texture for every marker.
+function glowTexture(){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+  const context=canvas.getContext('2d'),gradient=context.createRadialGradient(32,32,0,32,32,32);
+  gradient.addColorStop(0,'rgba(255,255,255,1)');gradient.addColorStop(.35,'rgba(255,255,255,.45)');gradient.addColorStop(1,'rgba(255,255,255,0)');
+  context.fillStyle=gradient;context.fillRect(0,0,64,64);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
+// A column of light: bright at the foot, fading to nothing at the top.
+function beamTexture(){
+  const canvas=document.createElement('canvas');canvas.width=4;canvas.height=64;
+  const context=canvas.getContext('2d'),gradient=context.createLinearGradient(0,64,0,0);
+  gradient.addColorStop(0,'rgba(255,255,255,.9)');gradient.addColorStop(1,'rgba(255,255,255,0)');
+  context.fillStyle=gradient;context.fillRect(0,0,4,64);
+  return new THREE.CanvasTexture(canvas);
+}
+const additive=(map,color)=>new THREE.MeshBasicMaterial({map,color,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+
+const MOTES=6;
+
+// Returns `animate(time,[x,z],isUnlocked)`. Far away a memory that is still closed shows nothing; as the player comes close its spot
+// shines on the ground, a column of light rises and a small glowing object forms above it (spec 0152). An opened memory only keeps its calm ring.
 export function addMemoryMarkers(scene,points,terrain){
   const markers=[];
+  let glow=null,beam=null;
   for(const {memory,position:[x,z]} of points){
     if(memory.visual!=='glow')continue;
     const marker=new THREE.Group();
@@ -13,15 +37,55 @@ export function addMemoryMarkers(scene,points,terrain){
       new THREE.MeshBasicMaterial({color:0xffe09b,transparent:true,opacity:.65,depthWrite:false}));
     core.position.y=.95;
     ring.rotation.x=-Math.PI/2;ring.position.y=.045;
-    marker.add(ring,core);
+    // The lit patch of ground the player steps on, as wide as the memory's reach.
+    if(!memory.aura){marker.add(ring,core);scene.add(marker);markers.push({memory,legacy:true,core,ring});continue;}
+    glow??=glowTexture();beam??=beamTexture();
+    const pad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xffd98a));
+    pad.rotation.x=-Math.PI/2;pad.position.y=.05;pad.scale.setScalar(memory.radius*2.1);pad.renderOrder=2;
+    const column=new THREE.Mesh(new THREE.CylinderGeometry(.55,.8,5.5,16,1,true),additive(beam,0xffe3a6));
+    column.position.y=2.75;
+    // The object that forms: a halo, and a few motes of light that circle the core.
+    const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xffe9b0));
+    halo.scale.setScalar(2.4);
+    const motes=Array.from({length:MOTES},()=>{const mote=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xfff3c8));mote.scale.setScalar(.34);return mote;});
+    const object=new THREE.Group();object.add(core,halo,...motes);object.position.y=.95;core.position.y=0;
+    marker.add(ring,pad,column,object);
     scene.add(marker);
-    markers.push({core,ring});
+    markers.push({memory,x,z,core,ring,pad,column,halo,motes,object,baseY:marker.position.y});
   }
-  return time=>{
-    for(const {core,ring} of markers){
-      core.position.y=.95+Math.sin(time*1.7)*.09;
-      core.rotation.y=time*.65;
-      ring.material.opacity=.53+Math.sin(time*1.7)*.12;
+  return (time,[px,pz]=[Infinity,Infinity],isUnlocked=()=>false,camera=null)=>{
+    for(const m of markers){
+      if(m.legacy){m.core.position.y=.95+Math.sin(time*1.7)*.09;m.core.rotation.y=time*.65;m.ring.material.opacity=.53+Math.sin(time*1.7)*.12;continue;}
+      const open=isUnlocked(m.memory.id);
+      const {ground,object}=open?{ground:0,object:0}:memoryAura(Math.hypot(m.x-px,m.z-pz),m.memory.radius);
+      const pulse=Math.sin(time*1.7);
+      // A closed memory far away has no object at all; an opened one keeps a small steady core.
+      const showObject=open||object>.01;
+      m.object.visible=showObject;
+      m.object.scale.setScalar(open?1:.15+.85*object);
+      m.object.position.y=.95+(1-(open?1:object))*-.5+pulse*.09;
+      m.core.rotation.y=time*.65;
+      m.ring.material.opacity=open?.35:.53+pulse*.12;
+      const lit=ground>.01;
+      m.pad.visible=m.column.visible=lit;
+      if(lit){
+        m.pad.material.opacity=ground*(.62+.2*pulse);
+        m.column.material.opacity=ground*(.34+.1*pulse);
+        m.column.rotation.y=time*.3;
+      }
+      m.halo.visible=showObject&&!open;
+      if(m.halo.visible){
+        m.halo.material.opacity=object*(.5+.15*pulse);
+        if(camera)m.halo.quaternion.copy(camera.quaternion);
+      }
+      for(let i=0;i<MOTES;i++){
+        const mote=m.motes[i];mote.visible=showObject&&!open;
+        if(!mote.visible)continue;
+        const angle=time*.9+i*(Math.PI*2/MOTES),reach=.35+.35*object;
+        mote.position.set(Math.cos(angle)*reach,Math.sin(time*1.3+i*1.7)*.28,Math.sin(angle)*reach);
+        mote.material.opacity=object*.85;
+        if(camera)mote.quaternion.copy(camera.quaternion);
+      }
     }
   };
 }
