@@ -22,8 +22,8 @@ import {buildTtcStations} from './toronto-stations.js';
 import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 import {buildCorridorSectorStepped} from './toronto-corridor.js';
 import {buildSkyline} from './toronto-skyline.js';
-import {buildLandmarks,landmarkObstacles} from './toronto-landmarks.js';
-import {shopCameraVolumes,shopPatioObstacles} from './village-shops.js';
+import {buildLandmarks,landmarkObstacles,landmarkCameraVolumes} from './toronto-landmarks.js';
+import {shopById,shopCameraVolumes,shopPatioObstacles} from './village-shops.js';
 import {buildSpans} from './toronto-spans.js';
 import {crossingObstacles,deckCeiling,underBridge} from './landmark-crossings.js';
 import {buildTrenches} from './trenches.js';
@@ -210,6 +210,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   // Spec 0043: the landmarks' footprints are solid (their models only add detail above them).
   obstacles.push(...landmarkObstacles(world.city?.landmarks),...shopPatioObstacles(world.city?.landmarks?.landmarks),...crossingObstacles(world.city?.landmarks));
   cameraObstacles.push(...shopCameraVolumes(world.city?.landmarks?.landmarks,(x,z)=>ground?.at(x,z)??0)); // spec 0109
+  cameraObstacles.push(...landmarkCameraVolumes(world.city?.landmarks,(x,z)=>ground?.at(x,z)??0,l=>shopById(l.id)?.fronts)); // the boom stops at landmark walls too
   // Spec 0043 (revisão 10): the vertical cuts (retaining walls, the Lower Simcoe underpass).
   const deckAbove=deckCeiling(world.city?.landmarks,ground?(x,z)=>ground.at(x,z):null);
   // Spec 0072: the cutting's walls open where a bridge deck crosses them.
