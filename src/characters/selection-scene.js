@@ -71,7 +71,7 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
     beam.scale.set(1.15,1.15,1);beam.position.set(0,.575,-.3);group.add(beam);
     const hit=new THREE.Mesh(hitGeometry,hitMaterial);
     hit.position.y=1.1;hit.userData.id=id;group.add(hit);
-    stands.set(id,{group,light,ring,idle,beam,hit,side,weight:0,step:0,walkRate:0,avatar:null,pending:false,rest:0});
+    stands.set(id,{group,light,ring,idle,beam,hit,side,weight:0,step:0,walkRate:0,avatar:null,pending:false});
     return stands.get(id);
   }
 
@@ -86,7 +86,7 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
     scene.add(motes);
   }
 
-  let frame=null,chosen=new Set(),cameraX=0,clock=0,snapped=false,rings=true,loopGestures=false;
+  let frame=null,selected=null,cameraX=0,clock=0,snapped=false;
   return {
     scene,camera,
     add(id,side,avatar,{walkRate=0}={}){
@@ -96,13 +96,11 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
       stand.group.add(avatar.root);
     },
     // The chosen one does their gesture; the one left behind drops theirs.
-    select(id){this.present(id?[id]:[],{rings:true,loop:false});},
-    // Spec 0162: the intro puts one or both forward, without the blue rings, and lets their gesture repeat.
-    present(ids,{rings:showRings=false,loop=true}={}){
-      chosen=new Set(ids);rings=showRings;loopGestures=loop;
+    select(id){
+      selected=id;
       for(const [key,stand] of stands){
-        stand.pending=chosen.has(key);stand.rest=0;
-        if(!chosen.has(key))stand.avatar.endSelect();
+        stand.pending=key===id;
+        if(key!==id)stand.avatar.endSelect();
       }
     },
     resize({width,height,top,bottom}){
@@ -131,27 +129,22 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
       clock+=dt;
       const rate=snapped?6:1000;
       for(const [id,stand] of stands){
-        stand.weight=ease(stand.weight,chosen.has(id)?1:0,rate,dt||1);
+        stand.weight=ease(stand.weight,id===selected?1:0,rate,dt||1);
         stand.light.intensity=3+stand.weight*6.5;
-        stand.ring.material.opacity=(rings?stand.weight:0)*(.92+(calm?0:.08*Math.sin(clock*2.2)));
-        stand.beam.material.opacity=(rings?stand.weight:0)*.8;
-        stand.idle.material.opacity=rings?(1-stand.weight)*.8:0;
+        stand.ring.material.opacity=stand.weight*(.92+(calm?0:.08*Math.sin(clock*2.2)));
+        stand.beam.material.opacity=stand.weight*.8;
+        stand.idle.material.opacity=(1-stand.weight)*.8;
         // The chosen one faces the camera; the other turns a little toward them. Models face -Z.
         const root=stand.avatar.root;
         root.rotation.y=Math.PI-stand.side*.2*(1-stand.weight);
         // They walk between the back and the front; with reduced motion they are simply there.
-        const goal=chosen.has(id)?1:0,before=stand.step,pace=dt*WALK_PACE/(FRONT_Z-BACK_Z);
+        const goal=id===selected?1:0,before=stand.step,pace=dt*WALK_PACE/(FRONT_Z-BACK_Z);
         stand.step=calm?goal:goal>before?Math.min(goal,before+pace):Math.max(goal,before-pace);
         const walking=!calm&&(stand.step!==before||stand.step!==goal);
         stand.group.position.z=THREE.MathUtils.lerp(BACK_Z,FRONT_Z,stand.step);
         stand.group.scale.setScalar(THREE.MathUtils.lerp(1,FRONT_SCALE,stand.step));
         // A gesture still easing out refuses a new one: ask again on the next frame.
         if(stand.pending&&!walking&&stand.avatar.playSelect())stand.pending=false;
-        // The intro repeats the gesture: a few seconds after it ends, they start it again.
-        if(loopGestures&&goal&&!walking&&!stand.pending&&!stand.avatar.selectPose){
-          stand.rest+=dt;
-          if(stand.rest>2.5){stand.rest=0;stand.pending=true;}
-        }else stand.rest=0;
         stand.avatar.update(dt,walking?1.5:0,{quality,castShadow:true,faceYaw:root.rotation.y,still:!walking&&stand.avatar.selectPose,
           walkRate:stand.walkRate,reverse:goal===0,
           // The stand carries the character forward and back: feet held to the ground would stay behind.
@@ -166,7 +159,7 @@ export async function createSelectionScene({mobile=false,calm=false}={}){
         }
         attribute.needsUpdate=true;
       }
-      const side=chosen.size===1?stands.get([...chosen][0])?.side??0:0;
+      const side=stands.get(selected)?.side??0;
       cameraX=ease(cameraX,side*frame.spacing*.05,snapped?2.5:1000,dt||1);
       camera.position.set(cameraX,CAMERA_HEIGHT,frame.distance);
       camera.lookAt(cameraX,CAMERA_HEIGHT,0);

@@ -24,5 +24,4 @@ export const selectionText={
   failed:'Could not download the characters.',
   retry:'Try again',
   skip:'Play without choosing',
-  skipIntro:'Skip intro',
 };

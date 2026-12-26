@@ -12,7 +12,7 @@ import {characters,characterAssets} from './registry.js';
 import {characterLoader} from './loaders.js';
 import {loadCharacterChoice,saveCharacterChoice} from './selection-store.js';
 import {pageJourney} from '../journey/journey.js';
-import {selectionText as text} from './selection-config.js';
+import {selectionText as text,selectionConfig} from './selection-config.js';
 import {createSelectionScene} from './selection-scene.js';
 
 const $=id=>document.getElementById(id);
@@ -68,25 +68,7 @@ const CHECK='M5 12.5l4.5 4.5L19 7.5';
 const HAND='M9 11V5a1.6 1.6 0 013.2 0v5.5l5 1.2a2 2 0 011.5 2.2l-.8 5.1a3 3 0 01-3 2.5h-3.4a3 3 0 01-2.3-1.1L5.5 15.8a1.6 1.6 0 012.4-2.1L9 14.6';
 const PLAY='M7 4.5l12 7.5-12 7.5z';
 
-// Spec 0162: the intro card (steps before the last) and the pieces the last step adds to the selection screen.
-const BACK='M15 5l-7 7 7 7';
-function introMarkup(steps){
-  return `
-    <section class="intro-card" aria-live="polite" hidden>
-      <span class="intro-counter"></span>
-      <h2 class="intro-title"></h2>
-      <p class="intro-description"></p>
-      <p class="intro-highlight"></p>
-      <button type="button" class="intro-skip">${text.skipIntro}</button>
-      <div class="intro-bar">
-        <button type="button" class="intro-back">${icon(BACK)}<span></span></button>
-        <ol class="intro-dots" aria-hidden="true">${steps.map(()=>'<li></li>').join('')}</ol>
-        <button type="button" class="intro-next"><span></span>${icon(CHEVRON)}</button>
-      </div>
-    </section>`;
-}
-
-function markup(touch,steps){
+function markup(touch){
   const element=document.createElement('section');
   element.className='selection';
   element.lang='en';
@@ -96,16 +78,13 @@ function markup(touch,steps){
       <div class="selection-brand"><span>${text.overline}</span><strong>${text.brand}${icon(LEAF)}</strong></div>
       <h1 id="selection-title">${text.title}</h1>
       <p>${text.subtitle}</p>
-      <div class="selection-highlight" hidden></div>
     </header>
     <div class="selection-names" role="radiogroup" aria-labelledby="selection-title">${characters.map(character=>`
       <button type="button" role="radio" class="selection-name" data-character="${character.id}" aria-label="${character.name}">
         ${icon(CHECK)}<span class="full">${character.name}</span><span class="short">${character.shortName}</span>
       </button>`).join('')}
     </div>
-    ${steps?introMarkup(steps):''}
     <footer class="selection-footer">
-      ${steps?`<button type="button" class="selection-back" hidden>${icon(BACK)}<span></span></button>`:''}
       ${touch?`<span class="selection-hint">${icon(HAND)}${text.touch}</span>`
         :`<span class="selection-hint"><kbd>A</kbd><kbd>D</kbd>${text.select}</span>`}
       <button type="button" class="selection-start"><span>${text.start}</span>${icon(CHEVRON)}</button>
@@ -131,8 +110,8 @@ export async function chooseCharacter({flags,greeting,intro=null}){
   loaded.forEach(({character,avatar},index)=>stage.add(character.id,index===0?-1:1,avatar,character.selection));
 
   const app=$('app');
-  const steps=intro?.length?intro:null;
-  const element=markup(mobile,steps);
+  const element=markup(mobile);
+  let view=null; // Spec 0162: the illustrated intro, drawn over this screen.
   element.prepend(renderer.domElement);
   document.body.append(element);
   app.inert=true;
@@ -140,7 +119,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
   const names=new Map([...element.querySelectorAll('[data-character]')].map(button=>[button.dataset.character,button]));
   const start=element.querySelector('.selection-start');
   const listeners=new AbortController(),{signal}=listeners;
-  let selected=null,confirmed=false,done,stepIndex=0;
+  let selected=null,confirmed=false,done;
   const result=new Promise(resolve=>done=resolve);
 
   function select(id){
@@ -156,16 +135,10 @@ export async function chooseCharacter({flags,greeting,intro=null}){
     const width=innerWidth,height=innerHeight;
     renderer.setSize(width,height);
     const top=element.querySelector('.selection-header').getBoundingClientRect().bottom+4;
-    if(steps&&!steps[stepIndex].last){
-      // Intro: the feet stand just above the card.
-      const card=element.querySelector('.intro-card').getBoundingClientRect().top;
-      stage.resize({width,height,top,bottom:height-card+10});
-    }else{
-      const footer=element.querySelector('.selection-footer').getBoundingClientRect().top;
-      const name=names.values().next().value.offsetHeight;
-      // Feet, then the ring, then the name, then the footer.
-      stage.resize({width,height,top,bottom:height-footer+name*1.9});
-    }
+    const footer=element.querySelector('.selection-footer').getBoundingClientRect().top;
+    const name=names.values().next().value.offsetHeight;
+    // Feet, then the ring, then the name, then the footer.
+    stage.resize({width,height,top,bottom:height-footer+name*1.9});
     stage.update(0);
     placeNames();
   }
@@ -176,41 +149,6 @@ export async function chooseCharacter({flags,greeting,intro=null}){
       const place=`translate(${Math.round(x)}px,${Math.round(y+button.offsetHeight*.55)}px) translateX(-50%)`;
       if(button.dataset.place!==place)button.style.transform=button.dataset.place=place;
     }
-  }
-
-  // Spec 0162: one step of the intro. The last one is the character choice with its text on top.
-  function showStep(index){
-    stepIndex=Math.max(0,Math.min(steps.length-1,index));
-    const step=steps[stepIndex],card=element.querySelector('.intro-card');
-    const choosing=step.last;
-    element.dataset.mode=choosing?'choose':'intro';
-    if(choosing){
-      card.hidden=true;
-      element.querySelector('.selection-header h1').textContent=step.title;
-      element.querySelector('.selection-header > p').textContent=step.description;
-      const highlight=element.querySelector('.selection-highlight');
-      highlight.textContent=step.highlight??'';highlight.hidden=!step.highlight;
-      start.querySelector('span').textContent=step.nextButton;
-      const back=element.querySelector('.selection-back');
-      back.hidden=!step.previousButton;back.querySelector('span').textContent=step.previousButton??'';
-      stage.select(selected);
-    }else{
-      card.hidden=false;
-      card.dataset.speaker=step.character;
-      card.querySelector('.intro-counter').textContent=step.number+' / '+step.total;
-      card.querySelector('.intro-title').textContent=step.title;
-      card.querySelector('.intro-description').textContent=step.description;
-      const highlight=card.querySelector('.intro-highlight');
-      highlight.textContent=step.highlight??'';highlight.hidden=!step.highlight;
-      const back=card.querySelector('.intro-back');
-      back.hidden=!step.previousButton;back.querySelector('span').textContent=step.previousButton??'';
-      card.querySelector('.intro-next span').textContent=step.nextButton;
-      card.querySelectorAll('.intro-dots li').forEach((dot,i)=>dot.classList.toggle('on',i===stepIndex));
-      // Replays the entrance of the card.
-      card.classList.remove('enter');void card.offsetWidth;card.classList.add('enter');
-      stage.present(step.speakers);
-    }
-    layout();
   }
 
   async function confirm(){
@@ -254,15 +192,14 @@ export async function chooseCharacter({flags,greeting,intro=null}){
     done({id:selected,avatar:chosen.avatar,renderer});
   }
 
+  if(intro?.length){
+    const {createIntro}=await import('../intro/intro-screen.js');
+    view=createIntro({steps:intro,selected:loadCharacterChoice(storage),select,start:confirm,
+      landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image}).element;
+    element.append(view);
+  }
   for(const [id,button] of names)button.addEventListener('click',()=>select(id),{signal});
   start.addEventListener('click',confirm,{signal});
-  if(steps){
-    const next=()=>showStep(stepIndex+1),back=()=>showStep(stepIndex-1);
-    element.querySelector('.intro-next').addEventListener('click',next,{signal});
-    element.querySelector('.intro-back').addEventListener('click',back,{signal});
-    element.querySelector('.selection-back').addEventListener('click',back,{signal});
-    element.querySelector('.intro-skip').addEventListener('click',()=>showStep(steps.length-1),{signal});
-  }
   let press=null;
   renderer.domElement.addEventListener('pointerdown',event=>{press=[event.clientX,event.clientY,event.pointerId];},{signal});
   renderer.domElement.addEventListener('pointerup',event=>{
@@ -276,15 +213,8 @@ export async function chooseCharacter({flags,greeting,intro=null}){
     renderer.domElement.style.cursor=stage.pick(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2)?'pointer':'default';
   },{signal});
   addEventListener('keydown',event=>{
-    if(event.ctrlKey||event.metaKey||event.altKey||confirmed)return;
+    if(view||event.ctrlKey||event.metaKey||event.altKey||confirmed)return;
     const key=event.key.toLowerCase();
-    if(element.dataset.mode==='intro'){
-      if(key==='enter'||key==='arrowright'){
-        if(event.target.closest?.('button'))return; // a focused button handles its own Enter
-        event.preventDefault();showStep(stepIndex+1);
-      }else if(key==='arrowleft'&&stepIndex>0){event.preventDefault();showStep(stepIndex-1);}
-      return;
-    }
     const side=key==='arrowleft'||key==='a'?0:key==='arrowright'||key==='d'?characters.length-1:null;
     if(side!==null){
       event.preventDefault();
@@ -297,7 +227,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
   addEventListener('resize',layout,{signal});
 
   select(loadCharacterChoice(storage));
-  if(steps)showStep(0);else layout();
+  layout();
   // Web fonts change the header's height after the first layout.
   document.fonts?.ready.then(()=>{if(!confirmed)layout();});
   let previous=performance.now();
@@ -306,7 +236,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
     previous=now;
     stage.update(dt);
     placeNames();
-    renderer.render(stage.scene,stage.camera);
+    if(!view)renderer.render(stage.scene,stage.camera); // hidden under the intro
   });
   return result;
 }

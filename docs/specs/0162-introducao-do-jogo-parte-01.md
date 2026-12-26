@@ -4,31 +4,34 @@
 - **Data:** 2026-12-26
 - **Área:** ui, personagem
 - **Depende de:** 0065 (tela de seleção e seu palco 3D), 0126 (jornada antes da seleção), 0148 (casa primeiro, cidade só na primeira saída)
-- **Afeta:** 0065 (`selection-scene.js` e `selection-screen.js` ganham um modo de apresentação), `src/boot.js`
+- **Afeta:** 0065 (`selection-screen.js` ganha a camada da intro), `src/boot.js`
 - **Specs lidas antes de começar:** 0065, 0072, 0126, 0148
 
 ## Contexto
-O dono quer uma introdução em que os personagens falem com o jogador e apresentem o jogo, com uma animação simples que se repete. A parte 01 (três telas, textos em `assets/intro/01/intro.json`, imagens só como exemplo) termina na escolha do personagem. Virão outras partes.
+O dono quer uma introdução em que os personagens (os desenhados das imagens dele) falem com o jogador e apresentem o jogo, com uma animação simples que se repete. A parte 01 (três telas, textos em `assets/intro/01/intro.json`, imagens só como exemplo) termina na escolha do personagem. Virão outras partes.
 
 ## Decisão
-- Reaproveitar o palco 3D da tela de seleção (mesmo cenário, mesmos modelos já carregados): nada de imagens novas e nada da cidade carregado. O custo extra é um cartão de HTML/CSS.
-- Os passos 1 e 2 mostram um cartão (contador "01 / 03", título, texto, destaque em marca-texto, pontos, Back/Next, Skip intro) acima dos personagens; quem fala (`both`/`male`/`female`) vem para a frente e repete o gesto (ela acena de novo a cada poucos segundos; ele fica de braços cruzados com o balanço do clipe). O passo 3 é a própria seleção, com o título, o texto e o destaque do JSON no topo e "Start Journey" no botão.
-- Aparece para quem ainda não tem personagem salvo, ou com `?intro=1`. Quem já escolheu continua entrando direto; `?select=1` continua indo direto à escolha.
-- Partes: `src/intro/intro-parts.js` junta módulos `part-NN.js` (mesmo formato do JSON); `introSteps()` numera os passos entre as partes e o último passo é sempre a escolha. Para a parte 02, basta criar `part-02.js` e listá-lo.
-- Textos em inglês, como o jogo; não são pessoais, então não são selados (ao contrário das lembranças).
+- A primeira versão usava os personagens 3D da seleção; o dono pediu fidelidade às imagens. Agora cada tela é refeita a partir delas: os personagens desenhados são recortados das imagens (`rembg`, modelos isnet-anime e birefnet-lite, com limpeza manual do que era do painel) e salvos em `public/assets/intro/*.webp`; o texto pintado em português some porque só os recortes são usados, e o texto do JSON entra em HTML. Painéis, marca-texto, contador, pontos, botões, polaroides (foto recortada e endireitada) e o logotipo são refeitos em HTML/CSS na posição das imagens (caixa de 1672x941 escalada à tela). O fundo é o mesmo da seleção (`assets/selection/background-*.webp`).
+- Animação em loop, simples, em cima dos recortes: respiração, a mão que se move (cópia recortada que gira no pulso), piscada (um remendo da própria pele do desenho, copiado de perto do olho, mais os cílios fechados) e marcas douradas que pulsam. Polaroide e botão "Next" também se mexem de leve; `prefers-reduced-motion` desliga tudo.
+- Os passos 1 e 2 são telas de apresentação; o passo 3 é a escolha do personagem com as ilustrações (clique, A/D ou setas, Enter) e entrega a escolha à seleção que já existia embaixo (os modelos 3D continuam carregados para a entrega ao jogo, mas não são desenhados enquanto a intro está aberta).
+- Aparece para quem ainda não tem personagem salvo, ou com `?intro=1`. Quem já escolheu entra direto; `?select=1` vai direto à escolha 3D antiga.
+- Em retrato (celular) as mesmas peças são empilhadas em coluna; os detalhes decorativos (polaroide, carimbo, silhueta) ficam só no desktop.
+- Partes: `src/intro/intro-parts.js` junta módulos `part-NN.js`; `introSteps()` numera os passos e o último é sempre a escolha. `character` (`both`, `male`, `female`) escolhe a cena: ambos = dupla (imagem 1), `male` = ele sozinho (imagem 2). Falta arte para um passo `female` fora do último: hoje cai na cena da dupla. Para uma cena nova com ela sozinha, o necessário é a imagem dela sem texto (ver a PR).
+- Textos em inglês; não são pessoais, então não são selados.
 
 ## Alternativas consideradas
-- Usar as imagens de exemplo como fundo: têm os personagens e o texto em português pintados, não dá para trocar o texto nem animar.
-- Camadas animadas como nos cartões de lembrança: exigiria recortar os personagens das imagens; os modelos 3D já existem e já têm gestos.
-- Tela de introdução separada, antes da seleção: carregaria os personagens duas vezes ou duplicaria o palco.
+- Personagens 3D com cartão (primeira versão): descartada, o dono quer o desenho das imagens.
+- Usar as imagens inteiras como fundo: têm o texto em português pintado.
+- Piscar com formas de cor chapada: ficava um disco liso; o remendo de pele copiado do próprio desenho segue o sombreado.
 
 ## Impactos e riscos
 - Mobile/memória: nenhum recurso novo; o carregamento dos personagens é o da seleção.
-- `selection-scene.js`: `select(id)` passa a chamar `present([id])` com anéis e sem repetição, mantendo o comportamento anterior.
+- `selection-screen.js` só ganha o parâmetro `intro` (cobre a tela e pausa o desenho 3D); a seleção sem intro não muda.
+- Novos arquivos em `public/assets/intro/` (~250 KB) aprovados em `tools/check-pages-dist.mjs`.
 - PR 161 (HUD) pode tocar em `styles.css`; esta PR só mexe em `selection.css`.
 
 ## Resultado
-Arquivos: `src/intro/*`, `src/characters/selection-scene.js`, `src/characters/selection-screen.js`, `src/characters/selection-config.js`, `src/selection.css`, `src/boot.js`, `tests/intro.test.js`. Verificado no Chromium (desktop 1440×810 e celular 390×780) nos três passos; `node --test tests/*.test.js` passa.
+Arquivos: `src/intro/*`, `public/assets/intro/*`, `src/characters/selection-screen.js`, `src/boot.js`, `tools/check-pages-dist.mjs`, `tests/intro.test.js`. Verificado no Chromium comparando cada tela com a imagem do dono (1672×941) e no celular (390×780); `node --test tests/*.test.js` passa.
 
 ## Notas posteriores
 *(append-only)*

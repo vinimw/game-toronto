@@ -47,8 +47,8 @@ async function boot(){
   const intro=flags.get('intro')==='1';
   if(!direct&&(flags.get('select')==='1'||intro||!saved())){
     const {chooseCharacter}=await import('./characters/selection-screen.js');
-    const {introSteps}=intro||!saved()?await import('./intro/intro-parts.js'):{};
-    setHandoff(await chooseCharacter({flags,intro:introSteps?.()}));
+    const steps=intro||!saved()?(await import('./intro/intro-parts.js')).introSteps():null;
+    setHandoff(await chooseCharacter({flags,intro:steps}));
   }
   mark('boot:game-code');
   await import('./main.js');
