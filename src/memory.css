@@ -800,3 +800,66 @@
 @media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
   .postcard[data-scene=mujae] .postcard-picture img.postcard-motion { inset: 0; width: auto; max-width: 100%; height: 100%; margin: auto; -webkit-mask: none; mask: none; }
 }
+
+/* Spec 0175: the Coca-Cola Coliseum card. The sheet of rink ice with the words is on the LEFT, under the painted banner with the name of the arena; the couple in the stands of a Marlies game fill the right side. The words start under the banner, clear of the face-off marks and of the border of the picture; the closing line sits on the red swoosh, and the buttons of the languages under it. What moves: the jumbotron, the blue ribbon of ads and the arena lights, the players on the ice, the fan's fist behind them, the frost glitter, the steam of the hot pot, the flecks on his jacket, her tassel, a blush and the blinks. */
+.modal-layer:has([data-scene=coliseum]) .modal-backdrop { background: radial-gradient(circle at 70% 25%, #24407a, #101d3d 62%, #070d1f); }
+.postcard[data-scene=coliseum] { background: #dbe6f4; }
+.postcard[data-scene=coliseum] .postcard-picture { left: auto; right: 0; overflow: clip; }
+.postcard[data-scene=coliseum] .postcard-words { margin: 0 54.2cqw 0 4.2cqw; padding: 18.7cqw 0 3.3cqw; color: #16254d; }
+.postcard[data-scene=coliseum] .postcard-label { justify-content: flex-start; align-self: flex-start; margin: 0; font: 600 .95cqw/1 Georgia, 'Noto Serif KR', serif; letter-spacing: .09em; color: #1e3f8a; }
+.postcard[data-scene=coliseum] .postcard-label span { padding: 0; border: 0; border-image: none; }
+.postcard[data-scene=coliseum] .postcard-label img { display: none; }
+/* The name of the arena is painted in the banner (in English, a proper name); the heading stays for screen readers. */
+.postcard[data-scene=coliseum] .postcard-title, .postcard[data-scene=coliseum]:lang(ko) .postcard-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.postcard[data-scene=coliseum] .postcard-divider, .postcard[data-scene=coliseum] .postcard-heart { display: none; }
+.postcard[data-scene=coliseum] .postcard-message { margin: 2.25cqw 0 0; font-size: 1.62cqw; line-height: 1.3; }
+.postcard[data-scene=coliseum]:lang(ko) .postcard-message { font-size: 1.86cqw; line-height: 1.4; }
+.postcard[data-scene=coliseum] .postcard-message p { max-width: none; margin: 0 0 .7em; }
+.postcard[data-scene=coliseum] .postcard-message p:last-child { position: absolute; left: -1.2cqw; right: -3cqw; top: 54.4cqw; margin: 0; max-width: none; text-align: center; white-space: nowrap; font-size: 1.9em; line-height: 1.1; color: #a31d2e; }
+.postcard[data-scene=coliseum] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=coliseum] .memory-languages { align-self: flex-start; margin: auto 0 0; padding-top: 0; }
+[data-motion=coliseum] .postcard-motion-sparka, [data-motion=coliseum] .postcard-motion-sparkb, [data-motion=coliseum] .postcard-motion-flecksa, [data-motion=coliseum] .postcard-motion-flecksb,
+[data-motion=coliseum] .postcard-motion-board, [data-motion=coliseum] .postcard-motion-ribbon, [data-motion=coliseum] .postcard-motion-lamps { mix-blend-mode: screen; opacity: .6; }
+[data-motion=coliseum] .postcard-motion-fan { transform-origin: 89.8% 16.8%; }
+[data-motion=coliseum] .postcard-motion-tassel { transform-origin: 27.8% 32.1%; }
+[data-motion=coliseum] .postcard-motion-steam { opacity: 0; transform-origin: 18% 84%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=coliseum] .postcard-motion-board { animation: coliseum-board 3.4s ease-in-out infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-ribbon { animation: coliseum-board 4.6s ease-in-out -2s infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-lamps { animation: coliseum-twinkle 2.6s ease-in-out infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-rink { animation: coliseum-skate 5.8s ease-in-out infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-fan { animation: coliseum-cheer 2.6s ease-in-out infinite; }
+  [data-motion=coliseum] .postcard-motion-sparka { animation: coliseum-twinkle 1.9s ease-in-out infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-sparkb { animation: coliseum-twinkle 2.3s ease-in-out -1.1s infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-steam { animation: coliseum-steam 4.6s ease-out infinite; }
+  [data-motion=coliseum] .postcard-motion-flecksa { animation: coliseum-twinkle 2.8s ease-in-out infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-flecksb { animation: coliseum-twinkle 2.8s ease-in-out -1.4s infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-tassel { animation: cafe-tassel 3.6s ease-in-out infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-glow { animation: coffee-sun 5.2s ease-in-out infinite alternate; }
+  [data-motion=coliseum] .postcard-motion-blink { animation: balcony-blink 6.3s steps(1, end) infinite; }
+}
+@keyframes coliseum-twinkle { from { opacity: .12; } to { opacity: 1; } }
+@keyframes coliseum-board { from { opacity: .3; } to { opacity: 1; } }
+/* The players on the ice skate a few pixels to and fro. */
+@keyframes coliseum-skate { from { transform: translateX(-.5%); } to { transform: translateX(.55%); } }
+/* The fan behind them pumps his fist now and then. */
+@keyframes coliseum-cheer { 0%, 55%, 100% { transform: none; } 18% { transform: rotate(-3deg) translateY(-.5%); } 36% { transform: rotate(1.6deg); } }
+@keyframes coliseum-steam {
+  0% { opacity: 0; transform: translate(0, 3%) scale(.95); }
+  25% { opacity: .85; }
+  100% { opacity: 0; transform: translate(.8%, -6%) scale(1.08); }
+}
+/* Narrow or low screens: only the right side, fitted in its box, and the words on a sheet of ice below it or beside it. The name of the arena is painted on the left side, so here it is text. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-scene=coliseum] { background: #dbe6f4; }
+  .postcard[data-scene=coliseum] .postcard-picture img:not(.postcard-motion) { inset: 0; width: 100%; max-width: 100%; height: 100%; margin: 0; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=coliseum] .postcard-words { margin: 0; padding: 12px 22px 14px; background: #eef3fb; box-shadow: 0 0 14px #0005; color: #16254d; }
+  .postcard[data-scene=coliseum] .postcard-label { align-self: center; font-size: 11px; }
+  .postcard[data-scene=coliseum] .postcard-title, .postcard[data-scene=coliseum]:lang(ko) .postcard-title { position: static; width: auto; height: auto; margin: 6px 0 0; overflow: visible; clip-path: none; white-space: normal; align-self: center; text-align: center; font: 700 min(9cqw, 5dvh)/1.05 Georgia, 'Noto Serif KR', serif; color: #1c3a82; }
+  .postcard[data-scene=coliseum] .postcard-message, .postcard[data-scene=coliseum]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.34; }
+  .postcard[data-scene=coliseum] .postcard-message p:last-child { position: static; margin-top: .5em; font-size: 1.25em; }
+  .postcard[data-scene=coliseum] .memory-languages { margin-top: 0; padding-top: 6px; }
+}
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard[data-scene=coliseum] .postcard-picture img.postcard-motion { inset: 0; width: auto; max-width: 100%; height: 100%; margin: auto; -webkit-mask: none; mask: none; }
+}

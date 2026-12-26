@@ -4,6 +4,7 @@ import {LOBLAWS_MEMORY} from './loblaws-memory.js';
 import {CASA_LOMA_MEMORY} from './casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from './library-memory.js';
 import {MUJAE_MEMORY} from './mujae-memory.js';
+import {COLISEUM_MEMORY} from './coliseum-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -14,7 +15,7 @@ export const rarityOf=memory=>Object.hasOwn(RARITIES,memory?.rarity)?memory.rari
 
 // Spec 0166: the kind of a memory. It colours the border of its block in the album (memory-album.css, `data-kind`). A new kind: add it here and
 // give `[data-kind=<id>]` a colour in memory-album.css. A memory without `kind` counts as Toronto.
-// Spec 0169: `the-beginning` (blue) is the third kind, only for the Mujae memory, named by the owner.
+// Spec 0169: `the-beginning` (blue) is the third kind, named by the owner for the Mujae memory; spec 0175: the Coliseum memory (also a winter one) shares it.
 export const BEGINNING_KIND_NAME='The Beginning';
 export const KINDS={home:'Home',toronto:'Toronto','the-beginning':BEGINNING_KIND_NAME};
 export const DEFAULT_KIND='toronto';
@@ -80,7 +81,10 @@ localizeMemory({id:'wychwood-library',number:11,regionId:'toronto',kind:'toronto
   scene:'library',image:{src:'/assets/memories/library-illustration.webp'},cover:{src:'/assets/memories/album/library.webp'},motion:'library',at:WYCHWOOD_MEMORY,radius:4,visual:'glow',demo:false}),
 // Spec 0169: the twelfth one waits on the Spring Garden Avenue pavement in front of the door of Mujae Korean Bistro.
 localizeMemory({id:'mujae',number:12,regionId:'toronto',kind:'the-beginning',rarity:'normal',place:'Mujae Korean Bistro, 41 Spring Garden Avenue',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'mujae',image:{src:'/assets/memories/mujae-illustration.webp'},cover:{src:'/assets/memories/album/mujae.webp'},motion:'mujae',at:MUJAE_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'mujae',image:{src:'/assets/memories/mujae-illustration.webp'},cover:{src:'/assets/memories/album/mujae.webp'},motion:'mujae',at:MUJAE_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0175: the fourteenth one waits on the pavement of Manitoba Drive in front of the main doors of the Coca-Cola Coliseum, at Exhibition Place.
+localizeMemory({id:'coliseum',number:14,regionId:'toronto',kind:'the-beginning',rarity:'normal',place:'Coca-Cola Coliseum, 45 Manitoba Drive',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'coliseum',image:{src:'/assets/memories/coliseum-illustration.webp'},cover:{src:'/assets/memories/album/coliseum.webp'},motion:'coliseum',at:COLISEUM_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.
