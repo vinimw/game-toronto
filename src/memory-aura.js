@@ -5,7 +5,8 @@
 // Spec 0152 (revision 3): every memory with a spot in the city has the highlight, and so will the ones added later. Only the apartment's memories do not
 // (inside the home the places to look are already lit), and `aura:false` on a memory opts it out.
 export const HOME_REGION='parkwood-home';
-export const hasAura=memory=>memory?.aura??memory?.regionId!==HOME_REGION;
+// A memory that opens through an interaction of its own (buying a coffee, cooking) has no spot to walk up to, so it never gets it either.
+export const hasAura=memory=>memory?.aura??(memory?.regionId!==HOME_REGION&&!memory?.trigger);
 export const AURA_REACH={screen:45,ground:30,object:28};
 
 const smooth=(far,near,distance)=>{const t=Math.min(1,Math.max(0,(distance-far)/(near-far)));return t*t*(3-2*t);};

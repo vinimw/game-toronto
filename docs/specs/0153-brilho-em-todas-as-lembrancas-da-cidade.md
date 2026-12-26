@@ -19,6 +19,8 @@ O dono aprovou o efeito da 0152 na memória 09 (tela que escurece e volta, postc
 5. **Revisão 1: o postcard aparece de mais longe.** O dono pediu uns 20 m a mais. O postcard começa a se formar a 28 m do raio da memória (era 8 m), o chão e a coluna a 30 m (nunca depois do postcard) e o filtro a 45 m. De longe um cartão de 1 m seria um ponto, então ele é desenhado maior quanto mais longe (até 3,2 vezes) e volta ao tamanho real no ponto. O resto fica como aprovado: a tela pulsa até chegar e fica firme.
 6. **Links de teste mais atrás:** `?spawn=memory-market-far` fica a 52 m da memória 09 e `?spawn=memory-bench-far` a 46 m da 08, para ver o postcard aparecer ao andar.
 
+7. **Regra para as futuras (decisão do dono):** o destaque é o padrão das lembranças em lugares sem interação própria. Uma lembrança que abre por uma interação (comprar o café, cozinhar: campo `trigger`) não o recebe, mesmo na cidade.
+
 ## Alternativas consideradas
 - Lista fixa de ids com o efeito: a próxima memória teria de ser lembrada à mão; o dono pediu "sempre".
 - Ligar também na casa: o dono disse que lá não.
