@@ -9,6 +9,7 @@ export const FLAGS={
     note:'On: the subway goes to any built station, even one you have not walked to. Off: only to stations already discovered on foot.'},
   sounds:{default:true,label:'Sounds',note:'On: footsteps, birds outside, and the kitchen, coffee and doorbell at home. Off: none of these.'},
   music:{default:true,label:'Music',note:'On: quiet music while you explore, once its volume is above zero. Off: only the sounds.'}, // spec 0121
+  snow:{default:false,label:'Snow',note:'On: snow falls and covers the city. Off: the city as it is without the snow theme. Takes effect right away, no reload needed.'}, // spec 0172
 };
 // Settings that are an amount from 0 to 1, shown as sliders.
 export const LEVELS={

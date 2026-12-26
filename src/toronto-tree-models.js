@@ -80,6 +80,7 @@ function impostor(pack,name){
   const geometry=mergeGeometries(planes);planes.forEach(g=>g.dispose());
   // Light is baked into the picture (a lit material would darken the back faces); fog still applies.
   const material=new THREE.MeshBasicMaterial({map:texture,alphaTest:.5,side:THREE.DoubleSide,color:new THREE.Color(.9,.9,.88)});
+  material.userData.snowImpostor=true; // spec 0172
   const result={geometry,material,height};
   cache.set(name,result);return result;
 }
