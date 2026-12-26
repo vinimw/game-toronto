@@ -25,8 +25,8 @@ test('only closed memories with the aura switch on the screen filter',()=>{
   assert.equal(strongestAura([point(false)],[2,0],()=>false).screen,0);
 });
 
-test('for now only memory 09 uses the aura',()=>{
-  assert.deepEqual(memories.filter(memory=>memory.aura).map(memory=>memory.number),[9]);
+test('for now only memories 09 and 10 use the aura',()=>{
+  assert.deepEqual(memories.filter(memory=>memory.aura).map(memory=>memory.number),[9,10]);
 });
 
 test('?spawn=memory-market-far starts a short walk away: the filter is on, the ground is not lit yet, E does nothing',async()=>{

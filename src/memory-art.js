@@ -1,4 +1,4 @@
-// Specs 0128 and 0145: the pictures of the owner's memories (six at home, then Second Cup, the park bench and Loblaws). The repository and the site only have them
+// Specs 0128 and 0145: the pictures of the owner's memories (six at home, then Second Cup, the park bench, Loblaws and Casa Loma). The repository and the site only have them
 // sealed, in public/assets/memories/locked/. The originals stay in the owner's assets/memory-uploads/ (memories/ and memories/album/).
 
 // The layers that move over each picture, from back to front.
@@ -8,10 +8,11 @@ export const MOTION_LAYERS={balcony:['arm','glow','blink'],kitchen:['vine','pin'
   bathtub:['vine','towel','steam','thumb','scent','spark','glow','blink'],
   'second-cup':['tassel','hand','flowers','steam','glow','blink'],
   park:['leavesl','leavesr','tassel','glow','blink'],
-  market:['lampl','lampm','lampr','tassel','frost','glow','blink']};
+  market:['lampl','lampm','lampr','tassel','frost','glow','blink'],
+  castle:['leaves','cloud','flowers','hydrangea','tassel','glow','blink']};
 
 // The memories whose card is one whole picture (a `scene`) and whose album cover is not named after the home.
-const SCENES=['second-cup','park','market'];
+const SCENES=['second-cup','park','market','castle'];
 export const LOCKED_FILES=['bed','balcony','kitchen','coffee','delivery','bathtub',...SCENES].flatMap(name=>[
   ...['illustration',...(SCENES.includes(name)?['scene']:[]),...(MOTION_LAYERS[name]??[])].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/${SCENES.includes(name)?'':'home-'}${name}.webp`]);
 
