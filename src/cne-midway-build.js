@@ -8,7 +8,7 @@ import {groundY,drapeOnGround} from './toronto-ground.js';
 import {clock,startClock} from './animation-clock.js';
 import {night,lampHalos} from './night-lighting.js';
 import {seeded} from './geo.js';
-import {planMidway,MIDWAY_ORIGIN,MIDWAY_YAW,AXIS_V,SIGNS,SIGN_COLUMNS,SIGN_ROWS,SIGN_TILE,signRect,AWNINGS,TOYS,BOOTH,STALL,LANE,LAMP_POLES} from './cne-midway.js';
+import {planMidway,groundTiles,PAVING,MIDWAY_ORIGIN,MIDWAY_YAW,AXIS_V,SIGNS,SIGN_COLUMNS,SIGN_ROWS,SIGN_TILE,signRect,AWNINGS,TOYS,BOOTH,STALL,LAMP_POLES} from './cne-midway.js';
 
 const RED=0xc0252f,WHITE=0xf4efe2,STEEL=0xdfe3e6,DARK=0x2b3138,GOLD=0xe3b341,CREAM=0xe9dcc0,WARM=0xfff1c0;
 const UNIT={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(1,1,1,12),cone:new THREE.ConeGeometry(1,1,12),ico:new THREE.IcosahedronGeometry(1,0),
@@ -121,12 +121,12 @@ function kit(batch,item,ground){
 }
 
 export function buildCneMidway(sector,quality='high'){
-  const plan=midwayPlan(),mine=plan.items.filter(i=>i.sector===sector);
-  if(!mine.length)return null;
+  const plan=midwayPlan(),mine=plan.items.filter(i=>i.sector===sector),tiles=groundTiles().filter(t=>t.sector===sector);
+  if(!mine.length&&!tiles.length)return null;
   startClock();
-  const low=quality==='low',rand=seeded(173+Math.abs(Math.round(mine[0].x))%997);
+  const low=quality==='low',rand=seeded(173+Math.abs(Math.round((mine[0]??tiles[0]).x))%997);
   const root=new THREE.Group();root.name='toronto:cne-midway:'+sector;
-  const main=new MoveBatch(),signs=new Batch(),lane=new Batch(),rides=[],halos=[],resources=[];
+  const main=new MoveBatch(),signs=new Batch(),lawn=new Batch(),paved=new Batch(),rides=[],halos=[],resources=[];
   const atlas=typeof document==='undefined'?null:acquireTexture('cne-midway-signs',1,signAtlas);
   const bulbs=(k,list,colour=WARM,size=.16)=>{for(const [x,y,z] of list){main.set(0,1);k.put(UNIT.octa,x,y,z,[size*.7,size*.7,size*.7],colour);const w=k.world(x,y,z);halos.push(...w);}main.set(0);};
 
@@ -164,6 +164,7 @@ export function buildCneMidway(sector,quality='high'){
     k.box(0,1.6,-D/2+.08,W,3.2,.16,wall);
     for(const s of [-1,1])k.box(s*(W/2-.08),1.5,0,.16,3,D,0xcdbf9f);
     main.set(0);
+    backOf(k,W,D,a,b,1);
     k.box(0,.55,D/2-.45,W,1.1,.9,a);k.box(0,1.13,D/2-.45,W+.14,.08,1.04,0xf3ead2);
     k.box(0,.04,0,W,.08,D,0x77706a); // the floor
     stripes(k,10,-W/2-.2,W/2+.2,3.4,-D/2,2.55,D/2+.9,a,b);
@@ -231,6 +232,20 @@ export function buildCneMidway(sector,quality='high'){
     k.box(.9,2.1,-D/2+.2,2.4,1.1,.06,0x20262c);
     for(let i=0;i<5;i++)k.box(-.1+i*.45,2.3,-D/2+.25,.34,.05,.02,TOYS[i]);
     for(let i=0;i<5;i++)k.box(-.1+i*.45,2.0,-D/2+.25,.34,.05,.02,0xf6f1e4);
+    backOf(k,W,D,a,b,2);
+  }
+  // The back of a stall or booth, which the paths behind it see: a painted band, a service door, a vent on the roof, gas bottles, a cooler and a bin.
+  function backOf(k,W,D,a,b,kind){
+    const z=-D/2-.04;
+    k.box(0,.7,z,W,1.4,.08,a);k.box(0,1.45,z,W+.06,.1,.12,0xf3ead2);
+    k.box(-W/2+1.2,1.15,z-.05,1.1,2.3,.1,0x4a525a);k.box(-W/2+1.2,2.35,z-.06,1.3,.12,.12,STEEL);k.box(-W/2+1.5,1.2,z-.12,.08,.16,.06,GOLD);
+    if(!low)for(let i=0;i<5;i++)k.box(W/2-1.9+i*.42,2.6,z-.02,.3,.5,.05,i%2?b:a);
+    if(kind===2&&!low){
+      k.put(UNIT.cyl6,W/2-.6,.55,z-.4,[.2,1.1,.2],0x9aa1a8);k.put(UNIT.cyl6,W/2-1.05,.55,z-.4,[.2,1.1,.2],0x9aa1a8);
+      k.put(UNIT.cyl6,W/2-.6,1.14,z-.4,[.1,.08,.1],0x4a525a);k.put(UNIT.cyl6,W/2-1.05,1.14,z-.4,[.1,.08,.1],0x4a525a);
+      k.box(0,.3,z-.45,1,.6,.6,0x3f8fd0);k.box(0,.62,z-.45,1.04,.06,.64,WHITE);
+      k.put(UNIT.cyl6,0,4.25,-D/4,[.35,.5,.35],0x9aa1a8);k.put(UNIT.cyl6,0,4.55,-D/4,[.5,.06,.5],0x7d868d);
+    }
   }
 
   function gate(k,it){
@@ -282,6 +297,20 @@ export function buildCneMidway(sector,quality='high'){
     for(const s of [-1,1])k.box(s*.8,.25,0,.08,.5,.5,0x3a3f47);
   }
   function bin(k){k.put(UNIT.cyl,0,.5,0,[.34,1,.34],0x2e9e5b);k.put(UNIT.cyl,0,1.02,0,[.37,.06,.37],0x1f6e3f);}
+
+  // A tree of the lawn: a round one (a trunk and two lumps of leaves) or a conifer (three stacked cones).
+  function tree(k,it){
+    const z=it.size,leaf=[0x4f8f45,0x5b9a4a,0x43803f][Math.floor(it.u*7)%3];
+    k.put(UNIT.cyl6,0,1.1*z,0,[.2*z,2.2*z,.2*z],0x6b4a2f);
+    if(it.type==='conifer'){
+      (low?[[2.2,1.9,3.4],[4.0,1.3,2.4]]:[[2.0,1.9,2.4],[3.3,1.55,2.0],[4.4,1.15,1.7]]).forEach(([y,r,h])=>k.put(UNIT.cone,0,y*z,0,[r*z,h*z,r*z],0x2f6a45));
+    }else{
+      k.put(low?UNIT.ico:UNIT.ico1,0,3.5*z,0,[1.9*z,1.7*z,1.9*z],leaf);if(!low)k.put(UNIT.ico1,.8*z,3.0*z,.4*z,[1.2*z,1.1*z,1.2*z],0x4a8a42);
+    }
+  }
+  function hedge(k,it){
+    k.box(0,.55,0,it.halfU*2,1.1,it.halfV*2,0x3f7a3a);k.box(0,1.12,0,it.halfU*2-.1,.14,it.halfV*2-.1,0x4f8f45);
+  }
 
   // ---- The rides. ---------------------------------------------------------------------------------------------
   function ride(it,g,body){
@@ -530,13 +559,8 @@ export function buildCneMidway(sector,quality='high'){
         case 'bumper':rides.push({it,...bumper(it,g)});break;
         case 'funhouse':rides.push({it,...funhouse(it,g)});break;
         case 'kiddie':rides.push({it,...carousel(it,g)});break;
-        case 'lane':{ // flat and unlifted: the ground drape below lifts it
-          withLift(0,()=>{
-            const w=LANE.halfWidth*2,len=it.length,k=kit(lane,it,0),tone=Math.floor(it.u/8)%2?0xc9bda4:0xc2b59a;
-            for(let i=0;i<2;i++)k.quad([-len/2,.04,-w/2+i*w/2],[len/2,.04,-w/2+i*w/2],[len/2,.04,-w/2+(i+1)*w/2],[-len/2,.04,-w/2+(i+1)*w/2],i?tone:0xbcae94,[0,1,0]);
-          });
-          break;
-        }
+        case 'tree':tree(kit(main,it,g),it);break;
+        case 'hedge':hedge(kit(main,it,g),it);break;
         default:break;
       }
     });
@@ -544,7 +568,7 @@ export function buildCneMidway(sector,quality='high'){
 
   // ---- Meshes. -------------------------------------------------------------------------------------------------
   let triangles=0;
-  const add=(mesh,name,{shadow=true}={})=>{mesh.name=name;mesh.castShadow=shadow;mesh.receiveShadow=true;root.add(mesh);return mesh;};
+  const add=(mesh,name,{shadow=true,receive=true}={})=>{mesh.name=name;mesh.castShadow=shadow;mesh.receiveShadow=receive;root.add(mesh);return mesh;};
   const statics=rideMaterial();resources.push(statics);
   if(!main.empty){const geometry=main.geometry();resources.push(geometry);triangles+=main.triangles;add(new THREE.Mesh(geometry,statics),'toronto:cne-midway-booths');}
   for(const r of rides){
@@ -555,9 +579,53 @@ export function buildCneMidway(sector,quality='high'){
     const material=signMaterial(atlas.texture),geometry=signs.geometry();resources.push(material,geometry);triangles+=signs.triangles;
     add(new THREE.Mesh(geometry,material),'toronto:cne-midway-signs',{shadow:false});
   }
-  if(!lane.empty){
-    const paving=drapeOnGround(lane.geometry(),3,{exact:true}),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-3});
-    resources.push(paving,material);add(new THREE.Mesh(paving,material),'toronto:cne-midway-lane',{shadow:false});
+  if(tiles.length){
+    // The lawn, the curbs and the paving of the tiles this sector holds, flat in the midway's frame and draped on the (levelled) ground.
+    const clip=(poly,u0,u1,v0,v1)=>{ // Sutherland-Hodgman against the tile's rectangle
+      let out=poly;
+      for(const [axis,limit,keep] of [[0,u0,1],[0,u1,-1],[1,v0,1],[1,v1,-1]]){
+        const input=out;out=[];
+        input.forEach((p,i)=>{
+          const q=input[(i+1)%input.length],pin=(p[axis]-limit)*keep>=0,qin=(q[axis]-limit)*keep>=0;
+          if(pin)out.push(p);
+          if(pin!==qin){const t=(limit-p[axis])/(q[axis]-p[axis]);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}
+        });
+        if(!out.length)break;
+      }
+      return out;
+    };
+    const fill=(batch,poly,colour,y)=>{
+      if(poly.length<3)return;
+      const k=kit(batch,{u:0,v:0,yaw:0},0);
+      for(let i=1;i<poly.length-1;i++)k.tri([poly[0][0],y,poly[0][1]],[poly[i][0],y,poly[i][1]],[poly[i+1][0],y,poly[i+1][1]],colour,[0,1,0]);
+    };
+    const outline=(p,grow)=>p.kind==='disc'
+      ?Array.from({length:24},(_,i)=>[p.u+Math.cos(i/24*Math.PI*2)*(p.r+grow),p.v+Math.sin(i/24*Math.PI*2)*(p.r+grow)])
+      :[[p.u0-grow,p.v0-grow],[p.u1+grow,p.v0-grow],[p.u1+grow,p.v1+grow],[p.u0-grow,p.v1+grow]];
+    const TONES=[[0xb9b3a6,0xb0aa9d],[0xcfc8b8,0xc6bfae],[0xb7aa92,0xb0a38b],[0x8f9193,0x888a8c]];
+    withLift(0,()=>{
+      tiles.forEach(t=>{
+        const iu=Math.round((t.u0+14)/23),iv=Math.round((t.v0+52)/23);
+        fill(lawn,[[t.u0,t.v0],[t.u1,t.v0],[t.u1,t.v1],[t.u0,t.v1]],(iu+iv)%2?0x6f9a4c:0x78a455,.05);
+        for(const p of PAVING){
+          const edge=clip(outline(p,.35),t.u0,t.u1,t.v0,t.v1);if(edge.length<3)continue;
+          fill(paved,edge,0xdcd6c8,.07);
+          const body=outline(p,0),checker=p.id==='lane'?8:p.id==='forecourt'?5.5:0;
+          if(!checker){fill(paved,clip(body,t.u0,t.u1,t.v0,t.v1),TONES[p.tone][0],.09);continue;}
+          // the lane and the plaza are laid in alternating slabs
+          const [bu0,bu1,bv0,bv1]=[p.u0,p.u1,p.v0,p.v1];
+          for(let u=bu0,i=0;u<bu1;u+=checker,i++)for(let v=bv0,j=0;v<bv1;v+=p.id==='lane'?bv1-bv0:checker,j++){
+            const slab=[[u,v],[Math.min(u+checker,bu1),v],[Math.min(u+checker,bu1),Math.min(v+(p.id==='lane'?bv1-bv0:checker),bv1)],[u,Math.min(v+(p.id==='lane'?bv1-bv0:checker),bv1)]];
+            const cut=clip(slab,t.u0,t.u1,t.v0,t.v1);if(cut.length>=3)fill(paved,cut,TONES[p.tone][(i+j)%2],.09);
+          }
+        }
+      });
+    });
+    for(const [batch,name,units] of [[lawn,'lawn',-2],[paved,'paving',-4]]){
+      if(batch.empty)continue;
+      const geometry=drapeOnGround(batch.geometry(),4,{exact:true}),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:units});
+      resources.push(geometry,material);add(new THREE.Mesh(geometry,material),'toronto:cne-midway-'+name,{shadow:false});
+    }
   }
   const glow=lampHalos(halos,{size:1.9,name:'toronto:cne-midway-halos'});
   if(glow){root.add(glow);resources.push(glow.geometry);}
