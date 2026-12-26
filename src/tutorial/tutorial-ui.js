@@ -1,4 +1,4 @@
-// Spec 0173: ties the tutorial (state), the tip card (picture and words) and the game together. It asks the game only a few questions,
+// Spec 0182: ties the tutorial (state), the tip card (picture and words) and the game together. It asks the game only a few questions,
 // each a function, so it stays out of main.js: where she is, whether she is dragging the camera, whether a panel is open.
 import {createTipCard} from './tip-card.js';
 import {OBJECTIVE_TEXT} from './tips.js';

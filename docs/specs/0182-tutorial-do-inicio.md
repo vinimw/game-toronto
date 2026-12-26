@@ -1,4 +1,4 @@
-# 0173 · Tutorial do início do jogo, parte 1: cartão de dica e primeira memória
+# 0182 · Tutorial do início do jogo, parte 1: cartão de dica e primeira memória
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-26

@@ -1,4 +1,4 @@
-// Spec 0173: the tutorial's tips, as data. One tip is one card: who speaks (`her` or `him`), the pose of the drawing, the side of the
+// Spec 0182: the tutorial's tips, as data. One tip is one card: who speaks (`her` or `him`), the pose of the drawing, the side of the
 // screen it sits on, the words, the HUD button to highlight (`target`) and what the player has to do before the tip lets go (`waitFor`).
 // The words are the owner's, approved in the thread; `touch` is the same tip for a phone. `**word**` is bold.
 export const SIDES=['left','right','top'];

@@ -1030,7 +1030,7 @@ function markerWanted(id){
 function worldInteraction([x,z]){
   if(stats.home){
     const near=stats.home.near([x,z]);
-    // Spec 0173: until the first memory is found only the bed matters; the door says so and everything else offers nothing.
+    // Spec 0182: until the first memory is found only the bed matters; the door says so and everything else offers nothing.
     if(tutorialLocksHome())return near?.id==='door'?{kind:'home',homeId:'door',label:'Find your first memory at the bed'}:null;
     const offer=near&&homeActions.at(near.id);
     return offer?{kind:'home',homeId:near.id,label:offer.label}:null;
@@ -1062,7 +1062,7 @@ function runWorldInteraction(action){
 let homeDoor=null,outdoorCamera=null;
 // Spec 0129: the phone offers the farewell ride once the memories are found (or a test link opens it).
 const farewellFlagValue=farewellFlag(flags.get('farewell'));
-// Spec 0173: the tutorial of a new player. The state lives in the save (`progress.tutorial`); the card is drawn over the game.
+// Spec 0182: the tutorial of a new player. The state lives in the save (`progress.tutorial`); the card is drawn over the game.
 const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked});
 const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
 // While the house is locked the bed is the only memory in it.

@@ -1,4 +1,4 @@
-// Spec 0173: the tip card. One reusable piece: a drawing of her or him (a pose), words that change, and a side of the screen (left, right or
+// Spec 0182: the tip card. One reusable piece: a drawing of her or him (a pose), words that change, and a side of the screen (left, right or
 // top). It never blocks the game: only the card itself takes clicks. Words are set with textContent; `**bold**` becomes <b> element by element.
 import {assetUrl} from '../asset-url.js';
 

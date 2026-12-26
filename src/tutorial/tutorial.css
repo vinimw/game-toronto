@@ -1,4 +1,4 @@
-/* Spec 0173: the tip card and the highlight of the HUD button it talks about. Same dark panel with a gold edge as the HUD (spec 0160/0170). */
+/* Spec 0182: the tip card and the highlight of the HUD button it talks about. Same dark panel with a gold edge as the HUD (spec 0160/0170). */
 .tip-card {
   position: absolute; z-index: 7; display: flex; align-items: flex-end; gap: 4px; max-width: min(560px, calc(100vw - 24px));
   pointer-events: none; font-family: inherit;

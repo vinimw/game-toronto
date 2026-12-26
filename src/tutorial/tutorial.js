@@ -1,4 +1,4 @@
-// Spec 0173: the tutorial's state machine. No DOM, no scene: it reads and writes `progress.tutorial` of the saved game and says which tip
+// Spec 0182: the tutorial's state machine. No DOM, no scene: it reads and writes `progress.tutorial` of the saved game and says which tip
 // is current. A tip with `waitFor` lets go only after the player did the thing (or after a few seconds, so nobody gets stuck).
 //   progress.tutorial = {step, replay?}   absent = never started (an old save), `step` = index in tipsFor(replay)
 import {tipsFor,BED_MEMORY} from './tips.js';

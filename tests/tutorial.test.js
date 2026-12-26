@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {createTutorial,WAIT_FALLBACK_SECONDS,MOVE_DISTANCE} from '../src/tutorial/tutorial.js';
 import {TIPS,tipsFor,BED_MEMORY,SIDES,POSES} from '../src/tutorial/tips.js';
 
-// Spec 0173.
+// Spec 0182.
 const make=(unlocked=[])=>{
   const state={progress:{}};let saves=0;
   const tutorial=createTutorial({progress:()=>state.progress,save:()=>{saves++;},isUnlocked:id=>unlocked.includes(id)});
