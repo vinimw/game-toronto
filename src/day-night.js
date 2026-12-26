@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {CITY_SKY} from './city-sky.js';
 import {night as nightLighting} from './night-lighting.js';
+import {snowTheme} from './snow-theme.js'; // Spec 0170
 
 // Where the sun and the moon stand. The sun rises in the east-south-east, crosses the south and sets in the west-south-west.
 export const SUNRISE=7,SUNSET=18;
@@ -58,7 +59,17 @@ export function createDayNight({scene,hemi,sun,shadow,sky=null,clock,sunset=null
     const a=frames[i-1],b=frames[i],t=ease(Math.min(1,Math.max(0,(hour-a.hour)/(b.hour-a.hour))));
     for(const n of colourNames)look[n].copy(a[n]).lerp(b[n],t);
     for(const n of ['sun','hemi','lamps','night'])look[n]=mix(a[n],b[n],t);
+    overcast();
   };
+  // Spec 0170: under the snow theme the sky turns to a soft grey-white overcast (the sun weaker, the light more even). At 0 it does nothing.
+  const grey=new THREE.Color();
+  function overcast(){
+    const w=snowTheme.amount;if(w<=0)return;
+    const lum=Math.max(.35,look.horizon.r*.3+look.horizon.g*.59+look.horizon.b*.11); // keep the night dark: the grey follows the sky's own brightness
+    grey.setRGB(.8*lum+.1,.83*lum+.1,.9*lum+.1);
+    for(const n of ['horizon','low','middle','zenith'])look[n].lerp(grey,w*.5*(1-look.night*.7));
+    look.glow.lerp(grey,w*.7);look.sun*=1-.45*w;look.hemi*=1+.12*w;
+  }
   function apply(){
     const hour=clock.hour;
     sample(hour);

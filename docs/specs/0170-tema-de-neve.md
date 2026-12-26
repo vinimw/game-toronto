@@ -1,0 +1,35 @@
+# 0170 · Tema de neve
+
+- **Status:** implementada (validação do dono pendente)
+- **Data:** 2026-12-26
+- **Área:** render, ui, performance
+- **Depende de:** 0162 (ciclo de dia e noite), 0019 (Config e configurações), 0148/0149 (iPhone: pouca memória)
+- **Afeta:** `src/snow-theme.js` (novo), `src/snow.js` (novo), `src/day-night.js` (céu nublado), `src/settings.js` (opção Snow), `src/main.js`
+- **Specs lidas antes de começar:** README, INDEX, 0153/0162, 0019
+
+## Contexto
+O dono pediu neve no mapa inteiro, em volta da personagem. Depois esclareceu: a neve é um **tema**, que pode existir ou não por um período, e sem ele a cidade fica como é hoje. O que liga e desliga o tema (provavelmente as lembranças encontradas) ainda será decidido por ele.
+
+## Decisão
+1. **Tema ligável** (`src/snow-theme.js`): `snowTheme.amount` vai de 0 a 1 com fade de 3 s (nunca num estalo). Quem decide é `wantsSnow`: o link de teste `?snow=1` / `?snow=0` vence, depois `SNOW_RULE` (função `(estado) => true | false | null`, hoje `null`: é o único lugar onde a regra das lembranças será escrita) e por fim a opção **Snow** do Config (ligada por padrão, guardada com as outras opções).
+2. **Cobertura de neve** (`src/snow.js`): um gancho em `Material.prototype` (`onBeforeCompile` e `customProgramCacheKey`) acrescenta, no fim do shader de todo material com luz (Lambert, Standard, Phong, opaco), um tint branco-azulado onde a superfície olha para cima, multiplicado por um uniforme único. Pixels escuros (asfalto) guardam mais da própria cor, então rua parece lama e gramado, telhado e copa de árvore parecem neve. Vale para qualquer região e setor em streaming sem mexer nos construtores; a luz do dia e da noite continua agindo por cima. Com o uniforme em 0 os pixels são exatamente os de antes.
+3. **Neve caindo:** um único `Points` (1300 flocos; 650 em iPhone/Android) animado no vertex shader, centrado na câmera; só a posição do centro muda na CPU. Mais pálido à noite (usa `night.amount`).
+4. **Céu:** com a neve o céu vira um cinza-claro nublado e o sol enfraquece (`overcast()` em `src/day-night.js`); a noite continua escura. Em 0 não faz nada.
+5. **Onde não vale:** dentro de casa (cobertura e flocos saem). Personagem com malha de pele (`SkinnedMesh`) não recebe neve (`userData.noSnow`). High Park tem céu e luz próprios: recebe o chão branco e os flocos, mas não o céu nublado.
+
+## Alternativas consideradas
+- Textura de neve ou camada de malha sobre o terreno: dobra a geometria e não cobre telhados nem árvores.
+- Recompilar os materiais ao ligar o tema (`needsUpdate`): trava no celular; o uniforme sempre presente custa uma `smoothstep` por pixel.
+- Neve derretendo para primavera: descartado, o tema só liga/desliga.
+- Regra de lembranças agora: o dono ainda não decidiu; fica o gancho `SNOW_RULE`.
+
+## Impactos e riscos
+- Mexe no `Material.prototype`: cobre tudo, mas é global. Materiais com `onBeforeCompile` próprio continuam funcionando (a regra deles roda primeiro; testado).
+- Custo: uma `smoothstep` e um `mix` por pixel nos materiais com luz, um `Points` de ~1000 vértices. **Medir FPS em um iPhone real antes de aceitar.**
+- Padrão ligado: ao entrar na main a cidade passa a nevar para todos até o dono definir a regra. Para voltar ao padrão antigo basta `default:false` em `FLAGS.snow`.
+
+## Resultado
+Implementada. Testes em `tests/snow-theme.test.js` (link, prioridade link/regra/opção, fade, opção padrão, cobertura só em material com luz, hook e chave de cache preservados, flocos fora de casa). Capturas no navegador no Spring Garden Ave: `?snow=1` mostra chão e copas brancos sem branquear a personagem; `?snow=0` é idêntico à cidade de antes. Teste: `?spawn=memory-mujae&hour=14&hold&snow=1` (e `snow=0`).
+
+## Notas posteriores
+*(append-only)*
