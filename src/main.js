@@ -63,6 +63,8 @@ const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
 import {gameClock,parseHour} from './game-clock.js'; // Spec 0153
+import {snowTheme,parseSnowFlag,wantsSnow,SNOW_RULE} from './snow-theme.js'; // Spec 0172
+import {createSnowfall,exemptFromSnow} from './snow.js'; // Spec 0172
 import {pageJourney} from './journey/journey.js';
 import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
@@ -166,6 +168,10 @@ const gameState=createGameState(journey.storage);
 // Spec 0153: the game time resumes where this journey left it; `?hour=21:30` (a test link) starts at that hour instead, and `&hold` stops the clock there.
 gameClock.restore(gameState.state.progress.clock);
 if(flags.has('hour')){const hour=parseHour(flags.get('hour'));if(hour!==null)gameClock.setHour(hour,{hold:flags.has('hold')});}
+// Spec 0172: the snow theme. `?snow=1` / `?snow=0` (a test link) beats the Config setting; SNOW_RULE (src/snow-theme.js) is where the memories decide later.
+const snowLink=parseSnowFlag(flags.get('snow')),snowfall=createSnowfall({count:/iPhone|iPad|Android/i.test(navigator.userAgent)?1800:3600});
+const snowWanted=()=>wantsSnow({setting:settings.get('snow'),link:snowLink,rule:SNOW_RULE,state:gameState.state});
+snowTheme.set(snowWanted(),{instant:true});
 journey.attach({read:gameState.snapshot,replace(save){gameState.replace(save);showJourneyChanges();}});
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
 // Specs 0106 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
@@ -464,7 +470,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(!opaque)transition.classList.add('hidden');
   },
   onActivate(active){
-    world=active.world;stats=active.stats;stats.setQuality(quality);
+    world=active.world;stats=active.stats;stats.setQuality(quality);exemptFromSnow(avatar.root); // spec 0172
     const placeName=active.name??regionManifest[active.id].name;
     applyVolume();useHomeCamera(Boolean(world.home));player.setIndoors(world.home);economy.holdEffects(world.home);
     streetNamer=world.city?.overview?.roads?.length?createStreetNamer(world.city.overview.roads):null;streetShown=undefined;showStreetName(null);
@@ -499,6 +505,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(mapOpen)drawExpandedMap();
   },
 });
+for(const resource of snowfall.resources)manager.sharedResources.add(resource); // spec 0172: the flakes outlive each region's scene
 updateMemoryProgress();
 function updateMemoryProgress(){
   // The mission card is about the park's memory; the owner's own (specs 0118 and 0142) only count in the album.
@@ -2178,7 +2185,11 @@ function syncBackpack(){
 function animate(now){
   const timing=frameTiming(now,previous);const dt=farewellRide?.trip.paused?0:timing.simulation;previous=now;clock+=dt; // a paused ride stops the whole world (spec 0129)
   if(!manager.active)return;
-  if(!manager.loading){gameClock.advance(dt);manager.active.scene?.userData?.dayNight?.update();} // Spec 0153: time passes, then the light follows it
+  if(!manager.loading){
+    snowTheme.set(snowWanted());snowTheme.advance(dt);
+    snowfall.update({scene:manager.active.scene,camera,time:clock,amount:snowTheme.amount,outdoors:!world.home});
+    gameClock.advance(dt);manager.active.scene?.userData?.dayNight?.update();
+  } // Spec 0153: time passes, then the light follows it
   syncBackpack();
   if(!manager.loading){
     coyoteDemo?.update(dt);
