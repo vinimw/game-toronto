@@ -128,6 +128,29 @@ export function landmarkObstacles(data){
   return out;
 }
 
+// The camera must not pass through a landmark building either: the physical footprint stops the body,
+// but only these volumes stop the boom (the Coliseum's facade let the view slip inside, then jump back).
+// Parts keep their own heights; the outline covers what the parts leave open. The same exclusions as
+// the footprint apply: grounds, passages and the arch stay open. A volume she stands in never holds the boom back.
+const OPEN_LANDMARKS=new Set(['tower-hill-plaza','redpath-roehampton','princes-gates']);
+export function landmarkCameraVolumes(data,at,skip=()=>false){
+  const out=[];
+  for(const l of data?.landmarks??[]){
+    if(l.walkable||!l.tags?.building||OPEN_LANDMARKS.has(l.id)||CAMPUS_BUILDINGS.includes(l.id)||CAMPUS_FIELDS.includes(l.id)||skip(l))continue;
+    const base=ring=>Math.min(...ring.map(p=>at(p[0],p[1])));
+    const top=ring=>Math.max(...ring.map(p=>at(p[0],p[1])));
+    const levels=Number.parseFloat(l.tags['building:levels']);
+    const outline=l.points.slice(0,-1);
+    out.push({kind:'building',id:l.osmId,points:outline,minHeight:base(outline)-1,height:top(outline)+(levels?levels*3+1:9)});
+    for(const part of l.parts??[]){
+      if(part.part==='roof'||!(part.height>0)||part.points.length<4)continue;
+      const ring=part.points.slice(0,-1),low=base(ring);
+      out.push({kind:'building',id:part.osmId,points:ring,minHeight:low+(part.minHeight??0)-1,height:top(ring)+part.height});
+    }
+  }
+  return out;
+}
+
 // GLTFLoader sanitizes node names (PropertyBinding.sanitizeNodeName drops ':'), so the exported
 // `lighting:cn-tower` arrives as `lightingcn-tower`: match both spellings.
 const isLighting=o=>/^lighting:?/.test(o.name);
