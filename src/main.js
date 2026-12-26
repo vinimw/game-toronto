@@ -47,6 +47,7 @@ import './memory-album.css';
 import './journey/journey.css';
 import './map-hud.css';
 import './hud.css';
+import './panels.css';
 import './loading-screen.css';
 import './subway-travel.css';
 import './farewell/farewell.css';
