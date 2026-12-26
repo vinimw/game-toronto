@@ -8,7 +8,7 @@ import {groundY,drapeOnGround} from './toronto-ground.js';
 import {clock,startClock} from './animation-clock.js';
 import {night,lampHalos} from './night-lighting.js';
 import {seeded} from './geo.js';
-import {planMidway,groundTiles,hallTiles,PAVING,MIDWAY_ORIGIN,MIDWAY_YAW,AXIS_V,SIGNS,SIGN_COLUMNS,SIGN_ROWS,SIGN_TILE,signRect,AWNINGS,TOYS,BOOTH,STALL,LAMP_POLES} from './cne-midway.js';
+import {planMidway,hallTiles,groundCells,TONES,CURB_COLOUR,toWorld,sectorOf,PAVING,MIDWAY_ORIGIN,MIDWAY_YAW,AXIS_V,SIGNS,SIGN_COLUMNS,SIGN_ROWS,SIGN_TILE,signRect,AWNINGS,TOYS,BOOTH,STALL,LAMP_POLES} from './cne-midway.js';
 
 const RED=0xc0252f,WHITE=0xf4efe2,STEEL=0xdfe3e6,DARK=0x2b3138,GOLD=0xe3b341,CREAM=0xe9dcc0,WARM=0xfff1c0;
 const UNIT={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(1,1,1,12),cone:new THREE.ConeGeometry(1,1,12),ico:new THREE.IcosahedronGeometry(1,0),
@@ -121,12 +121,12 @@ function kit(batch,item,ground){
 }
 
 export function buildCneMidway(sector,quality='high'){
-  const plan=midwayPlan(),mine=plan.items.filter(i=>i.sector===sector),tiles=groundTiles().filter(t=>t.sector===sector),floorTiles=hallTiles().filter(t=>t.sector===sector);
+  const plan=midwayPlan(),mine=plan.items.filter(i=>i.sector===sector),tiles=groundCells().filter(c=>c.sector===sector),floorTiles=hallTiles().filter(t=>t.sector===sector);
   if(!mine.length&&!tiles.length&&!floorTiles.length)return null;
   startClock();
   const low=quality==='low',rand=seeded(173+Math.abs(Math.round((mine[0]??tiles[0]??floorTiles[0]).x))%997);
   const root=new THREE.Group();root.name='toronto:cne-midway:'+sector;
-  const main=new MoveBatch(),signs=new Batch(),lawn=new Batch(),paved=new Batch(),rides=[],halos=[],resources=[];
+  const main=new MoveBatch(),signs=new Batch(),lawn=new Batch(),paved=new Batch(),pads=new Batch(),rides=[],halos=[],resources=[];
   const atlas=typeof document==='undefined'?null:acquireTexture('cne-midway-signs',1,signAtlas);
   const bulbs=(k,list,colour=WARM,size=.16)=>{for(const [x,y,z] of list){main.set(0,1);k.put(UNIT.octa,x,y,z,[size*.7,size*.7,size*.7],colour);const w=k.world(x,y,z);halos.push(...w);}main.set(0);};
 
@@ -614,24 +614,13 @@ export function buildCneMidway(sector,quality='high'){
     const outline=(p,grow)=>p.kind==='disc'
       ?Array.from({length:24},(_,i)=>[p.u+Math.cos(i/24*Math.PI*2)*(p.r+grow),p.v+Math.sin(i/24*Math.PI*2)*(p.r+grow)])
       :[[p.u0-grow,p.v0-grow],[p.u1+grow,p.v0-grow],[p.u1+grow,p.v1+grow],[p.u0-grow,p.v1+grow]];
-    const TONES=[[0xb9b3a6,0xb0aa9d],[0xcfc8b8,0xc6bfae],[0xb7aa92,0xb0a38b],[0x8f9193,0x888a8c]];
+    // One flat surface for the lawn, the curbs and the paving (see groundCells), the pads of the round rides 4 cm above it.
     withLift(0,()=>{
-      tiles.forEach(t=>{
-        const iu=Math.round((t.u0+14)/23),iv=Math.round((t.v0+52)/23);
-        fill(lawn,[[t.u0,t.v0],[t.u1,t.v0],[t.u1,t.v1],[t.u0,t.v1]],(iu+iv)%2?0x6f9a4c:0x78a455,.05);
-        for(const p of PAVING){
-          const edge=clip(outline(p,.35),t.u0,t.u1,t.v0,t.v1);if(edge.length<3)continue;
-          fill(paved,edge,0xdcd6c8,.07);
-          const body=outline(p,0),checker=p.id==='lane'?8:p.id==='forecourt'?5.5:0;
-          if(!checker){fill(paved,clip(body,t.u0,t.u1,t.v0,t.v1),TONES[p.tone][0],.09);continue;}
-          // the lane and the plaza are laid in alternating slabs
-          const [bu0,bu1,bv0,bv1]=[p.u0,p.u1,p.v0,p.v1];
-          for(let u=bu0,i=0;u<bu1;u+=checker,i++)for(let v=bv0,j=0;v<bv1;v+=p.id==='lane'?bv1-bv0:checker,j++){
-            const slab=[[u,v],[Math.min(u+checker,bu1),v],[Math.min(u+checker,bu1),Math.min(v+(p.id==='lane'?bv1-bv0:checker),bv1)],[u,Math.min(v+(p.id==='lane'?bv1-bv0:checker),bv1)]];
-            const cut=clip(slab,t.u0,t.u1,t.v0,t.v1);if(cut.length>=3)fill(paved,cut,TONES[p.tone][(i+j)%2],.09);
-          }
-        }
-      });
+      for(const c of groundCells())if(c.sector===sector)fill(paved,[[c.u0,c.v0],[c.u1,c.v0],[c.u1,c.v1],[c.u0,c.v1]],c.color,.08);
+      for(const p of PAVING.filter(p=>p.kind==='disc')){
+        const [x,z]=toWorld(p.u,p.v);if(sectorOf(x,z)!==sector)continue;
+        fill(pads,outline(p,.35),CURB_COLOUR,.11);fill(pads,outline(p,0),TONES[p.tone][0],.12);
+      }
     });
     withLift(0,()=>{
       // the floor of the hall: slabs in two greys, laid over the (unlevelled) ground inside the Coliseum
@@ -640,7 +629,7 @@ export function buildCneMidway(sector,quality='high'){
           fill(paved,[[u,v],[Math.min(u+5.5,t.u1),v],[Math.min(u+5.5,t.u1),Math.min(v+5.5,t.v1)],[u,Math.min(v+5.5,t.v1)]],(i+j)%2?0x9a9ea3:0x8a8f95,.09);
       });
     });
-    for(const [batch,name,units] of [[lawn,'lawn',-2],[paved,'paving',-4]]){
+    for(const [batch,name,units] of [[paved,'paving',-30],[pads,'pads',-60]]){
       if(batch.empty)continue;
       const geometry=drapeOnGround(batch.geometry(),4,{exact:true}),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:units});
       resources.push(geometry,material);add(new THREE.Mesh(geometry,material),'toronto:cne-midway-'+name,{shadow:false});

@@ -6,7 +6,7 @@ import {planMidway,toWorld,toLocal,sectorOf,SIGNS,SIGN_COLUMNS,SIGN_ROWS,signRec
 import {levelMidway} from '../src/toronto-ground.js';
 import {buildCneMidway,midwayPlan} from '../src/cne-midway-build.js';
 import {CNE_POINTS,EXHIBITION_PLACES,COLISEUM_DOOR,coliseumWalls} from '../src/exhibition-place.js';
-import {HALL,hallTiles} from '../src/cne-midway.js';
+import {HALL,hallTiles,groundCells} from '../src/cne-midway.js';
 import {spawnPoint} from '../src/spawn-link.js';
 import {nearSegment,pointInPolygon} from '../src/geo.js';
 
@@ -183,6 +183,23 @@ test('the ground tiles cover the footprint, and the paving and the trees keep to
     assert.ok(u0>=FOOTPRINT.u0&&u1<=FOOTPRINT.u1&&v0>=FOOTPRINT.v0&&v1<=FOOTPRINT.v1,p.id);
   }
   for(const t of planMidway().items.filter(i=>i.kind==='tree'))assert.ok(!onPaving(t.u,t.v,1),t.id+' stands on the paving');
+});
+
+test('the ground of the fair is one surface: its cells tile the footprint exactly, so no two layers ever overlap',()=>{
+  const cells=groundCells(),{u0,u1,v0,v1}=FOOTPRINT;
+  const area=cells.reduce((a,c)=>a+(c.u1-c.u0)*(c.v1-c.v0),0);
+  assert.ok(Math.abs(area-(u1-u0)*(v1-v0))<1e-6,'the cells add up to the footprint');
+  assert.ok(cells.every(c=>c.u1>c.u0&&c.v1>c.v0&&c.u0>=u0-1e-9&&c.u1<=u1+1e-9&&c.v0>=v0-1e-9&&c.v1<=v1+1e-9));
+  // No two cells share an interior point: sample a grid and count the owners.
+  for(let u=u0+.37;u<u1;u+=1.9)for(let v=v0+.41;v<v1;v+=1.7){
+    const owners=cells.filter(c=>u>c.u0&&u<c.u1&&v>c.v0&&v<c.v1).length;
+    assert.equal(owners,1,`(${u.toFixed(1)}, ${v.toFixed(1)}) has ${owners} owners`);
+  }
+  // The lane is paved, the lawn is lawn, and the curb runs along the paving.
+  const at=(u,v)=>cells.find(c=>u>c.u0&&u<c.u1&&v>c.v0&&v<c.v1).kind;
+  assert.equal(at(60,0),'paved');assert.equal(at(60,45),'lawn');assert.equal(at(60,6.9+.15),'paved');
+  assert.ok(cells.some(c=>c.kind==='curb'));
+  for(const id of new Set(cells.map(c=>c.sector)))assert.ok(buildCneMidway(id,'high'),id);
 });
 
 test('no railway or streetcar track runs through the fair',()=>{

@@ -233,6 +233,48 @@ export function groundTiles(){
   return tiles;
 }
 
+// The ground of the fair as ONE surface (revisão 3). Stacked layers at nearly the same height (a curb under each body, bodies over each other, a
+// lawn under all of it) flickered on a real graphics card. Here the footprint is cut along every edge of every paved rectangle (and of its curb,
+// 0.35 m wider, and of each slab of the checkered lane and plaza) into cells; each cell has exactly one owner: the first paved shape whose body holds
+// its centre, else the curb colour if a shape's curb does, else lawn. Runs of equal colour along v are merged. The discs (the pads under the
+// round rides) are not part of it: they are a platform 4 cm above, drawn separately.
+export const TONES=Object.freeze([[0xb9b3a6,0xb0aa9d],[0xcfc8b8,0xc6bfae],[0xb7aa92,0xb0a38b],[0x8f9193,0x888a8c]]);
+export const CURB_COLOUR=0xdcd6c8,LAWN_COLOURS=[0x6f9a4c,0x78a455];
+export const CURB=.35,SLABS={lane:8,forecourt:5.5};
+export function groundCells(){
+  const rects=PAVING.filter(p=>p.kind==='rect'),{u0:fu0,u1:fu1,v0:fv0,v1:fv1}=FOOTPRINT;
+  const us=new Set([fu0,fu1]),vs=new Set([fv0,fv1]);
+  const add=(set,x,lo,hi)=>{if(x>lo&&x<hi)set.add(Math.round(x*1000)/1000);};
+  for(const p of rects){
+    for(const g of [0,CURB]){add(us,p.u0-g,fu0,fu1);add(us,p.u1+g,fu0,fu1);add(vs,p.v0-g,fv0,fv1);add(vs,p.v1+g,fv0,fv1);}
+    const k=SLABS[p.id];
+    if(k){for(let u=p.u0+k;u<p.u1;u+=k)add(us,u,fu0,fu1);if(p.id==='forecourt')for(let v=p.v0+k;v<p.v1;v+=k)add(vs,v,fv0,fv1);}
+  }
+  for(let u=fu0+23;u<fu1;u+=23)add(us,u,fu0,fu1);for(let v=fv0+23;v<fv1;v+=23)add(vs,v,fv0,fv1);
+  const U=[...us].sort((a,b)=>a-b),V=[...vs].sort((a,b)=>a-b),out=[];
+  const colourAt=(u,v)=>{
+    const body=rects.find(p=>u>p.u0&&u<p.u1&&v>p.v0&&v<p.v1);
+    if(body){
+      const k=SLABS[body.id],i=k?Math.floor((u-body.u0)/k):0,j=body.id==='forecourt'?Math.floor((v-body.v0)/k):0;
+      return {kind:'paved',color:TONES[body.tone][(i+j)%2]};
+    }
+    if(rects.some(p=>u>p.u0-CURB&&u<p.u1+CURB&&v>p.v0-CURB&&v<p.v1+CURB))return {kind:'curb',color:CURB_COLOUR};
+    return {kind:'lawn',color:LAWN_COLOURS[(Math.floor((u-fu0)/23)+Math.floor((v-fv0)/23))%2]};
+  };
+  for(let i=0;i<U.length-1;i++){
+    let run=null;
+    for(let j=0;j<V.length-1;j++){
+      const cu=(U[i]+U[i+1])/2,cv=(V[j]+V[j+1])/2,c=colourAt(cu,cv);
+      if(run&&run.color===c.color&&run.kind===c.kind){run.v1=V[j+1];continue;}
+      if(run)out.push(run);
+      run={u0:U[i],u1:U[i+1],v0:V[j],v1:V[j+1],...c};
+    }
+    if(run)out.push(run);
+  }
+  for(const c of out){const [x,z]=toWorld((c.u0+c.u1)/2,(c.v0+c.v1)/2);c.x=x;c.z=z;c.sector=sectorOf(x,z);}
+  return out;
+}
+
 // The test links: the west gateway looking down the lane, the Superwheel from the lane, and the entrance of the games alley.
 export const MIDWAY_POINTS=Object.freeze({
   'cne-coliseum':{label:'Coca-Cola Coliseum · south door',u:-42,v:-127,look:[-1,0]},
