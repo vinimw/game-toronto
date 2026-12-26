@@ -35,6 +35,7 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {FLAGS,LEVELS,createSettings} from './settings.js';
 import {createStreetSounds} from './street-sounds.js';
+import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
@@ -1073,12 +1074,14 @@ function useHomeCamera(on){
   }
 }
 const streetSounds=createStreetSounds(); // spec 0121
+const streetcarSounds=createStreetcarSounds(); // spec 0173
 const postcardSounds=createPostcardSounds(); // spec 0123
 const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
 function applyVolume(){
   stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
   streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
+  streetcarSounds?.setVolume(volumeOf('soundVolume'));
   postcardSounds?.setVolume(volumeOf('soundVolume'));
   memoryHum?.setVolume(volumeOf('soundVolume'));
 }
@@ -2023,7 +2026,7 @@ if(reviewCapture){
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
-if(import.meta.env.DEV)window.streetSoundReview=()=>streetSounds?.state;
+if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;}
 if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
@@ -2261,6 +2264,7 @@ function animate(now){
   stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride});
   streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',
     surfaceAt:()=>stats.surfaceAt?.(avatar.root.position.x,avatar.root.position.z)??'pavement'});
+  streetcarSounds?.update(dt,{services:[stats.streaming?.streetcar,stats.streaming?.spadinaCar],position:[avatar.root.position.x,avatar.root.position.z],aboard:streetcarService()?.ride.car??null,active:!manager.loading&&!stats.home});
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
