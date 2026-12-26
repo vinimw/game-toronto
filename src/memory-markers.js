@@ -42,13 +42,13 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
     glow??=glowTexture();beam??=beamTexture();
     const pad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xffd98a));
     pad.rotation.x=-Math.PI/2;pad.position.y=.05;pad.scale.setScalar(memory.radius*2.1);pad.renderOrder=2;
-    const column=new THREE.Mesh(new THREE.CylinderGeometry(.55,.8,5.5,16,1,true),additive(beam,0xffe3a6));
-    column.position.y=2.75;
+    const column=new THREE.Mesh(new THREE.CylinderGeometry(.3,.45,6,16,1,true),additive(beam,0xffe3a6));
+    column.position.y=3;
     // The object that forms: a halo, and a few motes of light that circle the core.
     const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xffe9b0));
-    halo.scale.setScalar(2.4);
-    const motes=Array.from({length:MOTES},()=>{const mote=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xfff3c8));mote.scale.setScalar(.34);return mote;});
-    const object=new THREE.Group();object.add(core,halo,...motes);object.position.y=.95;core.position.y=0;
+    halo.scale.setScalar(3.2);
+    const motes=Array.from({length:MOTES},()=>{const mote=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xfff3c8));mote.scale.setScalar(.5);return mote;});
+    const object=new THREE.Group();object.add(core,halo,...motes);object.position.y=1.7;core.position.y=0;core.scale.setScalar(2.2);
     marker.add(ring,pad,column,object);
     scene.add(marker);
     markers.push({memory,x,z,group:marker,core,ring,pad,column,halo,motes,object,baseY:marker.position.y});
@@ -65,25 +65,25 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
       const showObject=open||object>.01;
       m.object.visible=showObject;
       m.object.scale.setScalar(open?1:.15+.85*object);
-      m.object.position.y=.95+(1-(open?1:object))*-.5+pulse*.09;
+      m.object.position.y=1.7+(1-(open?1:object))*-.8+pulse*.12;
       m.core.rotation.y=time*.65;
       m.ring.material.opacity=open?.35:.53+pulse*.12;
       const lit=ground>.01;
       m.pad.visible=m.column.visible=lit;
       if(lit){
-        m.pad.material.opacity=ground*(.62+.2*pulse);
-        m.column.material.opacity=ground*(.34+.1*pulse);
+        m.pad.material.opacity=ground*(.5+.15*pulse);
+        m.column.material.opacity=ground*(.3+.08*pulse)*(1-.75*object); // a guide from afar; it steps back so the object is the star up close
         m.column.rotation.y=time*.3;
       }
       m.halo.visible=showObject&&!open;
       if(m.halo.visible){
-        m.halo.material.opacity=object*(.5+.15*pulse);
+        m.halo.material.opacity=object*(.75+.15*pulse);
         if(camera)m.halo.quaternion.copy(camera.quaternion);
       }
       for(let i=0;i<MOTES;i++){
         const mote=m.motes[i];mote.visible=showObject&&!open;
         if(!mote.visible)continue;
-        const angle=time*.9+i*(Math.PI*2/MOTES),reach=.35+.35*object;
+        const angle=time*.9+i*(Math.PI*2/MOTES),reach=.6+.5*object;
         mote.position.set(Math.cos(angle)*reach,Math.sin(time*1.3+i*1.7)*.28,Math.sin(angle)*reach);
         mote.material.opacity=object*.85;
         if(camera)mote.quaternion.copy(camera.quaternion);
