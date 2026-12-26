@@ -7,11 +7,12 @@ export const CLOCK_PACE={dayMinutes:16,nightMinutes:8,DAY_START:7,DAY_END:19};
 // A new journey starts at noon on this calendar day (Wednesday, December 23).
 export const CLOCK_START={year:2026,month:11,day:23,hour:12};
 // Periods of the day, as the HUD shows them. [name, first hour]. The sky does not use them: it moves gradually through dawn and dusk.
-export const PERIODS=[['Night',0],['Morning',6],['Afternoon',12],['Evening',17],['Night',21]];
+export const PERIODS=['Morning','Afternoon','Evening','Night']; // the names the HUD may show
+const PERIOD_STARTS=[['Night',0],['Morning',6],['Afternoon',12],['Evening',17],['Night',21]];
 
 export function periodAt(hour){
   const h=((hour%24)+24)%24;let name='Night';
-  for(const [period,from] of PERIODS)if(h>=from)name=period;
+  for(const [period,from] of PERIOD_STARTS)if(h>=from)name=period;
   return name;
 }
 const isDayHour=(hour,pace)=>hour>=pace.DAY_START&&hour<pace.DAY_END;
