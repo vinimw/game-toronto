@@ -3,6 +3,7 @@ import {LOCKED_FILES,sealedPath} from '../src/memory-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {createGameState} from '../src/game-state.js';
 import {ALBUM_SLOTS,KINDS,kindOf,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
@@ -19,6 +20,7 @@ import {PARK_BENCH_MEMORY} from '../src/park-bench.js';
 import {LOBLAWS_MEMORY} from '../src/loblaws-memory.js';
 import {CASA_LOMA_MEMORY} from '../src/casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from '../src/library-memory.js';
+import {MUJAE_MEMORY} from '../src/mujae-memory.js';
 
 test('location uses the OSM footway by the Nature Centre and matches its scene marker',async()=>{
   const data=JSON.parse(await readFile(new URL('../public/data/high-park.osm.json',import.meta.url)));
@@ -34,7 +36,7 @@ test('location uses the OSM footway by the Nature Centre and matches its scene m
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius+.01,z]),null);
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius-.01,z]),point);
   // Specs 0146 and 0151: the Toronto memories with a place of their own (the park bench, the Loblaws sidewalk) are at spots in local metres.
-  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY]]);
+  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY],['mujae',MUJAE_MEMORY]]);
   assert.deepEqual(resolveMemoryPoints('toronto',{...world,mode:'demo'},stats.canWalk),[]);
   assert.deepEqual(resolveMemoryPoints('high-park',{...world,features:[]},stats.canWalk),[]);
 });
@@ -280,10 +282,14 @@ test('spec 0166: every memory has an explicit kind; home is green, Toronto purpl
   for(const memory of memories)assert.ok(Object.hasOwn(KINDS,memory.kind),memory.id);
   assert.ok(memories.filter(m=>m.id.startsWith('home-')).every(m=>kindOf(m)==='home'));
   assert.equal(kindOf(memories.find(m=>m.id==='casa-loma')),'toronto');
+  // Spec 0169: the Mujae memory is the only one of the third kind, blue.
+  assert.deepEqual(memories.filter(m=>kindOf(m)==='the-beginning').map(m=>m.id),['mujae']);
   const state=createGameState();
   const html=albumMarkup(memories,{unlockedMemories:[],memoryDates:{}},{});
   assert.match(html,/album-tile-locked" data-kind="home"/);
   assert.match(html,/album-tile-locked" data-kind="toronto"/);
+  assert.match(html,/album-tile-locked" data-kind="the-beginning"/);
+  assert.match(readFileSync(new URL('../src/memory-album.css',import.meta.url),'utf8'),/\[data-kind=the-beginning\] \{ --kind: #2f6fb8; \}/);
   assert.doesNotMatch(html,/Casa Loma|Second Cup/);
 });
 

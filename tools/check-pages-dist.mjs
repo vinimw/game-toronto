@@ -77,7 +77,7 @@ for(const file of await files('dist')){
 for(const file of MEMORY_FILES)assert.notEqual((await readFile('dist/'+sealedPath(file))).toString('latin1',0,4),'RIFF',file);
 const words=await memoryTexts(),bundles=(await Promise.all((await files('dist')).filter(file=>/\.(?:js|css|html)$/.test(file)).map(file=>readFile('dist/'+file,'utf8')))).join('\n');
 // A title that is only the name of a real place (specs 0146 and 0151: "Churchill Park", "Loblaws, St. Clair") is public: the map and the landmark labels already carry it.
-const PLACE_TITLES=new Set(['Churchill Park','Loblaws, St. Clair','Casa Loma','Wychwood Library']);
+const PLACE_TITLES=new Set(['Churchill Park','Loblaws, St. Clair','Casa Loma','Wychwood Library','MUJAE']);
 for(const [id,languages] of Object.entries(words??{}))for(const {title,paragraphs} of Object.values(languages))
   for(const part of [...PLACE_TITLES.has(title)?[]:[title],...paragraphs])assert.ok(!bundles.includes(part),'The words of '+id+' are in the clear');
 assert.ok((await readFile('dist/index.html','utf8')).includes('type="module"'));

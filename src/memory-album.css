@@ -48,6 +48,7 @@
 /* Spec 0166: one colour per kind of memory. A new kind needs only a line here and an entry in KINDS (memories.js). */
 .album [data-kind=home] { --kind: #3d9a58; }
 .album [data-kind=toronto] { --kind: #5f3d8f; }
+.album [data-kind=the-beginning] { --kind: #2f6fb8; }
 .album { --kind: #928893; }
 .album-tile { position: relative; display: block; width: 100%; aspect-ratio: .94; padding: 0; border: 0; border-radius: 16px; overflow: hidden; }
 button.album-tile { box-shadow: 0 0 0 4px var(--kind), 0 3px 9px #6b524040; transition: transform 140ms ease; }
