@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {memoryAura} from './memory-aura.js';
+import {AURA_REACH,memoryAura} from './memory-aura.js';
 
 // Spec 0152: a soft round light (white in the middle, clear at the edge), tinted by each material. One small texture for every marker.
 function glowTexture(){
@@ -23,7 +23,7 @@ const MOTES=6;
 
 // Returns `animate(time,[x,z],isUnlocked)`. Far away a memory that is still closed shows nothing; as the player comes close its spot
 // shines on the ground, a column of light rises and a small glowing object forms above it (spec 0152). An opened memory only keeps its calm ring.
-export function addMemoryMarkers(scene,points,terrain){
+export function addMemoryMarkers(scene,points,terrain,heightAt=null){
   const markers=[];
   let glow=null,beam=null;
   for(const {memory,position:[x,z]} of points){
@@ -51,12 +51,14 @@ export function addMemoryMarkers(scene,points,terrain){
     const object=new THREE.Group();object.add(core,halo,...motes);object.position.y=.95;core.position.y=0;
     marker.add(ring,pad,column,object);
     scene.add(marker);
-    markers.push({memory,x,z,core,ring,pad,column,halo,motes,object,baseY:marker.position.y});
+    markers.push({memory,x,z,group:marker,core,ring,pad,column,halo,motes,object,baseY:marker.position.y});
   }
   return (time,[px,pz]=[Infinity,Infinity],isUnlocked=()=>false,camera=null)=>{
     for(const m of markers){
       if(m.legacy){m.core.position.y=.95+Math.sin(time*1.7)*.09;m.core.rotation.y=time*.65;m.ring.material.opacity=.53+Math.sin(time*1.7)*.12;continue;}
       const open=isUnlocked(m.memory.id);
+      // In the city the ground is the pavement and the sector may stream in late, so the height is looked up again while the player is near (spec 0152).
+      if(heightAt&&Math.hypot(m.x-px,m.z-pz)<m.memory.radius+AURA_REACH.screen){const y=heightAt(m.x,m.z);if(Number.isFinite(y))m.group.position.y=y;}
       const {ground,object}=open?{ground:0,object:0}:memoryAura(Math.hypot(m.x-px,m.z-pz),m.memory.radius);
       const pulse=Math.sin(time*1.7);
       // A closed memory far away has no object at all; an opened one keeps a small steady core.

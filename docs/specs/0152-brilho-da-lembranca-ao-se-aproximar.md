@@ -27,6 +27,7 @@ Quem chega perto da memória 09 não percebe que há uma memória ali: o marcado
 
 ## Impactos e riscos
 - Mobile: zero luzes novas, 2 texturas de 64 px e 9 malhas simples por memória com aura, todas ocultas fora do alcance; a camada de tela fica `display:none` com o filtro em zero.
+- Altura: na cidade o chão é a calçada (`standAt`), definida depois dos marcadores; o marcador pergunta a altura de novo enquanto a pessoa está perto (a primeira versão ficava a 41 m embaixo da terra, achado ao testar no Mac).
 - O objeto que se forma é minha escolha de visual (halo e fagulhas douradas); fácil de trocar.
 - Validação feita: testes unitários da regra, fumaça do marcador em Node e build. Não consegui ver o efeito renderizado: o ambiente de testes só carrega a cena demo, sem os dados da cidade.
 

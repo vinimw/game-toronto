@@ -405,7 +405,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   }
   const regionId=scene.name.startsWith('region:')?scene.name.slice('region:'.length):null;
   const memoryPoints=resolveMemoryPoints(regionId,world,canWalk);
-  const animateMarkers=addMemoryMarkers(scene,memoryPoints,terrain);
+  const animateMarkers=addMemoryMarkers(scene,memoryPoints,terrain,(x,z)=>standAt?.(x,z)); // spec 0152: `standAt` is defined further down
   const animateMemoryMarkers=(clock,...player)=>{animateMarkers(clock,...player);for(const pond of ponds)pond.update(clock);beachArt?.update(clock);};
   // Spec 0116: in the real park the way back to Toronto is a plain circle of touch; it gets a ring portal (glow, column of light and
   // the name), so the exit reads as a way out like the gate does from the city. Drawn only; the interaction circle is unchanged.
