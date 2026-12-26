@@ -12,7 +12,7 @@ import {characters,characterAssets} from './registry.js';
 import {characterLoader} from './loaders.js';
 import {loadCharacterChoice,saveCharacterChoice} from './selection-store.js';
 import {pageJourney} from '../journey/journey.js';
-import {selectionText as text} from './selection-config.js';
+import {selectionText as text,selectionConfig} from './selection-config.js';
 import {createSelectionScene} from './selection-scene.js';
 
 const $=id=>document.getElementById(id);
@@ -95,7 +95,7 @@ function markup(touch){
   return element;
 }
 
-export async function chooseCharacter({flags,greeting}){
+export async function chooseCharacter({flags,greeting,intro=null}){
   const mobile=matchMedia('(pointer: coarse)').matches;
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const {storage}=pageJourney();
@@ -111,6 +111,7 @@ export async function chooseCharacter({flags,greeting}){
 
   const app=$('app');
   const element=markup(mobile);
+  let view=null,revealed=false; // Spec 0167: the illustrated intro, drawn over this screen until its last step lets this one through.
   element.prepend(renderer.domElement);
   document.body.append(element);
   app.inert=true;
@@ -133,7 +134,7 @@ export async function chooseCharacter({flags,greeting}){
   function layout(){
     const width=innerWidth,height=innerHeight;
     renderer.setSize(width,height);
-    const top=element.querySelector('.selection-header').getBoundingClientRect().bottom+4;
+    const top=(revealed?view.bubbleBottom():element.querySelector('.selection-header').getBoundingClientRect().bottom)+4;
     const footer=element.querySelector('.selection-footer').getBoundingClientRect().top;
     const name=names.values().next().value.offsetHeight;
     // Feet, then the ring, then the name, then the footer.
@@ -191,6 +192,17 @@ export async function chooseCharacter({flags,greeting}){
     done({id:selected,avatar:chosen.avatar,renderer});
   }
 
+  if(intro?.length){
+    const {createIntro}=await import('../intro/intro-screen.js');
+    element.classList.add('intro-on');
+    view=createIntro({steps:intro,landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image,
+      reveal(step){
+        revealed=step.last;
+        element.classList.toggle('revealed',revealed);
+        if(revealed){start.querySelector('span').textContent=step.nextButton;layout();}
+      }});
+    element.append(view.element);
+  }
   for(const [id,button] of names)button.addEventListener('click',()=>select(id),{signal});
   start.addEventListener('click',confirm,{signal});
   let press=null;
@@ -206,7 +218,7 @@ export async function chooseCharacter({flags,greeting}){
     renderer.domElement.style.cursor=stage.pick(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2)?'pointer':'default';
   },{signal});
   addEventListener('keydown',event=>{
-    if(event.ctrlKey||event.metaKey||event.altKey||confirmed)return;
+    if((view&&!revealed)||event.ctrlKey||event.metaKey||event.altKey||confirmed)return;
     const key=event.key.toLowerCase();
     const side=key==='arrowleft'||key==='a'?0:key==='arrowright'||key==='d'?characters.length-1:null;
     if(side!==null){
@@ -229,7 +241,7 @@ export async function chooseCharacter({flags,greeting}){
     previous=now;
     stage.update(dt);
     placeNames();
-    renderer.render(stage.scene,stage.camera);
+    if(!view||revealed)renderer.render(stage.scene,stage.camera); // hidden under the intro until its last step
   });
   return result;
 }
