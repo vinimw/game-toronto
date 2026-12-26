@@ -109,7 +109,7 @@ test('the old memory and its progress are preserved; old saves migrate',()=>{
 test('album: locked and unlocked states, replay of unlocked entries, achievements list',()=>{
   const gs=createGameState(memory());
   const html=albumMarkup([...legacy,...DEMO_MEMORIES],gs.state);
-  assert.match(html,/Memory 1, locked/);assert.ok(!/data-(open|select)-memory/.test(html),'nothing to replay yet');
+  assert.match(html,/Locked memory/);assert.ok(!/data-(open|select)-memory/.test(html),'nothing to replay yet');
   gs.unlockMemory('demo-location-memory');
   assert.match(albumMarkup(DEMO_MEMORIES,gs.state,{selected:'demo-location-memory'}),/data-open-memory="demo-location-memory"/,'unlocked entries can be replayed');
   assert.match(achievementsMarkup([],gs.state),/No achievements yet/);
