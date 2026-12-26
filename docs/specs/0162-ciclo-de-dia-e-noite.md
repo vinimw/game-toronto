@@ -16,7 +16,8 @@ O jogo ficava sempre à tarde. O dono pediu horário na tela e, principalmente, 
 3. **Cidade acesa** (`src/night-lighting.js`): um uniforme `night.amount` acende, só à noite, metade das janelas (prédios de tijolo, torres, condomínios, vidro, pré-moldado), as vitrines das lojas (84%), as placas, os postes de rua (cabeça mais forte e um halo aditivo, um `Points` por setor) e os semáforos. As janelas vêm das próprias texturas (pixels de vidro azulados) e cada janela liga ou não por hash da célula.
 4. **Riverdale:** o pôr do sol pintado continua valendo de dia e na hora dourada e some quando o céu escurece (`sunsetWeight`); sua luz base agora é a do relógio.
 5. **Save em outro aparelho:** a hora do jogo faz parte da jornada (`progress.clock = {day, hour}`), gravada a cada autosave. Quem continua em outro aparelho retoma na hora do jogo salva, não na hora do relógio real nem a do aparelho. Ela não força envio à nuvem sozinha (fica fora da impressão digital): vai junto com o próximo progresso.
-6. **Teste:** `?hour=21:30` começa naquela hora (`21`, `21:30`, `21.5`); com `&hold` o relógio para ali.
+6. **Config:** um slider "Time of day" (passos de 15 min) e a opção "Stop the clock" mudam a hora do jogo na hora, sem mudar a data.
+7. **Teste:** `?hour=21:30` começa naquela hora (`21`, `21:30`, `21.5`); com `&hold` o relógio para ali.
 
 ## Alternativas consideradas
 - Luzes de ponto reais nos postes: pesadas demais para o iPhone (PRs 154 e 155); trocadas por emissivo e halos.
