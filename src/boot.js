@@ -43,9 +43,12 @@ async function boot(){
   const flags=new URLSearchParams(location.search);
   const direct=directEntry(flags,{dev:import.meta.env.DEV});
   if(!direct)await openJourney(flags);
-  if(!direct&&(flags.get('select')==='1'||!saved())){
+  // Spec 0162: a new player (no saved character) sees the intro before choosing; ?intro=1 shows it again.
+  const intro=flags.get('intro')==='1';
+  if(!direct&&(flags.get('select')==='1'||intro||!saved())){
     const {chooseCharacter}=await import('./characters/selection-screen.js');
-    setHandoff(await chooseCharacter({flags}));
+    const {introSteps}=intro||!saved()?await import('./intro/intro-parts.js'):{};
+    setHandoff(await chooseCharacter({flags,intro:introSteps?.()}));
   }
   mark('boot:game-code');
   await import('./main.js');
