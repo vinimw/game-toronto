@@ -27,6 +27,7 @@ import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-f
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
 import {waitLabel} from './streetcar-ride.js';
+import {createHud} from './hud.js';
 import {carPose} from './streetcar-line.js';
 import {createStreetcarView,angleDelta,STREETCAR_VIEW} from './streetcar-camera.js';
 import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
@@ -45,6 +46,7 @@ import './memory.css';
 import './memory-album.css';
 import './journey/journey.css';
 import './map-hud.css';
+import './hud.css';
 import './loading-screen.css';
 import './subway-travel.css';
 import './farewell/farewell.css';
@@ -107,6 +109,7 @@ if(debugPanel){
   document.body.append(debugPanel);
 }
 const mobile=matchMedia('(pointer: coarse)').matches;
+const hud=createHud();
 const touchHud=matchMedia('(max-width: 600px), (pointer: coarse) and (max-width: 1024px)');
 const missionToggle=$('mission-toggle');
 function setMissionExpanded(value){
@@ -117,7 +120,7 @@ setMissionExpanded(!touchHud.matches);
 missionToggle.addEventListener('click',()=>setMissionExpanded($('mission-details').hidden));
 touchHud.addEventListener('change',event=>{
   setMissionExpanded(!event.matches);
-  speedPanel.setCollapsed(event.matches);
+  speedPanel.setCollapsed(true);
 });
 let world,stats,note;
 let streetNamer=null,streetShown=undefined,streetCheckedAt=0; // spec 0094: current street name in the HUD
@@ -463,7 +466,6 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     world=active.world;stats=active.stats;stats.setQuality(quality);
     const placeName=active.name??regionManifest[active.id].name;
     applyVolume();useHomeCamera(Boolean(world.home));player.setIndoors(world.home);economy.holdEffects(world.home);
-    $('scene-tag-icon').textContent=world.home?'☾':'✺';$('scene-tag-text').textContent=world.home?'A NIGHT AT HOME':'AN AFTERNOON IN TORONTO';
     streetNamer=world.city?.overview?.roads?.length?createStreetNamer(world.city.overview.roads):null;streetShown=undefined;showStreetName(null);
     // Spec 0019: the corridor's skyline (University Ave, the CN Tower) stays in view.
     // Spec 0043: with a 4.2 km far plane a 10 cm near plane left ~5 cm of depth precision at 300 m
@@ -486,7 +488,6 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(world.city?.corridor)note+=' · heights: Toronto 3D Massing; restaurants near Yonge & Sheppard: DineSafe (Open Government Licence – Toronto)';
     source.title=note;$('map-note').textContent=`${placeName} · ${note}`;
     $('place-name').textContent=placeName;
-    $('brand-region').textContent=isCityRegion(active.id)?(world.city?(world.city.corridor?'TORONTO · BLOOR ST W → UNION':'TORONTO · BLOOR ST W'):'TORONTO · DEMO'):world.home?'TORONTO · PARKWOOD AVE':active.id==='woodbine-beach'?'TORONTO · THE BEACHES':'TORONTO · HIGH PARK';
     $('map-title').textContent=placeName;
     $('game').setAttribute('aria-label',`3D scene of ${placeName}`);
     if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
@@ -504,7 +505,7 @@ function updateMemoryProgress(){
   // The button says how much of what can be found is found; the album counts its blocks, empty ones included.
   const {found,total,percent}=memoryProgress(gameState.state,memories);
   $('album-count').textContent=percent+'%';$('album-bar').style.width=percent+'%';
-  $('btn-album').setAttribute('aria-label',`Open album, ${found} of ${total} memories found`);
+  $('btn-album').setAttribute('aria-label',`Open memories, ${found} of ${total} memories found`);
   $('mission-progress').textContent=count+'/'+mission.length;
   $('mission-progress').setAttribute('aria-label',count+' of '+mission.length+' memories');
   if(mission.length&&count===mission.length)completeMission();
@@ -513,7 +514,7 @@ function completeMission(){
   $('mission-short').textContent='Memory found';
   $('mission-title').textContent='Memory found ✦';
   $('mission-desc').textContent='A special moment is now part of your album. You can revisit it whenever you like.';
-  $('mission-state').textContent='✓ COMPLETED'; $('mission-state').classList.add('completed');
+  $('mission-state').textContent='Completed'; $('mission-state').classList.add('completed');
 }
 // Walk to High Park Station (docs/specs/0015), then Keele and Dundas West (spec 0018). Separate
 // from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
@@ -655,7 +656,7 @@ function showAlbum(selected){
 }
 function showHelp(){
   if(manager.loading)return;
-  showModal(`<p class="eyebrow">HOW TO PLAY</p><h2 id="modal-title" class="memory-title">A walk through Toronto</h2><p class="memory-copy">This prototype tests the camera, movement, street import and the memory system.</p><div class="help-rows"><p><strong>W A S D</strong><span>Walk</span></p><p><strong>Mouse / swipe</strong><span>Turn the camera</span></p><p><strong>↟ Run</strong><span>Switch between walking and running</span></p><p><strong>Shift</strong><span>Run while held</span></p><p><strong>E / tap</strong><span>Interact near a memory</span></p><p><strong>M / I</strong><span>Map / Album</span></p><p><strong>Scroll</strong><span>Camera zoom</span></p></div><fieldset class="visual-settings"><legend>Camera and graphics</legend>
+  showModal(`<p class="eyebrow">HOW TO PLAY</p><h2 id="modal-title" class="memory-title">A walk through Toronto</h2><p class="memory-copy">This prototype tests the camera, movement, street import and the memory system.</p><div class="help-rows"><p><strong>W A S D</strong><span>Walk</span></p><p><strong>Mouse / swipe</strong><span>Turn the camera</span></p><p><strong>Shift</strong><span>Run while held</span></p><p><strong>↟ Run</strong><span>Switch between walking and running</span></p><p><strong>E / tap</strong><span>Interact near a memory</span></p><p><strong>M</strong><span>Map</span></p><p><strong>I</strong><span>Inventory</span></p><p><strong>J</strong><span>Memories</span></p><p><strong>O</strong><span>Objectives</span></p><p><strong>C</strong><span>Recenter the camera</span></p><p><strong>+ / −</strong><span>Test speed</span></p><p><strong>Esc</strong><span>Settings, or close a window</span></p><p><strong>H</strong><span>This help</span></p><p><strong>Scroll</strong><span>Camera zoom</span></p></div><fieldset class="visual-settings"><legend>Camera and graphics</legend>
     <label>Follow mode<select id="camera-follow-mode"><option value="stable">Stable</option><option value="third-person-coupled">Third person with turns</option></select></label>
     <button id="camera-recenter" type="button">Recenter camera</button>
     <label>Camera distance<input id="camera-distance" type="range" min="${cameraSettings.minDistance}" max="${cameraSettings.maxDistance}" step="0.1" value="${current.distance}"></label>
@@ -691,11 +692,11 @@ function updateMemoryAura(dt,blocked){
   if(dim!==auraDim){auraDim=dim;auraDark.style.opacity=dim;}
 }
 function showToast(msg,duration=3000){
-  hideToast();const el=$('toast');el.textContent=msg;el.classList.remove('hidden');
+  hud.notify(msg);hideToast();const el=$('toast');el.textContent=msg;el.classList.remove('hidden');
   showToast.timer=setTimeout(hideToast,duration);
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
-$('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();$('btn-help').addEventListener('click',showHelp);
+$('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;
@@ -706,6 +707,7 @@ function showConfig(){
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
+  <div class="config-help"><button id="config-help" type="button">How to play and keys</button></div>
   <div class="config-time"><label><span>Time of day <b id="config-time-label"></b></span><input id="config-time" type="range" min="0" max="23.75" step="0.25"></label>
     <label class="config-flag"><input id="config-time-hold" type="checkbox"><span><strong>Stop the clock</strong><small>Keep this hour until you turn it off.</small></span></label></div>
   <details class="config-actions">
@@ -715,6 +717,7 @@ function showConfig(){
     ).join('')}</div>
   </details>`);
   bindJourneyPanel($('modal-content'),journey);
+  $('config-help').onclick=()=>{closeModal();showHelp();};
   // Spec 0162: the hour of the game can be set here (the day keeps its date).
   const timeSlider=$('config-time'),timeLabel=$('config-time-label'),holdBox=$('config-time-hold');
   const showTime=()=>{const {hours,minutes}=gameClock.read();timeLabel.textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}`;};
@@ -741,6 +744,13 @@ function showConfig(){
   updateGestureActions();
 }
 $('btn-config').addEventListener('click',showConfig);
+// Spec 0160: the bell lists the last messages the game showed (toasts), newest first.
+$('btn-notifications').addEventListener('click',()=>{
+  if(manager.loading)return;
+  const list=hud.notifications(),esc=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  showModal(`<p class="eyebrow">NOTIFICATIONS</p><h2 id="modal-title" class="memory-title">Notifications</h2>${list.length?`<ul class="notification-list">${list.map(n=>`<li><time>${n.at.toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit',hour12:false})}</time><span>${esc(n.message)}</span></li>`).join('')}</ul>`:'<p class="memory-copy">Nothing new yet. Messages from the game show up here.</p>'}`);
+  hud.markRead();
+});
 let mapTrigger=null;
 function toggleMap(force){
   if((manager.loading||modalOpen)&&force!==false)return;
@@ -1485,7 +1495,7 @@ window.addEventListener('pointerdown',()=>setAutoRun(false),true);
 window.addEventListener('keydown',e=>{
   setAutoRun(false);
   const key=e.key.toLowerCase();
-  if(key==='escape'){closeModal();toggleMap(false);return;}
+  if(key==='escape'){const wasOpen=modalOpen||mapOpen;closeModal();toggleMap(false);if(!wasOpen&&!e.repeat&&!manager.loading)showConfig();return;}
   const editing=e.target.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]');
   if(editing||e.ctrlKey||e.metaKey||e.altKey||key===' '&&runModeButtons.includes(e.target))return;
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();
@@ -1497,7 +1507,7 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(speedPanel.shortcut(e))return;
-  if(key==='i'){showAlbum();return;}if(key==='b'){showBag();return;}if(key==='o'){showObjectives();return;}if(key==='m'){if(!e.repeat)toggleMap();return;}
+  if(key==='j'){showAlbum();return;}if(key==='i'){showBag();return;}if(key==='h'){showHelp();return;}if(key==='o'){showObjectives();return;}if(key==='m'){if(!e.repeat)toggleMap();return;}
   if(key==='c'){if(!e.repeat)requestRecenter();return;}
   if(key==='e'){if(!e.repeat)void interact();return;}
   inputs.keys.add(key);
@@ -1517,8 +1527,19 @@ for(const button of runModeButtons)button.addEventListener('click',()=>{
   if(!manager.active||manager.loading||modalOpen||mapOpen)return;
   inputs.runMode=!inputs.runMode;
   for(const control of runModeButtons)control.setAttribute('aria-pressed',String(inputs.runMode));
+  renderMoveMode();
 });
-const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:touchHud.matches});
+// Spec 0160: the bottom right control says how she moves; the run icon is also the run switch.
+let moveModeShown='';
+function renderMoveMode(){
+  const held=inputs.keys.has('shift')||inputs.runTouch,running=inputs.runMode||held;
+  const key=running?(inputs.runMode?'run-toggle':'run-held'):'walk';
+  if(key===moveModeShown)return;moveModeShown=key;
+  $('move-mode-label').textContent=running?'Running':'Walking';
+  $('move-mode-hint').textContent=running?(inputs.runMode?(touchHud.matches?'Tap ↟ to Walk':'Click to Walk'):'Release Shift to Walk'):(touchHud.matches?'Tap ↟ to Run':'Shift to Run');
+  $('btn-run-mode').classList.toggle('running',running);
+}
+const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:true});
 function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
@@ -2306,7 +2327,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   updateStreetcarHud(dt,blocked);
   if(streetcarAction){$('action-wrap').classList.remove('hidden');$('action-label').textContent=streetcarAction.label;}
   else if(nearPortal||nearMetro||nearFerry||nearWorld||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?(nearFerry.kind==='counter'?`Buy Toronto Islands ticket ($${PRICES.ferry})`:interactionLabel(nearFerry)):nearWorld?nearWorld.label:nearMemory.memory.shortTitle);
-  $('compass').textContent=(((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))<Math.PI/4||((cameraYaw%(Math.PI*2)+Math.PI*2)%(Math.PI*2))>Math.PI*1.75)?'N':Math.sin(cameraYaw)>0?'W':'E';
+  hud.setHeading(cameraYaw);hud.setClock(gameClock.read());renderMoveMode();
   accum+=timing.real;frameCounter++;
   if(accum>.45){const metrics=frameMetrics(frameCounter,accum);frameCounter=0;accum=0;
     $('performance').textContent=`${Math.round(metrics.fps)} FPS · ${metrics.milliseconds.toFixed(1)} ms`;
