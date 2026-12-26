@@ -61,15 +61,15 @@ def chain(ways, nodes, ids):
     return points
 
 
-def build():
+def apply(body):
+    """The waterfront layer with the west shore (idempotent: an earlier west shore is dropped first). Used by the importer too."""
     raw = json.loads(gzip.decompress(ARCHIVE.read_bytes()))
     ways, nodes = {w['id']: w for w in raw['ways']}, {n['id']: n for n in raw['nodes']}
     west = chain(ways, nodes, SHORE_WAYS)
     if west[-1] != HARBOUR_START:
         raise SystemExit(f'the west shore ends at {west[-1]}, not at the harbour shore {HARBOUR_START}')
-    body = json.loads(TARGET.read_text())
     shore = body['shore']
-    base = shore[shore.index(HARBOUR_START):]  # idempotent: drop an earlier west shore
+    base = shore[shore.index(HARBOUR_START):]
     shore = west[:-1] + base
     islands = body['islands']
     if 'westShore' in body:
@@ -81,8 +81,13 @@ def build():
     body['islands'] = islands + islets
     body['westShore'] = {'spec': '0177', 'ways': list(SHORE_WAYS), 'islets': list(ISLETS), 'firstIslet': first_islet, 'x0': shore[0][0], 'x1': HARBOUR_START[0],
                          'sourceSha256': hashlib.sha256(ARCHIVE.read_bytes()).hexdigest(), 'source': '© OpenStreetMap contributors (ODbL)'}
-    TARGET.write_text(json.dumps(body, separators=(',', ':')))
-    print('shore', len(shore), 'points from x', shore[0][0], 'water', len(body['water']), 'islands', len(body['islands']))
+    return body
+
+
+def build():
+    body = apply(json.loads(TARGET.read_text()))
+    TARGET.write_text(json.dumps(body, separators=(',', ':'), ensure_ascii=False))
+    print('shore', len(body['shore']), 'points from x', body['shore'][0][0], 'water', len(body['water']), 'islands', len(body['islands']))
 
 
 if __name__ == '__main__':

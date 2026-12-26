@@ -1262,6 +1262,8 @@ def waterfront_stage(layer, output, digest, trees_body, massing, nodes, landmark
     layer.update(fresh)
     data.update(version=1, dataset='toronto-waterfront', origin=ORIGIN, spec='0074', sources=sources,
                 source='© OpenStreetMap contributors (ODbL)')
+    import build_west_shore  # spec 0177: the lake's real west shore (the harbour shore way alone leaves Ontario Place under water)
+    data = build_west_shore.apply(data)
     WATERFRONT_OUTPUT.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('Waterfront:', len(sectors), 'sectors', stats, {k: len(v) for k, v in data.items() if isinstance(v, list)}, data['places'])
     return sectors
