@@ -1,4 +1,4 @@
-// Spec 0170: what the snow theme (src/snow-theme.js) looks like. Two cheap parts, no light and no extra pass:
+// Spec 0172: what the snow theme (src/snow-theme.js) looks like. Two cheap parts, no light and no extra pass:
 //  1. Snow cover: every lit material (ground, roofs, tree tops, car roofs) takes a white tint where its surface faces up, scaled by one
 //     shared uniform. Dark pixels (asphalt) keep more of their colour, so the streets read as slush and the lawns and roofs as snow.
 //     It is patched into the materials' own shaders (a prototype hook), so streamed sectors and every region get it without any

@@ -1,4 +1,4 @@
-// Spec 0170: the snow theme. Snow is a theme of the world, not a permanent state: it can be on or off for a while, and without it the
+// Spec 0172: the snow theme. Snow is a theme of the world, not a permanent state: it can be on or off for a while, and without it the
 // city looks as it always did. This file only decides WHETHER it snows and how much (0 to 1, fading in and out); src/snow.js draws it.
 //
 // What turns the snow on or off is not decided yet (the owner will choose, probably from the memories found). Until then the only

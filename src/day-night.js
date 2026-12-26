@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {CITY_SKY} from './city-sky.js';
 import {night as nightLighting} from './night-lighting.js';
-import {snowTheme} from './snow-theme.js'; // Spec 0170
+import {snowTheme} from './snow-theme.js'; // Spec 0172
 
 // Where the sun and the moon stand. The sun rises in the east-south-east, crosses the south and sets in the west-south-west.
 export const SUNRISE=7,SUNSET=18;
@@ -61,7 +61,7 @@ export function createDayNight({scene,hemi,sun,shadow,sky=null,clock,sunset=null
     for(const n of ['sun','hemi','lamps','night'])look[n]=mix(a[n],b[n],t);
     overcast();
   };
-  // Spec 0170: under the snow theme the sky turns to a soft grey-white overcast (the sun weaker, the light more even). At 0 it does nothing.
+  // Spec 0172: under the snow theme the sky turns to a soft grey-white overcast (the sun weaker, the light more even). At 0 it does nothing.
   const grey=new THREE.Color();
   function overcast(){
     const w=snowTheme.amount;if(w<=0)return;

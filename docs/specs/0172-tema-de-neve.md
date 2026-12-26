@@ -1,4 +1,4 @@
-# 0170 · Tema de neve
+# 0172 · Tema de neve
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-26
