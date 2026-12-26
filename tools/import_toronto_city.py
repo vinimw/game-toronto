@@ -729,6 +729,14 @@ def overview(context, corridor=None, surroundings=None):
         if points[-1] != road['points'][-1]:
             points.append(road['points'][-1])
         item = {'name': road.get('name', ''), 'highway': road['highway'], 'points': [[round(x), round(z)] for x, z in points]}
+        if not walk:
+            # Spec 0185: what the ambient cars (src/ambient-traffic.js) need: the way they may drive and the stretches that are not at ground level.
+            if road.get('oneway') == '-1':
+                item['points'].reverse()
+            if road.get('oneway') in ('yes', 'true', '1', '-1') or road.get('junction') in ('roundabout', 'circular'):
+                item['oneway'] = 1
+            if road.get('bridge') not in (None, 'no') or road.get('tunnel') not in (None, 'no') or str(road.get('layer', '0')) not in ('0', '-1'):
+                item['elevated'] = 1
         if walk:
             item['walk'] = True
             if str(road.get('layer', '0')) not in ('0', '-1') and road.get('bridge') not in (None, 'no'):

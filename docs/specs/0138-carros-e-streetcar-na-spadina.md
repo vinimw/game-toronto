@@ -39,3 +39,4 @@ Pedido do dono: "na spadina precisa ter carros e se possível o street car passa
 - **Link de teste:** `?spawn=5792,1214,0.5`, na calçada ao lado da ponte.
 
 ## Notas posteriores
+- 2026-12-26: a [spec 0185](0185-carros-ambiente-em-quase-todas-as-ruas.md) põe carros ambiente nas outras ruas e as mantém fora da Spadina, dos trilhos e da rampa do túnel.
