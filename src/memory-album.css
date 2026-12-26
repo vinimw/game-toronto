@@ -45,23 +45,28 @@
 
 .album-spread { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 37.5%); gap: 24px; align-items: start; margin-top: 24px; }
 .album-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 15px; margin: 0; padding: 0; list-style: none; }
+/* Spec 0166: one colour per kind of memory. A new kind needs only a line here and an entry in KINDS (memories.js). */
+.album [data-kind=home] { --kind: #3d9a58; }
+.album [data-kind=toronto] { --kind: #5f3d8f; }
+.album { --kind: #928893; }
 .album-tile { position: relative; display: block; width: 100%; aspect-ratio: .94; padding: 0; border: 0; border-radius: 16px; overflow: hidden; }
-button.album-tile { box-shadow: 0 0 0 3px #fff9f0, 0 3px 9px #6b524040; transition: transform 140ms ease; }
+button.album-tile { box-shadow: 0 0 0 4px var(--kind), 0 3px 9px #6b524040; transition: transform 140ms ease; }
 button.album-tile:hover { transform: translateY(-2px); }
-button.album-tile[aria-pressed=true] { box-shadow: 0 0 0 3px #fffbe9, 0 0 0 6px #f6c453, 0 0 18px 6px #f8cc6480; }
+button.album-tile[aria-pressed=true] { box-shadow: 0 0 0 4px var(--kind), 0 0 0 7px #f6c453, 0 0 18px 8px #f8cc6480; }
 .album i { position: absolute; top: 7px; left: 7px; min-width: 38px; padding: 3px 9px; border-radius: 14px; background: #fdf3e8; color: #2b3b34; font-size: 16px; line-height: 1.25; text-align: center; }
 .album-cover { position: absolute; inset: 0; background: linear-gradient(#f3cdd3 0 45%, #a9bf9a 45%, #7d9f7c); }
 .album-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .album-cover img[hidden] { display: none; }
 
-.album-tile-locked { background: linear-gradient(#928893, #857b87); color: #e4dbe0; box-shadow: 0 0 0 2px #fff9f0; }
-.album-tile-locked i { background: #d9d0cf; }
+.album-tile-locked { background: linear-gradient(color-mix(in srgb, var(--kind) 78%, #fff), color-mix(in srgb, var(--kind) 78%, #000)); color: #f1e8f1; box-shadow: 0 0 0 4px var(--kind); }
+.album-tile-locked i { background: #f1e8f1; }
 .album-tile-locked b { position: absolute; inset: 0; display: grid; place-items: center; font: 600 clamp(30px, 5cqw, 56px)/1 'DM Sans', system-ui, sans-serif; }
-.album-tile-locked svg:first-child { position: absolute; bottom: 0; left: 0; width: 100%; fill: #7a707e; stroke: none; }
+.album-tile-locked svg:first-child { position: absolute; bottom: 0; left: 0; width: 100%; fill: color-mix(in srgb, var(--kind) 70%, #000); stroke: none; }
 .album-tile-locked b + svg { position: absolute; right: 8%; bottom: 9%; width: 19%; stroke: none; color: #f6efec; }
 .album-hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.album-panel { padding: 16px 16px 20px; border-radius: 22px; background: #fffaf3; box-shadow: 0 3px 16px #6b524024; }
+.album-panel { padding: 16px 16px 20px; border-radius: 22px; background: #fffaf3; box-shadow: 0 0 0 4px var(--kind), 0 3px 16px #6b524024; }
+.album-kind svg { color: var(--kind); fill: currentColor; stroke: none; }
 .album-panel-picture { position: relative; aspect-ratio: 1.75; border-radius: 18px; overflow: hidden; }
 .album-panel-picture i { top: 12px; left: 14px; min-width: 52px; border-radius: 18px; font-size: 21px; }
 .album-panel-picture em { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 13px 6px 9px; border: 2px solid #ffffffd9; border-radius: 18px; background: #2b7a43; color: #fff; font-size: 13px; font-style: normal; font-weight: 600; }
