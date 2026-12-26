@@ -706,6 +706,8 @@ function showToast(msg,duration=3000){
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
 $('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();
+// Spec 0183: a development test link, `?wallet=30`, tops the wallet up to that many dollars (never lowers it), for the Ddujjonku at Kream.
+if(import.meta.env.DEV&&flags.has('wallet')){const missing=Math.min(Number(flags.get('wallet')),999)-economy.balance();if(missing>=1&&Number.isInteger(missing))economy.credit(missing,{eventId:economy.nextEventId('test:wallet'),reason:'config'});renderWallet();}
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;

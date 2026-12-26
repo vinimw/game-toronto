@@ -5,7 +5,6 @@ import {CASA_LOMA_MEMORY} from './casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from './library-memory.js';
 import {MUJAE_MEMORY} from './mujae-memory.js';
 import {COLISEUM_MEMORY} from './coliseum-memory.js';
-import {KREAM_MEMORY} from './kream-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -86,9 +85,10 @@ localizeMemory({id:'mujae',number:12,regionId:'toronto',kind:'the-beginning',rar
 // Spec 0175: the fourteenth one waits on the pavement of Manitoba Drive in front of the main doors of the Coca-Cola Coliseum, at Exhibition Place.
 localizeMemory({id:'coliseum',number:14,regionId:'toronto',kind:'the-beginning',rarity:'normal',place:'Coca-Cola Coliseum, 45 Manitoba Drive',texts:LOCKED_TEXTS,style:'postcard',
   scene:'coliseum',image:{src:'/assets/memories/coliseum-illustration.webp'},cover:{src:'/assets/memories/album/coliseum.webp'},motion:'coliseum',at:COLISEUM_MEMORY,radius:4,visual:'glow',demo:false}),
-// Spec 0183: the fifteenth one waits on the Yonge Street pavement in front of the door of Kream, at 526 Yonge Street. Its album kind is this one field (`toronto`, purple, or `the-beginning`, blue).
+// Spec 0183: the fifteenth one opens after buying the Ddujjonku at the Kream counter (526 Yonge Street), like the coffee at Second Cup. It has no spot on the street. Its album kind is this one field (`toronto`, purple, or `the-beginning`, blue).
 localizeMemory({id:'kream',number:15,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Kream, 526 Yonge Street',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'kream',image:{src:'/assets/memories/kream-illustration.webp'},cover:{src:'/assets/memories/album/kream.webp'},motion:'kream',at:KREAM_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'kream',image:{src:'/assets/memories/kream-illustration.webp'},cover:{src:'/assets/memories/album/kream.webp'},motion:'kream',visual:'glow',demo:false,
+  trigger:{type:'purchase',locationId:'kream',productId:'ddujjonku'}})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.
