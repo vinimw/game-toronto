@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {createTutorial,WAIT_FALLBACK_SECONDS,MOVE_DISTANCE} from '../src/tutorial/tutorial.js';
 import {TIPS,tipsFor,BED_MEMORY,SIDES,POSES} from '../src/tutorial/tips.js';
 
-// Spec 0173.
+// Spec 0182.
 const make=(unlocked=[])=>{
   const state={progress:{}};let saves=0;
   const tutorial=createTutorial({progress:()=>state.progress,save:()=>{saves++;},isUnlocked:id=>unlocked.includes(id)});
@@ -100,4 +100,102 @@ test('the main objective is given, routed, reached once and survives a reload',(
   assert.equal(objective.reached([place.destination[0]+place.arrivalRadius-1,place.destination[1]]),true);
   assert.equal(objective.complete(),true);assert.equal(objective.complete(),false);
   assert.equal(objective.current(),null);assert.equal(objective.give('st-clair-station'),false); // already reached
+});
+
+// The locked house (spec 0182), with the real memories of the game.
+import {memories} from '../src/memories.js';
+import {homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_LABEL} from '../src/tutorial/tutorial.js';
+import {createGameState} from '../src/game-state.js';
+
+const points=memories.filter(m=>m.regionId==='parkwood-home').map(memory=>({memory,position:[0,0]}));
+const memStorage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+
+test('the house has six memories; while locked only the bed is left, and after the bed all six are back',()=>{
+  assert.equal(points.length,6);
+  assert.deepEqual(homeMemoryPoints(points,true).map(p=>p.memory.id),[BED_MEMORY]);
+  assert.equal(homeMemoryPoints(points,false).length,6);
+});
+
+test('while locked the door answers with a notice and every other spot offers nothing; the markers of the others stay quiet',()=>{
+  assert.equal(homeOfferWhileLocked('door').label,LOCK_LABEL);
+  for(const spot of ['stove','coffee','table','phone','balcony','bathtub','bed',undefined])assert.equal(homeOfferWhileLocked(spot),null,String(spot));
+  const open=id=>false,quiet=markerUnlocked(open,true);
+  assert.equal(quiet(BED_MEMORY),false);          // the bed marker still glows
+  assert.equal(quiet('home-balcony'),true);       // the others show as already open (nothing to find yet)
+  assert.equal(markerUnlocked(open,false)('home-balcony'),false);
+});
+
+test('a new journey is locked, skipping keeps it locked, a reload in the middle keeps the step, the bed memory opens everything',()=>{
+  const storage=memStorage(),state=createGameState(storage);
+  const mk=()=>createTutorial({progress:()=>state.state.progress,save:()=>state.save(),isUnlocked:id=>state.state.unlockedMemories.includes(id)});
+  let tutorial=mk();
+  assert.equal(tutorial.isNewPlayer(state.state),true);
+  tutorial.start();tutorial.advance();tutorial.advance();
+  // Reload in the middle: a new game state reads the same save.
+  const again=createGameState(storage);
+  tutorial=createTutorial({progress:()=>again.state.progress,save:()=>again.save(),isUnlocked:id=>again.state.unlockedMemories.includes(id)});
+  assert.equal(tutorial.position.index,2);assert.equal(tutorial.locksHome(),true);
+  tutorial.skip();assert.equal(tutorial.locksHome(),true);assert.equal(tutorial.tip.id,'bed');
+  const third=createGameState(storage);
+  const afterReload=createTutorial({progress:()=>third.state.progress,save:()=>third.save(),isUnlocked:id=>third.state.unlockedMemories.includes(id)});
+  assert.equal(afterReload.tip.id,'bed');assert.equal(afterReload.locksHome(),true);
+  third.unlockMemory(BED_MEMORY);
+  assert.equal(afterReload.locksHome(),false);assert.equal(afterReload.tip,null);
+});
+
+test('a player with a saved journey is never locked in',()=>{
+  // An old save: memories found, no tutorial key.
+  const storage=memStorage();
+  const first=createGameState(storage);first.unlockMemory('home-bed');first.unlockMemory('second-cup');
+  const saved=createGameState(storage);
+  const tutorial=createTutorial({progress:()=>saved.state.progress,save:()=>saved.save(),isUnlocked:id=>saved.state.unlockedMemories.includes(id)});
+  assert.equal(tutorial.isNewPlayer(saved.state),false);assert.equal(tutorial.locksHome(),false);assert.equal(tutorial.tip,null);
+  // An old save with progress but no memory yet (only arrivals): no tutorial key means it is never locked unless it is started.
+  const walker=createGameState(memStorage());walker.markArrival('parkwood-6');
+  const t2=createTutorial({progress:()=>walker.state.progress,save:()=>walker.save(),isUnlocked:()=>false});
+  assert.equal(t2.locksHome(),false);
+  // An old save with no memory but a walk through the city is not new either.
+  const city=createGameState(memStorage());city.markArrival('high-park-station');
+  assert.equal(t2.isNewPlayer(city.state),false);
+  assert.equal(t2.isNewPlayer(walker.state),true); // only the apartment so far
+  // The test link on a save that already found the bed: it restarts the tips but the house is open.
+  const link=createTutorial({progress:()=>saved.state.progress,save:()=>saved.save(),isUnlocked:id=>saved.state.unlockedMemories.includes(id)});
+  link.start();assert.equal(link.locksHome(),false);
+});
+
+import {homeHintText,beginJourney} from '../src/tutorial/tutorial.js';
+
+test('a panel tip is done when the panel was opened and closed, and "Next" works without opening it',()=>{
+  const {tutorial}=make();
+  tutorial.start();for(let i=0;i<4;i++)tutorial.advance(); // welcome, move, memories, album → map
+  assert.equal(tutorial.tip.id,'map');assert.equal(tutorial.canContinue(),true);
+  assert.equal(tutorial.update(.1,{modalOpen:true}),false);
+  assert.equal(tutorial.update(.1,{modalOpen:false}),true);
+});
+
+test('the hint after the balcony names only what is still missing at home, once',()=>{
+  const {tutorial,unlocked}=make([BED_MEMORY]);
+  tutorial.start();tutorial.skip();
+  assert.equal(tutorial.hint,null); // the balcony memory is not open yet
+  unlocked.push('home-balcony');
+  assert.match(tutorial.hint.text[0],/cook, make coffee or even order delivery\?/);
+  unlocked.push('home-kitchen','home-delivery');
+  assert.match(tutorial.hint.text[0],/you can make coffee\?/);
+  assert.doesNotMatch(tutorial.hint.text[0],/cook|delivery/);
+  tutorial.dismissHint();assert.equal(tutorial.hint,null);
+  assert.equal(homeHintText([]),null);
+  assert.equal(homeHintText(['cook','order delivery']),'Congratulations! Did you know you can cook or even order delivery? Look around the house and try to find all the memories.');
+  const done=make([BED_MEMORY,'home-balcony','home-kitchen','home-coffee','home-delivery']);done.tutorial.start();
+  assert.equal(done.tutorial.hint,null);
+});
+
+test('a new player starts with an empty wallet; a player with progress keeps theirs; the test link does not touch it',()=>{
+  const fresh=createGameState(memStorage());
+  const t1=createTutorial({progress:()=>fresh.state.progress,save:()=>fresh.save(),isUnlocked:()=>false});
+  assert.equal(fresh.state.wallet,10);
+  assert.equal(beginJourney(t1,fresh.state),true);assert.equal(fresh.state.wallet,0);assert.equal(t1.started(),true);
+  const old=createGameState(memStorage());old.unlockMemory('home-bed');
+  const t2=createTutorial({progress:()=>old.state.progress,save:()=>old.save(),isUnlocked:id=>old.state.unlockedMemories.includes(id)});
+  assert.equal(beginJourney(t2,old.state),false);assert.equal(old.state.wallet,10);assert.equal(t2.started(),false);
+  assert.equal(beginJourney(t2,old.state,{force:true}),true);assert.equal(old.state.wallet,10);
 });

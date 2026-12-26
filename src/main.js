@@ -23,9 +23,8 @@ import {createWorldMarkers} from './world-markers.js';
 import {homeEntry} from './parkwood.js';
 import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
-import {createTutorial} from './tutorial/tutorial.js';
+import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
-import {BED_MEMORY} from './tutorial/tips.js';
 import {createMainObjective} from './tutorial/main-objective.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
@@ -39,6 +38,7 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {FLAGS,LEVELS,createSettings} from './settings.js';
 import {createStreetSounds} from './street-sounds.js';
+import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
@@ -1058,8 +1058,8 @@ function markerWanted(id){
 function worldInteraction([x,z]){
   if(stats.home){
     const near=stats.home.near([x,z]);
-    // Spec 0173: until the first memory is found only the bed matters; the door says so and everything else offers nothing.
-    if(tutorialLocksHome())return near?.id==='door'?{kind:'home',homeId:'door',label:'Find your first memory at the bed'}:null;
+    // Spec 0182: until the first memory is found only the bed matters; the door says so and everything else offers nothing.
+    if(tutorialLocksHome())return homeOfferWhileLocked(near?.id);
     const offer=near&&homeActions.at(near.id);
     return offer?{kind:'home',homeId:near.id,label:offer.label}:null;
   }
@@ -1090,20 +1090,21 @@ function runWorldInteraction(action){
 let homeDoor=null,outdoorCamera=null;
 // Spec 0129: the phone offers the farewell ride once the memories are found (or a test link opens it).
 const farewellFlagValue=farewellFlag(flags.get('farewell'));
-// Spec 0173: the tutorial of a new player. The state lives in the save (`progress.tutorial`); the card is drawn over the game.
+// Spec 0182: the tutorial of a new player. The state lives in the save (`progress.tutorial`); the card is drawn over the game.
 const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked});
 const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
 // While the house is locked the bed is the only memory in it.
-const memoryPointsNow=()=>{const points=stats?.memoryPoints??[];return tutorialLocksHome()?points.filter(point=>point.memory.id===BED_MEMORY):points;};
+const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocksHome());
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
   modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds'),
   onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
 function startTutorialIfNew(){
-  if(flags.get('tutorial')==='1'){tutorial.start();return;} // test link: starts it again
   // Spec 0179: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
   if(flags.get('tutorial')==='leave'){tutorial.start();gameState.unlockMemory(BED_MEMORY);updateMemoryProgress();void leaveHome();return;}
-  if(tutorial.isNewPlayer(gameState.state))tutorial.start();
+  // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
+  if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
 }
 // Settings → Replay tutorial: it takes her back home, so it asks first.
 function showReplayTutorial(){
@@ -1136,12 +1137,14 @@ function useHomeCamera(on){
   }
 }
 const streetSounds=createStreetSounds(); // spec 0121
+const streetcarSounds=createStreetcarSounds(); // spec 0173
 const postcardSounds=createPostcardSounds(); // spec 0123
 const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
 function applyVolume(){
   stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
   streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
+  streetcarSounds?.setVolume(volumeOf('soundVolume'));
   postcardSounds?.setVolume(volumeOf('soundVolume'));
   memoryHum?.setVolume(volumeOf('soundVolume'));
 }
@@ -1163,7 +1166,7 @@ async function leaveHome(){
   if(cancelled)showToast('You left before it was ready. Nothing was charged.',3500);
 }
 function runHomeAction(id){
-  if(tutorialLocksHome()){showToast('Find your first memory at the bed before you go out.',3500);return;}
+  if(tutorialLocksHome()){showToast(LOCK_TOAST,3500);return;}
   const offer=homeActions.at(id);
   if(!offer)return;
   if(offer.use){
@@ -2091,7 +2094,7 @@ if(reviewCapture){
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
-if(import.meta.env.DEV)window.streetSoundReview=()=>streetSounds?.state;
+if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;}
 if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
@@ -2329,13 +2332,14 @@ function animate(now){
   stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride});
   streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',
     surfaceAt:()=>stats.surfaceAt?.(avatar.root.position.x,avatar.root.position.z)??'pavement'});
+  streetcarSounds?.update(dt,{services:[stats.streaming?.streetcar,stats.streaming?.spadinaCar],position:[avatar.root.position.x,avatar.root.position.z],aboard:streetcarService()?.ride.car??null,active:!manager.loading&&!stats.home});
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],tutorialLocksHome()?id=>id!==BED_MEMORY||isUnlocked(id):isUnlocked,camera);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(isUnlocked,tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
   tutorialUi.update();
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);

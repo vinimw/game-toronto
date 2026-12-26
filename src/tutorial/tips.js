@@ -1,4 +1,4 @@
-// Spec 0173: the tutorial's tips, as data. One tip is one card: who speaks (`her` or `him`), the pose of the drawing, the side of the
+// Spec 0182: the tutorial's tips, as data. One tip is one card: who speaks (`her` or `him`), the pose of the drawing, the side of the
 // screen it sits on, the words, the HUD button to highlight (`target`) and what the player has to do before the tip lets go (`waitFor`).
 // The words are the owner's, approved in the thread; `touch` is the same tip for a phone. `**word**` is bold.
 export const SIDES=['left','right','top'];
@@ -10,21 +10,21 @@ export const TIPS=[
   {id:'move',who:'him',pose:'explain',side:'right',waitFor:'move-and-look',
     text:['To walk, use **W A S D** or the arrow keys. Hold **Shift** to run.','Want to look around? Click and drag with the mouse to turn the camera.'],
     touch:['To walk, use the stick at the bottom left. Drag anywhere else to turn the camera. Tap the run button to run.']},
-  {id:'memories',who:'her',pose:'explain',side:'top',picture:'postcard',
+  {id:'memories',who:'her',pose:'explain',side:'top',picture:'example-postcard',
     text:['The whole game is about finding memories hidden around Toronto. Every memory you find becomes a postcard in your collection.']},
   {id:'album',who:'him',pose:'point',side:'left',target:'btn-album',waitFor:'album',
     text:['You can open your collection anytime. Press **J**, or click **Memories** here.'],
     touch:['You can open your collection anytime. Tap **Memories** here.']},
-  {id:'map',who:'her',pose:'point',side:'left',target:'btn-map',
+  {id:'map',completeOnOpen:true,who:'her',pose:'point',side:'left',target:'btn-map',
     text:['This is your **Map** (**M**). Pick any place and I will draw the way there.'],
     touch:['This is your **Map**. Pick any place and I will draw the way there.']},
-  {id:'inventory',who:'him',pose:'point',side:'left',target:'btn-bag',
+  {id:'inventory',completeOnOpen:true,who:'him',pose:'point',side:'left',target:'btn-bag',
     text:['Things you buy or collect go in your **Inventory** (**I**). Coffee gives you a speed boost!'],
     touch:['Things you buy or collect go in your **Inventory**. Coffee gives you a speed boost!']},
-  {id:'objectives',who:'her',pose:'point',side:'left',target:'btn-objectives',
+  {id:'objectives',completeOnOpen:true,who:'her',pose:'point',side:'left',target:'btn-objectives',
     text:['**Objectives** (**O**) shows what to do next. Click one and I will show you the route.'],
     touch:['**Objectives** shows what to do next. Tap one and I will show you the route.']},
-  {id:'settings',who:'him',pose:'point',side:'left',target:'btn-config',
+  {id:'settings',completeOnOpen:true,who:'him',pose:'point',side:'left',target:'btn-config',
     text:['**Esc** opens Settings: sound, graphics, your save code. Press **H** anytime to see all the keys.'],
     touch:['Settings has sound, graphics and your save code. Tap the gear to open it.']},
   // The last tip stays until the first memory is found; it is the one a skipped tutorial lands on.

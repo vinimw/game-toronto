@@ -1,52 +1,64 @@
-// Spec 0173: ties the tutorial (state), the tip card (picture and words) and the game together. It asks the game only a few questions,
+// Spec 0182: ties the tutorial (state), the tip card (picture and words) and the game together. It asks the game only a few questions,
 // each a function, so it stays out of main.js: where she is, whether she is dragging the camera, whether a panel is open.
 import {createTipCard} from './tip-card.js';
+import {createTipSounds,TIP_SOUND_GAP_MS} from './tip-sounds.js';
 import {OBJECTIVE_TEXT} from './tips.js';
 
-export function createTutorialUi({root,tutorial,touch=false,atHome,position,looking,modalOpen,mapOpen,loading,onLeaveTip=()=>{},byId=id=>document.getElementById(id)}){
+export function createTutorialUi({root,tutorial,touch=false,atHome,position,looking,modalOpen,mapOpen,loading,volume,soundsOn,onLeaveTip=()=>{},
+  byId=id=>document.getElementById(id),sounds=createTipSounds({volume,enabled:soundsOn})}){
   const card=createTipCard(root);
   const chip=document.createElement('div');
   chip.className='objective tutorial-objective hidden';chip.setAttribute('role','status');
   chip.innerHTML='<span aria-hidden="true">◎</span><span class="tutorial-objective-text"></span>';
   chip.querySelector('.tutorial-objective-text').textContent=OBJECTIVE_TEXT;
   root.append(chip);
-  let lit=null,tipId=null,anchor=null,acknowledged=false,hidden=true,lastTime=null,outside=0;
+  let lit=null,tipId=null,anchor=null,acknowledged=false,hidden=true,lastTime=null,outside=0,quietUntil=0,wasCovered=false;
   const light=target=>{
     if(lit===target)return;
     if(lit)byId(lit)?.classList.remove('tutorial-spotlight');
     lit=target;
     if(lit)byId(lit)?.classList.add('tutorial-spotlight');
   };
+  // A tip leaves with a sound, and the next one waits a moment so the two sounds do not run into each other.
+  const leave=()=>{sounds.dismiss();quietUntil=performance.now()+TIP_SOUND_GAP_MS;};
+  const current=()=>tutorial.tip??tutorial.hint;
   const handlers={
     next(){
       // Spec 0179: the tip outside the house lets go with its button and gives the main objective.
-      if(!atHome()&&tutorial.leaveTip()){const tip=tutorial.leaveTip();tutorial.finishLeaveTip();onLeaveTip(tip);return;}
-      const tip=tutorial.tip;if(!tip||!tutorial.canContinue())return;
+      if(!atHome()&&tutorial.leaveTip()){const tip=tutorial.leaveTip();leave();tutorial.finishLeaveTip();onLeaveTip(tip);return;}
+      const tip=current();if(!tip||!(tip.hint||tutorial.canContinue()))return;
+      leave();
+      if(tip.hint){tutorial.dismissHint();return;}
       if(tip.last){acknowledged=true;return;}
       tutorial.advance();
     },
-    skip(){tutorial.skip();acknowledged=false;},
+    skip(){leave();tutorial.skip();acknowledged=false;},
   };
   return {
     card,
     // Called every frame. The wait is counted in real seconds (the frame time is clamped when the device is slow).
     update(){
       const now=performance.now(),dt=lastTime===null?0:Math.min(2,(now-lastTime)/1000);lastTime=now;
-      const covered=modalOpen()||mapOpen()||loading();
+      const panel=modalOpen()||mapOpen(),covered=panel||loading();
       // Outside, the tip waits a moment after the city appears, so it does not land on the loading screen's last frame.
       outside=!atHome()&&!covered?outside+dt:0;
-      const tip=atHome()?tutorial.tip:outside>1.2?tutorial.leaveTip():null;
+      const tip=atHome()?current():outside>1.2?tutorial.leaveTip():null;
       if(tip&&tip.id!==tipId){tipId=tip.id;anchor=position();acknowledged=false;}
       if(!tip)tipId=null;
       const moved=tip&&anchor?Math.hypot(...position().map((v,i)=>v-anchor[i])):0;
-      const finished=tip&&tutorial.update(dt,{movedMetres:moved,looking:looking(),modalOpen:modalOpen()});
-      if(finished&&!tip.last){tutorial.advance();return;}
-      const show=Boolean(tip)&&!covered&&!(tip.last&&acknowledged);
+      // Opening the panel a tip talks about completes it: the card goes away with its sound, the next one comes when the panel closes.
+      if(tip&&!tip.hint&&(tip.completeOnOpen||tip.waitFor==='album')&&panel&&!wasCovered)sounds.dismiss();
+      wasCovered=panel;
+      const finished=tip&&!tip.hint&&tutorial.update(dt,{movedMetres:moved,looking:looking(),modalOpen:panel});
+      if(finished&&!tip.last){tutorial.advance();quietUntil=now+TIP_SOUND_GAP_MS;return;}
+      const show=Boolean(tip)&&!covered&&!(tip.last&&acknowledged)&&now>=quietUntil;
       light(show?tip.target??null:null);
       if(show){
         const waiting=Boolean(tip.waitFor)&&!tutorial.canContinue();
+        const fresh=hidden||card.tip?.id!==tip.id;
         card.show(tip,{touch,position:atHome()?tutorial.position:undefined,waiting,showSkip:atHome(),handlers});
         card.element.classList.remove('hidden');hidden=false;
+        if(fresh)sounds.appear();
       }else if(!hidden){card.hide();hidden=true;}
       chip.classList.toggle('hidden',!(atHome()&&tutorial.bedObjective()&&!covered));
     },
