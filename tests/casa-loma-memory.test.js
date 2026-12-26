@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {hasAura} from '../src/memory-aura.js';
 import {CASA_LOMA_MEMORY,casaLomaMemoryAnchors} from '../src/casa-loma-memory.js';
 import {CASA_LOMA_ID,casaLomaEntrance} from '../src/casa-loma.js';
 import {memories,nearbyMemory,resolveMemoryPoints} from '../src/memories.js';
@@ -24,7 +25,7 @@ test('the spot is the discovery point in front of the porte-cochère, clear of b
 
 test('memory 10 has its own album block, its own card layers and a place in Toronto',()=>{
   const memory=memories.find(({id})=>id==='casa-loma');
-  assert.equal(memory.number,10);assert.equal(memory.regionId,'toronto');assert.equal(memory.scene,'castle');assert.ok(memory.aura);
+  assert.equal(memory.number,10);assert.equal(memory.regionId,'toronto');assert.equal(memory.scene,'castle');assert.ok(hasAura(memory));
   assert.equal(new Set(memories.map(m=>m.number)).size,memories.length,'every block of the album has one memory');
   assert.deepEqual(memory.at,CASA_LOMA_MEMORY);
   for(const layer of ['illustration','scene',...MOTION_LAYERS.castle])assert.ok(LOCKED_FILES.includes(`assets/memories/castle-${layer}.webp`),layer);
