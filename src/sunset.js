@@ -53,11 +53,13 @@ export function domeGeometry(columns=64,rows=24){
 }
 
 // `lights`: {hemi, sun, shadow}: the scene's own lights and its character shadow (src/world-shadows.js).
-export function createSunset(scene,{hemi,sun,shadow},{load=url=>new THREE.TextureLoader().load(url)}={}){
+// Spec 0153: `base()` gives the live light of the game clock (src/day-night.js) to fade from, and `weight()` how much of the authored sunset
+// the hour allows (1 through the day and the golden hour, 0 after dark). Without them the sunset fades from the day it found, as before.
+export function createSunset(scene,{hemi,sun,shadow},{load=url=>new THREE.TextureLoader().load(url),base=null,weight=null}={}){
   const look=SUNSET_LOOK,direction=skyDirection(SUN_BEARING,LIGHT_ELEVATION);
   let day=null,dome=null,active=false,farOwned=false,amount=0,dayFar=4200,skyline=null,landmarks=null,evening=false;
   const fog=new THREE.Fog(look.fog.color,look.fog.near,look.fog.far),background=new THREE.Color(look.background);
-  const mix=new THREE.Color(),toward=new THREE.Vector3();
+  const mix=new THREE.Color(),skyMix=new THREE.Color(),toward=new THREE.Vector3();
   const buildDome=()=>{
     const map=load(assetUrl(SKY_ASSET));map.colorSpace=THREE.SRGBColorSpace;map.wrapS=THREE.RepeatWrapping;map.anisotropy=4;
     // Painted colours, shown as they are: no fog, no light, no tone mapping. Drawn first and never written to the depth buffer.
@@ -77,7 +79,7 @@ export function createSunset(scene,{hemi,sun,shadow},{load=url=>new THREE.Textur
       hemi.color.set(look.hemisphere.sky);hemi.groundColor.set(look.hemisphere.ground);hemi.intensity=look.hemisphere.strength;
       shadow?.setDirection(direction);
     }else{
-      scene.background=mix.clone().copy(day.background?.isColor?day.background:background).lerp(background,t);
+      scene.background=skyMix.copy(day.background?.isColor?day.background:background).lerp(background,t);
       scene.fog=fog;
       fog.color.copy(day.fog?.color??fog.color).lerp(mix.set(look.fog.color),t);fog.near=lerp(day.fog?.near??look.fog.near,look.fog.near,t);fog.far=lerp(day.fog?.far??look.fog.far,look.fog.far,t);
       sun.color.copy(day.sun).lerp(mix.set(look.sun.color),t);sun.intensity=lerp(day.sunStrength,look.sun.strength,t);
@@ -85,6 +87,7 @@ export function createSunset(scene,{hemi,sun,shadow},{load=url=>new THREE.Textur
       shadow?.setDirection(toward.copy(shadow.authored??direction).lerp(direction,t).normalize());
     }
     if(dome){dome.visible=true;dome.material.opacity=t;}
+    if(base)return; // the clock lights the towers and landmarks
     skyline?.setGlow(look.glow*t);
     const night=t>.5;if(night!==evening){evening=night;landmarks?.setEvening(night);}
   };
@@ -93,12 +96,13 @@ export function createSunset(scene,{hemi,sun,shadow},{load=url=>new THREE.Textur
     hemi.color.copy(day.sky);hemi.groundColor.copy(day.ground);hemi.intensity=day.hemiStrength;
     shadow?.setDirection(null);
     if(dome)dome.visible=false;
+    if(base)return;
     skyline?.setGlow(0);if(evening){evening=false;landmarks?.setEvening(false);}
   };
   const apply=t=>{
     if(t>0&&!active){
       active=true;
-      day={background:scene.background,fog:scene.fog,sun:sun.color.clone(),sunStrength:sun.intensity,sky:hemi.color.clone(),ground:hemi.groundColor.clone(),hemiStrength:hemi.intensity};
+      day=base?.()??{background:scene.background,fog:scene.fog,sun:sun.color.clone(),sunStrength:sun.intensity,sky:hemi.color.clone(),ground:hemi.groundColor.clone(),hemiStrength:hemi.intensity};
       if(!dome)buildDome();
     }
     if(t>0){amount=t;blend(t);}
@@ -110,9 +114,11 @@ export function createSunset(scene,{hemi,sun,shadow},{load=url=>new THREE.Textur
     attach(parts){skyline=parts.skyline??null;landmarks=parts.landmarks??null;if(active){skyline?.setGlow(look.glow*amount);evening=amount>.5;landmarks?.setEvening(evening);}},
     update(position,camera){
       if(!position)return;
-      const t=sunsetAmount(position[0],position[1]);
-      // Nothing to redo while the light is where it was (the day's or the sunset's).
+      const t=sunsetAmount(position[0],position[1])*(weight?weight():1),live=base?.();
+      // Nothing to redo while the light is where it was (the day's or the sunset's); with a clock the day's light keeps moving.
+      if(active&&live)day=live;
       if(t!==amount||(t>0&&!active)||(t===0&&active))apply(t);
+      else if(active&&live)blend(t);
       // The far plane reaches past the towers of the west side of downtown, seen from across the valley.
       if(camera){
         if(t>0&&!farOwned){dayFar=camera.far;farOwned=true;}
