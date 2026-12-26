@@ -10,40 +10,52 @@
 <body>
   <main id="app">
     <div id="game" aria-label="3D scene of Toronto"></div>
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark">◆</span><div><span class="brand-name">TORONTO LIVE</span><span id="brand-region" class="brand-sub">TORONTO · DEMO</span></div></div>
-      <div class="header-actions">
-        <button id="btn-recenter" class="small-button" type="button" aria-label="Recenter camera">
-          <span aria-hidden="true">📷</span>
-        </button>
-        <button id="btn-run-mode" class="small-button run-mode-button" type="button" aria-pressed="false" aria-label="Run mode">↟ Run</button>
-        <button id="btn-help" class="small-button" aria-label="Help">?</button>
-        <button id="btn-config" class="small-button" type="button" aria-label="Settings">⚙ <span class="desktop-only">Config</span></button>
-        <button id="btn-map" class="small-button" aria-controls="map-panel" aria-expanded="false" aria-label="Show map">⌖ <span class="desktop-only">Map</span></button>
-        <span id="wallet-chip" class="small-button wallet-chip" role="status" aria-label="Wallet: 10 dollars"><span aria-hidden="true">💵</span> <span id="wallet-amount">$10</span></span>
-        <button id="btn-objectives" class="small-button" type="button" aria-label="Open objectives">🎯 <span class="desktop-only">Objectives</span> <span id="objectives-count" hidden>1</span></button>
-        <button id="btn-bag" class="small-button bag-button" type="button" aria-label="Open bag">🎒 <span class="desktop-only">Bag</span> <span id="bag-count">0</span></button>
-        <button id="btn-album" class="small-button album-button" aria-label="Open album">✦ <span class="desktop-only">Memories</span> <i id="album-bar" aria-hidden="true"></i><span id="album-count">0%</span></button>
+    <header class="hud-top">
+      <div class="hud-logo" aria-label="Toronto Open World">
+        <svg class="logo-skyline" viewBox="0 0 120 56" aria-hidden="true"><path d="M58 4h3l.6 17h-4.2zM54 21h11v4H54zM53 25h13l-1 5H54z"/><path d="M4 52V44l5-3v-5h6v5l4 2v-5l6-2v7h5V38l5-4v18zM84 52V36l5-3 3 3v-6h6v10l4-3 4 3v-4h6v20z"/><path d="M2 52h116" class="logo-ground"/></svg>
+        <div><strong>Toronto</strong><span>Open World <svg class="leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 4 2.6-1-.7 5.4 3.2-2.7.6 2.4 2.7-.4-1 3.5 1.4 1-5.3 4 .8 2.2-4.5-.5.1 3.5h-1.4l.1-3.5-4.5.5.8-2.2-5.3-4 1.4-1-1-3.5 2.7.4.6-2.4 3.2 2.7L8.3 5l2.6 1z"/></svg></span></div>
+      </div>
+      <div id="clock-pill" class="clock-pill" role="status" aria-live="off" data-period="afternoon">
+        <svg id="clock-icon" class="clock-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="clock-text"><span id="clock-period">Afternoon</span> <span id="clock-time">14:35</span></span>
+        <svg class="clock-cal" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="clock-date">Wed, Dec 23</span>
+      </div>
+      <div id="compass" class="hud-compass" role="img" aria-label="Facing N">
+        <i class="compass-pointer" aria-hidden="true"></i>
+        <span data-point="N" class="current">N</span><span data-point="NE">NE</span><span data-point="E">E</span><span data-point="SE">SE</span><span data-point="S">S</span><span data-point="SW">SW</span><span data-point="W">W</span><span data-point="NW">NW</span>
+      </div>
+      <div class="hud-actions">
+        <button id="btn-recenter" class="hud-round touch-only" type="button" aria-label="Recenter camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <span id="wallet-chip" class="hud-pill wallet-chip" role="status" aria-label="Wallet: 10 dollars"><svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M14.5 9.5c-.6-.8-1.5-1.2-2.5-1.2-1.4 0-2.4.7-2.4 1.8 0 2.7 5 1.5 5 4 0 1.1-1.1 1.9-2.6 1.9-1.1 0-2.1-.5-2.7-1.4"/></svg><span id="wallet-amount">$10</span></span>
+        <button id="btn-notifications" class="hud-round" type="button" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21a2 2 0 0 0 4 0"/></svg><i id="notification-dot" class="hud-dot" hidden></i></button>
+        <button id="btn-config" class="hud-pill hud-settings" type="button" aria-label="Settings (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.5 2.4 2.8-.6.8 2.7 2.7.8-.6 2.8 2.4 1.5-2.4 1.5.6 2.8-2.7.8-.8 2.7-2.8-.6L12 21.2l-1.5-2.4-2.8.6-.8-2.7-2.7-.8.6-2.8L2.4 12l2.4-1.5-.6-2.8 2.7-.8.8-2.7 2.8.6z"/></svg><kbd>Esc</kbd></button>
       </div>
     </header>
-    <div class="scene-tag"><span class="sun-icon" id="scene-tag-icon">✺</span> <span id="scene-tag-text">AN AFTERNOON IN TORONTO</span></div>
-    <section id="mission-card" class="mission-card hidden" aria-label="Mission">
+    <div class="hud-left">
+    <section id="mission-card" class="mission-card hidden" aria-label="Current objective">
       <button id="mission-toggle" type="button" aria-controls="mission-details" aria-expanded="false">
         <span id="mission-short">A discovery</span><span id="mission-progress" aria-label="0 of 1 memories">0/1</span>
         <span class="mission-chevron" aria-hidden="true">⌄</span>
       </button>
       <div id="mission-details">
+        <p class="eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg>Current Objective</p>
         <h1 id="mission-title">A small discovery</h1>
         <p id="mission-desc">Look for a faint glow on the path near the Nature Centre.</p>
-        <span id="mission-state" class="mission-state" role="status">◌ IN PROGRESS</span>
+        <span id="mission-state" class="mission-state" role="status"><i aria-hidden="true"></i>In Progress</span>
+        <span class="mission-stamp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 4 2.6-1-.7 5.4 3.2-2.7.6 2.4 2.7-.4-1 3.5 1.4 1-5.3 4 .8 2.2-4.5-.5.1 3.5h-1.4l.1-3.5-4.5.5.8-2.2-5.3-4 1.4-1-1-3.5 2.7.4.6-2.4 3.2 2.7L8.3 5l2.6 1z"/></svg></span>
       </div>
     </section>
+      <aside id="navigation-hud" class="navigation-hud" aria-live="polite" hidden></aside>
+    </div>
     <div id="objective" class="objective hidden" role="status" aria-live="polite"><span id="objective-icon" aria-hidden="true">◎</span><span id="objective-text">Walk to High Park station</span><span id="objective-distance"></span></div>
     <div id="effect-hud" class="effect-hud hidden" role="status" aria-live="off"><span id="effect-label">Speed Boost · 2× · 05:00</span></div>
     <div id="job-hud" class="job-hud hidden" role="status" aria-live="polite"><span aria-hidden="true">📦</span><span id="job-hud-text">Deliver the parcel</span></div>
     <div id="station-label" class="station-label hidden" aria-hidden="true"><strong>High Park Station</strong><small>TTC · Line 2 Bloor–Danforth</small></div>
-    <div class="compass" id="compass">N</div>
-    <div class="side-rail"><span class="rail-label">EXPLORE · DISCOVER · REMEMBER</span></div>
+    <nav class="hud-menu" aria-label="Game menu">
+      <button id="btn-map" class="menu-item" type="button" aria-controls="map-panel" aria-expanded="false" aria-label="Show map" aria-keyshortcuts="M"><span class="menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2zM9 4.5v13M15 6.5v13"/></svg></span><span class="menu-label">Map</span><kbd>M</kbd></button>
+      <button id="btn-bag" class="menu-item bag-button" type="button" aria-label="Open inventory" aria-keyshortcuts="I"><span class="menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5V5a4 4 0 0 1 8 0v1.5M6 7h12a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a2 2 0 0 1 2-2zM8 14h8M9 17h6"/></svg><b id="bag-count" class="menu-count">0</b></span><span class="menu-label">Inventory</span><kbd>I</kbd></button>
+      <button id="btn-album" class="menu-item album-button" type="button" aria-label="Open memories" aria-keyshortcuts="J"><span class="menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg></span><span class="menu-label">Memories<span class="album-meter"><i id="album-bar" aria-hidden="true"></i></span></span><kbd>J</kbd><span id="album-count" class="menu-sub">0%</span></button>
+      <button id="btn-objectives" class="menu-item" type="button" aria-label="Open objectives" aria-keyshortcuts="O"><span class="menu-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 3h6v3H9zM8.5 11l1.2 1.2 2-2M8.5 16l1.2 1.2 2-2M13.5 11.5H16M13.5 16.5H16"/></svg><i id="objectives-count" class="hud-dot" hidden></i></span><span class="menu-label">Objectives</span><kbd>O</kbd></button>
+    </nav>
     <div id="ferry-ride" class="ferry-ride hidden" role="status" aria-live="polite"><span id="ferry-ride-label">Ferry</span><div class="ferry-ride-bar"><span id="ferry-ride-fill"></span></div><button id="ferry-skip" type="button">Skip crossing</button></div>
     <div id="streetcar-info" class="streetcar-info hidden" role="status" aria-live="polite"><b>512</b><span id="streetcar-label"></span></div>
     <div id="memory-aura" class="memory-aura hidden" aria-hidden="true"><div class="memory-aura-dark"></div></div>
@@ -52,10 +64,25 @@
       <button id="minimap-button" class="minimap-button hidden" type="button" aria-label="Open full map" aria-controls="map-panel" aria-expanded="false">
         <canvas id="minimap-canvas" aria-hidden="true"></canvas><kbd aria-hidden="true">M</kbd>
       </button>
-      <div class="place-label"><span class="place-dot"></span><div><span id="street-name" class="street-name" role="status" aria-live="polite" aria-label="Current street" hidden></span><strong id="place-name">Toronto</strong><small id="position-text">Exploring...</small></div></div></div>
-    <aside id="navigation-hud" class="navigation-hud" aria-live="polite" hidden></aside>
+      <div class="place-label"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg><div><span id="street-name" class="street-name" role="status" aria-live="polite" aria-label="Current street" hidden></span><span class="place-row"><strong id="place-name">Toronto</strong><small id="position-text">Exploring...</small></span></div></div></div>
     <div id="mobile-controls" class="mobile-controls"><div class="joystick" id="joystick"><div id="stick" class="joystick-stick"></div></div><button id="mobile-run" class="run-button" type="button" aria-label="Run mode" aria-pressed="false">↟</button></div>
-    <footer class="footer-bar"><span id="data-status" aria-live="polite">Loading scene...</span><a id="osm-attribution" class="hidden" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a><span id="performance">— FPS</span><span class="desktop-only">WASD move · Mouse look · Shift run · E interact · M map · I album · B bag · O objectives</span></footer>
+    <div class="move-hud">
+      <button id="btn-run-mode" class="move-run" type="button" aria-pressed="false" aria-label="Run mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="M5 12l3-2.5 3.5-.8 2 2.8 3 .7M11.5 8.7l-1.2 4.3 3.4 2.5.5 4.5M10.3 13L7 16.5l-2.5.5M16.5 12.3l2.5 1"/></svg></button>
+      <div class="move-mode"><strong id="move-mode-label">Walking</strong><small id="move-mode-hint">Shift to Run</small></div>
+      <aside id="speed-panel" class="speed-panel" aria-label="Test speed control">
+        <button class="speed-header" type="button" data-toggle aria-controls="speed-panel-body" aria-expanded="true" aria-label="Minimize speed control">
+          <strong>Speed <span data-multiplier>1×</span></strong><span class="speed-chevron" data-chevron aria-hidden="true">⌃</span>
+        </button>
+        <div id="speed-panel-body" data-body>
+          <output class="speed-actual" data-actual>Current: 0.0 u/s</output>
+          <label for="speed-slider">Test multiplier</label>
+          <input id="speed-slider" type="range" min="1" max="15" step="0.5" value="1" />
+          <div class="speed-buttons"><button type="button" data-minus aria-label="Decrease speed">−</button><button type="button" data-normal aria-label="Back to normal speed (1×)"><span class="desktop-only">Normal </span>1×</button><button type="button" data-plus aria-label="Increase speed">+</button></div>
+          <p data-configured></p>
+        </div>
+      </aside>
+    </div>
+    <footer class="hud-footer"><span id="data-status" aria-live="polite">Loading scene...</span><a id="osm-attribution" class="hidden" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a><span id="performance">— FPS</span></footer>
     <div id="modal-layer" class="modal-layer hidden"><div class="modal-backdrop" id="modal-backdrop"></div><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button id="modal-close" class="close-button" aria-label="Close">×</button><div id="modal-content"></div></section></div>
     <div id="map-backdrop" class="map-backdrop hidden" aria-hidden="true"></div>
     <section id="map-panel" class="map-panel hidden" role="dialog" aria-modal="true" aria-labelledby="map-title">
@@ -67,18 +94,6 @@
         <p id="map-note" class="map-note">Illustrative map</p>
       </div>
     </section>
-    <aside id="speed-panel" class="speed-panel" aria-label="Test speed control">
-      <button class="speed-header" type="button" data-toggle aria-controls="speed-panel-body" aria-expanded="true" aria-label="Minimize speed control">
-        <span><strong>Speed <span data-multiplier>1×</span></strong><output class="speed-actual" data-actual>Current: 0.0 u/s</output></span>
-        <span class="speed-chevron" data-chevron aria-hidden="true">⌃</span>
-      </button>
-      <div id="speed-panel-body" data-body>
-        <label for="speed-slider">Test multiplier</label>
-        <input id="speed-slider" type="range" min="1" max="15" step="0.5" value="1" />
-        <div class="speed-buttons"><button type="button" data-minus aria-label="Decrease speed">−</button><button type="button" data-normal aria-label="Back to normal speed (1×)"><span class="desktop-only">Normal </span>1×</button><button type="button" data-plus aria-label="Increase speed">+</button></div>
-        <p data-configured></p>
-      </div>
-    </aside>
     <div id="scene-transition" class="scene-transition" style="opacity:1"><div id="loading-scene" aria-hidden="true"><div class="ls-picture">
         <img class="ls-street" src="/assets/loading/street.webp" width="1672" height="941" alt="" fetchpriority="high"/>
         <i class="ls-dusk"></i><i class="ls-lamp" style="left:31.6%;top:33%"></i><i class="ls-lamp near" style="left:91.1%;top:19%"></i><i class="ls-beacon"></i>
