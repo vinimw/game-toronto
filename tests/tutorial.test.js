@@ -72,3 +72,64 @@ test('every tip has a drawing, a side, words, and a real HUD button when it poin
   // Narrators alternate, so the two voices take turns.
   TIPS.slice(1).forEach((tip,i)=>assert.notEqual(tip.who,TIPS[i].who,tip.id));
 });
+
+// The locked house (spec 0182), with the real memories of the game.
+import {memories} from '../src/memories.js';
+import {homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_LABEL} from '../src/tutorial/tutorial.js';
+import {createGameState} from '../src/game-state.js';
+
+const points=memories.filter(m=>m.regionId==='parkwood-home').map(memory=>({memory,position:[0,0]}));
+const memStorage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+
+test('the house has six memories; while locked only the bed is left, and after the bed all six are back',()=>{
+  assert.equal(points.length,6);
+  assert.deepEqual(homeMemoryPoints(points,true).map(p=>p.memory.id),[BED_MEMORY]);
+  assert.equal(homeMemoryPoints(points,false).length,6);
+});
+
+test('while locked the door answers with a notice and every other spot offers nothing; the markers of the others stay quiet',()=>{
+  assert.equal(homeOfferWhileLocked('door').label,LOCK_LABEL);
+  for(const spot of ['stove','coffee','table','phone','balcony','bathtub','bed',undefined])assert.equal(homeOfferWhileLocked(spot),null,String(spot));
+  const open=id=>false,quiet=markerUnlocked(open,true);
+  assert.equal(quiet(BED_MEMORY),false);          // the bed marker still glows
+  assert.equal(quiet('home-balcony'),true);       // the others show as already open (nothing to find yet)
+  assert.equal(markerUnlocked(open,false)('home-balcony'),false);
+});
+
+test('a new journey is locked, skipping keeps it locked, a reload in the middle keeps the step, the bed memory opens everything',()=>{
+  const storage=memStorage(),state=createGameState(storage);
+  const mk=()=>createTutorial({progress:()=>state.state.progress,save:()=>state.save(),isUnlocked:id=>state.state.unlockedMemories.includes(id)});
+  let tutorial=mk();
+  assert.equal(tutorial.isNewPlayer(state.state),true);
+  tutorial.start();tutorial.advance();tutorial.advance();
+  // Reload in the middle: a new game state reads the same save.
+  const again=createGameState(storage);
+  tutorial=createTutorial({progress:()=>again.state.progress,save:()=>again.save(),isUnlocked:id=>again.state.unlockedMemories.includes(id)});
+  assert.equal(tutorial.position.index,2);assert.equal(tutorial.locksHome(),true);
+  tutorial.skip();assert.equal(tutorial.locksHome(),true);assert.equal(tutorial.tip.id,'bed');
+  const third=createGameState(storage);
+  const afterReload=createTutorial({progress:()=>third.state.progress,save:()=>third.save(),isUnlocked:id=>third.state.unlockedMemories.includes(id)});
+  assert.equal(afterReload.tip.id,'bed');assert.equal(afterReload.locksHome(),true);
+  third.unlockMemory(BED_MEMORY);
+  assert.equal(afterReload.locksHome(),false);assert.equal(afterReload.tip,null);
+});
+
+test('a player with a saved journey is never locked in',()=>{
+  // An old save: memories found, no tutorial key.
+  const storage=memStorage();
+  const first=createGameState(storage);first.unlockMemory('home-bed');first.unlockMemory('second-cup');
+  const saved=createGameState(storage);
+  const tutorial=createTutorial({progress:()=>saved.state.progress,save:()=>saved.save(),isUnlocked:id=>saved.state.unlockedMemories.includes(id)});
+  assert.equal(tutorial.isNewPlayer(saved.state),false);assert.equal(tutorial.locksHome(),false);assert.equal(tutorial.tip,null);
+  // An old save with progress but no memory yet (only arrivals): no tutorial key means it is never locked unless it is started.
+  const walker=createGameState(memStorage());walker.markArrival('parkwood-6');
+  const t2=createTutorial({progress:()=>walker.state.progress,save:()=>walker.save(),isUnlocked:()=>false});
+  assert.equal(t2.locksHome(),false);
+  // An old save with no memory but a walk through the city is not new either.
+  const city=createGameState(memStorage());city.markArrival('high-park-station');
+  assert.equal(t2.isNewPlayer(city.state),false);
+  assert.equal(t2.isNewPlayer(walker.state),true); // only the apartment so far
+  // The test link on a save that already found the bed: it restarts the tips but the house is open.
+  const link=createTutorial({progress:()=>saved.state.progress,save:()=>saved.save(),isUnlocked:id=>saved.state.unlockedMemories.includes(id)});
+  link.start();assert.equal(link.locksHome(),false);
+});

@@ -23,9 +23,8 @@ import {createWorldMarkers} from './world-markers.js';
 import {homeEntry} from './parkwood.js';
 import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
-import {createTutorial} from './tutorial/tutorial.js';
+import {createTutorial,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
-import {BED_MEMORY} from './tutorial/tips.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -1032,7 +1031,7 @@ function worldInteraction([x,z]){
   if(stats.home){
     const near=stats.home.near([x,z]);
     // Spec 0182: until the first memory is found only the bed matters; the door says so and everything else offers nothing.
-    if(tutorialLocksHome())return near?.id==='door'?{kind:'home',homeId:'door',label:'Find your first memory at the bed'}:null;
+    if(tutorialLocksHome())return homeOfferWhileLocked(near?.id);
     const offer=near&&homeActions.at(near.id);
     return offer?{kind:'home',homeId:near.id,label:offer.label}:null;
   }
@@ -1067,7 +1066,7 @@ const farewellFlagValue=farewellFlag(flags.get('farewell'));
 const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked});
 const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
 // While the house is locked the bed is the only memory in it.
-const memoryPointsNow=()=>{const points=stats?.memoryPoints??[];return tutorialLocksHome()?points.filter(point=>point.memory.id===BED_MEMORY):points;};
+const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocksHome());
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
   modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading});
@@ -1135,7 +1134,7 @@ async function leaveHome(){
   if(cancelled)showToast('You left before it was ready. Nothing was charged.',3500);
 }
 function runHomeAction(id){
-  if(tutorialLocksHome()){showToast('Find your first memory at the bed before you go out.',3500);return;}
+  if(tutorialLocksHome()){showToast(LOCK_TOAST,3500);return;}
   const offer=homeActions.at(id);
   if(!offer)return;
   if(offer.use){
@@ -2304,7 +2303,7 @@ function animate(now){
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],tutorialLocksHome()?id=>id!==BED_MEMORY||isUnlocked(id):isUnlocked,camera);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(isUnlocked,tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
   tutorialUi.update();
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
