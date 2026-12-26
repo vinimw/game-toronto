@@ -3,6 +3,7 @@ import {AURA_REACH,hasAura,memoryAura} from './memory-aura.js';
 
 // Spec 0152: a soft round light (white in the middle, clear at the edge), tinted by each material. One small texture for every marker.
 function glowTexture(){
+  if(typeof document==='undefined')return null; // tests run without a page
   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
   const context=canvas.getContext('2d'),gradient=context.createRadialGradient(32,32,0,32,32,32);
   gradient.addColorStop(0,'rgba(255,255,255,1)');gradient.addColorStop(.35,'rgba(255,255,255,.45)');gradient.addColorStop(1,'rgba(255,255,255,0)');
@@ -11,6 +12,7 @@ function glowTexture(){
 }
 // A column of light: bright at the foot, fading to nothing at the top.
 function beamTexture(){
+  if(typeof document==='undefined')return null; // tests run without a page
   const canvas=document.createElement('canvas');canvas.width=4;canvas.height=64;
   const context=canvas.getContext('2d'),gradient=context.createLinearGradient(0,64,0,0);
   gradient.addColorStop(0,'rgba(255,255,255,.9)');gradient.addColorStop(1,'rgba(255,255,255,0)');
@@ -19,6 +21,7 @@ function beamTexture(){
 }
 // The postcard that forms at the spot: cream paper, a thin border, a stamp, writing lines and a small heart. Drawn once, shared by every marker.
 function postcardTexture(){
+  if(typeof document==='undefined')return null; // tests run without a page
   const canvas=document.createElement('canvas');canvas.width=300;canvas.height=200;
   const c=canvas.getContext('2d');
   c.fillStyle='#fbf1da';c.fillRect(0,0,300,200);
