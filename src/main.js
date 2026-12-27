@@ -3,8 +3,10 @@ import {createMontclairCoyotes} from './montclair-coyotes.js';
 import {createCoyoteDemo} from './coyote-demo.js';
 import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
-import {torontoArrivals,closestArrival,reachedArrivals} from './toronto-objectives.js';
+import {torontoArrivals,reachedArrivals} from './toronto-objectives.js';
 import {spawnPoint} from './spawn-link.js';
+import {hotDogStandAnchors,hotDogStandPlaces} from './hot-dog-stand.js'; // Spec 0211
+const ALL_JOB_ROUTES={...JOB_ROUTES,...PARK_JOB_ROUTES};
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
@@ -16,7 +18,9 @@ import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAd
 import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
-import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
+import {JOB_POINTS,PARK_JOB_POINTS,ALL_JOB_POINTS,resolvePoint,pointById} from './job-points.js';
+import {JOB_ROUTES} from './job-routes.js';
+import {PARK_JOB_ROUTES} from './park-job-routes.js';
 import {timHortonsShops} from './tim-hortons.js';
 import {TIM_STOREFRONTS} from './toronto-buildings.js';
 import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
@@ -44,9 +48,11 @@ import {createStreetcarView,angleDelta,STREETCAR_VIEW} from './streetcar-camera.
 import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
-import {FLAGS,LEVELS,createSettings} from './settings.js';
-import {createStreetSounds} from './street-sounds.js';
+import {CHOICES,FLAGS,LEVELS,createSettings} from './settings.js';
+import {MUSIC_TRACKS,createStreetSounds} from './street-sounds.js';
+import {BED_RADIUS,createCitySounds} from './city-sounds.js'; // spec 0197
 import {createStreetcarSounds} from './streetcar-sounds.js';
+import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
@@ -65,11 +71,14 @@ import './loading-screen.css';
 import './subway-travel.css';
 import './farewell/farewell.css';
 import {SceneManager,freeSpot} from './scene-manager.js';
-import {regionManifest} from './regions.js';
+import {regionManifest,GATE_AURA} from './regions.js';
 import {DROP_OFF,createTrip,farewellFlag,farewellOpen} from './farewell/farewell-trip.js';
 import {createRoute} from './farewell/farewell-route.js';
 import {createFarewellCar} from './farewell/farewell-car.js';
 import {createFarewellScreen,farewellMenuMarkup} from './farewell/farewell-screen.js';
+import {STOPS,FARE,createBusTrip,otherStop,standPoint,rightOf,busRoute,leaveS,LEAVING,busGate,setBusGate} from './bus/bus-line.js'; // Spec 0204
+import {signalGate,BUS_PRIORITY} from './bus/bus-signals.js'; // Spec 0214
+import {createBusVehicle} from './bus/bus-vehicle.js';
 import {BILLY_BISHOP_REGION} from './exhibition-place.js';
 // Spec 0133: the airport region is the same city, opened at another entry.
 const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
@@ -92,7 +101,7 @@ import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
 import {createCharacter} from './character.js';
-import {finitePoint, resolveCamera, frameTiming, frameMetrics, normalizeMoveInput, projectCameraMovement} from './movement.js';
+import {finitePoint, resolveCamera, frameTiming, frameMetrics, normalizeMoveInput, projectCameraMovement, movementDelta} from './movement.js';
 import {bindGameControls,keyboardMovement,movementInput,wantsToRun} from './controls.js';
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
@@ -106,6 +115,7 @@ import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-pr
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {regionAssets,shouldPrefetch} from './preload-plan.js';
+import {parkIsExpanded} from './park-mode.js'; // spec 0210
 import {getCharacter,isCharacterId,characterAssets} from './characters/registry.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
@@ -128,15 +138,7 @@ if(debugPanel){
 const mobile=matchMedia('(pointer: coarse)').matches;
 const hud=createHud();
 const touchHud=matchMedia('(max-width: 600px), (pointer: coarse) and (max-width: 1024px)');
-const missionToggle=$('mission-toggle');
-function setMissionExpanded(value){
-  missionToggle.setAttribute('aria-expanded',String(value));
-  $('mission-details').hidden=!value;
-}
-setMissionExpanded(!touchHud.matches);
-missionToggle.addEventListener('click',()=>setMissionExpanded($('mission-details').hidden));
-touchHud.addEventListener('change',event=>{
-  setMissionExpanded(!event.matches);
+touchHud.addEventListener('change',()=>{
   speedPanel.setCollapsed(true);
 });
 let world,stats,note;
@@ -316,6 +318,27 @@ async function startGame(){
       afterFirstScene();
       return;
     }
+    // Spec 0211: `?spawn=hot-dog-stand` (or `hot-dog-stand-2` to `-6`) opens High Park with the character in front of that cart (owner test link).
+    if(/^hot-dog-stand(-[2-6])?(:counter)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
+      const spot=hotDogStandAnchors().find(a=>a.id===flags.get('spawn').replace(':counter','')+':counter');
+      await manager.load('high-park','toronto-gate',{keepProgress:true});
+      const [x,z]=spot.position;
+      avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+      avatar.root.rotation.y=current.yaw=spot.yaw;avatar.resetMotion();
+      Object.assign(view,current);recentering.reset();coupledRig.reset(spot.yaw);cameraClearance=null;
+      stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
+      showToast('Test link: you start in front of the hot dog stand in High Park.');
+      afterFirstScene();
+      return;
+    }
+    // Spec 0213: `?spawn=memory-woodbine` (and `-far`) opens the game on the boardwalk beside memory 23, in Woodbine Beach.
+    if(/^memory-woodbine(-far)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
+      await manager.load('woodbine-beach',flags.get('spawn').slice('memory-woodbine'.length)?'memory-far':'memory',{keepProgress:true});
+      boundaryToastAt=performance.now();
+      showToast('Test link: you start on the Woodbine Beach boardwalk, near the memory.');
+      afterFirstScene();
+      return;
+    }
     // Spec 0123: the game starts at home. Links and tools that name a place, and the demo map without the building, start outside.
     const homeOf=place=>startsAtHome?homeEntry(place.city?.landmarks?.landmarks):null;
     await manager.load('toronto','start',{keepProgress:true,behind:place=>Boolean(homeOf(place))});
@@ -406,7 +429,7 @@ function afterFirstScene(){
   if(!shouldPrefetch({saveData:hint.saveData,verySlow:hint.verySlow,demo:flags.get('map')==='demo'}))return;
   void prefetchAssets(parkFiles(),{assets,idle:callback=>('requestIdleCallback' in window?requestIdleCallback(callback,{timeout:4000}):setTimeout(callback,400))});
 }
-const parkFiles=()=>regionAssets('high-park',{expanded:flags.get('park')==='expanded',quality});
+const parkFiles=()=>regionAssets('high-park',{expanded:parkIsExpanded(),quality});
 // Lets the loading screen repaint before a blocking step; never waits on a hidden tab.
 const nextPaint=()=>new Promise(resolve=>{
   const timer=setTimeout(resolve,120);
@@ -416,7 +439,7 @@ const nextPaint=()=>new Promise(resolve=>{
 // reuses whatever already reached the cache.
 async function downloadRegion(definition){
   if(flags.get('map')==='demo'||definition.id!=='high-park')return;
-  const paths=regionAssets(definition.id,{expanded:flags.get('park')==='expanded',quality});
+  const paths=regionAssets(definition.id,{expanded:parkIsExpanded(),quality});
   for(;;){
     try{await preloadAssets(paths,{assets,progress,concurrency:mobile?2:3});return;}
     catch(error){
@@ -528,7 +551,6 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${placeName}`;
     $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
-    $('mission-card').classList.toggle('hidden',world.home||!stats.memoryPoints.length);
     showStationObjective(world.city&&isCityRegion(active.id)?world.city:null,active.scene);
     if(mapOpen)drawExpandedMap();
   },
@@ -536,21 +558,10 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
 for(const resource of snowfall.resources)manager.sharedResources.add(resource); // spec 0172: the flakes outlive each region's scene
 updateMemoryProgress();
 function updateMemoryProgress(){
-  // The mission card is about the park's memory; the owner's own (specs 0118 and 0142) only count in the album.
-  const mission=memories.filter(memory=>memory.regionId==='high-park'),count=mission.filter(memory=>isUnlocked(memory.id)).length;
   // The button says how much of what can be found is found; the album counts its blocks, empty ones included.
   const {found,total,percent}=memoryProgress(gameState.state,memories);
   $('album-count').textContent=percent+'%';$('album-bar').style.width=percent+'%';
   $('btn-album').setAttribute('aria-label',`Open memories, ${found} of ${total} memories found`);
-  $('mission-progress').textContent=count+'/'+mission.length;
-  $('mission-progress').setAttribute('aria-label',count+' of '+mission.length+' memories');
-  if(mission.length&&count===mission.length)completeMission();
-}
-function completeMission(){
-  $('mission-short').textContent='Memory found';
-  $('mission-title').textContent='Memory found ✦';
-  $('mission-desc').textContent='A special moment is now part of your album. You can revisit it whenever you like.';
-  $('mission-state').textContent='Completed'; $('mission-state').classList.add('completed');
 }
 // Walk to High Park Station (docs/specs/0015), then Keele and Dundas West (spec 0018). Separate
 // from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
@@ -560,7 +571,7 @@ let discoveryMarkers=[]; // spec 0043: landmark arrivals (the CN Tower)
 let cnTowerAt=null; // the tower's centre (local x, z), for the camera's look-up
 const hasArrived=id=>gameState.hasArrived(id);
 function showStationObjective(city,scene=null){
-  arrivalList=torontoArrivals(city);
+  arrivalList=city?torontoArrivals(city):manager.active?.id==='high-park'?hotDogStandPlaces():[]; // Spec 0211: in High Park the map lists the hot dog carts
   {const t=city?.landmarks?.landmarks?.find(l=>l.id==='cn-tower'),r=t?.points.slice(0,-1);cnTowerAt=r?r.reduce((m,p)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]):null;}
   for(const m of discoveryMarkers)m.marker.dispose();
   discoveryMarkers=!scene?[]:arrivalList.filter(a=>a.landmark).map(a=>{const [x,z]=a.destination,marker=createDiscoveryMarker([x,z],stats.terrain?.at(x,z)??0);
@@ -569,9 +580,8 @@ function showStationObjective(city,scene=null){
   ferryTerminals=stats.streaming?.ferry?.terminals??ferryRegistry(city); // specs 0073/0074: terminals, anchors and routes (same water as the scene)
   reconcileOnLoad(gameState);setupFerry();syncGateBarriers(true);renderBagCount();setupWorldInteractions(city,scene);
   stationObjective=arrivalList.length?city:null;
-  $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
-  if(stationObjective)renderObjective();
+  renderObjective();
 }
 // Spec 0181: the main objective (`src/tutorial/main-objective.js`): the chip and Objectives show it, a click draws or hides its route.
 const mainObjective=createMainObjective({progress:()=>gameState.state.progress,save:()=>gameState.save()});
@@ -588,31 +598,16 @@ function toggleObjectiveRoute(on=null){
 const chipRoute=()=>navigation?.target.hint?toggleHintRoute(false):toggleObjectiveRoute();
 $('objective').addEventListener('click',chipRoute);
 $('objective').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();chipRoute();}});
-let objectiveId=null; // chosen once and kept until she gets there, so it does not change while she walks
-const currentObjective=()=>arrivalList.find(a=>a.id===objectiveId&&!hasArrived(a.id))??null;
 function renderObjective(){
   const main=mainObjective.current(),hintRoute=navigation?.target.hint?navigation.target:null;
-  // Spec 0181: a main objective (a tip gave it) takes the chip; clicking it draws the route.
-  // Spec 0194: while the route of a paid hint is on the map, the chip is the hint's and clicking it hides that route.
+  // The chip only shows a real objective: a paid hint's route (spec 0194) or the main objective a tip gave (spec 0181).
+  // There is no automatic "walk to the next station" objective any more. Clicking the chip draws or hides the route.
+  $('objective').classList.toggle('hidden',!stationObjective||!(main||hintRoute));
   $('objective').classList.toggle('routable',Boolean(main||hintRoute));$('objective').tabIndex=main||hintRoute?0:-1;
-  if(hintRoute){
-    objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
-    $('objective-text').textContent=hintRoute.text;$('objective').title='Click to hide the route';
-    return;
-  }
-  if(main){
-    objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
-    $('objective-text').textContent=main.text;$('objective').title=navigation?.target.id===mainObjective.target()?.id?'Click to hide the route':'Click to show the route on the map';
-    return;
-  }
-  const {x,z}=avatar.root.position,next=closestArrival(arrivalList,hasArrived,[x,z]),done=!next;objectiveId=next?.id??null;
-  $('objective').classList.toggle('done',done);
-  $('objective-icon').textContent=done?'✓':'◎';
-  const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
-  const finale=arrivalList.some(a=>a.id==='cn-tower')?'You reached the CN Tower':arrivalList.some(a=>a.id==='union-station')?'You reached Union Station':'You reached the Bloor stations';
-  $('objective-text').textContent=done?finale:next.objective??`Walk to ${next.name}${next.full.endsWith(" Station")?" station":""}`;
-  if(done)$('objective-distance').textContent='· head back to the park whenever you like';
-  $('objective').title=last?`Last arrival: ${last.full}`:'';
+  $('objective').classList.remove('done');$('objective-icon').textContent='◎';
+  if(hintRoute){$('objective-text').textContent=hintRoute.text;$('objective').title='Click to hide the route';return;}
+  if(main){$('objective-text').textContent=main.text;$('objective').title=navigation?.target.id===mainObjective.target()?.id?'Click to hide the route':'Click to show the route on the map';return;}
+  $('objective-text').textContent='';$('objective-distance').textContent='';$('objective').title='';
 }
 const stationLabelPoint=new THREE.Vector3();
 // Spec 0077: the label names the station's own line(s) (it said Line 2 for every station).
@@ -626,7 +621,8 @@ function updateStationObjective(position){
     else if(!mainObjective.current())$('objective-distance').textContent='· '+Math.round(d)+' m';
   }
   // After a reload the hint (saved) puts its route back once, when the city is ready and nothing else is routed.
-  if(!hintRouteRestored&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=true;if(!navigation)toggleHintRoute(true);}
+  // Spec 0210: also once on each new world (arriving in High Park puts the hint's route back, from the gate to the memory).
+  if(hintRouteRestored!==world&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=world;if(!navigation)toggleHintRoute(true);}
   if(!stationObjective)return;
   const main=mainObjective.current();
   if(main&&!manager.loading){
@@ -640,8 +636,6 @@ function updateStationObjective(position){
     discoveryMarkers.find(m=>m.id===arrival.id)?.marker.setVisited(true);
   }
   for(const m of discoveryMarkers)m.marker.update(performance.now()/1000);
-  const next=currentObjective();
-  if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
   // Floating name over the nearest entrance while it is near and in front of the camera.
   let nearest=null,best=60;
   for(const arrival of arrivalList){const [ex,ez]=arrival.entrance,d=Math.hypot(ex-position[0],ez-position[1]);if(d<best){best=d;nearest=arrival;}}
@@ -787,6 +781,8 @@ function showConfig(){
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
   }</div>${
     Object.entries(LEVELS).map(([key,level])=>`<label class="config-level"><span>${level.label}</span><input data-level="${key}" type="range" min="0" max="1" step="0.05" value="${settings.get(key)}"${settings.get(level.flag)?'':' disabled'}></label>`).join('')
+  }${
+    Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
@@ -819,6 +815,7 @@ function showConfig(){
     applyVolume();
   };
   for(const slider of $('modal-content').querySelectorAll('[data-level]'))slider.oninput=()=>{settings.set(slider.dataset.level,slider.valueAsNumber);applyVolume();};
+  for(const select of $('modal-content').querySelectorAll('[data-choice]'))select.onchange=()=>{settings.set(select.dataset.choice,select.value);applyVolume();};
   for(const {id,play} of gestureActions){
     $(id).onclick=()=>{
       if(!manager.loading&&!metroBusy&&play()){
@@ -853,7 +850,7 @@ function toggleMap(force){
   $('map-backdrop').classList.toggle('hidden',!open);
   for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  if(open){$('map-nearest-metro').classList.toggle('hidden',Boolean(world?.home)||!metroStations.some(s=>s.ready));mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
   else if(!manager.loading){
     const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
     trigger.focus({preventScroll:true});
@@ -889,8 +886,10 @@ $('action-btn').addEventListener('click',interact);
 // Spec 0099: the 512 St Clair streetcar. streetcar-ride.js decides when she may step in or out; this moves her with the car, turns the
 // camera with it and writes the labels. Riding locks her movement, not the camera.
 let streetcarAction=null,streetcarCheck=0,streetcarSaved=null;
-const streetcarService=()=>stats?.streaming?.streetcar??null;
-const ridingStreetcar=()=>Boolean(streetcarService()?.ride.active);
+// Spec 0202: two lines can be boarded, the 512 on St Clair Ave and the 510 on Spadina Ave. `streetcarService()` is the one she rides now.
+const streetcarServices=()=>[stats?.streaming?.streetcar,stats?.streaming?.spadinaCar].filter(Boolean);
+const streetcarService=()=>streetcarServices().find(s=>s.ride.active)??null;
+const ridingStreetcar=()=>Boolean(streetcarService());
 // The streetcar's own view (streetcar-camera.js): `streetcarBlend` goes to 1 as she steps in and back to 0 (her camera) once she is out.
 const streetcarView=createStreetcarView();
 let streetcarBlend=0,streetcarShot=null;
@@ -925,26 +924,30 @@ function rideStreetcar(dt){
     const visited={'St Clair Station':'st-clair-station','St Clair West Station':'st-clair-west-station'}[stop?.name];
     if(visited)gameState.markStationVisited(visited);
   }
-  if(pose.done){endStreetcarRide();showToast(`${stop?.name??'St Clair Ave'} · St Clair streetcar`,3500);}
+  if(pose.done){endStreetcarRide();showToast(`${stop?.name??service.line.street+' Ave'} · ${service.line.street} streetcar`,3500);}
 }
 // What the action button offers at the streetcar, and the line above it (the wait on a platform, the next stop aboard).
 function updateStreetcarHud(dt,blocked){
-  const service=streetcarService(),show=Boolean(service)&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy&&!farewellRide;
+  const services=streetcarServices(),show=services.length>0&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy&&!farewellRide;
   streetcarAction=null;
-  let text='';
-  if(show&&service.ride.active){
-    const {ride}=service,stop=ride.next;
+  let text='',number='512';
+  const riding=streetcarService();
+  if(show&&riding){
+    const service=riding,{ride}=service,stop=ride.next;number=service.line.number;
     if(ride.canAlight)streetcarAction={label:'Get off · '+ride.car.stop.name,run:()=>ride.alight()};
-    text=ride.phase!=='riding'||!stop?'St Clair':ride.car.stop?`${stop.name} · ${ride.car.state==='open'?'doors open':ride.car.state==='opening'?'doors opening':'doors closing'}`:`Next stop · ${stop.name}`;
+    text=ride.phase!=='riding'||!stop?service.line.street:ride.car.stop?`${stop.name} · ${ride.car.state==='open'?'doors open':ride.car.state==='opening'?'doors opening':'doors closing'}`:`Next stop · ${stop.name}`;
   }else if(show&&!blocked){
-    const at=[avatar.root.position.x,avatar.root.position.z],offer=service.offer(at);
-    if(offer)streetcarAction={label:'Board streetcar · to '+offer.stop.towards,run:()=>boardStreetcar(service)};
-    const stop=offer?.stop??service.waitingAt(at);
-    if(stop)text=offer?`${stop.name} · doors open`:stop.last?'Last stop · board on the other platform':`To ${stop.towards} · ${waitLabel(service.sim.wait(stop))}`;
+    const at=[avatar.root.position.x,avatar.root.position.z];
+    for(const service of services){
+      const offer=service.offer(at),stop=offer?.stop??service.waitingAt(at);
+      if(offer)streetcarAction={label:'Board streetcar · to '+offer.stop.towards,run:()=>boardStreetcar(service)};
+      if(stop){text=offer?`${stop.name} · doors open`:stop.last?'Last stop · board on the other platform':`To ${stop.towards} · ${waitLabel(service.sim.wait(stop))}`;number=service.line.number;break;}
+    }
   }
   streetcarCheck-=dt;
   const label=$('streetcar-label');
   if(label.textContent!==text&&(streetcarCheck<=0||streetcarAction||!text)){label.textContent=text;streetcarCheck=.5;}
+  if(text)$('streetcar-badge').textContent=number;
   $('streetcar-info').classList.toggle('hidden',!text);
 }
 // Spec 0074 (V8): the ferry. The state machine is ferry-transport.js; this is its player, camera and
@@ -1081,12 +1084,29 @@ function refreshWorld(){
 function setupWorldInteractions(city,scene){
   worldMarkers?.dispose();worldMarkers=null;placedShops=[];homeDoor=null;jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;backpackTried=null;backpackWaits=0;
   renderWallet();applyEffects(true);
-  if(!city?.landmarks||!scene){updateJobHud();if(avatar?.hasBackpack)avatar.setBackpackWorn(gameState.itemCount(PARCEL)>0);return;} // a region without the city's jobs: the bag still follows the parcel
+  if(!city?.landmarks||!scene){
+    updateJobHud();if(avatar?.hasBackpack)avatar.setBackpackWorn(gameState.itemCount(PARCEL)>0);
+    // Spec 0211: High Park has no city jobs, but it has six hot dog carts (one product, bought from the action key) and three delivery points of its own.
+    if(scene&&manager.active?.id==='high-park'){
+      placedShops=resolveShops(hotDogStandAnchors());
+      for(const p of PARK_JOB_POINTS)jobPositions[p.id]=[...p.xz];
+      jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES});
+      const notice=jobs.reconcile();renderBagCount();
+      worldMarkers=createWorldMarkers();
+      for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
+      for(const p of PARK_JOB_POINTS)worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
+      worldMarkers.add({id:'receiver',kind:'receiver',at:[0,0],badge:'check'});
+      scene.add(worldMarkers.root);
+      refreshWorld();
+      if(notice)setTimeout(()=>showToast(notice,5000),1200);
+    }
+    return;
+  } // a region without the city's jobs: the bag still follows the parcel
   const anchors=spawnAnchors(city.landmarks);hintAnchors=anchors;
   placedShops=resolveShops(anchors,[...SHOPS,...timHortonsShops()]); // spec 0198: one shop per Tim Hortons
   const stations=(city.corridorStations??[]).map(s=>({id:s.id,destination:s.destination}));
   for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
-  jobs=createJobs(gameState,economy,{positions:jobPositions});
+  jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES}); // spec 0211: a job begun in High Park survives a visit to the city
   const notice=jobs.reconcile();renderBagCount();
   worldMarkers=createWorldMarkers();
   for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
@@ -1094,6 +1114,7 @@ function setupWorldInteractions(city,scene){
   if(homeDoor?.enabled)worldMarkers.add({id:'home-door',kind:'home',at:homeDoor.exteriorArrival.position});
   const counter=ferryTerminals.find(t=>t.kind==='counter');
   if(counter)worldMarkers.add({id:'ferry-counter',kind:'counter',at:counter.anchor});
+  for(const id of Object.keys(STOPS))worldMarkers.add({id:'bus:'+id,kind:'bus',at:standPoint(id)}); // Spec 0204: the gold glow of a place she can use
   for(const p of JOB_POINTS)if(p.giver&&jobPositions[p.id])worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
   worldMarkers.add({id:'receiver',kind:'receiver',at:[0,0],badge:'check'});
   scene.add(worldMarkers.root);
@@ -1121,6 +1142,9 @@ function worldInteraction([x,z]){
     const [hx,hz]=homeDoor.exteriorArrival.position,d=Math.hypot(hx-x,hz-z);
     if(d<=homeDoor.trigger.radius)found.push({d,kind:'enter-home',label:homeDoor.label});
   }
+  // Spec 0204: the bus stops: the action is offered only while a bus stands there with its doors open.
+  const bus=busService()?.offer([x,z]);
+  if(bus?.canBoard)found.push({d:bus.d,kind:'bus',stopId:bus.id,label:`Take the bus · $${FARE} · to ${bus.stop.towards}`});
   for(const m of worldMarkerList){
     const d=Math.hypot(m.at[0]-x,m.at[1]-z);
     if(d<=SHOP_RADIUS)found.push({d,kind:m.kind,pointId:m.pointId,label:m.kind==='giver'?`Ask about work (+${money(PRICES.delivery)})`:`Deliver package (+${money(PRICES.delivery)})`});
@@ -1134,6 +1158,7 @@ function runWorldInteraction(action){
     if(choice.mode==='direct')buyProduct(action.shop,choice.productId);else showShopMenu(action.shop);
   }else if(action.kind==='enter-home')void enterHome();
   else if(action.kind==='home')runHomeAction(action.homeId);
+  else if(action.kind==='bus')boardBus(action.stopId);
   else if(action.kind==='giver')showJobOffer(action.pointId);
   else if(action.kind==='receiver')deliverParcel(action.pointId);
 }
@@ -1202,7 +1227,7 @@ function kreamResume(){
 }
 // Spec 0188: paid hints. The button next to the bell asks his card; paying (or earning the money by delivering, as a mission) gives the hint of the first memory
 // she has not found, with its place as the main objective. All the rules are in src/hints/hints.js; this is only the glue to the card, the wallet and the map.
-let hintAnchors=[],hintRouteRestored=false;
+let hintAnchors=[],hintRouteRestored=null; // spec 0210: `hintRouteRestored` is the world whose route was last put back
 const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
   spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
@@ -1215,7 +1240,11 @@ if(import.meta.env.DEV){
   if(flags.get('objective')==='streetcar')mainObjective.give('st-clair-station');
 }
 const avatarAt=()=>[avatar.root.position.x,avatar.root.position.z];
+// Spec 0213: a hint can point into another region (`go.region`, Woodbine Beach). From the city the way there is the subway, so the route leads to the nearest station
+// (the card says where to ride); inside that region it is the plain spot; in any other region there is nothing to route to.
+const hintByMetro=go=>go.region==='woodbine-beach'&&manager.active?.id!==go.region;
 function hintPlace(go){
+  if(hintByMetro(go))return manager.active?.id==='toronto'?nearestMetroTarget(avatarAt())?.destination?.slice()??null:null;
   if(go.at)return go.at;
   if(go.anchor)return hintAnchors.find(a=>a.id===go.anchor)?.position?.slice()??null;
   if(go.arrival)return arrivalList.find(a=>a.id===go.arrival)?.destination?.slice()??null;
@@ -1229,6 +1258,13 @@ function hintTarget(){
   const phase=hints.phase();
   if(phase==='active'){
     const hint=hints.activeHint(),at=hint&&hintPlace(hint.go);
+    const subway=hint&&hintByMetro(hint.go);
+    if(subway)return {id:'hint:'+hint.memory,name:'Subway station',text:`Find the memory: ${hint.place}. Ride the subway, Line 2 to Woodbine Station`,destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,walkOnly:true,metro:true,
+      reached:'You are at the station. Take the subway and choose Woodbine Station on Line 2.'};
+    // Spec 0210: a place inside High Park: until she is in the park the route leads to its gate (the arch of the "Enter High Park" portal).
+    if(at&&hint.go.region&&manager.active?.id!==hint.go.region)return {id:'hint:'+hint.memory+':gate',name:'the High Park gate',text:`Find the memory: ${hint.place}. First, go to the High Park gate`,
+      destination:GATE_AURA.center.slice(),entrance:GATE_AURA.center.slice(),arrivalRadius:6,objective:true,hint:true,
+      reached:'This is the High Park gate. Step into the arch to go in: the route to the memory starts inside.'};
     return at?{id:'hint:'+hint.memory,name:hint.place,text:`Find the memory: ${hint.place}`,destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,
       reached:'You are close. Look around: the memory is waiting right here.'}:null;
   }
@@ -1371,13 +1407,18 @@ function useHomeCamera(on){
 }
 const streetSounds=createStreetSounds(); // spec 0121
 const streetcarSounds=createStreetcarSounds(); // spec 0173
+const busSounds=createBusSounds(); // spec 0204
+const citySounds=createCitySounds(); // spec 0197
 const postcardSounds=createPostcardSounds(); // spec 0123
 const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
 function applyVolume(){
   stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
+  streetSounds?.setTrack(settings.get('musicTrack'));
   streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
   streetcarSounds?.setVolume(volumeOf('soundVolume'));
+  busSounds?.setVolume(volumeOf('soundVolume'));
+  citySounds?.setVolume(volumeOf('soundVolume'));
   postcardSounds?.setVolume(volumeOf('soundVolume'));
   memoryHum?.setVolume(volumeOf('soundVolume'));
 }
@@ -1421,6 +1462,7 @@ function runHomeAction(id){
 // words and the pause over it. Pausing sets the frame's time to zero, so the car, the traffic, the people and the sounds all stand still.
 // The ride saves no place (`currentPlace()`), so closing the game halfway brings her back at home, with nothing lost and nothing counted.
 const farewellScreen=createFarewellScreen($('app'));
+const busScreen=createFarewellScreen($('app'),{id:'bus-ride',label:'Bus ride',kicker:'On the bus'}); // Spec 0204: the same layer, for the bus
 function showFarewellMenu(){
   showModal(farewellMenuMarkup());
   const go=$('modal-content').querySelector('[data-farewell-go]');
@@ -1453,11 +1495,12 @@ function beginFarewellDrive(){
 }
 // Puts everything back as it was: the ride may end at the airport or on any failure.
 function endFarewellDrive(){
-  const ride=farewellRide;farewellRide=null;
-  farewellScreen.hide();stats.streaming?.setFrozen?.(false);stats.streaming?.setClearLane?.(null);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
+  const ride=farewellRide;farewellRide=null;busService()?.setRide(null);
+  farewellScreen.hide();busScreen.hide();stats.streaming?.setFrozen?.(false);stats.streaming?.setClearLane?.(null);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
   if(ride){current.distance=ride.camera.distance;current.pitch=ride.camera.pitch;Object.assign(view,{distance:current.distance,pitch:current.pitch});}
   return ride;
 }
+if(import.meta.env.DEV)window.busReview={service:()=>busService(),board:boardBus,get leaving(){return busLeaving;}};
 if(import.meta.env.DEV)window.farewellReview=Object.assign(()=>farewellRide&&{share:farewellRide.trip.share,distance:farewellRide.trip.distance,ease:farewellRide.ease,speed:farewellRide.trip.speed,paused:farewellRide.trip.paused},{seek:d=>farewellRide?.trip.seek(d)});
 function rideFarewell(dt){
   const ride=farewellRide,{trip,car,route}=ride,art=stats.streaming;
@@ -1478,9 +1521,14 @@ function rideFarewell(dt){
     const p=route.pose(Math.min(route.length,trip.distance+gap));
     if(art?.carAt?.(p.x,p.z,1.3)!=null){follow=Math.max(0,Math.min(1,(gap-6)/12));break;}
   }
+  // Waiting a long time with nothing but a car beyond a crossing in the way (a parked one): it goes on after a while, like the cars do.
+  ride.idle=trip.speed<.4&&!trip.paused?(ride.idle??0)+dt:0;if(ride.exitSkip>0)ride.exitSkip-=dt;if(ride.idle>30){ride.exitSkip=20;ride.idle=0;}
   ride.blocked=follow<.5?ride.blocked+dt:0;
   if(ride.blocked>4){ride.skip=7;ride.blocked=0;}
-  ride.ease+=((built?follow:Math.min(follow,.1))-ride.ease)*Math.min(1,dt*3);
+  // A bus also keeps to the traffic lights (Spec 0214): `busGate` says how much speed the road ahead allows (it brakes for a red light and never stops inside a crossing).
+  // It also queues behind a bus that stands in its lane at the stop it is rolling into, instead of driving through it.
+  const signal=ride.kind==='bus'?Math.min(busGate(ride.stop,trip.distance,route.pose(Math.min(route.length,trip.distance+12)),{route,speed:trip.speed,blocked:ride.exitSkip>0?null:(x,z)=>art?.carAt?.(x,z,1.6)!=null}),busService()?.queue(trip.pose)??1):1;
+  ride.ease+=((built?Math.min(follow,signal):Math.min(follow,signal,.1))-ride.ease)*Math.min(1,dt*3);
   trip.step(dt,ride.ease);
   const pose=trip.pose,height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
   // The car stands on the ground exactly. The camera's target (the hidden passenger) follows it a little behind, so the drop at the end of
@@ -1491,8 +1539,8 @@ function rideFarewell(dt){
   car.place(pose,y,Math.atan2(height(front.x,front.z)-height(back.x,back.z),5));
   avatar.root.position.set(pose.x,ride.eye,pose.z);avatar.root.rotation.y=pose.yaw;
   current.yaw=advanceCameraYaw(current.yaw,pose.yaw,dt,{rate:2.2});
-  farewellScreen.update();
-  if(trip.done&&(ride.hold+=dt)>2.6)finishFarewell();
+  (ride.kind==='bus'?busScreen:farewellScreen).update();
+  if(trip.done&&(ride.hold+=dt)>(ride.kind==='bus'?1.4:2.6)){if(ride.kind==='bus')finishBusRide();else finishFarewell();}
 }
 // She gets out at the drop-off, on the road's paving beside or behind the car (never on the verge), facing the terminal. The airport's own
 // arrival (its text and its progress, spec 0133) happens by itself when she stands there.
@@ -1507,6 +1555,83 @@ function finishFarewell(){
   recentering.reset();coupledRig.reset(DROP_OFF.yaw);cameraClearance=null;
   gameState.save();
   setTimeout(()=>ride.car.dispose(),60000); // the car waits where she left it
+}
+// Spec 0204: the bus between Union Station and the Coca-Cola Coliseum. The stops and their buses live in the scene (src/bus/); the ride is the
+// farewell ride's: she is hidden, the camera follows the bus along the road (bus-route.json) and she steps out on the other stop's kerb.
+const busService=()=>stats?.streaming?.bus??null;
+setBusGate(({route,distance,speed,blocked})=>signalGate(route,distance,{speed,blocked,priority:BUS_PRIORITY}));
+function boardBus(stopId){
+  const service=busService();if(!service||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar())return;
+  const offer=service.offer([avatar.root.position.x,avatar.root.position.z]);
+  if(!offer||offer.id!==stopId||!offer.canBoard)return;
+  // The fare is charged only as she steps in; with too little money nothing is charged and nothing starts.
+  const paid=economy.debit(FARE,{eventId:economy.nextEventId('bus'),reason:'bus'});
+  if(!paid.ok){busMoneyTip();return;}
+  renderWallet();startBusRide(stopId);
+}
+// Not enough money: her tip card (the one of the shops) says how much is missing and offers to mark the nearest delivery pickup on the map.
+function busMoneyTip(){
+  const at=[avatar.root.position.x,avatar.root.position.z],missing=Math.max(1,FARE-economy.balance());
+  const near=worldMarkerList.filter(marker=>marker.kind==='giver'&&marker.at).sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0];
+  if(jobs?.active?.()||!near){showToast(`The bus costs $${FARE}. You need $${missing} more.`,4500);return;}
+  moneyTip.offer({shopName:'the bus',missing,giverName:near.name,memoryLocked:false,position:at,onAccept(){pinPickup(near);}});
+}
+function startBusRide(stopId){
+  const service=busService();service.take(stopId);service.setRide(otherStop(stopId));
+  controls.reset();hideToast();moneyTip.hide();$('action-wrap').classList.add('hidden');
+  const trip=createBusTrip(stopId),route=trip.route,car=createBusVehicle({destination:STOPS[stopId].towards}),pose=trip.pose;
+  manager.active.scene.add(car.root);
+  farewellRide={kind:'bus',stop:stopId,trip,car,route,ease:1,hold:0,blocked:0,skip:0,camera:{distance:current.distance,pitch:current.pitch}};
+  const y=stats.standAt?.(pose.x,pose.z)??stats.terrain?.at(pose.x,pose.z)??0;
+  car.place(pose,y);
+  avatar.root.position.set(pose.x,y,pose.z);avatar.root.rotation.y=pose.yaw;avatar.root.visible=false;avatar.resetMotion();
+  current.yaw=view.yaw=pose.yaw;current.distance=Math.max(current.distance,11);current.pitch=.3;
+  Object.assign(view,{distance:5,pitch:current.pitch});
+  recentering.reset();coupledRig.reset(pose.yaw);cameraClearance=null;
+  $('app').classList.add('farewell-ride');
+  busScreen.show(trip,{onPause:paused=>stats.streaming?.setFrozen?.(paused),title:'Bus to '+STOPS[stopId].towards});
+}
+// She steps out at the kerb of the stop it arrived at, facing the pavement; the bus pulls away along its own way.
+const busLeaving=[];
+function finishBusRide(){
+  const ride=endFarewellDrive();if(!ride)return;
+  const dest=otherStop(ride.stop),pose=ride.trip.pose,right=rightOf(pose),forward=[Math.sin(pose.heading),Math.cos(pose.heading)];
+  const candidates=[standPoint(dest),...[[0,3.3],[-2.5,3.3],[2.5,3.3],[0,4.4],[-5,3.3],[5,3.3],[0,5.6]].map(([f,r])=>[pose.x+forward[0]*f+right[0]*r,pose.z+forward[1]*f+right[1]*r])];
+  const stand=at=>freeSpot(at,stats.canWalk),paved=at=>{const surface=stats.surfaceAt?.(at[0],at[1]);return !surface||surface==='pavement';};
+  const spot=candidates.map(stand).filter(Boolean).find(paved)??candidates.map(stand).find(Boolean)??[pose.x,pose.z];
+  const yaw=Math.atan2(right[0],right[1]);
+  avatar.root.position.set(spot[0],stats.standAt?.(...spot)??stats.terrain?.at(...spot)??0,spot[1]);
+  avatar.root.rotation.y=current.yaw=view.yaw=yaw;avatar.resetMotion();
+  recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+  busService()?.setRide(null);busService()?.take(dest);busLeaving.push({car:ride.car,dest,t:0});
+  showToast(`${STOPS[dest].name} · bus stop`,3500);
+  gameState.save();
+}
+// Spec 0204: the engine of the bus she rides (loud, from inside), the buses at the stops near her, and the air of their brakes and doors.
+function updateBusSounds(dt){
+  const service=busService(),position=[avatar.root.position.x,avatar.root.position.z],ride=farewellRide?.kind==='bus'?farewellRide:null;
+  const buses=service&&!ride?service.audible(position):[];
+  if(ride)buses.push({distance:0,aboard:true,v:ride.trip.paused?0:ride.trip.speed});
+  busSounds?.update(dt,{buses,cues:service?service.drainCues():[],active:!manager.loading&&!stats.home});
+}
+function updateBusLeaving(dt){
+  for(let i=busLeaving.length-1;i>=0;i--){
+    const item=busLeaving[i];item.t+=dt;
+    const u=Math.min(1,item.t/LEAVING),route=busRoute(STOPS[item.dest].ride),s=leaveS(u),p=route.pose(s);
+    const height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
+    const a=route.pose(Math.max(0,s-2.5)),b=route.pose(s+2.5);
+    item.car.place(p,height(p.x,p.z),Math.atan2(height(b.x,b.z)-height(a.x,a.z),5));
+    if(u>=1){item.car.dispose();busLeaving.splice(i,1);}
+  }
+}
+// The line above the action button near a stop: when the next bus comes (or that it is there).
+let busHudText='';
+function updateBusHud(blocked){
+  const service=busService(),show=Boolean(service)&&!blocked&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy&&!farewellRide;
+  const offer=show?service.offer([avatar.root.position.x,avatar.root.position.z]):null;
+  const text=offer?`${offer.stop.name} · ${offer.text}`:'';
+  if(text===busHudText)return;
+  busHudText=text;$('bus-label').textContent=text;$('bus-info').classList.toggle('hidden',!text);
 }
 function showHomeMenu(id,message=null){
   const menu=HOME_MENUS[id];
@@ -1643,12 +1768,11 @@ function showObjectives(confirming=false,message=''){
       :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`
     :`<p class="memory-copy">No delivery job right now. Look for a gold <b>?</b> on the map or in the streets: it marks someone with a parcel to deliver.</p>`;
   const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.id===mainObjective.target()?.id);
-  const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
     (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button>${kreamBusy()?' <button type="button" data-kream-leave>Leave mission</button>':''}</div></div>`:'')+
     (kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button> <button type="button" data-kream-leave>Leave mission</button></div></div>`:'')+
     `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection(`<button type="button" class="primary" data-hint-route>${navigation?.target.hint?'Hide route':'Show route on map'}</button> `)+
-    (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
+    (message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
   box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
   box.querySelector('[data-hint-route]')?.addEventListener('click',()=>{
@@ -1941,7 +2065,11 @@ function updateNavigation(position){
   if(world?.home)return; // the route outside waits for her
   if(navigationWorld!==world){
     stopNavigationWorker();
+    const wasHint=Boolean(navigation?.target.hint);
     navigation=null;navigationWorld=world;navigationAt=null;
+    // Spec 0210: a hint's route follows her through the High Park gate (and back): it is worked out again for the new world.
+    const next=wasHint&&hints.phase()==='active'?hintTarget():null;
+    if(next)navigation={target:next,points:null,steps:['Calculating route…']};
   }
   // Spec 0130: arriving at the chosen place takes the route, the minimap ring and the instruction card away.
   if(navigation&&!navigation.target.job&&navigation.target.destination&&
@@ -1971,6 +2099,7 @@ function updateNavigation(position){
       world:{bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),
         city:{sectors:world.city?.sectors,overview:world.city?.overview}},
       stations:metroStations,
+      ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null}}, // spec 0199
     });
     navigationGraph.onmessage=({data})=>{
       if(data.id!==navigationRequest)return;
@@ -1994,7 +2123,7 @@ function updateNavigation(position){
   navigationAt=[...position];
   navigationPending=true;
   navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
-    target:{name:navigation.target.name,destination:navigation.target.destination}});
+    target:{id:navigation.target.id,name:navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)}});
 }
 
 $('navigation-clear').addEventListener('click',()=>{
@@ -2081,6 +2210,20 @@ function selectMapTarget(target,{toggle=false}={}){
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
 }
+// Spec 0199: "Nearest subway" on the open map: the station closest to her (the ones she can enter) gets the walking route, and the map centres on it.
+function nearestMetroTarget([x,z]){
+  const open=metroStations.filter(s=>s.ready&&s.destination);
+  const station=open.sort((a,b)=>Math.hypot(a.destination[0]-x,a.destination[1]-z)-Math.hypot(b.destination[0]-x,b.destination[1]-z))[0];
+  return station?{id:'metro:'+station.id,name:station.name+' station',full:station.name+' station',destination:station.destination,entrance:station.destination,
+    arrivalRadius:4,walkOnly:true,metro:true}:null;
+}
+$('map-nearest-metro').addEventListener('click',()=>{
+  const target=nearestMetroTarget([avatar.root.position.x,avatar.root.position.z]);
+  if(!target){showToast('No subway station is open near here yet.',4000);return;}
+  mapCenter=[...target.entrance];mapRadius=450;
+  selectMapTarget(target);
+  setMapZoom('local');
+});
 // Spec 0131: the beach is a separate scene; the map shows the way there instead of a walking route.
 function showBeachRoute(){
   navigation=null;stopNavigationWorker();renderNavigationSteps();
@@ -2181,11 +2324,10 @@ function drawExpandedMap(){
   ensureMapDetail(world,refreshMapDetail);
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
-  const next=currentObjective();
   const position=[avatar.root.position.x,avatar.root.position.z];
   updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:false})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
   mapDrawnAt=performance.now();mapDrawCost=mapDrawnAt-drawStart;
   if(mapView&&mapZoom==='corridor'){const {width,height}=expandedCanvas.getBoundingClientRect();mapWhole={width,height,radius:mapView.radius};}
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
@@ -2201,6 +2343,7 @@ function travelMarkers(){
   if(world.city){
     for(const s of metroStations)if(s.ready)for(const site of portalSites(s))list.push({at:portalAura(site).center,kind:'subway'});
     for(const t of ferryTerminals)if(t.aura&&t.ready&&(t.kind==='gate'||t.kind==='dock'))list.push({at:t.anchor,kind:'ferry'});
+    for(const id of Object.keys(STOPS))list.push({at:standPoint(id),kind:'bus',name:STOPS[id].name+' · bus'}); // Spec 0204
   }
   travelMarkerCache={world,ferry:ferryTerminals.length,list};return list;
 }
@@ -2401,7 +2544,7 @@ if(reviewCapture){
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
-if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;}
+if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;window.citySoundReview=()=>citySounds?.state;window.busSoundReview=()=>busSounds?.state;}
 if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
@@ -2495,7 +2638,7 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
   showMetro(station);
 };
 if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,barriers:(stats?.streaming?.ferry?.barriers??[]).map(b=>({id:b.id,visible:b.arm.visible,solid:Boolean(stats.physicalObstacles.list().find(o=>o.id===b.obstacle.id))})),boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
-if(reviewCapture)window.streetcarReview=()=>{const s=streetcarService();return s&&{...s.stats,service:s,info:$('streetcar-label').textContent,action:streetcarAction?.label??null};};
+if(reviewCapture)window.streetcarReview=(which='')=>{const s=streetcarService()??(which==='spadina'?stats?.streaming?.spadinaCar:stats?.streaming?.streetcar)??null;return s&&{...s.stats,service:s,info:$('streetcar-label').textContent,action:streetcarAction?.label??null};};
 if(reviewCapture)window.spadinaReview=place=>{ // spec 0138: the 510, and one of them put on the track nearest to `place`
   const service=stats?.streaming?.spadinaCar;if(!service)return null;
   if(place){const s=service.line.route.project(place).s,next=service.line.stops.findIndex(t=>t.s>s);Object.assign(service.sim.cars[0],{s,next:next<0?service.line.stops.length:next,v:6,state:'running',hidden:false,door:0,stop:null});}
@@ -2613,13 +2756,15 @@ function animate(now){
   if(blocked)riverdaleSit.cancel();
   const toSeat=riverdaleSit.approach({position:previousPosition,yaw:avatar.root.rotation.y,dt});
   const motion=toSeat?{position:toSeat.position,speed:toSeat.speed,animationSpeed:toSeat.speed,heading:null}
-    :player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
+    :player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius,
+      pace:stats.streaming?.pace?.(previousPosition,movementDelta(command.right,command.forward,commandYaw,1,.05))??1}); // Spec 0208: ease off before a block that is not built
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
   }
   if(!manager.loading)presentServed();
   updateHome(dt);
+  updateBusLeaving(dt);
   if(ferryBusy)rideFerry(dt);
   else if(ridingStreetcar())rideStreetcar(dt);
   else if(farewellRide)rideFarewell(dt);
@@ -2660,6 +2805,12 @@ function animate(now){
   streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',
     surfaceAt:()=>stats.surfaceAt?.(avatar.root.position.x,avatar.root.position.z)??'pavement'});
   streetcarSounds?.update(dt,{services:[stats.streaming?.streetcar,stats.streaming?.spadinaCar],position:[avatar.root.position.x,avatar.root.position.z],aboard:streetcarService()?.ride.car??null,active:!manager.loading&&!stats.home});
+  updateBusSounds(dt);
+  {
+    const [px,pz]=[avatar.root.position.x,avatar.root.position.z],city=stats.streaming?.carsNear;
+    citySounds?.update(dt,{cars:city?stats.streaming.carsNear(px,pz,BED_RADIUS):[],position:[px,pz],yaw:view.yaw,park:manager.active.id==='high-park',
+      active:Boolean(city)&&!manager.loading&&!stats.home&&!metroBusy});
+  }
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
@@ -2737,6 +2888,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   nearWorld=!blocked&&!nearPortal&&!nearMetro&&!nearFerry?worldInteraction([avatar.root.position.x,avatar.root.position.z]):null;
   $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry&&!nearWorld)||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide);
   updateStreetcarHud(dt,blocked);
+  updateBusHud(blocked);
   if(streetcarAction){$('action-wrap').classList.remove('hidden');$('action-label').textContent=streetcarAction.label;}
   else if(nearPortal||nearMetro||nearFerry||nearWorld||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?(nearFerry.kind==='counter'?`Buy Toronto Islands ticket ($${PRICES.ferry})`:interactionLabel(nearFerry)):nearWorld?nearWorld.label:nearMemory.memory.shortTitle);
   hud.setHeading(cameraYaw);hud.setClock(gameClock.read());renderMoveMode();

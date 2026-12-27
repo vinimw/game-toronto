@@ -15,6 +15,7 @@ import {createWater} from './waterfront-geo.js';
 import {spanDecks} from './toronto-spans.js';
 import {signedArea} from './building-shape.js';
 import {FOOTPRINT,LEVEL_PLANE,toLocal} from './cne-midway.js'; // spec 0174
+import {levelCrescent} from './spadina-crescent.js'; // spec 0206
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
@@ -87,6 +88,21 @@ export function levelMidway(terrain,data,{margin=12}={}){
       const x=xAt(col);if(x<3700||x>4100)continue;
       const [u,v]=toLocal(x,z),d=Math.max(u0-u,u-u1,v0-v,v-v1,0);if(d>=margin)continue;
       const t=d/margin,w=1-t*t*(3-2*t),k=row*width+col,target=(h0+sx*(x-x0)+sz*(z-z0)+zero)*100;
+      data.heightsCm[k]=Math.round(data.heightsCm[k]+(target-data.heightsCm[k])*w);
+    }
+  }
+}
+// Spec 0193 (revisão 5): the forecourt of Gate 14 of the Rogers Centre. The HRDEM climbs 4 m along it (from Blue Jays Way's bridge to the south end), so a flat plaza and the door
+// floated over one end and sank into the other. The lot is levelled to the ground at the memory's spot (the street side), after the streets are regraded; over `margin` metres the ground blends back, and the streets are regraded after.
+export const GATE14_LEVEL={box:[5971,1150,5992,1172],margin:4,at:[5973.3,1161.8]};
+export function levelGate14(terrain,data,{box:[bx0,bz0,bx1,bz1],margin,at}=GATE14_LEVEL){
+  const {width,height,xAt,zAt}=terrain,zero=data.zeroMeters??0,h0=terrain.at(...at); // the level of the memory's spot, on the street side
+  for(let row=0;row<height;row++){
+    const z=zAt(row);if(z<bz0-margin||z>bz1+margin)continue;
+    for(let col=0;col<width;col++){
+      const x=xAt(col);if(x<bx0-margin||x>bx1+margin)continue;
+      const d=Math.hypot(Math.max(bx0-x,x-bx1,0),Math.max(bz0-z,z-bz1,0));if(d>=margin)continue;
+      const t=d/margin,w=1-t*t*(3-2*t),k=row*width+col,target=(h0+zero)*100;
       data.heightsCm[k]=Math.round(data.heightsCm[k]+(target-data.heightsCm[k])*w);
     }
   }
@@ -167,7 +183,11 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
   const patches=terrainPatches(data,terrain,roads),patchAt=(x,z)=>patches.find(p=>inPatch(p,x,z)); // spec 0109
   if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)&&!onSpan(r,landSpans)&&!(patches.length&&r.points?.length&&patchAt(...r.points[0]))),lake); // spec 0085: a bridge way is the deck's
-  const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
+  levelGate14(terrain,data); // spec 0193 (revisão 5): after the streets are regraded, which is what slopes the ground there
+  levelCrescent(terrain,data); // spec 0206: after the regrade, so the plane is fitted to the street that now rings the island
+  // Spec 0193: a retaining wall does not cross a street on a deck (Blue Jays Way over the rail corridor): its parapet stood through the road. Only that street: along the Spadina bridge the walls are the passage of spec 0187.
+  const decked=(x,z)=>roads.some(r=>r.elevated&&r.name==='Blue Jays Way'&&r.points.some((q,i)=>i&&segmentDistance([x,z],r.points[i-1],q)<(r.half??5)+7));
+  const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:(x,z)=>near(x,z)||decked(x,z)}));
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
   if(underpasses.length)carveUnderpasses(terrain,data,underpasses);

@@ -8,6 +8,7 @@ import {barrierSectors,buildBarriers} from './park-barriers.js';
 import {corridors,corridorModelKeys,loadCorridor} from './park-corridor-trees.js';
 import {buildGrenadierStop,cafeApronMaps,stopBounds} from './grenadier-stop.js';
 import {buildNorthernSports} from './park-sports.js';
+import {buildHotDogStand,STANDS,standBounds} from './hot-dog-stand.js'; // Spec 0211
 import {assetUrl} from './asset-url.js';
 import * as THREE from 'three';
 import {terrainSectors} from './high-park-terrain.js';
@@ -321,6 +322,18 @@ export function highParkStreaming(scene,world,sun,style,paths,activateEntrance,b
       const group=buildNorthernSports(world);
       return {root:group,mount(){scene.add(group);},estimatedGeometryBytes:estimatedGeometry(group),
         dispose(){group.removeFromParent();disposeScene(group);}};
+    },
+  });
+  // Spec 0211: the hot dog carts beside the paths. Each is one merged mesh, one sign texture and one low wall, loaded only when she is near.
+  for(const cartDef of STANDS)manifests.push({
+    id:'high-park:'+cartDef.id,bounds:standBounds(cartDef),loadRadius:110,keepRadius:180,lane:'stand',
+    lods:['high','balanced','low'],assets:{source:'Procedural street cart',shared:[]},
+    async load(signal,frame){
+      await frame();signal.throwIfAborted();
+      const stand=buildHotDogStand(cartDef);stand.root.position.y+=world.terrain.at(cartDef.x,cartDef.z);
+      return {root:stand.root,mount(){scene.add(stand.root);for(const obstacle of stand.obstacles)getPhysicalObstacles()?.add(obstacle);},
+        estimatedGeometryBytes:estimatedGeometry(stand.root),
+        dispose(){for(const obstacle of stand.obstacles)getPhysicalObstacles()?.remove(obstacle.id);stand.dispose();}};
     },
   });
   if(world.dataset==='high-park-expanded')manifests.push({

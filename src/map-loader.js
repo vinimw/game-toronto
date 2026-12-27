@@ -5,6 +5,9 @@ import {latLonToLocal,nearestOnPath} from './geo.js';
 import {createWalkTest} from './movement.js';
 import {createTerrain} from './high-park-terrain.js';
 import {HIGH_PARK_GATE} from './regions.js';
+import {installSignals} from './traffic-signals.js';
+import {roadIndexOf,roadsAround} from './ambient-roads.js';
+import {parkIsExpanded} from './park-mode.js';
 
 const snapshotPath='data/high-park.osm.json';
 
@@ -60,13 +63,16 @@ export async function loadTorontoCity(onProgress=()=>{}){
   // Spec 0019: the map's streets are their own file; the skyline (distant towers) too. Both are
   // scenery for the map and the horizon: the scene works without them.
   // Spec 0043: the CN Tower district's landmarks (OSM geometry for their models and collision).
-  const [overview,skyline,landmarks,landSpans]=await Promise.all([
+  const [overview,skyline,landmarks,landSpans,signalFile]=await Promise.all([
     data.overview?.file?readGeography(data.overview.file,report).catch(error=>{console.warn('Toronto: map streets unavailable.',error);return null;}):null,
     data.corridor?readGeography('data/toronto-skyline.json',report).catch(error=>{console.warn('Toronto: skyline unavailable.',error);return null;}):null,
     data.corridor?readGeography('data/toronto-landmarks.json',report).catch(error=>{console.warn('Toronto: landmarks unavailable.',error);return null;}):null,
-    data.overview?.file?readGeography('data/toronto-land-spans.json',report).catch(error=>{console.warn('Toronto: bridge decks unavailable.',error);return null;}):null]); // spec 0134
+    data.overview?.file?readGeography('data/toronto-land-spans.json',report).catch(error=>{console.warn('Toronto: bridge decks unavailable.',error);return null;}):null, // spec 0134
+    data.overview?.file?readGeography('data/toronto-signals.json',report).catch(error=>{console.warn('Toronto: traffic lights unavailable.',error);return null;}):null]); // spec 0196
   if(landmarks?.origin?.lat===world.origin.lat&&landmarks.origin.lon===world.origin.lon)world.city.landmarks=landmarks;
   if(data.overview?.file)world.city.overview=overview?.roads?{roads:overview.roads,drives:overview.drives??[],crossDrives:overview.crossDrives??[],bloorDrives:overview.bloorDrives??[],yongeDrives:overview.yongeDrives??[]}:{roads:[],drives:[],crossDrives:[],bloorDrives:[],yongeDrives:[]}; // specs 0096, 0109 and 0115: the carriageways cars drive on
+  // Spec 0196: the traffic lights of the whole map; their main street is worked out from the overview streets the first time a light is read.
+  if(signalFile?.signals?.length)installSignals(signalFile.signals,{roadsNear:(x,z,r)=>world.city.overview?.roads?.length?roadsAround(roadIndexOf(world.city.overview.roads),x,z,r):[]});
   if(skyline?.origin?.lat===world.origin.lat&&skyline.origin.lon===world.origin.lon)world.city.skyline=skyline;
   // Spec 0019: the crop covers the whole V4 corridor (`terrainBox`), not only the 0018 context.
   // Spec 0114: what the lookout of Riverdale Park sees (scenery: without it the area is still there, in daylight).
@@ -99,7 +105,7 @@ export async function loadTorontoCity(onProgress=()=>{}){
 export async function loadWorld(onProgress=()=>{}){
   if(globalThis.location && new URLSearchParams(location.search).get('map')==='demo')
     return {...makeDemoWorld(),fallbackReason:'Demo requested in the URL.'};
-  const expanded=globalThis.location&&new URLSearchParams(location.search).get('park')==='expanded';
+  const expanded=Boolean(globalThis.location)&&parkIsExpanded(); // spec 0210: the expanded park is the default; `?park=basic` opens the north snapshot
   if(expanded){
     let received=0;
     const report=bytes=>onProgress('Geographic data',received+=bytes);

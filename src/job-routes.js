@@ -3,8 +3,8 @@
 export const JOB_ROUTES=Object.freeze({
   'bloor-west-start':{'high-park-station':188,'keele-station':554},
   'high-park-station':{'bloor-west-start':188,'keele-station':700},
-  'keele-station':{'bloor-west-start':554,'high-park-station':700},
-  'dundas-west-station':{},
+  'keele-station':{'bloor-west-start':554,'high-park-station':700,'dundas-west-station':748},
+  'dundas-west-station':{'keele-station':748},
   'chinatown-spadina-dundas':{'chinatown-spadina-baldwin':226,'chinatown-baldwin-village':749,'chinatown-dundas-mccaul':562,'st-patrick-station':832},
   'chinatown-spadina-baldwin':{'chinatown-spadina-dundas':226,'chinatown-baldwin-village':529,'chinatown-dundas-mccaul':782,'st-patrick-station':991},
   'chinatown-baldwin-village':{'chinatown-spadina-dundas':749,'chinatown-spadina-baldwin':529,'chinatown-dundas-mccaul':263,'st-patrick-station':469,'queens-park-station':660},

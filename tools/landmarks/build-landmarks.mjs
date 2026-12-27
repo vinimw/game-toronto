@@ -30,6 +30,7 @@ import {buildLoblaws} from './loblaws.mjs';
 import {buildNoFrills} from './no-frills.mjs';
 import {buildVillageShop} from './village-shops.mjs';
 import {buildWychwoodLibrary} from './wychwood-library.mjs';
+import {buildReferenceLibrary} from './reference-library.mjs';
 import {ALL_SHOPS,shopById} from '../../src/village-shops.js';
 import {buildTowerHillPlaza} from './tower-hill-plaza.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
@@ -45,7 +46,7 @@ const world=torontoGround(JSON.parse(await readFile('public/data/toronto-terrain
 // Spec 0080: the Eglinton West models meet the runtime ground, streets regraded (map-loader.js passes the same roads).
 const overview=city.overview?.file?JSON.parse(await readFile('public/'+city.overview.file,'utf8')):null;
 const streetWorld=overview?torontoGround(JSON.parse(await readFile('public/data/toronto-terrain.json','utf8')),city.terrainBox,{underpasses:city.underpasses??[],cutWalls:city.cutWalls??[],roads:(overview.roads??[]).filter(r=>!r.walk)}):world;
-const REGRADED=new Set(['bishop-strachan','north-toronto-collegiate','ntci-athletics','st-monicas-church','ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre','street-grill-bar','japanese-yakitori-izakaya']); // spec 0083: Baldwin St is regraded too
+const REGRADED=new Set(['rogers-centre','bishop-strachan','north-toronto-collegiate','ntci-athletics','st-monicas-church','ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre','street-grill-bar','japanese-yakitori-izakaya']); // spec 0083: Baldwin St is regraded too
 const byId=Object.fromEntries(data.landmarks.map(l=>[l.id,l]));
 // Far models only where the landmark reads from far away (the tower, the stadium roof).
 const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildRogersCentre,['near','far']],
@@ -85,6 +86,7 @@ builders['bishop-strachan']=[buildBishopStrachan,['near','far']]; // spec 0104
 for(const id of CAMPUS_BUILDINGS){builders[id]=[buildCampusBuilding,['near','far']];REGRADED.add(id);} // spec 0147: the St. George campus
 builders['varsity-stadium']=[buildVarsityStadium,['near','far']];builders['back-campus-fields']=[buildBackCampusFields,['near','far']];REGRADED.add('varsity-stadium');REGRADED.add('back-campus-fields');
 builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0091
+builders['toronto-reference-library']=[buildReferenceLibrary,['near','far']];REGRADED.add('toronto-reference-library'); // spec 0208: 789 Yonge St meets the regraded Yonge St
 // Spec 0133: Exhibition Place and the airport's mainland terminal (the stadium and the arena read from afar).
 builders['bmo-field']=[buildBmoField,['near','far']];builders['coca-cola-coliseum']=[buildColiseum,['near','far']];
 builders['princes-gates']=[buildPrincesGates,['near']];builders['billy-bishop-terminal']=[buildBillyBishopTerminal,['near','far']];

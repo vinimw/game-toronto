@@ -31,3 +31,4 @@ Pedido do dono, com uma foto: os carros fazem meia-volta, e isso não deveria ac
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-27 · [0203](0203-semaforos-do-mapa-todo.md): os carros passam a parar, fazer fila e sair nos semáforos do mapa; carro preso mais de 45 s fora de sinal some.

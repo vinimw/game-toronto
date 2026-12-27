@@ -1,7 +1,8 @@
 import {TIM_HORTONS_STORES} from './tim-hortons-stores.js';
 import {TIM_HORTONS_RESIDENTS} from './tim-hortons-residents.js';
 import * as THREE from 'three';
-import {crossingPhase,watchLights} from './crossing-signals.js';
+import {signals as signalRegistry} from './traffic-signals.js';
+import {LensBatch,lensMaterial} from './signal-lenses.js';
 import {cornerPlan} from './street-corners.js';
 import {createGridIndex,pointsBounds} from './spatial-index.js';
 import {nearSegment,seeded} from './geo.js';
@@ -668,9 +669,9 @@ function signAtlas(stops){
 }
 
 export function buildStreetFurniture(world,plan,quality='high'){
-  const body=new Batch(),glow=new Batch(),signs=new Batch(),glass=new Batch(),lenses=new Map(),halos=[];
-  const lensOf=(phase,name)=>{const k=`${phase}:${name}`;if(!lenses.has(k))lenses.set(k,new Batch());return lenses.get(k);};
-  const box=new THREE.BoxGeometry(1,1,1),seg=quality==='low'?6:10;
+  const body=new Batch(),glow=new Batch(),signs=new Batch(),glass=new Batch(),lens=new LensBatch(),halos=[];
+  const crossings=signalRegistry(); // spec 0196: the heads read the crossing they stand at
+  const box=new THREE.BoxGeometry(1,1,1),seg=quality==='low'?6:10,disc=new THREE.CircleGeometry(1,8),plane=new THREE.PlaneGeometry(1,1);
   const cyl=new THREE.CylinderGeometry(1,1,1,seg).translate(0,.5,0);
   const taper=new THREE.CylinderGeometry(.6,1,1,seg).translate(0,.5,0);
   const ring=new THREE.TorusGeometry(.26,.025,6,18);
@@ -683,35 +684,54 @@ export function buildStreetFurniture(world,plan,quality='high'){
     const [x,y,z]=at(group,lx,ly,lz);batch.add(geometry,place(x,y+groundY(group.x,group.z),z,group.yaw+yaw,scale,pitch,roll),color);
   };
   // Toronto signals: yellow housings, black backplates with a yellow border, on grey steel poles.
-  const head=(group,[lx,ly,lz],yaw=0,phase=null)=>{const lit=phase===null?'green':null;
+  // A lit lens of a crossing (spec 0196): its own disc, a hair in front of the dark one, shown by the shader while its group has that colour.
+  const lensPiece=(group,geometry,[lx,ly,lz],scale,kind,crossing,grp,yaw=0)=>{
+    const [x,y,z]=at(group,lx,ly,lz);lens.addLens(geometry,place(x,y+groundY(group.x,group.z),z,group.yaw+yaw,scale),kind,crossing,grp);
+  };
+  const head=(group,[lx,ly,lz],yaw=0,crossing=null,grp=0)=>{
     piece(group,box,[lx,ly,lz],[.62,1.32,.06],YELLOW,body,yaw);
     piece(group,box,[lx,ly,lz+.01],[.52,1.22,.07],BLACK,body,yaw);
     piece(group,box,[lx,ly,lz+.14],[.34,1.02,.26],YELLOW,body,yaw);
     const c=Math.cos(yaw),s=Math.sin(yaw);
     [['red',.34],['amber',0],['green',-.34]].forEach(([name,dy])=>{
-      const color=name===lit?{red:0xff3b2a,amber:0xffb01f,green:0x39e07c}[name]:0x2a2a28;
-      piece(group,cyl,[lx+.29*s,ly+dy,lz+.29*c],[.12,.05,.12],color,name===lit?glow:body,yaw,Math.PI/2);
-      // Spec 0109: a head of Yonge & Sheppard has its lit lenses apart, a hair in front, shown in turn (crossing-signals.js).
-      if(phase!==null)piece(group,cyl,[lx+.3*s,ly+dy,lz+.3*c],[.12,.05,.12],{red:0xff3b2a,amber:0xffb01f,green:0x39e07c}[name],lensOf(phase,name),yaw,Math.PI/2);
+      // A head outside every mapped crossing keeps its old green lens.
+      const lit=!crossing&&name==='green';
+      piece(group,cyl,[lx+.29*s,ly+dy,lz+.29*c],[.12,.05,.12],lit?0x39e07c:0x2a2a28,lit?glow:body,yaw,Math.PI/2);
+      if(crossing)lensPiece(group,disc,[lx+.345*s,ly+dy,lz+.345*c],[.115,.115,1],name,crossing,grp,yaw);
     });
   };
   for(const signal of plan.signals){
     const height=signal.vehicle?6.4:3.4,g={x:signal.x,z:signal.z,yaw:signal.yaw};
     piece(g,taper,[0,0,0],[.12,height,.12],GREY);
     piece(g,cyl,[0,0,0],[.2,.25,.2],GREY);
-    // Pedestrian head across the crosswalk: lit orange hand above, white walker below.
+    // Pedestrian head across the crosswalk: the orange hand above, the white walker below. At a mapped crossing they follow its cycle (walk while the traffic
+    // that runs the way she walks has green, the hand flashes on amber, solid after); elsewhere the hand stays lit.
+    const crossing=crossings.near(signal.x,signal.z,45);
     piece(g,box,[0,2.6,.2],[.42,.78,.3],YELLOW);
-    piece(g,box,[0,2.78,.36],[.3,.3,.02],0xff7a1a,glow);
-    piece(g,box,[0,2.42,.36],[.3,.3,.02],0x2b2b2b);
+    if(crossing){
+      const walk=crossings.groupOf(crossing,Math.sin(signal.yaw),Math.cos(signal.yaw));
+      piece(g,box,[0,2.78,.36],[.3,.3,.02],0x2b2b2b);piece(g,box,[0,2.42,.36],[.3,.3,.02],0x2b2b2b);
+      lensPiece(g,plane,[0,2.78,.375],[.26,.26,1],'hand',crossing,walk);
+      lensPiece(g,plane,[0,2.42,.375],[.26,.26,1],'walk',crossing,walk);
+    }else{
+      piece(g,box,[0,2.78,.36],[.3,.3,.02],0xff7a1a,glow);
+      piece(g,box,[0,2.42,.36],[.3,.3,.02],0x2b2b2b);
+    }
     piece(g,box,[0,3.0,.08],[.06,.06,.25],GREY);
     if(signal.vehicle){
       // Mast arm over the road, two heads facing oncoming traffic.
       const arm={x:signal.x,z:signal.z,yaw:signal.armYaw};
       piece(arm,box,[0,6.1,signal.arm/2],[.14,.14,signal.arm],GREY);
       piece(arm,box,[0,5.6,signal.arm*.25],[.05,1,.05],GREY,body,0,0,0);
-      const face=signal.roadYaw-signal.armYaw,phase=crossingPhase(signal.x,signal.z,Math.sin(signal.roadYaw),Math.cos(signal.roadYaw));
-      for(const t of [.55,.92])head(arm,[0,5.35,signal.arm*t],face,phase);
-      head(g,[0,4.3,-.25],face,phase);
+      const face=signal.roadYaw-signal.armYaw,grp=crossing?crossings.groupOf(crossing,Math.sin(signal.roadYaw),Math.cos(signal.roadYaw)):0;
+      // Spec 0203: a head faces one way of the street, so each one has another at its back for the traffic coming the other way (the same light:
+      // both ways of a street are one group), a little behind so the two backplates never share a plane.
+      const both=(parent,[lx,ly,lz])=>{
+        head(parent,[lx,ly,lz],face,crossing,grp);
+        head(parent,[lx-.08*Math.sin(face),ly,lz-.08*Math.cos(face)],face+Math.PI,crossing,grp);
+      };
+      for(const t of [.55,.92])both(arm,[0,5.35,signal.arm*t]);
+      both(g,[0,4.3,-.25]);
     }
   }
   for(const p of plan.lamps??[]){
@@ -784,7 +804,7 @@ export function buildStreetFurniture(world,plan,quality='high'){
     piece(g,box,[0,.6,0],[.5,1.2,.45],0xc8202a);piece(g,cyl,[0,1.2,0],[.25,.04,.25],0xc8202a);
     piece(g,box,[0,1.0,.23],[.3,.04,.02],0x1d1d1d);
   }
-  for(const g of [box,cyl,taper,ring])g.dispose();
+  for(const g of [box,cyl,taper,ring,disc,plane])g.dispose();
   const root=new THREE.Group();root.name='toronto:street-furniture';
   const owned=[];
   const add=(batch,material,name,shadow)=>{
@@ -804,13 +824,12 @@ export function buildStreetFurniture(world,plan,quality='high'){
   add(glow,glowMaterial,'toronto:lights',false);
   const lampGlow=lampHalos(halos,{size:1.9,name:'toronto:lamp-halos'}); // spec 0153: a soft halo at every street lamp, only visible after dark
   if(lampGlow){root.add(lampGlow);owned.push(lampGlow.geometry);}
-  for(const [k,batch] of lenses)add(batch,glowMaterial,'toronto:lens:'+k,false);
-  const lensMeshes=root.children.filter(m=>m.name.startsWith('toronto:lens:')).map(m=>({m,phase:Number(m.name.split(':')[2]),name:m.name.split(':')[3]}));
-  const unwatch=lensMeshes.length?watchLights(lights=>{for(const l of lensMeshes)l.m.visible=lights[l.phase]===l.name;}):null;
+  // Spec 0196: every lit lens of the sector in one mesh and one shared material; the shader reads the game clock (src/signal-lenses.js).
+  if(!lens.empty){const geometry=lens.geometry();owned.push(geometry);const mesh=new THREE.Mesh(geometry,lensMaterial());mesh.name='toronto:signal-lenses';mesh.frustumCulled=true;root.add(mesh);}
   if(stopAtlas)add(signs,new THREE.MeshStandardMaterial({map:stopAtlas,roughness:.5,vertexColors:true}),'toronto:ttc-signs',false);
   add(glass,new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.32,roughness:.1,metalness:.1,depthWrite:false}),'toronto:shelter-glass',false);
-  return {root,dispose(){unwatch?.();root.removeFromParent();for(const item of owned)item.dispose();},
-    stats:{signals:plan.signals.length,lamps:(plan.lamps??[]).length,stops:plan.stops.length,shelters:plan.stops.filter(s=>s.shelter).length,
+  return {root,dispose(){root.removeFromParent();for(const item of owned)item.dispose();},
+    stats:{signals:plan.signals.length,lenses:lens.triangles,lamps:(plan.lamps??[]).length,stops:plan.stops.length,shelters:plan.stops.filter(s=>s.shelter).length,
       racks:plan.racks.length,benches:plan.benches.length,bins:plan.bins.length,postBoxes:plan.postBoxes.length,drawCalls:root.children.length}};
 }
 
