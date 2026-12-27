@@ -993,8 +993,8 @@ function ferryTickets(){return gameState.itemCount(FERRY_TICKET);}
 function renderBagCount(){const n=slotsOf(gameState.state.inventory).length;$('bag-count').textContent=n;$('btn-bag').classList.toggle('has-items',n>0);}
 // Spec 0106 (V16): the 30-slot bag. Selecting a slot shows what it is and what may be done with it; Use and Throw away go through the economy.
 function showBag(selected=null,message=''){
-  message=message||coffeeHelp.bagHint();
-  showModal(bagMarkup(gameState.state.inventory,{selected,wallet:economy.balance()})+(message?`<p class="shop-message" role="status">${message}</p>`:''));
+  const hint=!message&&selected===null?coffeeHelp.bagHint():'';
+  showModal(bagMarkup(gameState.state.inventory,{selected,wallet:economy.balance()})+(message?`<p class="shop-message" role="status">${message}</p>`:'')+(hint?`<p class="map-note" role="status">${hint}</p>`:''));
   const box=$('modal-content');
   for(const button of box.querySelectorAll('[data-bag-slot]'))button.onclick=()=>showBag(Number(button.dataset.bagSlot));
   box.querySelector('.bag-slot.selected')?.focus({preventScroll:true});
