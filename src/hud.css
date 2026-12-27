@@ -14,7 +14,7 @@
   --edge-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   font-family: 'DM Sans', system-ui, sans-serif;
 }
-.hud-pill, .clock-pill, .hud-round, .hud-logo, .mission-card, .move-hud, .menu-item, .place-label, .hud-compass, .hud-footer,
+.hud-pill, .clock-pill, .hud-round, .hud-logo, .move-hud, .menu-item, .place-label, .hud-compass, .hud-footer,
 .hud-left .navigation-hud, #objective, #job-hud, #effect-hud {
   color: var(--ink);
   background: var(--panel);
@@ -25,7 +25,7 @@
 .hud-top, .hud-left, .hud-menu, .move-hud { position: absolute; z-index: 3; }
 .hud-top { inset: 0 0 auto 0; height: 0; padding: 0; display: block; }
 svg { flex: none; }
-.hud-top svg, .hud-menu svg, .move-hud svg, .place-label svg, .mission-card svg {
+.hud-top svg, .hud-menu svg, .move-hud svg, .place-label svg {
   fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
 kbd { font: 700 12px 'DM Sans', system-ui, sans-serif; color: var(--ink); }
@@ -89,27 +89,12 @@ kbd { font: 700 12px 'DM Sans', system-ui, sans-serif; color: var(--ink); }
 .touch-only { display: none; }
 @keyframes wallet-flash { 50% { background: #5a4515; border-color: var(--gold-bright); } }
 
-/* Left column: Current Objective and the walking route */
+/* Left column: the walking route */
 .hud-left {
   left: var(--edge-side); top: 128px; width: min(420px, 31vw); min-width: 300px; display: flex; flex-direction: column; gap: 12px;
   pointer-events: none;
 }
 .hud-left > * { pointer-events: auto; }
-.hud-left .mission-card {
-  position: relative; inset: auto; width: 100%; padding: 18px 22px 18px; border-radius: 22px; overflow: hidden;
-  border: 1.5px solid var(--gold-soft);
-}
-.mission-card .eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; font-size: 16px; font-weight: 700; letter-spacing: 0; color: var(--gold-bright); }
-.mission-card .eyebrow svg { width: 24px; height: 24px; }
-.hud-left .mission-card h1 { font: 600 31px/1.1 'Playfair Display', Georgia, serif; color: var(--ink); margin: 0 0 8px; letter-spacing: 0; }
-.hud-left #mission-details > p, .hud-left #mission-desc { font-size: 16px; line-height: 1.4; color: var(--ink); margin: 0; max-width: 17em; }
-.mission-state { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 6px 14px 6px 10px; border-radius: 99px; background: #ffffff14; border: 1px solid #ffffff22; color: var(--ink); letter-spacing: 0; font-size: 15px; font-weight: 700; }
-.mission-state i { width: 18px; height: 18px; border-radius: 50%; border: 2px dashed var(--ink-soft); }
-.mission-state.completed { color: #a8e3bd; }
-.mission-state.completed i { border: 0; background: #a8e3bd; }
-.mission-stamp { position: absolute; right: 16px; top: 12px; width: 70px; height: 62px; transform: rotate(9deg); display: grid; place-items: center; border-radius: 4px; background: linear-gradient(145deg, #f3dcc0, #e2b996); box-shadow: 0 4px 12px #0007; }
-.mission-stamp svg { width: 38px; height: 38px; fill: #d4352e !important; stroke: none !important; }
-#mission-toggle { color: var(--ink); }
 .hud-left .navigation-hud { position: static; width: 100%; max-height: 24dvh; overflow: auto; padding: 12px 16px; border-radius: 16px; font-size: 13px; color: var(--ink); }
 .hud-left .navigation-hud strong { color: var(--gold-bright); font-size: 15px; }
 .hud-left .navigation-hud li::marker { color: var(--gold); }
@@ -225,8 +210,6 @@ kbd { font: 700 12px 'DM Sans', system-ui, sans-serif; color: var(--ink); }
   .clock-pill { left: var(--edge-side); top: calc(62px + env(safe-area-inset-top, 0px)); height: 38px; font-size: 14px; }
   .hud-left { top: calc(112px + env(safe-area-inset-top, 0px)); width: min(360px, 40vw); }
   .hud-compass { width: min(300px, 32vw); }
-  .hud-left .mission-card h1 { font-size: 25px; }
-  .hud-left #mission-desc { font-size: 14px; }
   .menu-item { width: 184px; font-size: 16px; height: 50px; } .menu-icon { width: 54px; height: 54px; }
   #objective { top: 74px; }
 }
@@ -245,18 +228,10 @@ kbd { font: 700 12px 'DM Sans', system-ui, sans-serif; color: var(--ink); }
   .hud-settings kbd, .menu-item kbd, .minimap-button kbd { display: none; }
   .clock-pill { left: var(--edge-side); top: var(--edge-top); height: 44px; font-size: 13px; gap: 6px; padding: 0 12px 0 10px; }
   .clock-icon { width: 18px; height: 18px; } .clock-cal { display: none; } #clock-date { display: none; }
-  .hud-pill, .hud-round, .clock-pill, .mission-card, .move-hud, .menu-item, .place-label, .hud-footer, #objective, #job-hud, #effect-hud, .hud-left .navigation-hud {
+  .hud-pill, .hud-round, .clock-pill, .move-hud, .menu-item, .place-label, .hud-footer, #objective, #job-hud, #effect-hud, .hud-left .navigation-hud {
     backdrop-filter: none; background: var(--panel-solid);
   }
   .hud-left { top: var(--hud-top); left: var(--hud-left); width: auto; min-width: 0; max-width: var(--hud-half); }
-  .hud-left .mission-card { width: max-content; max-width: 100%; padding: 0 12px; border-radius: 14px; background: var(--panel-solid); }
-  #mission-toggle { font-size: 13px; }
-  #mission-progress, .mission-chevron { color: var(--gold-bright); }
-  .hud-left #mission-details { max-width: none; padding: 4px 0 12px; }
-  .hud-left .mission-card h1 { display: none; }
-  .hud-left .mission-card .eyebrow { font-size: 13px; } .mission-card .eyebrow svg { width: 18px; height: 18px; }
-  .hud-left #mission-desc { font-size: 13px; max-width: none; }
-  .mission-stamp { display: none; }
   .hud-left .navigation-hud { width: 220px; max-height: 22dvh; font-size: 12px; }
   .hud-menu { top: auto; bottom: calc(var(--hud-controls-bottom) + 126px); transform: none; right: 0; gap: 8px; padding-right: var(--hud-right); }
   .hud-menu::before { display: none; }

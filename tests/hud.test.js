@@ -42,7 +42,7 @@ test('the clock module keeps the shape the HUD reads',()=>{
 
 test('the page has the new HUD and keeps every function reachable',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  for(const id of ['clock-pill','compass','mission-card','btn-map','btn-bag','btn-album','btn-objectives','btn-notifications','btn-config','wallet-chip',
+  for(const id of ['clock-pill','compass','btn-map','btn-bag','btn-album','btn-objectives','btn-notifications','btn-config','wallet-chip',
     'minimap-button','street-name','btn-run-mode','speed-panel','osm-attribution','data-status','performance','navigation-hud','btn-recenter'])
     assert.match(html,new RegExp(`id="${id}"`),id);
   assert.match(html,/href="https:\/\/www\.openstreetmap\.org\/copyright"/);
