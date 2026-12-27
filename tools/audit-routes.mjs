@@ -1,0 +1,101 @@
+// Spec 0199: audits the GPS. Routes from many points of the city to every memory, station and place the game sends the player to: each one must
+// exist, end near the destination, never run through a building and have clear steps; far places go through the subway.
+//   node tools/audit-routes.mjs            list the routes that fail
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {pointInPolygon} from '../src/geo.js';
+import {spawnAnchors} from '../src/spawn-link.js';
+import {HINTS} from '../src/hints/hint-list.js';
+import {PLACES as OBJECTIVES} from '../src/tutorial/main-objective.js';
+import {loadRouteWorld} from './route-world.mjs';
+import {loadWorld,near} from './audit-job-points.mjs';
+
+// The route is dropped when the player gets within the place's arrival radius, so the last metres (at least `endClear`) are never walked.
+// `crossing`: a route is bad when it is inside one building for this many metres in a row (a corner or a door sill is not a crossing).
+export const RULES={endClear:14,sample:1,maxEndGap:64,crossing:4};
+const read=p=>JSON.parse(readFileSync(new URL('../public/data/'+p,import.meta.url)));
+const metres=pts=>pts.reduce((l,p,i)=>i?l+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]):0,0);
+
+// Every place the player is sent to: arrivals (landmarks, stations, parks), hint places (the memories) and the metro stations.
+export function routeTargets(w=loadRouteWorld()){
+  const anchors=spawnAnchors(read('toronto-landmarks.json'));
+  const out=new Map();
+  for(const a of w.arrivals)out.set('arrival:'+a.id,{id:a.id,name:a.name,destination:a.destination,radius:a.arrivalRadius});
+  for(const s of w.stations)if(s.ready)out.set('station:'+s.id,{name:s.name+' station',destination:s.destination});
+  for(const o of Object.values(OBJECTIVES))out.set('objective:'+o.id,{id:o.id,name:o.name,destination:o.destination,radius:o.arrivalRadius}); // the main objectives (the streetcar tip's St Clair Station)
+  for(const h of HINTS){
+    const go=h.go;if(!go||go.anchor?.startsWith('parkwood'))continue;
+    const at=go.at??(go.anchor?anchors.find(a=>a.id===go.anchor)?.position:null)??(go.arrival?w.arrivals.find(a=>a.id===go.arrival)?.destination:null);
+    if(at)out.set('memory:'+h.memory,{name:h.place,destination:at,radius:go.radius});
+  }
+  return out;
+}
+// Starting points: every target plus a spread of points on the walk network (a fixed sample, same on every run).
+export function routeOrigins(w,targets,spread=40,{places=true}={}){
+  const origins=places?[...targets].map(([id,t])=>[id,t.destination]):[];
+  const sidewalks=w.planWorld.features.filter(f=>f.kind==='path'&&f.tags?.highway==='footway');
+  const pool=sidewalks.flatMap(f=>f.points.filter((_,i)=>i%5===0));
+  const step=Math.floor(pool.length/spread);
+  for(let i=0;i<spread;i++)origins.push(['sample:'+i,pool[i*step+1]]);
+  return origins;
+}
+// Why `route` (the planner's answer from `from` to `target`) is bad, or null.
+export function routeProblem(route,from,target,buildingsNear,ferry=null){
+  if(!route.points)return 'no route: '+route.steps[0];
+  // An island place: the route leads to the ferry terminal and says to take the ferry.
+  if(route.island){
+    const t=ferry.terminal;
+    if(!route.steps.some(s=>s.startsWith('Buy a ticket and take the ferry to'))||!route.steps.at(-1).includes(target.name))return 'ferry steps missing';
+    target={...target,destination:t.destination,name:t.name};
+    route={...route,steps:route.steps.slice(0,-2)};
+  }
+  if(!route.steps?.length||route.steps.some(s=>typeof s!=='string'||!s.trim()))return 'unclear steps';
+  if(!route.steps.at(-1).includes(target.name)&&!route.steps.at(-1).startsWith('Walk'))return 'last step does not name the place';
+  const walks=route.mode==='metro'?[[route.points,from,route.metro.from],[route.after,null,route.metro.to]]:[[route.points,from,null]];
+  // The part walked last ends near the destination.
+  const last=route.mode==='metro'?route.after:route.points;
+  const end=last.at(-1);
+  if(Math.hypot(end[0]-target.destination[0],end[1]-target.destination[1])>1)return 'does not end at the place';
+  const stop=last.at(-2);
+  if(Math.hypot(stop[0]-target.destination[0],stop[1]-target.destination[1])>RULES.maxEndGap)return 'ends far from the place';
+  for(const [pts] of walks){
+    if(!pts)return 'missing walk';
+    const clear=Math.max(RULES.endClear,target.radius??0),length=metres(pts),buildings=[...new Set(pts.flatMap((_,i)=>i%6===0?buildingsNear(pts[i]):[]))];
+    let travelled=0,run=0;
+    for(let i=1;i<pts.length;i++){
+      const a=pts[i-1],c=pts[i],len=Math.hypot(c[0]-a[0],c[1]-a[1]),steps=Math.max(1,Math.ceil(len/RULES.sample));
+      for(let k=0;k<=steps;k++){
+        const d=travelled+len*k/steps;if(d<RULES.endClear||d>length-clear){run=0;continue;}
+        const p=[a[0]+(c[0]-a[0])*k/steps,a[1]+(c[1]-a[1])*k/steps];
+        run=buildings.some(b=>pointInPolygon(p,b))?run+len/steps:0;
+        if(run>=RULES.crossing)return `runs through a building at ${p.map(v=>Math.round(v)).join(',')}`;
+      }
+      travelled+=len;
+    }
+  }
+  return null;
+}
+// `places`: every target is also a starting point (the full run); `every`: only every n-th starting point (a lighter run for the test).
+export function auditRoutes({spread=40,places=true,every=1,extra=[]}={}){
+  const w=loadRouteWorld(),city=loadWorld(),targets=routeTargets(w),origins=routeOrigins(w,targets,spread,{places}).filter((_,i)=>i%every===0).concat(extra),nav=w.navigation();
+  // The buildings near a point, looked up once for each 40 m square (near() reads 200 m around its centre).
+  const cache=new Map();
+  const buildingsNear=p=>{const k=Math.floor(p[0]/40)+':'+Math.floor(p[1]/40);if(!cache.has(k))cache.set(k,near(city,[(Math.floor(p[0]/40)+.5)*40,(Math.floor(p[1]/40)+.5)*40],{parts:false}).buildings);return cache.get(k);};
+  const bad=[];let count=0,metro=0;
+  for(const [fromId,from] of origins)for(const [toId,target] of targets){
+    if(fromId===toId)continue;
+    if(Math.hypot(from[0]-target.destination[0],from[1]-target.destination[1])<20)continue; // already there
+    count++;
+    const route=nav.plan(from,{id:target.id,name:target.name,destination:target.destination});
+    if(route.mode==='metro')metro++;
+    const why=routeProblem(route,from,target,buildingsNear,w.ferry);
+    if(why)bad.push({from:fromId,at:from.map(Math.round),to:toId,why});
+  }
+  return {bad,count,metro,targets:targets.size,origins:origins.length};
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+  const {bad,count,metro,targets,origins}=auditRoutes();
+  for(const b of bad)console.log(b.from,JSON.stringify(b.at),'->',b.to,':',b.why);
+  console.log(`${count} routes from ${origins} points to ${targets} places (${metro} by subway):`,bad.length?`${bad.length} are bad`:'all are good');
+  process.exit(bad.length?1:0);
+}

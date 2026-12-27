@@ -839,7 +839,7 @@ function toggleMap(force){
   $('map-backdrop').classList.toggle('hidden',!open);
   for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  if(open){$('map-nearest-metro').classList.toggle('hidden',Boolean(world?.home)||!metroStations.some(s=>s.ready));mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
   else if(!manager.loading){
     const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
     trigger.focus({preventScroll:true});
@@ -1957,6 +1957,7 @@ function updateNavigation(position){
       world:{bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),
         city:{sectors:world.city?.sectors,overview:world.city?.overview}},
       stations:metroStations,
+      ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null}}, // spec 0199
     });
     navigationGraph.onmessage=({data})=>{
       if(data.id!==navigationRequest)return;
@@ -1980,7 +1981,7 @@ function updateNavigation(position){
   navigationAt=[...position];
   navigationPending=true;
   navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
-    target:{name:navigation.target.name,destination:navigation.target.destination}});
+    target:{id:navigation.target.id,name:navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)}});
 }
 
 $('navigation-clear').addEventListener('click',()=>{
@@ -2067,6 +2068,20 @@ function selectMapTarget(target,{toggle=false}={}){
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
 }
+// Spec 0199: "Nearest subway" on the open map: the station closest to her (the ones she can enter) gets the walking route, and the map centres on it.
+function nearestMetroTarget([x,z]){
+  const open=metroStations.filter(s=>s.ready&&s.destination);
+  const station=open.sort((a,b)=>Math.hypot(a.destination[0]-x,a.destination[1]-z)-Math.hypot(b.destination[0]-x,b.destination[1]-z))[0];
+  return station?{id:'metro:'+station.id,name:station.name+' station',full:station.name+' station',destination:station.destination,entrance:station.destination,
+    arrivalRadius:4,walkOnly:true,metro:true}:null;
+}
+$('map-nearest-metro').addEventListener('click',()=>{
+  const target=nearestMetroTarget([avatar.root.position.x,avatar.root.position.z]);
+  if(!target){showToast('No subway station is open near here yet.',4000);return;}
+  mapCenter=[...target.entrance];mapRadius=450;
+  selectMapTarget(target);
+  setMapZoom('local');
+});
 // Spec 0131: the beach is a separate scene; the map shows the way there instead of a walking route.
 function showBeachRoute(){
   navigation=null;stopNavigationWorker();renderNavigationSteps();
