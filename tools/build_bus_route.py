@@ -13,7 +13,7 @@ import collections, glob, heapq, json, math, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Each stop: where it is on the street (the bus waits there, at the kerb), and the way the bus faces (a vector along the road).
 STOPS = {
-    'union': {'name': 'Union Station', 'at': (6880.0, 720.0), 'face': (1.0, -0.3)},
+    'union': {'name': 'Union Station', 'at': (6880.0, 720.0), 'face': (-1.0, 0.3)},
     'coliseum': {'name': 'Coca-Cola Coliseum', 'at': (4040.0, 1790.0), 'face': (1.0, -0.4)},
 }
 JOIN = 3.0

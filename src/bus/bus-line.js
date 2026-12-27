@@ -12,7 +12,7 @@ export const DWELL=24;       // seconds a bus stands at the kerb with its doors 
 export const ARRIVING=9;     // seconds it takes to roll in
 export const LEAVING=9;      // and to roll out again
 export const LEAD=46;        // metres of road it uses to arrive at a stop and to leave it
-export const BUS_CRUISE=24;  // m/s on a straight (about 86 km/h): a little quick on purpose, so the ride is minutes
+export const BUS_CRUISE=32;  // m/s on a straight (about 115 km/h): quick on purpose, so the ride is minutes
 export const BUS_LANE=1.7;   // metres right of the road's centre line
 
 // `ride`: the way that leaves the stop. The bus that arrives at a stop is the end of the other way.
@@ -76,6 +76,9 @@ export function busAnchors(source=data){
 // much of its speed the bus may keep there, from 0 (a red light or a car stopped across the lane ahead: it waits) to 1 (free road). With no gate set the
 // road is always free, so the ride does not depend on signals existing.
 let gate=null;
+// To plug the city's signals in once they are merged (spec 0202's `lightNear(x, z, dx, dz)` of src/traffic-signals.js), set the gate from the scene:
+//   setBusGate(({pose})=>lightNear(pose.x,pose.z,Math.sin(pose.heading),Math.cos(pose.heading))?.stop?0:1)
+// (whatever that function returns for a red light ahead); nothing else here has to change.
 export const setBusGate=fn=>{gate=typeof fn==='function'?fn:null;};
 export const busGate=(way,distance,pose)=>{if(!gate)return 1;const k=Number(gate({way,distance,pose}));return Number.isFinite(k)?Math.max(0,Math.min(1,k)):1;};
 export const ROUTE_DATA=data;

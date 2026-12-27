@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {setBusGate,busGate,STOPS,STOP_IDS,HEADWAY,DWELL,FARE,busAt,waitText,busRoute,stopPose,arrivalPose,busAnchors,standPoint,createBusTrip,otherStop} from '../src/bus/bus-line.js';
+import {setBusGate,busGate,STOPS,STOP_IDS,HEADWAY,DWELL,FARE,busAt,waitText,busRoute,stopPose,arrivalPose,busAnchors,standPoint,createBusTrip,otherStop,BUS_CRUISE} from '../src/bus/bus-line.js';
 import {PRICES} from '../src/economy.js';
 
 const data=JSON.parse(readFileSync(new URL('../src/bus/bus-route.json',import.meta.url)));
@@ -64,3 +64,13 @@ test('the game text of the bus is English',()=>{
   const text=readFileSync(new URL('../src/bus/bus-line.js',import.meta.url),'utf8')+readFileSync(new URL('../src/bus/bus-stops.js',import.meta.url),'utf8');
   assert.ok(!/[ãõçáéíóúâêô]/i.test(text));
 });
+
+test('the way out of each stop leaves along the road, with no half turn after boarding',()=>{
+  for(const id of STOP_IDS){
+    const route=busRoute(STOPS[id].ride),start=route.pose(0),later=route.pose(180);
+    const dh=Math.abs(Math.atan2(Math.sin(later.heading-start.heading),Math.cos(later.heading-start.heading)));
+    assert.ok(dh<1.2,`${id}: heading 180 m on is ${dh.toFixed(2)} rad from the stop's`);
+    assert.ok(Math.hypot(later.x-start.x,later.z-start.z)>150,`${id}: 180 m of road ends within 150 m of the stop (a loop)`);
+  }
+});
+test('the bus is quick on a straight',()=>{assert.ok(BUS_CRUISE>=30);});

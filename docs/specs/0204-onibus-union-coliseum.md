@@ -53,3 +53,10 @@ Fora de escopo / riscos: a tarifa se perde se o jogo fechar durante a viagem; FP
 
 ## Notas posteriores
 *(append-only)*
+
+**Revisão do dono (PR 201):**
+- Som: `src/bus/bus-sounds.js` (motor que sobe com a velocidade e ronco dos pneus, alto por dentro; sigilo dos freios e portas quando um ônibus chega ou sai de uma parada próxima). Usa a saída de áudio e o volume de som do jogo.
+- Velocidade de cruzeiro de 24 para 32 m/s.
+- Meia-volta: a parada do Union passou para o lado da mão da ida (pista que segue para oeste na Front St W). A ida sai direto para oeste (4,38 km) e a volta chega ao ponto sem retorno (3,65 km). Teste novo garante que as duas saídas não fazem laço.
+- Colisão: o ônibus do jogador espera na fila (a 16 m de centro a centro) atrás de qualquer ônibus de parada que esteja na faixa à frente; o ônibus que chega à parada de destino fica fora de cena enquanto ela rola até lá.
+- Semáforos: `busGate` continua sendo o único ponto de ligação; o comentário em `bus-line.js` mostra como usar `lightNear` da spec dos faróis depois do merge dela, sem depender dela agora.

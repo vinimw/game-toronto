@@ -45,6 +45,7 @@ const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {FLAGS,LEVELS,createSettings} from './settings.js';
 import {createStreetSounds} from './street-sounds.js';
 import {createStreetcarSounds} from './streetcar-sounds.js';
+import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
 import {explorationConnections,planParkConnection} from './park-connections.js';
@@ -1364,6 +1365,7 @@ function useHomeCamera(on){
 }
 const streetSounds=createStreetSounds(); // spec 0121
 const streetcarSounds=createStreetcarSounds(); // spec 0173
+const busSounds=createBusSounds(); // spec 0204
 const postcardSounds=createPostcardSounds(); // spec 0123
 const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
@@ -1371,6 +1373,7 @@ function applyVolume(){
   stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
   streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
   streetcarSounds?.setVolume(volumeOf('soundVolume'));
+  busSounds?.setVolume(volumeOf('soundVolume'));
   postcardSounds?.setVolume(volumeOf('soundVolume'));
   memoryHum?.setVolume(volumeOf('soundVolume'));
 }
@@ -1447,7 +1450,7 @@ function beginFarewellDrive(){
 }
 // Puts everything back as it was: the ride may end at the airport or on any failure.
 function endFarewellDrive(){
-  const ride=farewellRide;farewellRide=null;
+  const ride=farewellRide;farewellRide=null;busService()?.setRide(null);
   farewellScreen.hide();busScreen.hide();stats.streaming?.setFrozen?.(false);stats.streaming?.setClearLane?.(null);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
   if(ride){current.distance=ride.camera.distance;current.pitch=ride.camera.pitch;Object.assign(view,{distance:current.distance,pitch:current.pitch});}
   return ride;
@@ -1476,7 +1479,8 @@ function rideFarewell(dt){
   ride.blocked=follow<.5?ride.blocked+dt:0;
   if(ride.blocked>4){ride.skip=7;ride.blocked=0;}
   // A bus also keeps to the signals (Spec 0204): `busGate` says how much speed the road ahead allows; with none set it is always 1.
-  const signal=ride.kind==='bus'?busGate(ride.stop,trip.distance,route.pose(Math.min(route.length,trip.distance+12))):1;
+  // It also queues behind a bus that stands in its lane at the stop it is rolling into, instead of driving through it.
+  const signal=ride.kind==='bus'?Math.min(busGate(ride.stop,trip.distance,route.pose(Math.min(route.length,trip.distance+12))),busService()?.queue(trip.pose)??1):1;
   ride.ease+=((built?Math.min(follow,signal):Math.min(follow,signal,.1))-ride.ease)*Math.min(1,dt*3);
   trip.step(dt,ride.ease);
   const pose=trip.pose,height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
@@ -1525,7 +1529,7 @@ function busMoneyTip(){
   moneyTip.offer({shopName:'the bus',missing,giverName:near.name,memoryLocked:false,position:at,onAccept(){pinPickup(near);}});
 }
 function startBusRide(stopId){
-  const service=busService();service.take(stopId);
+  const service=busService();service.take(stopId);service.setRide(otherStop(stopId));
   controls.reset();hideToast();moneyTip.hide();$('action-wrap').classList.add('hidden');
   const trip=createBusTrip(stopId),route=trip.route,car=createBusVehicle({destination:STOPS[stopId].towards}),pose=trip.pose;
   manager.active.scene.add(car.root);
@@ -1551,9 +1555,16 @@ function finishBusRide(){
   avatar.root.position.set(spot[0],stats.standAt?.(...spot)??stats.terrain?.at(...spot)??0,spot[1]);
   avatar.root.rotation.y=current.yaw=view.yaw=yaw;avatar.resetMotion();
   recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
-  busService()?.take(dest);busLeaving.push({car:ride.car,dest,t:0});
+  busService()?.setRide(null);busService()?.take(dest);busLeaving.push({car:ride.car,dest,t:0});
   showToast(`${STOPS[dest].name} · bus stop`,3500);
   gameState.save();
+}
+// Spec 0204: the engine of the bus she rides (loud, from inside), the buses at the stops near her, and the air of their brakes and doors.
+function updateBusSounds(dt){
+  const service=busService(),position=[avatar.root.position.x,avatar.root.position.z],ride=farewellRide?.kind==='bus'?farewellRide:null;
+  const buses=service&&!ride?service.audible(position):[];
+  if(ride)buses.push({distance:0,aboard:true,v:ride.trip.paused?0:ride.trip.speed});
+  busSounds?.update(dt,{buses,cues:service?service.drainCues():[],active:!manager.loading&&!stats.home});
 }
 function updateBusLeaving(dt){
   for(let i=busLeaving.length-1;i>=0;i--){
@@ -2467,7 +2478,7 @@ if(reviewCapture){
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
-if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;}
+if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;window.busSoundReview=()=>busSounds?.state;}
 if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
@@ -2727,6 +2738,7 @@ function animate(now){
   streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',
     surfaceAt:()=>stats.surfaceAt?.(avatar.root.position.x,avatar.root.position.z)??'pavement'});
   streetcarSounds?.update(dt,{services:[stats.streaming?.streetcar,stats.streaming?.spadinaCar],position:[avatar.root.position.x,avatar.root.position.z],aboard:streetcarService()?.ride.car??null,active:!manager.loading&&!stats.home});
+  updateBusSounds(dt);
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
