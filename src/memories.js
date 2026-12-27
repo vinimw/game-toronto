@@ -13,6 +13,7 @@ import {NO_FRILLS_MEMORY} from './no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from './rogers-centre-memory.js';
 import {CHERRY_BLOSSOMS_MEMORY} from './cherry-blossoms-memory.js';
 import {REFERENCE_LIBRARY_MEMORY} from './reference-library-memory.js';
+import {CNE_MEMORY} from './cne-memory.js';
 import {WOODBINE_MEMORY} from './woodbine-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
@@ -124,6 +125,10 @@ localizeMemory({id:'cherry-blossoms',number:24,regionId:'high-park',kind:'toront
 // Spec 0208: the twenty-fifth, a rare one, waits on the pavement of Yonge St in front of the entrance of the Toronto Reference Library, with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one.
 localizeMemory({id:'reference-library',number:25,regionId:'toronto',kind:'toronto',rarity:'rare',place:'Toronto Reference Library, 789 Yonge Street',texts:LOCKED_TEXTS,style:'postcard',
   scene:'reference-library',image:{src:'/assets/memories/reference-library-illustration.webp'},cover:{src:'/assets/memories/album/reference-library.webp'},motion:'reference-library',at:REFERENCE_LIBRARY_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0212: the twenty-second waits in the middle of the CNE Midway lane, with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here (and `rarity`) if he does.
+localizeMemory({id:'cne',number:22,regionId:'toronto',kind:'toronto',rarity:'normal',place:'CNE Midway, Exhibition Place',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'cne',image:{src:'/assets/memories/cne-illustration.webp'},cover:{src:'/assets/memories/album/cne.webp'},motion:'cne',at:CNE_MEMORY,radius:4,visual:'glow',demo:false}),
+
 
 // Spec 0213: the twenty-third waits on the Woodbine Beach boardwalk (its own region, reached by subway), with no interaction of its own. Normal rarity and album colour `toronto`: the owner did not say.
 localizeMemory({id:'woodbine',number:23,regionId:'woodbine-beach',kind:'toronto',rarity:'normal',place:'Woodbine Beach',texts:LOCKED_TEXTS,style:'postcard',
