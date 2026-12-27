@@ -183,3 +183,8 @@ test('spec 0183 + paid hints: one objective at a time; neither flow replaces the
   assert.match(source,/hints\.phase\(\)==='work'\)return;/,'while the hint\'s delivery work is on, Kream does not offer after a delivery');
   assert.equal(PRICES.hint,15);
 });
+
+test('Objectives never lists the Kream errand twice: with its own main objective, the secondary entry is hidden',()=>{
+  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/\(kreamMission\.active\(\)&&!kreamBusy\(\)\?`<div class="objective-section"><h3>Secondary mission/);
+});
