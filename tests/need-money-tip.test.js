@@ -76,7 +76,7 @@ test('main.js offers for a failed purchase for funds at Kream, never with a fore
   assert.match(source,/result\.code==='insufficient-funds'\)moneyTipFor\(shop,productId\)/);
   assert.match(source,/shop\.id!=='kream'/);
   assert.match(source,/jobs\?\.active\?\.\(\)\|\|!kreamOwnsObjective\(\)/);
-  assert.match(source,/kreamMission\.start\(\);giveKreamObjective\(KREAM_OBJECTIVE_PREFIX\+'pickup:'\+near\.pointId,pickupPlace\(near\)\)/);
+  assert.match(source,/giveKreamObjective\(KREAM_OBJECTIVE_PREFIX\+'pickup:'\+near\.pointId,pickupPlace\(near\)\)/);
   assert.match(source,/kreamAfterDelivery\(\);\n\}/,'after a delivery the mission goes to its next step');
   assert.match(source,/if\(shop\.id==='kream'\)finishKreamMission\(\)/,'buying at Kream finishes the mission');
   assert.match(source,/data-kream-continue/,'Objectives can continue a pending mission');
@@ -106,7 +106,13 @@ function run(wallet){
 }
 const near={name:'College Station',pointId:'college-station',at:[10,-20]};
 
-test('the mission: inactive until the first offer is accepted; declining the first offer starts nothing',()=>{
+test('main.js creates the mission on the first failed purchase, before the offer is answered',()=>{
+  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/kreamMission\.start\(\);[^\n]*\n\s*kreamOffer\('first'\)/);
+  assert.doesNotMatch(source,/onAccept\(\)\{kreamMission\.start/);
+});
+
+test('the mission: inactive until the first failed purchase starts it',()=>{
   const {mission,objective}=run(0);
   assert.equal(mission.active(),false);assert.equal(objective.current(),null);
   assert.equal(mission.start(),true);assert.equal(mission.active(),true);assert.equal(mission.start(),false,'it starts once');

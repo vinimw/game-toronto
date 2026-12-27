@@ -37,7 +37,7 @@ O dono mandou a décima quinta lembrança (`15.png` e `15.json`, na pasta dele):
 - `src/memories.js`, `src/spawn-link.js` e o `INDEX.md` recebem poucas linhas, como a 0175.
 
 ### Comprar na Kream é uma missão secundária (pedido do dono)
-- **Estado:** `progress.kreamMission = {state:'active'|'done'}` (`src/tutorial/kream-mission.js`, sem DOM). Começa quando o jogador **aceita** a primeira oferta e termina quando ele compra o Ddujjonku. O requisito único é ter o dinheiro.
+- **Estado:** `progress.kreamMission = {state:'active'|'done'}` (`src/tutorial/kream-mission.js`, sem DOM). Começa na **primeira compra que falha por falta de dinheiro** (antes de responder à oferta, então recusar a deixa pendente em Objetivos com Continue) e termina quando ele compra o Ddujjonku. O requisito único é ter o dinheiro.
 - **Passo 1:** sem dinheiro no balcão, a oferta de trabalho de antes (aceitar liga o GPS na coleta mais próxima). Vale também quando o dinheiro foi gasto no caminho de volta: ao chegar ao balcão a compra falha e voltamos ao passo 1. O objetivo da própria missão pode ser trocado pela oferta; um objetivo alheio não.
 - **Passo 2:** terminada uma entrega e ainda faltando dinheiro, a dica "Looks like we still don't have enough to buy at Kream (a Ddujjonku)… one more delivery"; aceitar coloca a próxima coleta no GPS.
 - **Passo 3:** com dinheiro, a dica "Now we have what we need. Let's go back to Kream and buy a Ddujjonku"; aceitar leva o GPS ao balcão (objetivo `custom:kream:return`, raio 12 m).

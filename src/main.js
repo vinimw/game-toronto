@@ -1136,11 +1136,12 @@ function kreamOffer(kind){
   const givers=worldMarkerList.filter(marker=>marker.kind==='giver'&&marker.at);
   const near=givers.sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0];
   if(!near)return false;
-  return moneyTip.offer({...common,giverName:near.name,onAccept(){kreamMission.start();giveKreamObjective(KREAM_OBJECTIVE_PREFIX+'pickup:'+near.pointId,pickupPlace(near));}});
+  return moneyTip.offer({...common,giverName:near.name,onAccept(){giveKreamObjective(KREAM_OBJECTIVE_PREFIX+'pickup:'+near.pointId,pickupPlace(near));}});
 }
 // A purchase at Kream failed for lack of money: step 1 again, wherever the mission was (it also covers money spent on the way back).
 function moneyTipFor(shop,productId){
   if(shop.id!=='kream'||!PRODUCTS[productId]?.price)return;
+  kreamMission.start(); // the first failed purchase creates the mission, so declining the offer leaves it pending in Objectives
   kreamOffer('first');
 }
 // A delivery was just done: if the mission is on, the next step.
