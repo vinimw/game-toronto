@@ -1172,6 +1172,7 @@ function hintPlace(go){
   return null;
 }
 // One objective at a time: a hint never replaces the Kream errand's objective (and the Kream errand never replaces a hint's: `kreamOwnsObjective`).
+const hintOwnsMain=()=>Boolean(mainObjective.current())&&String(gameState.state.progress.mainObjective?.id).startsWith(HINT_MISSION_PREFIX);
 const kreamBusy=()=>Boolean(mainObjective.current())&&isKreamObjectiveId(gameState.state.progress.mainObjective?.id);
 function giveHintMission(mission){
   if(!mission||kreamBusy()||!mainObjective.give(mission.id,mission.place))return false;
@@ -1497,11 +1498,12 @@ function deliverParcel(pointId){
   kreamAfterDelivery();
 }
 // Spec 0188: the hint mission in Objectives: what it is waiting for, and a way out (a paid hint is not refunded).
-function hintSection(){
+// `route`: the hint's own objective is the main objective, so the one entry carries the route button (never two entries with the same end).
+function hintSection(route=''){
   const phase=hints.phase();if(phase==='idle')return '';
   const hint=hints.activeHint();
   const body=phase==='work'?`Earn $${hints.price} with deliveries to get a hint. You have ${money(economy.balance())}.`:`${hint?.text??'Find the memory.'} (${hint?.place??''})`;
-  return `<div class="objective-section" data-hint-section><h3>Hint mission</h3><p class="memory-copy">${body}</p><div class="job-actions"><button type="button" data-hint-giveup>${phase==='work'?'Leave mission':'Give up hint (no refund)'}</button></div></div>`;
+  return `<div class="objective-section" data-hint-section><h3>Hint mission</h3><p class="memory-copy">${body}</p><div class="job-actions">${route}<button type="button" data-hint-giveup>${phase==='work'?'Leave mission':'Give up hint (no refund)'}</button></div></div>`;
 }
 function showObjectives(confirming=false,message=''){
   if(manager.loading||mapOpen)return;
@@ -1514,9 +1516,9 @@ function showObjectives(confirming=false,message=''){
   const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.objective);
   const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
-    (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button></div></div>`:'')+
+    (main&&!hintOwnsMain()?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button></div></div>`:'')+
     (kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button></div></div>`:'')+
-    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection()+
+    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection(hintOwnsMain()?`<button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button> `:'')+
     (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
   box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});

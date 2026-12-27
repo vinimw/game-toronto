@@ -188,3 +188,21 @@ test('Objectives never lists the Kream errand twice: with its own main objective
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.match(source,/\(kreamMission\.active\(\)&&!kreamBusy\(\)\?`<div class="objective-section"><h3>Secondary mission/);
 });
+
+test('Objectives lists each goal once: Kream errand (pending, pickup, return) and a paid hint (work, found place)',()=>{
+  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/main&&!hintOwnsMain\(\)\?`<div class="objective-section"><h3>Main objective/,'a hint objective is shown by the hint card only');
+  assert.match(source,/hintSection\(hintOwnsMain\(\)\?`<button type="button" class="primary" data-main-route>/,'which carries the route button');
+  assert.match(source,/kreamMission\.active\(\)&&!kreamBusy\(\)\?/,'the Kream secondary card shows only when its GPS objective is not already the main one');
+  // The states: pending (no objective) -> only the secondary card; pickup/return objective -> only the main card; hint objective -> only the hint card.
+  const entries=({kreamActive,kreamObjective,hintPhase,hintObjective})=>{
+    const main=kreamObjective||hintObjective;const list=[];
+    if(main&&!hintObjective)list.push('main');
+    if(kreamActive&&!kreamObjective)list.push('kream');
+    if(hintPhase!=='idle')list.push('hint');return list;
+  };
+  assert.deepEqual(entries({kreamActive:true,kreamObjective:false,hintPhase:'idle',hintObjective:false}),['kream']);
+  assert.deepEqual(entries({kreamActive:true,kreamObjective:true,hintPhase:'idle',hintObjective:false}),['main']);
+  assert.deepEqual(entries({kreamActive:false,kreamObjective:false,hintPhase:'work',hintObjective:true}),['hint']);
+  assert.deepEqual(entries({kreamActive:false,kreamObjective:false,hintPhase:'active',hintObjective:true}),['hint']);
+});
