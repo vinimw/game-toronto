@@ -742,6 +742,8 @@ function showToast(msg,duration=3000){
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
 $('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();
+// Spec 0183: a development test link, `?wallet=30` (or `?wallet=0`), sets the wallet to exactly that many dollars (spec 0188 uses it for the hint).
+if(import.meta.env.DEV&&flags.has('wallet')){const dollars=Number(flags.get('wallet'));if(Number.isInteger(dollars)&&dollars>=0&&dollars<=999){gameState.state.wallet=dollars;gameState.save();}renderWallet();}
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;
