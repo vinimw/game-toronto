@@ -10,6 +10,7 @@ import {streetFootprint,buildStreetSurfaces,buildStreetFurniture,furniturePlan,f
 import {buildTorontoBuildings,planBuilding,insideShare} from './toronto-buildings.js';
 import {houseBatch,treeObstacles} from './toronto-context.js';
 import {inventorySidewalks} from './toronto-sidewalks.js';
+import {conformSidewalk,wallStrips} from './street-edges.js';
 import {buildSpeciesTrees,thinTrees} from './toronto-tree-models.js';
 import {woodlandTrees,isWood,clearOfWoods} from './corridor-woods.js';
 import {sportsPieces} from './corridor-sports.js';
@@ -78,7 +79,9 @@ export function corridorWorld(world,data){
   const roads=data.roads.filter(r=>!trackRoads.has(r.osmId)).map(r=>asPath(fitRow(r))),edge=(data.edge??[]).map(r=>asPath(fitRow(r),true));
   // Spec 0095 (revisão 2): the finished avenue's sidewalks are wide enough for furniture beside the walking band.
   const avenues=[...roads,...edge].filter(r=>isCarRoad(r)&&tidyAvenue(r.tags));
-  const walks=widenSidewalks(data.walks.map(r=>asPath(r)),avenues);
+  // Spec 0196: the sidewalks beside a street are brought flush against its kerb (OSM's two ways drift apart by up to a metre).
+  const kerbed=[...roads,...edge].filter(r=>isCarRoad(r)&&r.tags?.highway!=='service').map(r=>({points:r.points,half:roadHalf(r)}));
+  const walks=widenSidewalks(data.walks.map(r=>asPath(r)),avenues).map(w=>w.tags?.footway==='sidewalk'&&!w.tags.bridge&&!w.tags.tunnel?{...w,points:conformSidewalk(w.points,walkHalf(w),kerbed)}:w);
   // Spec 0043: in the CN Tower district a generic volume mostly inside a landmark's outline, part or
   // extra is the landmark's own (the SkyWalk's glass segments): the landmark model draws it.
   // Spec 0113: the city now has thousands of these outlines, so only those whose box overlaps are sampled.
@@ -279,6 +282,12 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // .056): at 2–3 mm the draped triangles of overlapping layers crossed on slopes (green shards in
   // the Roundhouse's track beds). Elsewhere the approved 0019 order stays.
   const railY=data.district==='cn-tower'?.028:.012;
+  // Spec 0196: where a wall stands behind a sidewalk with a strip of bare ground between them, the strip is paved (under the walks, over the lawns).
+  if(data.district==='cn-tower'){
+    const sidewalks=sector.features.filter(f=>f.kind==='path'&&!f.edge&&f.tags?.footway==='sidewalk'&&f.points?.length>1).map(f=>({points:f.points,half:walkHalf(f)}));
+    const strips=wallStrips((data.barriers??[]).filter(b=>b.barrier==='retaining_wall'||b.barrier==='wall'),sidewalks);
+    if(strips.length)plazas.push([strips.map(points=>({points})),paving.concrete,.05]);
+  }
   // Spec 0077 (revisão 1): in Midtown the ground in front of shops and offices is paved (Yonge St, Eglinton
   // Ave): a 6 m forecourt along every wall of a commercial, retail, office or station building, under the lawns.
   if(data.midtown)for(const b of data.buildings??[]){
