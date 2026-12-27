@@ -122,7 +122,7 @@ export function buildAmbientTraffic(world,{quality='high',streets={},obstacles=n
   return {
     root,
     get ready(){return Boolean(sim);},
-    get stats(){return {edges:net?.edges.length??0,box,moving:sim?.cars.length??0,tally:sim?.tally??null,at:sim?sim.cars.slice(0,12).map(c=>[Math.round(c.x),Math.round(c.z),+c.v.toFixed(1),c.leg.edge.name]):null,want:sim?Object.fromEntries(Object.entries(sim.want).map(([k,v])=>[k,+v.toFixed(2)])):null};},
+    get stats(){return {edges:net?.edges.length??0,box,moving:sim?.cars.length??0,tally:sim?.tally??null,at:sim?sim.cars.slice(0,24).map(c=>[c.id,Math.round(c.x),Math.round(c.z),+c.v.toFixed(1),c.leg.edge.name]):null,want:sim?Object.fromEntries(Object.entries(sim.want).map(([k,v])=>[k,+v.toFixed(2)])):null};},
     get sim(){return sim;},
     get net(){return net;},
     // Once a frame.

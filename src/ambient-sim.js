@@ -1,11 +1,11 @@
 // Spec 0185: the simulation of the ambient cars: a light flow on almost every street, and only on the streets around her. Pure (no three.js), tested in Node.
 // Cars are born on a street 70 to 190 m from her and out of her view, follow their street through the junctions (choosing at random, bigger streets
-// a little more often), turn round at dead ends, brake for the car ahead, give way to the one coming from the right and stop for her. They are
+// a little more often), stop at dead ends and vanish out of view (never a U-turn), brake for the car ahead, give way to the one coming from the right and stop for her. They are
 // taken off the road when they are far, or a little less far and out of view, so none appears or vanishes in front of her.
 import {seeded} from './geo.js';
 import {at} from './toronto-street-art.js';
 import {carDistance} from './toronto-traffic.js';
-import {AMBIENT_CLASSES,AMBIENT_ORDER,edgesNear,chooseNext,legFor} from './ambient-roads.js';
+import {AMBIENT_CLASSES,AMBIENT_ORDER,edgesNear,nextLeg,legFor} from './ambient-roads.js';
 
 export const LENGTH=4.6,AVATAR=.35;
 export const SPAWN_MIN=70,SPAWN_MAX=190,HIDE_FAR=260,HIDE_UNSEEN=205,REFRESH=40;
@@ -35,7 +35,7 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
   const usable=(edge)=>{const m=at(edge.pts,edge.cum,edge.len/2);return drivable(m.x,m.z);};
   const pose=car=>{const p=at(car.leg.points,car.leg.cum,car.s);car.x=p.x;car.z=p.z;car.dx=p.dx;car.dz=p.dz;};
   const place=(edge,dir,s,v)=>{
-    const next=chooseNext(edge,dir,random,{usable}),leg=legFor(edge,dir,next);
+    const leg=nextLeg(edge,dir,random,{usable});
     const car={id:nextId++,leg,s:Math.min(s,leg.length-.5),v,model:Math.floor(random()*(AMBIENT_CLASSES[edge.cls].speed>10?4:3)),tone:Math.floor(random()*paints),stuck:0,go:false,dead:false};
     pose(car);return car;
   };
@@ -127,8 +127,8 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
           const [edge,dir]=leg.next??[null,0];
           if(!edge){car.dead=true;car.s=leg.length-.01;car.v=0;}
           else{
-            const over=car.s-leg.length,next=chooseNext(edge,dir,random,{usable});
-            car.leg=legFor(edge,dir,next);car.s=over;
+            const over=car.s-leg.length;
+            car.leg=nextLeg(edge,dir,random,{usable});car.s=over;
           }
         }
         pose(car);
@@ -136,7 +136,7 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
       }
       for(let i=cars.length-1;i>=0;i--){
         const c=cars[i],d=Math.hypot(c.x-avatar[0],c.z-avatar[1]),unseen=view?!view.sees(c.x,c.z):false;
-        if(d>HIDE_FAR||d>HIDE_UNSEEN&&unseen||c.dead&&unseen&&d>25||!drivable(c.x,c.z)&&unseen||c.stuck>40&&unseen)cars.splice(i,1);
+        if(d>HIDE_FAR||d>HIDE_UNSEEN&&unseen||c.dead&&unseen||!drivable(c.x,c.z)&&unseen||c.stuck>40&&unseen)cars.splice(i,1);
       }
     },
     clear(fn){for(let i=cars.length-1;i>=0;i--)if(fn(cars[i].x,cars[i].z))cars.splice(i,1);},
