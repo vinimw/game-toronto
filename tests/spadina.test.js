@@ -5,7 +5,8 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import * as THREE from 'three';
-import {createLine,createStreetcars,CAR_HALF,CAR_LENGTH} from '../src/streetcar-line.js';
+import {createLine,createStreetcars,doorPoint,boardable,CAR_HALF,CAR_LENGTH} from '../src/streetcar-line.js';
+import {createStreetcarRide,waitingAt} from '../src/streetcar-ride.js';
 import {createStreetcarService} from '../src/streetcar-service.js';
 import {rampOpening,trackClear} from '../src/streetcar-tunnel.js';
 import {spadinaTrafficPlan,quayTrafficPlan,createTraffic,carDistance} from '../src/toronto-traffic.js';
@@ -86,9 +87,27 @@ test('on Queens Quay cars and streetcars give way to each other, and nobody is s
   assert.ok(passes>100,'streetcars did cross');
 });
 
-test('the 510 only passes by: no boarding offer, and nothing stands on its track', () => {
-  const service=createStreetcarService({scene:new THREE.Group(),line,obstacles:{add(){},remove(){}},boarding:false});
-  const stop=line.stops[3],p=line.route.at(stop.s);
-  assert.equal(service.offer([p.x,p.z]),null);assert.equal(service.waitingAt([p.x,p.z]),null);
+test('nothing stands on the 510 track', () => {
+  const p=line.route.at(line.stops[3].s);
   assert.equal(trackClear(line,p.x,p.z),false);assert.equal(trackClear(line,p.x+30,p.z),true);
+});
+
+// Spec 0196: the 510 is boarded at its stops, in both directions, as the 512 is.
+test('she can board the 510 at every stop it serves, ride to the next one and get off on the footway', () => {
+  assert.equal(line.street,'Spadina');
+  const eastNames=line.stops.filter(s=>s.direction==='east').map(s=>s.name);
+  assert.ok(eastNames.includes('Dundas Street West'),'a stop in Chinatown');
+  for(const stop of line.stops.filter(s=>!s.last)){
+    const sim=createStreetcars(line,{count:1}),car=sim.cars[0];
+    Object.assign(car,{s:stop.s,v:0,state:'open',door:1,timer:5,stop,next:stop.index,hidden:false});
+    const ride=createStreetcarRide(line,sim.cars),spot=doorPoint(line,car,1);
+    assert.equal(waitingAt(line,spot)?.name,stop.name,`${stop.name} ${stop.direction}: the footway is the platform`);
+    assert.equal(boardable(line,sim.cars,spot)?.car,car,`${stop.name} ${stop.direction}: doors open`);
+    const left=line.route.at(car.s,-2.5);assert.equal(boardable(line,sim.cars,[left.x,left.z]),null,'no doors on the other side');
+    assert.equal(ride.board(spot),true);
+    let done=null;for(let t=0;t<400&&!done;t+=.05){sim.step(.05);const pose=ride.step(.05);if(ride.canAlight)ride.alight();if(pose?.done)done=pose;}
+    assert.ok(done,`${stop.name} ${stop.direction}: she gets off`);
+    const next=waitingAt(line,[done.x,done.z]);
+    assert.ok(next&&next.index>stop.index,`${stop.name} ${stop.direction}: lands at the next stop`);
+  }
 });

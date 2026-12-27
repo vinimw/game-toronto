@@ -11,11 +11,11 @@ const SHRUBS=[0x4f7440,0x5f8547,0x3f6339,0x86955a],BLOOMS=[0xb06aa0,0xe0c04a,0xd
 const STEP=3,WIRE=5.7;
 const hash=n=>Math.abs(Math.sin(n*12.9898)*43758.5453)%1;
 
-function nameTexture(name,towards){
+function nameTexture(name,towards,number='512'){
   if(typeof document==='undefined')return null;
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128;const c=canvas.getContext('2d');
   c.fillStyle='#c8102e';c.fillRect(0,0,1024,128);c.fillStyle='#fff';c.textBaseline='middle';
-  c.font='bold 70px Arial, Helvetica, sans-serif';c.fillText('512',26,68);c.fillRect(170,22,5,84);
+  c.font='bold 70px Arial, Helvetica, sans-serif';c.fillText(number,26,68);c.fillRect(170,22,5,84);
   c.font='bold 56px Arial, Helvetica, sans-serif';c.fillText(name,200,50,800);c.font='34px Arial, Helvetica, sans-serif';c.fillText('to '+towards,202,99,800);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
@@ -102,17 +102,28 @@ export function buildStreetcarStops(line,bounds,{sector='toronto-streetcar',qual
     const post=at(...p(side*-10,4.95));signs(stop,post.x,y,post.z,yaw(mid));
     if(platform.shelter)plate(stop,...p(0,3.93),y+2.72,side);
   }
+  // Spec 0196: a street OSM maps as it is (Spadina Ave) has no finished platforms, so each stop gets what marks it: a yellow tactile strip along the
+  // car's door side, where the OSM platform is, and the red and white pole with the stop's name, just ahead of where the car's nose stops.
+  if(!line.finished)for(const stop of line.stops){
+    const point=(u,r)=>line.route.at(stop.s+u,r),mark=point(0,2.5);if(!inside(mark))continue;
+    const run=point(-1,0),ahead=point(1,0),along=Math.atan2(-(ahead.z-run.z),ahead.x-run.x);
+    for(let u=-14;u<14;u+=2){
+      const quad=[point(u,1.5),point(u+2,1.5),point(u+2,2.1),point(u,2.1)].map(q=>[q.x,height(q.x,q.z)+.075,q.z]);
+      solid.quad(...quad,TACTILE,[0,1,0]);
+    }
+    const q=point(-17.5,3.4);if(inside(q))signs(stop,q.x,height(q.x,q.z),q.z,along);
+  }
   // The stop's pole: the red and white sign with the route number.
   function signs(stop,x,y,z,along){
     solid.add(cylinder,place(x,y+1.45,z,0,[.04,2.9,.04]),METAL);
     solid.add(box,place(x,y+2.55,z,along,[.62,.78,.05]),0xf4f2ec);solid.add(box,place(x,y+2.72,z,along,[.63,.3,.056]),RED);
     solid.add(box,place(x,y+1.6,z,along,[.42,.6,.04]),0xf4f2ec);
-    obstacles.push({id:'streetcar:stop-pole:'+stop.index,sector,kind:'furniture',x,z,radius:.08,height:2.9});
-    const texture=nameTexture(stop.name,stop.towards);if(!texture||stop.platform.shelter)return;textures.push(texture);
+    obstacles.push({id:`streetcar:stop-pole:${line.number}:${stop.index}`,sector,kind:'furniture',x,z,radius:.08,height:2.9});
+    const texture=nameTexture(stop.name,stop.towards,line.number);if(!texture||stop.platform.shelter)return;textures.push(texture);
     board(texture,x,y+2.1,z,along,1.9,.24);
   }
   function plate(stop,d,r,y,side){
-    const texture=nameTexture(stop.name,stop.towards);if(!texture)return;textures.push(texture);
+    const texture=nameTexture(stop.name,stop.towards,line.number);if(!texture)return;textures.push(texture);
     const p=at(d,r);put(d,r+side*.03,y,[5.1,.5,.04],METAL);board(texture,p.x,y,p.z,yaw(d),5,.44);
     // And across the platform's end, for whoever comes along the street.
     for(const u of [-3.75,3.75]){const q=at(d+u,r+side*.65);put(d+u,r+side*.65,y-.02,[.03,.34,1.3],METAL);board(texture,q.x,y-.02,q.z,yaw(d)+Math.PI/2,1.26,.3);}

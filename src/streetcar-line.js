@@ -131,7 +131,8 @@ export function createLine(data,ground=()=>0){
   // Where she stands: a platform, a median or the ground. Never the tracks' own height under the street (`rampHeight`): the ramp is walled
   // off, and past its mouth the tunnel runs under a street she walks on (spec 0105).
   const stand=(x,z,y)=>x<box[0]||x>box[2]||z<box[1]||z>box[3]?y:y+raised(x,z);
-  return {data,finished,names,sign:data.sign??'512 ST CLAIR',number:data.number??'512',ground,axis,route,tunnels,stops,platforms,height,inside,rampHeight,platformAt,medians,medianAt,poles,trees,slim,from,to,stand,near,box};
+  const sign=data.sign??'512 ST CLAIR',street=sign.replace(/^\d+\s*/,'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()); // 'St Clair', 'Spadina'
+  return {data,finished,names,sign,street,number:data.number??'512',ground,axis,route,tunnels,stops,platforms,height,inside,rampHeight,platformAt,medians,medianAt,poles,trees,slim,from,to,stand,near,box};
 }
 
 // ---------- The cars ----------
