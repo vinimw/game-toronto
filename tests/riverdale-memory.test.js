@@ -140,3 +140,19 @@ test('the light around the viewpoint stays golden until the memory is hers, and 
   assert.equal(goldenHourWeight([SEAT.at[0]+LOCK_EDGE,SEAT.at[1]],false),0);
   const mid=goldenHourWeight([SEAT.at[0]+(LOCK_FULL+LOCK_EDGE)/2,SEAT.at[1]],false);assert.ok(mid>0&&mid<1);
 });
+
+test('her controls and the camera are locked from "Sit down" until the memory opens, and a sit that cannot happen frees her', async()=>{
+  const {MAX_BUSY}=await import('../src/riverdale-memory.js');
+  const sit=createRiverdaleSit();
+  assert.equal(sit.locked,false);
+  sit.press();assert.equal(sit.locked,true,'walking to the seat');
+  sit.cancel();assert.equal(sit.locked,false);
+  sit.press();
+  for(let t=0;t<MAX_BUSY+1;t+=.5)sit.approach({position:[0,0],yaw:0,dt:.5}); // never gets there
+  assert.equal(sit.locked,false,'given up after a long while');
+});
+test('she sits facing the setting sun', async()=>{
+  const {SUN_BEARING}=await import('../src/sunset.js'),f=[-Math.sin(SEAT.yaw),-Math.cos(SEAT.yaw)];
+  const bearing=(Math.atan2(f[0],-f[1])*180/Math.PI+360)%360;
+  assert.ok(Math.abs(bearing-SUN_BEARING)<.01,String(bearing));
+});

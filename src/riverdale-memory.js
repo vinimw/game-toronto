@@ -1,12 +1,14 @@
+import {SUN_BEARING} from './sunset.js';
 // Spec 0186: memory 16 at the viewpoint of Riverdale Park East. There is nothing to press here: when she arrives a tip invites her to sit, she walks to
 // the seat, sits down on the grass facing the skyline, and the memory opens a moment later (progression.js, an `interaction` trigger).
-// The spot is the one the owner chose in the game (8947 m E, 1984 m N, looking south-west at the running track and the towers). In Toronto's local
+// The spot is the one the owner chose in the game (8947 m E, 1984 m N); she looks straight at the sun going down beside the towers. In Toronto's local
 // metres (x east, z south); a yaw of 0 looks north, and she looks along (-sin yaw, -cos yaw).
-export const SEAT={at:[8947,-1984],yaw:-3.94};
+export const SEAT={at:[8947,-1984],yaw:-SUN_BEARING*Math.PI/180}; // she faces the setting sun (bearing 237 degrees, sunset.js)
 export const SIT_OBJECT='riverdale:sit'; // the `interaction` that unlocks the memory
 export const OFFER_RADIUS=3.5;           // the tip comes up this close to the glowing spot where she interacts
 export const WALK_SPEED=1.7;             // m/s on her way to the spot
 export const ARRIVED=.12;                // m from the spot counts as there
+export const MAX_BUSY=25;                // seconds before a walk or a sit that cannot finish is given up
 export const SEATED_HOLD=1.6;            // seconds sitting before the memory opens: time to look at the view
 
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -39,17 +41,20 @@ export const sitTip=playing=>({id:'riverdale-sit',who:playing==='man'?'her':'him
 //   sitting   she is there; she sits (retried each frame until the character can), then waits for SEATED_HOLD seconds seated
 //   done      the memory opened
 export function createRiverdaleSit({seat=SEAT,offer=OFFER_AT}={}){
-  let phase='idle',held=0,asked=null; // `asked`: seconds since the character was asked to sit, null before
+  let phase='idle',held=0,asked=null,busy=0; // `busy`: seconds in the walk or the sit, so a sit that never happens frees her // `asked`: seconds since the character was asked to sit, null before
   const distance=position=>Math.hypot(position[0]-offer[0],position[1]-offer[1]);
   return {
     get phase(){return phase;},
     offering({position,unlocked,blocked,sitPhase}){return phase==='idle'&&!unlocked&&!blocked&&sitPhase==='standing'&&distance(position)<=OFFER_RADIUS;},
-    press(){if(phase==='idle')phase='approach';},
+    press(){if(phase==='idle'){phase='approach';busy=0;}},
     // She moved on her own (a key, the stick) or something opened: forget the walk.
-    cancel(){if(phase==='approach'||phase==='sitting')phase='idle';held=0;asked=null;},
+    cancel(){if(phase==='approach'||phase==='sitting')phase='idle';held=0;asked=null;busy=0;},
+    // While she walks to the seat and sits, her controls and the camera are locked (main.js) until the memory opens.
+    get locked(){return phase==='approach'||phase==='sitting';},
     // One step towards the spot. Returns {position,yaw,speed,arrived} while she walks, null otherwise.
     approach({position,yaw,dt}){
       if(phase!=='approach')return null;
+      busy+=dt;if(busy>MAX_BUSY){phase='idle';busy=0;return null;}
       const dx=seat.at[0]-position[0],dz=seat.at[1]-position[1],d=Math.hypot(dx,dz);
       if(d<=ARRIVED){
         const turn=wrap(seat.yaw-yaw),step=Math.min(Math.abs(turn),dt*4)*Math.sign(turn);
@@ -63,6 +68,7 @@ export function createRiverdaleSit({seat=SEAT,offer=OFFER_AT}={}){
     // While she is in the `sitting` phase. `sit` asks the character to sit when it has not started; `open` is true once, when she has been seated long enough.
     sitting({sitPhase,dt,blocked}){
       if(phase!=='sitting')return {sit:false,open:false};
+      busy+=dt;if(busy>MAX_BUSY){phase='idle';held=0;asked=null;busy=0;return {sit:false,open:false};}
       if(sitPhase==='standing'){
         // The character takes a moment to start (the woman's sit begins on her next update): ask once, and again only if nothing happened for a while.
         if(asked===null||asked>2){asked=0;return {sit:true,open:false};}

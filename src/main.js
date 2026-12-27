@@ -728,7 +728,7 @@ function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hid
 const auraLayer=$('memory-aura'),auraDark=auraLayer.querySelector('.memory-aura-dark'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let auraShown=-1,auraDim=-1,auraPhase=0;
 function updateMemoryAura(dt,blocked){
-  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z],isUnlocked);
+  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z],id=>isUnlocked(id)||seatHides(id));
   auraPhase+=dt*Math.PI*2*(.2+.45*screen);
   const wave=.5-.5*Math.cos(auraPhase),dim=auraReduced?0:Math.round((.35+.65*screen)*(1-settle)*wave*100)/100;
   memoryHum?.update(dt,screen,wave,settle);
@@ -1116,6 +1116,9 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
   onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
 // Spec 0186: memory 16 opens when she sits down at the Riverdale Park viewpoint. A tip (the card of the tutorial) offers it as she arrives.
 const riverdaleSit=createRiverdaleSit();
+let seatCamera=null;
+// While she walks to the seat or sits, the memory's postcard and glow are gone (the postcard hangs right in front of the camera).
+const seatHides=id=>id==='riverdale'&&riverdaleSit.locked;
 const sitCard=createTipCard($('app'));
 let sitCardOn=false;
 function updateSitTip(blocked){
@@ -2313,7 +2316,8 @@ function animate(now){
   const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar();
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
-  const [inputRight,inputForward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
+  const seatLocked=riverdaleSit.locked; // spec 0186: walking to the seat and sitting: no steering, no camera, until the memory opens
+  const [inputRight,inputForward]=blocked||seatLocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
   const sitting=avatar.advanceSit(dt,Math.hypot(inputRight,inputForward)>.08);
   const right=sitting?0:inputRight,forward=sitting?0:inputForward;
   const coupled=usesCoupledRig();
@@ -2341,7 +2345,7 @@ function animate(now){
   const running=wantsToRun(inputs)&&!player.indoors;
   const previousPosition=[avatar.root.position.x,avatar.root.position.z];
   // Spec 0186: after "Sit down" she walks to the viewpoint by herself; any key or the stick takes it back.
-  if(Math.hypot(inputRight,inputForward)>.08||blocked)riverdaleSit.cancel();
+  if(blocked)riverdaleSit.cancel();
   const toSeat=riverdaleSit.approach({position:previousPosition,yaw:avatar.root.rotation.y,dt});
   const motion=toSeat?{position:toSeat.position,speed:toSeat.speed,animationSpeed:toSeat.speed,heading:null}
     :player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
@@ -2366,9 +2370,11 @@ function animate(now){
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
   if(toSeat)avatar.root.rotation.y=toSeat.yaw;
-  if(riverdaleSit.phase==='approach'||riverdaleSit.phase==='sitting'){ // the camera turns to the view she is about to sit in front of
+  if(riverdaleSit.locked){ // the camera stays behind her, looking at the sun she sits facing; a drag, a pinch or a wheel does nothing
     view.yaw=current.yaw=advanceCameraYaw(view.yaw,SEAT.yaw,dt,{rate:2.2});
-  }
+    seatCamera??={pitch:current.pitch,distance:current.distance,lookUp:current.lookUp};
+    current.pitch=seatCamera.pitch;current.distance=seatCamera.distance;current.lookUp=seatCamera.lookUp;
+  }else seatCamera=null;
   const cameraYaw=view.yaw;
   const still=!blocked&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
     &&!right&&!forward&&motion.speed<.05;
@@ -2393,7 +2399,7 @@ function animate(now){
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(isUnlocked,tutorialLocksHome()),camera);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(id=>isUnlocked(id)||seatHides(id),tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
   tutorialUi.update();
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
