@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {Batch,place} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
-import {crossingLights,showLights} from './crossing-signals.js';
+import {crossingLights} from './crossing-signals.js';
+import {signals,signalNow} from './traffic-signals.js';
 import {roadChains,sectionAt,isCarRoad,roadHalf,measure,at,project,roadSection} from './toronto-street-art.js';
 
 // Cars of the Toronto scene (docs/specs/0017, iteration 2). Behaviour, not geography,
@@ -316,7 +317,10 @@ export function carDistance(car,[x,z]){
   const rx=x-car.x,rz=z-car.z,along=Math.abs(rx*car.dx+rz*car.dz)-LENGTH/2,side=Math.abs(rx*car.dz-rz*car.dx)-HALF_W;
   return Math.hypot(Math.max(0,along),Math.max(0,side))+Math.min(0,Math.max(along,side));
 }
-export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
+// Spec 0196: `lights` = {near(x, z, r) → crossing | null, at(crossing, dx, dz) → {light}}: with it every route stops at the line of each signalised
+// crossing it drives through, when its light is red (or amber and it can still stop). Routes of the Yonge St and Sheppard Ave crossing keep their own stop.
+const SIGNAL_REACH=14,STOP_LEAD=10;
+export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false,clock:gameClock=null,lights:crossings=null}={}){
   const random=seeded(seed),routes=new Map(plan.routes.map(r=>[r.id,r]));
   const every=plan.every??[4,9]; // seconds between two cars entering from one end
   // Spec 0115: a source may set its own `every`, and a `spacing` in metres; both stretch when `maxCars` is too few for it (Low quality).
@@ -325,6 +329,20 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
   const timers=plan.sources.map(()=>random()*3);
   let trams=null; // spec 0138: () => points of the streetcars that cross this street, {x, z, ahead}
   let clear=null; // spec 0129: where no car may be (the farewell car's lane); a car that is there is taken off the road
+  // The stop lines of a route: for each crossing within SIGNAL_REACH of its lane, the place of closest approach, STOP_LEAD metres back.
+  const stopsOf=r=>{
+    if(r.signalStops)return r.signalStops;
+    const best=new Map();r.signalStops=[];
+    if(!crossings||r.stop!==undefined)return r.signalStops;
+    for(let s=0;s<=r.length;s+=3){
+      const p=at(r.points,r.cum,s),c=crossings.near(p.x,p.z,SIGNAL_REACH);
+      if(!c)continue;
+      const d=Math.hypot(c.x-p.x,c.z-p.z),hit=best.get(c.id);
+      if(!hit||d<hit.d)best.set(c.id,{c,d,s,dx:p.dx,dz:p.dz});
+    }
+    for(const {c,s,dx,dz} of best.values())if(s-STOP_LEAD>2)r.signalStops.push({c,s:s-STOP_LEAD,dx,dz});
+    return r.signalStops;
+  };
   const pose=(car)=>{
     const r=routes.get(car.route),p=at(r.points,r.cum,car.s);
     car.x=p.x;car.z=p.z;car.dx=p.dx;car.dz=p.dz;
@@ -372,6 +390,12 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
     // Spec 0109: the light. A car too close to brake at a comfortable rate when it turns amber goes on through.
     if(r.stop&&lights[r.phase]!=='green'){const left=r.stop-car.s-LENGTH/2;
       if(left>-1&&left<60&&(car.v*car.v/(2*4.5)<left+1.5||lights[r.phase]==='red'&&left>=0))gap=Math.min(gap,left+1.5);}
+    if(crossings)for(const stop of stopsOf(r)){
+      const left=stop.s-car.s-LENGTH/2;
+      if(left<=-1||left>=60)continue;
+      const state=crossings.at(stop.c,stop.dx,stop.dz).light;
+      if(state!=='green'&&(car.v*car.v/(2*4.5)<left+1.5||state==='red'&&left>=0))gap=Math.min(gap,left+1.5);
+    }
     if(r.merge!==null&&car.s<r.slow[0]+4){ // committed once it reaches the wait point
       const m=at(r.points,r.cum,r.merge);
       const busy=cars.some(o=>o!==car&&o.route!==car.route&&o.dx*m.dx+o.dz*m.dz>.5&&(m.x-o.x)*m.dx+(m.z-o.z)*m.dz>-6&&(m.x-o.x)*m.dx+(m.z-o.z)*m.dz<45&&Math.abs((o.x-m.x)*m.dz-(o.z-m.z)*m.dx)<3);
@@ -399,7 +423,7 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false}={}){
     setTrams(fn){trams=fn;},
     get lights(){return lights;},
     step(dt,avatar=null){
-      if(plan.signals){clock+=dt;lights=crossingLights(clock);}
+      if(plan.signals){clock+=dt;lights=crossingLights(gameClock?gameClock():clock);} // spec 0196: in the game, the clock the heads and the other cars read
       plan.sources.forEach((source,i)=>{
         timers[i]-=dt;
         if(timers[i]<=0&&cars.length<maxCars){if(spawn(source,avatar)){const [least,more]=source.every??every;timers[i]=(least+random()*more)*(source.spacing?thin:1);}else timers[i]=1;}
@@ -544,7 +568,7 @@ export function parkedCarGroup(cars,{ground=groundY,name='toronto:parked-cars'}=
 
 export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:most=14,warm=30,prefix='toronto-car:',name='toronto:traffic',scatter=false,drawRadius=Infinity}={}){
   const maxCars=quality==='low'?Math.ceil(most/2):most;
-  const traffic=createTraffic(plan,{maxCars,scatter});
+  const traffic=createTraffic(plan,{maxCars,scatter,clock:signalNow,lights:{near:(x,z,r)=>signals().near(x,z,r),at:(c,dx,dz)=>signals().lightAt(c,dx,dz,signalNow())}});
   let viewer=null; // spec 0096: only the cars within `drawRadius` of her are drawn
   const material=carMaterial();
   const root=new THREE.Group();root.name=name;
@@ -581,7 +605,7 @@ export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:
     setClear(fn){traffic.setClear(fn);},
     setTrams(fn){traffic.setTrams(fn);},
     obstacles:parkedObstacles(plan.parked),
-    update(dt,avatar){if(drawRadius<Infinity)viewer=avatar;traffic.step(Math.min(dt,.1),avatar);if(plan.signals)showLights(traffic.lights);draw();},
+    update(dt,avatar){if(drawRadius<Infinity)viewer=avatar;traffic.step(Math.min(dt,.1),avatar);draw();},
     // Keeps one obstacle per moving car in the scene's obstacle grid.
     syncObstacles(grid,avatar=null){
       const live=new Set();

@@ -15,13 +15,13 @@ export const AMBIENT_CLASSES=Object.freeze({
 export const AMBIENT_ORDER=Object.freeze(Object.keys(AMBIENT_CLASSES));
 const key=p=>p[0]+','+p[1];
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
-const CELL=100;
+const CELL=100,SIGNAL_REACH=20; // a node this close to the centre of a signalised crossing is part of it
 const cellKey=(cx,cz)=>(cx+1024)*4096+(cz+1024);
 export const cellOf=(x,z)=>cellKey(Math.floor(x/CELL),Math.floor(z/CELL));
 
 // `roads`: [{name, highway, points, oneway?, elevated?}]. `reject(edge)` drops an edge from the network but still marks the nodes it touches as
 // blocked (a street that ends against it has to stop short and turn round). Edges are never joined across a vertex they do not share.
-export function buildRoadNet(roads,{reject=()=>false,bad=null}={}){
+export function buildRoadNet(roads,{reject=()=>false,bad=null,signals=null}={}){
   const usable=roads.filter(r=>AMBIENT_CLASSES[r.highway]&&!r.walk&&!r.elevated&&r.points?.length>=2);
   const counts=new Map();
   for(const r of usable)for(const p of r.points)counts.set(key(p),(counts.get(key(p))??0)+1);
@@ -50,6 +50,8 @@ export function buildRoadNet(roads,{reject=()=>false,bad=null}={}){
   }
   // Where a rejected street (an avenue with its own cars, a streetcar track) meets this one, stop well short of it.
   for(const n of nodes.values())if(n.blocked)n.clear=Math.max(n.clear,16);
+  // Spec 0196: a node that lies at a traffic light (src/traffic-signals.js) keeps its crossing: the cars stop at its line when it is red.
+  if(signals)for(const n of nodes.values()){n.signal=n.edges.length>=2?signals.near(n.x,n.z,SIGNAL_REACH):null;}
   const live=edges.filter(e=>!e.rejected),grid=new Map();
   for(const e of live){
     const seen=new Set();
@@ -135,6 +137,9 @@ export function legFor(edge,dir,next,{start=null}={}){
 // The network is built only for the streets around her (a square of `2 * half` m): the whole map is some 57 000 edges, tens of megabytes.
 const ROAD_CELL=250;
 const roadKey=(cx,cz)=>(cx+256)*1024+(cz+256);
+const INDEXES=new WeakMap();
+// The same index for the same list of roads (the ambient cars and the traffic lights both need it).
+export function roadIndexOf(roads){let index=INDEXES.get(roads);if(!index){index=indexRoads(roads);INDEXES.set(roads,index);}return index;}
 export function indexRoads(roads){
   const usable=roads.filter(r=>AMBIENT_CLASSES[r.highway]&&!r.walk&&!r.elevated&&r.points?.length>=2),cells=new Map();
   usable.forEach((r,i)=>{
