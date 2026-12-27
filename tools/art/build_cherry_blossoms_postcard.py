@@ -1,4 +1,4 @@
-"""Spec 0208: cut the High Park cherry blossom memory (memory 24) into its card and the layers that move over it.
+"""Spec 0210: cut the High Park cherry blossom memory (memory 24) into its card and the layers that move over it.
 
     python3 tools/art/build_high_park_postcard.py path/to/24.png
 

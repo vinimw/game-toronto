@@ -1,7 +1,7 @@
 // Spec 0188: one hint for each memory, in the order of the owner's cards. Her next hint is always the first memory of this list that is not found yet
 // (found 15 but not 1: the hint is for 1). `place` is how the memory is named in the "finish the last one" warning; `text` is his hint, in his voice.
 // Where the hint sends her (`go`), at most one of: `anchor` (a landmark interaction anchor of spawn-link.js), `arrival` (a toronto-objectives arrival)
-// or `at` ([x, z] in world metres); `region` (optional, spec 0208) says the place is inside another region than Toronto's (High Park): the route first leads to the gate. `radius`: how close counts as arrived. Home hints point at the door of 6 Parkwood Ave.
+// or `at` ([x, z] in world metres); `region` (optional, spec 0210) says the place is inside another region than Toronto's (High Park): the route first leads to the gate. `radius`: how close counts as arrived. Home hints point at the door of 6 Parkwood Ave.
 // A memory that is not in the game yet (memory-list.js says which exist) is skipped, so a card can be added here before its memory lands.
 import {PARK_BENCH_MEMORY} from '../park-bench.js';
 import {LOBLAWS_MEMORY} from '../loblaws-memory.js';
@@ -64,7 +64,7 @@ export const HINTS=Object.freeze([
   // Spec 0193: written here, in his voice (to be confirmed by the owner).
   {memory:'rogers-centre',place:'Gate 14 of the Rogers Centre',go:{at:ROGERS_CENTRE_MEMORY,radius:12},
     text:'Do you remember our first ball game? Go to the Rogers Centre, to the entrance on Blue Jays Way with the big blue banner, and wait for me in front of it.'},
-  // Spec 0208: written here, in his voice (to be confirmed by the owner). `region`: the spot is inside High Park, so the route first leads to its gate.
+  // Spec 0210: written here, in his voice (to be confirmed by the owner). `region`: the spot is inside High Park, so the route first leads to its gate.
   {memory:'cherry-blossoms',place:'Cherry Hill, High Park',go:{at:CHERRY_BLOSSOMS_MEMORY,region:'high-park',radius:12},
     text:'Remember when we went looking for cherry blossoms? Walk into High Park and follow the trail up Cherry Hill, until the trees are all around you.'},
 ]);

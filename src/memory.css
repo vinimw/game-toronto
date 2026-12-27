@@ -1127,7 +1127,7 @@
   .postcard[data-scene=rogers-centre] .memory-languages { align-self: flex-start; margin: 0; padding-top: 6px; }
 }
 
-/* Spec 0208: the High Park cherry blossom card (memory 24, legendary). The picture is the WHOLE card (1536 x 1024): the two of them under a cherry tree in full bloom, a pond and a path of petals behind them;
+/* Spec 0210: the High Park cherry blossom card (memory 24, legendary). The picture is the WHOLE card (1536 x 1024): the two of them under a cherry tree in full bloom, a pond and a path of petals behind them;
    the words lie on the pink paper at the left, which fades into the picture. The painted name (top left) stays in the picture, so the heading and the label are only for screen readers on a wide card. What moves:
    petals drifting down (two groups), the patches of sun on the path, the glints on the pond, the brightest blossoms, her tassel, a blush and the blinks. */
 .modal-layer:has([data-scene=cherry-blossoms]) .modal-backdrop { background: radial-gradient(circle at 70% 30%, #d1708f, #6b2347 62%, #25091a); }

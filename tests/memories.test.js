@@ -147,7 +147,7 @@ test('the Korean font has every letter of the Korean texts',{skip:!HAS_KEY&&'nee
   assert.deepEqual([...new Set(used)].filter(c=>!letters.has(c)),[],'run tools/art/build_memory_font.py');
 });
 
-test('every memory of the game is normal but the cherry blossoms (legendary, spec 0208); an unknown rarity counts as normal',()=>{
+test('every memory of the game is normal but the cherry blossoms (legendary, spec 0210); an unknown rarity counts as normal',()=>{
   assert.deepEqual(RARITIES,{normal:'Normal',rare:'Rare',legendary:'Legendary'});
   assert.deepEqual(memories.map(m=>m.rarity),memories.map(m=>m.id==='cherry-blossoms'?'legendary':'normal'));
   for(const value of [undefined,'epic','toString'])assert.equal(rarityOf({rarity:value}),'normal');

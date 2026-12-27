@@ -108,7 +108,7 @@ import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-pr
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {regionAssets,shouldPrefetch} from './preload-plan.js';
-import {parkIsExpanded} from './park-mode.js'; // spec 0208
+import {parkIsExpanded} from './park-mode.js'; // spec 0210
 import {getCharacter,isCharacterId,characterAssets} from './characters/registry.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
@@ -581,7 +581,7 @@ function updateStationObjective(position){
     else if(!mainObjective.current())$('objective-distance').textContent='· '+Math.round(d)+' m';
   }
   // After a reload the hint (saved) puts its route back once, when the city is ready and nothing else is routed.
-  // Spec 0208: also once on each new world (arriving in High Park puts the hint's route back, from the gate to the memory).
+  // Spec 0210: also once on each new world (arriving in High Park puts the hint's route back, from the gate to the memory).
   if(hintRouteRestored!==world&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=world;if(!navigation)toggleHintRoute(true);}
   if(!stationObjective)return;
   const main=mainObjective.current();
@@ -1170,7 +1170,7 @@ function kreamResume(){
 }
 // Spec 0188: paid hints. The button next to the bell asks his card; paying (or earning the money by delivering, as a mission) gives the hint of the first memory
 // she has not found, with its place as the main objective. All the rules are in src/hints/hints.js; this is only the glue to the card, the wallet and the map.
-let hintAnchors=[],hintRouteRestored=null; // spec 0208: `hintRouteRestored` is the world whose route was last put back
+let hintAnchors=[],hintRouteRestored=null; // spec 0210: `hintRouteRestored` is the world whose route was last put back
 const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
   spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
@@ -1197,7 +1197,7 @@ function hintTarget(){
   const phase=hints.phase();
   if(phase==='active'){
     const hint=hints.activeHint(),at=hint&&hintPlace(hint.go);
-    // Spec 0208: a place inside High Park: until she is in the park the route leads to its gate (the arch of the "Enter High Park" portal).
+    // Spec 0210: a place inside High Park: until she is in the park the route leads to its gate (the arch of the "Enter High Park" portal).
     if(at&&hint.go.region&&manager.active?.id!==hint.go.region)return {id:'hint:'+hint.memory+':gate',name:'the High Park gate',text:`Find the memory: ${hint.place}. First, go to the High Park gate`,
       destination:GATE_AURA.center.slice(),entrance:GATE_AURA.center.slice(),arrivalRadius:6,objective:true,hint:true,
       reached:'This is the High Park gate. Step into the arch to go in: the route to the memory starts inside.'};
@@ -2000,7 +2000,7 @@ function updateNavigation(position){
     stopNavigationWorker();
     const wasHint=Boolean(navigation?.target.hint);
     navigation=null;navigationWorld=world;navigationAt=null;
-    // Spec 0208: a hint's route follows her through the High Park gate (and back): it is worked out again for the new world.
+    // Spec 0210: a hint's route follows her through the High Park gate (and back): it is worked out again for the new world.
     const next=wasHint&&hints.phase()==='active'?hintTarget():null;
     if(next)navigation={target:next,points:null,steps:['Calculating route…']};
   }

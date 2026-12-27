@@ -29,13 +29,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=25; // spec 0208: 24 numbered cards of the owner (the Rogers Centre is the 21st, the High Park cherry blossoms the 24th; 22 and 23 are on their way) and the demo memory after them
+export const ALBUM_SLOTS=25; // spec 0210: 24 numbered cards of the owner (the Rogers Centre is the 21st, the High Park cherry blossoms the 24th; 22 and 23 are on their way) and the demo memory after them
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:25, // the last block, out of the way of the owner's numbered cards (spec 0208: the owner's cards go up to 24)
+  number:25, // the last block, out of the way of the owner's numbered cards (spec 0210: the owner's cards go up to 24)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -114,7 +114,7 @@ localizeMemory({id:'no-frills',number:20,regionId:'toronto',kind:'toronto',rarit
 // Spec 0193: the twenty-first waits on the pavement in front of Gate 14 of the Rogers Centre (spec 0193), with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
 localizeMemory({id:'rogers-centre',number:21,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Rogers Centre, 1 Blue Jays Way',texts:LOCKED_TEXTS,style:'postcard',
   scene:'rogers-centre',image:{src:'/assets/memories/rogers-centre-illustration.webp'},cover:{src:'/assets/memories/album/rogers-centre.webp'},motion:'rogers-centre',at:ROGERS_CENTRE_MEMORY,radius:4,visual:'glow',demo:false}),
-// Spec 0208: the twenty-fourth is a legendary one. It waits on the trail through the cherry trees of Cherry Hill in High Park, with no interaction of its own. Album colour `toronto` (purple):
+// Spec 0210: the twenty-fourth is a legendary one. It waits on the trail through the cherry trees of Cherry Hill in High Park, with no interaction of its own. Album colour `toronto` (purple):
 // the owner did not pick one, change `kind` here if he does.
 localizeMemory({id:'cherry-blossoms',number:24,regionId:'high-park',kind:'toronto',rarity:'legendary',place:'High Park, Cherry Hill',texts:LOCKED_TEXTS,style:'postcard',
   scene:'cherry-blossoms',image:{src:'/assets/memories/cherry-blossoms-illustration.webp'},cover:{src:'/assets/memories/album/cherry-blossoms.webp'},motion:'cherry-blossoms',at:CHERRY_BLOSSOMS_MEMORY,radius:4,visual:'glow',demo:false})];
@@ -140,7 +140,7 @@ export function resolveMemoryPoints(regionId,world,canWalk,definitions=memories)
     let position;
     // A spot in local metres (`at`) is chosen by hand on the walkable ground; the city streams in by sector, so its sector may not be built yet and canWalk cannot tell.
     if(world.mode==='osm'&&memory.at){
-      // Spec 0208: the park's small north snapshot does not reach Cherry Hill; the spot only exists where the map does.
+      // Spec 0210: the park's small north snapshot does not reach Cherry Hill; the spot only exists where the map does.
       if(memory.regionId==='high-park'&&world.bbox&&!(memory.at[0]>=world.bbox[0]&&memory.at[0]<=world.bbox[2]&&memory.at[1]>=world.bbox[1]&&memory.at[1]<=world.bbox[3]))continue;
       points.push({memory,position:memory.at});continue;
     }

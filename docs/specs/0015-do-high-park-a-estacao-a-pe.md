@@ -127,3 +127,4 @@ A cena Toronto custa uma fração do parque: 0,2 a 0,4 M triângulos, contra 1,3
 - 2026-12-10: [0018](0018-bloor-ate-keele-e-dundas-west.md) amplia o recorte jogável para leste pela Bloor St W até Keele e Dundas West, com o entorno carregado por setores de 200 m. A chegada à High Park Station passa a ser a primeira de três (`progress.arrivals`); o portão, o portal e a estação High Park não mudaram.
 - 2026-12-10: a iteração "elevação e calçadas" da [0018](0018-bloor-ate-keele-e-dundas-west.md) substitui a decisão R2 (chão plano). A cena Toronto passa a usar o HRDEM, com o mesmo zero do parque. Ao redor do portão a mudança fica abaixo de 0,5 m; em Keele a Bloor desce 12 m.
 - [0123](0123-postcard-da-memoria-da-cama.md): o jogo passa a começar em casa, na Parkwood; o primeiro objetivo é o lugar não visitado mais próximo.
+- 0210: o High Park ampliado passa a ser o padrão (sem `?park=expanded`); `?park=basic` abre o recorte pequeno.

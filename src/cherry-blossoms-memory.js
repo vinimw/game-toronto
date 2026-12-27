@@ -1,8 +1,8 @@
-// Spec 0208: where memory 24 waits, on the trail through Cherry Hill in High Park, in the densest stretch of the cherry trees (about 7 m from
+// Spec 0210: where memory 24 waits, on the trail through Cherry Hill in High Park, in the densest stretch of the cherry trees (about 7 m from
 // the nearest ones, on both sides of the path), about 250 m up the trail from the Maple Leaf Garden. In the park's local metres (the same frame as Toronto's; x east, z south).
 export const CHERRY_BLOSSOMS_MEMORY=[-201.2,775];
 
-// Test links (development server): `/?at=-200.8,772,2.99` opens High Park with her a few steps from the spot, looking at it;
+// Test links (development server): `/?at=-200.8,772,3.009` opens High Park with her a few steps from the spot, looking at it;
 // the `far` one starts about 24 m up the trail, so the glow can be seen building up.
 export function cherryBlossomsMemoryAnchors(){
   const [x,z]=CHERRY_BLOSSOMS_MEMORY;
