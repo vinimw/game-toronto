@@ -1,4 +1,4 @@
-# 0216 · Entrada da estação Osgoode: o portal sai da parede, a calçada chega à porta (e o Queen's Park, com o mesmo defeito)
+# 0216 · Entrada da estação Osgoode: o portal sai da parede, a calçada chega à porta (e Queen's Park e Sheppard, com o mesmo defeito)
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-27
@@ -12,7 +12,7 @@ O dono mandou um print da estação Osgoode (Four Seasons Centre, Queen St W) co
 
 ## Decisão
 1. **Causa:** a porta do OSM está num recorte da parede do teatro. O `toRoad` da estação apontava para a rua mais próxima e ficou paralelo à parede, então o portal (a moldura "SUBWAY · OSGOODE STATION") abria de lado, dentro do tijolo. O Queen's Park (quiosque da College St) tinha o mesmo defeito, com a aura e a chegada dentro do prédio.
-2. **Dados:** as duas portas principais passam pelo mesmo ajuste da 0119 (`indoor: 'strict'` + `wall_out`): o portal abre pela normal da parede e fica a mais de 2,15 m de qualquer parede. Um novo `snap` limita o ajuste à porta listada, para as escadas de rua não mudarem de lugar. O JSON foi ajustado com a mesma conta do importador (posição, `door`, `toRoad`, destino e `heading`), sem reimportar o mapa todo.
+2. **Dados:** as portas principais de Osgoode e Queen's Park e a porta extra da Sheppard Avenue West passam pelo mesmo ajuste da 0119 (`indoor: 'strict'` + `wall_out`): o portal abre pela normal da parede e fica a mais de 2,15 m de qualquer parede. Um novo `snap` limita o ajuste à porta listada, para as escadas de rua não mudarem de lugar. O JSON foi ajustado com a mesma conta do importador (posição, `door`, `toRoad`, destino e `heading`), sem reimportar o mapa todo.
 3. **Cena:** em qualquer porta em parede (`src/ttc-entrances.js`):
    - o círculo TTC vai para o lado da parede com mais espaço (antes ficava sempre do mesmo lado, e num canto interno sumia atrás da parede transversal);
    - se nenhuma calçada desenhada chega a 6 m da porta (o OSM só desenha calçadas e trilhas pavimentadas), uma faixa de concreto liga a porta à calçada mais próxima (até 30 m), desde que nenhum prédio fique no caminho.
@@ -24,7 +24,7 @@ O dono mandou um print da estação Osgoode (Four Seasons Centre, Queen St W) co
 - `wall_out` em todas as estações: mudaria portais que já estão certos.
 
 ## Impactos e riscos
-- Só duas estações mudam de dados. A varredura de todas as portas principais e extras achou ainda o Sheppard Avenue West (portal extra, quiosque de 16 m², `dot` 0,03 com a parede) e dois casos limítrofes (Bloor–Yonge extra, Broadview), que ficaram de fora.
+- Só duas estações mudam de dados. A varredura de todas as portas principais e extras achou o Sheppard Avenue West (portal extra, quiosque de 16 m², paralelo à parede), corrigido da mesma forma, e dois casos limítrofes (Bloor–Yonge extra, Broadview) que ficaram de fora.
 - A faixa de concreto só aparece onde não há calçada a 6 m; nas demais portas nada muda.
 
 ## Resultado
