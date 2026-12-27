@@ -61,7 +61,7 @@ export function doorbell(){
   return level(out,.8);
 }
 
-// Spec 0193: ordering on the phone. Soft screen taps, as if typing the order, then a rising two-note "sent" chime.
+// Spec 0195: ordering on the phone. Soft screen taps, as if typing the order, then a rising two-note "sent" chime.
 export function phoneOrder(){
   const random=seeded(193),out=blank(1.75);
   let at=.04;

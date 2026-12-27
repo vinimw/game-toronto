@@ -1,4 +1,4 @@
-# 0193 · Som ao pedir delivery em casa
+# 0195 · Som ao pedir delivery em casa
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-27
