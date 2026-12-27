@@ -6,7 +6,8 @@ import {createSignals,groupState,lightsAt,timingOf,installSignals,lightNear,sign
 import {crossingLights,CROSSING} from '../src/crossing-signals.js';
 import {buildRoadNet,indexRoads,roadsAround,nextLeg,endNode} from '../src/ambient-roads.js';
 import {createAmbient,LENGTH,STOP_LINE} from '../src/ambient-sim.js';
-import {createTraffic} from '../src/toronto-traffic.js';
+import {createTraffic,spadinaTrafficPlan,crossingTrafficPlan,yongeTrafficPlan} from '../src/toronto-traffic.js';
+import {buildStreetFurniture} from '../src/toronto-street-art.js';
 import {at} from '../src/toronto-street-art.js';
 import {seeded} from '../src/geo.js';
 
@@ -241,7 +242,7 @@ test('the scripted cars of an avenue stop at the lights they drive through, and 
   for(const c of sig.crossings){sig.resolve(c);c.axis=[1,0];c.timing={gA:20,gB:12,amber:3,clear:2,period:42,offset:0};}
   const points=Array.from({length:81},(_,k)=>[-200+k*10,0]),clockNow={t:30};
   const plan={routes:[(()=>{const cum=[0];for(let i=1;i<points.length;i++)cum.push(cum[i-1]+10);return {id:'a',points,cum,length:cum.at(-1),slow:null,merge:null,mergeInto:null,speed:11};})()],sources:[{routes:['a'],weights:[1]}],parked:[],lanes:true};
-  const traffic=createTraffic(plan,{maxCars:12,scatter:false,clock:()=>clockNow.t,lights:{near:(x,z,r)=>sig.near(x,z,r),at:(c,dx,dz)=>sig.lightAt(c,dx,dz,clockNow.t)}});
+  const traffic=createTraffic(plan,{maxCars:12,scatter:false,clock:()=>clockNow.t,lights:{covering:(x,z,slack)=>sig.covering(x,z,slack),at:(c,dx,dz)=>sig.lightAt(c,dx,dz,clockNow.t)}});
   let queued=0,crossedOnRed=0;
   for(let i=0;i<20*60;i++){
     traffic.step(.05,null);clockNow.t+=.05;
@@ -255,4 +256,88 @@ test('the scripted cars of an avenue stop at the lights they drive through, and 
   }
   assert.equal(crossedOnRed,0,'no scripted car is in the crossing while it is red');
   assert.ok(queued>=2,'a queue stood at the line');
+});
+
+// ---- spec 0203, review round: lanes and heads ----
+test('every signal head has another for the traffic coming the other way, with the same light',()=>{
+  installSignals([[100,100]],{roadsNear:()=>[{highway:'primary',points:[[0,100],[200,100]]}]});
+  const world={features:[],bbox:[-500,-500,500,500],city:{}};
+  const plan={stops:[],racks:[],benches:[],bins:[],postBoxes:[],lamps:[],docks:[],signals:[
+    {id:'s1',x:92,z:108,yaw:0,armYaw:Math.PI,arm:5,roadYaw:Math.PI/2,vehicle:true}]};
+  const furniture=buildStreetFurniture(world,plan,'high'),mesh=furniture.root.children.find(c=>c.name==='toronto:signal-lenses');
+  const p=mesh.geometry.attributes.position.array,t1=mesh.geometry.attributes.aT1.array,facing=new Map();
+  for(let tri=0;tri<p.length/9;tri+=8){ // one disc = 8 triangles; the amber lenses only
+    const k=tri*3;if(t1[k*4+3]!==1)continue;
+    const a=[p[k*3],p[k*3+1],p[k*3+2]],b=[p[k*3+3],p[k*3+4],p[k*3+5]],c=[p[k*3+6],p[k*3+7],p[k*3+8]];
+    const u=b.map((v,i)=>v-a[i]),w=c.map((v,i)=>v-a[i]),n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],l=Math.hypot(...n);
+    const key=Math.round(n[0]/l)+','+Math.round(n[2]/l);facing.set(key,(facing.get(key)??0)+1);
+    assert.equal(t1[k*4+2],0,'all of a street, both ways, is one group');
+  }
+  assert.equal(facing.size,2,'heads face two opposite ways: '+[...facing.keys()]);
+  const [a,b]=[...facing.keys()].map(k=>k.split(',').map(Number));
+  assert.deepEqual([a[0]+b[0],a[1]+b[1]],[0,0],'opposite');
+  assert.equal([...facing.values()][0],[...facing.values()][1],'as many one way as the other');
+  furniture.dispose();installSignals([]);
+});
+
+// Signed distance of a point to a way (positive to its right), and the nearest way.
+function offsetFrom(point,way){
+  let best=Infinity,sign=0;
+  for(let i=1;i<way.points.length;i++){
+    const a=way.points[i-1],b=way.points[i],vx=b[0]-a[0],vz=b[1]-a[1],l2=vx*vx+vz*vz,t=Math.max(0,Math.min(1,((point[0]-a[0])*vx+(point[1]-a[1])*vz)/l2));
+    const cx=a[0]+vx*t,cz=a[1]+vz*t,d=Math.hypot(point[0]-cx,point[1]-cz);if(d<best){best=d;sign=Math.sign(vx*(point[1]-cz)-vz*(point[0]-cx));}
+  }
+  return best*sign;
+}
+test('on a carriageway of two lanes each car is in the middle of its own lane, never on the line between them',()=>{
+  const spadina=read('../public/data/toronto-spadina.json'),plan=spadinaTrafficPlan(spadina);
+  const all=spadina.drives,ways=all.filter(w=>w.tags.oneway==='yes'&&w.tags.lanes==='2'&&w.tags.name==='Spadina Avenue'&&Number(w.tags.width)>0);
+  assert.ok(ways.length>5);
+  let checked=0;
+  for(const way of ways){
+    const half=Number(way.tags.width)/4; // the middle of a lane: a quarter of the carriageway from its axis
+    for(const route of plan.routes){
+      for(let i=0;i<route.points.length;i+=6){
+        const point=route.points[i];
+        // Only where the route runs along this way (within 7 m of its axis) and far from its ends (the lanes ease at the joins).
+        const o=offsetFrom(point,way),d=Math.abs(o);if(d>7)continue;
+        if(all.some(w=>w!==way&&Math.abs(offsetFrom(point,w))<d))continue; // the nearest way is the one the route follows
+        const nearEnd=Math.min(Math.hypot(point[0]-way.points[0][0],point[1]-way.points[0][1]),Math.hypot(point[0]-way.points.at(-1)[0],point[1]-way.points.at(-1)[1]));
+        if(nearEnd<40)continue;
+        assert.ok(Math.abs(d-half)<.9,`${route.id} at ${point.map(Math.round)} is ${d.toFixed(1)} m from the axis of way ${way.osmId}, lane middle ${half.toFixed(1)} m`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked>200,'checked '+checked);
+});
+test('two cars going opposite ways never share an axis: the routes of the two directions keep a lane apart, but for the few metres where two carriageways join',()=>{
+  const ov=read('../public/data/toronto-overview.json'),spadina=read('../public/data/toronto-spadina.json');
+  const yonge=yongeTrafficPlan(ov.yongeDrives),sheppard=crossingTrafficPlan(ov.crossDrives);
+  const plans=[['spadina',spadinaTrafficPlan(spadina).routes],['yonge',yonge.routes.filter(r=>r.id.startsWith('yonge'))],['sheppard',sheppard.routes.filter(r=>r.id.startsWith('sheppard'))]];
+  for(const [name,routes] of plans){
+    const up=routes.filter(r=>r.id.includes('-up-')),down=routes.filter(r=>r.id.includes('-down-'));
+    assert.ok(up.length&&down.length,name+' has both ways');
+    let side=0,longest=0,run=0;
+    for(const a of up)for(const b of down){
+      run=0;
+      for(let i=0;i<a.points.length;i+=3){
+        const p=a.points[i];let d=Infinity;
+        for(let j=0;j<b.points.length;j+=3)d=Math.min(d,Math.hypot(p[0]-b.points[j][0],p[1]-b.points[j][1]));
+        if(d<12)side++;
+        if(d<2.2){run++;longest=Math.max(longest,run);}else run=0;
+      }
+    }
+    assert.ok(side>50,name+': the two ways run side by side somewhere');
+    assert.ok(longest*1.5<30,`${name}: opposite lanes lie within 2.2 m of each other for ${(longest*1.5).toFixed(0)} m`);
+  }
+});
+test('a stop line covers the carriageways of a divided avenue: a crossing reaches 20 m or more from its centre',()=>{
+  const sig=createSignals(file.signals,{roadsNear});
+  // Spadina Ave at Bloor St: the signal nodes lie on both carriageways.
+  const c=sig.covering(4976,-1511);
+  assert.ok(c&&c.reach>=22,'the crossing at Spadina and Bloor reaches '+c?.reach);
+  assert.equal(sig.covering(4961,-1520)?.id,c.id,'the western carriageway belongs to it');
+  assert.equal(sig.covering(4990,-1500)?.id,c.id,'so does the eastern one');
+  assert.equal(sig.covering(5400,-3000),null,'open ground belongs to none');
 });

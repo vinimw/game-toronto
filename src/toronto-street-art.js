@@ -706,8 +706,14 @@ export function buildStreetFurniture(world,plan,quality='high'){
       piece(arm,box,[0,6.1,signal.arm/2],[.14,.14,signal.arm],GREY);
       piece(arm,box,[0,5.6,signal.arm*.25],[.05,1,.05],GREY,body,0,0,0);
       const face=signal.roadYaw-signal.armYaw,grp=crossing?crossings.groupOf(crossing,Math.sin(signal.roadYaw),Math.cos(signal.roadYaw)):0;
-      for(const t of [.55,.92])head(arm,[0,5.35,signal.arm*t],face,crossing,grp);
-      head(g,[0,4.3,-.25],face,crossing,grp);
+      // Spec 0203: a head faces one way of the street, so each one has another at its back for the traffic coming the other way (the same light:
+      // both ways of a street are one group), a little behind so the two backplates never share a plane.
+      const both=(parent,[lx,ly,lz])=>{
+        head(parent,[lx,ly,lz],face,crossing,grp);
+        head(parent,[lx-.08*Math.sin(face),ly,lz-.08*Math.cos(face)],face+Math.PI,crossing,grp);
+      };
+      for(const t of [.55,.92])both(arm,[0,5.35,signal.arm*t]);
+      both(g,[0,4.3,-.25]);
     }
   }
   for(const p of plan.lamps??[]){

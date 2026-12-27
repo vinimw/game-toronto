@@ -63,7 +63,9 @@ export function createSignals(points,{roadsNear=()=>[]}={}){
   sorted.forEach((p,i)=>{let r=i;while(owner.get(r)!==r)r=owner.get(r);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(p);});
   for(const members of groups.values()){
     const x=members.reduce((s,p)=>s+p[0],0)/members.length,z=members.reduce((s,p)=>s+p[1],0)/members.length;
-    crossings.push({id:crossings.length,x,z,nodes:members.length,axis:null,rank:0,timing:null});
+    // `reach`: how far from its centre a street still belongs to it. A crossing of two divided avenues is 40 m across: the carriageways lie 10 to 20 m from the middle.
+    const reach=Math.max(20,Math.max(...members.map(p=>Math.hypot(p[0]-x,p[1]-z)))+12);
+    crossings.push({id:crossings.length,x,z,nodes:members.length,reach,axis:null,rank:0,timing:null});
   }
   const grid=new Map();
   for(const c of crossings){const k=cellOf(c.x,c.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(c);}
@@ -92,9 +94,18 @@ export function createSignals(points,{roadsNear=()=>[]}={}){
     }
     return best?resolve(best):null;
   };
+  // The crossing a point on a street belongs to: the one whose `reach` (plus `slack`) covers it, the nearest centre first.
+  const covering=(x,z,slack=0)=>{
+    const r=Math.ceil((40+slack)/NEAR_CELL),cx=Math.floor(x/NEAR_CELL),cz=Math.floor(z/NEAR_CELL);let best=null,bestD=Infinity;
+    for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(const c of grid.get((cx+i)+','+(cz+j))??[]){
+      const d=Math.hypot(c.x-x,c.z-z);if(d<c.reach+slack&&d<bestD){bestD=d;best=c;}
+    }
+    return best?resolve(best):null;
+  };
   return {
     crossings,
     near,
+    covering,
     // Group of an approach that runs along (dx, dz): 0 along the main street, 1 across it.
     groupOf(c,dx,dz){resolve(c);const l=Math.hypot(dx,dz)||1;return Math.abs(dx*c.axis[0]+dz*c.axis[1])/l>=.7071?0:1;},
     // The light a driver sees at crossing `c` coming along (dx, dz), at time `t` (default: the game clock).

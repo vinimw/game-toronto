@@ -200,7 +200,9 @@ export function crossingTrafficPlan(drives,{speed=11,streets=CROSS_STREETS}={}){
         if(!edges.has(from))edges.set(from,[]);edges.get(from).push({to,length,points,offset});};
       // OSM counts up to seven lanes in ten metres of asphalt: the cars keep two lanes they fit in, on their own side of the painted centre line.
       const wide=room=>Math.min(room/2,Math.max(CAR_LANE,Math.min(x.laneWidth,3.4))),oneway=way.tags.oneway==='yes';
-      const fwd=wide(x.rightEdge-(oneway?x.leftEdge:x.centre)),back=wide(x.centre-x.leftEdge);
+      // Spec 0203: a carriageway mapped with two lanes has them side by side across its whole width, each car in the middle of its own (lane
+      // 3.4 m wide from the kerb left the inner car on the line between the two).
+      const own=oneway&&Number(way.tags.lanes)===2,fwd=own?(x.rightEdge-x.leftEdge)/2:wide(x.rightEdge-(oneway?x.leftEdge:x.centre)),back=wide(x.centre-x.leftEdge);
       add(way.points,k=>x.rightEdge-fwd*(k+.5));
       if(!oneway)add([...way.points].reverse(),k=>-x.leftEdge-back*(k+.5));
     }
@@ -317,9 +319,9 @@ export function carDistance(car,[x,z]){
   const rx=x-car.x,rz=z-car.z,along=Math.abs(rx*car.dx+rz*car.dz)-LENGTH/2,side=Math.abs(rx*car.dz-rz*car.dx)-HALF_W;
   return Math.hypot(Math.max(0,along),Math.max(0,side))+Math.min(0,Math.max(along,side));
 }
-// Spec 0196: `lights` = {near(x, z, r) → crossing | null, at(crossing, dx, dz) → {light}}: with it every route stops at the line of each signalised
+// Spec 0196: `lights` = {covering(x, z, slack) → crossing | null, at(crossing, dx, dz) → {light}}: with it every route stops at the line of each signalised
 // crossing it drives through, when its light is red (or amber and it can still stop). Routes of the Yonge St and Sheppard Ave crossing keep their own stop.
-const SIGNAL_REACH=14,STOP_LEAD=10;
+const STOP_LEAD=10;
 export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false,clock:gameClock=null,lights:crossings=null}={}){
   const random=seeded(seed),routes=new Map(plan.routes.map(r=>[r.id,r]));
   const every=plan.every??[4,9]; // seconds between two cars entering from one end
@@ -329,13 +331,13 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false,clock
   const timers=plan.sources.map(()=>random()*3);
   let trams=null; // spec 0138: () => points of the streetcars that cross this street, {x, z, ahead}
   let clear=null; // spec 0129: where no car may be (the farewell car's lane); a car that is there is taken off the road
-  // The stop lines of a route: for each crossing within SIGNAL_REACH of its lane, the place of closest approach, STOP_LEAD metres back.
+  // The stop lines of a route: for each crossing that covers its lane (the carriageways of a divided avenue lie up to 20 m from its centre), the place of closest approach, STOP_LEAD metres back.
   const stopsOf=r=>{
     if(r.signalStops)return r.signalStops;
     const best=new Map();r.signalStops=[];
     if(!crossings||r.stop!==undefined)return r.signalStops;
     for(let s=0;s<=r.length;s+=3){
-      const p=at(r.points,r.cum,s),c=crossings.near(p.x,p.z,SIGNAL_REACH);
+      const p=at(r.points,r.cum,s),c=crossings.covering(p.x,p.z,6);
       if(!c)continue;
       const d=Math.hypot(c.x-p.x,c.z-p.z),hit=best.get(c.id);
       if(!hit||d<hit.d)best.set(c.id,{c,d,s,dx:p.dx,dz:p.dz});
@@ -370,10 +372,13 @@ export function createTraffic(plan,{maxCars=14,seed=0x7aff1c,scatter=false,clock
       for(let d=LENGTH/2;d<26;d+=.8)if(hits(d).some(t=>!over||!t.ahead)){gap=Math.min(gap,d-LENGTH/2-.8);break;}
     }
     for(const other of cars){
-      if(other===car||plan.lanes&&other.route!==car.route&&!(plan.signals&&routes.get(other.route).phase!==routes.get(car.route).phase))continue; // spec 0096: an avenue's lanes never cross
+      if(other===car)continue;
+      // Spec 0096: an avenue's lanes never cross: a car of another lane counts only where it is in this car's own path (spec 0203: where two lanes join).
+      const crossStreet=plan.signals&&other.route!==car.route&&routes.get(other.route).phase!==routes.get(car.route).phase;
       const rx=other.x-car.x,rz=other.z-car.z,along=rx*car.dx+rz*car.dz,side=Math.abs(rx*car.dz-rz*car.dx);
-      if(plan.signals&&other.route!==car.route){if(along>0&&along<14&&side<3)gap=Math.min(gap,along-LENGTH/2-2);continue;} // spec 0109: a car of the other street still in the crossing
-      if(along>0&&along<40&&side<1.8&&other.dx*car.dx+other.dz*car.dz>-.2)gap=Math.min(gap,along-LENGTH);
+      if(crossStreet){if(along>0&&along<14&&side<3)gap=Math.min(gap,along-LENGTH/2-2);continue;} // spec 0109: a car of the other street still in the crossing
+      // A car of another lane is looked at from a little further aside: lanes that join squeeze together within a few metres.
+      if(along>0&&along<40&&side<(other.route===car.route?1.8:2.7)&&other.dx*car.dx+other.dz*car.dz>-.2)gap=Math.min(gap,along-LENGTH);
     }
     if(avatar&&Math.abs(avatar[0]-car.x)<32&&Math.abs(avatar[1]-car.z)<32){
       // She is in the way when she stands near the car's own route over the next 25 m (curves
@@ -568,7 +573,7 @@ export function parkedCarGroup(cars,{ground=groundY,name='toronto:parked-cars'}=
 
 export function buildTraffic(world,quality='high',{plan=trafficPlan(world),cars:most=14,warm=30,prefix='toronto-car:',name='toronto:traffic',scatter=false,drawRadius=Infinity}={}){
   const maxCars=quality==='low'?Math.ceil(most/2):most;
-  const traffic=createTraffic(plan,{maxCars,scatter,clock:signalNow,lights:{near:(x,z,r)=>signals().near(x,z,r),at:(c,dx,dz)=>signals().lightAt(c,dx,dz,signalNow())}});
+  const traffic=createTraffic(plan,{maxCars,scatter,clock:signalNow,lights:{covering:(x,z,slack)=>signals().covering(x,z,slack),at:(c,dx,dz)=>signals().lightAt(c,dx,dz,signalNow())}});
   let viewer=null; // spec 0096: only the cars within `drawRadius` of her are drawn
   const material=carMaterial();
   const root=new THREE.Group();root.name=name;

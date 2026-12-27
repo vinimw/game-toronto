@@ -51,7 +51,7 @@ export function buildRoadNet(roads,{reject=()=>false,bad=null,signals=null}={}){
   // Where a rejected street (an avenue with its own cars, a streetcar track) meets this one, stop well short of it.
   for(const n of nodes.values())if(n.blocked)n.clear=Math.max(n.clear,16);
   // Spec 0196: a node that lies at a traffic light (src/traffic-signals.js) keeps its crossing: the cars stop at its line when it is red.
-  if(signals)for(const n of nodes.values()){n.signal=n.edges.length>=2?signals.near(n.x,n.z,SIGNAL_REACH):null;}
+  if(signals)for(const n of nodes.values()){n.signal=n.edges.length>=2?(signals.covering?.(n.x,n.z,4)??signals.near(n.x,n.z,SIGNAL_REACH)):null;}
   const live=edges.filter(e=>!e.rejected),grid=new Map();
   for(const e of live){
     const seen=new Set();
