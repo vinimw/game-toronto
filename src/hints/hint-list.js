@@ -9,6 +9,7 @@ import {CASA_LOMA_MEMORY} from '../casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from '../library-memory.js';
 import {MUJAE_MEMORY} from '../mujae-memory.js';
 import {COLISEUM_MEMORY} from '../coliseum-memory.js';
+import {OFFER_AT as RIVERDALE_MEMORY} from '../riverdale-memory.js';
 import {EC_ENGLISH_MEMORY} from '../ec-english-memory.js';
 import {HAY_SUSHI_MEMORY} from '../hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
@@ -44,6 +45,9 @@ export const HINTS=Object.freeze([
     text:'Ever been to Exhibition Place? Stand in front of the main doors of the Coca-Cola Coliseum, on Manitoba Drive.'},
   {memory:'kream',place:'Kream, 526 Yonge Street',go:{arrival:'kream',radius:8},
     text:'Ever tried a Ddujjonku? Kream, on Yonge Street, sells them. Go and treat yourself.'},
+  // Spec 0186 has no hint text: this one is written here, in his voice (to be confirmed by the owner).
+  {memory:'riverdale',place:'the viewpoint of Riverdale Park East',go:{at:RIVERDALE_MEMORY,radius:12},
+    text:'Want to watch the sun go down over the skyline? Climb the hill at Riverdale Park East and sit down on the grass for a while.'},
   // Spec 0189: the three hints written there, for memories 17 to 19.
   {memory:'ec-english',place:'EC English, 124 Eglinton Ave W',go:{at:EC_ENGLISH_MEMORY,radius:12},
     text:'Remember where it all began? Walk west along Eglinton Ave W, past Yonge, and stop in front of EC English.'},
