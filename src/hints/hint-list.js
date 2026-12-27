@@ -13,6 +13,7 @@ import {OFFER_AT as RIVERDALE_MEMORY} from '../riverdale-memory.js';
 import {EC_ENGLISH_MEMORY} from '../ec-english-memory.js';
 import {HAY_SUSHI_MEMORY} from '../hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
+import {NO_FRILLS_MEMORY} from '../no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from '../rogers-centre-memory.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
@@ -56,6 +57,9 @@ export const HINTS=Object.freeze([
     text:'Dinner B or Dinner C? It depends on how hungry you are. Walk a little further along Eglinton Ave W to Hay Sushi.'},
   {memory:'the-parker',place:'The Parker, 200 Redpath Ave',go:{at:THE_PARKER_MEMORY,radius:12},
     text:'Every story has a first home. Walk down Redpath Avenue to The Parker and stand a few steps from its front door.'},
+  // Spec 0192: written here, in his voice (to be confirmed by the owner).
+  {memory:'no-frills',place:'No Frills, 755 Mount Pleasant Rd',go:{at:NO_FRILLS_MEMORY,radius:12},
+    text:'Remember the day the snow-clearing machine made us wait? Walk to the No Frills on Mount Pleasant Rd and stop in front of the doors.'},
   // Spec 0193: written here, in his voice (to be confirmed by the owner).
   {memory:'rogers-centre',place:'Gate 6 of the Rogers Centre',go:{at:ROGERS_CENTRE_MEMORY,radius:12},
     text:'Do you remember our first ball game? Go to the Rogers Centre, find Gate 6 and wait for me on the lawn in front of it.'},

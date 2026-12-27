@@ -1043,6 +1043,49 @@
   .postcard:is([data-scene=ec-english], [data-scene=hay-sushi], [data-scene=the-parker]) .postcard-picture img.postcard-motion { inset: 0; width: auto; max-width: 100%; height: 100%; margin: auto; -webkit-mask: none; mask: none; }
 }
 
+/* Spec 0192: the No Frills card (memory 20). The picture is the WHOLE card (1536 x 1024): the store on a snowy night, the snow-clearing tractor, the little dog at the doors and the two of them on the right; the words
+   lie over the dark snowy ground at the bottom left. The painted name (top left) and the signature stay in the picture, so the heading and the label are only for screen readers. What moves: the sign, the lit doors,
+   the tractor's beacon and tail lights, the string lights in the trees, the snow, her tassel, a blush and the blinks. */
+.modal-layer:has([data-scene=no-frills]) .modal-backdrop { background: radial-gradient(circle at 30% 25%, #2d4388, #131c45 62%, #060a1c); }
+.postcard[data-scene=no-frills] { background: #121d4c; }
+.postcard[data-scene=no-frills] .postcard-picture { width: 100%; aspect-ratio: 1536 / 1024; overflow: clip; }
+.postcard[data-scene=no-frills] .postcard-words { min-height: 66.59cqw; margin: 0 49cqw 0 3.4cqw; padding: 32.6cqw 0 0; color: #f4ecd6; text-shadow: 0 .1cqw .5cqw #0009; }
+.postcard[data-scene=no-frills] .postcard-label, .postcard[data-scene=no-frills] .postcard-divider, .postcard[data-scene=no-frills] .postcard-heart { display: none; }
+.postcard[data-scene=no-frills] .postcard-title, .postcard[data-scene=no-frills]:lang(ko) .postcard-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.postcard[data-scene=no-frills] .postcard-message { align-self: stretch; margin: 0; font-size: 1.56cqw; line-height: 1.3; }
+.postcard[data-scene=no-frills]:lang(ko) .postcard-message { font-size: 1.7cqw; line-height: 1.32; }
+.postcard[data-scene=no-frills] .postcard-message p { max-width: none; margin: 0 0 .7em; }
+.postcard[data-scene=no-frills] .postcard-message p:last-child { margin: 0; font-size: 1.1em; color: #ffd96a; }
+.postcard[data-scene=no-frills] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=no-frills] .memory-languages { align-self: flex-start; margin: auto 0 3.2cqw; padding-top: 0; }
+[data-motion=no-frills] :is(.postcard-motion-sign, .postcard-motion-shop, .postcard-motion-beacon, .postcard-motion-tail, .postcard-motion-treea, .postcard-motion-treeb, .postcard-motion-snowa, .postcard-motion-snowb) { mix-blend-mode: screen; opacity: .6; }
+[data-motion=no-frills] .postcard-motion-tassel { transform-origin: 74.2% 35.9%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=no-frills] .postcard-motion-sign { animation: kream-pulse 4.2s ease-in-out infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-shop { animation: kream-pulse 5.4s ease-in-out -2s infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-beacon { animation: no-frills-beacon 1.6s steps(1, end) infinite; }
+  [data-motion=no-frills] .postcard-motion-tail { animation: kream-pulse 2.8s ease-in-out infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-treea { animation: kream-twinkle 2.6s ease-in-out infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-treeb { animation: kream-twinkle 3.1s ease-in-out -1.5s infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-snowa { animation: no-frills-snow 5.2s ease-in-out infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-snowb { animation: no-frills-snow 6.4s ease-in-out -2.6s infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-tassel { animation: cafe-tassel 3.6s ease-in-out infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-glow { animation: coffee-sun 5.2s ease-in-out infinite alternate; }
+  [data-motion=no-frills] .postcard-motion-blink { animation: balcony-blink 6.3s steps(1, end) infinite; }
+}
+/* The beacon flashes on and off; the snow drifts down a little and fades in and out. */
+@keyframes no-frills-beacon { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .08; } }
+@keyframes no-frills-snow { from { opacity: .15; transform: translate(-.4%, -1.2%); } to { opacity: .9; transform: translate(.4%, 1.4%); } }
+/* Narrow or low screens: the whole picture on top, and the words on a sheet of night-blue paper below it. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-scene=no-frills] { display: flex; flex-direction: column; min-height: 0; background: #121d4c; }
+  .postcard[data-scene=no-frills] .postcard-picture { flex: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1536 / 1024; }
+  .postcard[data-scene=no-frills] .postcard-picture img:not(.postcard-motion), .postcard[data-scene=no-frills] .postcard-picture img.postcard-motion { inset: 0; width: 100%; max-width: 100%; height: 100%; margin: 0; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=no-frills] .postcard-words { min-height: 0; margin: 0; padding: 12px 22px 14px; background: #162257; box-shadow: 0 0 14px #0006; }
+  .postcard[data-scene=no-frills] .postcard-message, .postcard[data-scene=no-frills]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
+  .postcard[data-scene=no-frills] .memory-languages { margin: 0; padding-top: 6px; }
+}
+
 /* Spec 0193: the Rogers Centre card (memory 21). The picture is the WHOLE card (1536 x 1024): the couple in the stands at dusk, the CN Tower in the roof opening, the pitch behind them, a blue
    pennant with the painted name on top, and a panel of navy leather on the right, cut by a red baseball seam, that holds the words. The painted name and the signature stay in the picture, so the
    heading and the label are only for screen readers. The seam runs on a diagonal, so a float with the same outline (a `shape-outside` polygon) makes the lines of words start along it.
