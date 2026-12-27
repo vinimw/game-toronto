@@ -1,5 +1,5 @@
 // Spec 0120: plays the sounds of the apartment through the game's audio output (audio-output.js).
-import {RATE,COFFEE_LOOP,COOK_LOOP,coffee,coffeeDone,cooking,doorbell,drinking,eating,plate,step} from './home-sound-synth.js';
+import {RATE,COFFEE_LOOP,COOK_LOOP,coffee,coffeeDone,cooking,doorbell,drinking,eating,phoneOrder,plate,step} from './home-sound-synth.js';
 import {assetUrl} from '../asset-url.js';
 import {STEP_CLIPS,STEP_CLIP_SECONDS,audioOutput,createStepClock,cutClips,loudness,toBuffer} from '../audio-output.js';
 
@@ -21,7 +21,7 @@ async function loadBalcony(){
 }
 function render(){
   const steps=Object.fromEntries(FLOORS.map(floor=>[floor,Array.from({length:VARIANTS},(_,i)=>toBuffer(step(floor,i+1),RATE))]));
-  return {steps,...Object.fromEntries(Object.entries({doorbell,cooking,plate,eating,coffee,coffeeDone,drinking}).map(([name,make])=>[name,toBuffer(make(),RATE)]))};
+  return {steps,...Object.fromEntries(Object.entries({doorbell,cooking,plate,eating,coffee,coffeeDone,drinking,phoneOrder}).map(([name,make])=>[name,toBuffer(make(),RATE)]))};
 }
 
 // `spots`: where each sound comes from, in world metres. `floorAt([x,z])`: 'wood', 'tile' or 'deck'.
@@ -67,12 +67,13 @@ export function createHomeSounds({spots,floorAt}){
       stop(work?.sound);work=null;
       if(kind)work={kind,sound:null};
     },
-    // Something happened: 'stove' and 'coffee' are ready, 'delivery' is at the door, 'eat' and 'drink' are her having it.
+    // Something happened: 'stove' and 'coffee' are ready, 'order' is typed and sent on the phone, 'delivery' is at the door, 'eat' and 'drink' are her having it.
     done(kind){
       if(kind==='stove')play('plate',buffers.plate,{at:spots.table,gain:.7});
       else if(kind==='coffee')play('coffee-done',buffers.coffeeDone,{at:spots.coffee,gain:.8});
       else if(kind==='eat')play('eating',buffers.eating,{at:spots.table,gain:.6});
       else if(kind==='drink')play('drinking',buffers.drinking,{at:spots.coffee,gain:.6});
+      else if(kind==='order')play('phone-order',buffers.phoneOrder,{gain:.8}); // typed on her own phone, so it is heard the same in every room
       else if(kind==='delivery')play('doorbell',buffers.doorbell,{at:spots.door,gain:.95,least:.55}); // heard in every room
     },
     update(dt,root,{yaw:facing,stride}){

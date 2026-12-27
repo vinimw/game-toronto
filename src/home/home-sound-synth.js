@@ -61,6 +61,21 @@ export function doorbell(){
   return level(out,.8);
 }
 
+// Spec 0193: ordering on the phone. Soft screen taps, as if typing the order, then a rising two-note "sent" chime.
+export function phoneOrder(){
+  const random=seeded(193),out=blank(1.75);
+  let at=.04;
+  for(let i=0;i<9;i++){
+    const k=.7+random()*.4,pitch=1+(random()-.5)*.16;
+    ring(out,at,[[1320*pitch,.5,.007],[2640*pitch,.2,.004],[190,.45,.012]],k);
+    hiss(out,at,.025,3600,1.2,burst(.0004,.004,.5*k),random);
+    at+=.085+random()*.07+(i===3?.12:0); // a short pause, as if thinking
+  }
+  ring(out,at+.12,[[1568,.55,.09],[3136,.12,.05]],.9); // the message goes out
+  ring(out,at+.25,[[2093,.5,.16],[4186,.1,.07]],1);
+  return level(out,.7);
+}
+
 // Cooking: a few cuts on the board, then the pan. The pan part repeats for as long as it takes.
 export const COOK_LOOP=[1.6,6.1];
 export function cooking(){

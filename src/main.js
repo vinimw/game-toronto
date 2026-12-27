@@ -1453,6 +1453,7 @@ function startHomeTask(kind,option){
   const started=homeActions.start(option);
   if(!started.ok){if(HOME_MENUS[kind]&&modalOpen)showHomeMenu(kind,started.message);else showToast(started.message);return;}
   closeModal();showToast(started.message,option.seconds*1000+600);
+  if(option.productId)stats.home?.sounds?.done('order'); // spec 0193: the order is typed and sent
   postcardSounds?.prepare('normal');
 }
 // Spec 0128: a postcard unlocked by what she cooked, brewed, took at the door or bought (spec 0142). It waits for any open panel to close, and the note about it waits for the card.
