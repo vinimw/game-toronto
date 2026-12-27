@@ -1212,6 +1212,8 @@ LANDMARKS.append({'id': 'tower-hill-plaza', 'name': 'Tower Hill Plaza', 'address
                   'polygon': [(4160, -3566), (4222, -3573), (4234, -3577), (4232, -3612), (4200, -3624), (4166, -3620), (4156, -3590)]})
 # Spec 0091: Toronto Public Library - Wychwood, 1431 Bathurst St.
 LANDMARKS.append({'id': 'wychwood-library', 'name': 'Toronto Public Library - Wychwood', 'address': '1431 Bathurst St', 'outline': 106976143, 'extra': [], 'entrances': []})
+# Spec 0208: Toronto Reference Library, 789 Yonge St. Its parts (10, 15 and 30 m) join the outline by themselves; the nodes are Coffee Balzac's Roasters and the TCAF Shop on its Yonge front.
+LANDMARKS.append({'id': 'toronto-reference-library', 'name': 'Toronto Reference Library', 'address': '789 Yonge St', 'outline': 28156063, 'extra': [], 'entrances': [], 'nodes': [1854454417, 3277873161]})
 # Spec 0100: Broadway's existing school, athletics ground and church, from the Midtown OSM archive.
 BROADWAY_CAMPUS = [
     {'id': 'north-toronto-collegiate', 'name': 'North Toronto Collegiate Institute', 'address': '17 Broadway Ave',

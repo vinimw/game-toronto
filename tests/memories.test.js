@@ -27,6 +27,7 @@ import {EC_ENGLISH_MEMORY} from '../src/ec-english-memory.js';
 import {HAY_SUSHI_MEMORY} from '../src/hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from '../src/the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from '../src/no-frills-memory.js';
+import {REFERENCE_LIBRARY_MEMORY} from '../src/reference-library-memory.js';
 
 test('location uses the OSM footway by the Nature Centre and matches its scene marker',async()=>{
   const data=JSON.parse(await readFile(new URL('../public/data/high-park.osm.json',import.meta.url)));
@@ -42,7 +43,7 @@ test('location uses the OSM footway by the Nature Centre and matches its scene m
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius+.01,z]),null);
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius-.01,z]),point);
   // Specs 0146 and 0151: the Toronto memories with a place of their own (the park bench, the Loblaws sidewalk) are at spots in local metres.
-  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY],['mujae',MUJAE_MEMORY],['coliseum',COLISEUM_MEMORY],['riverdale',OFFER_AT],['ec-english',EC_ENGLISH_MEMORY],['hay-sushi',HAY_SUSHI_MEMORY],['the-parker',THE_PARKER_MEMORY],['no-frills',NO_FRILLS_MEMORY]]);
+  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY],['mujae',MUJAE_MEMORY],['coliseum',COLISEUM_MEMORY],['riverdale',OFFER_AT],['ec-english',EC_ENGLISH_MEMORY],['hay-sushi',HAY_SUSHI_MEMORY],['the-parker',THE_PARKER_MEMORY],['no-frills',NO_FRILLS_MEMORY],['reference-library',REFERENCE_LIBRARY_MEMORY]]);
   assert.deepEqual(resolveMemoryPoints('toronto',{...world,mode:'demo'},stats.canWalk),[]);
   assert.deepEqual(resolveMemoryPoints('high-park',{...world,features:[]},stats.canWalk),[]);
 });
@@ -148,7 +149,7 @@ test('the Korean font has every letter of the Korean texts',{skip:!HAS_KEY&&'nee
 
 test('every memory of the game is normal; rare and legendary are ready, and an unknown rarity counts as normal',()=>{
   assert.deepEqual(RARITIES,{normal:'Normal',rare:'Rare',legendary:'Legendary'});
-  assert.deepEqual(memories.map(m=>m.rarity),memories.map(()=>'normal'));
+  assert.deepEqual(memories.map(m=>m.rarity),memories.map(m=>m.id==='reference-library'?'rare':'normal'),'only memory 25 is rare for now');
   for(const value of [undefined,'epic','toString'])assert.equal(rarityOf({rarity:value}),'normal');
   assert.doesNotMatch(memoryMarkup(bed,false),/postcard-rarity|postcard-rays/);
   for(const rarity of ['rare','legendary']){
@@ -238,7 +239,7 @@ const MADE_AT_HOME={ // number on the card, layers that move over the picture
   bathtub:[6,['vine','towel','steam','thumb','scent','spark','glow','blink']],
 };
 test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06, in three languages, with pictures that move',async()=>{
-  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,21,'clear of the numbers on the cards');
+  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,26,'clear of the numbers on the cards');
   for(const [name,[number,layers]] of Object.entries(MADE_AT_HOME)){
     const memory=memories.find(m=>m.id==='home-'+name);
     assert.equal(memory.number,number,'as its postcard says');assert.equal(rarityOf(memory),'normal');
