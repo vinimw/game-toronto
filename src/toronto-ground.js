@@ -15,6 +15,7 @@ import {createWater} from './waterfront-geo.js';
 import {spanDecks} from './toronto-spans.js';
 import {signedArea} from './building-shape.js';
 import {FOOTPRINT,LEVEL_PLANE,toLocal} from './cne-midway.js'; // spec 0174
+import {levelCrescent} from './spadina-crescent.js'; // spec 0206
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
@@ -183,6 +184,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   const patches=terrainPatches(data,terrain,roads),patchAt=(x,z)=>patches.find(p=>inPatch(p,x,z)); // spec 0109
   if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)&&!onSpan(r,landSpans)&&!(patches.length&&r.points?.length&&patchAt(...r.points[0]))),lake); // spec 0085: a bridge way is the deck's
   levelGate14(terrain,data); // spec 0193 (revisão 5): after the streets are regraded, which is what slopes the ground there
+  levelCrescent(terrain,data); // spec 0206: after the regrade, so the plane is fitted to the street that now rings the island
   // Spec 0193: a retaining wall does not cross a street on a deck (Blue Jays Way over the rail corridor): its parapet stood through the road. Only that street: along the Spadina bridge the walls are the passage of spec 0187.
   const decked=(x,z)=>roads.some(r=>r.elevated&&r.name==='Blue Jays Way'&&r.points.some((q,i)=>i&&segmentDistance([x,z],r.points[i-1],q)<(r.half??5)+7));
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:(x,z)=>near(x,z)||decked(x,z)}));

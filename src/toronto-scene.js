@@ -18,7 +18,7 @@ import {buildAmbientTraffic} from './ambient-traffic.js'; // Spec 0185
 import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,splitAvenuePlan,crossingTrafficPlan,yongeTrafficPlan,spadinaTrafficPlan,carDistance,parkedObstacles} from './toronto-traffic.js';
 import * as THREE from 'three';
 import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto-context.js';
-import {createSectorStreaming,sectorId,sectorDistance} from './toronto-sectors.js';
+import {createSectorStreaming,sectorId,sectorDistance,paceTowardsUnbuilt} from './toronto-sectors.js';
 import {buildTtcStations} from './toronto-stations.js';
 import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 import {buildCorridorSectorStepped} from './toronto-corridor.js';
@@ -31,6 +31,7 @@ import {buildTrenches} from './trenches.js';
 import {buildMetroPortals,metroRegistry} from './metro.js';
 import {portalZones} from './portal-zones.js';
 import {createStreetcarService} from './streetcar-service.js';
+import {createBusService} from './bus/bus-service.js'; // Spec 0204
 import {createFerryService} from './ferry-service.js';
 import {groundTile} from './toronto-ground.js';
 import {createWaterfront} from './toronto-waterfront.js';
@@ -80,6 +81,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),h=>centre(h.points));
   const sectorTrees=bySector(streetTrees.kept,t=>[t.x,t.z]);
   const sectors=world.city?.sectors?.length?world.city.sectors:[{id:'toronto:scene',bounds:world.bbox,status:'playable',context:null}];
+  const sectorById=new Map(sectors.map(s=>[s.id,s]));
   const emptyContext={buildings:[],roads:[],walks:[],woods:[],trees:[]};
   const loadContext=async sector=>{
     if(!sector.context)return emptyContext;
@@ -262,6 +264,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     const build=()=>{drop();built=buildTraffic(world,level,{plan,cars,warm:2,scatter:true,drawRadius:420,prefix,name});built.setClear(clearLane);scene.add(built.root);};
     return {
       get stats(){return built?.stats??null;},
+      get cars(){return near&&built?built.traffic.cars:[];}, // spec 0197: what the street sounds listen to
       update(dt,position,now){
         if(position&&now-check>500){check=now;near=probe.some(p=>Math.abs(p[0]-position[0])<350&&Math.abs(p[1]-position[1])<350&&Math.hypot(p[0]-position[0],p[1]-position[1])<350);if(near&&!built)build();}
         if(!built)return;built.root.visible=near;
@@ -291,7 +294,9 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     drivable:(x,z)=>Boolean(streaming.handleAt?.(x,z)?.corridor)&&!world.city?.waterSurfaces?.blocked(x,z)});
   if(ambient)scene.add(ambient.root);
   const onTrack=(x,z)=>x>QUAY_CROSSING[0]&&x<QUAY_CROSSING[2]&&z>QUAY_CROSSING[1]&&z<QUAY_CROSSING[3]&&Boolean(quay?.root.visible)&&quay.traffic.cars.some(c=>Math.abs(c.x-x)<6&&Math.abs(c.z-z)<6&&carDistance(c,[x,z])<1.55);
-  const spadinaCar=spadinaLine?createStreetcarService({scene,line:spadinaLine,quality,obstacles:physicalObstacles,count:12,boarding:false,id:'spadina-streetcar',crossing:{box:QUAY_CROSSING,blocked:onTrack}}):null;
+  const spadinaCar=spadinaLine?createStreetcarService({scene,line:spadinaLine,quality,obstacles:physicalObstacles,canStand:([x,z])=>!physicalObstacles.query(x,z,.38),count:12,id:'spadina-streetcar',crossing:{box:QUAY_CROSSING,blocked:onTrack}}):null;
+  // Spec 0204: the Union Station <-> Coca-Cola Coliseum bus: the two stops with their buses (the ride is the game's, like the farewell car).
+  const bus=createBusService({scene,obstacles:physicalObstacles,quality});
   if(spadinaCar)tramsOnQuay=()=>spadinaCar.onCrossing();
   quay?.setTrams(tramsOnQuay);
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
@@ -339,6 +344,13 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     setClearLane(fn){clearLane=fn;for(const t of [traffic,quay,avenue,stClair,sheppard,front,spadina,ambient])t?.setClear(fn);},
     // Spec 0129: for the farewell car: whether a square of the city exists at all, and the distance to a car on the road at a point.
     sectorExists:id=>sectors.some(s=>s.id===id),
+    // Spec 0197: the moving cars within `radius` metres (a square) of a point, for the street sounds: {key, x, z, dx, dz, v}.
+    carsNear(x,z,radius){
+      const out=[],take=(tag,cars)=>{for(const c of cars??[])if(Math.abs(c.x-x)<radius&&Math.abs(c.z-z)<radius)out.push({key:tag+c.id,x:c.x,z:c.z,dx:c.dx,dz:c.dz,v:c.v});};
+      take('t',traffic?.traffic.cars);take('q',quay?.traffic.cars);take('m',ambient?.root.visible?ambient.sim?.cars:null);
+      for(const [tag,source] of [['a',avenue],['c',stClair],['s',sheppard],['y',yonge],['f',front],['p',spadina]])take(tag,source?.cars);
+      return out;
+    },
     carAt(x,z,radius){const hit=physicalObstacles.query(x,z,radius);return hit?.obstacle.kind==='car'?hit.distance:null;},
     update(position,velocity,_view,frame){
       // Spec 0129: while the farewell ride is paused the clocks of the scene stand still: no traffic, streetcar or water moves.
@@ -351,7 +363,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         const near=Boolean(position)&&atQuay(position);quay.root.visible=near;
         if(near){quay.update(dt,position);quay.syncObstacles(physicalObstacles,position);}else quay.clearObstacles(physicalObstacles);
       }
-      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);yonge?.update(dt,position??null,now);front?.update(dt,position??null,now);spadina?.update(dt,position??null,now);ambient?.update(dt,position??null,frame?.camera??null);streetcar?.update(dt,position??null);spadinaCar?.update(dt,position??null);
+      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);yonge?.update(dt,position??null,now);front?.update(dt,position??null,now);spadina?.update(dt,position??null,now);ambient?.update(dt,position??null,frame?.camera??null);streetcar?.update(dt,position??null);spadinaCar?.update(dt,position??null);bus.update(dt,position??null);
       if(position)streaming.update(position,velocity);
       const sunset=world.city?.sunset;sunset?.update(position,frame?.camera??null);
       // Spec 0122: the day's sky is not drawn once the sunset covers it whole.
@@ -363,7 +375,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);
         syncRiverdale(position);}
     },
-    ferry,streetcar,spadinaCar,
+    ferry,streetcar,spadinaCar,bus,
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
       // Spec 0018: every sector within the load radius of the spawn is built before the screen opens.
@@ -379,7 +391,10 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     walkable(x,z){const h=streaming.handleAt?.(x,z);return Boolean(h&&h.corridor)&&!world.city?.waterSurfaces?.blocked(x,z);},
     sectorReady:id=>streaming.isActive?.(id)??false,
     // Spec 0101: a playable square of the city that is still on its way (she waits at its edge).
-    sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectors.find(s=>s.id===id)?.corridor);},
+    sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectorById.get(id)?.corridor);},
+    // Spec 0208: the share of her pace to keep while she walks `heading` ([dx, dz]): the nearer a street block that is still being built lies ahead
+    // (within PACE_REACH metres), the slower, down to PACE_MIN. A fast test speed (up to 15x) outran the builds and she hit the cut edge of the street.
+    pace:(position,heading)=>paceTowardsUnbuilt(position,heading,id=>Boolean(sectorById.get(id)?.corridor&&streaming.isLoading(id))),
     landmarkBounds:()=>null,
     setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);riverdale?.view.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);ambient?.setQuality(profile);stClair?.setQuality(profile);sheppard?.setQuality(profile);yonge?.setQuality(profile);front?.setQuality(profile);spadina?.setQuality(profile);streetcar?.setQuality(profile);spadinaCar?.setQuality(profile);buildForest();streaming.rebuild();},
     city:state,
@@ -395,7 +410,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();ferry?.dispose();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();riverdale?.park.dispose();riverdale?.view.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();ambient?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();yonge?.dispose();front?.dispose();spadina?.dispose();streetcar?.dispose();spadinaCar?.dispose();streaming.dispose();furniture?.dispose();
+      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();ambient?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();yonge?.dispose();front?.dispose();spadina?.dispose();streetcar?.dispose();spadinaCar?.dispose();bus.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
   };

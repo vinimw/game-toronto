@@ -178,7 +178,7 @@ test('more delivery points around Kream: pickups within 1,000 m on foot, each wi
 test('spec 0183 + paid hints: one objective at a time; neither flow replaces the other\'s',()=>{
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.match(source,/const kreamOwnsObjective=\(\)=>!mainObjective\.current\(\)\|\|isKreamObjectiveId/,'the Kream errand uses the objective only when free or its own');
-  assert.match(source,/if\(!mission\|\|kreamBusy\(\)\|\|!mainObjective\.give\(mission\.id,mission\.place\)\)return false/,'a hint never replaces the Kream objective');
+  assert.match(source,/if\(!mission\|\|kreamBusy\(\)\)return false/,'a hint is not given during the Kream errand (and it never writes the main objective, spec 0194)');
   assert.match(source,/if\(kreamBusy\(\)\)\{showHintCard\('kream-busy'/,'asking for a hint during the errand is answered, not paid');
   assert.match(source,/hints\.phase\(\)==='work'\)return;/,'while the hint\'s delivery work is on, Kream does not offer after a delivery');
   assert.equal(PRICES.hint,15);
@@ -191,8 +191,8 @@ test('Objectives never lists the Kream errand twice: with its own main objective
 
 test('Objectives lists each goal once: Kream errand (pending, pickup, return) and a paid hint (work, found place)',()=>{
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.match(source,/main&&!hintOwnsMain\(\)\?`<div class="objective-section"><h3>Main objective/,'a hint objective is shown by the hint card only');
-  assert.match(source,/hintSection\(hintOwnsMain\(\)\?`<button type="button" class="primary" data-main-route>/,'which carries the route button');
+  assert.match(source,/\(main\?`<div class="objective-section"><h3>Main objective/,'the main objective keeps its own card (a hint is no longer the main objective, spec 0194)');
+  assert.match(source,/hintSection\(`<button type="button" class="primary" data-hint-route>/,'the hint card always carries its own route button');
   assert.match(source,/kreamMission\.active\(\)&&!kreamBusy\(\)\?/,'the Kream secondary card shows only when its GPS objective is not already the main one');
   // The states: pending (no objective) -> only the secondary card; pickup/return objective -> only the main card; hint objective -> only the hint card.
   const entries=({kreamActive,kreamObjective,hintPhase,hintObjective})=>{

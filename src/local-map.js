@@ -444,6 +444,11 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
   const stationPixels=arrivals.filter(a=>a.entrance).map(a=>xy(a.entrance));
   for(const travel of travelMarkers){
     const [x,y]=xy(travel.at);if(x<-8||x>width+8||y<-8||y>height+8)continue;
+    if(travel.kind==='bus'){ // Spec 0204: a bus stop is a red bus badge with its name
+      drawPlaceIcon(ctx,'bus',x,y,compact?9:12);
+      if(!compact&&travel.name){ctx.fillStyle='#7a1a12';ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText(travel.name,x,y+24);}
+      continue;
+    }
     if(stationPixels.some(([sx,sy])=>Math.hypot(sx-x,sy-y)<14))continue;
     const r=compact?5:6;
     ctx.beginPath();ctx.moveTo(x,y-r-1);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r+1);ctx.lineTo(x-r,y);ctx.closePath();
