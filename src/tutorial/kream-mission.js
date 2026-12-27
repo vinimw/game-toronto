@@ -12,7 +12,10 @@ export function createKreamMission({progress,save,price=()=>18}){
   return {
     active:()=>raw()?.state==='active',
     done:()=>raw()?.state==='done',
-    start(){if(raw()?.state==='active')return false;progress().kreamMission={state:'active'};save();return true;},
+    start(){if(raw())return false; // once done it never starts again: a later failed purchase is only a hint about work
+     progress().kreamMission={state:'active'};save();return true;},
+    // She gives the errand up: back to 'not started' (it can start again at the counter while the memory is locked). Only an active one.
+    leave(){if(raw()?.state!=='active')return false;delete progress().kreamMission;save();return true;},
     finish(){if(raw()?.state!=='active')return false;progress().kreamMission={state:'done'};save();return true;},
     // What comes next given the wallet: 'work' (still short) or 'return' (enough, back to the shop).
     next:balance=>balance>=price()?'return':'work',

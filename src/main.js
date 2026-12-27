@@ -746,6 +746,8 @@ $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEve
 $('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();
 // Spec 0183: a development test link, `?wallet=30` (or `?wallet=0`), sets the wallet to exactly that many dollars (spec 0188 uses it for the hint).
 if(import.meta.env.DEV&&flags.has('wallet')){const dollars=Number(flags.get('wallet'));if(Number.isInteger(dollars)&&dollars>=0&&dollars<=999){gameState.state.wallet=dollars;gameState.save();}renderWallet();}
+// Spec 0183: `?unlock=kream` (development test link) has memory 15 already found, to test the counter after the errand.
+if(import.meta.env.DEV&&flags.get('unlock')==='kream'&&!isUnlocked('kream'))gameState.unlockMemory('kream');
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;
@@ -1129,7 +1131,7 @@ function giveKreamObjective(id,place,message){
 // `kind`: 'first' (cannot pay at the counter), 'again' (a delivery is done, still short), 'return' (enough money, back to the shop). Returns false when it cannot offer.
 function kreamOffer(kind){
   const product=PRODUCTS.ddujjonku,shop=placedShops.find(p=>p.shop.id==='kream');
-  if(!shop||jobs?.active?.()||!kreamOwnsObjective())return false;
+  if(!shop||jobs?.active?.()||(kind!=='info'&&!kreamOwnsObjective()))return false;
   const at=[avatar.root.position.x,avatar.root.position.z],common={shopName:'Kream',productName:product.name,kind,stay:kind!=='first',position:at,missing:Math.max(0,product.price-economy.balance())};
   if(kind==='return'){
     const place=kreamReturnPlace({destination:shop.at,productName:product.name});
@@ -1138,11 +1140,16 @@ function kreamOffer(kind){
   const givers=worldMarkerList.filter(marker=>marker.kind==='giver'&&marker.at);
   const near=givers.sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0];
   if(!near)return false;
+  if(kind==='info')return moneyTip.offer({...common,giverName:near.name,memoryLocked:false}); // no mission, no objective, no GPS: only a hint about work
   return moneyTip.offer({...common,giverName:near.name,onAccept(){giveKreamObjective(KREAM_OBJECTIVE_PREFIX+'pickup:'+near.pointId,pickupPlace(near));}});
 }
+// A save that has the memory but still carries the errand (older builds) is cleaned on load.
+if(isUnlocked('kream')){kreamMission.finish();if(isKreamObjectiveId(gameState.state.progress.mainObjective?.id)){mainObjective.clearIf(KREAM_OBJECTIVE_PREFIX);}}
 // A purchase at Kream failed for lack of money: step 1 again, wherever the mission was (it also covers money spent on the way back).
 function moneyTipFor(shop,productId){
   if(shop.id!=='kream'||!PRODUCTS[productId]?.price)return;
+  // Once the memory is found the errand is over: a failed purchase only says where work is (no mission, no objective).
+  if(kreamMission.done()||isUnlocked('kream')){kreamOffer('info');return;}
   kreamMission.start(); // the first failed purchase creates the mission, so declining the offer leaves it pending in Objectives
   kreamOffer('first');
 }
@@ -1460,8 +1467,18 @@ function updateHome(dt){
 }
 // The Ddujjonku was bought: the mission is done and its objective (the way back) is cleared.
 function finishKreamMission(){
-  kreamMission.finish();
-  if(isKreamObjectiveId(gameState.state.progress.mainObjective?.id)&&mainObjective.current()){if(navigation?.target.objective)toggleObjectiveRoute(false);mainObjective.complete();renderObjective();}
+  kreamMission.finish();clearKreamErrand();
+}
+// Leave the errand (optional, any step): its GPS, route, chip and flag go; a delivery job she already took stays a normal job, so no parcel is lost.
+function leaveKream(){
+  if(!kreamMission.leave())return false;
+  clearKreamErrand();renderObjective();return true;
+}
+// Kream is over once its memory is found: no objective, route, chip or stored place of the errand stays.
+function clearKreamErrand(){
+  if(!isKreamObjectiveId(gameState.state.progress.mainObjective?.id))return;
+  if(navigation?.target.objective)toggleObjectiveRoute(false);
+  mainObjective.clearIf(KREAM_OBJECTIVE_PREFIX);renderObjective();
 }
 function buyProduct(shop,productId,{fromMenu=false}={}){
   const result=economy.purchase({eventId:economy.nextEventId(`${shop.id}:${productId}`),locationId:shop.id,productId});
@@ -1516,13 +1533,14 @@ function showObjectives(confirming=false,message=''){
   const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.objective);
   const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
-    (main&&!hintOwnsMain()?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button></div></div>`:'')+
-    (kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button></div></div>`:'')+
+    (main&&!hintOwnsMain()?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button>${kreamBusy()?' <button type="button" data-kream-leave>Leave mission</button>':''}</div></div>`:'')+
+    (kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button> <button type="button" data-kream-leave>Leave mission</button></div></div>`:'')+
     `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection(hintOwnsMain()?`<button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button> `:'')+
     (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
   box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
   box.querySelector('[data-kream-continue]')?.addEventListener('click',()=>{closeModal();kreamResume();});
+  box.querySelector('[data-kream-leave]')?.addEventListener('click',()=>{leaveKream();showObjectives(false,'You left the Kream errand. Any parcel you carry is still yours to deliver.');});
   box.querySelector('[data-hint-giveup]')?.addEventListener('click',giveUpHint);
   box.querySelector('[data-job-track]')?.addEventListener('click',()=>{setJobNavigation();closeModal();toggleMap(true);});
   box.querySelector('[data-job-cancel]')?.addEventListener('click',()=>showObjectives(true));

@@ -75,7 +75,7 @@ test('main.js offers for a failed purchase for funds at Kream, never with a fore
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.match(source,/result\.code==='insufficient-funds'\)moneyTipFor\(shop,productId\)/);
   assert.match(source,/shop\.id!=='kream'/);
-  assert.match(source,/jobs\?\.active\?\.\(\)\|\|!kreamOwnsObjective\(\)/);
+  assert.match(source,/jobs\?\.active\?\.\(\)\|\|\(kind!=='info'&&!kreamOwnsObjective\(\)\)/);
   assert.match(source,/giveKreamObjective\(KREAM_OBJECTIVE_PREFIX\+'pickup:'\+near\.pointId,pickupPlace\(near\)\)/);
   assert.match(source,/kreamAfterDelivery\(\);\n\}/,'after a delivery the mission goes to its next step');
   assert.match(source,/if\(shop\.id==='kream'\)finishKreamMission\(\)/,'buying at Kream finishes the mission');
@@ -205,4 +205,46 @@ test('Objectives lists each goal once: Kream errand (pending, pickup, return) an
   assert.deepEqual(entries({kreamActive:true,kreamObjective:true,hintPhase:'idle',hintObjective:false}),['main']);
   assert.deepEqual(entries({kreamActive:false,kreamObjective:false,hintPhase:'work',hintObjective:true}),['hint']);
   assert.deepEqual(entries({kreamActive:false,kreamObjective:false,hintPhase:'active',hintObjective:true}),['hint']);
+});
+
+test('after the memory is found Kream is no longer a mission: tip only, nothing created, everything cleared',()=>{
+  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  // the info tip: how much is missing, the pay, the nearest pickup, only "Got it"
+  const tip=needMoneyTip({shopName:'Kream',missing:8,giverName:'College Station',kind:'info'});
+  assert.match(tip.text[0],/\$8 more\*\* for Kream/);assert.match(tip.text[1],/\$10\*\*[^]*College Station[^]*gold/);assert.equal(tip.button,'Got it');
+  // an offer for a memory that is not locked creates nothing, whatever the caller passes
+  const {log,card,sounds}=fake(),ui=createNeedMoneyTip({root:null,card,sounds});let ran=0;
+  ui.offer({shopName:'Kream',missing:8,giverName:'X',kind:'first',position:[0,0],memoryLocked:false,onAccept:()=>ran++,onDecline:()=>ran++});
+  const shown=log.filter(e=>e[0]==='show').at(-1);assert.equal(shown[1].text[0].includes('$8 more'),true);assert.equal(shown[1].button,'Got it');assert.equal(shown[2].showSkip,false,'no "Not now"');
+  shown[2].handlers.next();assert.equal(ran,0,'no accept or decline runs: nothing is created');
+  // the mission cannot start again once it is done, and the wiring in main.js
+  const {mission}=run(0);mission.start();mission.finish();assert.equal(mission.start(),false);assert.equal(mission.active(),false);
+  assert.match(source,/if\(kreamMission\.done\(\)\|\|isUnlocked\('kream'\)\)\{kreamOffer\('info'\);return;\}/);
+  assert.match(source,/function clearKreamErrand\(\)[^]*mainObjective\.clearIf\(KREAM_OBJECTIVE_PREFIX\)[^]*renderObjective\(\)/,'buying clears the objective, its place, route and chip');
+  assert.match(source,/if\(isUnlocked\('kream'\)\)\{kreamMission\.finish\(\);/,'a save with the memory and a stale errand is cleaned on load');
+  assert.match(source,/flags\.get\('unlock'\)==='kream'/,'test link ?unlock=kream');
+  // the objective is really gone: clearIf drops the stored place too
+  const o=run(0);o.objective.give(KREAM_OBJECTIVE_PREFIX+'pickup:x',pickupPlace(near));assert.equal(o.objective.clearIf(KREAM_OBJECTIVE_PREFIX),true);
+  assert.equal(o.progress().mainObjective,undefined);assert.equal(o.objective.current(),null);assert.equal(o.objective.target(),null);
+  assert.equal(o.objective.clearIf(KREAM_OBJECTIVE_PREFIX),false,'nothing left to clear');
+});
+
+test('leaving the Kream errand at every step: GPS and mission cleared, back to not started, a taken parcel stays a normal job',()=>{
+  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/data-kream-leave>Leave mission/);
+  assert.match(source,/function leaveKream\(\)\{\s*if\(!kreamMission\.leave\(\)\)return false;\s*clearKreamErrand\(\)/);
+  assert.doesNotMatch(source.slice(source.indexOf('function leaveKream'),source.indexOf('function leaveKream')+300),/jobs\.cancel|jobs\?\.cancel/,'the delivery job is not cancelled');
+  const steps={pending:null,pickup:['pickup:x',()=>pickupPlace(near)],carrying:['pickup:x',()=>pickupPlace(near)],return:['return',()=>kreamReturnPlace({destination:[1,1],productName:'Ddujjonku'})]};
+  for(const [step,goal] of Object.entries(steps)){
+    const {mission,objective,progress}=run(0);
+    mission.start();if(goal)objective.give(KREAM_OBJECTIVE_PREFIX+goal[0],goal[1]());
+    assert.equal(mission.leave(),true,step);
+    objective.clearIf(KREAM_OBJECTIVE_PREFIX);
+    assert.equal(mission.active(),false,step);assert.equal(progress().kreamMission,undefined,step+': not started');assert.equal(objective.current(),null,step);assert.equal(objective.target(),null,step);
+    assert.equal(mission.start(),true,step+': it can start again at the counter');
+  }
+  const {mission}=run(0);assert.equal(mission.leave(),false,'nothing to leave');mission.start();mission.finish();assert.equal(mission.leave(),false,'a finished one is not left');
+  // a hint objective is not the errand's: leaving the errand never clears it
+  const h=run(0);h.objective.give('hint:home-bed',{name:'P',text:'Find the memory: P',destination:[1,1],arrivalRadius:5,reached:'x'});
+  assert.equal(h.objective.clearIf(KREAM_OBJECTIVE_PREFIX),false);assert.equal(h.objective.current().name,'P');
 });
