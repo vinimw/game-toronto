@@ -102,3 +102,12 @@ test('a retaining wall squares its slope into a vertical cut, with a cap she sta
   assert.ok(Math.abs(trenchCapAt([run],20,-3)-0)<.01,'the cap behind the wall');
   assert.equal(trenchCapAt([run],20,3),-Infinity,'no cap on the low side');
 });
+
+test('a wall mapped across a street on a bridge leaves the carriageway open (spec 0193)', () => {
+  const road={osmId:10,highway:'tertiary',bridge:'yes',layer:'1',name:'Blue Jays Way',points:[[0,-30],[0,0],[0,30]]};
+  const deck={district:'cn-tower',roads:[road],barriers:[{osmId:11,barrier:'retaining_wall',points:[[-30,-3],[30,3]]}]};
+  const {obstacles}=buildCnDistrictDetails(deck,{sectorId:'s'});
+  const wall=obstacles.filter(o=>o.id.includes(':wall:11:'));
+  assert.ok(wall.length>0,'the wall still stands away from the street');
+  assert.ok(wall.every(o=>Math.abs(o.x)>=9),'no wall piece within 9 m of the bridge street');
+});

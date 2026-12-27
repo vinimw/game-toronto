@@ -44,6 +44,9 @@ export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[],
   const paths=[...(data.walks??[]),...(data.roads??[])].filter(w=>!(w.layer&&w.layer!=='0')&&!(w.bridge&&w.bridge!=='no'));
   const crossed=(q,skip=null,reach=1.6)=>paths.some(w=>w!==skip&&w.points.some((r,j)=>j&&near(q,w.points[j-1],r)<reach));
 
+  // Spec 0193 (revision 5): a wall mapped across a street that runs on a bridge (the Blue Jays Way deck over the rail corridor) is the bridge's own parapet or the cutting's wall, never a wall across the road:
+  // `paths` leaves bridge ways out, so the wall stood 1.2 m high across the whole carriageway. Within the carriageway and its sidewalks the pieces are left out.
+  const onDeckRoad=q=>(data.roads??[]).some(w=>w.bridge&&w.bridge!=='no'&&CAR_ROADS.has(w.highway)&&w.points.some((r,j)=>j&&near(q,w.points[j-1],r)<9));
   // Steps. A flight inside a landmark's outline or one of its parts (Ripley's front steps) is the
   // landmark model's own; it is not drawn twice.
   const landmarkRings=landmarks.flatMap(l=>[l.points,...(l.parts??[]).map(p=>p.points)]).filter(Boolean);
@@ -99,7 +102,7 @@ export function buildCnDistrictDetails(data,{sectorId,buildings=[],landmarks=[],
     for(const [a,b,key] of pieces){
       const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.2)continue;
       const u=[(b[0]-a[0])/len,(b[1]-a[1])/len],n=[-u[1],u[0]],c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-      if(crossed(c)||bridged(...c)||nearTrench(trenches,...c))continue; // revisão 9: under the Rod Robbie Bridge; 10: a trench wall draws it
+      if(crossed(c)||onDeckRoad(c)||bridged(...c)||nearTrench(trenches,...c))continue; // revisão 9: under the Rod Robbie Bridge; 10: a trench wall draws it
       const i=key;
       const sides=[-1,1].flatMap(s=>[a,c,b].map(p=>groundY(p[0]+n[0]*1.5*s,p[1]+n[1]*1.5*s)));
       const high=Math.max(...sides),low=Math.min(...sides);
