@@ -18,6 +18,9 @@ const POLES=[[2529.09,-311.24]]; // Dufferin St: the signal pole that stood at t
 const out=[],seen=new Set(),report=[];
 // Every building and road of every file: a sector file lists only the ones inside its own square.
 const pool=new Map();for(const d of datasets)for(const b of d.buildings??[])if(!pool.has(b.osmId))pool.set(b.osmId,b);
+// The game draws and blocks storefront landmarks by their own outlines (toronto-landmarks.json), which can differ from the OSM building: they win.
+const landmarks=await read('data/toronto-landmarks.json');
+for(const l of landmarks.landmarks)if(l.points?.length>=4)pool.set(l.osmId??l.id,{osmId:l.osmId??l.id,points:l.points,tags:l.tags});
 const allBuildings=[...pool.values()];
 const allRoads=[...new Map(datasets.flatMap(d=>[...(d.roads??[]),...(d.edge??[])]).map(r=>[r.osmId??JSON.stringify(r.points[0]),r])).values()].filter(r=>r.highway!=='service'&&isCarRoad({kind:'path',tags:r}));
 const roadHit=(p,pad)=>allRoads.some(r=>r.points.slice(1).some((q,k)=>{const h=project(p,r.points[k],q);return h&&h.d<roadHalf({kind:'path',tags:r})+pad;}));

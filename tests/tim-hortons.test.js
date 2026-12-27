@@ -1,5 +1,6 @@
 // Spec 0198: the Tim Hortons storefronts, shops and sidewalk residents.
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {TIM_HORTONS_STORES} from '../src/tim-hortons-stores.js';
 import {TIM_HORTONS_RESIDENTS} from '../src/tim-hortons-residents.js';
@@ -46,8 +47,8 @@ test('each storefront has a way in: a spawn link and a shop at its door, with no
 });
 
 test('the menu is balanced with Second Cup and the meal: drinks cost one café drink, the sandwich one meal',()=>{
-  assert.deepEqual([...TIM_HORTONS_PRODUCTS],['double-double','iced-capp','hot-chocolate','breakfast-sandwich']);
-  for(const id of ['double-double','iced-capp','hot-chocolate']){assert.equal(PRODUCTS[id].price,PRICES.cafeDrink);assert.equal(PRODUCTS[id].effect,'drink-boost');}
+  assert.deepEqual([...TIM_HORTONS_PRODUCTS],['double-double','iced-coffee','hot-chocolate','breakfast-sandwich']);
+  for(const id of ['double-double','iced-coffee','hot-chocolate']){assert.equal(PRODUCTS[id].price,PRICES.cafeDrink);assert.equal(PRODUCTS[id].effect,'drink-boost');}
   assert.equal(PRODUCTS['breakfast-sandwich'].price,PRICES.meal);assert.equal(PRODUCTS['breakfast-sandwich'].effect,'meal-boost');
   const html=shopMenuMarkup(timHortonsShops()[0],{wallet:10});
   assert.match(html,/Tim Hortons/);assert.match(html,/Double-Double/);assert.match(html,/data-buy="breakfast-sandwich"/);
@@ -71,4 +72,14 @@ test('a sector builds its storefronts in four meshes, within a small triangle bu
   assert.equal(built.obstacles.length,built.count);
   built.dispose();
   assert.equal(buildTimHortonsStores('toronto:nowhere','low'),null);
+});
+
+test('no spawn link starts inside a shopfront, a free-standing unit or a resident (the street furniture is handled when the link opens)',()=>{
+  const near=(p,q,r)=>Math.hypot(p[0]-q[0],p[1]-q[1])<r;
+  for(const a of timHortonsAnchors()){
+    for(const s of TIM_HORTONS_STORES)assert.ok(!inside(a.position,storeFootprint(s).map(([x,z])=>[x,z]))&&!near(a.position,[s.x,s.z],.9),`${a.id} starts inside the shopfront of ${s.id}`);
+    for(const r of TIM_HORTONS_RESIDENTS)assert.ok(!near(a.position,[r.x,r.z],.78+.35),`${a.id} starts on the resident ${r.id}`);
+  }
+  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(main,/freeSpot\(\[at\.x,at\.z\],\(a,b\)=>mine\.canWalk\(a,b,radius\)\)/,'the link steps to the nearest free spot once the sectors around it are built');
 });

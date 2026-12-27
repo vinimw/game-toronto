@@ -26,7 +26,7 @@ export function timHortonsAnchors(stores=TIM_HORTONS_STORES){
   });
 }
 // One shop per storefront: the same coffee menu (spec 0198), no memory (the trigger of a memory names a location id; none names these).
-export const TIM_HORTONS_PRODUCTS=Object.freeze(['double-double','iced-capp','hot-chocolate','breakfast-sandwich']);
+export const TIM_HORTONS_PRODUCTS=Object.freeze(['double-double','iced-coffee','hot-chocolate','breakfast-sandwich']);
 export const timHortonsShops=(stores=TIM_HORTONS_STORES)=>stores.map(s=>({id:shopId(s),name:TIM_HORTONS_NAME,kind:'cafe',anchor:anchorId(s),district:'Toronto',products:[...TIM_HORTONS_PRODUCTS],approved:true,chain:'tim-hortons'}));
 
 // What blocks: the shopfront shell (a thin box in front of the wall) or, for a free-standing unit, the whole small building.

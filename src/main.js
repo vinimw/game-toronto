@@ -355,6 +355,18 @@ async function startGame(){
       avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
       Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
+      // Spec 0198: a test link never leaves her inside street furniture (a bus shelter, a pole) or a shopfront. The sectors around the spot
+      // build a moment later, so for the first seconds, while she has not walked away, she steps to the nearest free spot if the one she stands on is blocked.
+      if(!spawn.interior&&stats.canWalk){
+        const mine=stats,origin=[x,z],radius=character.collisionRadius;let tries=0;
+        const settle=setInterval(()=>{
+          const at=avatar.root.position;
+          if(stats!==mine||++tries>40||Math.hypot(at.x-origin[0],at.z-origin[1])>6){clearInterval(settle);return;}
+          if(mine.canWalk(at.x,at.z,radius))return;
+          const free=freeSpot([at.x,at.z],(a,b)=>mine.canWalk(a,b,radius));
+          if(free){avatar.root.position.set(free[0],mine.standAt?.(free[0],free[1])??mine.terrain?.at(free[0],free[1])??at.y,free[1]);avatar.resetMotion();}
+        },500);
+      }
       if(spawn.interior)await enterHome(spawn.interiorSpot);
       if(farewellFlagValue==='ride'&&world.home)void startFarewell(); // Spec 0129: test link
       showToast(`Test link: you start at ${spawn.label}.`);
