@@ -64,7 +64,7 @@ export function createStreetcarRide(line,cars,{landing=null}={}){
 export function waitingAt(line,[x,z]){
   for(const stop of line.stops){
     const p=stop.platform;
-    if(p.s){const q=line.axis.project([x,z]),r=q.r*p.side,[r0,r1]=p.r??[PLATFORM.inner,PLATFORM.outer]; // spec 0196: OSM's own strip on a street that is not finished
+    if(p.s){const q=line.axis.project([x,z]),r=q.r*p.side,[r0,r1]=p.r??[PLATFORM.inner,PLATFORM.outer]; // spec 0199: OSM's own strip on a street that is not finished
       if(r>r0-.3&&r<r1+.2&&q.s>p.s[0]&&q.s<p.s[1])return stop;}
     else{const q=line.route.project([x,z],stop.s-p.half,stop.s+p.half);if(q.r>0&&q.d<5)return stop;}
   }
