@@ -32,6 +32,11 @@ const M={
   banner:mat('gate-banner',0x0d3f9b,{roughness:.55,emissive:0x04122e}),
   white:mat('gate-letters',0xf4f4f0,{roughness:.5,emissive:0x303030}),
   leaf:mat('gate-leaf',0xd8301f,{roughness:.55,emissive:0x400a05,side:THREE.DoubleSide}),
+  gold:mat('gate-gold',0xc89a3c,{roughness:.45,emissive:0x2a1c05}),
+  planter:mat('gate-planter',0x8d8a82,{roughness:.9}),
+  flowers:mat('gate-flowers',0x9c3a6e,{roughness:.9}),
+  grass:mat('gate-grass',0x7b8a3c,{roughness:.9}),
+  barrier:mat('gate-barrier',0xaaa9a2,{roughness:.9}),
   paving:mat('gate-paving',0xb9b5ab,{roughness:.9}),
   dark:mat('gate-recess',0x15181a,{roughness:.8}),
 };
@@ -106,7 +111,7 @@ function gate14(B,l,gate,ground){
   const inside=P(0,12,1);
   const quad=(pts)=>{const [a,b,c]=pts,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],nn=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
     return nn[0]*(inside[0]-a[0])+nn[1]*(inside[1]-a[1])+nn[2]*(inside[2]-a[2])>0?pts.slice().reverse():pts;};
-  const H=36,D=3,foot=17,top=10;
+  const H=38,D=5,foot=17,top=10;
   const half=y=>foot-(foot-top)*y/H;
   const solid=[
     [P(-foot,0,D),P(foot,0,D),P(top,H,D),P(-top,H,D)],  // front
@@ -134,8 +139,25 @@ function gate14(B,l,gate,ground){
   B.add(M.leaf,new THREE.ShapeGeometry(leaf),at(foot-4.6,6.6,D+.55));
   // Two concrete balconies near the top, where the sculpture group sits (not replicated).
   for(const [y,w] of [[24.5,13],[30,10]]){box(M.concrete,w,.9,3.2,1,y,D-.2);box(M.concrete,w,.7,.9,1,y+4.3,D+2.1);box(M.dark,w-1,3.4,.4,1,y+.9,D-.1);}
-  // Paving in front, a little wider than the tower, flush with the pavement.
-  box(M.paving,36,.3,9,0,-.25,D);
+  // The sculpture group (a simplified one: seven gilded figures leaning out of the two balconies, a
+  // pointing arm, binoculars, a camera) so the tower reads as the one in the photographs; the artwork itself is not copied.
+  const figure=(x,y,z,arm)=>{
+    B.add(M.gold,new THREE.SphereGeometry(.55,10,8),at(x,y+1.9,z));
+    B.add(M.gold,new THREE.CapsuleGeometry(.55,1.2,4,8),at(x,y+.7,z));
+    B.add(M.gold,new THREE.CylinderGeometry(.14,.14,2.2,6).rotateZ(Math.PI/2).rotateY(arm),at(x+.5,y+1.5,z+.3));
+  };
+  [-2.8,.2,3.4].forEach((dx,i)=>figure(1+dx,24.5+.9,D+1.2,i*.3-.3));
+  [-1.8,1.4,4].forEach((dx,i)=>figure(1+dx,30+.9,D+1.2,i*.4));
+  // Plaza: paving wider than the tower, planters with grass and flowers at both ends and a row of
+  // concrete barriers along the edge (photograph 2), flush with the pavement.
+  box(M.paving,44,.3,12,0,-.25,D);
+  for(const sx of [-1,1]){
+    box(M.planter,8,1,3.2,sx*19,-.2,D+1);box(M.grass,7.4,.15,2.6,sx*19,.8,D+1.3);
+    for(let k=0;k<6;k++)box(M.flowers,.7,.5,.7,sx*19+(k-2.5)*1.1,.9,D+2.2);
+  }
+  for(let k=-6;k<=6;k++)if(Math.abs(k)>1)box(M.barrier,2.6,.9,.6,k*3.4,-.2,D+10.8);
+  // The blue wing on the left of the banner, as in the second photograph.
+  box(M.banner,7,8.5,.4,-foot+.9,0,D+.02);
 }
 
 export function buildRogersCentre(l,detail='near',{ground=()=>0}={}){
