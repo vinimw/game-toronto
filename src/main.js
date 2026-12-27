@@ -26,7 +26,7 @@ import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-ac
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {createTipCard} from './tutorial/tip-card.js';
-import {SEAT,SIT_OBJECT,createRiverdaleSit,sitTip} from './riverdale-memory.js'; // spec 0186
+import {SEAT,SIT_OBJECT,createRiverdaleSit,goldenHourWeight,sitTip} from './riverdale-memory.js'; // spec 0186
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -808,7 +808,7 @@ async function interact(){
   if(nearPortal){
     try{await manager.travel(nearPortal.id,nearPortal.arrivesAt?{resume:arrivalAtStation(nearPortal.arrivesAt)}:{});}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
-    const point=nearbyMemory(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z]);
+    const point=nearbyMemory(pressablePoints(),[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
@@ -1070,6 +1070,8 @@ const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>ga
 const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
 // While the house is locked the bed is the only memory in it.
 const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocksHome());
+// Memories that open by sitting (Riverdale) glow like the others but have no "open" press.
+const pressablePoints=()=>memoryPointsNow().filter(point=>!point.memory.sitOnly);
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
   modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,
@@ -2242,7 +2244,9 @@ function animate(now){
         snowTheme.set(snowWanted());snowTheme.advance(dt);
     setBareTrees(snowTheme.amount>.5); // spec 0184: broadleaf trees are bare while it snows (a no-op unless it changed)
     snowfall.update({scene:manager.active.scene,camera,time:clock,amount:snowTheme.amount,outdoors:!world.home});
-    gameClock.advance(dt);manager.active.scene?.userData?.dayNight?.update();
+    gameClock.advance(dt);
+    {const dayNight=manager.active.scene?.userData?.dayNight; // spec 0186: the light stays golden at Riverdale until the memory is hers
+      dayNight?.setLock?.(world.mode==='osm'&&!world.home?goldenHourWeight([avatar.root.position.x,avatar.root.position.z],isUnlocked('riverdale')):0);dayNight?.update();}
   } // Spec 0153: time passes, then the light follows it
   syncBackpack();
   if(!manager.loading){
@@ -2395,7 +2399,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     }
   }
   if(!blocked)updateStationObjective([avatar.root.position.x,avatar.root.position.z]);
-  nearMemory=blocked?null:nearbyMemory(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z]);
+  nearMemory=blocked?null:nearbyMemory(pressablePoints(),[avatar.root.position.x,avatar.root.position.z]);
   if(nearMemory?.memory.style==='postcard')for(const rarity of postcardPreview?Object.keys(RARITIES):[rarityOf(nearMemory.memory)])postcardSounds?.prepare(rarity);
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);

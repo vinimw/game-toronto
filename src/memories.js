@@ -5,7 +5,7 @@ import {CASA_LOMA_MEMORY} from './casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from './library-memory.js';
 import {MUJAE_MEMORY} from './mujae-memory.js';
 import {COLISEUM_MEMORY} from './coliseum-memory.js';
-import {SIT_OBJECT} from './riverdale-memory.js';
+import {OFFER_AT,OFFER_RADIUS,SIT_OBJECT} from './riverdale-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -86,9 +86,9 @@ localizeMemory({id:'mujae',number:12,regionId:'toronto',kind:'the-beginning',rar
 // Spec 0175: the fourteenth one waits on the pavement of Manitoba Drive in front of the main doors of the Coca-Cola Coliseum, at Exhibition Place.
 localizeMemory({id:'coliseum',number:14,regionId:'toronto',kind:'the-beginning',rarity:'normal',place:'Coca-Cola Coliseum, 45 Manitoba Drive',texts:LOCKED_TEXTS,style:'postcard',
   scene:'coliseum',image:{src:'/assets/memories/coliseum-illustration.webp'},cover:{src:'/assets/memories/album/coliseum.webp'},motion:'coliseum',at:COLISEUM_MEMORY,radius:4,visual:'glow',demo:false}),
-// Spec 0186: the sixteenth one opens when she sits down at the viewpoint of Riverdale Park East (a tip offers it as she arrives), like the coffee at Second Cup it has no glowing spot.
+// Spec 0186: the sixteenth one opens when she sits down at the viewpoint of Riverdale Park East (a tip offers it as she arrives), it glows where she interacts (`at`, with the highlight even though an interaction opens it) but pressing E there does nothing (`sitOnly`): the tip's button walks her to the seat.
 localizeMemory({id:'riverdale',number:16,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Riverdale Park East',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'riverdale',image:{src:'/assets/memories/riverdale-illustration.webp'},cover:{src:'/assets/memories/album/riverdale.webp'},motion:'riverdale',visual:'glow',demo:false,
+  scene:'riverdale',image:{src:'/assets/memories/riverdale-illustration.webp'},cover:{src:'/assets/memories/album/riverdale.webp'},motion:'riverdale',at:OFFER_AT,radius:OFFER_RADIUS,aura:true,sitOnly:true,visual:'glow',demo:false,
   trigger:{type:'interaction',objectId:SIT_OBJECT}})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and

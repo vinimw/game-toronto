@@ -70,10 +70,22 @@ export function createDayNight({scene,hemi,sun,shadow,sky=null,clock,sunset=null
     for(const n of ['horizon','low','middle','zenith'])look[n].lerp(grey,w*.5*(1-look.night*.7));
     look.glow.lerp(grey,w*.7);look.sun*=1-.45*w;look.hemi*=1+.12*w;
   }
+  // Spec 0186: while the Riverdale memory is still closed, the light around its viewpoint stays at the golden hour (`lock.hour`). `lock.amount` (0 to 1)
+  // blends from the clock's own light to that one, so walking in or out never snaps; the sun follows the same blend.
+  const lock={hour:17.5,amount:0},held={};for(const n of colourNames)held[n]=new THREE.Color();const heldDir=new THREE.Vector3();
   function apply(){
-    const hour=clock.hour;
+    const hour=clock.hour,w=lock.amount;
     sample(hour);
-    sunDirection(hour,sunDir);moonDir.copy(sunDir).negate();
+    sunDirection(hour,sunDir);
+    if(w>0){
+      for(const n of colourNames)held[n].copy(look[n]);
+      const real={sun:look.sun,hemi:look.hemi,lamps:look.lamps,night:look.night};heldDir.copy(sunDir);
+      sample(lock.hour);sunDirection(lock.hour,sunDir);
+      for(const n of colourNames)look[n].lerp(held[n],1-w);
+      for(const n in real)look[n]=mix(real[n],look[n],w);
+      sunDir.lerp(heldDir,1-w).normalize();
+    }
+    moonDir.copy(sunDir).negate();
     // The sky: the same dome, new colours and the two discs.
     background.copy(look.horizon);dayFog?.color.copy(look.horizon);
     const u=sky?.uniforms;
@@ -106,6 +118,8 @@ export function createDayNight({scene,hemi,sun,shadow,sky=null,clock,sunset=null
     // Riverdale's authored sunset belongs to the golden hour: it fades out as the sky goes dark and the plain night takes over.
     get sunsetWeight(){return 1-ease(Math.min(1,Math.max(0,(look.night-.2)/.5)));},
     attach(parts){skyline=parts.skyline??null;landmarks=parts.landmarks??null;lit=false;skyline?.setGlow(look.lamps);if(look.lamps>.55){lit=true;landmarks?.setEvening(true);}},
+    // How much of the golden-hour lock applies now (0 to 1), set by the game each frame.
+    setLock(amount){lock.amount=Math.min(1,Math.max(0,amount));},
     update(){apply();},
     dispose(){nightLighting.amount.value=0;},
   };

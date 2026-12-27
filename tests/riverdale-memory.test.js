@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {SEAT,SIT_OBJECT,OFFER_RADIUS,SEATED_HOLD,WALK_SPEED,createRiverdaleSit,riverdaleMemoryAnchors,seatPoint,sitTip} from '../src/riverdale-memory.js';
+import {SEAT,SIT_OBJECT,OFFER_AT,OFFER_RADIUS,SEATED_HOLD,WALK_SPEED,createRiverdaleSit,riverdaleMemoryAnchors,seatPoint,sitTip} from '../src/riverdale-memory.js';
 import {memories,kindOf,resolveMemoryPoints,ALBUM_SLOTS} from '../src/memories.js';
 import {MOTION_LAYERS,LOCKED_FILES} from '../src/memory-art.js';
 import {spawnPoint} from '../src/spawn-link.js';
@@ -12,16 +12,15 @@ import {sitClip,SEATED,SIT_SECONDS} from '../src/man-character/man-sit.js';
 
 const standing=position=>({position,unlocked:false,blocked:false,sitPhase:'standing'});
 
-test('the memory is the sixteenth block, opens on the sit interaction and has no glowing spot of its own',()=>{
+test('the memory is the sixteenth block, opens on the sit interaction and glows where she interacts',()=>{
   const memory=memories.find(({id})=>id==='riverdale');
   assert.equal(memory.number,16);assert.equal(memory.regionId,'toronto');assert.equal(memory.scene,'riverdale');assert.equal(kindOf(memory),'toronto');
   assert.deepEqual(memory.trigger,{type:'interaction',objectId:SIT_OBJECT});
   assert.ok(matches(memory.trigger,{type:'interaction',objectId:SIT_OBJECT}));
   assert.deepEqual(validateDefinitions({memories}),[]);
-  // Opened by an interaction, so no proximity glow and no spot in the city (the project's rule for those).
-  assert.ok(!hasAura(memory));
-  assert.ok(!memory.at);
-  assert.deepEqual(resolveMemoryPoints('toronto',{mode:'osm',origin:{lat:43.65,lon:-79.4},features:[]},()=>true).map(({memory})=>memory.id).filter(id=>id==='riverdale'),[]);
+  // The owner asked for the proximity highlight here, at the spot where she interacts; pressing E there opens nothing (sitOnly).
+  assert.ok(hasAura(memory));assert.ok(memory.sitOnly);assert.deepEqual(memory.at,OFFER_AT);assert.equal(memory.radius,OFFER_RADIUS);
+  assert.deepEqual(resolveMemoryPoints('toronto',{mode:'osm',origin:{lat:43.65,lon:-79.4},features:[]},()=>true).filter(({memory})=>memory.id==='riverdale').map(p=>p.position),[OFFER_AT]);
   assert.ok(ALBUM_SLOTS>=16);
   assert.ok(memories.filter(({number})=>number===16).length===1,'only one memory in block 16');
   assert.ok(memories.find(({demo,id})=>demo&&id==='memory-001').number>16,'the demo memory moved past the owner\'s cards');
@@ -36,8 +35,8 @@ test('its card layers are listed and sealed',()=>{
 test('test links: a few steps up the hill from the spot, and on the spot itself, both looking at the view',()=>{
   const [far,view]=riverdaleMemoryAnchors();
   assert.equal(far.id,'memory-riverdale');assert.equal(view.id,'memory-riverdale-view');
-  assert.ok(Math.abs(Math.hypot(far.position[0]-SEAT.at[0],far.position[1]-SEAT.at[1])-6)<.05,'six metres from the spot');
-  assert.ok(Math.hypot(far.position[0]-SEAT.at[0],far.position[1]-SEAT.at[1])<OFFER_RADIUS,'inside the offer radius, so the tip is there on arrival');
+  assert.ok(Math.abs(Math.hypot(far.position[0]-SEAT.at[0],far.position[1]-SEAT.at[1])-10)<.05,'ten metres from the seat');
+  assert.ok(Math.hypot(far.position[0]-OFFER_AT[0],far.position[1]-OFFER_AT[1])>OFFER_RADIUS,'outside the offer radius: the glow leads her to it');
   assert.deepEqual(view.position,SEAT.at);
   assert.equal(spawnPoint(null,'memory-riverdale')?.yaw,SEAT.yaw);
   assert.deepEqual(spawnPoint(null,'memory-riverdale-view')?.position,SEAT.at);
@@ -53,7 +52,7 @@ test('the tip is spoken by the other one of the two and works for any player',()
 });
 
 test('the tip is offered near the spot while the memory is locked, and only while she stands about',()=>{
-  const sit=createRiverdaleSit(),near=seatPoint(-3),far=seatPoint(-OFFER_RADIUS-5);
+  const sit=createRiverdaleSit(),near=seatPoint(-4),far=seatPoint(-12);
   assert.ok(sit.offering(standing(near)));
   assert.ok(!sit.offering(standing(far)),'too far');
   assert.ok(!sit.offering({...standing(near),unlocked:true}),'the memory is already hers');
@@ -68,7 +67,7 @@ function walk(sit,from,seconds=12,dt=1/30){
 }
 
 test('"Sit down" walks her to the spot at a gentle pace, turns her to the view, then she sits and the memory opens once',()=>{
-  const sit=createRiverdaleSit(),start=seatPoint(-5);
+  const sit=createRiverdaleSit(),start=[...OFFER_AT];
   assert.equal(sit.approach({position:start,yaw:0,dt:.03}),null,'nothing happens before the button');
   sit.press();assert.equal(sit.phase,'approach');
   const first=sit.approach({position:start,yaw:SEAT.yaw,dt:1/30});
@@ -131,4 +130,13 @@ test('his sit goes from standing to seated with the feet planted, the soles on t
   assert.ok(at('LeftLeg').y>at('LeftUpLeg').y-.05,'the knee ends up level with the hip or higher');
   assert.ok(at('LeftLeg').z>at('LeftUpLeg').z+.1,'the knee is forward of the hip');
   assert.ok(SEATED.thigh>90&&SEATED.thigh<150);
+});
+
+test('the light around the viewpoint stays golden until the memory is hers, and fades out with distance',async()=>{
+  const {goldenHourWeight,LOCK_FULL,LOCK_EDGE}=await import('../src/riverdale-memory.js');
+  assert.equal(goldenHourWeight(SEAT.at,false),1);
+  assert.equal(goldenHourWeight(SEAT.at,true),0,'after the memory the normal day and night return');
+  assert.equal(goldenHourWeight([SEAT.at[0]+LOCK_FULL,SEAT.at[1]],false),1);
+  assert.equal(goldenHourWeight([SEAT.at[0]+LOCK_EDGE,SEAT.at[1]],false),0);
+  const mid=goldenHourWeight([SEAT.at[0]+(LOCK_FULL+LOCK_EDGE)/2,SEAT.at[1]],false);assert.ok(mid>0&&mid<1);
 });

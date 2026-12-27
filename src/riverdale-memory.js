@@ -1,10 +1,10 @@
 // Spec 0186: memory 16 at the viewpoint of Riverdale Park East. There is nothing to press here: when she arrives a tip invites her to sit, she walks to
-// the spot, sits down on the grass facing the skyline, and the memory opens a moment later (progression.js, an `interaction` trigger).
+// the seat, sits down on the grass facing the skyline, and the memory opens a moment later (progression.js, an `interaction` trigger).
 // The spot is the one the owner chose in the game (8947 m E, 1984 m N, looking south-west at the running track and the towers). In Toronto's local
 // metres (x east, z south); a yaw of 0 looks north, and she looks along (-sin yaw, -cos yaw).
 export const SEAT={at:[8947,-1984],yaw:-3.94};
 export const SIT_OBJECT='riverdale:sit'; // the `interaction` that unlocks the memory
-export const OFFER_RADIUS=7;             // the tip comes up this close to the spot
+export const OFFER_RADIUS=3.5;           // the tip comes up this close to the glowing spot where she interacts
 export const WALK_SPEED=1.7;             // m/s on her way to the spot
 export const ARRIVED=.12;                // m from the spot counts as there
 export const SEATED_HOLD=1.6;            // seconds sitting before the memory opens: time to look at the view
@@ -18,9 +18,13 @@ export function seatPoint(ahead,aside=0,seat=SEAT){
   return [seat.at[0]+fx*ahead-fz*aside,seat.at[1]+fz*ahead+fx*aside].map(v=>Math.round(v*100)/100);
 }
 
-// `?spawn=memory-riverdale`: a few steps up the hill from the spot, looking at it. `?spawn=memory-riverdale-view`: standing on it, facing the view.
+// Where she interacts: five metres up the hill behind the seat. The memory glows here (proximity highlight, spec 0152), the tip comes up here, and
+// "Sit down" walks her from here to the seat.
+export const OFFER_AT=seatPoint(-5);
+
+// `?spawn=memory-riverdale`: ten metres up the hill from the spot, the glow already showing, looking at it. `?spawn=memory-riverdale-view`: standing on it, facing the view.
 export function riverdaleMemoryAnchors(){
-  const behind=seatPoint(-6);
+  const behind=seatPoint(-10);
   return [{id:'memory-riverdale',landmark:'memory-riverdale',label:'Riverdale Park · a few steps from the view',position:behind,yaw:SEAT.yaw},
     {id:'memory-riverdale-view',landmark:'memory-riverdale-view',label:'Riverdale Park · the view',position:[...SEAT.at],yaw:SEAT.yaw}];
 }
@@ -34,9 +38,9 @@ export const sitTip=playing=>({id:'riverdale-sit',who:playing==='man'?'her':'him
 //   approach  she pressed "Sit down" and walks to the spot
 //   sitting   she is there; she sits (retried each frame until the character can), then waits for SEATED_HOLD seconds seated
 //   done      the memory opened
-export function createRiverdaleSit({seat=SEAT}={}){
+export function createRiverdaleSit({seat=SEAT,offer=OFFER_AT}={}){
   let phase='idle',held=0,asked=null; // `asked`: seconds since the character was asked to sit, null before
-  const distance=position=>Math.hypot(position[0]-seat.at[0],position[1]-seat.at[1]);
+  const distance=position=>Math.hypot(position[0]-offer[0],position[1]-offer[1]);
   return {
     get phase(){return phase;},
     offering({position,unlocked,blocked,sitPhase}){return phase==='idle'&&!unlocked&&!blocked&&sitPhase==='standing'&&distance(position)<=OFFER_RADIUS;},
@@ -75,4 +79,14 @@ export function createRiverdaleSit({seat=SEAT}={}){
     finish(){phase='done';held=0;},
     reset(){phase='idle';held=0;asked=null;},
   };
+}
+
+// Until the memory is hers, the light around the viewpoint stays at the golden hour whatever the game hour (spec 0186). 600 m around the seat covers
+// the east hill, the track and the lawn; the weight rises to 1 inside 450 m and fades to 0 at 600 m so walking out never snaps.
+export const LOCK_FULL=450,LOCK_EDGE=600;
+export function goldenHourWeight(position,unlocked,seat=SEAT){
+  if(unlocked)return 0;
+  const d=Math.hypot(position[0]-seat.at[0],position[1]-seat.at[1]);
+  const t=Math.min(1,Math.max(0,(LOCK_EDGE-d)/(LOCK_EDGE-LOCK_FULL)));
+  return t*t*(3-2*t);
 }
