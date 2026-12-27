@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {needMoneyTip,createNeedMoneyTip,MONEY_TIP_AWAY_METRES,DECLINE_LABEL} from '../src/tutorial/need-money-tip.js';
 import {createMainObjective} from '../src/tutorial/main-objective.js';
+import {createKreamMission,isKreamObjectiveId,kreamReturnPlace,pickupPlace,KREAM_OBJECTIVE_PREFIX} from '../src/tutorial/kream-mission.js';
 import {createGameState} from '../src/game-state.js';
 import {createEconomy,PRICES,PRODUCTS,FAILURE} from '../src/economy.js';
 import {createProgression} from '../src/progression.js';
@@ -70,10 +71,100 @@ test('a purchase without the money fails for funds with the exact gap; with the 
   assert.equal(gs.state.unlockedMemories.includes('kream'),true);
 });
 
-test('main.js offers only for a failed purchase for funds at Kream, and never with an objective or a job running',()=>{
+test('main.js offers for a failed purchase for funds at Kream, never with a foreign objective or a job running; the mission is wired in',()=>{
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.match(source,/result\.code==='insufficient-funds'\)moneyTipFor\(shop,productId\)/);
   assert.match(source,/shop\.id!=='kream'/);
-  assert.match(source,/if\(mainObjective\.current\(\)\|\|jobs\?\.active\?\.\(\)\)return;/);
-  assert.match(source,/mainObjective\.give\('custom:pickup:'\+near\.pointId,place\)[^]*toggleObjectiveRoute\(true\)/);
+  assert.match(source,/jobs\?\.active\?\.\(\)\|\|!kreamOwnsObjective\(\)/);
+  assert.match(source,/kreamMission\.start\(\);giveKreamObjective\(KREAM_OBJECTIVE_PREFIX\+'pickup:'\+near\.pointId,pickupPlace\(near\)\)/);
+  assert.match(source,/kreamAfterDelivery\(\);\n\}/,'after a delivery the mission goes to its next step');
+  assert.match(source,/if\(shop\.id==='kream'\)finishKreamMission\(\)/,'buying at Kream finishes the mission');
+  assert.match(source,/data-kream-continue/,'Objectives can continue a pending mission');
+});
+
+test('the three tips: first, again (still short, names the sweet) and return (enough money)',()=>{
+  const again=needMoneyTip({shopName:'Kream',missing:8,giverName:'College Station',kind:'again',productName:'Ddujjonku'});
+  assert.match(again.text[0],/still don't have enough to buy at \*\*Kream\*\* \(a \*\*Ddujjonku\*\*\)/);
+  assert.match(again.text[0],/\$8 more/);assert.match(again.text[1],/one more delivery/);assert.match(again.text[1],/College Station/);
+  const back=needMoneyTip({shopName:'Kream',missing:0,giverName:'',kind:'return',productName:'Ddujjonku'});
+  assert.match(back.text[0],/Now we have what we need/);assert.match(back.text[1],/go back to \*\*Kream\*\*/);assert.equal(back.button,'Show me the way');
+  assert.match(needMoneyTip({shopName:'Kream',missing:8,giverName:'X'}).text[0],/\$8 more\*\* for Kream/,'no kind: the first tip');
+});
+
+test('an offer with `stay` is not withdrawn by walking away',()=>{
+  const {log,card,sounds}=fake(),ui=createNeedMoneyTip({root:null,card,sounds});
+  ui.offer({shopName:'Kream',missing:0,giverName:'',kind:'return',position:[0,0],stay:true,onAccept(){}});
+  ui.update([500,0]);assert.equal(ui.visible,true);
+});
+
+// A mission run: the economy, the objective and the mission together, the way main.js drives them.
+function run(wallet){
+  const gs=createGameState(memory()),economy=createEconomy(gs);gs.state.wallet=wallet;
+  const progress=()=>gs.state.progress,objective=createMainObjective({progress,save:()=>gs.save()});
+  const mission=createKreamMission({progress,save:()=>gs.save(),price:()=>PRODUCTS.ddujjonku.price});
+  return {gs,economy,objective,mission,progress};
+}
+const near={name:'College Station',pointId:'college-station',at:[10,-20]};
+
+test('the mission: inactive until the first offer is accepted; declining the first offer starts nothing',()=>{
+  const {mission,objective}=run(0);
+  assert.equal(mission.active(),false);assert.equal(objective.current(),null);
+  assert.equal(mission.start(),true);assert.equal(mission.active(),true);assert.equal(mission.start(),false,'it starts once');
+});
+
+test('step 1 and 2: accepting sets the GPS to the pickup; after the delivery, still short, the next pickup is offered',()=>{
+  const {mission,objective,economy,gs}=run(0);
+  mission.start();assert.equal(objective.give(KREAM_OBJECTIVE_PREFIX+'pickup:'+near.pointId,pickupPlace(near)),true);
+  assert.equal(objective.current().text,'Start a delivery at College Station');assert.equal(isKreamObjectiveId(gs.state.progress.mainObjective.id),true);
+  assert.equal(objective.reached([12,-20]),true);assert.equal(objective.complete(),true);
+  economy.credit?.(PRICES.delivery,'job');gs.state.wallet=PRICES.delivery;
+  assert.equal(mission.next(economy.balance()),'work','$10 is not $18: the "still short" tip');
+  assert.equal(objective.give(KREAM_OBJECTIVE_PREFIX+'pickup:next',pickupPlace({name:'Wellesley Station',at:[50,60]})),true,'the next pickup replaces the old one');
+  assert.equal(objective.current().name,'Wellesley Station');
+});
+
+test('step 3: with the money the tip is "go back", and the GPS goes to the Kream counter; buying finishes the mission',()=>{
+  const {mission,objective,economy,gs}=run(0);
+  mission.start();gs.state.wallet=2*PRICES.delivery;
+  assert.equal(mission.next(economy.balance()),'return');
+  const place=kreamReturnPlace({destination:[6510,-1272],productName:'Ddujjonku'});
+  assert.equal(place.text,'Go back to Kream and buy a Ddujjonku');assert.match(place.reached,/press E/);
+  assert.equal(objective.give(KREAM_OBJECTIVE_PREFIX+'return',place),true);assert.deepEqual(objective.target().destination,[6510,-1272]);
+  assert.equal(objective.reached([6511,-1270]),true);objective.complete();
+  const paid=economy.purchase({eventId:'z',locationId:'kream',productId:'ddujjonku'});assert.equal(paid.ok,true);
+  assert.equal(mission.finish(),true);assert.equal(mission.active(),false);assert.equal(mission.done(),true);assert.equal(mission.finish(),false);
+});
+
+test('declining keeps the mission pending: it is still active, with no objective, and the continuation depends on the money',()=>{
+  const {mission,objective,economy,gs,progress}=run(0);
+  mission.start();assert.equal(objective.current(),null,'declined: no GPS');assert.equal(mission.active(),true);
+  assert.equal(mission.next(economy.balance()),'work','no money: the work tip');
+  gs.state.wallet=PRODUCTS.ddujjonku.price;assert.equal(mission.next(economy.balance()),'return','money: "let\'s go back to Kream"');
+  // It survives a reload.
+  const again=createKreamMission({progress:()=>JSON.parse(JSON.stringify(progress())),save(){}});assert.equal(again.active(),true);
+});
+
+test('money spent on the way back: at the counter the purchase fails for funds again, which is step 1',()=>{
+  const {mission,objective,economy,gs}=run(0);
+  mission.start();gs.state.wallet=PRODUCTS.ddujjonku.price;objective.give(KREAM_OBJECTIVE_PREFIX+'return',kreamReturnPlace({destination:[1,1],productName:'Ddujjonku'}));
+  gs.state.wallet=3;
+  const failed=economy.purchase({eventId:'q',locationId:'kream',productId:'ddujjonku'});
+  assert.equal(failed.code,FAILURE.funds.code);assert.equal(mission.active(),true,'the mission is still on');
+  assert.equal(isKreamObjectiveId(gs.state.progress.mainObjective.id),true,'its own objective: the offer may replace it');
+  assert.equal(needMoneyTip({shopName:'Kream',missing:PRODUCTS.ddujjonku.price-economy.balance(),giverName:'X'}).text[0].includes('$15 more'),true);
+});
+
+test('a foreign objective is not replaced: only the mission\'s own objectives are',()=>{
+  assert.equal(isKreamObjectiveId('st-clair-station'),false);assert.equal(isKreamObjectiveId(undefined),false);
+  assert.equal(isKreamObjectiveId(KREAM_OBJECTIVE_PREFIX+'return'),true);
+});
+
+test('more delivery points around Kream: pickups within 1,000 m on foot, each with a route to a receiver',async()=>{
+  const {JOB_POINTS,JOB_GIVERS}=await import('../src/job-points.js'),{JOB_ROUTES}=await import('../src/job-routes.js');
+  const yonge=JOB_GIVERS.filter(p=>['college-station','wellesley-station','yonge-carlton','yonge-irwin','bloor-yonge-station'].includes(p.id));
+  assert.equal(yonge.length,5,'five pickups on Yonge Street around Kream');
+  for(const g of yonge)assert.ok(Object.keys(JOB_ROUTES[g.id]).length>=3,g.id+' has receivers');
+  assert.ok(JOB_GIVERS.length>=19,'more pickups across the map: '+JOB_GIVERS.length);
+  assert.equal(new Set(JOB_POINTS.map(p=>p.id)).size,JOB_POINTS.length,'no duplicate ids');
+  for(const p of JOB_POINTS)assert.ok(JOB_ROUTES[p.id],p.id+' has a routes row');
 });

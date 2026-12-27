@@ -36,6 +36,17 @@ O dono mandou a décima quinta lembrança (`15.png` e `15.json`, na pasta dele):
 - O álbum passa a ter duas páginas (o bloco 16 é o do parque) e o total do contador vira 16.
 - `src/memories.js`, `src/spawn-link.js` e o `INDEX.md` recebem poucas linhas, como a 0175.
 
+### Comprar na Kream é uma missão secundária (pedido do dono)
+- **Estado:** `progress.kreamMission = {state:'active'|'done'}` (`src/tutorial/kream-mission.js`, sem DOM). Começa quando o jogador **aceita** a primeira oferta e termina quando ele compra o Ddujjonku. O requisito único é ter o dinheiro.
+- **Passo 1:** sem dinheiro no balcão, a oferta de trabalho de antes (aceitar liga o GPS na coleta mais próxima). Vale também quando o dinheiro foi gasto no caminho de volta: ao chegar ao balcão a compra falha e voltamos ao passo 1. O objetivo da própria missão pode ser trocado pela oferta; um objetivo alheio não.
+- **Passo 2:** terminada uma entrega e ainda faltando dinheiro, a dica "Looks like we still don't have enough to buy at Kream (a Ddujjonku)… one more delivery"; aceitar coloca a próxima coleta no GPS.
+- **Passo 3:** com dinheiro, a dica "Now we have what we need. Let's go back to Kream and buy a Ddujjonku"; aceitar leva o GPS ao balcão (objetivo `custom:kream:return`, raio 12 m).
+- **Recusar** deixa a missão pendente: Objetivos mostra "Secondary mission" com **Continue**, que mostra a dica do ponto em que está (trabalho se falta dinheiro, voltar à Kream se não). As dicas pós-entrega ficam até serem respondidas (`stay`).
+- **Mais entregas:** 8 novos pontos de coleta (Yonge St at Carlton, at Irwin; College, Wellesley, Bloor-Yonge, Queen, Queen's Park, St George, Bay) e 5 receptores, com rotas regeradas por `tools/build-job-routes.mjs`.
+- **Alternativa descartada:** criar um sistema novo de missões. Reaproveitamos o objetivo principal (0181), a dica (0182) e `need-money-tip`.
+- **Depende de:** 0181, 0182, 0106. **Afeta:** `src/main.js`, `src/job-points.js`, `src/job-routes.js`.
+- **Validação:** `tests/need-money-tip.test.js` (textos dos três passos, GPS a cada passo, recusar mantém pendente, retomar, dinheiro gasto no caminho, objetivo alheio intacto, novos pontos com rotas); navegador: aceitar → GPS 114 m; Continue com dinheiro → "go back" → compra → missão `done`, memória 15 aberta.
+
 ## Resultado
 Memória 15 aberta pela compra do Ddujjonku na Kream, com cartão em três idiomas e animação. Testes `need-money-tip` (palavras e valor que falta; oferece a cada tentativa; aceitar e recusar respondem uma vez; afastar-se não define nada; o lugar é salvo e sobrevive a recarregar; com dinheiro compra e abre a lembrança; só Kream, só por falta de dinheiro e nunca com objetivo ou entrega) e `memories` (compra abre uma vez, a segunda não repete, álbum reabre, sem ponto na rua), `memory-lock`, `english-only` e o conjunto completo; build e `tools/check-pages-dist.mjs` com a chave. A luz do cartão no celular real e o FPS não foram medidos.
 

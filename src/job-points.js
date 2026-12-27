@@ -24,6 +24,21 @@ export const JOB_POINTS=Object.freeze([
   {id:'osgoode-station',name:'Osgoode Station',district:'Downtown',station:'osgoode-station',giver:true},
   {id:'st-andrew-station',name:'St Andrew Station',district:'Downtown',station:'st-andrew-station'},
   {id:'union-station',name:'Union Station',district:'Downtown',station:'union-station'},
+  // Spec 0183: Yonge Street from Dundas to Bloor, around Kream (526 Yonge St), so a player short of money always has a pickup close by.
+  {id:'queen-station',name:'Queen Station',district:'Downtown',station:'queen-station',giver:true},
+  {id:'dundas-station',name:'Dundas Station',district:'Downtown',station:'dundas-station'},
+  {id:'college-station',name:'College Station',district:'Yonge St',station:'college-station',giver:true},
+  {id:'wellesley-station',name:'Wellesley Station',district:'Yonge St',station:'wellesley-station',giver:true},
+  {id:'bloor-yonge-station',name:'Bloor-Yonge Station',district:'Yonge St',station:'bloor-yonge-station',giver:true},
+  {id:'yonge-carlton',name:'Yonge St at Carlton St',district:'Yonge St',xz:[6522,-1110],giver:true},
+  {id:'yonge-irwin',name:'Yonge St at Irwin Ave',district:'Yonge St',xz:[6524,-1385],giver:true},
+  {id:'yonge-st-joseph',name:'Yonge St at St Joseph St',district:'Yonge St',xz:[6520,-1490]},
+  // Spec 0183: more of the subway line across the middle of the map.
+  {id:'queens-park-station',name:"Queen's Park Station",district:'University',station:'queens-park-station',giver:true},
+  {id:'museum-station',name:'Museum Station',district:'University',station:'museum-station'},
+  {id:'st-george-station',name:'St George Station',district:'University',station:'st-george-station',giver:true},
+  {id:'spadina-station',name:'Spadina Station',district:'Annex',station:'spadina-station'},
+  {id:'bay-station',name:'Bay Station',district:'Yorkville',station:'bay-station',giver:true},
   // St Clair West, Forest Hill and Casa Loma
   {id:'tower-hill-plaza',name:'Tower Hill Plaza',district:'St Clair West',anchor:'tower-hill-plaza:entrance',giver:true},
   {id:'parkwood-6',name:'6 Parkwood Ave',district:'St Clair West',anchor:'parkwood-6:entrance'},

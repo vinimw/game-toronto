@@ -26,6 +26,7 @@ import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-ac
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {createNeedMoneyTip} from './tutorial/need-money-tip.js'; // spec 0183
+import {createKreamMission,isKreamObjectiveId,kreamReturnPlace,pickupPlace,KREAM_OBJECTIVE_PREFIX} from './tutorial/kream-mission.js';
 import {createMainObjective} from './tutorial/main-objective.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
@@ -1116,18 +1117,43 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
 // Spec 0183: the "you need money" offer, for a purchase she cannot pay. Only Kream calls it for now. With no objective yet it offers to start a delivery and, if she
 // accepts, makes the nearest pickup (the gold ? on the map) the main objective, with its route drawn on the map. With an objective or a job already running: no offer.
 const moneyTip=createNeedMoneyTip({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
-function moneyTipFor(shop,productId){
-  const price=PRODUCTS[productId]?.price;if(shop.id!=='kream'||!price)return;
-  if(mainObjective.current()||jobs?.active?.())return;
-  const at=[avatar.root.position.x,avatar.root.position.z],givers=worldMarkerList.filter(marker=>marker.kind==='giver'&&marker.at);
+const kreamMission=createKreamMission({progress:()=>gameState.state.progress,save:()=>gameState.save(),price:()=>PRODUCTS.ddujjonku.price});
+// The Kream mission can use the objective (the GPS) when there is none, or when the current one is its own (a pickup or the way back).
+const kreamOwnsObjective=()=>!mainObjective.current()||isKreamObjectiveId(gameState.state.progress.mainObjective?.id);
+function giveKreamObjective(id,place,message){
+  if(!mainObjective.give(id,place))return;
+  renderObjective();toggleObjectiveRoute(true);showToast(message??'New objective: '+place.text,5000);
+}
+// `kind`: 'first' (cannot pay at the counter), 'again' (a delivery is done, still short), 'return' (enough money, back to the shop). Returns false when it cannot offer.
+function kreamOffer(kind){
+  const product=PRODUCTS.ddujjonku,shop=placedShops.find(p=>p.shop.id==='kream');
+  if(!shop||jobs?.active?.()||!kreamOwnsObjective())return false;
+  const at=[avatar.root.position.x,avatar.root.position.z],common={shopName:'Kream',productName:product.name,kind,stay:kind!=='first',position:at,missing:Math.max(0,product.price-economy.balance())};
+  if(kind==='return'){
+    const place=kreamReturnPlace({destination:shop.at,productName:product.name});
+    return moneyTip.offer({...common,giverName:'Kream',onAccept(){giveKreamObjective(KREAM_OBJECTIVE_PREFIX+'return',place);}});
+  }
+  const givers=worldMarkerList.filter(marker=>marker.kind==='giver'&&marker.at);
   const near=givers.sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0];
-  if(!near)return;
-  moneyTip.offer({shopName:shop.name,missing:price-economy.balance(),giverName:near.name,position:at,
-    onAccept(){
-      const place={name:near.name,text:`Start a delivery at ${near.name}`,destination:near.at,arrivalRadius:12,reached:`You are at ${near.name}. Walk up to the gold ? to take a parcel.`};
-      if(!mainObjective.give('custom:pickup:'+near.pointId,place))return;
-      renderObjective();toggleObjectiveRoute(true);showToast('New objective: '+place.text,5000);
-    }});
+  if(!near)return false;
+  return moneyTip.offer({...common,giverName:near.name,onAccept(){kreamMission.start();giveKreamObjective(KREAM_OBJECTIVE_PREFIX+'pickup:'+near.pointId,pickupPlace(near));}});
+}
+// A purchase at Kream failed for lack of money: step 1 again, wherever the mission was (it also covers money spent on the way back).
+function moneyTipFor(shop,productId){
+  if(shop.id!=='kream'||!PRODUCTS[productId]?.price)return;
+  kreamOffer('first');
+}
+// A delivery was just done: if the mission is on, the next step.
+function kreamAfterDelivery(){
+  if(!kreamMission.active())return;
+  kreamOffer(kreamMission.next(economy.balance())==='return'?'return':'again');
+}
+// Objectives -> Continue: the tip for where the mission is now.
+function kreamResume(){
+  if(!kreamMission.active())return false;
+  if(jobs?.active?.()){showToast('Finish your delivery first.',3200);return false;}
+  if(!kreamOffer(kreamMission.next(economy.balance())==='return'?'return':'first')){showToast('Finish your current objective first.',3200);return false;}
+  return true;
 }
 function startTutorialIfNew(){
   // Spec 0181: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
@@ -1353,9 +1379,14 @@ function updateHome(dt){
   renderWallet();
   announceHome(result.message,option.objectId);
 }
+// The Ddujjonku was bought: the mission is done and its objective (the way back) is cleared.
+function finishKreamMission(){
+  kreamMission.finish();
+  if(isKreamObjectiveId(gameState.state.progress.mainObjective?.id)&&mainObjective.current()){if(navigation?.target.objective)toggleObjectiveRoute(false);mainObjective.complete();renderObjective();}
+}
 function buyProduct(shop,productId,{fromMenu=false}={}){
   const result=economy.purchase({eventId:economy.nextEventId(`${shop.id}:${productId}`),locationId:shop.id,productId});
-  if(result.ok){renderWallet();renderBagCount();applyEffects(true);}
+  if(result.ok){renderWallet();renderBagCount();applyEffects(true);if(shop.id==='kream')finishKreamMission();}
   if(fromMenu&&!result.ok){showShopMenu(shop,result.message);return;}
   if(fromMenu)closeModal();
   if(result.ok)announceUnlocks(result.message,3600);else{showToast(result.message,3200);if(result.code==='insufficient-funds')moneyTipFor(shop,productId);}
@@ -1385,6 +1416,7 @@ function deliverParcel(pointId){
   const result=jobs.deliver(pointId);
   if(!result.ok){showToast(result.message,3200);return;}
   renderWallet();renderBagCount();refreshWorld();showToast(result.message,3600);
+  kreamAfterDelivery();
 }
 function showObjectives(confirming=false,message=''){
   if(manager.loading||mapOpen)return;
@@ -1398,10 +1430,12 @@ function showObjectives(confirming=false,message=''){
   const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
     (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button></div></div>`:'')+
+    (kreamMission.active()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button></div></div>`:'')+
     `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
     (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
   box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
+  box.querySelector('[data-kream-continue]')?.addEventListener('click',()=>{closeModal();kreamResume();});
   box.querySelector('[data-job-track]')?.addEventListener('click',()=>{setJobNavigation();closeModal();toggleMap(true);});
   box.querySelector('[data-job-cancel]')?.addEventListener('click',()=>showObjectives(true));
   box.querySelector('[data-job-keep]')?.addEventListener('click',()=>showObjectives(false));
