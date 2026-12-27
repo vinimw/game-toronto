@@ -1,41 +1,45 @@
-// Spec 0183: the "you need money" tip. When a purchase fails for lack of money, her voice in the tip card says how much is missing and where to
-// earn it (a delivery pays PRICES.delivery). It is generic: any shop or the home delivery can call `offer({shopName,missing,...})`. It shows to every
-// player (not only in the tutorial), once per visit: after it is dismissed (or has run out) it stays quiet until the player has walked away from the spot.
+// Spec 0183: the "you need money" offer. When a purchase fails for lack of money, her voice in the tip card says how much is missing, that a delivery pays
+// PRICES.delivery, and offers to show the way to where one starts. Two buttons: "Show me the way" (`onAccept`) and "Not now" (`onDecline`). It is generic: any
+// shop or the home delivery can call `offer({shopName,missing,giverName,...})`. The caller decides whether to offer at all (never with an objective already
+// active); every failed attempt offers again. The card stays until it is answered, or she walks `MONEY_TIP_AWAY_METRES` away from where it came up.
 import {PRICES} from '../economy.js';
 import {createTipCard} from './tip-card.js';
 import {createTipSounds} from './tip-sounds.js';
 
-export const MONEY_TIP_SECONDS=14;   // it goes away by itself
-export const MONEY_TIP_REARM_METRES=30; // how far she walks before the same tip may come again
+export const MONEY_TIP_AWAY_METRES=30;
+export const ACCEPT_LABEL='Show me the way',DECLINE_LABEL='Not now';
 
-// The words, in English. `giverName` is the nearest place that offers a delivery (a "?" on the map); `onJob`: she already carries a parcel.
-export function needMoneyTip({shopName,missing,giverName=null,onJob=false}){
+// The words, in English.
+export function needMoneyTip({shopName,missing,giverName}){
   const gap=Math.max(1,Math.ceil(missing));
-  const where=onJob?'Finish the delivery you carry first.':giverName?`Start one at **${giverName}**, where the **?** is on the map.`:'Look for a **?** on the map to start one.';
-  return {id:'need-money',who:'her',pose:'point',side:'left',button:'Got it',last:true,hint:true,
-    text:[`You need **$${gap} more** for ${shopName}.`,`Deliveries pay **$${PRICES.delivery}** each. ${where}`]};
+  return {id:'need-money',who:'her',pose:'point',side:'left',hint:true,button:ACCEPT_LABEL,
+    text:[`You need **$${gap} more** for ${shopName}.`,`A delivery pays **$${PRICES.delivery}**. Start one at **${giverName}**, where the **?** is on the map. Want me to show you the way?`]};
 }
 
 export function createNeedMoneyTip({root,touch=false,volume,soundsOn,sounds=createTipSounds({volume,enabled:soundsOn}),card=createTipCard(root)}){
-  let seconds=0,shown=false,quiet=null; // quiet: where the last tip was shown; no new one until she leaves it
-  const hide=()=>{if(!shown)return;card.hide();shown=false;sounds.dismiss();};
-  const handlers={next:hide,skip:hide};
+  let shown=false,anchor=null,answers={};
+  const close=answer=>{
+    if(!shown)return;
+    shown=false;card.hide();sounds.dismiss();
+    const run=answers[answer];answers={};if(run)run();
+  };
   return {
     card,
     get visible(){return shown;},
-    // Returns whether the tip was shown now (false while it is already up, or quiet after it was dismissed here).
-    offer({shopName,missing,giverName=null,onJob=false,position=[0,0]}){
-      if(shown||quiet)return false;
-      quiet=position;seconds=0;shown=true;
-      card.show(needMoneyTip({shopName,missing,giverName,onJob}),{touch,showSkip:false,handlers});
-      card.element.classList.remove('hidden');sounds.appear();
+    // Shows the offer (again, if it is already up it only changes its answers). Returns true.
+    offer({shopName,missing,giverName,position=[0,0],onAccept,onDecline}){
+      anchor=position;answers={accept:onAccept,decline:onDecline};
+      const fresh=!shown;shown=true;
+      card.show(needMoneyTip({shopName,missing,giverName}),{touch,showSkip:true,handlers:{next:()=>close('accept'),skip:()=>close('decline')}});
+      card.element.querySelector('.tip-skip').textContent=DECLINE_LABEL;
+      card.element.classList.remove('hidden');
+      if(fresh)sounds.appear();
       return true;
     },
-    // Every frame: it runs out by itself, and walking away re-arms it.
-    update(dt,position){
-      if(shown){seconds+=dt;if(seconds>=MONEY_TIP_SECONDS)hide();}
-      if(!shown&&quiet&&Math.hypot(position[0]-quiet[0],position[1]-quiet[1])>MONEY_TIP_REARM_METRES)quiet=null;
+    // Every frame: walking away withdraws the offer (nothing is set).
+    update(position){
+      if(shown&&Math.hypot(position[0]-anchor[0],position[1]-anchor[1])>MONEY_TIP_AWAY_METRES)close('away');
     },
-    hide,
+    hide(){close('away');},
   };
 }
