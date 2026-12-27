@@ -12,7 +12,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-#mission-toggle, #btn-recenter { display: none; }
+#btn-recenter { display: none; }
 .run-mode-button { min-height: 44px; white-space: nowrap; }
 #btn-run-mode, #mobile-run { touch-action: manipulation; }
 #btn-run-mode[aria-pressed=true], #mobile-run[aria-pressed=true] {
@@ -24,8 +24,7 @@
 @media (max-width: 900px), (pointer: coarse) and (max-width: 1024px) {
   #btn-run-mode { display: none; }
 }
-#mission-details[hidden], #speed-panel-body[hidden] { display: none; }
-#mission-details > p { font-size: 12px; line-height: 1.55; color: #5b655b; margin: 0; }
+#speed-panel-body[hidden] { display: none; }
 .speed-panel .speed-header {
   display: flex; width: 100%; min-height: 44px; min-width: 0;
   align-items: center; text-align: left; border: 0; background: transparent; padding: 0;
@@ -61,24 +60,12 @@
     padding: 4px var(--hud-right) calc(4px + var(--hud-safe-bottom)) var(--hud-left);
     gap: 8px;
   }
-  .mission-card, .speed-panel {
+  .speed-panel {
     top: var(--hud-top); bottom: auto; max-height: none; overflow: visible;
     max-width: var(--hud-half);
     padding: 0 8px; border-radius: 11px;
     background: var(--hud-paper); color: var(--hud-ink);
   }
-  .mission-card { left: var(--hud-left); width: max-content; }
-  #mission-toggle {
-    display: flex; align-items: center; gap: 5px; max-width: 100%; min-height: 44px;
-    background: transparent; padding: 0; border: 0; color: inherit;
-    font-size: 11px; font-weight: 700; text-align: left;
-  }
-  #mission-progress { color: var(--hud-rose); font-variant-numeric: tabular-nums; }
-  .mission-chevron { color: var(--hud-rose); }
-  #mission-toggle[aria-expanded=true] .mission-chevron { transform: rotate(180deg); }
-  #mission-details { max-width: 186px; padding-bottom: 8px; }
-  .mission-card h1 { display: none; }
-  .mission-card .mission-state { margin-top: 5px; }
   .speed-panel { right: var(--hud-right); width: min(216px, var(--hud-half)); }
   .speed-panel[data-collapsed=true] { width: max-content; }
   .speed-header { font-size: 11px; }

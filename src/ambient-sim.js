@@ -144,6 +144,10 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
         const ahead=at(leg.points,leg.cum,Math.min(leg.length,car.s+3.4));
         const blocked=target>0&&solid(ahead.x,ahead.z);
         if(blocked)target=0;
+        // Spec 0208: where the street surface is not built (a block still loading, or the edge of the playable map) the car stops short of it.
+        const reach=at(leg.points,leg.cum,Math.min(leg.length,car.s+4+car.v*car.v/14));
+        car.unbuilt=!drivable(reach.x,reach.z);
+        if(car.unbuilt)target=0;
         car.v=target>car.v?Math.min(target,car.v+2.2*dt):Math.max(target,car.v-7*dt);
         car.v=Math.max(0,car.v);
         if(car.v<.15&&!car.dead&&!car.atLight){car.stuck+=dt;if(blocked&&car.stuck>2.5){leg.edge.bad=true;net.bad?.add(leg.edge.key);car.dead=true;}if(car.stuck>6)car.go=true;}
@@ -165,7 +169,7 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
       for(let i=cars.length-1;i>=0;i--){
         const c=cars[i],d=Math.hypot(c.x-avatar[0],c.z-avatar[1]),unseen=view?!view.sees(c.x,c.z):false;
         if(c.dead)c.deadFor=(c.deadFor??0)+dt;
-        if(d>HIDE_FAR||d>HIDE_UNSEEN&&unseen||c.dead&&(unseen||c.deadFor>DEAD_STAY&&d>9)||!drivable(c.x,c.z)&&unseen||c.stuck>40&&unseen||c.stuck>STUCK_LIMIT&&!c.atLight&&Math.hypot(c.x-avatar[0],c.z-avatar[1])>30)cars.splice(i,1); // spec 0196: a jam of cars on a knot of short streets is never left for ever
+        if(d>HIDE_FAR||d>HIDE_UNSEEN&&unseen||c.dead&&(unseen||c.deadFor>DEAD_STAY&&d>9)||!drivable(c.x,c.z)||c.unbuilt&&c.stuck>8||c.stuck>40&&unseen||c.stuck>STUCK_LIMIT&&!c.atLight&&Math.hypot(c.x-avatar[0],c.z-avatar[1])>30)cars.splice(i,1); // spec 0196: a jam of cars on a knot of short streets is never left for ever; spec 0208: never on unbuilt ground
       }
     },
     clear(fn){for(let i=cars.length-1;i>=0;i--)if(fn(cars[i].x,cars[i].z))cars.splice(i,1);},

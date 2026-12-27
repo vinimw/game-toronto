@@ -46,7 +46,7 @@ const approved=new Set([
   ...MEMORY_FILES.map(sealedPath), // Spec 0145: the owner's memories, sealed.
   // Spec 0125: the memory album, its header and one cover per memory.
   ...['header','memory-001'].map(name=>'assets/memories/album/'+name+'.webp'),
-  'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3', // Spec 0121: CC0 recordings and the game's own music.
+  'assets/audio/street-steps.wav','assets/audio/birds.mp3','assets/audio/street-music.mp3','assets/audio/street-music-pads.mp3','assets/audio/street-music-bells.mp3', // Spec 0121 and 0197: CC0 recordings and the game's own music.
   ...['normal','rare','legendary'].map(rarity=>'assets/audio/postcard-'+rarity+'.mp3'), // Spec 0123: CC0 paper and the game's own melodies.
   'assets/home/balcony-steps.wav', // Spec 0120: steps on the balcony, cut from a CC0 recording.
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.

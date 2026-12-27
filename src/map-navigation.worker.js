@@ -1,10 +1,10 @@
-import {createMapNavigation} from './map-navigation.js';
+import {createMapNavigation,ISLAND_PLACES} from './map-navigation.js';
 
 let planner;
 self.onmessage=({data})=>{
   try{
     if(data.type==='initialize'){
-      planner=createMapNavigation(data.world,data.stations);
+      planner=createMapNavigation(data.world,data.stations,undefined,data.ferry?.terminal?.destination?{terminal:data.ferry.terminal,islands:ISLAND_PLACES}:null);
       return;
     }
     self.postMessage({id:data.id,result:planner.plan(data.position,data.target)});
