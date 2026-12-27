@@ -1,4 +1,4 @@
-// Specs 0128 and 0145: the pictures of the owner's memories (six at home, then Second Cup, the park bench, Loblaws, Casa Loma, the Wychwood Library, Mujae and the Coca-Cola Coliseum). The repository and the site only have them
+// Specs 0128 and 0145: the pictures of the owner's memories (six at home, then Second Cup, the park bench, Loblaws, Casa Loma, the Wychwood Library, Mujae, the Coca-Cola Coliseum, Kream, the Riverdale Park viewpoint, EC English, Hay Sushi and The Parker). The repository and the site only have them
 // sealed, in public/assets/memories/locked/. The originals stay in the owner's assets/memory-uploads/ (memories/ and memories/album/).
 
 // The layers that move over each picture, from back to front.
@@ -12,10 +12,15 @@ export const MOTION_LAYERS={balcony:['arm','glow','blink'],kitchen:['vine','pin'
   castle:['leaves','cloud','flowers','hydrangea','tassel','glow','blink'],
   library:['fernl','fernr','tassel','writing','taphand','cupsteam','dust','screen','lamplight','glow','blink'],
   mujae:['snowa','snowb','tower','street','xmasa','xmasb','sign','shoplight','hands','tassel','puffa','puffb','snowc','glow','blink'],
-  coliseum:['board','ribbon','lamps','rink','fan','sparka','sparkb','steam','flecksa','flecksb','tassel','glow','blink']};
+  coliseum:['board','ribbon','lamps','rink','fan','sparka','sparkb','steam','flecksa','flecksb','tassel','glow','blink'],
+  kream:['vine','sign','shoplight','steam','crumbsa','crumbsb','flecksa','flecksb','tassel','glow','blink'],
+  riverdale:['clouds','lightsa','lightsb','grassl','grassr','tassel','glow','blink'],
+  'ec-english':['sun','leafa','leafb','dust','tassel','glow','blink'],
+  'hay-sushi':['lamps','bokeha','bokehb','sparka','sparkb','steam','tassel','glow','blink'],
+  'the-parker':['lamps','lane','citya','cityb','steam','tassel','glow','blink']};
 
 // The memories whose card is one whole picture (a `scene`) and whose album cover is not named after the home.
-const SCENES=['second-cup','park','market','castle','library','mujae','coliseum'];
+const SCENES=['second-cup','park','market','castle','library','mujae','coliseum','kream','riverdale','ec-english','hay-sushi','the-parker'];
 export const LOCKED_FILES=['bed','balcony','kitchen','coffee','delivery','bathtub',...SCENES].flatMap(name=>[
   ...['illustration',...(SCENES.includes(name)?['scene']:[]),...(MOTION_LAYERS[name]??[])].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/${SCENES.includes(name)?'':'home-'}${name}.webp`]);
 

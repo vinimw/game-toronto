@@ -1,5 +1,6 @@
 import {walkGraph,stitchWalks} from './toronto-walk-graph.js';
 import {ttcRoute,TTC_NAMES} from './ttc-network.js';
+import {BLOCKED_OVERVIEW,BLOCKED_WAYS} from './nav-blocked.js';
 
 // Route only through the built pedestrian network. Station joins are short
 // sidewalk approaches, never jumps between disconnected districts.
@@ -7,10 +8,13 @@ export function createMapNavigation(world,stations){
   const sectors=world.city?.sectors??[];
   const playable=(x,z)=>world.bbox[0]<=x&&x<=world.bbox[2]&&world.bbox[1]<=z&&z<=world.bbox[3]||
     sectors.some(s=>s.status==='playable'&&x>=s.bounds[0]&&x<=s.bounds[2]&&z>=s.bounds[1]&&z<=s.bounds[3]);
-  const roads=[...world.features.filter(f=>f.kind==='path'),
-    ...(world.city?.overview?.roads??[]).filter(r=>r.walk).map(r=>({kind:'path',tags:{highway:r.highway,layer:r.layer},points:r.points}))];
+  // Spec 0183: segments of walks that run through a building (tools/build-nav-blocked.mjs) are never part of a route: the buildings are solid.
+  const KEY=4096;
+  const roads=[...world.features.filter(f=>f.kind==='path').map(f=>({...f,blocked:BLOCKED_WAYS,id:f.osmId})),
+    ...(world.city?.overview?.roads??[]).flatMap((r,i)=>r.walk?[{kind:'path',tags:{highway:r.highway,layer:r.layer},points:r.points,blocked:BLOCKED_OVERVIEW,id:i}]:[])];
   const features=roads.flatMap(road=>road.points.slice(1).flatMap((b,i)=>{
     const a=road.points[i];
+    if(road.id!==undefined&&road.blocked.has(road.id*KEY+i))return [];
     return playable((a[0]+b[0])/2,(a[1]+b[1])/2)?[{...road,points:[a,b]}]:[];
   }));
   const graph=walkGraph({features:[...features,...stitchWalks(features)]});

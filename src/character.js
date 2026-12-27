@@ -150,6 +150,9 @@ export function createCharacter(scene,{load=typeof window==='undefined'?null:loa
     get selectPose(){return approved?.selectPose??false;},
     playConfirm(){return approved?.playConfirm?.()??false;},
     playSit(){return approved?.playSit()??false;},
+    // Spec 0186: standing, sitting, seated or rising (both characters sit on the grass).
+    get sitPhase(){return approved?.sitPhase??'standing';},
+    get canPlaySit(){return approved?.canPlaySit??approved?.canPlayIdleAction??false;},
     get canPlaySleepy(){return approved?.canPlaySleepy??false;},
     get sleepyTime(){return approved?.sleepyTime??null;},
     playSleepy(){return approved?.playSleepy()??false;},

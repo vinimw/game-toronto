@@ -7,11 +7,15 @@ import {fileURLToPath} from 'node:url';
 import {spawnAnchors} from '../src/spawn-link.js';
 import {stitchWalks,walkable} from '../src/toronto-walk-graph.js';
 import {JOB_POINTS,MAX_JOB_METRES,resolvePoint} from '../src/job-points.js';
+import {BLOCKED_OVERVIEW,BLOCKED_WAYS} from '../src/nav-blocked.js';
+import {badRoutes} from './audit-job-points.mjs';
 
 const read=p=>JSON.parse(readFileSync(new URL('../public/data/'+p,import.meta.url)));
 export function buildRoutes(){
   const city=read('toronto-city.osm.json'),landmarks=read('toronto-landmarks.json'),overview=read('toronto-overview.json');
-  const walks=[...city.features.filter(walkable),...overview.roads.filter(r=>r.walk)].map(f=>({kind:'path',points:f.points}));
+  // Segments through a building are left out, like the game's planner does (spec 0183).
+  const KEY=4096,pieces=(list,blocked,id)=>list.flatMap((f,fi)=>f.points.slice(1).flatMap((b,i)=>blocked.has(id(f,fi)*KEY+i)?[]:[{kind:'path',points:[f.points[i],b]}]));
+  const walks=[...pieces(city.features.filter(walkable),BLOCKED_WAYS,f=>f.osmId),...overview.roads.flatMap((r,i)=>r.walk?pieces([r],BLOCKED_OVERVIEW,()=>i):[])];
   const links=stitchWalks(walks);
   const key=p=>p[0].toFixed(1)+','+p[1].toFixed(1);
   const nodes=new Map(),adj=new Map();
@@ -40,7 +44,10 @@ export function buildRoutes(){
     for(const b of at){if(a===b||!dist.has(b.snap.k))continue;
       const m=Math.round(dist.get(b.snap.k)+a.snap.d+b.snap.d);if(m<=MAX_JOB_METRES)routes[a.p.id][b.p.id]=m;}
   }
-  return {routes,snaps,nodes:nodes.size};
+  // Spec 0183: a pair whose GPS route (the game's planner) is missing or runs through a building is not offered, in either direction.
+  const dropped=badRoutes(routes).bad;
+  for(const {from,to} of dropped){delete routes[from]?.[to];delete routes[to]?.[from];}
+  return {routes,snaps,nodes:nodes.size,dropped};
 }
 export function routesModule({routes}){
   const body=Object.entries(routes).map(([from,to])=>`  '${from}':{${Object.entries(to).map(([k,v])=>`'${k}':${v}`).join(',')}},`).join('\n');
@@ -57,6 +64,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   }else{
     writeFileSync(file,text);
     console.log('wrote src/job-routes.js',result.nodes,'nodes');
+    console.log('dropped pairs (bad GPS route):',result.dropped.map(d=>d.from+'>'+d.to).join(' ')||'none');
     console.log('largest snap to the walk network (m):',Object.entries(result.snaps).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>k+':'+v).join(' '));
     for(const p of JOB_POINTS.filter(p=>p.giver)){const n=Object.entries(result.routes[p.id]).filter(([,m])=>m>=120);console.log(p.id,'eligible',n.length,n.map(([k,m])=>k+':'+m).join(' '));}
   }
