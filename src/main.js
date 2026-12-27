@@ -571,17 +571,24 @@ function toggleObjectiveRoute(on=null){
   if(mapOpen)drawExpandedMap();
   return Boolean(navigation);
 }
-$('objective').addEventListener('click',()=>toggleObjectiveRoute());
-$('objective').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleObjectiveRoute();}});
+const chipRoute=()=>navigation?.target.hint?toggleHintRoute(false):toggleObjectiveRoute();
+$('objective').addEventListener('click',chipRoute);
+$('objective').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();chipRoute();}});
 let objectiveId=null; // chosen once and kept until she gets there, so it does not change while she walks
 const currentObjective=()=>arrivalList.find(a=>a.id===objectiveId&&!hasArrived(a.id))??null;
 function renderObjective(){
-  const main=mainObjective.current();
+  const main=mainObjective.current(),hintRoute=navigation?.target.hint?navigation.target:null;
   // Spec 0181: a main objective (a tip gave it) takes the chip; clicking it draws the route.
-  $('objective').classList.toggle('routable',Boolean(main));$('objective').tabIndex=main?0:-1;
+  // Spec 0194: while the route of a paid hint is on the map, the chip is the hint's and clicking it hides that route.
+  $('objective').classList.toggle('routable',Boolean(main||hintRoute));$('objective').tabIndex=main||hintRoute?0:-1;
+  if(hintRoute){
+    objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
+    $('objective-text').textContent=hintRoute.text;$('objective').title='Click to hide the route';
+    return;
+  }
   if(main){
     objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
-    $('objective-text').textContent=main.text;$('objective').title=navigation?.target.objective?'Click to hide the route':'Click to show the route on the map';
+    $('objective-text').textContent=main.text;$('objective').title=navigation?.target.id===mainObjective.target()?.id?'Click to hide the route':'Click to show the route on the map';
     return;
   }
   const {x,z}=avatar.root.position,next=closestArrival(arrivalList,hasArrived,[x,z]),done=!next;objectiveId=next?.id??null;
@@ -597,6 +604,15 @@ const stationLabelPoint=new THREE.Vector3();
 // Spec 0077: the label names the station's own line(s) (it said Line 2 for every station).
 const ttcLineText=id=>{const lines=stationLines(id);return lines.length?'TTC · '+lines.map(l=>TTC_LINES[l].name).join(' · '):'';};
 function updateStationObjective(position){
+  // Spec 0194: arriving at the place of a hint's route says so and takes the route away (the hint itself stays until the memory is found).
+  const hr=navigation?.target.hint?navigation.target:null;
+  if(hr&&!manager.loading){
+    const d=Math.hypot(hr.destination[0]-position[0],hr.destination[1]-position[1]);
+    if(d<=Math.max(10,hr.arrivalRadius)){stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;renderNavigationSteps();renderObjective();showToast(hr.reached,6500);}
+    else if(!mainObjective.current())$('objective-distance').textContent='· '+Math.round(d)+' m';
+  }
+  // After a reload the hint (saved) puts its route back once, when the city is ready and nothing else is routed.
+  if(!hintRouteRestored&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=true;if(!navigation)toggleHintRoute(true);}
   if(!stationObjective)return;
   const main=mainObjective.current();
   if(main&&!manager.loading){
@@ -1172,10 +1188,18 @@ function kreamResume(){
 }
 // Spec 0188: paid hints. The button next to the bell asks his card; paying (or earning the money by delivering, as a mission) gives the hint of the first memory
 // she has not found, with its place as the main objective. All the rules are in src/hints/hints.js; this is only the glue to the card, the wallet and the map.
-let hintAnchors=[];
+let hintAnchors=[],hintRouteRestored=false;
 const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
   spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
+// Spec 0194: older saves kept the hint as the main objective; it now has its own route, so that entry is dropped (the hint itself stays).
+mainObjective.clearIf(HINT_MISSION_PREFIX);
+// Dev-only test link: `?hint=second-cup&objective=streetcar` starts with that paid hint active and the streetcar main objective at the same time (spec 0194).
+if(import.meta.env.DEV){
+  const hintId=flags.get('hint');
+  if(hintId&&memories.some(m=>m.id===hintId)&&!isUnlocked(hintId)){gameState.state.progress.hints={phase:'active',memoryId:hintId};gameState.save();}
+  if(flags.get('objective')==='streetcar')mainObjective.give('st-clair-station');
+}
 const avatarAt=()=>[avatar.root.position.x,avatar.root.position.z];
 function hintPlace(go){
   if(go.at)return go.at;
@@ -1184,11 +1208,41 @@ function hintPlace(go){
   return null;
 }
 // One objective at a time: a hint never replaces the Kream errand's objective (and the Kream errand never replaces a hint's: `kreamOwnsObjective`).
-const hintOwnsMain=()=>Boolean(mainObjective.current())&&String(gameState.state.progress.mainObjective?.id).startsWith(HINT_MISSION_PREFIX);
 const kreamBusy=()=>Boolean(mainObjective.current())&&isKreamObjectiveId(gameState.state.progress.mainObjective?.id);
+// Spec 0194: a paid hint (and its "earn the money" work) is not the main objective: it has a route of its own, worked out from the saved hint, so another main
+// objective (the streetcar tip, for one) is never replaced by it and never replaces it. Both stay in Objectives, each with its own route button.
+function hintTarget(){
+  const phase=hints.phase();
+  if(phase==='active'){
+    const hint=hints.activeHint(),at=hint&&hintPlace(hint.go);
+    return at?{id:'hint:'+hint.memory,name:hint.place,text:`Find the memory: ${hint.place}`,destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,
+      reached:'You are close. Look around: the memory is waiting right here.'}:null;
+  }
+  if(phase==='work'){
+    const giver=nearestGiver();
+    return giver?{id:'hint:work',name:giver.name,text:`Earn $${hints.price} for a hint: start a delivery at ${giver.name}`,destination:giver.at,entrance:giver.at,arrivalRadius:12,objective:true,hint:true,
+      reached:`You are at ${giver.name}. Walk up to the gold ? to take a parcel.`}:null;
+  }
+  return null;
+}
+function toggleHintRoute(on=null){
+  const target=hintTarget();if(!target||world?.home)return false;
+  const shown=navigation?.target.id===target.id;
+  if(shown&&on!==true)navigation=null;else if(!shown){stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};navigationWorld=world;} // `navigationWorld`: updateNavigation drops a route made before it saw this world
+  navigationAt=null;minimapFrame=null;
+  if(!navigation)stopNavigationWorker();
+  renderNavigationSteps();renderObjective();updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  if(mapOpen)drawExpandedMap();
+  return Boolean(navigation);
+}
+// The hint's route is dropped when the hint is over (found, given up or its work cancelled).
+function dropHintRoute(){
+  if(!navigation?.target.hint)return;
+  stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;renderNavigationSteps();renderObjective();if(mapOpen)drawExpandedMap();
+}
 function giveHintMission(mission){
-  if(!mission||kreamBusy()||!mainObjective.give(mission.id,mission.place))return false;
-  renderObjective();toggleObjectiveRoute(true);
+  if(!mission||kreamBusy())return false;
+  toggleHintRoute(true);
   showToast('New objective: '+mission.place.text,5000);return true;
 }
 function nearestGiver(){
@@ -1237,13 +1291,12 @@ economy.subscribe(event=>{
 // The memory of a paid hint was found: the mission is over.
 function syncHints(){
   if(!hints.finished())return;
-  mainObjective.clearIf(HINT_MISSION_PREFIX);renderObjective();
+  mainObjective.clearIf(HINT_MISSION_PREFIX);dropHintRoute();renderObjective();
   showToast('Hint complete. You found it!',4500);
 }
 function giveUpHint(){
   if(hints.phase()==='work')hints.cancelWork();else hints.giveUp();
-  mainObjective.clearIf(HINT_MISSION_PREFIX);
-  if(navigation?.target.objective){navigation=null;stopNavigationWorker();}
+  mainObjective.clearIf(HINT_MISSION_PREFIX);dropHintRoute();
   renderObjective();showObjectives(false,HINT_LINES.gaveUp()[0]);
 }
 // Spec 0186: memory 16 opens when she sits down at the Riverdale Park viewpoint. A tip (the card of the tutorial) offers it as she arrives.
@@ -1575,15 +1628,20 @@ function showObjectives(confirming=false,message=''){
     (confirming?`<div class="confirm-row" role="group" aria-label="Confirm"><span class="bag-reason">Cancel this job? The parcel goes back and you get no payment.</span><button type="button" class="danger" data-job-cancel-yes>Yes, cancel job</button><button type="button" data-job-keep>Keep job</button></div>`
       :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`
     :`<p class="memory-copy">No delivery job right now. Look for a gold <b>?</b> on the map or in the streets: it marks someone with a parcel to deliver.</p>`;
-  const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.objective);
+  const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.id===mainObjective.target()?.id);
   const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
-    (main&&!hintOwnsMain()?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button>${kreamBusy()?' <button type="button" data-kream-leave>Leave mission</button>':''}</div></div>`:'')+
+    (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button>${kreamBusy()?' <button type="button" data-kream-leave>Leave mission</button>':''}</div></div>`:'')+
     (kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button> <button type="button" data-kream-leave>Leave mission</button></div></div>`:'')+
-    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection(hintOwnsMain()?`<button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button> `:'')+
+    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection(`<button type="button" class="primary" data-hint-route>${navigation?.target.hint?'Hide route':'Show route on map'}</button> `)+
     (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
   box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
+  box.querySelector('[data-hint-route]')?.addEventListener('click',()=>{
+    if(navigation?.target.hint){toggleHintRoute(false);showObjectives();return;}
+    if(!toggleHintRoute(true)){showObjectives(false,world?.home?'Leave home first: the route is drawn on the city map.':'That place is not on the map yet.');return;}
+    closeModal();toggleMap(true);
+  });
   box.querySelector('[data-kream-continue]')?.addEventListener('click',()=>{closeModal();kreamResume();});
   box.querySelector('[data-kream-leave]')?.addEventListener('click',()=>{leaveKream();showObjectives(false,'You left the Kream errand. Any parcel you carry is still yours to deliver.');});
   box.querySelector('[data-hint-giveup]')?.addEventListener('click',giveUpHint);
