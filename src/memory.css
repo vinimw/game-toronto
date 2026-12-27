@@ -914,6 +914,7 @@
   .postcard[data-scene=riverdale] { display: block; }
   .postcard[data-scene=riverdale] .postcard-picture { width: 100%; height: auto; }
   .postcard[data-scene=riverdale] .postcard-words { padding: 1.6dvh 24px; }
+}
 /* Spec 0189: the EC English, Hay Sushi and The Parker cards (memories 17, 18 and 19). Each is the owner's whole postcard with the words taken off it; the words are text laid over the
    paper (EC English: the right column of the ruled sheet; Hay Sushi: the cream paper on the left; The Parker: the dark green wall on the right). The painted names (logo, brush
    lettering, gold lettering) stay in the picture, so the heading and the label are only for screen readers. The picture box over the card is the part that moves: the classroom, the
