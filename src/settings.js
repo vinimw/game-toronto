@@ -14,10 +14,11 @@ export const FLAGS={
 // Settings that are an amount from 0 to 1, shown as sliders.
 export const LEVELS={
   soundVolume:{default:.55,was:.7,label:'Sound volume',flag:'sounds'}, // `flag`: the switch that turns it off; `was`: its default in version 1
-  musicVolume:{default:0,was:.5,label:'Music volume',flag:'music'},
+  musicVolume:{default:.4,was:.5,label:'Music volume',flag:'music'},
 };
-// Settings that are one of a list. Not in Config: each is chosen where it matters.
+// Settings that are one of a list. Most are not in Config: each is chosen where it matters (`config: true` puts it in Config).
 export const CHOICES={
+  musicTrack:{default:'piano',options:['piano','pads','bells'],label:'Calm music',config:true}, // spec 0197: which calm loop plays (shown in Config; names in MUSIC_TRACKS)
   memoryLanguage:{default:DEFAULT_LANGUAGE,options:Object.keys(LANGUAGES)}, // spec 0123: chosen on a memory
 };
 const ALL={...FLAGS,...LEVELS,...CHOICES};

@@ -42,8 +42,9 @@ import {createStreetcarView,angleDelta,STREETCAR_VIEW} from './streetcar-camera.
 import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
-import {FLAGS,LEVELS,createSettings} from './settings.js';
-import {createStreetSounds} from './street-sounds.js';
+import {CHOICES,FLAGS,LEVELS,createSettings} from './settings.js';
+import {MUSIC_TRACKS,createStreetSounds} from './street-sounds.js';
+import {BED_RADIUS,createCitySounds} from './city-sounds.js'; // spec 0197
 import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
@@ -126,15 +127,7 @@ if(debugPanel){
 const mobile=matchMedia('(pointer: coarse)').matches;
 const hud=createHud();
 const touchHud=matchMedia('(max-width: 600px), (pointer: coarse) and (max-width: 1024px)');
-const missionToggle=$('mission-toggle');
-function setMissionExpanded(value){
-  missionToggle.setAttribute('aria-expanded',String(value));
-  $('mission-details').hidden=!value;
-}
-setMissionExpanded(!touchHud.matches);
-missionToggle.addEventListener('click',()=>setMissionExpanded($('mission-details').hidden));
-touchHud.addEventListener('change',event=>{
-  setMissionExpanded(!event.matches);
+touchHud.addEventListener('change',()=>{
   speedPanel.setCollapsed(true);
 });
 let world,stats,note;
@@ -514,7 +507,6 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${placeName}`;
     $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
-    $('mission-card').classList.toggle('hidden',world.home||!stats.memoryPoints.length);
     showStationObjective(world.city&&isCityRegion(active.id)?world.city:null,active.scene);
     if(mapOpen)drawExpandedMap();
   },
@@ -522,21 +514,10 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
 for(const resource of snowfall.resources)manager.sharedResources.add(resource); // spec 0172: the flakes outlive each region's scene
 updateMemoryProgress();
 function updateMemoryProgress(){
-  // The mission card is about the park's memory; the owner's own (specs 0118 and 0142) only count in the album.
-  const mission=memories.filter(memory=>memory.regionId==='high-park'),count=mission.filter(memory=>isUnlocked(memory.id)).length;
   // The button says how much of what can be found is found; the album counts its blocks, empty ones included.
   const {found,total,percent}=memoryProgress(gameState.state,memories);
   $('album-count').textContent=percent+'%';$('album-bar').style.width=percent+'%';
   $('btn-album').setAttribute('aria-label',`Open memories, ${found} of ${total} memories found`);
-  $('mission-progress').textContent=count+'/'+mission.length;
-  $('mission-progress').setAttribute('aria-label',count+' of '+mission.length+' memories');
-  if(mission.length&&count===mission.length)completeMission();
-}
-function completeMission(){
-  $('mission-short').textContent='Memory found';
-  $('mission-title').textContent='Memory found ✦';
-  $('mission-desc').textContent='A special moment is now part of your album. You can revisit it whenever you like.';
-  $('mission-state').textContent='Completed'; $('mission-state').classList.add('completed');
 }
 // Walk to High Park Station (docs/specs/0015), then Keele and Dundas West (spec 0018). Separate
 // from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
@@ -773,6 +754,8 @@ function showConfig(){
     Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
   }</div>${
     Object.entries(LEVELS).map(([key,level])=>`<label class="config-level"><span>${level.label}</span><input data-level="${key}" type="range" min="0" max="1" step="0.05" value="${settings.get(key)}"${settings.get(level.flag)?'':' disabled'}></label>`).join('')
+  }${
+    Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
@@ -805,6 +788,7 @@ function showConfig(){
     applyVolume();
   };
   for(const slider of $('modal-content').querySelectorAll('[data-level]'))slider.oninput=()=>{settings.set(slider.dataset.level,slider.valueAsNumber);applyVolume();};
+  for(const select of $('modal-content').querySelectorAll('[data-choice]'))select.onchange=()=>{settings.set(select.dataset.choice,select.value);applyVolume();};
   for(const {id,play} of gestureActions){
     $(id).onclick=()=>{
       if(!manager.loading&&!metroBusy&&play()){
@@ -839,7 +823,7 @@ function toggleMap(force){
   $('map-backdrop').classList.toggle('hidden',!open);
   for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  if(open){$('map-nearest-metro').classList.toggle('hidden',Boolean(world?.home)||!metroStations.some(s=>s.ready));mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
   else if(!manager.loading){
     const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
     trigger.focus({preventScroll:true});
@@ -1363,13 +1347,16 @@ function useHomeCamera(on){
 }
 const streetSounds=createStreetSounds(); // spec 0121
 const streetcarSounds=createStreetcarSounds(); // spec 0173
+const citySounds=createCitySounds(); // spec 0197
 const postcardSounds=createPostcardSounds(); // spec 0123
 const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
 function applyVolume(){
   stats?.home?.sounds?.setVolume(volumeOf('soundVolume'));
+  streetSounds?.setTrack(settings.get('musicTrack'));
   streetSounds?.setVolume(volumeOf('soundVolume'),volumeOf('musicVolume'));
   streetcarSounds?.setVolume(volumeOf('soundVolume'));
+  citySounds?.setVolume(volumeOf('soundVolume'));
   postcardSounds?.setVolume(volumeOf('soundVolume'));
   memoryHum?.setVolume(volumeOf('soundVolume'));
 }
@@ -1963,6 +1950,7 @@ function updateNavigation(position){
       world:{bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),
         city:{sectors:world.city?.sectors,overview:world.city?.overview}},
       stations:metroStations,
+      ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null}}, // spec 0199
     });
     navigationGraph.onmessage=({data})=>{
       if(data.id!==navigationRequest)return;
@@ -1986,7 +1974,7 @@ function updateNavigation(position){
   navigationAt=[...position];
   navigationPending=true;
   navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
-    target:{name:navigation.target.name,destination:navigation.target.destination}});
+    target:{id:navigation.target.id,name:navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)}});
 }
 
 $('navigation-clear').addEventListener('click',()=>{
@@ -2073,6 +2061,20 @@ function selectMapTarget(target,{toggle=false}={}){
   updateNavigation([avatar.root.position.x,avatar.root.position.z]);
   drawExpandedMap();
 }
+// Spec 0199: "Nearest subway" on the open map: the station closest to her (the ones she can enter) gets the walking route, and the map centres on it.
+function nearestMetroTarget([x,z]){
+  const open=metroStations.filter(s=>s.ready&&s.destination);
+  const station=open.sort((a,b)=>Math.hypot(a.destination[0]-x,a.destination[1]-z)-Math.hypot(b.destination[0]-x,b.destination[1]-z))[0];
+  return station?{id:'metro:'+station.id,name:station.name+' station',full:station.name+' station',destination:station.destination,entrance:station.destination,
+    arrivalRadius:4,walkOnly:true,metro:true}:null;
+}
+$('map-nearest-metro').addEventListener('click',()=>{
+  const target=nearestMetroTarget([avatar.root.position.x,avatar.root.position.z]);
+  if(!target){showToast('No subway station is open near here yet.',4000);return;}
+  mapCenter=[...target.entrance];mapRadius=450;
+  selectMapTarget(target);
+  setMapZoom('local');
+});
 // Spec 0131: the beach is a separate scene; the map shows the way there instead of a walking route.
 function showBeachRoute(){
   navigation=null;stopNavigationWorker();renderNavigationSteps();
@@ -2392,7 +2394,7 @@ if(reviewCapture){
 }
 // Dev-only test handle for the browser checks of spec 0106 (stripped from production builds).
 // Spec 0118: used by tools/review/parkwood-home.mjs.
-if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;}
+if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;window.citySoundReview=()=>citySounds?.state;}
 if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
@@ -2651,6 +2653,11 @@ function animate(now){
   streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',
     surfaceAt:()=>stats.surfaceAt?.(avatar.root.position.x,avatar.root.position.z)??'pavement'});
   streetcarSounds?.update(dt,{services:[stats.streaming?.streetcar,stats.streaming?.spadinaCar],position:[avatar.root.position.x,avatar.root.position.z],aboard:streetcarService()?.ride.car??null,active:!manager.loading&&!stats.home});
+  {
+    const [px,pz]=[avatar.root.position.x,avatar.root.position.z],city=stats.streaming?.carsNear;
+    citySounds?.update(dt,{cars:city?stats.streaming.carsNear(px,pz,BED_RADIUS):[],position:[px,pz],yaw:view.yaw,park:manager.active.id==='high-park',
+      active:Boolean(city)&&!manager.loading&&!stats.home&&!metroBusy});
+  }
   updateGestureActions();
   if(thumbsUpReviewCamera&&avatar.thumbsUpTime===null){
     if(reviewCameraOverride===thumbsUpReviewCamera.view)reviewCameraOverride=thumbsUpReviewCamera.previous;
