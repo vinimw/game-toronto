@@ -78,16 +78,17 @@ function dot(station,[x,y],state){
   return `<circle class="subway-hit" cx="${x}" cy="${y}" r="17"/>`+
     (state.current?`<circle class="subway-halo" cx="${x}" cy="${y}" r="17"/>`:'')+
     (interchange?`<circle class="subway-ring" cx="${x}" cy="${y}" r="11"/>`:'')+
-    `<circle class="subway-dot" cx="${x}" cy="${y}" r="${state.current||state.available?6:4.5}"/>`;
+    `<circle class="subway-dot" cx="${x}" cy="${y}" r="${state.current||state.open?6:4.5}"/>`;
 }
 
-// `stateOf(id)` → {current, available, text}: `text` is the route, or why the station cannot be chosen.
+// `stateOf(id)` → {current, available, open, visited, text}: `available` can be chosen now; `open` is a station the game has (gray until visited,
+// spec 0180); `text` is the route, or why the station cannot be chosen.
 export function metroMapSvg(stateOf){
   const lines=METRO_MAP_LINES.map(line=>`<polyline class="subway-line" data-line="${line.id}" stroke="${line.color}" points="${line.points.map(p=>p.join()).join(' ')}"/>`).join('');
   const stations=METRO_MAP_STATIONS.map(station=>{
     const state=stateOf(station.id),name=metroMapName(station);
     const role=state.available?` role="button" tabindex="0" data-metro-go="${station.id}"`:' role="img"';
-    const kind=state.current?' current':state.available?' available':'';
+    const kind=(state.current?' current':state.open?(state.visited?' open visited':' open unvisited'):'')+(state.available&&!state.current?' available':'');
     const link=station.also?`<path class="subway-link" d="M${station.x} ${station.y}L${station.also.join(' ')}"/>`:'';
     return `<g class="subway-stop${kind}" data-station="${station.id}" data-info="${escape(`${name} · ${state.text}`)}" aria-label="${escape(`${name}, ${state.text}`)}"${role}>`+
       link+[[station.x,station.y],...(station.also?[station.also]:[])].map(at=>dot(station,at,state)).join('')+label(station)+'</g>';
@@ -95,10 +96,11 @@ export function metroMapSvg(stateOf){
   return `<svg class="subway-svg" viewBox="${METRO_MAP_BOX.join(' ')}" role="group" aria-label="Subway map">${lines}${stations}</svg>`;
 }
 
-export function metroMapLegend(){
+export function metroMapLegend({viewOnly=false}={}){
   const line=l=>`<li><i class="subway-key" style="background:${l.color}"></i>${l.name}</li>`;
   return `<ul class="subway-legend">${[...METRO_MAP_LINES].sort((a,b)=>a.id-b.id).map(line).join('')}`+
-    '<li><i class="subway-key-dot here"></i>You are here</li><li><i class="subway-key-dot open"></i><b>Station you can travel to</b></li>'+
+    (viewOnly?'':'<li><i class="subway-key-dot here"></i>You are here</li>')+
+    '<li><i class="subway-key-dot open"></i><b>Visited</b></li><li><i class="subway-key-dot gray"></i>Not visited yet'+(viewOnly?'':' (you can still go)')+'</li>'+
     '<li><i class="subway-key-dot"></i>Not available yet</li></ul>';
 }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createTutorial,WAIT_FALLBACK_SECONDS,MOVE_DISTANCE} from '../src/tutorial/tutorial.js';
-import {TIPS,tipsFor,BED_MEMORY,SIDES,POSES} from '../src/tutorial/tips.js';
+import {TIPS,tipsFor,BED_MEMORY,SIDES,POSES,MAP_TIPS,METRO_TIP,AFTER_BED_TIP} from '../src/tutorial/tips.js';
 
 // Spec 0182.
 const make=(unlocked=[])=>{
@@ -199,3 +199,30 @@ test('a new player starts with an empty wallet; a player with progress keeps the
   assert.equal(beginJourney(t2,old.state),false);assert.equal(old.state.wallet,10);assert.equal(t2.started(),false);
   assert.equal(beginJourney(t2,old.state,{force:true}),true);assert.equal(old.state.wallet,10);
 });
+
+// Spec 0180: the map, trip and after-bed tips.
+test('the map tips come one by one, once, and are remembered in the save',()=>{
+  const {tutorial,state}=make();
+  assert.equal(tutorial.sideTip('map'),null); // an old save has no tutorial
+  tutorial.start();
+  assert.equal(tutorial.sideTip('map').id,'map-subway');
+  tutorial.markSeen('map-subway');assert.equal(tutorial.sideTip('map').id,'map-missions');
+  tutorial.markSeen('map-missions');assert.equal(tutorial.sideTip('map'),null);
+  assert.deepEqual(state.progress.tutorial.seen,{'map-subway':true,'map-missions':true});
+  assert.equal(tutorial.sideTip('travel').id,'metro-travel');tutorial.markSeen('metro-travel');assert.equal(tutorial.sideTip('travel'),null);
+});
+
+test('the after-bed tip waits for the bed memory and never shows in a replay',()=>{
+  const {tutorial,unlocked}=make();
+  tutorial.start();assert.equal(tutorial.sideTip('home'),null);
+  unlocked.push(BED_MEMORY);assert.equal(tutorial.sideTip('home').id,'after-bed');
+  tutorial.markSeen('after-bed');assert.equal(tutorial.sideTip('home'),null);
+  tutorial.start({replay:true});assert.equal(tutorial.sideTip('home'),null);
+});
+
+test('the one-shot tips have words in English and a legal pose and side',()=>{
+  for(const tip of [...MAP_TIPS,METRO_TIP,AFTER_BED_TIP]){
+    assert.ok(SIDES.includes(tip.side)&&POSES.includes(tip.pose),tip.id);assert.ok(tip.text.every(t=>/^[\x20-\x7e]+$/.test(t)),tip.id);
+  }
+});
+
