@@ -68,6 +68,8 @@ import {DROP_OFF,createTrip,farewellFlag,farewellOpen} from './farewell/farewell
 import {createRoute} from './farewell/farewell-route.js';
 import {createFarewellCar} from './farewell/farewell-car.js';
 import {createFarewellScreen,farewellMenuMarkup} from './farewell/farewell-screen.js';
+import {STOPS,FARE,createBusTrip,otherStop,standPoint,rightOf,busRoute,leaveS,LEAVING,busGate} from './bus/bus-line.js'; // Spec 0204
+import {createBusVehicle} from './bus/bus-vehicle.js';
 import {BILLY_BISHOP_REGION} from './exhibition-place.js';
 // Spec 0133: the airport region is the same city, opened at another entry.
 const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
@@ -1080,6 +1082,7 @@ function setupWorldInteractions(city,scene){
   if(homeDoor?.enabled)worldMarkers.add({id:'home-door',kind:'home',at:homeDoor.exteriorArrival.position});
   const counter=ferryTerminals.find(t=>t.kind==='counter');
   if(counter)worldMarkers.add({id:'ferry-counter',kind:'counter',at:counter.anchor});
+  for(const id of Object.keys(STOPS))worldMarkers.add({id:'bus:'+id,kind:'bus',at:standPoint(id)}); // Spec 0204: the gold glow of a place she can use
   for(const p of JOB_POINTS)if(p.giver&&jobPositions[p.id])worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
   worldMarkers.add({id:'receiver',kind:'receiver',at:[0,0],badge:'check'});
   scene.add(worldMarkers.root);
@@ -1107,6 +1110,9 @@ function worldInteraction([x,z]){
     const [hx,hz]=homeDoor.exteriorArrival.position,d=Math.hypot(hx-x,hz-z);
     if(d<=homeDoor.trigger.radius)found.push({d,kind:'enter-home',label:homeDoor.label});
   }
+  // Spec 0204: the bus stops: the action is offered only while a bus stands there with its doors open.
+  const bus=busService()?.offer([x,z]);
+  if(bus?.canBoard)found.push({d:bus.d,kind:'bus',stopId:bus.id,label:`Take the bus · $${FARE} · to ${bus.stop.towards}`});
   for(const m of worldMarkerList){
     const d=Math.hypot(m.at[0]-x,m.at[1]-z);
     if(d<=SHOP_RADIUS)found.push({d,kind:m.kind,pointId:m.pointId,label:m.kind==='giver'?`Ask about work (+${money(PRICES.delivery)})`:`Deliver package (+${money(PRICES.delivery)})`});
@@ -1120,6 +1126,7 @@ function runWorldInteraction(action){
     if(choice.mode==='direct')buyProduct(action.shop,choice.productId);else showShopMenu(action.shop);
   }else if(action.kind==='enter-home')void enterHome();
   else if(action.kind==='home')runHomeAction(action.homeId);
+  else if(action.kind==='bus')boardBus(action.stopId);
   else if(action.kind==='giver')showJobOffer(action.pointId);
   else if(action.kind==='receiver')deliverParcel(action.pointId);
 }
@@ -1407,6 +1414,7 @@ function runHomeAction(id){
 // words and the pause over it. Pausing sets the frame's time to zero, so the car, the traffic, the people and the sounds all stand still.
 // The ride saves no place (`currentPlace()`), so closing the game halfway brings her back at home, with nothing lost and nothing counted.
 const farewellScreen=createFarewellScreen($('app'));
+const busScreen=createFarewellScreen($('app'),{id:'bus-ride',label:'Bus ride',kicker:'On the bus'}); // Spec 0204: the same layer, for the bus
 function showFarewellMenu(){
   showModal(farewellMenuMarkup());
   const go=$('modal-content').querySelector('[data-farewell-go]');
@@ -1440,10 +1448,11 @@ function beginFarewellDrive(){
 // Puts everything back as it was: the ride may end at the airport or on any failure.
 function endFarewellDrive(){
   const ride=farewellRide;farewellRide=null;
-  farewellScreen.hide();stats.streaming?.setFrozen?.(false);stats.streaming?.setClearLane?.(null);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
+  farewellScreen.hide();busScreen.hide();stats.streaming?.setFrozen?.(false);stats.streaming?.setClearLane?.(null);$('app').classList.remove('farewell-ride');avatar.root.visible=true;
   if(ride){current.distance=ride.camera.distance;current.pitch=ride.camera.pitch;Object.assign(view,{distance:current.distance,pitch:current.pitch});}
   return ride;
 }
+if(import.meta.env.DEV)window.busReview={service:()=>busService(),board:boardBus,get leaving(){return busLeaving;}};
 if(import.meta.env.DEV)window.farewellReview=Object.assign(()=>farewellRide&&{share:farewellRide.trip.share,distance:farewellRide.trip.distance,ease:farewellRide.ease,speed:farewellRide.trip.speed,paused:farewellRide.trip.paused},{seek:d=>farewellRide?.trip.seek(d)});
 function rideFarewell(dt){
   const ride=farewellRide,{trip,car,route}=ride,art=stats.streaming;
@@ -1466,7 +1475,9 @@ function rideFarewell(dt){
   }
   ride.blocked=follow<.5?ride.blocked+dt:0;
   if(ride.blocked>4){ride.skip=7;ride.blocked=0;}
-  ride.ease+=((built?follow:Math.min(follow,.1))-ride.ease)*Math.min(1,dt*3);
+  // A bus also keeps to the signals (Spec 0204): `busGate` says how much speed the road ahead allows; with none set it is always 1.
+  const signal=ride.kind==='bus'?busGate(ride.stop,trip.distance,route.pose(Math.min(route.length,trip.distance+12))):1;
+  ride.ease+=((built?Math.min(follow,signal):Math.min(follow,signal,.1))-ride.ease)*Math.min(1,dt*3);
   trip.step(dt,ride.ease);
   const pose=trip.pose,height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
   // The car stands on the ground exactly. The camera's target (the hidden passenger) follows it a little behind, so the drop at the end of
@@ -1477,8 +1488,8 @@ function rideFarewell(dt){
   car.place(pose,y,Math.atan2(height(front.x,front.z)-height(back.x,back.z),5));
   avatar.root.position.set(pose.x,ride.eye,pose.z);avatar.root.rotation.y=pose.yaw;
   current.yaw=advanceCameraYaw(current.yaw,pose.yaw,dt,{rate:2.2});
-  farewellScreen.update();
-  if(trip.done&&(ride.hold+=dt)>2.6)finishFarewell();
+  (ride.kind==='bus'?busScreen:farewellScreen).update();
+  if(trip.done&&(ride.hold+=dt)>(ride.kind==='bus'?1.4:2.6)){if(ride.kind==='bus')finishBusRide();else finishFarewell();}
 }
 // She gets out at the drop-off, on the road's paving beside or behind the car (never on the verge), facing the terminal. The airport's own
 // arrival (its text and its progress, spec 0133) happens by itself when she stands there.
@@ -1493,6 +1504,75 @@ function finishFarewell(){
   recentering.reset();coupledRig.reset(DROP_OFF.yaw);cameraClearance=null;
   gameState.save();
   setTimeout(()=>ride.car.dispose(),60000); // the car waits where she left it
+}
+// Spec 0204: the bus between Union Station and the Coca-Cola Coliseum. The stops and their buses live in the scene (src/bus/); the ride is the
+// farewell ride's: she is hidden, the camera follows the bus along the road (bus-route.json) and she steps out on the other stop's kerb.
+const busService=()=>stats?.streaming?.bus??null;
+function boardBus(stopId){
+  const service=busService();if(!service||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar())return;
+  const offer=service.offer([avatar.root.position.x,avatar.root.position.z]);
+  if(!offer||offer.id!==stopId||!offer.canBoard)return;
+  // The fare is charged only as she steps in; with too little money nothing is charged and nothing starts.
+  const paid=economy.debit(FARE,{eventId:economy.nextEventId('bus'),reason:'bus'});
+  if(!paid.ok){busMoneyTip();return;}
+  renderWallet();startBusRide(stopId);
+}
+// Not enough money: her tip card (the one of the shops) says how much is missing and offers to mark the nearest delivery pickup on the map.
+function busMoneyTip(){
+  const at=[avatar.root.position.x,avatar.root.position.z],missing=Math.max(1,FARE-economy.balance());
+  const near=worldMarkerList.filter(marker=>marker.kind==='giver'&&marker.at).sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0];
+  if(jobs?.active?.()||!near){showToast(`The bus costs $${FARE}. You need $${missing} more.`,4500);return;}
+  moneyTip.offer({shopName:'the bus',missing,giverName:near.name,memoryLocked:false,position:at,onAccept(){pinPickup(near);}});
+}
+function startBusRide(stopId){
+  const service=busService();service.take(stopId);
+  controls.reset();hideToast();moneyTip.hide();$('action-wrap').classList.add('hidden');
+  const trip=createBusTrip(stopId),route=trip.route,car=createBusVehicle({destination:STOPS[stopId].towards}),pose=trip.pose;
+  manager.active.scene.add(car.root);
+  farewellRide={kind:'bus',stop:stopId,trip,car,route,ease:1,hold:0,blocked:0,skip:0,camera:{distance:current.distance,pitch:current.pitch}};
+  const y=stats.standAt?.(pose.x,pose.z)??stats.terrain?.at(pose.x,pose.z)??0;
+  car.place(pose,y);
+  avatar.root.position.set(pose.x,y,pose.z);avatar.root.rotation.y=pose.yaw;avatar.root.visible=false;avatar.resetMotion();
+  current.yaw=view.yaw=pose.yaw;current.distance=Math.max(current.distance,11);current.pitch=.3;
+  Object.assign(view,{distance:5,pitch:current.pitch});
+  recentering.reset();coupledRig.reset(pose.yaw);cameraClearance=null;
+  $('app').classList.add('farewell-ride');
+  busScreen.show(trip,{onPause:paused=>stats.streaming?.setFrozen?.(paused),title:'Bus to '+STOPS[stopId].towards});
+}
+// She steps out at the kerb of the stop it arrived at, facing the pavement; the bus pulls away along its own way.
+const busLeaving=[];
+function finishBusRide(){
+  const ride=endFarewellDrive();if(!ride)return;
+  const dest=otherStop(ride.stop),pose=ride.trip.pose,right=rightOf(pose),forward=[Math.sin(pose.heading),Math.cos(pose.heading)];
+  const candidates=[standPoint(dest),...[[0,3.3],[-2.5,3.3],[2.5,3.3],[0,4.4],[-5,3.3],[5,3.3],[0,5.6]].map(([f,r])=>[pose.x+forward[0]*f+right[0]*r,pose.z+forward[1]*f+right[1]*r])];
+  const stand=at=>freeSpot(at,stats.canWalk),paved=at=>{const surface=stats.surfaceAt?.(at[0],at[1]);return !surface||surface==='pavement';};
+  const spot=candidates.map(stand).filter(Boolean).find(paved)??candidates.map(stand).find(Boolean)??[pose.x,pose.z];
+  const yaw=Math.atan2(right[0],right[1]);
+  avatar.root.position.set(spot[0],stats.standAt?.(...spot)??stats.terrain?.at(...spot)??0,spot[1]);
+  avatar.root.rotation.y=current.yaw=view.yaw=yaw;avatar.resetMotion();
+  recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+  busService()?.take(dest);busLeaving.push({car:ride.car,dest,t:0});
+  showToast(`${STOPS[dest].name} · bus stop`,3500);
+  gameState.save();
+}
+function updateBusLeaving(dt){
+  for(let i=busLeaving.length-1;i>=0;i--){
+    const item=busLeaving[i];item.t+=dt;
+    const u=Math.min(1,item.t/LEAVING),route=busRoute(STOPS[item.dest].ride),s=leaveS(u),p=route.pose(s);
+    const height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
+    const a=route.pose(Math.max(0,s-2.5)),b=route.pose(s+2.5);
+    item.car.place(p,height(p.x,p.z),Math.atan2(height(b.x,b.z)-height(a.x,a.z),5));
+    if(u>=1){item.car.dispose();busLeaving.splice(i,1);}
+  }
+}
+// The line above the action button near a stop: when the next bus comes (or that it is there).
+let busHudText='';
+function updateBusHud(blocked){
+  const service=busService(),show=Boolean(service)&&!blocked&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy&&!farewellRide;
+  const offer=show?service.offer([avatar.root.position.x,avatar.root.position.z]):null;
+  const text=offer?`${offer.stop.name} · ${offer.text}`:'';
+  if(text===busHudText)return;
+  busHudText=text;$('bus-label').textContent=text;$('bus-info').classList.toggle('hidden',!text);
 }
 function showHomeMenu(id,message=null){
   const menu=HOME_MENUS[id];
@@ -2187,6 +2267,7 @@ function travelMarkers(){
   if(world.city){
     for(const s of metroStations)if(s.ready)for(const site of portalSites(s))list.push({at:portalAura(site).center,kind:'subway'});
     for(const t of ferryTerminals)if(t.aura&&t.ready&&(t.kind==='gate'||t.kind==='dock'))list.push({at:t.anchor,kind:'ferry'});
+    for(const id of Object.keys(STOPS))list.push({at:standPoint(id),kind:'bus',name:STOPS[id].name+' · bus'}); // Spec 0204
   }
   travelMarkerCache={world,ferry:ferryTerminals.length,list};return list;
 }
@@ -2605,6 +2686,7 @@ function animate(now){
   }
   if(!manager.loading)presentServed();
   updateHome(dt);
+  updateBusLeaving(dt);
   if(ferryBusy)rideFerry(dt);
   else if(ridingStreetcar())rideStreetcar(dt);
   else if(farewellRide)rideFarewell(dt);
@@ -2722,6 +2804,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   nearWorld=!blocked&&!nearPortal&&!nearMetro&&!nearFerry?worldInteraction([avatar.root.position.x,avatar.root.position.z]):null;
   $('action-wrap').classList.toggle('hidden',(!nearMemory&&!nearPortal&&!nearMetro&&!nearFerry&&!nearWorld)||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide);
   updateStreetcarHud(dt,blocked);
+  updateBusHud(blocked);
   if(streetcarAction){$('action-wrap').classList.remove('hidden');$('action-label').textContent=streetcarAction.label;}
   else if(nearPortal||nearMetro||nearFerry||nearWorld||nearMemory)$('action-label').textContent=nearPortal?.label??(nearMetro?'Subway · '+nearMetro.name:nearFerry?(nearFerry.kind==='counter'?`Buy Toronto Islands ticket ($${PRICES.ferry})`:interactionLabel(nearFerry)):nearWorld?nearWorld.label:nearMemory.memory.shortTitle);
   hud.setHeading(cameraYaw);hud.setClock(gameClock.read());renderMoveMode();

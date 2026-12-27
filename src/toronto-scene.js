@@ -31,6 +31,7 @@ import {buildTrenches} from './trenches.js';
 import {buildMetroPortals,metroRegistry} from './metro.js';
 import {portalZones} from './portal-zones.js';
 import {createStreetcarService} from './streetcar-service.js';
+import {createBusService} from './bus/bus-service.js'; // Spec 0204
 import {createFerryService} from './ferry-service.js';
 import {groundTile} from './toronto-ground.js';
 import {createWaterfront} from './toronto-waterfront.js';
@@ -292,6 +293,8 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   if(ambient)scene.add(ambient.root);
   const onTrack=(x,z)=>x>QUAY_CROSSING[0]&&x<QUAY_CROSSING[2]&&z>QUAY_CROSSING[1]&&z<QUAY_CROSSING[3]&&Boolean(quay?.root.visible)&&quay.traffic.cars.some(c=>Math.abs(c.x-x)<6&&Math.abs(c.z-z)<6&&carDistance(c,[x,z])<1.55);
   const spadinaCar=spadinaLine?createStreetcarService({scene,line:spadinaLine,quality,obstacles:physicalObstacles,count:12,boarding:false,id:'spadina-streetcar',crossing:{box:QUAY_CROSSING,blocked:onTrack}}):null;
+  // Spec 0204: the Union Station <-> Coca-Cola Coliseum bus: the two stops with their buses (the ride is the game's, like the farewell car).
+  const bus=createBusService({scene,obstacles:physicalObstacles,quality});
   if(spadinaCar)tramsOnQuay=()=>spadinaCar.onCrossing();
   quay?.setTrams(tramsOnQuay);
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}
@@ -351,7 +354,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
         const near=Boolean(position)&&atQuay(position);quay.root.visible=near;
         if(near){quay.update(dt,position);quay.syncObstacles(physicalObstacles,position);}else quay.clearObstacles(physicalObstacles);
       }
-      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);yonge?.update(dt,position??null,now);front?.update(dt,position??null,now);spadina?.update(dt,position??null,now);ambient?.update(dt,position??null,frame?.camera??null);streetcar?.update(dt,position??null);spadinaCar?.update(dt,position??null);
+      avenue?.update(dt,position??null,now);stClair?.update(dt,position??null,now);sheppard?.update(dt,position??null,now);yonge?.update(dt,position??null,now);front?.update(dt,position??null,now);spadina?.update(dt,position??null,now);ambient?.update(dt,position??null,frame?.camera??null);streetcar?.update(dt,position??null);spadinaCar?.update(dt,position??null);bus.update(dt,position??null);
       if(position)streaming.update(position,velocity);
       const sunset=world.city?.sunset;sunset?.update(position,frame?.camera??null);
       // Spec 0122: the day's sky is not drawn once the sunset covers it whole.
@@ -363,7 +366,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       if(skyline&&now-skylineSync>250){skylineSync=now;skyline.sync(id=>streaming.handleAt?.(...id.split(':').slice(1).map(v=>Number(v)*200+100))?.corridor===true);
         syncRiverdale(position);}
     },
-    ferry,streetcar,spadinaCar,
+    ferry,streetcar,spadinaCar,bus,
     async prime(){await ready.catch(()=>{});},
     async primeSurroundings(spawn,{report}={}){
       // Spec 0018: every sector within the load radius of the spawn is built before the screen opens.
@@ -395,7 +398,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       for(const obstacle of obstacles)physicalObstacles.remove(obstacle.id);
       if(station){for(const obstacle of station.obstacles)physicalObstacles.remove(obstacle.id);station.dispose();}
       gate?.removeFromParent();ferry?.dispose();waterfront?.dispose();gardiner?.dispose();bridges?.dispose();ttc.dispose();skyline?.dispose();riverdale?.park.dispose();riverdale?.view.dispose();landmarks?.dispose();portals.dispose();streets?.dispose();massing.dispose();forest?.dispose();sign.dispose();aura.dispose();
-      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();ambient?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();yonge?.dispose();front?.dispose();spadina?.dispose();streetcar?.dispose();spadinaCar?.dispose();streaming.dispose();furniture?.dispose();
+      surfaces?.dispose();traffic?.clearObstacles(physicalObstacles);traffic?.dispose();quay?.clearObstacles(physicalObstacles);quay?.dispose();ambient?.dispose();avenue?.dispose();stClair?.dispose();sheppard?.dispose();yonge?.dispose();front?.dispose();spadina?.dispose();streetcar?.dispose();spadinaCar?.dispose();bus.dispose();streaming.dispose();furniture?.dispose();
       for(const lease of leases)lease.release();
     },
   };
