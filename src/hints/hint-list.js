@@ -47,7 +47,7 @@ export const HINTS=Object.freeze([
     text:'Ever tried a Ddujjonku? Kream, on Yonge Street, sells them. Go and treat yourself.'},
   // Spec 0186 has no hint text: this one is written here, in his voice (to be confirmed by the owner).
   {memory:'riverdale',place:'the viewpoint of Riverdale Park East',go:{at:RIVERDALE_MEMORY,radius:12},
-    text:'Want to watch the sun go down over the skyline? Climb the hill at Riverdale Park East and sit down on the grass for a while.'},
+    text:'Want to watch the sun go down over the skyline? Climb the hill at Riverdale Park East and stay for a while.'},
   // Spec 0189: the three hints written there, for memories 17 to 19.
   {memory:'ec-english',place:'EC English, 124 Eglinton Ave W',go:{at:EC_ENGLISH_MEMORY,radius:12},
     text:'Remember where it all began? Walk west along Eglinton Ave W, past Yonge, and stop in front of EC English.'},
