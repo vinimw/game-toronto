@@ -110,7 +110,7 @@ localizeMemory({id:'the-parker',number:19,regionId:'toronto',kind:'toronto',rari
 // Spec 0192: the twentieth waits on the pavement in front of the door of No Frills (Mount Pleasant Rd), with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
 localizeMemory({id:'no-frills',number:20,regionId:'toronto',kind:'toronto',rarity:'normal',place:'No Frills, 755 Mount Pleasant Road',texts:LOCKED_TEXTS,style:'postcard',
   scene:'no-frills',image:{src:'/assets/memories/no-frills-illustration.webp'},cover:{src:'/assets/memories/album/no-frills.webp'},motion:'no-frills',at:NO_FRILLS_MEMORY,radius:4,visual:'glow',demo:false}),
-// Spec 0193: the twenty-first waits on the lawn in front of Gate 6 of the Rogers Centre, with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
+// Spec 0193: the twenty-first waits on the pavement in front of Gate 14 of the Rogers Centre (spec 0193), with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
 localizeMemory({id:'rogers-centre',number:21,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Rogers Centre, 1 Blue Jays Way',texts:LOCKED_TEXTS,style:'postcard',
   scene:'rogers-centre',image:{src:'/assets/memories/rogers-centre-illustration.webp'},cover:{src:'/assets/memories/album/rogers-centre.webp'},motion:'rogers-centre',at:ROGERS_CENTRE_MEMORY,radius:4,visual:'glow',demo:false})];;
 

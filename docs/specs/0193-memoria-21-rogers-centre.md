@@ -1,4 +1,4 @@
-# 0193 · Memória 21: o primeiro jogo dos Blue Jays, na grama diante do Gate 6 do Rogers Centre
+# 0193 · Memória 21: o primeiro jogo dos Blue Jays, diante do Gate 14 do Rogers Centre
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-27
@@ -19,9 +19,11 @@ O dono mandou a memória 21 (`21.png`/`21.json`): o dia em que foram juntos, pel
 6. **Dica paga** (sistema da 0183): `src/hints/hint-list.js`, texto escrito aqui na voz dele e a confirmar com o dono: "Do you remember our first ball game? Go to the Rogers Centre, find Gate 6 and wait for me on the lawn in front of it." Aponta para o ponto, raio 12 m.
 7. **Teste:** `?spawn=memory-rogers-centre` põe a personagem ~3 m do ponto, olhando para ele (apertar E abre o cartão); `?spawn=memory-rogers-centre-far` fica a ~24 m, para ver o brilho crescer. Combine com `&hour=21&hold` (de noite) ou `&hour=14&hold`.
 
+8. **Revisão (pedido do dono, com duas fotos): a entrada bonita é a do Gate 14, em Blue Jays Way, e ela não existia.** O portão era só uma reentrância escura. `tools/landmarks/rogers-centre.mjs` passa a modelar a torre inclinada de concreto aparente (34 m de largura no pé, 20 m no topo, 36 m de altura, 3 m de profundidade) na aresta oeste do contorno do OSM, na altura do ponto do Gate 14, com porta de vidro recuada, faixa azul "TORONTO BLUE JAYS", painel azul com a folha de bordo vermelha, parede de vidro e duas sacadas no alto. Tamanhos são estimados das fotos; o grupo de esculturas das sacadas é uma obra de arte e não é reproduzido (como as outras esculturas, 0043). A memória sai do gramado do Gate 6 para a calçada de Blue Jays Way, ~7 m diante da torre (`ROGERS_CENTRE_MEMORY` = 5975 E; 1161,8 S, a ~3 m do footway); o `?spawn` e a dica pagas passam para o Gate 14. O resto do estádio não muda.
+
 ## Alternativas consideradas
 - Pôr a memória dentro do estádio: não existe interior (0043); o domo é só a casca.
-- Diante de outro portão (Gate 5, Gate 2 ou 9A): o Gate 6 tem a grama livre diante dele e um footway ao lado, sem rua por perto (os outros portões, 2, 12 e 14, estão sobre o pódio, e o 9A e o 5 têm menos folga livre). O portão exato não aparece na imagem; é uma escolha minha, fácil de mover em `src/rogers-centre-memory.js`.
+- (Substituída pela revisão 8; o Gate 6 era a primeira escolha.) Diante de outro portão (Gate 5, Gate 2 ou 9A): o Gate 6 tem a grama livre diante dele e um footway ao lado, sem rua por perto (os outros portões, 2, 12 e 14, estão sobre o pódio, e o 9A e o 5 têm menos folga livre). O portão exato não aparece na imagem; é uma escolha minha, fácil de mover em `src/rogers-centre-memory.js`.
 - Refazer o estádio com portões e acessos melhores: o dono não pediu; fica como está.
 - Interação própria: ele não pediu; o destaque de proximidade basta.
 

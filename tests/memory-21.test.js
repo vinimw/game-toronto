@@ -1,4 +1,4 @@
-// Spec 0193: memory 21, on the lawn in front of Gate 6 of the Rogers Centre (the Blue Jays' stadium).
+// Spec 0193: memory 21, on the lawn in front of Gate 14 of the Rogers Centre (the Blue Jays' stadium).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -17,11 +17,11 @@ const stadium=landmarks.find(l=>l.id==='rogers-centre');
 const sectorOf=point=>{const id=sectorId(...point);return read(`../public/data/toronto-context/toronto_${id.slice('toronto:'.length).replace(':','_')}.json`);};
 const gapTo=(points,[x,z])=>Math.min(...points.slice(0,-1).map((a,i)=>{const b=points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-(a[0]+t*dx),z-(a[1]+t*dz));}));
 
-test('memory 21: the spot is on the lawn in front of Gate 6, outside the stadium and off the road',()=>{
-  const spot=ROGERS_CENTRE_MEMORY,gate=stadium.entrances.find(e=>e.name==='Gate 6');
-  assert.ok(stadium&&gate,'the Rogers Centre and its Gate 6 are on the map');
+test('memory 21: the spot is on the pavement in front of Gate 14, outside the stadium and off the road',()=>{
+  const spot=ROGERS_CENTRE_MEMORY,gate=stadium.entrances.find(e=>e.name==='Gate 14');
+  assert.ok(stadium&&gate,'the Rogers Centre and its Gate 14 are on the map');
   assert.ok(!pointInPolygon(spot,stadium.points),'not inside the stadium outline');
-  assert.ok(Math.hypot(spot[0]-gate.point[0],spot[1]-gate.point[1])<9,'in front of the gate');
+  assert.ok(Math.hypot(spot[0]-gate.point[0],spot[1]-gate.point[1])<20,'in front of the gate');
   const here=sectorOf(spot);
   for(const b of here.buildings)assert.ok(!pointInPolygon(spot,b.points),'not inside a building');
   assert.ok(here.walks.some(walkway=>gapTo(walkway.points,spot)<6),'a footway runs by the spot');
