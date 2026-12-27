@@ -32,8 +32,9 @@ export function riverdaleMemoryAnchors(){
 }
 
 // The tip: the other one of the two speaks (she invites him, he invites her), with the card of the tutorial (tutorial/tip-card.js).
-export const sitTip=playing=>({id:'riverdale-sit',who:playing==='man'?'her':'him',pose:'playful',side:'right',button:'Sit down',
-  text:['What a view! Let\'s sit down here for a moment and take it all in.']});
+export const sitTip=playing=>playing==='man'
+  ?{id:'riverdale-sit',who:'her',pose:'playful',side:'right',button:'Take it in',text:['What a view! Let\'s stand here for a moment and take it all in.']}
+  :{id:'riverdale-sit',who:'him',pose:'playful',side:'right',button:'Sit down',text:['What a view! Let\'s sit down here for a moment and take it all in.']};
 
 // What happens between arriving and the memory opening, as a small state machine with no scene in it:
 //   idle      standing about; the tip is offered while she is near the spot and the memory is still locked

@@ -1118,13 +1118,17 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
 const riverdaleSit=createRiverdaleSit();
 let seatCamera=null;
 // While she walks to the seat or sits, the memory's postcard and glow are gone (the postcard hangs right in front of the camera).
+// He does not sit: he walks to the spot and crosses his arms (his own "Fold arms" clip, whose arms are crossed from 2.6 s on), which counts as "seated" for the memory.
+const manFold={since:null};
+const MAN_FOLD_SECONDS=2.6;
+const seatPhase=()=>character.id!=='man'?avatar.sitPhase:(manFold.since===null?'standing':clock-manFold.since>=MAN_FOLD_SECONDS?'seated':'sitting');
 const seatHides=id=>id==='riverdale'&&riverdaleSit.locked;
 const sitCard=createTipCard($('app'));
 let sitCardOn=false;
 function updateSitTip(blocked){
   if(isUnlocked('riverdale'))riverdaleSit.finish();
   const offer=riverdaleSit.offering({position:[avatar.root.position.x,avatar.root.position.z],unlocked:isUnlocked('riverdale'),
-    blocked:blocked||Boolean(world?.home)||tutorialLocksHome(),sitPhase:avatar.sitPhase});
+    blocked:blocked||Boolean(world?.home)||tutorialLocksHome(),sitPhase:seatPhase()});
   if(offer&&!sitCardOn){
     sitCard.show(sitTip(character.id),{touch:mobile,showSkip:false,handlers:{next:()=>riverdaleSit.press()}});
     sitCard.element.classList.remove('hidden');sitCardOn=true;
@@ -1982,7 +1986,6 @@ const approvedActions=[
 ];
 // Spec 0064: the man's clips replace the approved gestures, one button per clip.
 const manButtons=[...backpackActions,...manActions.map(({id,label,description})=>({id:'btn-man-'+id,label,description,available:()=>avatar.canPlayAction(id),play:()=>avatar.playAction(id)}))];
-manButtons.push({id:'btn-man-sit',label:'Sit',description:'Sit down on the grass',available:()=>avatar.canPlaySit,play:()=>avatar.playSit()}); // spec 0186
 manButtons.push({id:'btn-man-autorun',label:'Auto run',description:'Run forward on its own',available:()=>true,
   play:()=>{setAutoRun(true);showToast('Auto running · tap or press a key to stop',4000);return true;}});
 manButtons.push({id:'btn-man-runstill',label:'Run in place',description:'Running animation without moving. Tap again to stop',available:()=>true,
@@ -2385,8 +2388,9 @@ function animate(now){
     discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
-  const seatStep=riverdaleSit.sitting({sitPhase:avatar.sitPhase,dt,blocked});
-  if(seatStep.sit)avatar.playSit();
+  const seatStep=riverdaleSit.sitting({sitPhase:seatPhase(),dt,blocked});
+  if(seatStep.sit){if(character.id==='man'){if(avatar.playAction('fold-arms'))manFold.since=clock;}else avatar.playSit();}
+  if(riverdaleSit.phase==='idle')manFold.since=null;
   if(seatStep.open)announceHome('You sat down and watched the sunset over the city.',SIT_OBJECT); // the note waits for the card (presentServed)
   updateSitTip(blocked);
   const stride=motion.speed>.3?avatar.stride:null;
