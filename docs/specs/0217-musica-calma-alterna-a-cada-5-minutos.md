@@ -21,11 +21,12 @@ O dono pediu que a música vá alternando com o tempo, a cada uns 5 minutos.
 - Ordem aleatória: pode repetir a mesma seguidas; a ordem fixa é previsível e deixa os três tipos bem espaçados.
 
 ## Impactos e riscos
+- Link de teste (só em `npm run dev`): `?music-rotate=15` troca a cada 15 s em vez de 5 min.
 - Um pouco mais de rede ao longo da sessão (até ~1,7 MB no total, cada arquivo uma vez).
 - Quem já tinha "Evening piano" salvo por ter escolhido continua nele.
 
 ## Resultado
-`rotationStep` (puro, testado) decide a vez e o pedido antecipado; `createStreetSounds` aceita `setTrack('rotate')`. Testes de `street-sounds` passam (19).
+Confirmado no jogo (Chromium, `?music-rotate=15`, só em desenvolvimento): piano → pads, com o próximo arquivo baixado antes da troca. `rotationStep` (puro, testado) decide a vez e o pedido antecipado; `createStreetSounds` aceita `setTrack('rotate')`. Testes de `street-sounds` passam (19).
 
 ## Notas posteriores
 *(append-only)*

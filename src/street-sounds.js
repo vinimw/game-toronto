@@ -44,7 +44,8 @@ export function createBirds(random=Math.random){
   };
 }
 
-export function createStreetSounds(){
+// `rotate` (seconds, a test link only) shortens the five minutes of the rotation.
+export function createStreetSounds({rotate=ROTATE.seconds}={}){
   const audio=audioOutput();
   if(!audio)return null;
   const nextStep=createStepClock(),nextBird=createBirds(),buffers={steps:null,birds:null,music:null},tracks={},asked=new Set(),played=[];
@@ -88,7 +89,7 @@ export function createStreetSounds(){
   }
   const glide=(param,value,seconds)=>param.setTargetAtTime(value,audio.context.currentTime,seconds);
   return {
-    get state(){return {context:audio.context?.state??'none',soundLevel,musicLevel,music:Boolean(song),track:song?.id??null,choice,musicGain:music?.gain.value??0,loaded:Object.keys(buffers).filter(k=>buffers[k]),played:[...played]};},
+    get state(){return {context:audio.context?.state??'none',soundLevel,musicLevel,music:Boolean(song),track:song?.id??null,choice,turn:{...turn},rotate,tracks:Object.keys(tracks),musicGain:music?.gain.value??0,loaded:Object.keys(buffers).filter(k=>buffers[k]),played:[...played]};},
     // Both from 0 to 1, as on the sliders; 0 is off.
     setVolume(sound,song_){
       soundLevel=loudness(sound);musicLevel=loudness(song_);
@@ -104,7 +105,7 @@ export function createStreetSounds(){
       if(now!==place){place=now;glide(music.gain,musicLevel*place,.6);}
       if(ready&&soundLevel&&!home){load('steps',loadSteps);load('birds',async()=>decode(await file('assets/audio/birds.mp3'),1,22050));}
       if(musicLevel){
-                if(choice===ROTATE.id&&song){const step=rotationStep(turn,dt,new Set(Object.keys(tracks)));turn=step;if(step.load&&ready)loadTrack(step.load);}
+                if(choice===ROTATE.id&&song){const step=rotationStep(turn,dt,new Set(Object.keys(tracks)),{seconds:rotate,lead:Math.min(ROTATE.lead,rotate/3)});turn=step;if(step.load&&ready)loadTrack(step.load);}
         const id=playing();
         if(ready)loadTrack(id);
         if(song&&song.id!==id)stopMusic();

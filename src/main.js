@@ -1405,7 +1405,8 @@ function useHomeCamera(on){
     Object.assign(cameraSettings,outdoorCamera.settings);Object.assign(current,{distance:outdoorCamera.distance,pitch:outdoorCamera.pitch,lookUp:0});outdoorCamera=null;
   }
 }
-const streetSounds=createStreetSounds(); // spec 0121
+const rotateTest=Number(flags.get('music-rotate')); // spec 0217: development test link, `?music-rotate=15` changes the loop every 15 s
+const streetSounds=createStreetSounds(import.meta.env.DEV&&rotateTest>=5?{rotate:rotateTest}:{}); // spec 0121
 const streetcarSounds=createStreetcarSounds(); // spec 0173
 const busSounds=createBusSounds(); // spec 0204
 const citySounds=createCitySounds(); // spec 0197
