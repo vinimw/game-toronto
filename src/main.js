@@ -1474,13 +1474,21 @@ function finishKreamMission(){
 // It is not in Objectives, never replaces a main objective, a hint or a delivery's route (then only a toast says where it is), and it goes away on
 // arrival (updateNavigation), when she takes a delivery (the job's route takes its place) or with the route's clear button.
 function pinPickup(near){
-  if(navigation){showToast(`The pickup is the gold ? at ${near.name}.`,4500);return false;}
+  if(navigation?.target.job||navigation?.target.pin){showToast(`The pickup is the gold ? at ${near.name}.`,4500);return false;}
+  // An objective's route that is on the map (it usually is) steps aside for the pin and comes back afterwards; the objective itself is untouched.
+  if(navigation)previousNavigation=navigation.target;
   const target={id:'pin:'+near.pointId,name:near.name,destination:near.at,arrivalRadius:12,pin:true};
   stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};navigationAt=null;minimapFrame=null;
   renderNavigationSteps();updateNavigation([avatar.root.position.x,avatar.root.position.z]);if(mapOpen)drawExpandedMap();
   showToast(`Marked on the map: ${near.name}.`,4000);return true;
 }
-function dropPin(){if(navigation?.target.pin){stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;renderNavigationSteps();}}
+function dropPin(){
+  if(!navigation?.target.pin)return;
+  stopNavigationWorker();
+  navigation=previousNavigation?{target:previousNavigation,points:null,steps:['Calculating route…']}:null;previousNavigation=null;
+  navigationAt=null;minimapFrame=null;renderNavigationSteps();
+  if(navigation)updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+}
 // Leave the errand (optional, any step): its GPS, route, chip and flag go; a delivery job she already took stays a normal job, so no parcel is lost.
 function leaveKream(){
   if(!kreamMission.leave())return false;
@@ -1841,15 +1849,24 @@ function updateNavigation(position){
   // Spec 0130: arriving at the chosen place takes the route, the minimap ring and the instruction card away.
   if(navigation&&!navigation.target.job&&navigation.target.destination&&
     Math.hypot(position[0]-navigation.target.destination[0],position[1]-navigation.target.destination[1])<=Math.max(10,navigation.target.arrivalRadius??0)){
+    const wasPin=navigation.target.pin;
     stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;
+    if(wasPin&&previousNavigation){navigation={target:previousNavigation,points:null,steps:['Calculating route…']};previousNavigation=null;}
   }
   if(!navigation){
     if(navigationGraph)stopNavigationWorker();
     if(!$('navigation-hud').hidden)renderNavigationSteps();
     return;
   }
+  // Spec 0183: close to the destination the steps are refreshed sooner (a 14 m step used to stay on the panel while she stood on the spot).
+  const toTarget=navigation.target.destination?Math.hypot(position[0]-navigation.target.destination[0],position[1]-navigation.target.destination[1]):Infinity;
+  if(toTarget<=2.5){
+    const here=`You have arrived at ${navigation.target.name}.`;
+    if(navigation.steps?.[0]!==here){navigation.steps=[here];renderNavigationSteps();}
+    return;
+  }
   if(navigationPending)return;
-  if(navigationAt&&Math.hypot(position[0]-navigationAt[0],position[1]-navigationAt[1])<8)return;
+  if(navigationAt&&Math.hypot(position[0]-navigationAt[0],position[1]-navigationAt[1])<(toTarget<30?1.5:8))return;
   if(!navigationGraph){
     navigationGraph=new Worker(new URL('./map-navigation.worker.js',import.meta.url),{type:'module'});
     navigationGraph.postMessage({

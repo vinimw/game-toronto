@@ -262,8 +262,16 @@ test('after the memory: the tip can pin the nearest pickup on the map, and it cr
   // the wiring: a pin is a route target with `pin:true`, not an objective, a mission or an errand; it never replaces another route
   assert.match(source,/memoryLocked:false,onAccept\(\)\{pinPickup\(near\);\}/);
   const pin=source.slice(source.indexOf('function pinPickup'),source.indexOf('function dropPin'));
-  assert.match(pin,/if\(navigation\)\{showToast/,'a route already on (objective, hint or delivery) is not replaced');
+  assert.match(pin,/navigation\?\.target\.job[^]*showToast/,'a delivery route is not replaced; an objective route steps aside and comes back');assert.match(pin,/previousNavigation=navigation\.target/);
   assert.match(pin,/pin:true/);assert.doesNotMatch(pin,/mainObjective|kreamMission|giveKreamObjective/,'no objective, mission or errand');
   assert.match(source,/function setJobNavigation\(\)\{[^]*dropPin\(\)/,'taking a delivery replaces the pin with the job route');
   assert.match(source,/arrivalRadius:12,pin:true/,'arriving clears it (updateNavigation)');
+});
+
+test('the route panel follows her to the destination: refreshed sooner near it, and "arrived" on the spot (spec 0183)',()=>{
+  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/toTarget<30\?1\.5:8/);
+  assert.match(source,/toTarget<=2\.5[^]*You have arrived at \$\{navigation\.target\.name\}\./);
+  // the pin gives the objective's route back when it goes away
+  assert.match(source,/function dropPin\(\)[^]*previousNavigation\?\{target:previousNavigation/);
 });

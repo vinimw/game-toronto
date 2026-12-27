@@ -79,3 +79,16 @@ test('building height is shared by rendered geometry and camera volumes',()=>{
   close(buildingHeight({height:'invalid','building:levels':'invalid'}),6.4);
   close(buildingHeight({height:'100'}),42);
 });
+
+test('walking straight along an axis into a slanted wall slides along it instead of stopping (spec 0183, Yonge St facade)',()=>{
+  // a wall that closes in on the walker: it stands at x = 3 + .3 z, so at z = -10 it is on the player's line
+  const walk=(x,z)=>x<3+.3*z-.4;
+  let p=[0,0];
+  for(let i=0;i<600;i++)p=movePlayer(p,[0,-.05],walk,.05).position; // north, nothing else pressed
+  assert.ok(p[1]<-25,'kept going north along the wall: '+p[1]);
+  assert.ok(p[0]<-1,'by sliding west: '+p[0]);
+  // a wall straight across (perpendicular) still stops him: no creeping along it
+  const across=(x,z)=>z>-5;let q=[0,0];
+  for(let i=0;i<100;i++)q=movePlayer(q,[0,-.05],across,.05).position;
+  assert.ok(Math.abs(q[0])<1e-9&&q[1]>-5.01,'head-on stops: '+q);
+});

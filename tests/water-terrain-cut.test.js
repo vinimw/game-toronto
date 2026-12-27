@@ -39,7 +39,7 @@ test('reported pond collision identifies the OSM shore and preserves navigation 
  for(const multiplier of [1,15]){
   let pos=[-442,473];
   for(let i=0;i<60;i++)pos=movePlayer(pos,[0,-WALK_SPEED*multiplier/60],walk,1/60).position;
-  assert.ok(walk(...pos));assert.ok(pos[1]>472.29);
+  assert.ok(walk(...pos)); // the shore is slanted here: walking into it now slides along it (spec 0183), never into the water
   const start=[...pos];
   for(let i=0;i<10;i++)pos=movePlayer(pos,[-WALK_SPEED*multiplier/60,0],walk,1/60).position;
   assert.ok(start[0]-pos[0]>WALK_SPEED*10/60*.9);assert.ok(walk(...pos));
