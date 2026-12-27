@@ -1,4 +1,4 @@
-// Specs 0128 and 0145: the pictures of the owner's memories (six at home, then Second Cup, the park bench, Loblaws, Casa Loma, the Wychwood Library, Mujae, the Coca-Cola Coliseum, Kream, the Riverdale Park viewpoint, EC English, Hay Sushi and The Parker). The repository and the site only have them
+// Specs 0128 and 0145: the pictures of the owner's memories (six at home, then Second Cup, the park bench, Loblaws, Casa Loma, the Wychwood Library, Mujae, the Coca-Cola Coliseum, Kream, the Riverdale Park viewpoint, EC English, Hay Sushi, The Parker, No Frills and the Toronto Reference Library). The repository and the site only have them
 // sealed, in public/assets/memories/locked/. The originals stay in the owner's assets/memory-uploads/ (memories/ and memories/album/).
 
 // The layers that move over each picture, from back to front.
@@ -19,10 +19,14 @@ export const MOTION_LAYERS={balcony:['arm','glow','blink'],kitchen:['vine','pin'
   'hay-sushi':['lamps','bokeha','bokehb','sparka','sparkb','steam','tassel','glow','blink'],
   'the-parker':['lamps','lane','citya','cityb','steam','tassel','glow','blink'],
   'no-frills':['sign','shop','beacon','tail','treea','treeb','snowa','snowb','tassel','glow','blink'],
-  'rogers-centre':['lights','tower','pennant','flasha','flashb','stitch','tassel','glow','blink']};
+  'rogers-centre':['lights','tower','pennant','flasha','flashb','stitch','tassel','glow','blink'],
+  'cherry-blossoms':['petalsa','petalsb','dapple','water','blossoma','blossomb','tassel','glow','blink'],
+  'reference-library':['lamps','windowsa','windowsb','leafa','leafb','dust','tassel','glow','blink'],
+  cne:['sun','leafa','leafb','lightsa','lightsb','tassel','glow','blink'],
+  woodbine:['sparka','sparkb','sun','leaves','tassel','glow','blink']};
 
 // The memories whose card is one whole picture (a `scene`) and whose album cover is not named after the home.
-const SCENES=['second-cup','park','market','castle','library','mujae','coliseum','kream','riverdale','ec-english','hay-sushi','the-parker','no-frills','rogers-centre'];
+const SCENES=['second-cup','park','market','castle','library','mujae','coliseum','kream','riverdale','ec-english','hay-sushi','the-parker','no-frills','rogers-centre','cherry-blossoms','reference-library','cne','woodbine'];
 export const LOCKED_FILES=['bed','balcony','kitchen','coffee','delivery','bathtub',...SCENES].flatMap(name=>[
   ...['illustration',...(SCENES.includes(name)?['scene']:[]),...(MOTION_LAYERS[name]??[])].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/${SCENES.includes(name)?'':'home-'}${name}.webp`]);
 

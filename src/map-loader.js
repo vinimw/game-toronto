@@ -7,6 +7,7 @@ import {createTerrain} from './high-park-terrain.js';
 import {HIGH_PARK_GATE} from './regions.js';
 import {installSignals} from './traffic-signals.js';
 import {roadIndexOf,roadsAround} from './ambient-roads.js';
+import {parkIsExpanded} from './park-mode.js';
 
 const snapshotPath='data/high-park.osm.json';
 
@@ -104,7 +105,7 @@ export async function loadTorontoCity(onProgress=()=>{}){
 export async function loadWorld(onProgress=()=>{}){
   if(globalThis.location && new URLSearchParams(location.search).get('map')==='demo')
     return {...makeDemoWorld(),fallbackReason:'Demo requested in the URL.'};
-  const expanded=globalThis.location&&new URLSearchParams(location.search).get('park')==='expanded';
+  const expanded=Boolean(globalThis.location)&&parkIsExpanded(); // spec 0210: the expanded park is the default; `?park=basic` opens the north snapshot
   if(expanded){
     let received=0;
     const report=bytes=>onProgress('Geographic data',received+=bytes);

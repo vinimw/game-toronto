@@ -51,7 +51,7 @@ class TorontoCityImporterTests(unittest.TestCase):
         self.assertEqual(set(ids), {'cn-tower', 'rogers-centre', 'ripleys-aquarium', 'roundhouse', 'skywalk', 'rod-robbie-bridge', 'the-parker', 'redpath-parkette', 'redpath-roehampton', 'line-5-condos',
                                      'ec-toronto', 'northern-district-library', 'sake-bar-kushi',
                                      'north-toronto-community-centre', 'parkwood-6', 'street-grill-bar', 'japanese-yakitori-izakaya', 'casa-loma',
-                                 'churchill-park', 'spadina-house', 'montclair-parkette', 'second-cup', 'loblaws-st-clair', 'tower-hill-plaza', 'wychwood-library', 'no-frills-mount-pleasant',
+                                 'churchill-park', 'spadina-house', 'montclair-parkette', 'second-cup', 'loblaws-st-clair', 'tower-hill-plaza', 'wychwood-library', 'toronto-reference-library', 'no-frills-mount-pleasant',
                                  'north-toronto-collegiate', 'ntci-athletics', 'st-monicas-church', 'bishop-strachan', 'bmo-field', 'coca-cola-coliseum', 'princes-gates', 'billy-bishop-terminal',  # spec 0133
                                  'university-college', 'hart-house', 'soldiers-tower', 'trinity-college', 'knox-college', 'convocation-hall', 'simcoe-hall', 'robarts-library', 'massey-college', 'wycliffe-college', 'sanford-fleming', 'varsity-stadium', 'back-campus-fields',  # spec 0147
                                  *(f'fhv-{o}' for o, _ in toronto_corridor.VILLAGE_SHOPS), *(f'shop-{s["osmId"]}' for s in toronto_corridor._STREET_SHOPS)})  # + specs 0078, 0079, 0080, 0081, 0083, 0085 (and its revisão 1), 0088

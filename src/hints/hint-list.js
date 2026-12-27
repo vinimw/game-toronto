@@ -1,7 +1,7 @@
 // Spec 0188: one hint for each memory, in the order of the owner's cards. Her next hint is always the first memory of this list that is not found yet
 // (found 15 but not 1: the hint is for 1). `place` is how the memory is named in the "finish the last one" warning; `text` is his hint, in his voice.
 // Where the hint sends her (`go`), at most one of: `anchor` (a landmark interaction anchor of spawn-link.js), `arrival` (a toronto-objectives arrival)
-// or `at` ([x, z] in world metres). `radius`: how close counts as arrived. Home hints point at the door of 6 Parkwood Ave.
+// or `at` ([x, z] in world metres); `region` (optional, spec 0210) says the place is inside another region than Toronto's (High Park): the route first leads to the gate. `radius`: how close counts as arrived. Home hints point at the door of 6 Parkwood Ave.
 // A memory that is not in the game yet (memory-list.js says which exist) is skipped, so a card can be added here before its memory lands.
 import {PARK_BENCH_MEMORY} from '../park-bench.js';
 import {LOBLAWS_MEMORY} from '../loblaws-memory.js';
@@ -15,6 +15,10 @@ import {HAY_SUSHI_MEMORY} from '../hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from '../no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from '../rogers-centre-memory.js';
+import {CHERRY_BLOSSOMS_MEMORY} from '../cherry-blossoms-memory.js';
+import {REFERENCE_LIBRARY_MEMORY} from '../reference-library-memory.js';
+import {CNE_MEMORY} from '../cne-memory.js';
+import {WOODBINE_MEMORY} from '../woodbine-memory.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
 
@@ -63,4 +67,16 @@ export const HINTS=Object.freeze([
   // Spec 0193: written here, in his voice (to be confirmed by the owner).
   {memory:'rogers-centre',place:'Gate 14 of the Rogers Centre',go:{at:ROGERS_CENTRE_MEMORY,radius:12},
     text:'Do you remember our first ball game? Go to the Rogers Centre, to the entrance on Blue Jays Way with the big blue banner, and wait for me in front of it.'},
+  // Spec 0212: written here, in his voice (to be confirmed by the owner).
+  {memory:'cne',place:'CNE Midway, Exhibition Place',go:{at:CNE_MEMORY,radius:12},
+    text:'A hot day, a chair in the sky and a soccer game I should have skipped. Walk down the CNE Midway to the middle of the lane, just short of the FOOD & TREATS arch.'},
+  // Spec 0213: written here, in his voice (to be confirmed by the owner). `region`: the beach is its own scene, so away from it the route is the way to the subway.
+  {memory:'woodbine',place:'Woodbine Beach',go:{at:WOODBINE_MEMORY,radius:12,region:'woodbine-beach'},
+    text:'Remember the long walk, the coffee and that wide sunny beach? Take the subway to Woodbine Station and follow the boardwalk until the sunflowers.'},
+  // Spec 0210: written here, in his voice (to be confirmed by the owner). `region`: the spot is inside High Park, so the route first leads to its gate.
+  {memory:'cherry-blossoms',place:'Cherry Hill, High Park',go:{at:CHERRY_BLOSSOMS_MEMORY,region:'high-park',radius:12},
+    text:'Remember when we went looking for cherry blossoms? Walk into High Park and follow the trail up Cherry Hill, until the trees are all around you.'},
+  // Spec 0208: written here, in his voice (to be confirmed by the owner).
+  {memory:'reference-library',place:'Toronto Reference Library, 789 Yonge St',go:{at:REFERENCE_LIBRARY_MEMORY,radius:12},
+    text:'Our first date was among the shelves. Walk up Yonge St to the Toronto Reference Library and stop in front of its glass entrance.'},
 ]);
