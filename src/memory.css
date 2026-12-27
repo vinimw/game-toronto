@@ -1213,6 +1213,8 @@
   .postcard[data-scene=cherry-blossoms] .postcard-message, .postcard[data-scene=cherry-blossoms]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
   .postcard[data-scene=cherry-blossoms] .postcard-message p:last-child { margin-top: .5em; font-size: 1.12em; }
   .postcard[data-scene=cherry-blossoms] .memory-languages { margin: 0; padding-top: 6px; }
+}
+
 /* Spec 0213: the Woodbine Beach card (memory 23). The picture is the WHOLE card (1536 x 1024): the two of them crouched by a sunflower on the boardwalk at golden hour, the beach curving away
    behind them; the words lie over the lake on the right. The painted name (top right) stays in the picture, so the heading and the label are only for screen readers. What moves: the glints
    on the lake, the sunflower's petals, the sunlit leaves, her tassel, a blush and the blinks. */
