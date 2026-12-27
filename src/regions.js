@@ -1,5 +1,6 @@
 import {localToLatLon} from './geo.js';
 import {billyBishopRegion,BILLY_BISHOP_REGION} from './exhibition-place.js';
+import {woodbineMemoryAnchors} from './woodbine-memory.js';
 
 // OSM sidewalk at the north entrance, just south of Bloor Street West.
 // Toronto and High Park DEMO use it only as an illustrative scene anchor.
@@ -47,7 +48,9 @@ export const regionManifest = {
   // Spec 0131: she arrives on the sand a few steps from the water, facing the lake. The way back is the same kind of ring as the park's.
   'woodbine-beach': {
     id:'woodbine-beach', name:'Woodbine Beach', loader:'woodbine-beach',
-    entries:{boardwalk:{geo:localToLatLon([232,33],WOODBINE_ORIGIN), yaw:-1.7}},
+    entries:{boardwalk:{geo:localToLatLon([232,33],WOODBINE_ORIGIN), yaw:-1.7},
+      // Spec 0213: the test links of memory 23 (`?spawn=memory-woodbine`, `?spawn=memory-woodbine-far`).
+      ...Object.fromEntries(woodbineMemoryAnchors().map(a=>[a.id,{geo:localToLatLon(a.position,WOODBINE_ORIGIN),yaw:a.yaw}]))},
     portals:[{id:'woodbine-beach:toronto', geo:localToLatLon([-52,-139],WOODBINE_ORIGIN), radius:4.5,
       label:'TTC bus · Back to Toronto', target:{region:'toronto', entry:'start'}, arrivesAt:'broadview-station'}],
   },

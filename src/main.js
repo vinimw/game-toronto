@@ -70,7 +70,8 @@ import {DROP_OFF,createTrip,farewellFlag,farewellOpen} from './farewell/farewell
 import {createRoute} from './farewell/farewell-route.js';
 import {createFarewellCar} from './farewell/farewell-car.js';
 import {createFarewellScreen,farewellMenuMarkup} from './farewell/farewell-screen.js';
-import {STOPS,FARE,createBusTrip,otherStop,standPoint,rightOf,busRoute,leaveS,LEAVING,busGate} from './bus/bus-line.js'; // Spec 0204
+import {STOPS,FARE,createBusTrip,otherStop,standPoint,rightOf,busRoute,leaveS,LEAVING,busGate,setBusGate} from './bus/bus-line.js'; // Spec 0204
+import {signalGate,BUS_PRIORITY} from './bus/bus-signals.js'; // Spec 0214
 import {createBusVehicle} from './bus/bus-vehicle.js';
 import {BILLY_BISHOP_REGION} from './exhibition-place.js';
 // Spec 0133: the airport region is the same city, opened at another entry.
@@ -308,6 +309,14 @@ async function startGame(){
       await manager.load('woodbine-beach','boardwalk',{keepProgress:true});
       boundaryToastAt=performance.now();
       showToast('Test link: you start on the sand at Woodbine Beach.');
+      afterFirstScene();
+      return;
+    }
+    // Spec 0213: `?spawn=memory-woodbine` (and `-far`) opens the game on the boardwalk beside memory 23, in Woodbine Beach.
+    if(/^memory-woodbine(-far)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
+      await manager.load('woodbine-beach',flags.get('spawn').slice('memory-woodbine'.length)?'memory-far':'memory',{keepProgress:true});
+      boundaryToastAt=performance.now();
+      showToast('Test link: you start on the Woodbine Beach boardwalk, near the memory.');
       afterFirstScene();
       return;
     }
@@ -1183,7 +1192,11 @@ if(import.meta.env.DEV){
   if(flags.get('objective')==='streetcar')mainObjective.give('st-clair-station');
 }
 const avatarAt=()=>[avatar.root.position.x,avatar.root.position.z];
+// Spec 0213: a hint can point into another region (`go.region`, Woodbine Beach). From the city the way there is the subway, so the route leads to the nearest station
+// (the card says where to ride); inside that region it is the plain spot; in any other region there is nothing to route to.
+const hintByMetro=go=>go.region==='woodbine-beach'&&manager.active?.id!==go.region;
 function hintPlace(go){
+  if(hintByMetro(go))return manager.active?.id==='toronto'?nearestMetroTarget(avatarAt())?.destination?.slice()??null:null;
   if(go.at)return go.at;
   if(go.anchor)return hintAnchors.find(a=>a.id===go.anchor)?.position?.slice()??null;
   if(go.arrival)return arrivalList.find(a=>a.id===go.arrival)?.destination?.slice()??null;
@@ -1197,6 +1210,9 @@ function hintTarget(){
   const phase=hints.phase();
   if(phase==='active'){
     const hint=hints.activeHint(),at=hint&&hintPlace(hint.go);
+    const subway=hint&&hintByMetro(hint.go);
+    if(subway)return {id:'hint:'+hint.memory,name:'Subway station',text:`Find the memory: ${hint.place}. Ride the subway, Line 2 to Woodbine Station`,destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,walkOnly:true,metro:true,
+      reached:'You are at the station. Take the subway and choose Woodbine Station on Line 2.'};
     // Spec 0210: a place inside High Park: until she is in the park the route leads to its gate (the arch of the "Enter High Park" portal).
     if(at&&hint.go.region&&manager.active?.id!==hint.go.region)return {id:'hint:'+hint.memory+':gate',name:'the High Park gate',text:`Find the memory: ${hint.place}. First, go to the High Park gate`,
       destination:GATE_AURA.center.slice(),entrance:GATE_AURA.center.slice(),arrivalRadius:6,objective:true,hint:true,
@@ -1457,11 +1473,13 @@ function rideFarewell(dt){
     const p=route.pose(Math.min(route.length,trip.distance+gap));
     if(art?.carAt?.(p.x,p.z,1.3)!=null){follow=Math.max(0,Math.min(1,(gap-6)/12));break;}
   }
+  // Waiting a long time with nothing but a car beyond a crossing in the way (a parked one): it goes on after a while, like the cars do.
+  ride.idle=trip.speed<.4&&!trip.paused?(ride.idle??0)+dt:0;if(ride.exitSkip>0)ride.exitSkip-=dt;if(ride.idle>30){ride.exitSkip=20;ride.idle=0;}
   ride.blocked=follow<.5?ride.blocked+dt:0;
   if(ride.blocked>4){ride.skip=7;ride.blocked=0;}
-  // A bus also keeps to the signals (Spec 0204): `busGate` says how much speed the road ahead allows; with none set it is always 1.
+  // A bus also keeps to the traffic lights (Spec 0214): `busGate` says how much speed the road ahead allows (it brakes for a red light and never stops inside a crossing).
   // It also queues behind a bus that stands in its lane at the stop it is rolling into, instead of driving through it.
-  const signal=ride.kind==='bus'?Math.min(busGate(ride.stop,trip.distance,route.pose(Math.min(route.length,trip.distance+12))),busService()?.queue(trip.pose)??1):1;
+  const signal=ride.kind==='bus'?Math.min(busGate(ride.stop,trip.distance,route.pose(Math.min(route.length,trip.distance+12)),{route,speed:trip.speed,blocked:ride.exitSkip>0?null:(x,z)=>art?.carAt?.(x,z,1.6)!=null}),busService()?.queue(trip.pose)??1):1;
   ride.ease+=((built?Math.min(follow,signal):Math.min(follow,signal,.1))-ride.ease)*Math.min(1,dt*3);
   trip.step(dt,ride.ease);
   const pose=trip.pose,height=(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0;
@@ -1493,6 +1511,7 @@ function finishFarewell(){
 // Spec 0204: the bus between Union Station and the Coca-Cola Coliseum. The stops and their buses live in the scene (src/bus/); the ride is the
 // farewell ride's: she is hidden, the camera follows the bus along the road (bus-route.json) and she steps out on the other stop's kerb.
 const busService=()=>stats?.streaming?.bus??null;
+setBusGate(({route,distance,speed,blocked})=>signalGate(route,distance,{speed,blocked,priority:BUS_PRIORITY}));
 function boardBus(stopId){
   const service=busService();if(!service||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar())return;
   const offer=service.offer([avatar.root.position.x,avatar.root.position.z]);
