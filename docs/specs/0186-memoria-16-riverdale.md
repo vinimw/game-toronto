@@ -3,14 +3,16 @@
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-26
 - **Área:** memorias, personagem, ui, mapa-dados
-- **Depende de:** 0114 (memórias por interação), 0145 (memórias seladas), 0175 (cartão `scene`), 0182 (cartão de dica do tutorial, PR 178 ainda não mergeada)
-- **Afeta:** 0183 (memória 15, Kream, também mexe em `src/memories.js`, `memory-art.js`, `texts.json.enc` e na memória de demonstração), 0182 (personagem ganha `sitPhase` e `canPlaySit`)
+- **Depende de:** 0152, 0153, 0114 (memórias por interação), 0145 (memórias seladas), 0175 (cartão `scene`), 0182 (cartão de dica do tutorial, PR 178 ainda não mergeada)
+- **Afeta:** 0152, 0153, 0183 (memória 15, Kream, também mexe em `src/memories.js`, `memory-art.js`, `texts.json.enc` e na memória de demonstração), 0182 (personagem ganha `sitPhase` e `canPlaySit`)
 - **Specs lidas antes de começar:** 0114, 0145, 0175, 0182, 0183
 
 ## Contexto
 A memória 16 é diferente das outras: ao chegar ao mirante do Riverdale Park (colina leste, pista de corrida, skyline com a CN Tower), aparece uma dica pedindo para sentar. Ela/ele senta na grama olhando a vista e isso desbloqueia a memória.
 
 ## Decisão
+- **Brilho (revisão 1, pedido do dono):** a memória brilha no ponto onde ela interage (`OFFER_AT`, 5 m atrás do assento) com o destaque de proximidade da spec 0152 (tela, chão, cartão flutuante, zumbido), mesmo abrindo por interação. `sitOnly` impede que o E abra a memória ali: só o botão "Sit down" da dica a abre, andando até o assento.
+- **Luz dourada (revisão 1):** enquanto a memória não foi aberta, num raio de 450 m do assento (esmaecendo até 600 m) a luz fica no fim de tarde (17h30), seja qual for a hora do jogo (`goldenHourWeight`, `setLock` em `day-night.js`, com mistura suave). Depois da memória, o ciclo normal volta, com o pôr do sol de sempre.
 - **Local:** assento em (8947, -1984), virado para a skyline (yaw -3.94), âncoras `memory-riverdale` (6 m atrás, olhando o assento) e `memory-riverdale-view` (no assento) em `src/riverdale-memory.js`.
 - **Dica:** reaproveita `createTipCard` da PR 178, mostrada uma vez ao chegar a 7 m do assento, com o personagem do outro gênero e o botão "Sit down". Vale para todos os jogadores.
 - **Sentar:** máquina de estados `createRiverdaleSit` (parado, caminhando, sentando, pronto). Caminha até o assento, vira para a vista e toca o sentar existente da mulher (`GroundSitPlayback`). O homem não tinha sentar: `src/man-character/man-sit.js` cria um clipe procedural sobre o rig Mixamo (pés fixos, quadril abaixado), tocado para frente e para trás. Qualquer movimento levanta o personagem.

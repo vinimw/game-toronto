@@ -35,3 +35,23 @@ export const TIPS=[
 export const tipsFor=replay=>replay?TIPS.filter(tip=>!tip.last):TIPS;
 export const BED_MEMORY='home-bed';
 export const OBJECTIVE_TEXT='Find the memory at your bed';
+
+// Spec 0180: tips that are not in the line above. Each shows once, in its own place, and is remembered in the save (`progress.tutorial.seen`).
+// The first two open with the subway map the tutorial shows at home (the map has no missions yet); `METRO_TIP` is the first trip diagram;
+// `AFTER_BED_TIP` comes when the bed memory is closed.
+export const MAP_TIPS=[
+  {id:'map-subway',who:'her',pose:'explain',side:'top',button:'Next',
+    text:['This is Toronto. The subway stations are marked here. Stations you have not visited yet look gray, and the ones you have been to keep their color.']},
+  {id:'map-missions',who:'her',pose:'thumb',side:'top',button:'Got it',
+    text:['No missions are open yet. They show up after your first memory. Close the map and let us get started!']},
+];
+export const METRO_TIP={id:'metro-travel',who:'her',pose:'explain',side:'right',button:'Got it',
+  text:['All the stations are open for you to travel to. The ones you have actually visited light up in color. Visit them all!']};
+export const AFTER_BED_TIP={id:'after-bed',who:'her',pose:'thumb',side:'left',button:'Got it',
+  text:['You found your first memory! From now on, every memory in Toronto is waiting to be found. Stuck? You can ask for a hint, but remember: hints cost game money.']};
+// Spec 0181: the tip when she leaves home for the first time after the bed memory. It is not in the list above (it is not a step of the
+// walkthrough at home) and it gives the main objective `objective`. The playful pose is the owner's drawing.
+export const LEAVE_HOME_TIP={id:'leave-home',who:'him',pose:'playful',side:'top',button:'Got it',objective:'st-clair-station',
+  text:['Hey, I’ll pop up now and then with a tip, but don’t get used to it. I won’t always be this nice! Hahaha.',
+    'Here’s one for free: did you know you can ride the streetcar from here? It takes you to St Clair Station, where the subway can carry you to other areas.',
+    'And while you’re out, keep your eyes open. There may be more memories on the way.']};

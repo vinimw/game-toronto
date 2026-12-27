@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createTutorial,WAIT_FALLBACK_SECONDS,MOVE_DISTANCE} from '../src/tutorial/tutorial.js';
-import {TIPS,tipsFor,BED_MEMORY,SIDES,POSES} from '../src/tutorial/tips.js';
+import {TIPS,tipsFor,BED_MEMORY,SIDES,POSES,MAP_TIPS,METRO_TIP,AFTER_BED_TIP} from '../src/tutorial/tips.js';
 
 // Spec 0182.
 const make=(unlocked=[])=>{
@@ -71,6 +71,35 @@ test('every tip has a drawing, a side, words, and a real HUD button when it poin
   assert.equal(TIPS.filter(t=>t.last).length,1);assert.equal(TIPS.at(-1).last,true);
   // Narrators alternate, so the two voices take turns.
   TIPS.slice(1).forEach((tip,i)=>assert.notEqual(tip.who,TIPS[i].who,tip.id));
+});
+
+// Spec 0181: the tip when she leaves home, and the main objective it gives.
+import {LEAVE_HOME_TIP} from '../src/tutorial/tips.js';
+import {createMainObjective,PLACES} from '../src/tutorial/main-objective.js';
+
+test('the leave-home tip comes once, after the bed memory, never in a replay or for a save with no tutorial',()=>{
+  const old=make([BED_MEMORY]);assert.equal(old.tutorial.leaveTip(),null);
+  const early=make();early.tutorial.start();assert.equal(early.tutorial.leaveTip(),null);
+  const {tutorial,unlocked,state}=make();tutorial.start();unlocked.push(BED_MEMORY);
+  assert.equal(tutorial.leaveTip().id,'leave-home');
+  tutorial.finishLeaveTip();assert.equal(tutorial.leaveTip(),null);assert.equal(state.progress.tutorial.leftHome,true);
+  const replay=make([BED_MEMORY]);replay.tutorial.start({replay:true});assert.equal(replay.tutorial.leaveTip(),null);
+  assert.ok(LEAVE_HOME_TIP.objective in PLACES);assert.ok(SIDES.includes(LEAVE_HOME_TIP.side));assert.ok(POSES.includes(LEAVE_HOME_TIP.pose));
+});
+
+test('the main objective is given, routed, reached once and survives a reload',()=>{
+  const progress={};let saves=0;
+  const make2=()=>createMainObjective({progress:()=>progress,save:()=>{saves++;}});
+  const objective=make2();
+  assert.equal(objective.current(),null);assert.equal(objective.target(),null);assert.equal(objective.give('nowhere'),false);
+  assert.equal(objective.give('st-clair-station'),true);
+  const place=PLACES['st-clair-station'];
+  assert.equal(make2().current().id,'st-clair-station'); // a new object over the same save
+  assert.equal(objective.target().destination,place.destination);assert.equal(objective.target().objective,true);
+  assert.equal(objective.reached([0,0]),false);
+  assert.equal(objective.reached([place.destination[0]+place.arrivalRadius-1,place.destination[1]]),true);
+  assert.equal(objective.complete(),true);assert.equal(objective.complete(),false);
+  assert.equal(objective.current(),null);assert.equal(objective.give('st-clair-station'),false); // already reached
 });
 
 // The locked house (spec 0182), with the real memories of the game.
@@ -170,3 +199,30 @@ test('a new player starts with an empty wallet; a player with progress keeps the
   assert.equal(beginJourney(t2,old.state),false);assert.equal(old.state.wallet,10);assert.equal(t2.started(),false);
   assert.equal(beginJourney(t2,old.state,{force:true}),true);assert.equal(old.state.wallet,10);
 });
+
+// Spec 0180: the map, trip and after-bed tips.
+test('the map tips come one by one, once, and are remembered in the save',()=>{
+  const {tutorial,state}=make();
+  assert.equal(tutorial.sideTip('map'),null); // an old save has no tutorial
+  tutorial.start();
+  assert.equal(tutorial.sideTip('map').id,'map-subway');
+  tutorial.markSeen('map-subway');assert.equal(tutorial.sideTip('map').id,'map-missions');
+  tutorial.markSeen('map-missions');assert.equal(tutorial.sideTip('map'),null);
+  assert.deepEqual(state.progress.tutorial.seen,{'map-subway':true,'map-missions':true});
+  assert.equal(tutorial.sideTip('travel').id,'metro-travel');tutorial.markSeen('metro-travel');assert.equal(tutorial.sideTip('travel'),null);
+});
+
+test('the after-bed tip waits for the bed memory and never shows in a replay',()=>{
+  const {tutorial,unlocked}=make();
+  tutorial.start();assert.equal(tutorial.sideTip('home'),null);
+  unlocked.push(BED_MEMORY);assert.equal(tutorial.sideTip('home').id,'after-bed');
+  tutorial.markSeen('after-bed');assert.equal(tutorial.sideTip('home'),null);
+  tutorial.start({replay:true});assert.equal(tutorial.sideTip('home'),null);
+});
+
+test('the one-shot tips have words in English and a legal pose and side',()=>{
+  for(const tip of [...MAP_TIPS,METRO_TIP,AFTER_BED_TIP]){
+    assert.ok(SIDES.includes(tip.side)&&POSES.includes(tip.pose),tip.id);assert.ok(tip.text.every(t=>/^[\x20-\x7e]+$/.test(t)),tip.id);
+  }
+});
+

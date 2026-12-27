@@ -8,7 +8,7 @@ import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
-import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,REGION_STATIONS} from './metro.js';
+import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,tutorialStations,REGION_STATIONS} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
@@ -27,6 +27,7 @@ import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,marker
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {createTipCard} from './tutorial/tip-card.js';
 import {SEAT,SIT_OBJECT,createRiverdaleSit,goldenHourWeight,sitTip} from './riverdale-memory.js'; // spec 0186
+import {createMainObjective} from './tutorial/main-objective.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -198,7 +199,7 @@ const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)
 const recentering=new CameraRecentering(followModeDefault);
 const coupledRig=new ThirdPersonRig();
 const usesCoupledRig=()=>recentering.mode==='third-person-coupled';
-let farewellRide=null,modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
+let subwayView=null,farewellRide=null,modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
 let clock=0;
 const transition=$('scene-transition');
 const retry=$('transition-retry');
@@ -554,9 +555,31 @@ function showStationObjective(city,scene=null){
   $('station-label').classList.add('hidden');
   if(stationObjective)renderObjective();
 }
+// Spec 0181: the main objective (`src/tutorial/main-objective.js`): the chip and Objectives show it, a click draws or hides its route.
+const mainObjective=createMainObjective({progress:()=>gameState.state.progress,save:()=>gameState.save()});
+function toggleObjectiveRoute(on=null){
+  const target=mainObjective.target();if(!target||world?.home)return false;
+  const shown=navigation?.target.id===target.id;
+  if(shown&&on!==true)navigation=null;else if(!shown){stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};}
+  navigationAt=null;minimapFrame=null;
+  if(!navigation)stopNavigationWorker();
+  renderNavigationSteps();renderObjective();updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  if(mapOpen)drawExpandedMap();
+  return Boolean(navigation);
+}
+$('objective').addEventListener('click',()=>toggleObjectiveRoute());
+$('objective').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleObjectiveRoute();}});
 let objectiveId=null; // chosen once and kept until she gets there, so it does not change while she walks
 const currentObjective=()=>arrivalList.find(a=>a.id===objectiveId&&!hasArrived(a.id))??null;
 function renderObjective(){
+  const main=mainObjective.current();
+  // Spec 0181: a main objective (a tip gave it) takes the chip; clicking it draws the route.
+  $('objective').classList.toggle('routable',Boolean(main));$('objective').tabIndex=main?0:-1;
+  if(main){
+    objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
+    $('objective-text').textContent=main.text;$('objective').title=navigation?.target.objective?'Click to hide the route':'Click to show the route on the map';
+    return;
+  }
   const {x,z}=avatar.root.position,next=closestArrival(arrivalList,hasArrived,[x,z]),done=!next;objectiveId=next?.id??null;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
@@ -571,6 +594,11 @@ const stationLabelPoint=new THREE.Vector3();
 const ttcLineText=id=>{const lines=stationLines(id);return lines.length?'TTC · '+lines.map(l=>TTC_LINES[l].name).join(' · '):'';};
 function updateStationObjective(position){
   if(!stationObjective)return;
+  const main=mainObjective.current();
+  if(main&&!manager.loading){
+    if(mainObjective.reached(position)&&mainObjective.complete()){showToast(main.reached,6500);renderObjective();}
+    else $('objective-distance').textContent='· '+Math.round(Math.hypot(main.destination[0]-position[0],main.destination[1]-position[1]))+' m';
+  }
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
     gameState.markArrival(arrival.id);renderObjective();
     const unlocked=progression.handle({type:'arrival',id:arrival.id});if(unlocked.memories.length)updateMemoryProgress();
@@ -611,7 +639,7 @@ function updateStationObjective(position){
 let modalTrigger=null;
 function updateOverlay(){
   const active=mapOpen?'map-panel':modalOpen?'modal-layer':null;
-  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop');
+  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop'&&!child.classList.contains('tip-card')); // spec 0180: the tip over the subway map stays clickable
 }
 function showModal(html){
   if(manager.loading||mapOpen)return;
@@ -622,7 +650,7 @@ function showModal(html){
 function closeModal(){
   if(!modalOpen)return;
   endEntrance?.();postcardSounds?.stop(.25);
-  modalOpen=false;$('modal-layer').classList.add('hidden');updateOverlay();
+  modalOpen=false;subwayView=null;$('modal-layer').classList.add('hidden');updateOverlay();
   if(ferryTransport?.state===FERRY_STATES.selecting)ferryTransport.close();
   if(!manager.loading)modalTrigger?.focus({preventScroll:true});
   modalTrigger=null;
@@ -775,7 +803,11 @@ function toggleMap(force){
   if((manager.loading||modalOpen)&&force!==false)return;
   const open=typeof force==='boolean'?force:!mapOpen;
   if(open===mapOpen)return;
-  if(open&&world?.home){showToast('You are at home. The map opens again outside.');return;}
+  if(open&&world?.home){
+    // Spec 0180: during the tutorial the map at home is the subway diagram, with no missions yet.
+    if(tutorial.tip){showTutorialMap();return;}
+    showToast('You are at home. The map opens again outside.');return;
+  }
   if(open)mapTrigger=document.activeElement;
   mapOpen=open;
   controls.reset();
@@ -849,6 +881,11 @@ function rideStreetcar(dt){
   if(service.ride.active){
     const car=riddenCar(service),turn=streetcarView.follow(car,dt);
     current.yaw+=turn;view.yaw+=turn;streetcarShot=streetcarView.place(car,view);
+  }
+  if(pose.done){
+    // Spec 0180: getting off at a subway station's loop is a visit to that station.
+    const visited={'St Clair Station':'st-clair-station','St Clair West Station':'st-clair-west-station'}[stop?.name];
+    if(visited)gameState.markStationVisited(visited);
   }
   if(pose.done){endStreetcarRide();showToast(`${stop?.name??'St Clair Ave'} · St Clair streetcar`,3500);}
 }
@@ -1074,8 +1111,9 @@ const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocks
 const pressablePoints=()=>memoryPointsNow().filter(point=>!point.memory.sitOnly);
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
-  modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,
-  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+  modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,subwayView:()=>subwayView,
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds'),
+  onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
 // Spec 0186: memory 16 opens when she sits down at the Riverdale Park viewpoint. A tip (the card of the tutorial) offers it as she arrives.
 const riverdaleSit=createRiverdaleSit();
 const sitCard=createTipCard($('app'));
@@ -1090,6 +1128,8 @@ function updateSitTip(blocked){
   }else if(!offer&&sitCardOn){sitCard.hide();sitCardOn=false;}
 }
 function startTutorialIfNew(){
+  // Spec 0181: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
+  if(flags.get('tutorial')==='leave'){tutorial.start();gameState.unlockMemory(BED_MEMORY);updateMemoryProgress();void leaveHome();return;}
   // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
   if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
 }
@@ -1352,10 +1392,14 @@ function showObjectives(confirming=false,message=''){
     (confirming?`<div class="confirm-row" role="group" aria-label="Confirm"><span class="bag-reason">Cancel this job? The parcel goes back and you get no payment.</span><button type="button" class="danger" data-job-cancel-yes>Yes, cancel job</button><button type="button" data-job-keep>Keep job</button></div>`
       :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`
     :`<p class="memory-copy">No delivery job right now. Look for a gold <b>?</b> on the map or in the streets: it marks someone with a parcel to deliver.</p>`;
-  const walk=$('objective').classList.contains('hidden')?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
-  showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2><div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
+  const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.objective);
+  const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
+  showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
+    (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button></div></div>`:'')+
+    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
     (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
+  box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
   box.querySelector('[data-job-track]')?.addEventListener('click',()=>{setJobNavigation();closeModal();toggleMap(true);});
   box.querySelector('[data-job-cancel]')?.addEventListener('click',()=>showObjectives(true));
   box.querySelector('[data-job-keep]')?.addEventListener('click',()=>showObjectives(false));
@@ -1489,8 +1533,17 @@ async function travelFerry(terminalId,destinationId){
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
   void preloadSubwayTravel(); // spec 0112
-  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
+  gameState.markStationVisited(from.id); // spec 0180: standing at its portal counts as a visit
+  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,gameState.hasVisitedStation,{requireDiscovery:!settings.get('metroAllStations')}));
+  subwayView='travel';
   bindMetroMap($('modal-content'),{onTravel:to=>travelMetro(from.id,to)});
+}
+// Spec 0180: the map of the tutorial, opened at home before the city exists: the subway diagram only, nothing to choose, no missions.
+function showTutorialMap(){
+  if(manager.loading||modalOpen||mapOpen)return;
+  showModal(metroMarkup(tutorialStations(),null,gameState.hasVisitedStation,{viewOnly:true}));
+  subwayView='map';
+  bindMetroMap($('modal-content'),{onTravel:()=>{}});
 }
 // Spec 0112: the trip has its own screen, written for the two stations.
 const subwayTravel=createSubwayTravel($('app'));
@@ -1506,6 +1559,7 @@ async function travelMetro(fromId,toId){
     await subwayTravel.open(trip);
     // Spec 0131: Woodbine opens another region, Woodbine Beach; the trip screen stays over its loading.
     if(to.region){
+      gameState.markStationVisited(to.id);
       subwayTravel.report({done:1,total:4});
       await manager.load(to.region.id,to.region.entry,{keepProgress:true});
       subwayTravel.report({done:3,total:4});
@@ -1536,6 +1590,7 @@ async function travelMetro(fromId,toId){
     avatar.root.rotation.y=current.yaw=arrivalYaw;avatar.resetMotion();
     Object.assign(view,current);recentering.reset();coupledRig.reset(arrivalYaw);cameraClearance=null;
     streaming?.update?.([x,z],[0,0]);
+    gameState.markStationVisited(to.id); // spec 0180: it lights up on the diagram
     gameState.save();
     await subwayTravel.arrive();
     message=`Arrived at ${to.name}.`;
