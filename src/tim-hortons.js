@@ -4,6 +4,7 @@
 // a fascia with the name and a striped awning. Its proportions are ESTIMATED; no photo is copied or shipped.
 import * as THREE from 'three';
 import {TIM_HORTONS_STORES} from './tim-hortons-stores.js';
+import {TIM_HORTONS_DRAWN} from './tim-hortons-drawn.js';
 import {Batch,place} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
 import {polygonObstacle} from './world-obstacles.js';
@@ -16,7 +17,7 @@ const round=v=>Math.round(v*100)/100;
 const yawTo=(from,to)=>Math.atan2(-(to[0]-from[0]),-(to[1]-from[1])); // the game's yaw: 0 faces north (-z)
 
 // ESTIMATED proportions, metres. `glass`: how far the shopfront stands out from the wall (kept small: the sidewalk stays free).
-export const TIM={glass:.7,door:1.5,recess:.45,pier:.42,sill:.6,head:2.55,fascia:[2.72,3.7],awning:1.1,stand:2.2,unitDepth:6};
+export const TIM={glass:.5,door:1.5,recess:.3,pier:.42,sill:.6,head:2.55,fascia:[2.72,3.7],awning:1.1,stand:2.2,unitDepth:6};
 
 // The shop and its way into the world: a spot on the sidewalk in front of the door, facing it.
 export function timHortonsAnchors(stores=TIM_HORTONS_STORES){
@@ -65,6 +66,8 @@ function addStore(parts,s,y0){
     target.add(box,place(wx,y0+(ya+yb)/2,wz,yaw,[x1-x0,yb-ya,z1-z0]),color);
   };
   const at=(x,y,zz)=>{const [wx,wz]=world(x,zz);return [wx,y0+y,wz];};
+  const K=P/.7; // the room was drawn for a 0.7 m deep shell: its depths scale with the actual one
+  const r=(x0,x1,ya,yb,z0,z1,color,target=solid)=>b(x0,x1,ya,yb,z0*K,z1*K,color,target);
   if(s.standalone){ // a small brick unit: walls up to a flat roof with a parapet; the front is the shopfront
     const d=s.d??TIM.unitDepth;
     b(-half,half,0,3.8,-d,-.05,BRICK);b(-half-.06,half+.06,3.8,4.05,-d-.06,.06,0x6f3d30);
@@ -84,13 +87,13 @@ function addStore(parts,s,y0){
     for(let i=0;i<=n;i++)b(x0+span*i/n-.03,x0+span*i/n+.03,TIM.sill,TIM.head,P-.02,P+.04,DARK);
     b(x0,x1,TIM.sill+.05,TIM.head,P,P+.01,0x8fa8ad,glass);
     // The room: counter and till, stools, a shelf of cups, a lit menu board and a ceiling panel.
-    b(mid-span*.35,mid+span*.35,0,.95,.12,.5,WOOD);b(mid-span*.35,mid+span*.35,.95,1,.1,.54,0xe6dccb);
-    b(mid-.2,mid+.2,1,1.28,.18,.4,DARK);
-    for(const k of [-.55,.2,.6]){const cx=mid+span*k*.5;b(cx-.12,cx+.12,.45,.5,.55,.8,DARK);b(cx-.025,cx+.025,0,.45,.66,.69,DARK);}
-    b(mid-span*.3,mid+span*.3,1.55,1.6,.06,.3,WOOD);
-    for(let i=0;i<4;i++){const cx=mid-span*.28+i*span*.18;b(cx,cx+.12,1.6,1.78,.12,.24,RED);}
-    b(mid-span*.34,mid+span*.34,1.85,2.35,.06,.1,0xffe2a8,lit);
-    b(mid-.5,mid+.5,TIM.head+.05,TIM.head+.1,P*.45,P*.45+.28,0xfff4d6,lit);
+    r(mid-span*.35,mid+span*.35,0,.95,.12,.5,WOOD);r(mid-span*.35,mid+span*.35,.95,1,.1,.54,0xe6dccb);
+    r(mid-.2,mid+.2,1,1.28,.18,.4,DARK);
+    for(const k of [-.55,.2,.6]){const cx=mid+span*k*.5;r(cx-.12,cx+.12,.45,.5,.42,.64,DARK);r(cx-.025,cx+.025,0,.45,.52,.55,DARK);}
+    r(mid-span*.3,mid+span*.3,1.55,1.6,.06,.3,WOOD);
+    for(let i=0;i<4;i++){const cx=mid-span*.28+i*span*.18;r(cx,cx+.12,1.6,1.78,.12,.24,RED);}
+    r(mid-span*.34,mid+span*.34,1.85,2.35,.06,.1,0xffe2a8,lit);
+    r(mid-.5,mid+.5,TIM.head+.05,TIM.head+.1,.15,.45,0xfff4d6,lit);
   }
   // The door: set back in a vestibule with red side walls, a dark frame, a glass leaf, a bar handle and a lit OPEN strip.
   b(-door,-door+.06,0,TIM.head+.1,TIM.recess,P+.04,DARK);b(door-.06,door,0,TIM.head+.1,TIM.recess,P+.04,DARK);
@@ -117,7 +120,8 @@ function addStore(parts,s,y0){
 
 // One sector's storefronts: four meshes (opaque, lit, glass, sign), however many shops it holds. The Broadway one keeps its own frontage (spec 0082).
 export function buildTimHortonsStores(sector,quality='high',stores=storeSector(sector)){
-  const list=stores.filter(s=>!s.existing);
+  // Spec 0198: where the building's own storefront already carries the Tim Hortons (toronto-buildings.js), nothing is added in front of it.
+  const list=stores.filter(s=>!s.existing&&!TIM_HORTONS_DRAWN.has(s.id));
   if(!list.length)return null;
   const parts={solid:new Batch(),lit:new Batch(),glass:new Batch(),board:new Batch()};
   for(const s of list)addStore(parts,s,groundY(s.x,s.z));

@@ -18,6 +18,7 @@ import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
 import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
 import {timHortonsShops} from './tim-hortons.js';
+import {TIM_STOREFRONTS} from './toronto-buildings.js';
 import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
 import {spawnAnchors} from './spawn-link.js';
 import {createWorldMarkers} from './world-markers.js';
@@ -2347,6 +2348,7 @@ if(reviewCapture){
   window.inspectCollisionReview=(x,z,details=true)=>details?({probe:stats.canWalk.inspect(x,z),rejections:stats.collisionTrace,
     terrain:stats.terrain?.at(x,z),water:world.features.filter(f=>f.kind==='water').map(f=>({osmId:f.osmId,level:stats.terrain?.waterLevel(f.points)}))}):{probe:stats.canWalk.inspect(x,z)};
   window.inspectWorldObstacles=()=>stats.physicalObstacles.list();
+  window.inspectTimHortonsStorefronts=()=>[...TIM_STOREFRONTS]; // spec 0198: the Tim Hortons whose own building draws their storefront
   // Spec 0019: meshes whose positions hold NaN (a broken builder input), by name and parent.
   window.inspectBrokenGeometry=()=>{const out=[];manager.active.scene.traverse(o=>{const p=o.geometry?.attributes?.position;
     if(p&&Array.prototype.some.call(p.array,v=>Number.isNaN(v)))out.push({name:o.name,parent:o.parent?.name,grand:o.parent?.parent?.name,count:p.count});});return out;};

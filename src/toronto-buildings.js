@@ -403,6 +403,10 @@ const AWNINGS=[0x2f5d46,0x7a2a2c,0x1f3550,0x3a3a3a,0x9a6a2a];
 const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new THREE.Color(0x3b3833),ROOF=new THREE.Color(0x8b8984);
 const SLAB=new THREE.Color(0xe9ebe9),CONCRETE_GREY=new THREE.Color(0xe0dbd0),DARK_GLASS=new THREE.Color(0x9aa6ab),SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
 
+// Spec 0198: a Tim Hortons keeps the building's own storefront, in the brand's red with its script name; it is never a separate shell.
+export const isTimHortons=shop=>/^tim hortons$/i.test(shop?.tags?.name??'')||/^tim hortons$/i.test(shop?.tags?.brand??'');
+const TIM_RED=new THREE.Color(0xc8102e);
+export const TIM_STOREFRONTS=new Set(); // OSM ids of the Tim Hortons that got a storefront in this building pass (DEV: inspectTimHortonsStorefronts)
 function signAtlas(shops,size){
   const rows=Math.max(1,shops.length),h=Math.min(Math.round(size/8),Math.floor(4096/rows));
   const [element,ctx]=canvas(size,h*rows);
@@ -464,8 +468,8 @@ export function buildTorontoBuildings(world,features,quality='high'){
     const list=plan.units?.get(i)??[plan.shopEdges.get(i)],n=Math.max(1,Math.min(list.length,Math.floor(Math.hypot(b[0]-a[0],b[1]-a[1])/3)));
     for(let k=0;k<n;k++){
       const pa=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n],pb=[a[0]+(b[0]-a[0])*(k+1)/n,a[1]+(b[1]-a[1])*(k+1)/n],l=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]);
-      storefront(pa,pb,normal,y0,plan,l);
-      if(plan.awning)awning(pa,pb,normal,y0,unitAwning(plan,k));
+      storefront(pa,pb,normal,y0,plan,l,list[k]);
+      if(plan.awning||isTimHortons(list[k]))awning(pa,pb,normal,y0,isTimHortons(list[k])?0xc8102e:unitAwning(plan,k));
       allShops.push({shop:list[k]??null,a:pa,b:pb,normal,y0,plan});
     }
   };
@@ -629,7 +633,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
       if(party||length<2.2){wall(plain,a,b,y0,top,normal,tint,6,6.2);continue;}
       if(shop){
         if(plan.units?.size)shopUnits(plan,i,a,b,normal,y0);
-        else{storefront(a,b,normal,y0,plan,length);if(plan.awning)awning(a,b,normal,y0,plan.awning);allShops.push({shop:plan.shopEdges.get(i),a,b,normal,y0,plan});}
+        else{const one=plan.shopEdges.get(i);storefront(a,b,normal,y0,plan,length,one);if(plan.awning||isTimHortons(one))awning(a,b,normal,y0,isTimHortons(one)?0xc8102e:plan.awning);allShops.push({shop:plan.shopEdges.get(i),a,b,normal,y0,plan});}
         wall(brick,a,b,y0+plan.ground,top,normal,tint,6,plan.storey*2);
         ledge(a,b,y0+plan.ground+.05,.22,.18,STONE);
         windowTrim(a,b,normal,y0+plan.ground,y1,plan.storey);
@@ -664,7 +668,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     for(const {pa,pb,floor,low} of list){
       const wide=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]);
       if(shop){
-        storefront(pa,pb,normal,floor,plan,wide);if(plan.awning)awning(pa,pb,normal,floor,plan.awning);
+        const one=plan.shopEdges.get(index);storefront(pa,pb,normal,floor,plan,wide,one);if(plan.awning||isTimHortons(one))awning(pa,pb,normal,floor,isTimHortons(one)?0xc8102e:plan.awning);
         // The step under the glass, and the floor of the recess.
         const back=q=>[q[0]-normal[0]*.5,q[1]-normal[1]*.5],ia=back(pa),ib=back(pb),stone=new THREE.Color(0x77726a);
         trim.quad([pa[0],low,pa[1]],[pb[0],low,pb[1]],[pb[0],floor+.02,pb[1]],[pa[0],floor+.02,pa[1]],stone,[normal[0],0,normal[1]]);
@@ -766,9 +770,11 @@ export function buildTorontoBuildings(world,features,quality='high'){
   // RECESS m back from the wall line, behind reveals and a soffit; the sign band is a board standing proud
   // of the wall; pilasters close both ends and a stall riser runs under the glass. A few boxes per shop.
   const RECESS=.42,BAND=3.28;
-  const storefront=(a,b,normal,y0,plan,length)=>{
+  const storefront=(a,b,normal,y0,plan,length,shop=null)=>{
+    const tim=isTimHortons(shop);if(tim&&shop.osmId!=null)TIM_STOREFRONTS.add(shop.osmId);
+    const signColor=tim?TIM_RED:plan.signColor;
     const ia=[a[0]-normal[0]*RECESS,a[1]-normal[1]*RECESS],ib=[b[0]-normal[0]*RECESS,b[1]-normal[1]*RECESS];
-    wall(shopfront,ia,ib,y0,y0+plan.ground,normal,plan.signColor,7.2,4.2);
+    wall(shopfront,ia,ib,y0,y0+plan.ground,normal,signColor,7.2,4.2);
     const dark=new THREE.Color(0x2c2b29),reveal=new THREE.Color(0x4a4743),yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),d=[(b[0]-a[0])/length,(b[1]-a[1])/length];
     // Reveals (both ends) and the soffit over the glass.
     trim.quad([a[0],y0,a[1]],[ia[0],y0,ia[1]],[ia[0],y0+BAND,ia[1]],[a[0],y0+BAND,a[1]],reveal,[d[0],0,d[1]]);
@@ -776,7 +782,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     trim.quad([a[0],y0+BAND,a[1]],[ia[0],y0+BAND,ia[1]],[ib[0],y0+BAND,ib[1]],[b[0],y0+BAND,b[1]],dark,[0,-1,0]);
     // The sign band: a tinted board over the opening, up to the storey line.
     const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],h=plan.ground-BAND;
-    trim.add(box,place(mid[0]+normal[0]*.08,y0+BAND+h/2,mid[1]+normal[1]*.08,yaw,[length,h,.16]),plan.signColor.clone().multiplyScalar(.9));
+    trim.add(box,place(mid[0]+normal[0]*.08,y0+BAND+h/2,mid[1]+normal[1]*.08,yaw,[length,h,.16]),signColor.clone().multiplyScalar(.9));
     if(length<2.6)return;
     // Pilasters at both ends (proud of the wall) and a stall riser at the glass line.
     for(const t of [.16,length-.16])trim.add(box,place(a[0]+d[0]*t+normal[0]*.04,y0+BAND/2,a[1]+d[1]*t+normal[1]*.04,yaw,[.32,BAND,.5+RECESS]),reveal);
@@ -946,7 +952,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   }
   Batch.lift=0;
   // Shop signs: one atlas, one quad per named shop on its storefront.
-  const named=[...allShops.filter(s=>s.shop?.tags?.name&&!customShopIds.has(s.shop.osmId)).map(s=>({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()})),...customSigns];
+  const named=[...allShops.filter(s=>s.shop?.tags?.name&&!customShopIds.has(s.shop.osmId)).map(s=>isTimHortons(s.shop)?({...s,tags:s.shop.tags,color:'#c8102e',ink:'#fff8ea',script:true}):({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()})),...customSigns];
   const atlas=named.length?signAtlas(named,quality==='low'?512:1024):null;
   named.forEach((s,i)=>{
     if(s.at){

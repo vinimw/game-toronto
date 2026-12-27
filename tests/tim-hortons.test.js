@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {TIM_HORTONS_STORES} from '../src/tim-hortons-stores.js';
 import {TIM_HORTONS_RESIDENTS} from '../src/tim-hortons-residents.js';
+import {TIM_HORTONS_DRAWN} from '../src/tim-hortons-drawn.js';
 import {timHortonsAnchors,timHortonsShops,storeSector,storeFootprint,storeObstacle,buildTimHortonsStores,TIM,TIM_HORTONS_PRODUCTS,anchorId} from '../src/tim-hortons.js';
 import {validateShops,resolveShops,nearestShop,shopMenuMarkup} from '../src/shops.js';
 import {PRODUCTS,PRICES} from '../src/economy.js';
@@ -82,4 +83,11 @@ test('no spawn link starts inside a shopfront, a free-standing unit or a residen
   }
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.match(main,/freeSpot\(\[at\.x,at\.z\],\(a,b\)=>mine\.canWalk\(a,b,radius\)\)/,'the link steps to the nearest free spot once the sectors around it are built');
+});
+
+test('a Tim Hortons whose building already draws its storefront gets no shell in front of it',()=>{
+  assert.ok(TIM_HORTONS_DRAWN.size>=10);
+  for(const id of TIM_HORTONS_DRAWN)assert.ok(TIM_HORTONS_STORES.some(s=>s.id===id),'a known store '+id);
+  const s=TIM_HORTONS_STORES.find(x=>TIM_HORTONS_DRAWN.has(x.id)&&!x.existing);
+  assert.equal(buildTimHortonsStores(s.sector,'low',[s]),null);
 });
