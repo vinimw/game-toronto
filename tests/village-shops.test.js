@@ -58,7 +58,8 @@ test('every shop on Eglinton Ave has the Forest Hill Village shopfront, on the a
       if(plan&&[...plan.shopEdges.keys()].some(i=>/^Eglinton Avenue/.test(plan.edges[i].road?.tags?.name??'')))old.add(f.osmId);
     }
   }
-  assert.deepEqual([...old].sort(),[1395034222,836633805]);
+  // 89636166: the building of a Tim Hortons on Eglinton Ave (spec 0198) now has its shop edge there.
+  assert.deepEqual([...old].sort((a,b)=>a-b),[836633805,89636166,1395034222].sort((a,b)=>a-b));
   // Hi Class Cannabis, House of Chan and 7 Numbers, at Heddington Ave: on the avenue, not on the cross street.
   for(const [osmId,names] of [[104944060,['Hi Class Cannabis','7 Numbers']],[662379830,['House of Chan']]]){
     const {fronts}=villageShopLayout(list.find(l=>l.osmId===osmId));

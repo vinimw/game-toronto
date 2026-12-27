@@ -13,6 +13,7 @@ import {parkwoodAnchors,homeEntry} from './parkwood.js';
 import {casaLomaAnchors} from './casa-loma.js';
 import {spadinaAnchors} from './spadina-house.js';
 import {secondCupAnchors} from './second-cup.js';
+import {timHortonsAnchors} from './tim-hortons.js'; // spec 0198: `?spawn=tim-hortons:<OSM id>`
 import {loblawsAnchors} from './loblaws.js';
 import {noFrillsAnchors} from './no-frills.js';
 import {villageShopAnchors} from './village-shops.js';
@@ -51,7 +52,7 @@ export function spawnAnchors(landmarks){
     ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
-    ...parkwoodAnchors(list),...libraryAnchors(list),...casaLomaAnchors(list),...spadinaAnchors(list),...churchillAnchors(list),...secondCupAnchors(list),...loblawsAnchors(list),...noFrillsAnchors(list),...villageShopAnchors(list),...plazaAnchors(list)]; // spec 0085: `?spawn=parkwood-6`, `?spawn=casa-loma`, the route corners
+    ...parkwoodAnchors(list),...libraryAnchors(list),...casaLomaAnchors(list),...spadinaAnchors(list),...churchillAnchors(list),...secondCupAnchors(list),...timHortonsAnchors(),...loblawsAnchors(list),...noFrillsAnchors(list),...villageShopAnchors(list),...plazaAnchors(list)]; // spec 0085: `?spawn=parkwood-6`, `?spawn=casa-loma`, the route corners
 }
 export function spawnPoint(landmarks,requested){
   const id=String(requested??'').trim();if(!id)return null;

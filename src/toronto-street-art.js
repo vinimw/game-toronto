@@ -1,3 +1,5 @@
+import {TIM_HORTONS_STORES} from './tim-hortons-stores.js';
+import {TIM_HORTONS_RESIDENTS} from './tim-hortons-residents.js';
 import * as THREE from 'three';
 import {signals as signalRegistry} from './traffic-signals.js';
 import {LensBatch,lensMaterial} from './signal-lenses.js';
@@ -574,12 +576,16 @@ function benchYaw(p,world,trees,yawToward){
   return yawToward(roadFrame([p.x,p.z],world).toward);
 }
 
+const TIM_CLEAR=8;
+const TIM_PEOPLE=new Map(TIM_HORTONS_RESIDENTS.map(r=>[r.id,[r.x,r.z]]));
+const TIM_DOORS=TIM_HORTONS_STORES.flatMap(t=>[[t.x,t.z],[t.x+t.nx*2.2,t.z+t.nz*2.2]]);
 // `keepClear`: the gate → station walk; a mapped shelter that would stand on it is left out.
 export function furniturePlan(world,streetPlan,canopies=[],keepClear=null,portalZones=[]){
   const yawToward=([tx,tz])=>Math.atan2(tx,tz); // local +Z toward the vector
   const underCanopy=p=>canopies.some(ring=>{
     let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
       const [ax,az]=ring[i],[bx,bz]=ring[j];if((az>p[1])!==(bz>p[1])&&p[0]<(bx-ax)*(p[1]-az)/(bz-az)+ax)hit=!hit;}return hit;});
+  const crosswalks=world.features.filter(f=>f.kind==='path'&&f.tags?.footway==='crossing');
   const stops=near(world,'bus_stop').map(stop=>{
     const frame=roadFrame([stop.x,stop.z],world);
     const yaw=yawToward(frame.toward),back=[stop.x-Math.sin(yaw)*1.2,stop.z-Math.cos(yaw)*1.2];
@@ -588,9 +594,21 @@ export function furniturePlan(world,streetPlan,canopies=[],keepClear=null,portal
     const along=Math.atan2(-frame.dz,frame.dx),ux=Math.cos(along),uz=-Math.sin(along);
     const footprint=(x,z)=>{const bx=x-Math.sin(yaw)*1.2,bz=z-Math.cos(yaw)*1.2;
       return [[x,z],...[-1.9,-.95,0,.95,1.9].flatMap(s=>[-.75,0,.75].map(t=>[bx+ux*s+Math.sin(yaw)*t,bz+uz*s+Math.cos(yaw)*t]))];};
+    // Spec 0198: a stop keeps TIM_CLEAR metres from the door of a Tim Hortons and from the spot where the coffee is bought.
+    const doors=TIM_DOORS.filter(d=>Math.hypot(d[0]-stop.x,d[1]-stop.z)<TIM_CLEAR+18);
+    const timFree=(x,z)=>!doors.some(d=>footprint(x,z).some(q=>Math.hypot(q[0]-d[0],q[1]-d[1])<TIM_CLEAR-2));
+    // A slid stop stays on the sidewalk: the same road, the same kerb offset, and clear of every crosswalk.
+    const kerb=(x,z)=>{const f=roadFrame([x,z],world);return f.road===frame.road&&Math.abs(f.distance-frame.distance)<.6&&
+      !crosswalks.some(c=>c.points.some((q,i)=>i&&nearSegment([x,z],c.points[i-1],q)<3.2));};
     let shift=0;
-    if(portalZones.length&&zoneHitAny(portalZones,footprint(stop.x,stop.z),.15)){
-      shift=[3,-3,4.5,-4.5,6,-6,8,-8].find(s=>!zoneHitAny(portalZones,footprint(stop.x+ux*s,stop.z+uz*s),.15));
+    const portalHit=(x,z)=>portalZones.length&&zoneHitAny(portalZones,footprint(x,z),.15);
+    if(portalHit(stop.x,stop.z)||!timFree(stop.x,stop.z)){
+      // First toward the person who sits by the shop (the stop keeps 2.6 m from them), then the other way.
+      const shop=TIM_HORTONS_STORES.filter(t=>Math.hypot(t.x-stop.x,t.z-stop.z)<TIM_CLEAR+18).sort((p,q)=>Math.hypot(p.x-stop.x,p.z-stop.z)-Math.hypot(q.x-stop.x,q.z-stop.z))[0];
+      const who=shop&&TIM_PEOPLE.get(shop.id);
+      const away=who?Math.sign((who[0]-shop.x)*ux+(who[1]-shop.z)*uz)||1:doors.length?Math.sign((stop.x-doors[0][0])*ux+(stop.z-doors[0][1])*uz)||1:1;
+      const peopleFree=(x,z)=>!who||footprint(x,z).every(q=>Math.hypot(q[0]-who[0],q[1]-who[1])>2.6);
+      shift=[3,4.5,6,8,10,12,14,16].flatMap(m=>[m*away,-m*away]).find(s=>!portalHit(stop.x+ux*s,stop.z+uz*s)&&timFree(stop.x+ux*s,stop.z+uz*s)&&peopleFree(stop.x+ux*s,stop.z+uz*s)&&kerb(stop.x+ux*s,stop.z+uz*s));
     }
     const moved=shift!==undefined,sx=stop.x+ux*(shift??0),sz=stop.z+uz*(shift??0);
     const shelter=stop.tags.shelter==='yes'&&!underCanopy([stop.x,stop.z])&&!blocks&&moved;

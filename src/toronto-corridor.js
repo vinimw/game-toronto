@@ -1,4 +1,5 @@
 import {buildStreetResidents} from './street-resident.js';
+import {buildTimHortonsStores} from './tim-hortons.js';
 import {athleticsInside} from './broadway-campus.js';
 import {addGrassDetail} from './park-surfaces.js';
 import * as THREE from 'three';
@@ -525,6 +526,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   if(parkBench){root.add(parkBench.root);obstacles.push(...parkBench.obstacles);cameraObstacles.push(...parkBench.cameraObstacles);disposers.push(()=>parkBench.dispose());}
   const residents=buildStreetResidents(id,residentModel,quality);
   if(residents){root.add(residents.mesh);obstacles.push(...residents.obstacles);disposers.push(()=>residents.dispose());}
+  // Spec 0198: the Tim Hortons storefronts of this sector.
+  const timStores=buildTimHortonsStores(id,quality);
+  if(timStores){root.add(timStores.root);obstacles.push(...timStores.obstacles);disposers.push(()=>timStores.dispose());}
   // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.
   const sherwood=buildSherwoodDressing(id,data,quality);
   if(sherwood){root.add(sherwood.root);obstacles.push(...sherwood.obstacles);disposers.push(()=>sherwood.dispose());}

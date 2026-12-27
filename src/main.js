@@ -22,6 +22,8 @@ import {createJobs} from './delivery-jobs.js';
 import {JOB_POINTS,PARK_JOB_POINTS,ALL_JOB_POINTS,resolvePoint,pointById} from './job-points.js';
 import {JOB_ROUTES} from './job-routes.js';
 import {PARK_JOB_ROUTES} from './park-job-routes.js';
+import {timHortonsShops} from './tim-hortons.js';
+import {TIM_STOREFRONTS} from './toronto-buildings.js';
 import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
 import {spawnAnchors} from './spawn-link.js';
 import {createWorldMarkers} from './world-markers.js';
@@ -378,6 +380,18 @@ async function startGame(){
       avatar.root.rotation.y=current.yaw=yaw;avatar.resetMotion();
       Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
       stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
+      // Spec 0198: a test link never leaves her inside street furniture (a bus shelter, a pole) or a shopfront. The sectors around the spot
+      // build a moment later, so for the first seconds, while she has not walked away, she steps to the nearest free spot if the one she stands on is blocked.
+      if(!spawn.interior&&stats.canWalk){
+        const mine=stats,origin=[x,z],radius=character.collisionRadius;let tries=0;
+        const settle=setInterval(()=>{
+          const at=avatar.root.position;
+          if(stats!==mine||++tries>40||Math.hypot(at.x-origin[0],at.z-origin[1])>6){clearInterval(settle);return;}
+          if(mine.canWalk(at.x,at.z,radius))return;
+          const free=freeSpot([at.x,at.z],(a,b)=>mine.canWalk(a,b,radius));
+          if(free){avatar.root.position.set(free[0],mine.standAt?.(free[0],free[1])??mine.terrain?.at(free[0],free[1])??at.y,free[1]);avatar.resetMotion();}
+        },500);
+      }
       if(spawn.interior)await enterHome(spawn.interiorSpot);
       if(farewellFlagValue==='ride'&&world.home)void startFarewell(); // Spec 0129: test link
       showToast(`Test link: you start at ${spawn.label}.`);
@@ -1090,7 +1104,7 @@ function setupWorldInteractions(city,scene){
     return;
   } // a region without the city's jobs: the bag still follows the parcel
   const anchors=spawnAnchors(city.landmarks);hintAnchors=anchors;
-  placedShops=resolveShops(anchors);
+  placedShops=resolveShops(anchors,[...SHOPS,...timHortonsShops()]); // spec 0198: one shop per Tim Hortons
   const stations=(city.corridorStations??[]).map(s=>({id:s.id,destination:s.destination}));
   for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
   jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES}); // spec 0211: a job begun in High Park survives a visit to the city
@@ -2479,6 +2493,7 @@ if(reviewCapture){
   window.inspectCollisionReview=(x,z,details=true)=>details?({probe:stats.canWalk.inspect(x,z),rejections:stats.collisionTrace,
     terrain:stats.terrain?.at(x,z),water:world.features.filter(f=>f.kind==='water').map(f=>({osmId:f.osmId,level:stats.terrain?.waterLevel(f.points)}))}):{probe:stats.canWalk.inspect(x,z)};
   window.inspectWorldObstacles=()=>stats.physicalObstacles.list();
+  window.inspectTimHortonsStorefronts=()=>[...TIM_STOREFRONTS]; // spec 0198: the Tim Hortons whose own building draws their storefront
   // Spec 0019: meshes whose positions hold NaN (a broken builder input), by name and parent.
   window.inspectBrokenGeometry=()=>{const out=[];manager.active.scene.traverse(o=>{const p=o.geometry?.attributes?.position;
     if(p&&Array.prototype.some.call(p.array,v=>Number.isNaN(v)))out.push({name:o.name,parent:o.parent?.name,grand:o.parent?.parent?.name,count:p.count});});return out;};
