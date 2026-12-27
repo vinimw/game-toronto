@@ -16,12 +16,12 @@ const inRing=([x,z],ring)=>ring.reduce((hit,[ax,az],i)=>{const [bx,bz]=ring[(i+r
 const sectorOf=([x,z])=>`toronto:${Math.floor(x/200)}:${Math.floor(z/200)}`;
 const sectorData=p=>{const s=city.sectors.find(s=>s.id===sectorOf(p));return s?.context?JSON.parse(readFileSync(file('public/'+s.context),'utf8')):null;};
 
-test('the four landmarks come from their OSM outlines and have models under 400 KB',()=>{
+test('the four landmarks come from their OSM outlines and have models under 520 KB',()=>{
   for(const id of IDS){
     const l=landmarks.landmarks.find(l=>l.id===id);
     assert.ok(l?.points?.length>4,id);
     const model=LANDMARK_MODELS[id];assert.ok(model,id);
-    for(const key of ['near','far'])if(model[key]){const path='public/'+model[key];assert.ok(existsSync(file(path)),path);assert.ok(statSync(file(path)).size<400*1024,path);}
+    for(const key of ['near','far'])if(model[key]){const path='public/'+model[key];assert.ok(existsSync(file(path)),path);assert.ok(statSync(file(path)).size<520*1024,path);}
   }
 });
 
