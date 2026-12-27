@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {buildRoadNet,indexRoads,roadsAround,chooseNext,legFor,edgesNear,AMBIENT_CLASSES} from '../src/ambient-roads.js';
+import {buildRoadNet,indexRoads,roadsAround,chooseNext,legFor,nextLeg,edgesNear,AMBIENT_CLASSES} from '../src/ambient-roads.js';
 import {createAmbient,SPAWN_MIN,SPAWN_MAX} from '../src/ambient-sim.js';
 import {rejectRule,FAIR_BOX} from '../src/ambient-traffic.js';
 import {carDistance} from '../src/toronto-traffic.js';
@@ -43,7 +43,7 @@ test('a street that ends against a street with its own cars stops short of it',(
   assert.ok(node.clear>=16);
   const leg=legFor(net.edges[0],1,null);
   assert.ok(leg.run<net.edges[0].len-14,'the lane stops 16 m short of the avenue');
-  assert.ok(leg.next,'it turns round there');
+  assert.equal(leg.next,null,'it does not turn round there: the lane just ends');
 });
 
 test('corners are rounded: a path never jumps more than a car length between samples and ends where the next leg starts',()=>{
@@ -102,7 +102,7 @@ test('no two cars overlap for long, nobody drives through her, and cars far away
   for(const c of sim.cars)assert.ok(Math.hypot(c.x-avatar[0],c.z-avatar[1])<=270,'cars beyond 260 m are gone');
 });
 
-test('a street whose sector is not built has no cars, and a car whose street goes under turns round',()=>{
+test('a street whose sector is not built has no cars, and a car whose street goes under stops there',()=>{
   const net=buildRoadNet(grid()),avatar=[0,0];
   const sim=createAmbient(net,{maxCars:12,drivable:x=>x<=0});
   for(let i=0;i<20*120;i++){sim.step(.05,avatar,{sees:()=>false});for(const c of sim.cars)assert.ok(c.x<=40,'never east of the built part');}
@@ -169,4 +169,68 @@ test('busier streets get more cars per kilometre than residential ones, and none
   const c=AMBIENT_CLASSES;
   assert.ok(c.primary.density>c.tertiary.density&&c.tertiary.density>c.residential.density);
   for(const k of Object.keys(c))assert.ok(c[k].density<=5,'at most a car every 200 m: a light flow');
+});
+
+// A car's heading, now and when it was `back` metres of road ago: a turn of more than ~110 degrees is a U-turn.
+function watchHeadings(sim,frames,{avatar,view,back=9}={}){
+  const trail=new Map(),worst={dot:1};
+  for(let i=0;i<frames;i++){
+    sim.step(.05,avatar,view);
+    for(const c of sim.cars){
+      const t=trail.get(c.id)??[];t.push({x:c.x,z:c.z,dx:c.dx,dz:c.dz});trail.set(c.id,t);
+      const old=t.findLast(p=>Math.hypot(p.x-c.x,p.z-c.z)>=back);
+      // `old` is further than `back` m away: compare the headings along the way, not the positions.
+      if(old){const dot=old.dx*c.dx+old.dz*c.dz;if(dot<worst.dot){worst.dot=dot;worst.at=[c.x|0,c.z|0,c.leg.edge.name];}}
+      if(t.length>400)t.splice(0,200);
+    }
+  }
+  return worst;
+}
+
+test('no car ever turns back on itself, on a grid with dead ends and one-way streets',()=>{
+  const roads=grid();
+  roads.push(road('Stub','residential',[[650,0],[700,0]]),road('Back alley','residential',[[-700,100],[-650,100]],{oneway:1}));
+  roads.push(road('Fork A','residential',[[300,300],[400,310]]),road('Fork B','residential',[[300,300],[400,290]]));
+  const net=buildRoadNet(roads,{bad:new Set()});
+  for(const seed of [1,2,3]){
+    const sim=createAmbient(net,{maxCars:16,seed}),avatar=[0,5];
+    const worst=watchHeadings(sim,20*300,{avatar,view:{sees:(x,z)=>Math.hypot(x-avatar[0],z-avatar[1])<90}});
+    assert.ok(worst.dot>-.45,'a car turned back on itself at '+JSON.stringify(worst.at)+' (dot '+worst.dot?.toFixed(2)+')');
+  }
+});
+
+test('no turn of the real map is a U-turn, and every corner stays in its lane',()=>{
+  const index=indexRoads(overview.roads);
+  for(const [x,z] of [[4100,-2250],[1609,-294],[2500,-1000]]){
+    const net=buildRoadNet(roadsAround(index,x,z,700),{bad:new Set()}),random=seeded(7);
+    let turns=0;
+    for(const edge of net.edges.slice(0,3000)){
+      for(const dir of [1,-1]){
+        const end=dir>0?edge.b:edge.a;if(edge.oneway&&dir<0)continue;
+        const leg=nextLeg(edge,dir,random),next=leg.next;if(!next)continue;turns++;
+        for(let k=2;k<leg.points.length;k++){
+          const a=leg.points[k-2],b=leg.points[k-1],c=leg.points[k];
+          const u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],l=Math.hypot(...u)*Math.hypot(...v);if(l<1e-6)continue;
+          assert.ok((u[0]*v[0]+u[1]*v[1])/l>.25,'a kink of more than 60 degrees between samples on '+edge.name);
+        }
+        // The corner joins the lane of one street to the lane of the next: it never strays more than ~12 m from the node.
+        for(const p of leg.points.slice(leg.points.findIndex((_,i)=>i>=leg.points.length-12)))assert.ok(Math.hypot(p[0]-end.x,p[1]-end.z)<30);
+        const out=next[0].a===end?next[0].pts:[...next[0].pts].reverse();
+        const d0=[end.x-edge.pts[dir>0?edge.pts.length-2:1][0],end.z-edge.pts[dir>0?edge.pts.length-2:1][1]],d1=[out[1][0]-out[0][0],out[1][1]-out[0][1]];
+        assert.ok((d0[0]*d1[0]+d0[1]*d1[1])/(Math.hypot(...d0)*Math.hypot(...d1)||1)>-.35,'a street was left by turning back onto itself: '+edge.name+' to '+next[0].name);
+      }
+    }
+    assert.ok(turns>500);
+  }
+});
+
+test('on the real map cars never turn back either, for several minutes in a busy avenue and in a neighbourhood',()=>{
+  const index=indexRoads(overview.roads);
+  for(const avatar of [[4109,-2248],[1609,-294]]){
+    const net=buildRoadNet(roadsAround(index,avatar[0],avatar[1],700),{bad:new Set()});
+    for(const seed of [5,6]){
+      const sim=createAmbient(net,{maxCars:22,seed}),worst=watchHeadings(sim,20*240,{avatar,view:{sees:(x,z)=>Math.hypot(x-avatar[0],z-avatar[1])<90}});
+      assert.ok(worst.dot>-.45,'a car turned back on itself at '+JSON.stringify(worst.at));
+    }
+  }
 });

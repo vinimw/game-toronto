@@ -84,20 +84,26 @@ const STEP=1;
 // A car may leave `node` along `edge` (going from that end).
 export const canLeave=(edge,node)=>!edge.oneway||edge.a===node;
 // Next edge for a car that reaches the end of `edge` (direction `dir`): [edge, dir] or null at a dead end. `random()` picks among the others.
-export function chooseNext(edge,dir,random,{usable=()=>true}={}){
-  const node=endNode(edge,dir);
-  const options=node.edges.filter(e=>e!==edge&&!e.bad&&canLeave(e,node)&&usable(e,node));
+export function chooseNext(edge,dir,random,{usable=()=>true,exclude=null}={}){
+  const node=endNode(edge,dir),ax=axis(edge,dir),arrive=headingAt(ax.pts,ax.pts.length-2);
+  // Never a turn of more than 110 degrees: nobody turns back onto the street they came along, at a sharp fork any more than at a dead end.
+  const options=node.edges.filter(e=>{
+    if(e===edge||e.bad||exclude?.has(e)||!canLeave(e,node)||!usable(e,node))return false;
+    const out=e.a===node?headingAt(e.pts,0):headingAt(axis(e,-1).pts,0);
+    return arrive[0]*out[0]+arrive[1]*out[1]>-.35;
+  });
   if(!options.length)return null;
-  const weights=options.map(e=>AMBIENT_CLASSES[e.cls].pull*Math.min(1.5,.6+e.len/80));
+  // A street that leads on is a little better than one that ends a few metres further.
+  const weights=options.map(e=>{const far=e.a===node?e.b:e.a;return AMBIENT_CLASSES[e.cls].pull*Math.min(1.5,.6+e.len/80)*(far.edges.length>1?1:.15);});
   let pick=random()*weights.reduce((a,b)=>a+b,0),i=0;
   while(i<options.length-1&&pick>weights[i]){pick-=weights[i];i++;}
   const next=options[i];
   return [next,next.a===node?1:-1];
 }
-const turnAround=(edge,dir)=>edge.oneway?null:[edge,-dir];
+const headingAt=(pts,i)=>{const a=pts[i],b=pts[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];};
 
 // The path a car drives while it is on `edge` going `dir`: from where the previous corner left it, along the lane, then round the corner
-// onto `next` ([edge, dir], or null for a dead end, where it turns round on the same street when that is allowed). Returns
+// onto `next` ([edge, dir], or null for a dead end: the path stops and the car is taken off the road when out of view). Returns
 // {points, cum, length, run, cornerSpeed, next}: `run` is the distance at which the corner starts.
 export function legFor(edge,dir,next,{start=null}={}){
   const cls=AMBIENT_CLASSES[edge.cls],ax=axis(edge,dir),from=startNode(edge,dir),to=endNode(edge,dir);
@@ -106,13 +112,13 @@ export function legFor(edge,dir,next,{start=null}={}){
   for(let s=s0;s<s1;s+=STEP){const p=at(ax.pts,ax.cum,s,cls.lane);points.push([p.x,p.z]);}
   const end=at(ax.pts,ax.cum,s1,cls.lane);points.push([end.x,end.z]);
   const run=measure(points).at(-1);
-  const target=next??turnAround(edge,dir);
-  let cornerSpeed=cls.speed;
+  const target=next;
+  let cornerSpeed=target?cls.speed:2.5; // a street that ends: the lane just stops, no turning round
   if(target){
     const [ne,nd]=target,nax=axis(ne,nd),ncls=AMBIENT_CLASSES[ne.cls];
     const n0=trimOf(ne,startNode(ne,nd)),q=at(nax.pts,nax.cum,n0,ncls.lane);
-    const p0=points.at(-1),before=points[Math.max(0,points.length-3)],d0=[p0[0]-before[0],p0[1]-before[1]],l0=Math.hypot(...d0)||1;
-    const p3=[q.x,q.z],d3=[q.dx,q.dz],gap=Math.hypot(p3[0]-p0[0],p3[1]-p0[1]),reach=Math.max(2.2,gap*.55);
+    const p0=points.at(-1),d0=[end.dx,end.dz],l0=1;
+    const p3=[q.x,q.z],d3=[q.dx,q.dz],gap=Math.hypot(p3[0]-p0[0],p3[1]-p0[1]),reach=gap*.4;
     const p1=[p0[0]+d0[0]/l0*reach,p0[1]+d0[1]/l0*reach],p2=[p3[0]-d3[0]*reach,p3[1]-d3[1]*reach];
     for(let i=1;i<=10;i++){
       const t=i/10,u=1-t;
@@ -149,4 +155,25 @@ export function roadsAround(index,x,z,half){
   const out=new Set(),a=Math.floor((x-half)/ROAD_CELL),b=Math.floor((x+half)/ROAD_CELL),c=Math.floor((z-half)/ROAD_CELL),d=Math.floor((z+half)/ROAD_CELL);
   for(let i=a;i<=b;i++)for(let j=c;j<=d;j++)for(const r of index.cells.get(roadKey(i,j))??[])out.add(r);
   return [...out].map(i=>index.roads[i]);
+}
+
+// Whether a path has a sharp kink (a hairpin where two streets of a few metres meet): the car must not drive it.
+const kinked=points=>{
+  for(let k=2;k<points.length;k++){
+    const a=points[k-2],b=points[k-1],c=points[k],u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],l=Math.hypot(...u)*Math.hypot(...v);
+    if(l>1e-6&&(u[0]*v[0]+u[1]*v[1])/l<.3)return true;
+  }
+  return false;
+};
+// The leg for a car on `edge` (direction `dir`): the next street is chosen so that the corner is smooth. None: a dead end, the lane stops.
+export function nextLeg(edge,dir,random,{usable=()=>true}={}){
+  const exclude=new Set();
+  for(let i=0;i<4;i++){
+    const next=chooseNext(edge,dir,random,{usable,exclude});
+    if(!next)break;
+    const leg=legFor(edge,dir,next);
+    if(!kinked(leg.points))return leg;
+    exclude.add(next[0]);
+  }
+  return legFor(edge,dir,null);
 }
