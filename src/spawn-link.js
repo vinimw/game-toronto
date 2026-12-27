@@ -35,13 +35,15 @@ import {ecEnglishMemoryAnchors} from './ec-english-memory.js'; // Spec 0189
 import {haySushiMemoryAnchors} from './hay-sushi-memory.js'; // Spec 0189
 import {theParkerMemoryAnchors} from './the-parker-memory.js'; // Spec 0189
 import {noFrillsMemoryAnchors} from './no-frills-memory.js'; // Spec 0192
+import {rogersCentreMemoryAnchors} from './rogers-centre-memory.js'; // Spec 0193
 import {exhibitionAnchors} from './exhibition-place.js'; // Spec 0133
 import {midwayAnchors} from './cne-midway.js'; // Spec 0174
+import {busAnchors} from './bus/bus-line.js'; // Spec 0204
 import {campusAnchors} from './uoft-campus.js'; // spec 0147
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [residentTestSpawn(),...riverdaleAnchors(),...riverdaleMemoryAnchors(),...downtownAnchors(),...exhibitionAnchors(),...midwayAnchors(),...campusAnchors(list),...couchMonsterAnchors(),...parkBenchAnchors(),...loblawsMemoryAnchors(),...casaLomaMemoryAnchors(),...libraryMemoryAnchors(),...mujaeMemoryAnchors(),...coliseumMemoryAnchors(),...ecEnglishMemoryAnchors(),...haySushiMemoryAnchors(),...theParkerMemoryAnchors(),...noFrillsMemoryAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
+  return [residentTestSpawn(),...riverdaleAnchors(),...riverdaleMemoryAnchors(),...downtownAnchors(),...exhibitionAnchors(),...midwayAnchors(),...busAnchors(),...campusAnchors(list),...couchMonsterAnchors(),...parkBenchAnchors(),...loblawsMemoryAnchors(),...casaLomaMemoryAnchors(),...libraryMemoryAnchors(),...mujaeMemoryAnchors(),...coliseumMemoryAnchors(),...ecEnglishMemoryAnchors(),...haySushiMemoryAnchors(),...theParkerMemoryAnchors(),...noFrillsMemoryAnchors(),...rogersCentreMemoryAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
     ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`

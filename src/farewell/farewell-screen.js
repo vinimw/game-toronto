@@ -14,21 +14,22 @@ const MARKUP=`
   <p class="fw-paused" hidden><b>Paused</b><span>Nothing moves until you go on. Press Space or Resume.</span></p>
   <div class="fw-bar" role="progressbar" aria-label="Ride to the airport" aria-valuemin="0" aria-valuemax="100"><i></i></div>`;
 
-export function createFarewellScreen(host){
+export function createFarewellScreen(host,{id='farewell-ride',label='Ride to the airport',kicker='Heading to the airport'}={}){
   let root=null,shown=null;
   const find=selector=>root.querySelector(selector);
   const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mount(){
     root=document.createElement('section');
-    root.id='farewell-ride';root.className='farewell hidden';root.setAttribute('aria-label','Ride to the airport');
-    root.innerHTML=MARKUP;host.append(root);
+    root.id=id;root.className='farewell hidden';root.setAttribute('aria-label',label);
+    root.innerHTML=MARKUP;find('.fw-place small').textContent=kicker;find('.fw-bar').setAttribute('aria-label',label);host.append(root);
   }
   return {
     get open(){return Boolean(shown);},
     // Shows the layer for `trip` (farewell-trip.js). `onPause(paused)` tells the game to stop or go on.
-    show(trip,{onPause=()=>{}}={}){
+    show(trip,{onPause=()=>{},title=null}={}){
       if(shown)return;
       if(!root)mount();
+      if(title)find('.fw-place small').textContent=title; // Spec 0204: the bus names where it is heading
       const line=find('.fw-line'),draft=find('.fw-draft'),button=find('.fw-pause'),card=find('.fw-paused'),before=document.activeElement;
       let shownId=null;
       const sync=()=>{
