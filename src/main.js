@@ -126,15 +126,7 @@ if(debugPanel){
 const mobile=matchMedia('(pointer: coarse)').matches;
 const hud=createHud();
 const touchHud=matchMedia('(max-width: 600px), (pointer: coarse) and (max-width: 1024px)');
-const missionToggle=$('mission-toggle');
-function setMissionExpanded(value){
-  missionToggle.setAttribute('aria-expanded',String(value));
-  $('mission-details').hidden=!value;
-}
-setMissionExpanded(!touchHud.matches);
-missionToggle.addEventListener('click',()=>setMissionExpanded($('mission-details').hidden));
-touchHud.addEventListener('change',event=>{
-  setMissionExpanded(!event.matches);
+touchHud.addEventListener('change',()=>{
   speedPanel.setCollapsed(true);
 });
 let world,stats,note;
@@ -514,7 +506,6 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
     if(world.home)gameState.markArrival('parkwood-6'); // she lives here: not a place to discover
     $('app').dataset.region=active.id;document.title=`Toronto Live · ${placeName}`;
     $('position-text').textContent=world.home?'At home':`${Math.round(avatar.root.position.x)}m E · ${Math.round(-avatar.root.position.z)}m N`;
-    $('mission-card').classList.toggle('hidden',world.home||!stats.memoryPoints.length);
     showStationObjective(world.city&&isCityRegion(active.id)?world.city:null,active.scene);
     if(mapOpen)drawExpandedMap();
   },
@@ -522,21 +513,10 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
 for(const resource of snowfall.resources)manager.sharedResources.add(resource); // spec 0172: the flakes outlive each region's scene
 updateMemoryProgress();
 function updateMemoryProgress(){
-  // The mission card is about the park's memory; the owner's own (specs 0118 and 0142) only count in the album.
-  const mission=memories.filter(memory=>memory.regionId==='high-park'),count=mission.filter(memory=>isUnlocked(memory.id)).length;
   // The button says how much of what can be found is found; the album counts its blocks, empty ones included.
   const {found,total,percent}=memoryProgress(gameState.state,memories);
   $('album-count').textContent=percent+'%';$('album-bar').style.width=percent+'%';
   $('btn-album').setAttribute('aria-label',`Open memories, ${found} of ${total} memories found`);
-  $('mission-progress').textContent=count+'/'+mission.length;
-  $('mission-progress').setAttribute('aria-label',count+' of '+mission.length+' memories');
-  if(mission.length&&count===mission.length)completeMission();
-}
-function completeMission(){
-  $('mission-short').textContent='Memory found';
-  $('mission-title').textContent='Memory found ✦';
-  $('mission-desc').textContent='A special moment is now part of your album. You can revisit it whenever you like.';
-  $('mission-state').textContent='Completed'; $('mission-state').classList.add('completed');
 }
 // Walk to High Park Station (docs/specs/0015), then Keele and Dundas West (spec 0018). Separate
 // from the memory mission: arrivals are stored in `progress.arrivals`, never in the album.
