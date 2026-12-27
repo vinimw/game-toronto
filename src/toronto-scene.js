@@ -292,7 +292,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     drivable:(x,z)=>Boolean(streaming.handleAt?.(x,z)?.corridor)&&!world.city?.waterSurfaces?.blocked(x,z)});
   if(ambient)scene.add(ambient.root);
   const onTrack=(x,z)=>x>QUAY_CROSSING[0]&&x<QUAY_CROSSING[2]&&z>QUAY_CROSSING[1]&&z<QUAY_CROSSING[3]&&Boolean(quay?.root.visible)&&quay.traffic.cars.some(c=>Math.abs(c.x-x)<6&&Math.abs(c.z-z)<6&&carDistance(c,[x,z])<1.55);
-  const spadinaCar=spadinaLine?createStreetcarService({scene,line:spadinaLine,quality,obstacles:physicalObstacles,count:12,boarding:false,id:'spadina-streetcar',crossing:{box:QUAY_CROSSING,blocked:onTrack}}):null;
+  const spadinaCar=spadinaLine?createStreetcarService({scene,line:spadinaLine,quality,obstacles:physicalObstacles,canStand:([x,z])=>!physicalObstacles.query(x,z,.38),count:12,id:'spadina-streetcar',crossing:{box:QUAY_CROSSING,blocked:onTrack}}):null;
   if(spadinaCar)tramsOnQuay=()=>spadinaCar.onCrossing();
   quay?.setTrams(tramsOnQuay);
   if(waterfront){scene.add(waterfront.root);obstacles.push(...waterfront.obstacles);cameraObstacles.push(...waterfront.cameraObstacles);}

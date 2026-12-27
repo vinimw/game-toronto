@@ -859,8 +859,10 @@ $('action-btn').addEventListener('click',interact);
 // Spec 0099: the 512 St Clair streetcar. streetcar-ride.js decides when she may step in or out; this moves her with the car, turns the
 // camera with it and writes the labels. Riding locks her movement, not the camera.
 let streetcarAction=null,streetcarCheck=0,streetcarSaved=null;
-const streetcarService=()=>stats?.streaming?.streetcar??null;
-const ridingStreetcar=()=>Boolean(streetcarService()?.ride.active);
+// Spec 0202: two lines can be boarded, the 512 on St Clair Ave and the 510 on Spadina Ave. `streetcarService()` is the one she rides now.
+const streetcarServices=()=>[stats?.streaming?.streetcar,stats?.streaming?.spadinaCar].filter(Boolean);
+const streetcarService=()=>streetcarServices().find(s=>s.ride.active)??null;
+const ridingStreetcar=()=>Boolean(streetcarService());
 // The streetcar's own view (streetcar-camera.js): `streetcarBlend` goes to 1 as she steps in and back to 0 (her camera) once she is out.
 const streetcarView=createStreetcarView();
 let streetcarBlend=0,streetcarShot=null;
@@ -895,26 +897,30 @@ function rideStreetcar(dt){
     const visited={'St Clair Station':'st-clair-station','St Clair West Station':'st-clair-west-station'}[stop?.name];
     if(visited)gameState.markStationVisited(visited);
   }
-  if(pose.done){endStreetcarRide();showToast(`${stop?.name??'St Clair Ave'} · St Clair streetcar`,3500);}
+  if(pose.done){endStreetcarRide();showToast(`${stop?.name??service.line.street+' Ave'} · ${service.line.street} streetcar`,3500);}
 }
 // What the action button offers at the streetcar, and the line above it (the wait on a platform, the next stop aboard).
 function updateStreetcarHud(dt,blocked){
-  const service=streetcarService(),show=Boolean(service)&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy&&!farewellRide;
+  const services=streetcarServices(),show=services.length>0&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy&&!farewellRide;
   streetcarAction=null;
-  let text='';
-  if(show&&service.ride.active){
-    const {ride}=service,stop=ride.next;
+  let text='',number='512';
+  const riding=streetcarService();
+  if(show&&riding){
+    const service=riding,{ride}=service,stop=ride.next;number=service.line.number;
     if(ride.canAlight)streetcarAction={label:'Get off · '+ride.car.stop.name,run:()=>ride.alight()};
-    text=ride.phase!=='riding'||!stop?'St Clair':ride.car.stop?`${stop.name} · ${ride.car.state==='open'?'doors open':ride.car.state==='opening'?'doors opening':'doors closing'}`:`Next stop · ${stop.name}`;
+    text=ride.phase!=='riding'||!stop?service.line.street:ride.car.stop?`${stop.name} · ${ride.car.state==='open'?'doors open':ride.car.state==='opening'?'doors opening':'doors closing'}`:`Next stop · ${stop.name}`;
   }else if(show&&!blocked){
-    const at=[avatar.root.position.x,avatar.root.position.z],offer=service.offer(at);
-    if(offer)streetcarAction={label:'Board streetcar · to '+offer.stop.towards,run:()=>boardStreetcar(service)};
-    const stop=offer?.stop??service.waitingAt(at);
-    if(stop)text=offer?`${stop.name} · doors open`:stop.last?'Last stop · board on the other platform':`To ${stop.towards} · ${waitLabel(service.sim.wait(stop))}`;
+    const at=[avatar.root.position.x,avatar.root.position.z];
+    for(const service of services){
+      const offer=service.offer(at),stop=offer?.stop??service.waitingAt(at);
+      if(offer)streetcarAction={label:'Board streetcar · to '+offer.stop.towards,run:()=>boardStreetcar(service)};
+      if(stop){text=offer?`${stop.name} · doors open`:stop.last?'Last stop · board on the other platform':`To ${stop.towards} · ${waitLabel(service.sim.wait(stop))}`;number=service.line.number;break;}
+    }
   }
   streetcarCheck-=dt;
   const label=$('streetcar-label');
   if(label.textContent!==text&&(streetcarCheck<=0||streetcarAction||!text)){label.textContent=text;streetcarCheck=.5;}
+  if(text)$('streetcar-badge').textContent=number;
   $('streetcar-info').classList.toggle('hidden',!text);
 }
 // Spec 0074 (V8): the ferry. The state machine is ferry-transport.js; this is its player, camera and
@@ -2482,7 +2488,7 @@ if(reviewCapture)window.openMetroArrivalReview=id=>{
   showMetro(station);
 };
 if(reviewCapture)window.ferryReview=()=>({terminals:ferryTerminals,near:nearFerry?.id??null,state:ferryTransport?.snapshot()??null,busy:ferryBusy,docked:stats?.streaming?.ferry?.docked??null,barriers:(stats?.streaming?.ferry?.barriers??[]).map(b=>({id:b.id,visible:b.arm.visible,solid:Boolean(stats.physicalObstacles.list().find(o=>o.id===b.obstacle.id))})),boat:(v=>v?{x:v.root.position.x,y:v.root.position.y,z:v.root.position.z,yaw:v.root.rotation.y}:null)(stats?.streaming?.ferry?.vessel)});
-if(reviewCapture)window.streetcarReview=()=>{const s=streetcarService();return s&&{...s.stats,service:s,info:$('streetcar-label').textContent,action:streetcarAction?.label??null};};
+if(reviewCapture)window.streetcarReview=(which='')=>{const s=streetcarService()??(which==='spadina'?stats?.streaming?.spadinaCar:stats?.streaming?.streetcar)??null;return s&&{...s.stats,service:s,info:$('streetcar-label').textContent,action:streetcarAction?.label??null};};
 if(reviewCapture)window.spadinaReview=place=>{ // spec 0138: the 510, and one of them put on the track nearest to `place`
   const service=stats?.streaming?.spadinaCar;if(!service)return null;
   if(place){const s=service.line.route.project(place).s,next=service.line.stops.findIndex(t=>t.s>s);Object.assign(service.sim.cars[0],{s,next:next<0?service.line.stops.length:next,v:6,state:'running',hidden:false,door:0,stop:null});}
