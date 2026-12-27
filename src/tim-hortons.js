@@ -57,7 +57,7 @@ const RED=0xc8102e,CREAM=0xf1e6cf,BROWN=0x5a3b2c,DARK=0x2b211d,WOOD=0x8a5a3c,BRI
 const box=new THREE.BoxGeometry(1,1,1);
 // Local frame of one store: x along the wall (left to right as seen from the street), y up, z out from the wall.
 function addStore(parts,s,y0){
-  const {solid,lit,glass,board}=parts,W=Math.min(s.w,7.2),P=TIM.glass,yaw=Math.atan2(s.nx,s.nz),half=W/2,door=TIM.door/2;
+  const {solid,lit,glass,board}=parts,W=Math.min(s.w,7.2),P=s.depth??TIM.glass,yaw=Math.atan2(s.nx,s.nz),half=W/2,door=TIM.door/2;
   // `handed`: mirrors x so the sign reads left to right whichever way the wall's outline was drawn.
   const handed=(s.ux*s.nz-s.uz*s.nx)>0?1:-1;
   const world=(x,zz)=>{const l=x*handed;return [s.x+s.ux*l+s.nx*zz,s.z+s.uz*l+s.nz*zz];};
@@ -118,26 +118,38 @@ function addStore(parts,s,y0){
   b(-half,half,yb-.14,yb,P+A-.03,P+A+.01,RED);
 }
 
-// One sector's storefronts: four meshes (opaque, lit, glass, sign), however many shops it holds. The Broadway one keeps its own frontage (spec 0082).
-export function buildTimHortonsStores(sector,quality='high',stores=storeSector(sector)){
-  // Spec 0198: where the building's own storefront already carries the Tim Hortons (toronto-buildings.js), nothing is added in front of it.
-  const list=stores.filter(s=>!s.existing&&!TIM_HORTONS_DRAWN.has(s.id));
-  if(!list.length)return null;
-  const parts={solid:new Batch(),lit:new Batch(),glass:new Batch(),board:new Batch()};
-  for(const s of list)addStore(parts,s,groundY(s.x,s.z));
-  const root=new THREE.Group();root.name='tim-hortons:stores:'+sector;
+// Spec 0198 (revisão 2): the same shopfront set INTO a building (toronto-buildings.js): the glass sits at the wall line and the room
+// lies behind it, inside the footprint, so the interior is real and seen through the glass. `depth`: how deep the room is.
+export const timParts=()=>({solid:new Batch(),lit:new Batch(),glass:new Batch(),board:new Batch()});
+export function addTimFront(parts,frame,y0,depth=2.6){
+  const back=depth+.15; // the glass stands .15 m behind the wall line
+  addStore(parts,{...frame,x:frame.x-frame.nx*back,z:frame.z-frame.nz*back,depth},y0);
+}
+export function timMeshes(parts,quality,name){
+  const root=new THREE.Group();root.name='tim-hortons:'+name;
   const owned=[],mats=[];
-  const mesh=(batch,material,name)=>{
+  const mesh=(batch,material,part)=>{
+    if(batch.empty)return;
     const geometry=batch.geometry();owned.push(geometry);mats.push(material);
-    const m=new THREE.Mesh(geometry,material);m.name='tim-hortons:'+name;
-    m.castShadow=name==='solid'&&quality!=='low';m.receiveShadow=name==='solid';root.add(m);
+    const m=new THREE.Mesh(geometry,material);m.name='tim-hortons:'+part;
+    m.castShadow=part==='solid'&&quality!=='low';m.receiveShadow=part==='solid';root.add(m);
   };
   mesh(parts.solid,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.02,side:THREE.DoubleSide}),'solid');
   mesh(parts.lit,new THREE.MeshBasicMaterial({vertexColors:true}),'lit');
   mesh(parts.glass,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.08,metalness:.2,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide}),'glass');
   const texture=sign();
   mesh(parts.board,new THREE.MeshBasicMaterial(texture?{map:texture,side:THREE.DoubleSide}:{color:RED,side:THREE.DoubleSide}),'sign');
-  const triangles=parts.solid.triangles+parts.lit.triangles+parts.glass.triangles+parts.board.triangles;
-  return {root,mesh:root,triangles,count:list.length,obstacles:list.map(storeObstacle),
+  return {root,triangles:parts.solid.triangles+parts.lit.triangles+parts.glass.triangles+parts.board.triangles,
     dispose(){root.removeFromParent();for(const g of owned)g.dispose();for(const m of mats)m.dispose();}};
+}
+
+// One sector's storefronts: four meshes (opaque, lit, glass, sign), however many shops it holds. The Broadway one keeps its own frontage (spec 0082).
+export function buildTimHortonsStores(sector,quality='high',stores=storeSector(sector)){
+  // Spec 0198: where the building itself carries the hollow shopfront (toronto-buildings.js), nothing is added in front of it.
+  const list=stores.filter(s=>!s.existing&&!TIM_HORTONS_DRAWN.has(s.id));
+  if(!list.length)return null;
+  const parts=timParts();
+  for(const s of list)addStore(parts,s,groundY(s.x,s.z));
+  const built=timMeshes(parts,quality,'stores:'+sector);
+  return {root:built.root,mesh:built.root,triangles:built.triangles,count:list.length,obstacles:list.map(storeObstacle),dispose:built.dispose};
 }

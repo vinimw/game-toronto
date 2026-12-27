@@ -1,3 +1,5 @@
+import {addTimFront,timParts,timMeshes} from './tim-hortons.js';
+import {TIM_HORTONS_STORES} from './tim-hortons-stores.js';
 import * as THREE from 'three';
 import {nearSegment,seeded} from './geo.js';
 import {normalizeRing,centroid} from './building-shape.js';
@@ -130,6 +132,8 @@ export function planBuilding(feature,world){
   // Spec 0096: a shop node more than 3 m outside the outline's box can be neither inside nor an orphan of it (a cheap test first).
   const box=source.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Math.max(b[2],x),Math.max(b[3],z)],[Infinity,Infinity,-Infinity,-Infinity]);
   const shops=(world.city?.points??[]).filter(p=>p.type==='storefront'&&p.x>box[0]-3.5&&p.x<box[2]+3.5&&p.z>box[1]-3.5&&p.z<box[3]+3.5&&(pointIn([p.x,p.z],source)||orphan(p)));
+  // Spec 0198: a mapped Tim Hortons belongs to the building it was planned on, whichever wall its node sits near.
+  for(const t of TIM_BY_BUILDING.get(feature.osmId)??[])if(!shops.some(p=>p.osmId===t.id))shops.push({type:'storefront',x:t.x-t.nx*.3,z:t.z-t.nz*.3,osmId:t.id,tags:{name:'Tim Hortons',shop:'coffee'}});
   const edges=ring.map((a,i)=>{
     const b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     const normal=[(b[1]-a[1])/(length||1),-(b[0]-a[0])/(length||1)];
@@ -161,13 +165,13 @@ export function planBuilding(feature,world){
   if(type==='mainstreet')for(const edge of front.filter(e=>main(e.roadClass)&&e.distance<15&&e.length>=3.5))shopEdges.set(edge.index,null);
   // Spec 0083 (revisão 2): with world.v15 every mapped shop gets its own unit (`units`: the shops of each edge, in order
   // along it), and an office or apartment tower has its shops in a glazed podium (`podium`).
-  const units=new Map(),podium=Boolean(world.v15)&&type==='tower'&&shops.length>0;
+  const units=new Map(),podium=(Boolean(world.v15)||shops.some(isTimHortons))&&type==='tower'&&shops.length>0;
   if((type!=='tower'||podium)&&type!=='canopy')for(const shop of shops){
     const facingStreet=front.length?front:edges.filter(e=>e.length>=3);
     const edge=facingStreet.reduce((best,e)=>nearSegment([shop.x,shop.z],e.a,e.b)<nearSegment([shop.x,shop.z],best.a,best.b)?e:best,facingStreet[0]);
     if(!edge)continue;
     if(!shopEdges.get(edge.index))shopEdges.set(edge.index,shop);
-    if(world.v15){if(!units.has(edge.index))units.set(edge.index,[]);units.get(edge.index).push(shop);}
+    if(world.v15||isTimHortons(shop)){if(!units.has(edge.index))units.set(edge.index,[]);units.get(edge.index).push(shop);}
   }
   for(const [index,list] of units){const e=edges[index],d=[(e.b[0]-e.a[0])/(e.length||1),(e.b[1]-e.a[1])/(e.length||1)];
     list.sort((p,q)=>((p.x-e.a[0])*d[0]+(p.z-e.a[1])*d[1])-((q.x-e.a[0])*d[0]+(q.z-e.a[1])*d[1]));}
@@ -404,6 +408,7 @@ const TRIM=new THREE.Color(0xd9d0bd),STONE=new THREE.Color(0xc9bfab),DARK=new TH
 const SLAB=new THREE.Color(0xe9ebe9),CONCRETE_GREY=new THREE.Color(0xe0dbd0),DARK_GLASS=new THREE.Color(0x9aa6ab),SILL=new THREE.Color(0xd6ccb8),BASE=new THREE.Color(0x9a958c),UNIT=new THREE.Color(0xb4b2ad);
 
 // Spec 0198: a Tim Hortons keeps the building's own storefront, in the brand's red with its script name; it is never a separate shell.
+const TIM_BY_BUILDING=new Map();for(const t of TIM_HORTONS_STORES)if(!t.standalone&&!t.existing){if(!TIM_BY_BUILDING.has(t.osm))TIM_BY_BUILDING.set(t.osm,[]);TIM_BY_BUILDING.get(t.osm).push(t);}
 export const isTimHortons=shop=>/^tim hortons$/i.test(shop?.tags?.name??'')||/^tim hortons$/i.test(shop?.tags?.brand??'');
 const TIM_RED=new THREE.Color(0xc8102e);
 export const TIM_STOREFRONTS=new Set(); // OSM ids of the Tim Hortons that got a storefront in this building pass (DEV: inspectTimHortonsStorefronts)
@@ -439,7 +444,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const phantoms=(world.containers??[]).map(f=>planBuilding(f,world)).filter(Boolean);
   const kept=trimNested([...phantoms,...planned].map(plan=>({ring:plan.ring,y0:plan.minY??0,y1:plan.totalHeight,plan,phantom:phantoms.includes(plan)})));
   const plans=kept.filter(v=>!v.phantom).map(v=>{if(v.y0>(v.plan.minY??0)+.01)v.plan.minY=v.y0;return v.plan;});
-  const brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch(),condo=new Batch(),precast=new Batch();
+  const timFront=timParts(),brick=new Batch(),plain=new Batch(),shopfront=new Batch(),tower=new Batch(),trim=new Batch(),signs=new Batch(),curtain=new Batch(),condo=new Batch(),precast=new Batch();
   const outlines=plans.map(p=>p.ring);
   const allShops=[], customSigns=[], customShopIds=new Set();
   const box=new THREE.BoxGeometry(1,1,1);
@@ -469,7 +474,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     for(let k=0;k<n;k++){
       const pa=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n],pb=[a[0]+(b[0]-a[0])*(k+1)/n,a[1]+(b[1]-a[1])*(k+1)/n],l=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]);
       storefront(pa,pb,normal,y0,plan,l,list[k]);
-      if(plan.awning||isTimHortons(list[k]))awning(pa,pb,normal,y0,isTimHortons(list[k])?0xc8102e:unitAwning(plan,k));
+      if(plan.awning&&!isTimHortons(list[k]))awning(pa,pb,normal,y0,unitAwning(plan,k));
       allShops.push({shop:list[k]??null,a:pa,b:pb,normal,y0,plan});
     }
   };
@@ -633,7 +638,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
       if(party||length<2.2){wall(plain,a,b,y0,top,normal,tint,6,6.2);continue;}
       if(shop){
         if(plan.units?.size)shopUnits(plan,i,a,b,normal,y0);
-        else{const one=plan.shopEdges.get(i);storefront(a,b,normal,y0,plan,length,one);if(plan.awning||isTimHortons(one))awning(a,b,normal,y0,isTimHortons(one)?0xc8102e:plan.awning);allShops.push({shop:plan.shopEdges.get(i),a,b,normal,y0,plan});}
+        else{const one=plan.shopEdges.get(i);storefront(a,b,normal,y0,plan,length,one);if(plan.awning&&!isTimHortons(one))awning(a,b,normal,y0,plan.awning);allShops.push({shop:plan.shopEdges.get(i),a,b,normal,y0,plan});}
         wall(brick,a,b,y0+plan.ground,top,normal,tint,6,plan.storey*2);
         ledge(a,b,y0+plan.ground+.05,.22,.18,STONE);
         windowTrim(a,b,normal,y0+plan.ground,y1,plan.storey);
@@ -668,7 +673,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
     for(const {pa,pb,floor,low} of list){
       const wide=Math.hypot(pb[0]-pa[0],pb[1]-pa[1]);
       if(shop){
-        const one=plan.shopEdges.get(index);storefront(pa,pb,normal,floor,plan,wide,one);if(plan.awning||isTimHortons(one))awning(pa,pb,normal,floor,isTimHortons(one)?0xc8102e:plan.awning);
+        const one=plan.shopEdges.get(index);storefront(pa,pb,normal,floor,plan,wide,one);if(plan.awning&&!isTimHortons(one))awning(pa,pb,normal,floor,plan.awning);
         // The step under the glass, and the floor of the recess.
         const back=q=>[q[0]-normal[0]*.5,q[1]-normal[1]*.5],ia=back(pa),ib=back(pb),stone=new THREE.Color(0x77726a);
         trim.quad([pa[0],low,pa[1]],[pb[0],low,pb[1]],[pb[0],floor+.02,pb[1]],[pa[0],floor+.02,pa[1]],stone,[normal[0],0,normal[1]]);
@@ -773,6 +778,15 @@ export function buildTorontoBuildings(world,features,quality='high'){
   const storefront=(a,b,normal,y0,plan,length,shop=null)=>{
     const tim=isTimHortons(shop);if(tim&&shop.osmId!=null)TIM_STOREFRONTS.add(shop.osmId);
     const signColor=tim?TIM_RED:plan.signColor;
+    if(tim&&length>=3.2){ // spec 0198: a hollow shopfront with a real room behind the glass, centred on the shop
+      let t0=0,t1=length;
+      const dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
+      if(length>8){const w=7.2,t=(shop.x-a[0])*dx+(shop.z-a[1])*dz;t0=Math.max(0,Math.min(length-w,t-w/2));t1=t0+w;
+        for(const [u0,u1] of [[0,t0],[t1,length]])if(u1-u0>.4)storefront([a[0]+dx*u0,a[1]+dz*u0],[a[0]+dx*u1,a[1]+dz*u1],normal,y0,plan,u1-u0,null);}
+      const w=t1-t0,m=(t0+t1)/2,c=[a[0]+dx*m,a[1]+dz*m];
+      addTimFront(timFront,{x:c[0],z:c[1],nx:normal[0],nz:normal[1],ux:dx,uz:dz,w},y0,Math.min(2.6,Math.max(1.4,plan.depth??2.6)));
+      return;
+    }
     const ia=[a[0]-normal[0]*RECESS,a[1]-normal[1]*RECESS],ib=[b[0]-normal[0]*RECESS,b[1]-normal[1]*RECESS];
     wall(shopfront,ia,ib,y0,y0+plan.ground,normal,signColor,7.2,4.2);
     const dark=new THREE.Color(0x2c2b29),reveal=new THREE.Color(0x4a4743),yaw=-Math.atan2(b[1]-a[1],b[0]-a[0]),d=[(b[0]-a[0])/length,(b[1]-a[1])/length];
@@ -952,7 +966,7 @@ export function buildTorontoBuildings(world,features,quality='high'){
   }
   Batch.lift=0;
   // Shop signs: one atlas, one quad per named shop on its storefront.
-  const named=[...allShops.filter(s=>s.shop?.tags?.name&&!customShopIds.has(s.shop.osmId)).map(s=>isTimHortons(s.shop)?({...s,tags:s.shop.tags,color:'#c8102e',ink:'#fff8ea',script:true}):({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()})),...customSigns];
+  const named=[...allShops.filter(s=>s.shop?.tags?.name&&!customShopIds.has(s.shop.osmId)&&!isTimHortons(s.shop)).map(s=>isTimHortons(s.shop)?({...s,tags:s.shop.tags,color:'#c8102e',ink:'#fff8ea',script:true}):({...s,tags:s.shop.tags,color:'#'+s.plan.signColor.getHexString()})),...customSigns];
   const atlas=named.length?signAtlas(named,quality==='low'?512:1024):null;
   named.forEach((s,i)=>{
     if(s.at){
@@ -994,12 +1008,14 @@ export function buildTorontoBuildings(world,features,quality='high'){
   if(!condo.empty)mesh(condo,tintedMaterial(sharedTex('condo-glass',Math.min(512,size),condoTexture),{roughness:.35,metalness:.12,glow:windowGlow('condo-glass',Math.min(512,size),condoTexture,[2,2],.5)}),'toronto:condo-glass');
   if(!curtain.empty)mesh(curtain,tintedMaterial(sharedTex('curtain-wall',Math.min(512,size),curtainTexture),{roughness:.25,metalness:.3,glow:windowGlow('curtain-wall',Math.min(512,size),curtainTexture,[4,2],.6)}),'toronto:curtain-walls');
   mesh(trim,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),'toronto:trim');
+  const timBuilt=timFront.solid.empty&&timFront.board.empty?null:timMeshes(timFront,quality,'fronts');
+  if(timBuilt)root.add(timBuilt.root);
   if(atlas)mesh(signs,new THREE.MeshStandardMaterial({map:tex(atlas.texture),roughness:.5,emissive:0xffffff,emissiveMap:atlas.texture,emissiveIntensity:.12}),'toronto:signs');
   const signLight=root.children.find(m=>m.name==='toronto:signs')?.material;
   if(signLight){signLight.onBeforeCompile=shader=>{shader.uniforms.signNight=night.amount;shader.fragmentShader='uniform float signNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n\ttotalEmissiveRadiance*=1.+signNight*7.;');};signLight.customProgramCacheKey=()=>'toronto-signs-night';}
   root.userData={system:'toronto-buildings',representation:'OSM footprints, levels and parts; facades, porches, awnings and colours are illustrative inferences from street-level reference'};
   const counts={};for(const plan of plans)counts[plan.type]=(counts[plan.type]??0)+1;
   return {root,plans,stats:{buildings:plans.length,types:counts,signs:named.length,
-    triangles:[brick,plain,shopfront,tower,trim,signs,curtain,condo,precast].reduce((n,b)=>n+b.triangles,0),drawCalls:root.children.length},
-  dispose(){root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();for(const l of leases)l.release();}};
+    triangles:[brick,plain,shopfront,tower,trim,signs,curtain,condo,precast].reduce((n,b)=>n+b.triangles,0)+(timBuilt?.triangles??0),drawCalls:root.children.length},
+  dispose(){timBuilt?.dispose();root.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();for(const l of leases)l.release();}};
 }

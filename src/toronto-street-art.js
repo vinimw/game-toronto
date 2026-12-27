@@ -1,3 +1,4 @@
+import {TIM_HORTONS_STORES} from './tim-hortons-stores.js';
 import * as THREE from 'three';
 import {crossingPhase,watchLights} from './crossing-signals.js';
 import {cornerPlan} from './street-corners.js';
@@ -573,6 +574,8 @@ function benchYaw(p,world,trees,yawToward){
   return yawToward(roadFrame([p.x,p.z],world).toward);
 }
 
+const TIM_CLEAR=8;
+const TIM_DOORS=TIM_HORTONS_STORES.flatMap(t=>[[t.x,t.z],[t.x+t.nx*2.2,t.z+t.nz*2.2]]);
 // `keepClear`: the gate → station walk; a mapped shelter that would stand on it is left out.
 export function furniturePlan(world,streetPlan,canopies=[],keepClear=null,portalZones=[]){
   const yawToward=([tx,tz])=>Math.atan2(tx,tz); // local +Z toward the vector
@@ -587,9 +590,13 @@ export function furniturePlan(world,streetPlan,canopies=[],keepClear=null,portal
     const along=Math.atan2(-frame.dz,frame.dx),ux=Math.cos(along),uz=-Math.sin(along);
     const footprint=(x,z)=>{const bx=x-Math.sin(yaw)*1.2,bz=z-Math.cos(yaw)*1.2;
       return [[x,z],...[-1.9,-.95,0,.95,1.9].flatMap(s=>[-.75,0,.75].map(t=>[bx+ux*s+Math.sin(yaw)*t,bz+uz*s+Math.cos(yaw)*t]))];};
+    // Spec 0198: a stop keeps TIM_CLEAR metres from the door of a Tim Hortons and from the spot where the coffee is bought.
+    const doors=TIM_DOORS.filter(d=>Math.hypot(d[0]-stop.x,d[1]-stop.z)<TIM_CLEAR+18);
+    const timFree=(x,z)=>!doors.some(d=>footprint(x,z).some(q=>Math.hypot(q[0]-d[0],q[1]-d[1])<TIM_CLEAR-2));
     let shift=0;
-    if(portalZones.length&&zoneHitAny(portalZones,footprint(stop.x,stop.z),.15)){
-      shift=[3,-3,4.5,-4.5,6,-6,8,-8].find(s=>!zoneHitAny(portalZones,footprint(stop.x+ux*s,stop.z+uz*s),.15));
+    const portalHit=(x,z)=>portalZones.length&&zoneHitAny(portalZones,footprint(x,z),.15);
+    if(portalHit(stop.x,stop.z)||!timFree(stop.x,stop.z)){
+      shift=[3,-3,4.5,-4.5,6,-6,8,-8,10,-10,12,-12,14,-14,16,-16].find(s=>!portalHit(stop.x+ux*s,stop.z+uz*s)&&timFree(stop.x+ux*s,stop.z+uz*s));
     }
     const moved=shift!==undefined,sx=stop.x+ux*(shift??0),sz=stop.z+uz*(shift??0);
     const shelter=stop.tags.shelter==='yes'&&!underCanopy([stop.x,stop.z])&&!blocks&&moved;
