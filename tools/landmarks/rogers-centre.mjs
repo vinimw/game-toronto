@@ -8,6 +8,7 @@
 // panel seam positions (quarters along the bowl's long axis), rib spacing, pilaster rhythm, gate
 // portal size, the panel-edge fascia (3.4 m), the concourse band (9–11.5 m), sign height (3 m), the seam lip, podium fin rhythm (6 m), the upper concourse window band. No sculptures (artworks are not replicated), no interior.
 import * as THREE from 'three';
+import {ROGERS_CENTRE_MEMORY} from '../../src/rogers-centre-memory.js';
 import {Batch,mat,faces,prism,loft} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
 import {textBoxes} from './letters.mjs';
@@ -28,6 +29,17 @@ const M={
   sign:mat('sign-red',0xd0181f,{roughness:.45,emissive:0x5a0808}),
   portal:mat('gate-portal',0x1f2326,{roughness:.7}),
   cap:mat('roof-membrane',0x7d7f7b,{roughness:.95}),
+  // Spec 0193: Gate 14 on Blue Jays Way (the leaning concrete tower with the glass wall and the blue banner).
+  banner:mat('gate-banner',0x0d3f9b,{roughness:.55,emissive:0x04122e}),
+  white:mat('gate-letters',0xf4f4f0,{roughness:.5,emissive:0x303030}),
+  leaf:mat('gate-leaf',0xd8301f,{roughness:.55,emissive:0x400a05,side:THREE.DoubleSide}),
+  gold:mat('gate-gold',0xc89a3c,{roughness:.45,emissive:0x2a1c05}),
+  planter:mat('gate-planter',0x8d8a82,{roughness:.9}),
+  flowers:mat('gate-flowers',0x9c3a6e,{roughness:.9}),
+  grass:mat('gate-grass',0x7b8a3c,{roughness:.9}),
+  barrier:mat('gate-barrier',0xaaa9a2,{roughness:.9}),
+  paving:mat('gate-paving',0xb9b5ab,{roughness:.9}),
+  dark:mat('gate-recess',0x15181a,{roughness:.8}),
 };
 const WALL=32;
 
@@ -76,6 +88,80 @@ function podium(B,ring,h,levels){
 }
 const area=r=>r.reduce((s,[x,z],i)=>{const [u,v]=r[(i+1)%r.length];return s+(x*v-u*z);},0)/2;
 
+// Spec 0193: Gate 14, the entrance of the west side, on Blue Jays Way. SOURCES: two street photographs of the entrance (the owner's) and the OSM outline edge it sits on. ESTIMATED: every
+// size. A leaning tower of raw concrete (34 m wide at the foot, 20 m at the top, 36 m high, 3 m deep) on the outline's west edge, a recessed doorway under a blue banner with
+// TORONTO BLUE JAYS, a blue panel with a red maple leaf at its right foot, a wall of glass over the banner and two concrete balconies at the top. The sculpture group that sits in
+// the balconies in real life is an artwork and is not replicated (as for the other sculptures, spec 0043). The gate is the one with the memory in front of it (spec 0193).
+function gate14(B,l,gate,ground){
+  const ring=ringOf(l,l.points);
+  // The outline edge nearest to the gate, on the west side: its outward normal points away from the stadium's centre.
+  const [gx,gz]=toLandmark(l,gate.point),cen=centroid(ring);let best=null;
+  for(let i=0;i<ring.length;i++){const p=ring[i],q=ring[(i+1)%ring.length],dx=q[0]-p[0],dz=q[1]-p[1],L2=dx*dx+dz*dz||1;
+    const k=Math.max(0,Math.min(1,((gx-p[0])*dx+(gz-p[1])*dz)/L2)),px=p[0]+dx*k,pz=p[1]+dz*k,d=Math.hypot(gx-px,gz-pz);
+    if(Math.hypot(dx,dz)>20&&(!best||d<best.d))best={d,p,q,at:[px,pz]};}
+  const L=Math.hypot(best.q[0]-best.p[0],best.q[1]-best.p[1]),t=[(best.q[0]-best.p[0])/L,(best.q[1]-best.p[1])/L];
+  let n=[t[1],-t[0]];if(n[0]*(best.at[0]-cen[0])+n[1]*(best.at[1]-cen[1])<0)n=[-n[0],-n[1]];
+  // Centre of the tower along the edge: level with the gate.
+  const W=[gx,gz],along=(W[0]-best.at[0])*t[0]+(W[1]-best.at[1])*t[1],origin=[best.at[0]+t[0]*along,best.at[1]+t[1]*along];
+  // Spec 0193 (revisão 3): the floor of the plaza is the ground where the memory stands (it floated 1.5 m over the lawn), and everything stands on footings 8 m deep that the ground hides.
+  const spot=toLandmark(l,ROGERS_CENTRE_MEMORY),g=ground(spot[0],spot[1]);
+  const P=(x,y,z)=>[origin[0]+t[0]*x+n[0]*z,g+y,origin[1]+t[1]*x+n[1]*z];
+  const basis=new THREE.Matrix4().makeBasis(new THREE.Vector3(t[0],0,t[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]));
+  const at=(x,y,z)=>new THREE.Matrix4().makeTranslation(...P(x,y,z)).multiply(basis);
+  const box=(material,w,h,d,x,y,z)=>B.add(material,new THREE.BoxGeometry(w,h,d),at(x,y+h/2,z+d/2).clone());
+  // A quad facing out of the solid: flipped if its normal points at `inside`.
+  const inside=P(0,12,1);
+  const quad=(pts)=>{const [a,b,c]=pts,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],nn=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+    return nn[0]*(inside[0]-a[0])+nn[1]*(inside[1]-a[1])+nn[2]*(inside[2]-a[2])>0?pts.slice().reverse():pts;};
+  const H=38,D=3.5,foot=17,top=10;
+  const half=y=>foot-(foot-top)*y/H;
+  const solid=[
+    [P(-foot,0,D),P(foot,0,D),P(top,H,D),P(-top,H,D)],  // front
+    [P(-foot,0,0),P(-foot,0,D),P(-top,H,D),P(-top,H,0)], // left lean
+    [P(foot,0,D),P(foot,0,0),P(top,H,0),P(top,H,D)],     // right lean
+    [P(-top,H,D),P(top,H,D),P(top,H,0),P(-top,H,0)],     // roof
+  ].map(quad);
+  B.add(M.concrete,faces(solid));
+  box(M.concrete,foot*2,8,D,0,-8,0);
+  // Doorway: a dark recess, glass doors and the gate number.
+  box(M.dark,20,8.4,.5,0,0,D+.02);
+  box(M.glass,18,6.2,.2,0,.4,D+.5);
+  for(let i=-4;i<=4;i++)box(M.pilaster,.25,6.4,.3,i*2.1,.4,D+.55);
+  for(const {geometry,matrix} of textBoxes('14',{height:1.1,stroke:.2,depth:.15}))B.add(M.white,geometry,at(8.2,7.2,D+.55).multiply(matrix));
+  // Blue banner over it.
+  box(M.banner,25,3.1,.6,0,9,D+.02);
+  for(const {geometry,matrix} of textBoxes('TORONTO BLUE JAYS',{height:1.25,stroke:.17,depth:.15,advance:.95}))B.add(M.white,geometry,at(0,9.9,D+.62).multiply(matrix));
+  // A glass wall over the banner (a grid of 5 by 3 panes) and its concrete frame.
+  const gw=22;box(M.glass,gw,10,.2,0,13.5,D+.02);
+  for(let i=0;i<=5;i++)box(M.pilaster,.35,10.2,.3,-gw/2+i*gw/5,13.4,D+.1);
+  for(let j=0;j<=3;j++)box(M.pilaster,gw+.3,.35,.3,0,13.5+j*10/3,D+.1);
+  // The blue panel with the red maple leaf at the right foot.
+  box(M.banner,6,12.5,.5,foot-4.6,0,D+.02);
+  const leaf=new THREE.Shape(),pts=[[0,1],[.18,.62],[.5,.7],[.42,.38],[.78,.28],[.64,.12],[.9,-.1],[.4,-.1],[.4,-.55],[.04,-.45],[0,-.9],[-.04,-.45],[-.4,-.55],[-.4,-.1],[-.9,-.1],[-.64,.12],[-.78,.28],[-.42,.38],[-.5,.7],[-.18,.62]];
+  pts.forEach(([x,y],i)=>i?leaf.lineTo(x*2.4,y*2.4):leaf.moveTo(x*2.4,y*2.4));leaf.closePath();
+  B.add(M.leaf,new THREE.ShapeGeometry(leaf),at(foot-4.6,6.6,D+.55));
+  // Two concrete balconies near the top, where the sculpture group sits (not replicated).
+  for(const [y,w] of [[24.5,13],[30,10]]){box(M.concrete,w,.9,3.2,1,y,D-.2);box(M.concrete,w,.7,.9,1,y+4.3,D+2.1);box(M.dark,w-1,3.4,.4,1,y+.9,D-.1);}
+  // The sculpture group (a simplified one: seven gilded figures leaning out of the two balconies, a
+  // pointing arm, binoculars, a camera) so the tower reads as the one in the photographs; the artwork itself is not copied.
+  const figure=(x,y,z,arm)=>{
+    B.add(M.gold,new THREE.SphereGeometry(.55,10,8),at(x,y+1.9,z));
+    B.add(M.gold,new THREE.CapsuleGeometry(.55,1.2,4,8),at(x,y+.7,z));
+    B.add(M.gold,new THREE.CylinderGeometry(.14,.14,2.2,6).rotateZ(Math.PI/2).rotateY(arm),at(x+.5,y+1.5,z+.3));
+  };
+  [-2.8,.2,3.4].forEach((dx,i)=>figure(1+dx,24.5+.9,D+1.2,i*.3-.3));
+  [-1.8,1.4,4].forEach((dx,i)=>figure(1+dx,30+.9,D+1.2,i*.4));
+  // Plaza: a shallow forecourt of 4.6 m between the tower and Blue Jays Way (a deeper one covered the bike lane and the road bends away at both ends), planters at both ends, flush with the pavement.
+  box(M.paving,30,8.02,4.6,0,-8,D);
+  for(const sx of [-1,1]){
+    box(M.planter,5,9,3,sx*12.5,-8,D+1.2);box(M.grass,4.4,.15,2.4,sx*12.5,1.0,D+1.5);
+    for(let k=0;k<4;k++)box(M.flowers,.7,.5,.7,sx*12.5+(k-1.5)*1.1,1.1,D+2.4);
+  }
+  
+  // The blue wing on the left of the banner, as in the second photograph.
+  box(M.banner,7,8.5,.4,-foot+.9,0,D+.02);
+}
+
 export function buildRogersCentre(l,detail='near',{ground=()=>0}={}){
   const B=new Batch();const near=detail==='near';
   const bowlPart=l.parts.find(p=>p.roof==='dome');
@@ -108,6 +194,7 @@ export function buildRogersCentre(l,detail='near',{ground=()=>0}={}){
     // Gate portals at the OSM gates: dark recess on the nearest stretch of the bowl or podium.
     const portal=new THREE.BoxGeometry(8,6,1.2);portal.translate(0,3,0);
     for(const g of l.entrances){
+      if(g.name==='Gate 14'){gate14(B,l,g,ground);continue;} // spec 0193: it has its own tower
       const [x,z]=toLandmark(l,g.point);let best=null;
       for(let i=0;i<n;i++){const p=edge[i],d=Math.hypot(p[0]-x,p[1]-z);if(!best||d<best.d)best={d,i};}
       const p=edge[best.i],q=edge[(best.i+1)%n],a=Math.atan2(q[1]-p[1],q[0]-p[0]);

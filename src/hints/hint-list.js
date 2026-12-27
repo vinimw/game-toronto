@@ -14,6 +14,7 @@ import {EC_ENGLISH_MEMORY} from '../ec-english-memory.js';
 import {HAY_SUSHI_MEMORY} from '../hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from '../no-frills-memory.js';
+import {ROGERS_CENTRE_MEMORY} from '../rogers-centre-memory.js';
 import {CNE_MEMORY} from '../cne-memory.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
@@ -60,6 +61,9 @@ export const HINTS=Object.freeze([
   // Spec 0192: written here, in his voice (to be confirmed by the owner).
   {memory:'no-frills',place:'No Frills, 755 Mount Pleasant Rd',go:{at:NO_FRILLS_MEMORY,radius:12},
     text:'Remember the day the snow-clearing machine made us wait? Walk to the No Frills on Mount Pleasant Rd and stop in front of the doors.'},
+  // Spec 0193: written here, in his voice (to be confirmed by the owner).
+  {memory:'rogers-centre',place:'Gate 14 of the Rogers Centre',go:{at:ROGERS_CENTRE_MEMORY,radius:12},
+    text:'Do you remember our first ball game? Go to the Rogers Centre, to the entrance on Blue Jays Way with the big blue banner, and wait for me in front of it.'},
   // Spec 0212: written here, in his voice (to be confirmed by the owner).
   {memory:'cne',place:'CNE Midway, Exhibition Place',go:{at:CNE_MEMORY,radius:12},
     text:'A hot day, a chair in the sky and a soccer game I should have skipped. Walk down the CNE Midway to the middle of the lane, just short of the FOOD & TREATS arch.'},

@@ -10,6 +10,7 @@ import {EC_ENGLISH_MEMORY} from './ec-english-memory.js';
 import {HAY_SUSHI_MEMORY} from './hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from './the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from './no-frills-memory.js';
+import {ROGERS_CENTRE_MEMORY} from './rogers-centre-memory.js';
 import {CNE_MEMORY} from './cne-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
@@ -110,6 +111,9 @@ localizeMemory({id:'the-parker',number:19,regionId:'toronto',kind:'toronto',rari
 // Spec 0192: the twentieth waits on the pavement in front of the door of No Frills (Mount Pleasant Rd), with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
 localizeMemory({id:'no-frills',number:20,regionId:'toronto',kind:'toronto',rarity:'normal',place:'No Frills, 755 Mount Pleasant Road',texts:LOCKED_TEXTS,style:'postcard',
   scene:'no-frills',image:{src:'/assets/memories/no-frills-illustration.webp'},cover:{src:'/assets/memories/album/no-frills.webp'},motion:'no-frills',at:NO_FRILLS_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0193: the twenty-first waits on the pavement in front of Gate 14 of the Rogers Centre (spec 0193), with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
+localizeMemory({id:'rogers-centre',number:21,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Rogers Centre, 1 Blue Jays Way',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'rogers-centre',image:{src:'/assets/memories/rogers-centre-illustration.webp'},cover:{src:'/assets/memories/album/rogers-centre.webp'},motion:'rogers-centre',at:ROGERS_CENTRE_MEMORY,radius:4,visual:'glow',demo:false}),
 // Spec 0212: the twenty-second waits in the middle of the CNE Midway lane, with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here (and `rarity`) if he does.
 localizeMemory({id:'cne',number:22,regionId:'toronto',kind:'toronto',rarity:'normal',place:'CNE Midway, Exhibition Place',texts:LOCKED_TEXTS,style:'postcard',
   scene:'cne',image:{src:'/assets/memories/cne-illustration.webp'},cover:{src:'/assets/memories/album/cne.webp'},motion:'cne',at:CNE_MEMORY,radius:4,visual:'glow',demo:false})];

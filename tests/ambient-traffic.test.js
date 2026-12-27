@@ -108,6 +108,17 @@ test('a street whose sector is not built has no cars, and a car whose street goe
   for(let i=0;i<20*120;i++){sim.step(.05,avatar,{sees:()=>false});for(const c of sim.cars)assert.ok(c.x<=40,'never east of the built part');}
 });
 
+test('Spec 0208: a car she can see never drives onto ground whose street is not built, it stops short and is taken off',()=>{
+  const net=buildRoadNet(grid()),avatar=[-120,0];
+  const sim=createAmbient(net,{maxCars:14,seed:11,drivable:x=>x<=0});
+  let stopped=0;
+  for(let i=0;i<20*300;i++){
+    sim.step(.05,avatar,{sees:x=>x>-100}); // born out of view in the west, seen once it nears the cut
+    for(const c of sim.cars){assert.ok(c.x<=.5,'no seen car is east of the built part: '+c.x);if(c.unbuilt&&c.v<.1)stopped++;}
+  }
+  assert.ok(stopped>0,'some car waited at the cut');
+});
+
 test('a solid thing in the way stops the car, and a street that stays blocked is given up',()=>{
   const net=buildRoadNet(grid(),{bad:new Set()}),avatar=[0,0];
   const sim=createAmbient(net,{maxCars:8,seed:4,solid:(x,z)=>x>200&&x<260&&Math.abs(z)<14});
