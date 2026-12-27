@@ -30,6 +30,7 @@ import {noFrillsAnchors} from './no-frills.js';
 import {ALL_SHOPS,villageShopAnchors} from './village-shops.js';
 import {plazaObstacles,plazaAnchors} from './tower-hill-plaza.js';
 import {libraryAnchors,libraryObstacles} from './wychwood-library.js';
+import {referenceLibraryAnchors,referenceLibraryObstacles} from './reference-library.js'; // spec 0208
 import {izakayaObstacles} from './baldwin-23.js';
 import {BSS_ID,schoolObstacles,schoolAnchors} from './bishop-strachan.js';
 import {eglintonWestAnchors} from './eglinton-west.js';
@@ -76,6 +77,7 @@ export const LANDMARK_MODELS={
 for(const {id} of ALL_SHOPS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:300};
 for(const [id,far] of [['bmo-field',true],['coca-cola-coliseum',true],['princes-gates',false],['billy-bishop-terminal',true]])LANDMARK_MODELS[id]={...(far?{far:`assets/landmarks/${id}-far.glb`}:{}),near:`assets/landmarks/${id}-near.glb`,nearRadius:400}; // spec 0133
 LANDMARK_MODELS['wychwood-library']={far:'assets/landmarks/wychwood-library-far.glb',near:'assets/landmarks/wychwood-library-near.glb',nearRadius:300}; // spec 0091
+LANDMARK_MODELS['toronto-reference-library']={far:'assets/landmarks/toronto-reference-library-far.glb',near:'assets/landmarks/toronto-reference-library-near.glb',nearRadius:450}; // spec 0208
 LANDMARK_MODELS['tower-hill-plaza']={near:'assets/landmarks/tower-hill-plaza-near.glb',nearRadius:300}; // spec 0088
 for(const id of BROADWAY_IDS)LANDMARK_MODELS[id]={far:`assets/landmarks/${id}-far.glb`,near:`assets/landmarks/${id}-near.glb`,nearRadius:350};
 LANDMARK_MODELS[BSS_ID]={far:`assets/landmarks/${BSS_ID}-far.glb`,near:`assets/landmarks/${BSS_ID}-near.glb`,nearRadius:350}; // spec 0104
@@ -121,6 +123,7 @@ export function landmarkObstacles(data){
     if(l.id==='st-monicas-church')out.push(...churchFrontObstacles(l));
     if(l.id===BSS_ID)out.push(...schoolObstacles(l)); // spec 0104: the north wings, fences, hedges, gates and furniture
     if(l.id==='wychwood-library')out.push(...libraryObstacles()); // spec 0091: the planter
+    if(l.id==='toronto-reference-library')out.push(...referenceLibraryObstacles(l)); // spec 0208: none beyond the outline (the entrance is a recess)
     if(l.id==='second-cup')out.push(...secondCupObstacles(l)); // spec 0085 (revisão 2): the patio tables
     if(l.id==='street-grill-bar')out.push(...streetGrillObstacles(l)); // spec 0083: the patio fence and the easel
     if(l.id==='japanese-yakitori-izakaya')out.push(...izakayaObstacles(l)); // revisão 1: the deck's planter boxes
@@ -220,7 +223,7 @@ export function buildLandmarks(data,{groundY=()=>0,evening=false}={}){
   const stats=()=>items.map(i=>({id:i.id,origin:[i.x,i.z],ground:i.group.position.y,far:Boolean(i.far),near:Boolean(i.near),loading:Boolean(i.loadingNear),error:i.error}));
   // Spec 0078: the interaction anchors of The Parker and its park (content pending; nothing acts on them yet).
   const anchors=[...broadwayAnchors(data?.landmarks),...schoolAnchors(data?.landmarks),...parkerAnchors(data?.landmarks),...line5Anchors(data?.landmarks),...parkwoodAnchors(data?.landmarks),...eglintonWestAnchors(data?.landmarks),...redpathRoehamptonAnchors(data?.landmarks?.find(l=>l.id==='redpath-roehampton')),
-    ...chinatownAnchors(data?.landmarks),...libraryAnchors(data?.landmarks),...casaLomaAnchors(data?.landmarks),...spadinaAnchors(data?.landmarks),...churchillAnchors(data?.landmarks),...secondCupAnchors(data?.landmarks),...loblawsAnchors(data?.landmarks),...noFrillsAnchors(data?.landmarks),...villageShopAnchors(data?.landmarks),...plazaAnchors(data?.landmarks)]; // spec 0083: Chinatown's corners and Street Grill Bar
+    ...chinatownAnchors(data?.landmarks),...libraryAnchors(data?.landmarks),...referenceLibraryAnchors(data?.landmarks),...casaLomaAnchors(data?.landmarks),...spadinaAnchors(data?.landmarks),...churchillAnchors(data?.landmarks),...secondCupAnchors(data?.landmarks),...loblawsAnchors(data?.landmarks),...noFrillsAnchors(data?.landmarks),...villageShopAnchors(data?.landmarks),...plazaAnchors(data?.landmarks)]; // spec 0083: Chinatown's corners and Street Grill Bar
   if(import.meta.env?.DEV){globalThis.inspectLandmarks=stats;globalThis.inspectLandmarkAnchors=()=>anchors;} // review hooks, dev only
   return {root,update,skyline,anchors,
     setEvening(on){evening=on;for(const item of items)for(const s of [item.far,item.near])s?.traverse(o=>{if(isLighting(o))o.visible=on;});},

@@ -11,6 +11,7 @@ import {HAY_SUSHI_MEMORY} from './hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from './the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from './no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from './rogers-centre-memory.js';
+import {REFERENCE_LIBRARY_MEMORY} from './reference-library-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -28,13 +29,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=22; // spec 0193: 21 numbered cards of the owner (No Frills is the 20th, the Rogers Centre the 21st) and the demo memory after them
+export const ALBUM_SLOTS=26; // specs 0193 and 0208: 25 numbered cards of the owner (No Frills 20th, Rogers Centre 21st, the Toronto Reference Library 25th) and the demo memory after them
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:22, // the last block, out of the way of the owner's numbered cards (spec 0193: the owner's cards go up to 21)
+  number:26, // the last block, out of the way of the owner's numbered cards (spec 0208: the owner's cards go up to 25)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -112,7 +113,12 @@ localizeMemory({id:'no-frills',number:20,regionId:'toronto',kind:'toronto',rarit
   scene:'no-frills',image:{src:'/assets/memories/no-frills-illustration.webp'},cover:{src:'/assets/memories/album/no-frills.webp'},motion:'no-frills',at:NO_FRILLS_MEMORY,radius:4,visual:'glow',demo:false}),
 // Spec 0193: the twenty-first waits on the pavement in front of Gate 14 of the Rogers Centre (spec 0193), with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
 localizeMemory({id:'rogers-centre',number:21,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Rogers Centre, 1 Blue Jays Way',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'rogers-centre',image:{src:'/assets/memories/rogers-centre-illustration.webp'},cover:{src:'/assets/memories/album/rogers-centre.webp'},motion:'rogers-centre',at:ROGERS_CENTRE_MEMORY,radius:4,visual:'glow',demo:false})];;
+  scene:'rogers-centre',image:{src:'/assets/memories/rogers-centre-illustration.webp'},cover:{src:'/assets/memories/album/rogers-centre.webp'},motion:'rogers-centre',at:ROGERS_CENTRE_MEMORY,radius:4,visual:'glow',demo:false}),
+
+
+// Spec 0208: the twenty-fifth, a rare one, waits on the pavement of Yonge St in front of the entrance of the Toronto Reference Library, with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one.
+localizeMemory({id:'reference-library',number:25,regionId:'toronto',kind:'toronto',rarity:'rare',place:'Toronto Reference Library, 789 Yonge Street',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'reference-library',image:{src:'/assets/memories/reference-library-illustration.webp'},cover:{src:'/assets/memories/album/reference-library.webp'},motion:'reference-library',at:REFERENCE_LIBRARY_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

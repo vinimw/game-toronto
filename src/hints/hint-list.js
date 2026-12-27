@@ -15,6 +15,7 @@ import {HAY_SUSHI_MEMORY} from '../hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from '../no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from '../rogers-centre-memory.js';
+import {REFERENCE_LIBRARY_MEMORY} from '../reference-library-memory.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
 
@@ -63,4 +64,7 @@ export const HINTS=Object.freeze([
   // Spec 0193: written here, in his voice (to be confirmed by the owner).
   {memory:'rogers-centre',place:'Gate 14 of the Rogers Centre',go:{at:ROGERS_CENTRE_MEMORY,radius:12},
     text:'Do you remember our first ball game? Go to the Rogers Centre, to the entrance on Blue Jays Way with the big blue banner, and wait for me in front of it.'},
+  // Spec 0208: written here, in his voice (to be confirmed by the owner).
+  {memory:'reference-library',place:'Toronto Reference Library, 789 Yonge St',go:{at:REFERENCE_LIBRARY_MEMORY,radius:12},
+    text:'Our first date was among the shelves. Walk up Yonge St to the Toronto Reference Library and stop in front of its glass entrance.'},
 ]);
