@@ -3,7 +3,7 @@
 // bus pulls in and out of a stop. It shares the game's one audio output and its sound volume.
 import {audioOutput,loudness} from '../audio-output.js';
 
-export const CRUISE=32;   // m/s: the speed at which the engine reaches its top pitch
+export const CRUISE=38;   // m/s: the speed at which the engine reaches its top pitch
 export const HEARD=140;   // metres: a bus further than this makes no sound
 export const VOICES=2;    // engines sounding at once (the nearest buses)
 export const GAINS={engine:.11,rumble:.24,air:.3,aboard:.75};

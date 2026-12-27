@@ -12,7 +12,7 @@ export const DWELL=24;       // seconds a bus stands at the kerb with its doors 
 export const ARRIVING=9;     // seconds it takes to roll in
 export const LEAVING=9;      // and to roll out again
 export const LEAD=46;        // metres of road it uses to arrive at a stop and to leave it
-export const BUS_CRUISE=32;  // m/s on a straight (about 115 km/h): quick on purpose, so the ride is minutes
+export const BUS_CRUISE=38;  // m/s on a straight (about 137 km/h): quick on purpose, so the ride is minutes
 export const BUS_LANE=1.7;   // metres right of the road's centre line
 
 // `ride`: the way that leaves the stop. The bus that arrives at a stop is the end of the other way.
