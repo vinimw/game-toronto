@@ -263,6 +263,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     const build=()=>{drop();built=buildTraffic(world,level,{plan,cars,warm:2,scatter:true,drawRadius:420,prefix,name});built.setClear(clearLane);scene.add(built.root);};
     return {
       get stats(){return built?.stats??null;},
+      get cars(){return near&&built?built.traffic.cars:[];}, // spec 0197: what the street sounds listen to
       update(dt,position,now){
         if(position&&now-check>500){check=now;near=probe.some(p=>Math.abs(p[0]-position[0])<350&&Math.abs(p[1]-position[1])<350&&Math.hypot(p[0]-position[0],p[1]-position[1])<350);if(near&&!built)build();}
         if(!built)return;built.root.visible=near;
@@ -292,7 +293,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     drivable:(x,z)=>Boolean(streaming.handleAt?.(x,z)?.corridor)&&!world.city?.waterSurfaces?.blocked(x,z)});
   if(ambient)scene.add(ambient.root);
   const onTrack=(x,z)=>x>QUAY_CROSSING[0]&&x<QUAY_CROSSING[2]&&z>QUAY_CROSSING[1]&&z<QUAY_CROSSING[3]&&Boolean(quay?.root.visible)&&quay.traffic.cars.some(c=>Math.abs(c.x-x)<6&&Math.abs(c.z-z)<6&&carDistance(c,[x,z])<1.55);
-  const spadinaCar=spadinaLine?createStreetcarService({scene,line:spadinaLine,quality,obstacles:physicalObstacles,count:12,boarding:false,id:'spadina-streetcar',crossing:{box:QUAY_CROSSING,blocked:onTrack}}):null;
+  const spadinaCar=spadinaLine?createStreetcarService({scene,line:spadinaLine,quality,obstacles:physicalObstacles,canStand:([x,z])=>!physicalObstacles.query(x,z,.38),count:12,id:'spadina-streetcar',crossing:{box:QUAY_CROSSING,blocked:onTrack}}):null;
   // Spec 0204: the Union Station <-> Coca-Cola Coliseum bus: the two stops with their buses (the ride is the game's, like the farewell car).
   const bus=createBusService({scene,obstacles:physicalObstacles,quality});
   if(spadinaCar)tramsOnQuay=()=>spadinaCar.onCrossing();
@@ -342,6 +343,13 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     setClearLane(fn){clearLane=fn;for(const t of [traffic,quay,avenue,stClair,sheppard,front,spadina,ambient])t?.setClear(fn);},
     // Spec 0129: for the farewell car: whether a square of the city exists at all, and the distance to a car on the road at a point.
     sectorExists:id=>sectors.some(s=>s.id===id),
+    // Spec 0197: the moving cars within `radius` metres (a square) of a point, for the street sounds: {key, x, z, dx, dz, v}.
+    carsNear(x,z,radius){
+      const out=[],take=(tag,cars)=>{for(const c of cars??[])if(Math.abs(c.x-x)<radius&&Math.abs(c.z-z)<radius)out.push({key:tag+c.id,x:c.x,z:c.z,dx:c.dx,dz:c.dz,v:c.v});};
+      take('t',traffic?.traffic.cars);take('q',quay?.traffic.cars);take('m',ambient?.root.visible?ambient.sim?.cars:null);
+      for(const [tag,source] of [['a',avenue],['c',stClair],['s',sheppard],['y',yonge],['f',front],['p',spadina]])take(tag,source?.cars);
+      return out;
+    },
     carAt(x,z,radius){const hit=physicalObstacles.query(x,z,radius);return hit?.obstacle.kind==='car'?hit.distance:null;},
     update(position,velocity,_view,frame){
       // Spec 0129: while the farewell ride is paused the clocks of the scene stand still: no traffic, streetcar or water moves.

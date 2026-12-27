@@ -44,3 +44,4 @@ O dono ouviu e pediu para tirar a música e usar os volumes da imagem que enviou
 ## Notas posteriores
 *(append-only)*
 - 2026-12-25 · [0145](0145-passos-naturais-na-rua-e-na-grama.md): os passos da rua, da corrida e da grama têm gravações novas; `build_street_sounds.mjs` virou `build_street_birds.mjs`.
+- 2026-12-27 · [0197](0197-sons-da-cidade-e-musicas-calmas.md): sons de carros e obras, e três músicas calmas à escolha (o volume padrão da música passa a 40%).

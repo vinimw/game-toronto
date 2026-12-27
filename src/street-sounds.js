@@ -7,8 +7,14 @@ import {assetUrl} from './asset-url.js';
 export const STEP_BANKS={walk:6,run:6,grass:6},STREET_STEP_SECONDS=.24;
 // birds.mp3: one call per slot, after a short lead that absorbs the silence a decoder adds.
 export const BIRDS={calls:10,slot:2,lead:.1,wait:[3.5,10]};
-// street-music.mp3: 24 bars at 72 beats per minute, plus `spare` seconds of the same circle at both ends (see tools/art/build_street_music.mjs).
-export const MUSIC={seconds:80,spare:.25,rate:24000,loop:[.2,80.2]};
+// The calm loops (spec 0121, options of spec 0197). Each file holds `seconds` of music in a circle plus `spare` seconds of the same circle at both ends,
+// and the player loops between the two points in `loop`. `piano`: tools/art/build_street_music.mjs; `pads` and `bells`: tools/art/build_street_music_options.mjs.
+export const MUSIC_TRACKS={
+  piano:{label:'Evening piano',file:'street-music.mp3',seconds:80,spare:.25,rate:24000,loop:[.2,80.2]},
+  pads:{label:'Slow strings',file:'street-music-pads.mp3',seconds:80,spare:.25,rate:24000,loop:[.2,80.2]},
+  bells:{label:'Music box',file:'street-music-bells.mp3',seconds:64,spare:.25,rate:24000,loop:[.2,64.2]},
+};
+export const MUSIC=MUSIC_TRACKS.piano;
 export const GAINS={walk:.125,run:.19,grass:.05,grassRun:.08,birds:.075,music:.32};
 // At home the music stays, further away; there it is night, so no birds.
 const HOME_MUSIC=.45;
@@ -32,8 +38,8 @@ export function createBirds(random=Math.random){
 export function createStreetSounds(){
   const audio=audioOutput();
   if(!audio)return null;
-  const nextStep=createStepClock(),nextBird=createBirds(),buffers={steps:null,birds:null,music:null},asked=new Set(),played=[];
-  let sounds=null,music=null,soundLevel=0,musicLevel=0,song=null,place=1,lastStep=-1;
+  const nextStep=createStepClock(),nextBird=createBirds(),buffers={steps:null,birds:null,music:null},tracks={},asked=new Set(),played=[];
+  let sounds=null,music=null,soundLevel=0,musicLevel=0,song=null,place=1,lastStep=-1,choice='piano';
   const bus=level=>{const g=audio.context.createGain();g.gain.value=level;g.connect(audio.context.destination);return g;};
   const file=async path=>{const response=await fetch(assetUrl(path));if(!response.ok)throw Error('HTTP '+response.status);return response.arrayBuffer();};
   // Each file is asked for once; without it the game goes on without that sound.
@@ -41,6 +47,13 @@ export function createStreetSounds(){
     if(asked.has(name))return;
     asked.add(name);make().then(value=>{buffers[name]=value;},error=>console.warn('No '+name+' sound:',error));
   };
+  // A calm loop is asked for only when it is the one chosen, and kept once loaded, so going back to it is instant.
+  const loadTrack=id=>{
+    const name='music:'+id;if(asked.has(name))return;
+    const {file:path,rate}=MUSIC_TRACKS[id];asked.add(name);
+    fetchTrack(path,rate).then(buffer=>{tracks[id]=buffer;buffers.music=buffer;},error=>console.warn('No music '+id+':',error));
+  };
+  const fetchTrack=async(path,rate)=>decode(await file('assets/audio/'+path),2,rate);
   const decode=(data,channels,rate)=>new OfflineAudioContext(channels,1,rate).decodeAudioData(data);
   const loadSteps=async()=>{
     const total=Object.values(STEP_BANKS).reduce((a,b)=>a+b),clips=cutClips(await file('assets/audio/street-steps.wav'),total,STREET_STEP_SECONDS).map(({rate,data})=>toBuffer(data,rate));
@@ -53,11 +66,11 @@ export function createStreetSounds(){
     source.start(wait?context.currentTime+wait:0,offset,duration);
     played.push(name);if(played.length>40)played.shift();
   }
-  function startMusic(){
-    const {context}=audio,source=context.createBufferSource(),fade=context.createGain();
-    source.buffer=buffers.music;source.loop=true;[source.loopStart,source.loopEnd]=MUSIC.loop;
+  function startMusic(id){
+    const {context}=audio,source=context.createBufferSource(),fade=context.createGain(),{loop}=MUSIC_TRACKS[id];
+    source.buffer=tracks[id];source.loop=true;[source.loopStart,source.loopEnd]=loop;
     fade.gain.setValueAtTime(0,context.currentTime);fade.gain.linearRampToValueAtTime(GAINS.music,context.currentTime+4);
-    source.connect(fade).connect(music);source.start(0,MUSIC.loop[0]);song={source,fade};
+    source.connect(fade).connect(music);source.start(0,loop[0]);song={source,fade,id};
   }
   function stopMusic(){
     const {source,fade}=song,now=audio.context.currentTime;song=null;
@@ -65,12 +78,14 @@ export function createStreetSounds(){
   }
   const glide=(param,value,seconds)=>param.setTargetAtTime(value,audio.context.currentTime,seconds);
   return {
-    get state(){return {context:audio.context?.state??'none',soundLevel,musicLevel,music:Boolean(song),musicGain:music?.gain.value??0,loaded:Object.keys(buffers).filter(k=>buffers[k]),played:[...played]};},
+    get state(){return {context:audio.context?.state??'none',soundLevel,musicLevel,music:Boolean(song),track:song?.id??null,choice,musicGain:music?.gain.value??0,loaded:Object.keys(buffers).filter(k=>buffers[k]),played:[...played]};},
     // Both from 0 to 1, as on the sliders; 0 is off.
     setVolume(sound,song_){
       soundLevel=loudness(sound);musicLevel=loudness(song_);
       if(sounds){glide(sounds.gain,soundLevel,.03);glide(music.gain,musicLevel*place,.03);}
     },
+    // Which calm loop plays (a key of MUSIC_TRACKS); the one playing fades out and the new one fades in. Unknown keys are ignored.
+    setTrack(id){if(id in MUSIC_TRACKS)choice=id;},
     // Once per frame. `ready`: the loading screen is gone. `stride`: the avatar's, or null while she does not walk. `birds`: she is under the open sky.
     update(dt,{ready=true,stride=null,running=false,surfaceAt=()=>'pavement',birds=true,park=false,home=false}={}){
       if(!audio.running)return;
@@ -79,8 +94,9 @@ export function createStreetSounds(){
       if(now!==place){place=now;glide(music.gain,musicLevel*place,.6);}
       if(ready&&soundLevel&&!home){load('steps',loadSteps);load('birds',async()=>decode(await file('assets/audio/birds.mp3'),1,22050));}
       if(musicLevel){
-        if(ready)load('music',async()=>decode(await file('assets/audio/street-music.mp3'),2,MUSIC.rate));
-        if(buffers.music&&!song)startMusic();
+                if(ready)loadTrack(choice);
+        if(song&&song.id!==choice)stopMusic();
+        if(tracks[choice]&&!song)startMusic(choice);
       }else if(song)stopMusic();
       const wait=nextStep(home?null:stride,dt,audio.latency); // the apartment has its own steps (spec 0120)
       if(!soundLevel||home)return;
