@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
-import {BIRDS,GAINS,MUSIC,STEP_BANKS,STREET_STEP_SECONDS,createBirds,createStreetSounds,stepSound} from '../src/street-sounds.js';
+import {BIRDS,GAINS,MUSIC,MUSIC_TRACKS,STEP_BANKS,STREET_STEP_SECONDS,createBirds,createStreetSounds,stepSound} from '../src/street-sounds.js';
 import {cutClips,loudness} from '../src/audio-output.js';
 import {createStreetFooting} from '../src/street-footing.js';
-import {FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
+import {CHOICES,FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
 
 const asset=name=>new URL('../public/assets/audio/'+name,import.meta.url);
 
@@ -50,11 +50,24 @@ test('birds sing now and then, never the same call twice in a row, and more ofte
   });
 });
 
-test('the music loops between two points inside its file, a whole number of turns apart, and the download stays small',async()=>{
-  const [from,to]=MUSIC.loop;
-  assert.ok(Math.abs(to-from-MUSIC.seconds)<1e-9);assert.ok(from>0&&to<MUSIC.seconds+2*MUSIC.spare);
-  const total=(await Promise.all(['street-music.mp3','birds.mp3','street-steps.wav'].map(async n=>(await stat(asset(n))).size))).reduce((a,b)=>a+b);
-  assert.ok(total<1_000_000,String(total));assert.ok(GAINS.music<=.35);
+test('every calm loop plays between two points inside its file, and what is downloaded stays small',async()=>{
+  assert.equal(MUSIC,MUSIC_TRACKS.piano);assert.ok(Object.keys(MUSIC_TRACKS).length>=3,'two or three calm options');
+  for(const [id,track] of Object.entries(MUSIC_TRACKS)){
+    const [from,to]=track.loop;
+    assert.ok(Math.abs(to-from-track.seconds)<1e-9,id);assert.ok(from>0&&to<track.seconds+2*track.spare,id);
+    // Only the chosen loop is downloaded, with the birds and the steps.
+    const total=(await Promise.all([track.file,'birds.mp3','street-steps.wav'].map(async n=>(await stat(asset(n))).size))).reduce((a,b)=>a+b);
+    assert.ok(total<1_100_000,id+' '+total);
+  }
+  assert.ok(GAINS.music<=.35);
+});
+
+test('the calm loop is chosen in Config, remembered, and unknown names are refused',()=>{
+  assert.deepEqual(CHOICES.musicTrack.options,Object.keys(MUSIC_TRACKS),'the choices are the loops of the player');
+  assert.equal(CHOICES.musicTrack.config,true);
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},s=createSettings(storage);
+  assert.equal(s.get('musicTrack'),'piano');assert.equal(s.set('musicTrack','bells'),true);assert.equal(createSettings(storage).get('musicTrack'),'bells');
+  assert.equal(s.set('musicTrack','nope'),false);assert.equal(s.get('musicTrack'),'bells');
 });
 
 test('music has its own switch and level, apart from the sounds',()=>{
@@ -65,11 +78,11 @@ test('music has its own switch and level, apart from the sounds',()=>{
   assert.equal(loudness(0),0);assert.equal(loudness(1),1);assert.equal(createStreetSounds(),null,'no Web Audio, no sound, no error');
 });
 
-test('the music starts silent, and new defaults reach players who never chose a level',()=>{
+test('the music starts quiet, and new defaults reach players who never chose a level',()=>{
   const open=saved=>{const data=new Map(saved?[[SETTINGS_KEY,JSON.stringify(saved)]]:[]);return createSettings({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)});};
   const levels=s=>[s.get('soundVolume'),s.get('musicVolume')];
-  assert.deepEqual(levels(open()),[.55,0]);
-  assert.deepEqual(levels(open({metroAllStations:false,sounds:true,soundVolume:.7})),[.55,0],'old defaults saved with another choice');
+  assert.deepEqual(levels(open()),[.55,.4]);
+  assert.deepEqual(levels(open({metroAllStations:false,sounds:true,soundVolume:.7})),[.55,.4],'old defaults saved with another choice');
   assert.equal(open({metroAllStations:false,soundVolume:.7}).get('metroAllStations'),false);
   assert.deepEqual(levels(open({sounds:true,soundVolume:.3,musicVolume:.2})),[.3,.2],'real choices stay');
   const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};createSettings(storage).set('soundVolume',.7);
