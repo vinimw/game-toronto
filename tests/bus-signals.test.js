@@ -102,17 +102,17 @@ test('a green with the road beyond the crossing blocked is a red: the bus waits 
   assert.equal(signalGate(road(),list[0].enter+2,{speed:5,t:GREEN_T,registry,blocked:()=>true}),1,'already in the crossing: it goes through');
 });
 
-test('two crossings a few metres apart are one place: the bus never stops in the gap between them',()=>{
+test('two crossings a few metres apart are one junction: the bus takes the first light and never stops in the gap between them',()=>{
   const r2=createSignals([[1000,0],[1040,0]],{roadsNear:()=>[{highway:'primary',points:[[0,0],[2000,0]]}]});
   const [a,b]=r2.crossings.map(c=>r2.resolve(c));
   const list=crossingsAlong(road(),r2);
   assert.equal(list.length,2);assert.ok(list[1].enter-list[0].leave<12);
-  // a time at which the first is green but the second is red when the bus gets there
-  let t=null;for(let q=0;q<400;q+=.5)if(groupState(a.timing,0,q).light==='green'&&groupState(a.timing,0,q).left>8&&groupState(b.timing,0,q+2).light!=='green'){t=q;break;}
-  if(t===null)return;
   const line=list[0].enter-LINE_GAP;
-  assert.ok(signalGate(road(),line-30,{speed:10,t,registry:r2})<1,'it holds before the first when the second will be red');
-  // once past the first one's line it is committed: no stop inside
-  assert.equal(signalGate(road(),list[0].enter+4,{speed:6,t,registry:r2}),1);
-  assert.equal(signalGate(road(),list[1].enter-2,{speed:6,t,registry:r2}),1);
+  // the first green for a long time, the second red: the bus does not wait for the second
+  let t=null;for(let q=0;q<400;q+=.5)if(groupState(a.timing,0,q).light==='green'&&groupState(a.timing,0,q).left>12&&groupState(b.timing,0,q+2).light==='red'){t=q;break;}
+  if(t!==null)assert.equal(signalGate(road(),line-30,{speed:10,t,registry:r2}),1);
+  // once past the first one's edge it is committed to the whole run: no stop inside
+  const tr=find('red',13);
+  assert.equal(signalGate(road(),list[0].enter+4,{speed:6,t:tr,registry:r2}),1);
+  assert.equal(signalGate(road(),list[1].enter-2,{speed:6,t:tr,registry:r2}),1);
 });

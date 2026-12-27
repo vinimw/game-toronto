@@ -51,10 +51,10 @@ export function signalGate(route,distance,{speed=0,t=signalNow(),registry=signal
       if(distance>=enter-.5&&distance<=leave){let j=i;while(j+1<list.length&&list[j+1].enter-list[j].leave<BUS_LENGTH+2)j++;committed=j;}
       continue;
     }           // already past its line or in the crossing: it goes through, it never stops inside
-    // A crossing right after another (a divided avenue's two halves, 3 m apart) is one place to stand in front of: the bus may not enter the first if it would
-    // have to stop in the gap between them, so every light of the run must be clear.
+    // A crossing right after another (a divided avenue's two halves, 3 m apart) is one junction: the bus takes the light of the first (the two have their own
+    // cycles, so waiting for both to be green at once could take minutes) and, once in, goes through the whole run without stopping in the gap.
     let light=lightOf(e),shutBeyond=false,far=e;
-    for(let j=i+1;j<list.length&&list[j].enter-far.leave<BUS_LENGTH+2;j++){far=list[j];if(light==='green')light=lightOf(far);}
+    for(let j=i+1;j<list.length&&list[j].enter-far.leave<BUS_LENGTH+2;j++){far=list[j];committed=j;} // the rest of the run is this junction, not another one
     // A green with no room beyond the crossing is a red for a bus: it waits at the line rather than stand across the road.
     if(light==='green'&&blocked&&toLine<EXIT_LOOK){const out=route.pose(Math.min(route.length,far.leave+EXIT_PAST));shutBeyond=blocked(out.x,out.z);}
     if(light==='green'&&!shutBeyond)continue;
