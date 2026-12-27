@@ -1,4 +1,4 @@
-// Spec 0197: the Tim Hortons storefronts, shops and sidewalk residents.
+// Spec 0198: the Tim Hortons storefronts, shops and sidewalk residents.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TIM_HORTONS_STORES} from '../src/tim-hortons-stores.js';
@@ -26,8 +26,8 @@ test('every Tim Hortons on the map has one storefront and one resident, matched 
 test('the resident never stands in front of the door, and the sidewalk spot of the shop is free',()=>{
   for(const s of TIM_HORTONS_STORES){
     const r=TIM_HORTONS_RESIDENTS.find(x=>x.id===s.id),stand=[s.x+s.nx*TIM.stand,s.z+s.nz*TIM.stand];
-    assert.ok(Math.hypot(r.x-stand[0],r.z-stand[1])>=3.9,'resident clear of the shop spot '+s.id);
-    assert.ok(Math.hypot(r.x-s.x,r.z-s.z)>=3.5,'resident clear of the door '+s.id);
+    assert.ok(Math.hypot(r.x-stand[0],r.z-stand[1])>=(s.existing?2.5:3.9),'resident clear of the shop spot '+s.id); // Broadway keeps its approved composition (spec 0117)
+    assert.ok(Math.hypot(r.x-s.x,r.z-s.z)>=(s.existing?3:3.5),'resident clear of the door '+s.id);
     assert.ok(!inside(stand,storeFootprint(s)),'the shop spot is outside the shopfront '+s.id);
   }
 });

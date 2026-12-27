@@ -1,4 +1,4 @@
-// Spec 0197: where each Tim Hortons storefront goes. Local imported OSM only. Regenerate with node tools/art/plan_tim_hortons_stores.mjs.
+// Spec 0198: where each Tim Hortons storefront goes. Local imported OSM only. Regenerate with node tools/art/plan_tim_hortons_stores.mjs.
 // For every Tim Hortons (same dedupe as plan_street_residents.mjs) finds its building, the outline edge that faces the street and the
 // door on it, and writes src/tim-hortons-stores.js in local metres (x east, z south). With no usable wall it places a small
 // free-standing unit behind the sidewalk spot planned for the resident. Run plan_street_residents.mjs first, then this, then it again.
@@ -13,6 +13,8 @@ const project=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l
 const inside=(p,ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
 const R=v=>Math.round(v*100)/100;
 const {TIM_HORTONS_RESIDENTS:residents}=await import('../../src/tim-hortons-residents.js');
+// Street poles (traffic signals) the free-standing units and their doors must stay clear of, read from the running game (inspectWorldObstacles, kind 'pole').
+const POLES=[[2529.09,-311.24]]; // Dufferin St: the signal pole that stood at the door of 1184767509
 const out=[],seen=new Set(),report=[];
 // Every building and road of every file: a sector file lists only the ones inside its own square.
 const pool=new Map();for(const d of datasets)for(const b of d.buildings??[])if(!pool.has(b.osmId))pool.set(b.osmId,b);
@@ -68,7 +70,8 @@ for(const data of datasets){
       const d=[res.x+n[0]*set+u[0]*along,res.z+n[1]*set+u[1]*along];
       const corners=[[-hw,0],[hw,0],[hw,depth],[-hw,depth]].map(([e,f])=>[d[0]+u[0]*e+n[0]*f,d[1]+u[1]*e+n[1]*f]);
       const free=corners.every(c=>!buildingHit(c,null)&&!roadHit(c,.6))&&!buildingHit([d[0]+n[0]*3,d[1]+n[1]*3],null);
-      if(free)placed={d,hw,depth,n,u};
+      const poleClear=POLES.every(q=>{const e=(q[0]-d[0])*u[0]+(q[1]-d[1])*u[1],f=-((q[0]-d[0])*n[0]+(q[1]-d[1])*n[1]);return !(Math.abs(e)<hw+1.2&&f>-depth-1&&f<3.4);});
+      if(free&&poleClear)placed={d,hw,depth,n,u};
     }
     if(!placed){report.push({id:shop.id,problem:'no room for a free-standing unit'});continue;}
     const [x,z]=placed.d,{n,u}=placed;
@@ -77,4 +80,4 @@ for(const data of datasets){
 }
 out.sort((a,b)=>a.id-b.id);
 console.log('stores',out.length,'problems',report,'standalone',out.filter(s=>s.standalone).length);
-await writeFile(new URL('../../src/tim-hortons-stores.js',import.meta.url),'// Generated from imported local OSM by tools/art/plan_tim_hortons_stores.mjs. Spec 0197.\n// id: OSM id of the Tim Hortons; x,z: the door on the street wall; nx,nz: outward normal; ux,uz: along the wall; w: storefront width (m); street: gap from the wall to the road edge (m); standalone: a small free-standing unit (d: its depth).\nexport const TIM_HORTONS_STORES=[\n'+out.map(p=>'  '+JSON.stringify(p)).join(',\n')+'\n];\n');
+await writeFile(new URL('../../src/tim-hortons-stores.js',import.meta.url),'// Generated from imported local OSM by tools/art/plan_tim_hortons_stores.mjs. Spec 0198.\n// id: OSM id of the Tim Hortons; x,z: the door on the street wall; nx,nz: outward normal; ux,uz: along the wall; w: storefront width (m); street: gap from the wall to the road edge (m); standalone: a small free-standing unit (d: its depth).\nexport const TIM_HORTONS_STORES=[\n'+out.map(p=>'  '+JSON.stringify(p)).join(',\n')+'\n];\n');

@@ -30,7 +30,7 @@ export const PRODUCTS=Object.freeze({
   'iced-coffee':cafe('iced-coffee','Iced Coffee'),
   'iced-americano':cafe('iced-americano','Iced Americano'),
   'matcha':cafe('matcha','Matcha'),
-  // Spec 0197: Tim Hortons. Same price and boost as every café drink; the breakfast sandwich costs and feeds like a meal. No memory is tied to any of them.
+  // Spec 0198: Tim Hortons. Same price and boost as every café drink; the breakfast sandwich costs and feeds like a meal. No memory is tied to any of them.
   'double-double':cafe('double-double','Double-Double'),
   'iced-capp':cafe('iced-capp','Iced Capp'),
   'hot-chocolate':cafe('hot-chocolate','Hot Chocolate'),

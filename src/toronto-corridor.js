@@ -512,7 +512,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   if(parkBench){root.add(parkBench.root);obstacles.push(...parkBench.obstacles);cameraObstacles.push(...parkBench.cameraObstacles);disposers.push(()=>parkBench.dispose());}
   const residents=buildStreetResidents(id,residentModel,quality);
   if(residents){root.add(residents.mesh);obstacles.push(...residents.obstacles);disposers.push(()=>residents.dispose());}
-  // Spec 0197: the Tim Hortons storefronts of this sector.
+  // Spec 0198: the Tim Hortons storefronts of this sector.
   const timStores=buildTimHortonsStores(id,quality);
   if(timStores){root.add(timStores.root);obstacles.push(...timStores.obstacles);disposers.push(()=>timStores.dispose());}
   // Spec 0097 (revisão 1): the entrance of Sherwood Park and the Keewatin Park walk, matched to what the owner checked on the street.

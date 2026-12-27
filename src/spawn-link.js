@@ -13,7 +13,7 @@ import {parkwoodAnchors,homeEntry} from './parkwood.js';
 import {casaLomaAnchors} from './casa-loma.js';
 import {spadinaAnchors} from './spadina-house.js';
 import {secondCupAnchors} from './second-cup.js';
-import {timHortonsAnchors} from './tim-hortons.js'; // spec 0197: `?spawn=tim-hortons:<OSM id>`
+import {timHortonsAnchors} from './tim-hortons.js'; // spec 0198: `?spawn=tim-hortons:<OSM id>`
 import {loblawsAnchors} from './loblaws.js';
 import {noFrillsAnchors} from './no-frills.js';
 import {villageShopAnchors} from './village-shops.js';

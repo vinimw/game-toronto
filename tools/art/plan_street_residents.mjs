@@ -8,7 +8,7 @@ for(const sector of city.sectors){if(!sector.context)continue;const d=await read
 const tim=t=>/^tim hortons$/i.test(t?.name??'')||/^tim hortons$/i.test(t?.brand??'');
 const project=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<.01)return null;const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l**2));const q=[a[0]+dx*t,a[1]+dz*t];return {q,u:[dx/l,dz/l],d:Math.hypot(p[0]-q[0],p[1]-q[1])};};
 const inside=(p,ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
-// Spec 0197: keep the person clear of the storefront's door (its anchor is 2.2 m out from the wall): slide along the sidewalk until 4.4 m away.
+// Spec 0198: keep the person clear of the storefront's door (its anchor is 2.2 m out from the wall): slide along the sidewalk until 4.4 m away.
 let stores=[];try{stores=(await import('../../src/tim-hortons-stores.js?'+Date.now())).TIM_HORTONS_STORES;}catch{}
 const output=[],seen=new Set();
 for(const data of datasets){

@@ -1,4 +1,4 @@
-// Spec 0197: every Tim Hortons on the map gets a storefront, a way to buy a coffee and a place to be found on the map.
+// Spec 0198: every Tim Hortons on the map gets a storefront, a way to buy a coffee and a place to be found on the map.
 // Positions come from src/tim-hortons-stores.js (tools/art/plan_tim_hortons_stores.mjs, local OSM only). The shopfront follows the
 // depth of the Forest Hill Village fronts (spec 0088): glass set forward of the wall with the room seen through it, a recessed door,
 // a fascia with the name and a striped awning. Its proportions are ESTIMATED; no photo is copied or shipped.
@@ -25,7 +25,7 @@ export function timHortonsAnchors(stores=TIM_HORTONS_STORES){
     return {id:anchorId(s),label:`${TIM_HORTONS_NAME} · coffee`,landmark:'tim-hortons',position,yaw:Math.round(yawTo(position,[s.x,s.z])*1000)/1000,content:'pending'};
   });
 }
-// One shop per storefront: the same coffee menu (spec 0197), no memory (the trigger of a memory names a location id; none names these).
+// One shop per storefront: the same coffee menu (spec 0198), no memory (the trigger of a memory names a location id; none names these).
 export const TIM_HORTONS_PRODUCTS=Object.freeze(['double-double','iced-capp','hot-chocolate','breakfast-sandwich']);
 export const timHortonsShops=(stores=TIM_HORTONS_STORES)=>stores.map(s=>({id:shopId(s),name:TIM_HORTONS_NAME,kind:'cafe',anchor:anchorId(s),district:'Toronto',products:[...TIM_HORTONS_PRODUCTS],approved:true,chain:'tim-hortons'}));
 

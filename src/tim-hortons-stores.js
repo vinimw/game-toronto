@@ -1,4 +1,4 @@
-// Generated from imported local OSM by tools/art/plan_tim_hortons_stores.mjs. Spec 0197.
+// Generated from imported local OSM by tools/art/plan_tim_hortons_stores.mjs. Spec 0198.
 // id: OSM id of the Tim Hortons; x,z: the door on the street wall; nx,nz: outward normal; ux,uz: along the wall; w: storefront width (m); street: gap from the wall to the road edge (m); standalone: a small free-standing unit (d: its depth).
 export const TIM_HORTONS_STORES=[
   {"id":-110008,"sector":"toronto:21:-61","x":4229.31,"z":-12189.05,"nx":-0.54,"nz":-0.84,"ux":0.84,"uz":-0.54,"w":7.2,"street":20.38,"osm":34040600},
@@ -40,7 +40,7 @@ export const TIM_HORTONS_STORES=[
   {"id":1071533939,"sector":"toronto:30:-4","x":6035.91,"z":-637.54,"nx":0.96,"nz":-0.29,"ux":0.29,"uz":0.96,"w":7.2,"street":15.41,"osm":43804629},
   {"id":1125538308,"sector":"toronto:21:-64","x":4251.8,"z":-12610.43,"nx":0.95,"nz":-0.3,"ux":-0.3,"uz":-0.95,"w":7.2,"street":6.67,"osm":595221802},
   {"id":1132645804,"sector":"toronto:31:3","x":6270.28,"z":725.06,"nx":0.28,"nz":0.96,"ux":0.96,"uz":-0.28,"w":7.2,"d":6,"street":null,"osm":null,"standalone":true},
-  {"id":1184767509,"sector":"toronto:12:-2","x":2529.98,"z":-310.75,"nx":-0.96,"nz":0.29,"ux":0.29,"uz":0.96,"w":7.2,"d":6,"street":null,"osm":null,"standalone":true},
+  {"id":1184767509,"sector":"toronto:12:-2","x":2533.04,"z":-311.69,"nx":-0.96,"nz":0.29,"ux":0.29,"uz":0.96,"w":7.2,"d":6,"street":null,"osm":null,"standalone":true},
   {"id":1329959190,"sector":"toronto:18:-2","x":3651.69,"z":-253.01,"nx":0.96,"nz":-0.27,"ux":0.27,"uz":0.96,"w":7.2,"street":68.2,"osm":22788331},
   {"id":1628651624,"sector":"toronto:35:-6","x":7103,"z":-1099,"nx":0.96,"nz":-0.29,"ux":0.29,"uz":0.96,"w":7.2,"street":9.35,"osm":150506087},
   {"id":2001929179,"sector":"toronto:34:7","x":6829.35,"z":1510.98,"nx":0.96,"nz":-0.29,"ux":-0.29,"uz":-0.96,"w":7.2,"street":82.87,"osm":34615193},
