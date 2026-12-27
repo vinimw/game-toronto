@@ -61,6 +61,15 @@ export const JOB_POINTS=Object.freeze([
   {id:'north-toronto-collegiate',name:'North Toronto Collegiate Institute',district:'Midtown',anchor:'north-toronto-collegiate:entrance',xz:[5519,-6416]},
 ]);
 export const JOB_GIVERS=JOB_POINTS.filter(p=>p.giver);
+// Spec 0211: the three delivery points inside High Park, on its own walk network (park-job-routes.js). They are kept apart from JOB_POINTS
+// (which the Toronto audits and routes cover) and are in play only while she is in the park; a parcel taken there can be finished only there.
+// One stands beside the first hot dog cart (by the north gate), the other two are spread along West Road and Spring Road.
+export const PARK_JOB_POINTS=Object.freeze([
+  {id:'high-park-gate-west-road',name:'West Road at the High Park gate',district:'High Park',xz:[-21.7,-78.7],giver:true,region:'high-park'},
+  {id:'high-park-west-road-south',name:'West Road, south of the gate',district:'High Park',xz:[-246.6,263.2],giver:true,region:'high-park'},
+  {id:'high-park-spring-road',name:'Spring Road',district:'High Park',xz:[210.4,66],giver:true,region:'high-park'},
+]);
+export const ALL_JOB_POINTS=Object.freeze([...JOB_POINTS,...PARK_JOB_POINTS]);
 
 // Position of a point from the live data. `anchors`: spawn-link.js anchors; `stations`: {id, destination} (corridor stations).
 export function resolvePoint(point,{anchors=[],stations=[]}={}){

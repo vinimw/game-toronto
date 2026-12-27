@@ -5,7 +5,8 @@ import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,reachedArrivals} from './toronto-objectives.js';
 import {spawnPoint} from './spawn-link.js';
-import {hotDogStandAnchors} from './hot-dog-stand.js'; // Spec 0211
+import {hotDogStandAnchors,hotDogStandPlaces} from './hot-dog-stand.js'; // Spec 0211
+const ALL_JOB_ROUTES={...JOB_ROUTES,...PARK_JOB_ROUTES};
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
@@ -17,7 +18,9 @@ import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAd
 import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
-import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
+import {JOB_POINTS,PARK_JOB_POINTS,ALL_JOB_POINTS,resolvePoint,pointById} from './job-points.js';
+import {JOB_ROUTES} from './job-routes.js';
+import {PARK_JOB_ROUTES} from './park-job-routes.js';
 import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
 import {spawnAnchors} from './spawn-link.js';
 import {createWorldMarkers} from './world-markers.js';
@@ -312,9 +315,9 @@ async function startGame(){
       afterFirstScene();
       return;
     }
-    // Spec 0211: `?spawn=hot-dog-stand` opens High Park with the character in front of the stand (owner test link).
-    if(/^hot-dog-stand(:counter)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
-      const spot=hotDogStandAnchors()[0];
+    // Spec 0211: `?spawn=hot-dog-stand` (or `hot-dog-stand-2` to `-6`) opens High Park with the character in front of that cart (owner test link).
+    if(/^hot-dog-stand(-[2-6])?(:counter)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
+      const spot=hotDogStandAnchors().find(a=>a.id===flags.get('spawn').replace(':counter','')+':counter');
       await manager.load('high-park','toronto-gate',{keepProgress:true});
       const [x,z]=spot.position;
       avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
@@ -545,7 +548,7 @@ let discoveryMarkers=[]; // spec 0043: landmark arrivals (the CN Tower)
 let cnTowerAt=null; // the tower's centre (local x, z), for the camera's look-up
 const hasArrived=id=>gameState.hasArrived(id);
 function showStationObjective(city,scene=null){
-  arrivalList=torontoArrivals(city);
+  arrivalList=city?torontoArrivals(city):manager.active?.id==='high-park'?hotDogStandPlaces():[]; // Spec 0211: in High Park the map lists the hot dog carts
   {const t=city?.landmarks?.landmarks?.find(l=>l.id==='cn-tower'),r=t?.points.slice(0,-1);cnTowerAt=r?r.reduce((m,p)=>[m[0]+p[0]/r.length,m[1]+p[1]/r.length],[0,0]):null;}
   for(const m of discoveryMarkers)m.marker.dispose();
   discoveryMarkers=!scene?[]:arrivalList.filter(a=>a.landmark).map(a=>{const [x,z]=a.destination,marker=createDiscoveryMarker([x,z],stats.terrain?.at(x,z)??0);
@@ -1060,12 +1063,19 @@ function setupWorldInteractions(city,scene){
   renderWallet();applyEffects(true);
   if(!city?.landmarks||!scene){
     updateJobHud();if(avatar?.hasBackpack)avatar.setBackpackWorn(gameState.itemCount(PARCEL)>0);
-    // Spec 0211: High Park has no city jobs, but the hot dog stand inside it is a shop (one product, bought from the action key).
+    // Spec 0211: High Park has no city jobs, but it has six hot dog carts (one product, bought from the action key) and three delivery points of its own.
     if(scene&&manager.active?.id==='high-park'){
-      const anchors=hotDogStandAnchors();placedShops=resolveShops(anchors);
+      placedShops=resolveShops(hotDogStandAnchors());
+      for(const p of PARK_JOB_POINTS)jobPositions[p.id]=[...p.xz];
+      jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES});
+      const notice=jobs.reconcile();renderBagCount();
       worldMarkers=createWorldMarkers();
       for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
+      for(const p of PARK_JOB_POINTS)worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
+      worldMarkers.add({id:'receiver',kind:'receiver',at:[0,0],badge:'check'});
       scene.add(worldMarkers.root);
+      refreshWorld();
+      if(notice)setTimeout(()=>showToast(notice,5000),1200);
     }
     return;
   } // a region without the city's jobs: the bag still follows the parcel
@@ -1073,7 +1083,7 @@ function setupWorldInteractions(city,scene){
   placedShops=resolveShops(anchors);
   const stations=(city.corridorStations??[]).map(s=>({id:s.id,destination:s.destination}));
   for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
-  jobs=createJobs(gameState,economy,{positions:jobPositions});
+  jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES}); // spec 0211: a job begun in High Park survives a visit to the city
   const notice=jobs.reconcile();renderBagCount();
   worldMarkers=createWorldMarkers();
   for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});

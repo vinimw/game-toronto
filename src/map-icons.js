@@ -7,7 +7,7 @@ const RULES=[
   ['ride',/ferris|carousel|coaster|maze|farm|amusement|centreville|midway/],
   ['church',/church|chapel|cathedral|temple/],
   ['school',/collegiate|bishop-strachan|school|university|college|ec-toronto|athletics|field/],
-  ['food',/grill|izakaya|kushi|restaurant|cafe|coffee|tim-hortons|pizza|bakery|diner|bar\b/],
+  ['food',/hot-dog|grill|izakaya|kushi|restaurant|cafe|coffee|tim-hortons|pizza|bakery|diner|bar\b/],
   ['home',/parkwood|house|home|apartment/],
   ['civic',/library|community|centre-hall|city-hall|museum|gallery|centre$|harbourfront/],
   ['building',/the-parker|condos?|plaza|tower-hill|chinatown/],

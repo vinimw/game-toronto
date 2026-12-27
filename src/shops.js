@@ -5,6 +5,7 @@
 // the bar and restaurant bindings below are PROVISIONAL (spec 0106): they only wire the shared beer, soft drink and meal products
 // to places that already exist so the loop can be tried, and the owner replaces them with the real menus and places.
 import {PRODUCTS} from './economy.js';
+import {STANDS} from './hot-dog-stand.js';
 
 export const SHOPS=Object.freeze([
   {id:'second-cup',name:'Second Cup',kind:'cafe',anchor:'second-cup:entrance',district:'St Clair West',
@@ -12,8 +13,8 @@ export const SHOPS=Object.freeze([
   // Spec 0127: a single product, bought straight from the action key. Its memory comes later: a memory with the trigger
   // {type:'purchase',locationId:'kream',productId:'ddujjonku'} (the event in interaction-descriptors.js) unlocks on this purchase.
   {id:'kream',name:'Kream',kind:'bakery',anchor:'shop:kream',district:'Yonge St, Downtown',products:['ddujjonku'],approved:true},
-  // Spec 0211: the cart inside High Park, by the main path past the north gate. One product, bought straight from the action key.
-  {id:'hot-dog-stand',name:'Hot dog stand',kind:'stand',anchor:'hot-dog-stand:counter',district:'High Park',products:['hot-dog'],approved:true},
+  // Spec 0211: the six hot dog carts inside High Park (the first by the north gate). One product, bought straight from the action key.
+  ...STANDS.map(s=>({id:s.id,name:s.name,kind:'stand',anchor:s.id+':counter',district:'High Park',products:['hot-dog'],approved:true})),
   {id:'sake-bar-kushi',name:'Sake Bar Kushi',kind:'bar',anchor:'sake-bar-kushi:entrance',district:'Midtown',products:['beer'],approved:false},
   {id:'japanese-yakitori-izakaya',name:'Japanese Yakitori Izakaya',kind:'bar',anchor:'japanese-yakitori-izakaya:entrance',district:'Chinatown',products:['beer'],approved:false},
   {id:'street-grill-bar',name:'Street Grill Bar',kind:'restaurant',anchor:'street-grill-bar:entrance',district:'Chinatown',products:['meal','soft-drink'],approved:false},

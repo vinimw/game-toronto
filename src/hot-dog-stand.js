@@ -5,20 +5,36 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // to the path. Illustrative (not a surveyed object): a red cart with a striped umbrella, a steam tray and a sign. It sells one
 // product, the hot dog ($2, economy.js), straight from the action key (shops.js). Positions are local metres of the park frame.
 export const STAND_ID='hot-dog-stand';
-export const hotDogStand={x:-11.6,z:-80,yaw:-Math.PI/2,width:1.9,depth:.95,height:1.0}; // yaw -90 deg: the counter (local +Z) faces west, to the path
-// Streaming bounds [west,north,east,south] around the cart (the sector loads only when she is near).
-export const hotDogStandBounds=[hotDogStand.x-8,hotDogStand.z-8,hotDogStand.x+8,hotDogStand.z+8];
+// The six carts: the first by the gate, the rest spread along West Road and Spring Road (positions picked on the OSM path lines, 4 m to
+// the side, each counter turned to its path). `id`: the first keeps the plain id, the others are numbered.
+const cart=(n,place,x,z,yaw)=>({id:n===1?STAND_ID:`${STAND_ID}-${n}`,name:`Hot dog stand · ${place}`,place,x,z,yaw,width:1.9,depth:.95,height:1.0});
+export const STANDS=Object.freeze([
+  cart(1,'High Park gate',-11.6,-80,-Math.PI/2), // yaw -90 deg: the counter (local +Z) faces west, to the path
+  cart(2,'West Road, north',-72.8,72.7,-2.218),
+  cart(3,'West Road, middle',-192.1,204.8,.603),
+  cart(4,'West Road, south',-232.4,371.8,-1.301),
+  cart(5,'West Road, far south',-213.4,570.8,1.689),
+  cart(6,'Spring Road',134.6,40,2.776),
+]);
+export const hotDogStand=STANDS[0];
+// Streaming bounds [west,north,east,south] around a cart (the sector loads only when she is near).
+export const standBounds=s=>[s.x-8,s.z-8,s.x+8,s.z+8];
+export const hotDogStandBounds=standBounds(hotDogStand);
 const round=n=>Math.round(n*100)/100;
 // The spot she buys from: in front of the counter, looking at it. The game's yaw: 0 faces north (-z).
-export function hotDogStandAnchors(stand=hotDogStand){
-  const {x,z,yaw}=stand,out=[Math.sin(yaw)*1.9,Math.cos(yaw)*1.9];
-  const position=[round(x+out[0]),round(z+out[1])];
-  return [{id:STAND_ID+':counter',label:'Hot dog stand · High Park',landmark:STAND_ID,position,yaw:round(Math.atan2(-(x-position[0]),-(z-position[1]))),content:'pending'}];
+export function hotDogStandAnchors(stands=STANDS){
+  return stands.map(({id,name,x,z,yaw})=>{
+    const out=[Math.sin(yaw)*1.9,Math.cos(yaw)*1.9],position=[round(x+out[0]),round(z+out[1])];
+    return {id:id+':counter',label:name,landmark:id,position,yaw:round(Math.atan2(-(x-position[0]),-(z-position[1]))),content:'pending'};
+  });
 }
 export function hotDogStandObstacles(stand=hotDogStand){
-  const {x,z,yaw,width,depth,height}=stand;
-  return [{id:'hot-dog-stand:cart',sector:'high-park-hot-dog-stand',kind:'wall',x,z,yaw,halfX:width/2+.1,halfZ:depth/2+.1,height}];
+  const {id,x,z,yaw,width,depth,height}=stand;
+  return [{id:id+':cart',sector:'high-park-hot-dog-stand',kind:'wall',x,z,yaw,halfX:width/2+.1,halfZ:depth/2+.1,height}];
 }
+// The map's entries for the carts (the places list and the badges): `place` kinds draw a food badge and take a route.
+export const hotDogStandPlaces=(stands=STANDS)=>hotDogStandAnchors(stands).map((a,i)=>({id:stands[i].id,name:stands[i].name,full:stands[i].name,place:true,
+  address:stands[i].place,entrance:a.position,destination:a.position,arrivalRadius:4,reached:'Hot dog stand: press E to buy a hot dog ($2).'}));
 
 const colorize=(geometry,color)=>{
   const c=new THREE.Color(color),count=geometry.attributes.position.count,colors=new Float32Array(count*3);
@@ -43,7 +59,7 @@ function signTexture(){
 
 export function buildHotDogStand(stand=hotDogStand){
   const {x,z,yaw,width,depth,height}=stand;
-  const root=new THREE.Group();root.name='high-park:hot-dog-stand';root.position.set(x,0,z);root.rotation.y=yaw;
+  const root=new THREE.Group();root.name='high-park:'+stand.id;root.position.set(x,0,z);root.rotation.y=yaw;
   const parts=[
     box(width,.12,depth,0,.42,0,0x4a4a4a), // chassis
     box(width,.5,depth,0,.73,0,0xb3261e), // red body
