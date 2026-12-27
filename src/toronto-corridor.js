@@ -160,30 +160,40 @@ export function kerbsOffTracks(kerbs,tracks,clear=2.2){
 // up onto it. Pieces of streets and walks that are not the bridge's own are dropped under the deck, as spec 0072 does for rail tracks.
 export function clearUnderDecks(features,spans,land=null){
   if(!spans?.decks?.length)return features;
-  // Under the deck: on its footprint and more than UNDER m below it. The approaches, where the street meets the land, are not.
+  const deckOf=(x,z)=>spans.decks.find(k=>{const s=(x-k.p[0])*k.u[0]+(z-k.p[1])*k.u[1],o=(x-k.p[0])*k.n[0]+(z-k.p[1])*k.n[1];return s>=k.s0-1&&s<=k.s1+1&&o>=k.o0-1&&o<=k.o1+1;});
+  // 0: free. 1: under a deck (on its footprint and more than UNDER m below it; the approaches, where the street meets the land, are not): dropped.
+  // 2 (Spec 0187): under a deck flagged `under`, which she walks beneath: kept, lying on the land.
   // A street that runs along the deck (the bridge's own approach ways, whose ground the deck line lifts) is not under it; only what crosses it is.
-  const under=(x,z,dx=null,dz=null)=>{
-    if(!spans.contains(x,z,1)||land&&!(spans.at(x,z)-land(x,z)>UNDER))return false;
-    if(dx===null)return true;
-    const d=spans.decks.find(k=>{const s=(x-k.p[0])*k.u[0]+(z-k.p[1])*k.u[1],o=(x-k.p[0])*k.n[0]+(z-k.p[1])*k.n[1];return s>=k.s0-1&&s<=k.s1+1&&o>=k.o0-1&&o<=k.o1+1;});
-    return !d||Math.abs(dx*d.u[0]+dz*d.u[1])<.6; // within about 53 degrees of the deck's own direction: the street goes along it
+  const state=(x,z,dx,dz)=>{
+    if(!spans.contains(x,z,1)||land&&!(spans.at(x,z)-land(x,z)>UNDER))return 0;
+    const d=deckOf(x,z);
+    if(d&&dx!==null&&Math.abs(dx*d.u[0]+dz*d.u[1])>=.6)return 0; // within about 53 degrees of the deck's own direction: the street goes along it
+    return d?.under?2:1;
   };
   const out=[];
   for(const f of features){
     const bridge=f.tags?.bridge&&f.tags.bridge!=='no';
-    if(f.kind!=='path'||bridge||!f.points||f.points.length<2||!spansCross(f.points,under)){out.push(f);continue;}
-    let run=under(f.points[0][0],f.points[0][1])?[]:[f.points[0]],pieces=[];
-    const flush=()=>{if(run.length>1)pieces.push(run);run=[];};
+    if(f.kind!=='path'||bridge||!f.points||f.points.length<2){out.push(f);continue;}
+    const first=f.points[0],second=f.points[1],l0=Math.hypot(second[0]-first[0],second[1]-first[1])||1;
+    const samples=[{p:first,s:state(first[0],first[1],(second[0]-first[0])/l0,(second[1]-first[1])/l0)}];
     for(let i=1;i<f.points.length;i++){
       const a=f.points[i-1],b=f.points[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/2));
-      for(let j=1;j<=n;j++){
-        const q=[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n];
-        if(under(q[0],q[1],(b[0]-a[0])/(l||1),(b[1]-a[1])/(l||1))){if(run.length)flush();}
-        else run.push(j===n?b:q);
-      }
+      for(let j=1;j<=n;j++){const q=j===n?b:[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n];samples.push({p:q,s:state(q[0],q[1],(b[0]-a[0])/(l||1),(b[1]-a[1])/(l||1))});}
     }
-    flush();
-    pieces.forEach((points,k)=>out.push({...f,points,...(k?{pieceOf:f.osmId}:{})}));
+    if(samples.every(m=>m.s===0)){out.push(f);continue;}
+    const runs=[];
+    for(const [i,m] of samples.entries()){
+      const run=runs.at(-1);
+      if(run&&run.s===m.s){run.points.push(m.p);continue;}
+      // Between two kept stretches (open ground and the land under a deck) the path stays in one piece; a dropped stretch leaves a gap.
+      if(run&&run.s!==1&&m.s!==1)run.points.push(m.p);
+      runs.push({s:m.s,points:[...(run&&run.s!==1&&m.s!==1?[samples[i-1].p]:[]),m.p]});
+    }
+    let k=0;
+    for(const run of runs){
+      if(run.s===1||run.points.length<2)continue;
+      out.push({...f,points:run.points,...(run.s===2?{ground:'land'}:{}),...(k++?{pieceOf:f.osmId}:{})});
+    }
   }
   return out;
 }
@@ -196,7 +206,6 @@ export function dropWalksOverStreets(features){
   const under=features.filter(f=>f.kind==='path'&&isCarRoad(f)&&!(f.tags?.bridge&&f.tags.bridge!=='no')&&f.points?.length>1);
   return features.filter(f=>!(f.kind==='path'&&!isCarRoad(f)&&f.tags?.bridge&&f.tags.bridge!=='no'&&f.points?.length>1&&under.some(r=>crossesLine(f.points,r.points))));
 }
-const spansCross=(points,under)=>points.some((a,i)=>{if(!i)return false;const b=points[i-1],n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/2));{const l=Math.hypot(a[0]-b[0],a[1]-b[1])||1;for(let j=0;j<=n;j++)if(under(b[0]+(a[0]-b[0])*j/n,b[1]+(a[1]-b[1])*j/n,(a[0]-b[0])/l,(a[1]-b[1])/l))return true;}return false;});
 
 // Spec 0096: the build runs in steps (streets, ground, stations, buildings, trees) so the scene can hand the frame back between
 // them while she runs: one sector at a time no longer stalls the frame for the whole build. Tests and tools run it in one go.
@@ -445,14 +454,16 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     const mesh=new THREE.Mesh(g,m);mesh.name='toronto:rail-underpass';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
     disposers.push(()=>{g.dispose();m.dispose();});box.dispose();
   }
+  // Spec 0187: lawns and greens run on under a bridge deck over the land (the Spadina Rd bridge), not up its side as a wall.
+  const underDeck_=ground?.spans?.decks.some(d=>d.under&&[[d.s0,d.o0],[d.s0,d.o1],[d.s1,d.o0],[d.s1,d.o1]].some(([a,b])=>{const [x,z]=d.point(a,b);return x>=data.bounds[0]-30&&x<=data.bounds[2]+30&&z>=data.bounds[1]-30&&z<=data.bounds[3]+30;}));
   if(!lawn.empty){
     const woods=(data.greens??[]).filter(isWood).map(g=>normalizeRing(g.points)).filter(Boolean);
-    const geometry=clearOfWoods(drapeOnGround(lawn.geometry(),3,{exact,land:atSunset((data.bounds[0]+data.bounds[2])/2,(data.bounds[1]+data.bounds[3])/2)}),woods),mesh=new THREE.Mesh(geometry,lawnMaterial);
+    const geometry=clearOfWoods(drapeOnGround(lawn.geometry(),3,{exact,land:atSunset((data.bounds[0]+data.bounds[2])/2,(data.bounds[1]+data.bounds[3])/2)||underDeck_}),woods),mesh=new THREE.Mesh(geometry,lawnMaterial);
     mesh.name='toronto:corridor-lawns';mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();lawnMaterial.dispose();});
   }else lawnMaterial?.dispose();
   for(const [batch,name,rough] of [[flat,'toronto:corridor-greens',.95],[rails,'toronto:corridor-rail',.8]]){
     if(batch.empty)continue;
-    const geometry=drapeOnGround(batch.geometry(),3,{exact}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:batch===rails?-2:0,polygonOffsetUnits:batch===rails?-2:-1}); // spec 0127: the asphalt's own offset is -1, and at a grazing angle it hid the streetcar rails a few metres ahead;
+    const geometry=drapeOnGround(batch.geometry(),3,{exact,land:underDeck_&&batch===flat}),mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:rough,polygonOffset:true,polygonOffsetFactor:batch===rails?-2:0,polygonOffsetUnits:batch===rails?-2:-1}); // spec 0127: the asphalt's own offset is -1, and at a grazing angle it hid the streetcar rails a few metres ahead;
     const mesh=new THREE.Mesh(geometry,mat);mesh.name=name;mesh.receiveShadow=true;root.add(mesh);disposers.push(()=>{geometry.dispose();mat.dispose();});
   }
   // Spec 0099: the ground and every street surface open over the streetcar ramps.

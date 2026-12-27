@@ -9,6 +9,9 @@ import {CASA_LOMA_MEMORY} from '../casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from '../library-memory.js';
 import {MUJAE_MEMORY} from '../mujae-memory.js';
 import {COLISEUM_MEMORY} from '../coliseum-memory.js';
+import {EC_ENGLISH_MEMORY} from '../ec-english-memory.js';
+import {HAY_SUSHI_MEMORY} from '../hay-sushi-memory.js';
+import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
 
@@ -41,4 +44,11 @@ export const HINTS=Object.freeze([
     text:'Ever been to Exhibition Place? Stand in front of the main doors of the Coca-Cola Coliseum, on Manitoba Drive.'},
   {memory:'kream',place:'Kream, 526 Yonge Street',go:{arrival:'kream',radius:8},
     text:'Ever tried a Ddujjonku? Kream, on Yonge Street, sells them. Go and treat yourself.'},
+  // Spec 0189: the three hints written there, for memories 17 to 19.
+  {memory:'ec-english',place:'EC English, 124 Eglinton Ave W',go:{at:EC_ENGLISH_MEMORY,radius:12},
+    text:'Remember where it all began? Walk west along Eglinton Ave W, past Yonge, and stop in front of EC English.'},
+  {memory:'hay-sushi',place:'Hay Sushi, 530 Eglinton Ave W',go:{at:HAY_SUSHI_MEMORY,radius:12},
+    text:'Dinner B or Dinner C? It depends on how hungry you are. Walk a little further along Eglinton Ave W to Hay Sushi.'},
+  {memory:'the-parker',place:'The Parker, 200 Redpath Ave',go:{at:THE_PARKER_MEMORY,radius:12},
+    text:'Every story has a first home. Walk down Redpath Avenue to The Parker and stand a few steps from its front door.'},
 ]);

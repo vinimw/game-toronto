@@ -5,6 +5,9 @@ import {CASA_LOMA_MEMORY} from './casa-loma-memory.js';
 import {WYCHWOOD_MEMORY} from './library-memory.js';
 import {MUJAE_MEMORY} from './mujae-memory.js';
 import {COLISEUM_MEMORY} from './coliseum-memory.js';
+import {EC_ENGLISH_MEMORY} from './ec-english-memory.js';
+import {HAY_SUSHI_MEMORY} from './hay-sushi-memory.js';
+import {THE_PARKER_MEMORY} from './the-parker-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -22,13 +25,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=16; // spec 0183: 15 numbered cards of the owner on the first page, and the park memory on the second
+export const ALBUM_SLOTS=20; // spec 0189: 19 numbered cards of the owner (EC English, Hay Sushi and The Parker are 17 to 19) and the demo memory after them
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:16, // the last block, out of the way of the owner's numbered cards (spec 0183: the owner's card 15 is Kream, so this one moved to the second page)
+  number:20, // the last block, out of the way of the owner's numbered cards (spec 0189: the owner's cards go up to 19)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -88,7 +91,15 @@ localizeMemory({id:'coliseum',number:14,regionId:'toronto',kind:'the-beginning',
 // Spec 0183: the fifteenth one opens after buying the Ddujjonku at the Kream counter (526 Yonge Street), like the coffee at Second Cup. It has no spot on the street. Its album kind is this one field (`toronto`, purple, or `the-beginning`, blue).
 localizeMemory({id:'kream',number:15,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Kream, 526 Yonge Street',texts:LOCKED_TEXTS,style:'postcard',
   scene:'kream',image:{src:'/assets/memories/kream-illustration.webp'},cover:{src:'/assets/memories/album/kream.webp'},motion:'kream',visual:'glow',demo:false,
-  trigger:{type:'purchase',locationId:'kream',productId:'ddujjonku'}})];
+  trigger:{type:'purchase',locationId:'kream',productId:'ddujjonku'}}),
+// Spec 0189: the seventeenth, eighteenth and nineteenth wait on the pavement in front of EC English (Eglinton Ave W), in front of Hay Sushi (a little further on) and in front of
+// the lobby of The Parker (Redpath Ave). The album colour (`kind`, spec 0166) is `toronto` (purple) for all three: change it here if the owner picks another.
+localizeMemory({id:'ec-english',number:17,regionId:'toronto',kind:'toronto',rarity:'normal',place:'EC English, 124 Eglinton Avenue West',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'ec-english',image:{src:'/assets/memories/ec-english-illustration.webp'},cover:{src:'/assets/memories/album/ec-english.webp'},motion:'ec-english',at:EC_ENGLISH_MEMORY,radius:4,visual:'glow',demo:false}),
+localizeMemory({id:'hay-sushi',number:18,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Hay Sushi, 530 Eglinton Avenue West',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'hay-sushi',image:{src:'/assets/memories/hay-sushi-illustration.webp'},cover:{src:'/assets/memories/album/hay-sushi.webp'},motion:'hay-sushi',at:HAY_SUSHI_MEMORY,radius:4,visual:'glow',demo:false}),
+localizeMemory({id:'the-parker',number:19,regionId:'toronto',kind:'toronto',rarity:'normal',place:'The Parker, 200 Redpath Avenue',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'the-parker',image:{src:'/assets/memories/the-parker-illustration.webp'},cover:{src:'/assets/memories/album/the-parker.webp'},motion:'the-parker',at:THE_PARKER_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

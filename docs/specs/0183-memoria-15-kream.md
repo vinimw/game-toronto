@@ -4,7 +4,7 @@
 - **Data:** 2026-12-26
 - **Área:** memorias, render, mapa-dados, assets
 - **Depende de:** 0182 (o cartão de dica do tutorial) e 0181 (o objetivo principal e a rota), 0142 (a compra que abre uma lembrança, o modelo), 0127 (a quadra da Kream já existe: loja, fachada, link `shop:kream` e a compra do Ddujjonku), 0123 (idiomas), 0142 (cartão em cena inteira), 0145 (lembranças criptografadas), 0153 (brilho de aproximação), 0155, 0169 e 0175 (memórias 11, 12 e 14, o modelo), 0166 (tipos de lembrança), 0168 (sem número nas lembranças), 0125 (álbum)
-- **Afeta:** 0125 (bloco 15 do álbum e a lembrança do parque passa ao bloco 16); `src/memories.js`, `src/memory-art.js`, `src/memory.css`, `src/main.js` (`?wallet=`, dica de dinheiro), `src/tutorial/need-money-tip.js`, `src/tutorial/main-objective.js`, `src/tutorial/tutorial.css`, `tools/art/build_kream_postcard.py`, `tools/art/memory-font-letters.txt`, `tools/check-pages-dist.mjs`, `public/assets/memories/locked/`
+- **Afeta:** 0125 (bloco 15 do álbum e a lembrança do parque passa ao bloco 16 e, depois do merge da 0189, ao 20); `src/memories.js`, `src/memory-art.js`, `src/memory.css`, `src/main.js` (`?wallet=`, dica de dinheiro), `src/tutorial/need-money-tip.js`, `src/tutorial/main-objective.js`, `src/tutorial/tutorial.css`, `tools/art/build_kream_postcard.py`, `tools/art/memory-font-letters.txt`, `tools/check-pages-dist.mjs`, `public/assets/memories/locked/`
 - **Specs lidas antes de começar:** README, INDEX, 0127, 0123, 0125, 0142, 0145, 0153, 0166, 0168, 0175; e as PRs abertas 178 (0182) e 179 (0179), só para escolher o número
 
 ## Contexto
@@ -33,7 +33,7 @@ O dono mandou a décima quinta lembrança (`15.png` e `15.json`, na pasta dele):
 - Custo e dinheiro: o Ddujjonku custa US$ 18; quem começa com a carteira vazia (PR 178) precisa de duas entregas (US$ 10 cada) ou do botão "Add $10" da Config.
 - 14 arquivos selados novos (~600 KB, sem o texto) e o de textos, baixados só depois do código de acesso. As camadas têm o tamanho do cartão inteiro (1536 × 1024), mas são quase transparentes e pequenas em bytes; na memória do navegador cada uma pesa o tamanho decodificado.
 - A pasta `assets/memory-uploads/` do dono precisa das imagens `kream-*`, de `album/kream.webp` e da entrada `kream` em `memory-texts.json` para o servidor de desenvolvimento e para `lock` em outro computador.
-- O álbum passa a ter duas páginas (o bloco 16 é o do parque) e o total do contador vira 16.
+- O álbum passa a ter duas páginas. Depois do merge da 0189 (memórias 17 a 19) o bloco do parque é o 20 e `ALBUM_SLOTS` vale 20.
 - `src/memories.js`, `src/spawn-link.js` e o `INDEX.md` recebem poucas linhas, como a 0175.
 
 ### Comprar na Kream é uma missão secundária (pedido do dono)
@@ -110,3 +110,5 @@ Memória 15 aberta pela compra do Ddujjonku na Kream, com cartão em três idiom
 
 ## Notas posteriores
 *(append-only)*
+
+- **Merge da main com a 0189 (memórias 17 a 19):** conflitos em `memories.js`, `memory-art.js` (Kream mantida junto de EC English, Hay Sushi e The Parker), `memory.css` (os dois blocos), testes e `check-pages-dist` (`PLACE_TITLES` com Kream). `ALBUM_SLOTS`=20 e a demonstração no bloco 20, depois das lembranças 15 a 19 (a 16, Riverdale, ainda está na PR 186). Fonte coreana regenerada com as letras de todas as lembranças da main e esta; `texts.json.enc` refeito com `npm run memories -- lock` sem a Riverdale (que ainda não está na main), e arquivos de castle/library/mujae mantidos como na main. As três dicas da 0189 entraram em `src/hints/hint-list.js`.
