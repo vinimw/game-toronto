@@ -1,4 +1,4 @@
-// Spec 0196: where a street, its kerb, its sidewalk and the wall beside it meet.
+// Spec 0205: where a street, its kerb, its sidewalk and the wall beside it meet.
 // OSM maps the carriageway and the sidewalk as two ways with their own nodes: a straight sidewalk of three nodes beside a street of fourteen
 // drifts from the kerb by up to a metre, which showed as wedges of bare ground (and, the other way, as a sidewalk under the asphalt). Here the
 // sidewalk is brought flush against the kerb where it plainly runs beside the street, and the strip between a sidewalk and a wall behind it is paved.

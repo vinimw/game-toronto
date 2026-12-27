@@ -79,7 +79,7 @@ export function corridorWorld(world,data){
   const roads=data.roads.filter(r=>!trackRoads.has(r.osmId)).map(r=>asPath(fitRow(r))),edge=(data.edge??[]).map(r=>asPath(fitRow(r),true));
   // Spec 0095 (revisão 2): the finished avenue's sidewalks are wide enough for furniture beside the walking band.
   const avenues=[...roads,...edge].filter(r=>isCarRoad(r)&&tidyAvenue(r.tags));
-  // Spec 0196: the sidewalks beside a street are brought flush against its kerb (OSM's two ways drift apart by up to a metre).
+  // Spec 0205: the sidewalks beside a street are brought flush against its kerb (OSM's two ways drift apart by up to a metre).
   const kerbed=[...roads,...edge].filter(r=>isCarRoad(r)&&r.tags?.highway!=='service').map(r=>({points:r.points,half:roadHalf(r)}));
   const walks=widenSidewalks(data.walks.map(r=>asPath(r)),avenues).map(w=>w.tags?.footway==='sidewalk'&&!w.tags.bridge&&!w.tags.tunnel?{...w,points:conformSidewalk(w.points,walkHalf(w),kerbed)}:w);
   // Spec 0043: in the CN Tower district a generic volume mostly inside a landmark's outline, part or
@@ -282,7 +282,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // .056): at 2–3 mm the draped triangles of overlapping layers crossed on slopes (green shards in
   // the Roundhouse's track beds). Elsewhere the approved 0019 order stays.
   const railY=data.district==='cn-tower'?.028:.012;
-  // Spec 0196: where a wall stands behind a sidewalk with a strip of bare ground between them, the strip is paved (under the walks, over the lawns).
+  // Spec 0205: where a wall stands behind a sidewalk with a strip of bare ground between them, the strip is paved (under the walks, over the lawns).
   if(data.district==='cn-tower'){
     const sidewalks=sector.features.filter(f=>f.kind==='path'&&!f.edge&&f.tags?.footway==='sidewalk'&&f.points?.length>1).map(f=>({points:f.points,half:walkHalf(f)}));
     const strips=wallStrips((data.barriers??[]).filter(b=>b.barrier==='retaining_wall'||b.barrier==='wall'),sidewalks);

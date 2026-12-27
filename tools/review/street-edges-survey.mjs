@@ -1,4 +1,4 @@
-// Spec 0196: how many mapped sidewalks conformSidewalk moves, and the largest shift.
+// Spec 0205: how many mapped sidewalks conformSidewalk moves, and the largest shift.
 //   node tools/review/street-edges-survey.mjs
 import fs from 'node:fs';
 import {roadHalf,walkHalf,isCarRoad} from '../../src/toronto-street-art.js';

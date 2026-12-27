@@ -1,4 +1,4 @@
-# 0196 · Sem vãos entre pista, calçada e mureta
+# 0205 · Sem vãos entre pista, calçada e mureta
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-27

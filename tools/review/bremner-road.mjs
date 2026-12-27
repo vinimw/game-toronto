@@ -1,4 +1,4 @@
-// Spec 0196: stills of Bremner Blvd where the road, kerb, sidewalk and low wall meet.
+// Spec 0205: stills of Bremner Blvd where the road, kerb, sidewalk and low wall meet.
 //   node tools/review/bremner-road.mjs <base-url> <out-dir> [profile]
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
