@@ -15,7 +15,7 @@ const RULES=[
   ['landmark',/tower|castle|casa-loma|lighthouse|statue|bridge|monument/],
 ];
 export const PLACE_KINDS={
-  subway:'#da291c',ferry:'#2f7d86',beach:'#d9a441',ride:'#b0527d',church:'#7d6a58',school:'#6a5aa8',
+  subway:'#da291c',ferry:'#2f7d86',beach:'#d9a441',ride:'#b0527d',church:'#7d6a58',bus:'#c8102e',school:'#6a5aa8',
   food:'#d2693a',home:'#3b7ea1',civic:'#4f7a9a',building:'#7c8791',park:'#4f8f55',landmark:'#b75d70',place:'#2f7d86',
 };
 export function placeKind(place){
@@ -28,6 +28,7 @@ const GLYPHS={
   ferry(c){c.beginPath();c.moveTo(-7,2);c.lineTo(7,2);c.lineTo(4.5,7);c.lineTo(-4.5,7);c.closePath();c.fill();c.beginPath();c.moveTo(0,-8);c.lineTo(0,1);c.stroke();c.beginPath();c.moveTo(1.5,-7);c.lineTo(6,0);c.lineTo(1.5,0);c.closePath();c.fill();},
   beach(c){c.beginPath();c.arc(0,-1.5,4,0,7);c.fill();c.beginPath();c.moveTo(-8,4);c.quadraticCurveTo(-4,1,0,4);c.quadraticCurveTo(4,7,8,4);c.stroke();},
   ride(c){c.beginPath();c.arc(0,-1,6,0,7);c.stroke();c.beginPath();c.moveTo(-6,-1);c.lineTo(6,-1);c.moveTo(0,-7);c.lineTo(0,5);c.moveTo(-4.2,-5.2);c.lineTo(4.2,3.2);c.moveTo(4.2,-5.2);c.lineTo(-4.2,3.2);c.moveTo(-3,8);c.lineTo(0,-1);c.lineTo(3,8);c.stroke();},
+  bus(c){c.beginPath();c.roundRect(-7,-6.5,14,11,2.2);c.fill();c.save();c.fillStyle=c.badge;c.fillRect(-5,-4.2,10,4);c.restore();c.beginPath();c.arc(-4,6,1.6,0,7);c.arc(4,6,1.6,0,7);c.fill();},
   church(c){c.beginPath();c.moveTo(0,-8);c.lineTo(0,8);c.moveTo(-5,-3);c.lineTo(5,-3);c.stroke();},
   school(c){c.beginPath();c.moveTo(0,-7);c.lineTo(8,-2.5);c.lineTo(0,2);c.lineTo(-8,-2.5);c.closePath();c.fill();c.beginPath();c.moveTo(-4.5,1);c.lineTo(-4.5,5);c.quadraticCurveTo(0,8,4.5,5);c.lineTo(4.5,1);c.stroke();},
   food(c){c.beginPath();c.moveTo(-3.5,-7);c.lineTo(-3.5,8);c.moveTo(-6,-7);c.lineTo(-6,-2);c.quadraticCurveTo(-3.5,1,-1,-2);c.lineTo(-1,-7);c.moveTo(3.5,8);c.lineTo(3.5,-7);c.quadraticCurveTo(7.5,-4,6.5,1);c.lineTo(3.5,1);c.stroke();},
@@ -44,7 +45,7 @@ export function drawObjectiveRing(ctx,x,y,radius=14){
   ctx.strokeStyle='#fffaf0';ctx.lineWidth=5;ctx.stroke();
   ctx.setLineDash([4,3]);ctx.strokeStyle='#c98a12';ctx.lineWidth=2.4;ctx.stroke();ctx.restore();
 }
-export const KIND_LABELS={subway:'Subway station',ferry:'Ferry',beach:'Beach',ride:'Ride or farm',church:'Church',school:'School',food:'Food',home:'Home',civic:'Library or centre',building:'Building',park:'Park or garden',landmark:'Landmark',place:'Other place'};
+export const KIND_LABELS={subway:'Subway station',bus:'Bus stop',ferry:'Ferry',beach:'Beach',ride:'Ride or farm',church:'Church',school:'School',food:'Food',home:'Home',civic:'Library or centre',building:'Building',park:'Park or garden',landmark:'Landmark',place:'Other place'};
 // Fills the map key with the same badges the map draws, one per kind, plus the objective ring.
 export function renderPlaceKey(container,doc=document){
   const entry=(label,draw)=>{

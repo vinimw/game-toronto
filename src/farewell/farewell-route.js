@@ -50,16 +50,16 @@ function resample(points,step){
 }
 
 // `route`: {points:[[x,z]…], streets:[[name,index]…]} like the JSON. Returns the driven line and what the ride needs from it.
-export function createRoute(route=data,{lane=LANE,radius=CORNER,cruise=CRUISE}={}){
+export function createRoute(route=data,{lane=LANE,radius=CORNER,cruise=CRUISE,narrow=true}={}){
   const centre=resample(roundCorners(route.points,radius),STEP),n=centre.length;
   const headings=centre.map((p,i)=>{const a=centre[Math.max(0,i-1)],b=centre[Math.min(n-1,i+1)];return Math.atan2(b[0]-a[0],b[1]-a[1]);}); // atan2(dx,dz)
   // The lane narrows to the middle of the way over the last 70 m: the drop-off loop is a single narrow road, and a car at its right edge has its wheels on the verge.
-  const centreCum=lengths(centre),centreLength=centreCum.at(-1),fade=i=>Math.max(0,Math.min(1,(centreLength-centreCum[i]-8)/70));
+  const centreCum=lengths(centre),centreLength=centreCum.at(-1),fade=i=>narrow?Math.max(0,Math.min(1,(centreLength-centreCum[i]-8)/70)):1; // Spec 0204: a bus keeps its lane to the stop
   let line=centre.map((p,i)=>{const h=headings[i],l=lane*fade(i);return [p[0]-Math.cos(h)*l,p[1]+Math.sin(h)*l];}); // the right-hand side of the way she faces
   // A tight corner pushes the offset line into a kink on its inner side: a few passes of averaging take it out, ends kept where they are.
   for(let pass=0;pass<3;pass++){
     const before=line.map(p=>[...p]);
-    for(let i=1;i<n-1;i++){const a=Math.max(0,i-3),b=Math.min(n-1,i+3);let x=0,z=0;for(let k=a;k<=b;k++){x+=before[k][0];z+=before[k][1];}line[i]=[x/(b-a+1),z/(b-a+1)];}
+    for(let i=1;i<n-1;i++){const k=narrow?3:Math.min(3,i,n-1-i),a=Math.max(0,i-k),b=Math.min(n-1,i+k);let x=0,z=0;for(let k=a;k<=b;k++){x+=before[k][0];z+=before[k][1];}line[i]=[x/(b-a+1),z/(b-a+1)];}
   }
   const cum=lengths(line),length=cum.at(-1);
   // Speed: the curve sets a ceiling, then acceleration and braking are made to fit (forward and backward passes), stopped at both ends.
