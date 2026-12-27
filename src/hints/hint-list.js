@@ -17,6 +17,8 @@ import {NO_FRILLS_MEMORY} from '../no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from '../rogers-centre-memory.js';
 import {CHERRY_BLOSSOMS_MEMORY} from '../cherry-blossoms-memory.js';
 import {REFERENCE_LIBRARY_MEMORY} from '../reference-library-memory.js';
+import {CNE_MEMORY} from '../cne-memory.js';
+import {WOODBINE_MEMORY} from '../woodbine-memory.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
 
@@ -65,6 +67,12 @@ export const HINTS=Object.freeze([
   // Spec 0193: written here, in his voice (to be confirmed by the owner).
   {memory:'rogers-centre',place:'Gate 14 of the Rogers Centre',go:{at:ROGERS_CENTRE_MEMORY,radius:12},
     text:'Do you remember our first ball game? Go to the Rogers Centre, to the entrance on Blue Jays Way with the big blue banner, and wait for me in front of it.'},
+  // Spec 0212: written here, in his voice (to be confirmed by the owner).
+  {memory:'cne',place:'CNE Midway, Exhibition Place',go:{at:CNE_MEMORY,radius:12},
+    text:'A hot day, a chair in the sky and a soccer game I should have skipped. Walk down the CNE Midway to the middle of the lane, just short of the FOOD & TREATS arch.'},
+  // Spec 0213: written here, in his voice (to be confirmed by the owner). `region`: the beach is its own scene, so away from it the route is the way to the subway.
+  {memory:'woodbine',place:'Woodbine Beach',go:{at:WOODBINE_MEMORY,radius:12,region:'woodbine-beach'},
+    text:'Remember the long walk, the coffee and that wide sunny beach? Take the subway to Woodbine Station and follow the boardwalk until the sunflowers.'},
   // Spec 0210: written here, in his voice (to be confirmed by the owner). `region`: the spot is inside High Park, so the route first leads to its gate.
   {memory:'cherry-blossoms',place:'Cherry Hill, High Park',go:{at:CHERRY_BLOSSOMS_MEMORY,region:'high-park',radius:12},
     text:'Remember when we went looking for cherry blossoms? Walk into High Park and follow the trail up Cherry Hill, until the trees are all around you.'},

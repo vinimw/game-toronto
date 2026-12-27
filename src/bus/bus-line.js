@@ -72,13 +72,10 @@ export const BOARD_RADIUS=6.5,SEE_RADIUS=16;
 export function busAnchors(source=data){
   return STOP_IDS.map(id=>({id:'bus-'+id,label:`${STOPS[id].name} · bus stop`,position:standPoint(id,source).map(v=>Math.round(v*10)/10),yaw:facingBus(id,source),landmark:'bus-'+id}));
 }
-// Traffic signals (a later spec): the one place to plug them in. `setBusGate(fn)` gives the ride a function of `{way,distance,pose}` that returns how
-// much of its speed the bus may keep there, from 0 (a red light or a car stopped across the lane ahead: it waits) to 1 (free road). With no gate set the
-// road is always free, so the ride does not depend on signals existing.
+// The lights (spec 0214): `setBusGate(fn)` gives the ride a function of `{way, distance, pose, route, speed}` that returns how much of its speed the bus may
+// keep there, from 0 (a red light: it waits at the line) to 1 (free road). With no gate set the road is always free, so the ride does not depend on
+// signals existing. The game sets it to `signalGate` (bus-signals.js) when it starts.
 let gate=null;
-// To plug the city's signals in once they are merged (spec 0202's `lightNear(x, z, dx, dz)` of src/traffic-signals.js), set the gate from the scene:
-//   setBusGate(({pose})=>lightNear(pose.x,pose.z,Math.sin(pose.heading),Math.cos(pose.heading))?.stop?0:1)
-// (whatever that function returns for a red light ahead); nothing else here has to change.
 export const setBusGate=fn=>{gate=typeof fn==='function'?fn:null;};
-export const busGate=(way,distance,pose)=>{if(!gate)return 1;const k=Number(gate({way,distance,pose}));return Number.isFinite(k)?Math.max(0,Math.min(1,k)):1;};
+export const busGate=(way,distance,pose,extra={})=>{if(!gate)return 1;const k=Number(gate({way,distance,pose,...extra}));return Number.isFinite(k)?Math.max(0,Math.min(1,k)):1;};
 export const ROUTE_DATA=data;
