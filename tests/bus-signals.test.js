@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createSignals,groupState} from '../src/traffic-signals.js';
-import {signalGate,crossingsAlong,DECEL,LINE_GAP,LOOKAHEAD,MAX_DECEL,SPEED_TOP} from '../src/bus/bus-signals.js';
+import {signalGate,BUS_PRIORITY,crossingsAlong,DECEL,LINE_GAP,LOOKAHEAD,MAX_DECEL,SPEED_TOP} from '../src/bus/bus-signals.js';
 import {busRoute,STOPS,STOP_IDS,BUS_CRUISE} from '../src/bus/bus-line.js';
 import {indexRoads,roadsAround} from '../src/ambient-roads.js';
 
@@ -115,4 +115,12 @@ test('two crossings a few metres apart are one junction: the bus takes the first
   const tr=find('red',13);
   assert.equal(signalGate(road(),list[0].enter+4,{speed:6,t:tr,registry:r2}),1);
   assert.equal(signalGate(road(),list[1].enter-2,{speed:6,t:tr,registry:r2}),1);
+});
+
+test('the player\'s bus has priority: every light is green for it, and without priority it would stop',()=>{
+  assert.equal(BUS_PRIORITY,true);
+  const list=crossingsAlong(road(),registry),line=list[0].enter-LINE_GAP;
+  assert.equal(signalGate(road(),line-60,{speed:38,t:RED_T,registry,priority:BUS_PRIORITY}),1);
+  assert.equal(signalGate(road(),line-.1,{speed:0,t:RED_T,registry,priority:BUS_PRIORITY}),1);
+  assert.ok(signalGate(road(),line-150,{speed:38,t:RED_T,registry,priority:false})<1);
 });

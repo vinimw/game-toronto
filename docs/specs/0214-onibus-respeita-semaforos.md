@@ -1,4 +1,4 @@
-# 0214 · O ônibus Union ↔ Coliseum respeita os semáforos
+# 0214 · Semáforos e o ônibus Union ↔ Coliseum: prioridade total para o ônibus
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-27
@@ -10,7 +10,11 @@
 ## Contexto
 Pedido do dono (revisão da PR 201): o ônibus devia respeitar os faróis depois que a spec 0203 entrou. A 0204 deixou só o gancho `busGate`.
 
-## Decisão
+## Decisão final do dono (revisão da PR 211)
+O dono pediu os faróis sempre verdes para o ônibus e escolheu **A: o ônibus do jogador ignora os faróis** (`BUS_PRIORITY=true` em `src/bus/bus-signals.js`; `signalGate` devolve 1). A viagem volta a durar ~250 s (ida) e ~200 s (volta), sem esperas. O ônibus passa no vermelho mesmo com carros cruzando; a lógica de seguir carro na faixa (spec 0129) continua valendo, então ele não atravessa carros que estejam na própria faixa à frente.
+- **Descartadas:** (B) onda verde: abrir o verde na direção dele e fechar as outras mexe em `traffic-signals.js` e `signal-lenses.js` (spec 0203) e nos carros dos cruzamentos; (C) parar no vermelho, que é o que está descrito abaixo e continua no código, desligado, pronto para ligar com `BUS_PRIORITY=false`.
+
+## Decisão (o que o código faz com a prioridade desligada)
 1. **Mesma luz dos carros.** O ônibus lê `registry.lightAt` (a mesma de `lightNear`) para o cruzamento por onde a rota passa. Os cruzamentos da rota (onde ela entra e sai do `reach` de cada um, via `covering`, então avenida larga funciona) são achados uma vez por rota (`crossingsAlong`).
 2. **Frenagem.** A viagem escala a velocidade da rota por um número de 0 a 1 (`gate`). Para um vermelho o gate é `sqrt(2·a·folga) / velocidade da rota`, com a = 4 m/s²: o ônibus para com o meio a 7,5 m da borda do cruzamento (o nariz fica ~1,7 m antes). A 38 m/s a frenagem pede 180 m; olha-se 217 m à frente. A luz é lida **no instante em que ele chega** (distância / velocidade, no mínimo 7 m/s), então um verde que vai acabar já conta como vermelho.
 3. **Nunca para dentro do cruzamento.** Dentro do cruzamento (ou já 3 m além da linha) atravessa. Se está rápido demais para parar na linha mesmo freando a 6,5 m/s² (só acima de 14 m/s), passa. Um verde com carro parado do outro lado (a 7 m da saída) vale como vermelho; se esperar mais de 30 s parado, ignora a checagem por 20 s (como os carros "esperou muito, vai").
@@ -23,12 +27,13 @@ Pedido do dono (revisão da PR 201): o ônibus devia respeitar os faróis depois
 - Tratar `lightNear` de raio 30: não cobre avenida larga nem as duas pistas (descartado a favor de `covering`).
 
 ## Impactos e riscos
-- A viagem fica mais longa pelas esperas (ida e volta ~370 s em vez de ~250 s). Espera máxima de um vermelho ~34 s, mais a fila de carros.
+- Com a prioridade desligada a viagem fica mais longa pelas esperas (~370 s em vez de ~250 s). Espera máxima de um vermelho ~34 s, mais a fila de carros.
 - Depende de a rota estar dentro de uma rua que a 0203 reconhece; sem sinais carregados o gancho devolve 1 (ônibus livre).
 - Não mexe nos faróis nem no tráfego geral.
 
 ## Resultado
 - **Arquivos:** `src/bus/bus-signals.js`, `src/bus/bus-line.js`, `src/main.js`, `tests/bus-signals.test.js`.
 - **Testes:** 12 novos (cruzamentos achados, verde livre, vermelho para na linha vindo de 38 m/s com frenagem máxima < 8 m/s² em 0,5 s, já dentro atravessa, perto demais passa, parado na linha segue o ciclo, saída bloqueada, junção dupla, rota real: 15–16 cruzamentos por sentido).
-- **No jogo (Chrome headless):** ida e volta completas em tempo real; todas as paradas ficaram antes da linha (≈7 m da borda); nenhuma dentro de cruzamento; esperas de 4 a ~34 s.
+- **Com a prioridade ligada (padrão):** ida 253 s e volta 203 s, nenhuma parada em semáforo.
+- **Com a prioridade desligada, no jogo (Chrome headless):** ida e volta completas em tempo real; todas as paradas ficaram antes da linha (≈7 m da borda); nenhuma dentro de cruzamento; esperas de 4 a ~34 s.
 - **Não medido:** FPS em celular.

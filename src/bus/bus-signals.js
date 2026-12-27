@@ -4,6 +4,9 @@
 // within the braking distance say how fast the bus may still be going so that it can stop at the line for a red light, never inside the crossing.
 import {signals,signalNow,groupState} from '../traffic-signals.js';
 
+// The player's bus has priority at the lights (owner's decision on spec 0214): every light is green for it, so it never waits. The braking rules below stay
+// for any bus that has no priority (and for a later change of mind): turn this off to make it stop at the reds again.
+export const BUS_PRIORITY=true;
 export const DECEL=4;          // m/s²: how hard the bus brakes for a red light (a comfortable stop; the road it takes is v² / 2a)
 export const LINE_GAP=7.5;     // m between the bus's middle and the crossing's edge when it stands at the line (the bus is 11.6 m long: its nose is ~1.7 m before the edge)
 export const MAX_DECEL=6.5;    // m/s²: the hardest stop it counts as possible; closer than that to the line at an amber it goes on through
@@ -35,7 +38,8 @@ export function crossingsAlong(route,registry=signals()){
 // How much of its own speed the bus may keep at `distance` along `route` going `speed` m/s, with the lights as they are at time `t`:
 // 1 on a free road or a green; less as a red light comes up so that it stops with its middle `LINE_GAP` m before the crossing; 0 at the line.
 // `blocked(x, z)` says whether something stands at a place on the road; a bus does not enter a crossing whose far side is blocked (it would stop in it).
-export function signalGate(route,distance,{speed=0,t=signalNow(),registry=signals(),blocked=null}={}){
+export function signalGate(route,distance,{speed=0,t=signalNow(),registry=signals(),blocked=null,priority=false}={}){
+  if(priority)return 1;
   const list=crossingsAlong(route,registry);let k=1;
   const lightOf=e=>{ // the light the bus will meet at crossing `e`, read when it will get there
     const there=route.pose(e.enter),toLine=e.enter-LINE_GAP-distance;

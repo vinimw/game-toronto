@@ -71,7 +71,7 @@ import {createRoute} from './farewell/farewell-route.js';
 import {createFarewellCar} from './farewell/farewell-car.js';
 import {createFarewellScreen,farewellMenuMarkup} from './farewell/farewell-screen.js';
 import {STOPS,FARE,createBusTrip,otherStop,standPoint,rightOf,busRoute,leaveS,LEAVING,busGate,setBusGate} from './bus/bus-line.js'; // Spec 0204
-import {signalGate} from './bus/bus-signals.js'; // Spec 0214
+import {signalGate,BUS_PRIORITY} from './bus/bus-signals.js'; // Spec 0214
 import {createBusVehicle} from './bus/bus-vehicle.js';
 import {BILLY_BISHOP_REGION} from './exhibition-place.js';
 // Spec 0133: the airport region is the same city, opened at another entry.
@@ -1490,7 +1490,7 @@ function finishFarewell(){
 // Spec 0204: the bus between Union Station and the Coca-Cola Coliseum. The stops and their buses live in the scene (src/bus/); the ride is the
 // farewell ride's: she is hidden, the camera follows the bus along the road (bus-route.json) and she steps out on the other stop's kerb.
 const busService=()=>stats?.streaming?.bus??null;
-setBusGate(({route,distance,speed,blocked})=>signalGate(route,distance,{speed,blocked}));
+setBusGate(({route,distance,speed,blocked})=>signalGate(route,distance,{speed,blocked,priority:BUS_PRIORITY}));
 function boardBus(stopId){
   const service=busService();if(!service||manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar())return;
   const offer=service.offer([avatar.root.position.x,avatar.root.position.z]);
