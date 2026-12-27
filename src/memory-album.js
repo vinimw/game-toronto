@@ -47,7 +47,7 @@ const formatDate=at=>new Date(at).toLocaleDateString('en-CA',{year:'numeric',mon
 
 function tileMarkup(memory,number,unlocked,selected,language,admin=false){
   // A locked block gives away only its kind, through its colour; an empty block has none.
-  // Spec 0216: in admin mode a locked block that holds a memory can be opened with a tap (the player is asked first).
+  // Spec 0217: in admin mode a locked block that holds a memory can be opened with a tap (the player is asked first).
   if(!unlocked&&admin&&memory)return `<li><button type="button" class="album-tile album-tile-locked album-tile-admin" data-kind="${kindOf(memory)}" data-admin-unlock="${text(memory.id)}" aria-label="Locked memory. Admin: unlock it">${LOCKED}</button></li>`;
   if(!unlocked)return `<li class="album-tile album-tile-locked"${memory?` data-kind="${kindOf(memory)}"`:''}>${LOCKED}<span class="album-hidden-label">Locked memory</span></li>`;
   const {title}=localizeMemory(memory,language),rarity=rarityOf(memory);

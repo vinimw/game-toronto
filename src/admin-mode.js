@@ -1,4 +1,4 @@
-// Spec 0216: admin mode. A typed code reveals the switch in Config; with the switch on, the open map travels to any street and the album can open a locked memory.
+// Spec 0217: admin mode. A typed code reveals the switch in Config; with the switch on, the open map travels to any street and the album can open a locked memory.
 import {nearSegment} from './geo.js';
 import {roadIndexOf,roadsAround} from './ambient-roads.js';
 

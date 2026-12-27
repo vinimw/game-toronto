@@ -10,7 +10,7 @@ export const FLAGS={
   sounds:{default:true,label:'Sounds',note:'On: footsteps, birds outside, and the kitchen, coffee and doorbell at home. Off: none of these.'},
   music:{default:true,label:'Music',note:'On: quiet music while you explore, once its volume is above zero. Off: only the sounds.'}, // spec 0121
   snow:{default:false,label:'Snow',note:'On: snow falls and covers the city. Off: the city as it is without the snow theme. Takes effect right away, no reload needed.'}, // spec 0172
-  admin:{default:false,label:'Admin mode',note:'On: tap any street on the map to travel there, and tap a locked memory in the album to unlock it. Only listed once the admin code has been typed.',hidden:true}, // spec 0216: shown in Config only after the code
+  admin:{default:false,label:'Admin mode',note:'On: tap any street on the map to travel there, and tap a locked memory in the album to unlock it. Only listed once the admin code has been typed.',hidden:true}, // spec 0217: shown in Config only after the code
 };
 // Settings that are an amount from 0 to 1, shown as sliders.
 export const LEVELS={
@@ -22,7 +22,7 @@ export const CHOICES={
   musicTrack:{default:'piano',options:['piano','pads','bells'],label:'Calm music',config:true}, // spec 0197: which calm loop plays (shown in Config; names in MUSIC_TRACKS)
   memoryLanguage:{default:DEFAULT_LANGUAGE,options:Object.keys(LANGUAGES)}, // spec 0123: chosen on a memory
 };
-// Saved like the others but never listed in Config: the typed admin code sets it (spec 0216).
+// Saved like the others but never listed in Config: the typed admin code sets it (spec 0217).
 export const HIDDEN={adminUnlocked:{default:false}};
 const ALL={...FLAGS,...LEVELS,...CHOICES,...HIDDEN};
 const valid=(key,value)=>key in CHOICES?CHOICES[key].options.includes(value):key in LEVELS?Number.isFinite(value)&&value>=0&&value<=1:typeof value==='boolean';

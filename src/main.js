@@ -55,7 +55,7 @@ import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
-// Spec 0216: admin mode is listed in Config only after its code is typed, and works only while its switch is on.
+// Spec 0217: admin mode is listed in Config only after its code is typed, and works only while its switch is on.
 const adminOn=()=>Boolean(settings.get('adminUnlocked')&&settings.get('admin'));
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
@@ -99,7 +99,7 @@ import {strongestAura} from './memory-aura.js';
 import {createMemoryHum} from './memory-hum.js';
 import {ENTRANCE_MS,memoryMarkup,showPictures} from './memory-ui.js';
 import {mountAlbum} from './memory-album.js';
-import {ADMIN_CODE,createCodeWatcher,createConfirm,nearestStreet,standingCandidates} from './admin-mode.js'; // spec 0216
+import {ADMIN_CODE,createCodeWatcher,createConfirm,nearestStreet,standingCandidates} from './admin-mode.js'; // spec 0217
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
@@ -2211,7 +2211,7 @@ expandedCanvas.addEventListener('click',event=>{
   if(!target)return;
   selectMapTarget(target,{toggle:true});
 });
-// Spec 0216: admin mode. A tap on the open map asks to travel to the nearest street; she is put on a free spot of that street.
+// Spec 0217: admin mode. A tap on the open map asks to travel to the nearest street; she is put on a free spot of that street.
 const adminConfirm=createConfirm($('app'));
 const adminCode=createCodeWatcher(ADMIN_CODE,()=>{
   if(settings.get('adminUnlocked'))return;
