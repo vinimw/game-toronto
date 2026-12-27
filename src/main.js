@@ -91,7 +91,7 @@ import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
 import {createCharacter} from './character.js';
-import {finitePoint, resolveCamera, frameTiming, frameMetrics, normalizeMoveInput, projectCameraMovement} from './movement.js';
+import {finitePoint, resolveCamera, frameTiming, frameMetrics, normalizeMoveInput, projectCameraMovement, movementDelta} from './movement.js';
 import {bindGameControls,keyboardMovement,movementInput,wantsToRun} from './controls.js';
 import {advanceCameraYaw,CameraRecentering} from './camera-follow.js';
 import {PlayerController} from './player-controller.js';
@@ -2586,7 +2586,8 @@ function animate(now){
   if(blocked)riverdaleSit.cancel();
   const toSeat=riverdaleSit.approach({position:previousPosition,yaw:avatar.root.rotation.y,dt});
   const motion=toSeat?{position:toSeat.position,speed:toSeat.speed,animationSpeed:toSeat.speed,heading:null}
-    :player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
+    :player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius,
+      pace:stats.streaming?.pace?.(previousPosition,movementDelta(command.right,command.forward,commandYaw,1,.05))??1}); // Spec 0208: ease off before a block that is not built
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
