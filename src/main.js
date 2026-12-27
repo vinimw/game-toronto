@@ -25,6 +25,7 @@ import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
+import {createMainObjective} from './tutorial/main-objective.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -552,9 +553,31 @@ function showStationObjective(city,scene=null){
   $('station-label').classList.add('hidden');
   if(stationObjective)renderObjective();
 }
+// Spec 0181: the main objective (`src/tutorial/main-objective.js`): the chip and Objectives show it, a click draws or hides its route.
+const mainObjective=createMainObjective({progress:()=>gameState.state.progress,save:()=>gameState.save()});
+function toggleObjectiveRoute(on=null){
+  const target=mainObjective.target();if(!target||world?.home)return false;
+  const shown=navigation?.target.id===target.id;
+  if(shown&&on!==true)navigation=null;else if(!shown){stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};}
+  navigationAt=null;minimapFrame=null;
+  if(!navigation)stopNavigationWorker();
+  renderNavigationSteps();renderObjective();updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  if(mapOpen)drawExpandedMap();
+  return Boolean(navigation);
+}
+$('objective').addEventListener('click',()=>toggleObjectiveRoute());
+$('objective').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleObjectiveRoute();}});
 let objectiveId=null; // chosen once and kept until she gets there, so it does not change while she walks
 const currentObjective=()=>arrivalList.find(a=>a.id===objectiveId&&!hasArrived(a.id))??null;
 function renderObjective(){
+  const main=mainObjective.current();
+  // Spec 0181: a main objective (a tip gave it) takes the chip; clicking it draws the route.
+  $('objective').classList.toggle('routable',Boolean(main));$('objective').tabIndex=main?0:-1;
+  if(main){
+    objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
+    $('objective-text').textContent=main.text;$('objective').title=navigation?.target.objective?'Click to hide the route':'Click to show the route on the map';
+    return;
+  }
   const {x,z}=avatar.root.position,next=closestArrival(arrivalList,hasArrived,[x,z]),done=!next;objectiveId=next?.id??null;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
@@ -569,6 +592,11 @@ const stationLabelPoint=new THREE.Vector3();
 const ttcLineText=id=>{const lines=stationLines(id);return lines.length?'TTC · '+lines.map(l=>TTC_LINES[l].name).join(' · '):'';};
 function updateStationObjective(position){
   if(!stationObjective)return;
+  const main=mainObjective.current();
+  if(main&&!manager.loading){
+    if(mainObjective.reached(position)&&mainObjective.complete()){showToast(main.reached,6500);renderObjective();}
+    else $('objective-distance').textContent='· '+Math.round(Math.hypot(main.destination[0]-position[0],main.destination[1]-position[1]))+' m';
+  }
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
     gameState.markArrival(arrival.id);renderObjective();
     const unlocked=progression.handle({type:'arrival',id:arrival.id});if(unlocked.memories.length)updateMemoryProgress();
@@ -1071,8 +1099,11 @@ const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocks
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
   modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,
-  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds'),
+  onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
 function startTutorialIfNew(){
+  // Spec 0181: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
+  if(flags.get('tutorial')==='leave'){tutorial.start();gameState.unlockMemory(BED_MEMORY);updateMemoryProgress();void leaveHome();return;}
   // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
   if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
 }
@@ -1335,10 +1366,14 @@ function showObjectives(confirming=false,message=''){
     (confirming?`<div class="confirm-row" role="group" aria-label="Confirm"><span class="bag-reason">Cancel this job? The parcel goes back and you get no payment.</span><button type="button" class="danger" data-job-cancel-yes>Yes, cancel job</button><button type="button" data-job-keep>Keep job</button></div>`
       :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`
     :`<p class="memory-copy">No delivery job right now. Look for a gold <b>?</b> on the map or in the streets: it marks someone with a parcel to deliver.</p>`;
-  const walk=$('objective').classList.contains('hidden')?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
-  showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2><div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
+  const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.objective);
+  const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
+  showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
+    (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button></div></div>`:'')+
+    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
     (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
+  box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
   box.querySelector('[data-job-track]')?.addEventListener('click',()=>{setJobNavigation();closeModal();toggleMap(true);});
   box.querySelector('[data-job-cancel]')?.addEventListener('click',()=>showObjectives(true));
   box.querySelector('[data-job-keep]')?.addEventListener('click',()=>showObjectives(false));

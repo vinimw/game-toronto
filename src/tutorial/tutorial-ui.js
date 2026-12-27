@@ -4,7 +4,7 @@ import {createTipCard} from './tip-card.js';
 import {createTipSounds,TIP_SOUND_GAP_MS} from './tip-sounds.js';
 import {OBJECTIVE_TEXT} from './tips.js';
 
-export function createTutorialUi({root,tutorial,touch=false,atHome,position,looking,modalOpen,mapOpen,loading,volume,soundsOn,
+export function createTutorialUi({root,tutorial,touch=false,atHome,position,looking,modalOpen,mapOpen,loading,volume,soundsOn,onLeaveTip=()=>{},
   byId=id=>document.getElementById(id),sounds=createTipSounds({volume,enabled:soundsOn})}){
   const card=createTipCard(root);
   const chip=document.createElement('div');
@@ -12,7 +12,7 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
   chip.innerHTML='<span aria-hidden="true">◎</span><span class="tutorial-objective-text"></span>';
   chip.querySelector('.tutorial-objective-text').textContent=OBJECTIVE_TEXT;
   root.append(chip);
-  let lit=null,tipId=null,anchor=null,acknowledged=false,hidden=true,lastTime=null,quietUntil=0,wasCovered=false;
+  let lit=null,tipId=null,anchor=null,acknowledged=false,hidden=true,lastTime=null,outside=0,quietUntil=0,wasCovered=false;
   const light=target=>{
     if(lit===target)return;
     if(lit)byId(lit)?.classList.remove('tutorial-spotlight');
@@ -24,6 +24,8 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
   const current=()=>tutorial.tip??tutorial.hint;
   const handlers={
     next(){
+      // Spec 0181: the tip outside the house lets go with its button and gives the main objective.
+      if(!atHome()&&tutorial.leaveTip()){const tip=tutorial.leaveTip();leave();tutorial.finishLeaveTip();onLeaveTip(tip);return;}
       const tip=current();if(!tip||!(tip.hint||tutorial.canContinue()))return;
       leave();
       if(tip.hint){tutorial.dismissHint();return;}
@@ -37,8 +39,10 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
     // Called every frame. The wait is counted in real seconds (the frame time is clamped when the device is slow).
     update(){
       const now=performance.now(),dt=lastTime===null?0:Math.min(2,(now-lastTime)/1000);lastTime=now;
-      const tip=atHome()?current():null;
       const panel=modalOpen()||mapOpen(),covered=panel||loading();
+      // Outside, the tip waits a moment after the city appears, so it does not land on the loading screen's last frame.
+      outside=!atHome()&&!covered?outside+dt:0;
+      const tip=atHome()?current():outside>1.2?tutorial.leaveTip():null;
       if(tip&&tip.id!==tipId){tipId=tip.id;anchor=position();acknowledged=false;}
       if(!tip)tipId=null;
       const moved=tip&&anchor?Math.hypot(...position().map((v,i)=>v-anchor[i])):0;
@@ -52,7 +56,7 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
       if(show){
         const waiting=Boolean(tip.waitFor)&&!tutorial.canContinue();
         const fresh=hidden||card.tip?.id!==tip.id;
-        card.show(tip,{touch,position:tutorial.position,waiting,handlers});
+        card.show(tip,{touch,position:atHome()?tutorial.position:undefined,waiting,showSkip:atHome(),handlers});
         card.element.classList.remove('hidden');hidden=false;
         if(fresh)sounds.appear();
       }else if(!hidden){card.hide();hidden=true;}
