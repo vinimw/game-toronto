@@ -2,7 +2,8 @@
 // The street network is the overview file's car roads (src/ambient-roads.js), cut into a window of 1.4 km around her; the simulation
 // (src/ambient-sim.js) runs only for the streets around her, and at most `cars` of them (half of that on Low quality) are ever alive.
 import * as THREE from 'three';
-import {buildRoadNet,indexRoads,roadsAround} from './ambient-roads.js';
+import {buildRoadNet,roadIndexOf,roadsAround} from './ambient-roads.js';
+import {signals as signalRegistry,signalNow} from './traffic-signals.js';
 import {createAmbient,SPAWN_MAX} from './ambient-sim.js';
 import {SHAPES,PAINTS,TAXI,carGeometry,carMaterial,carObstacle,carDistance} from './toronto-traffic.js';
 import {groundY} from './toronto-ground.js';
@@ -85,7 +86,7 @@ export function buildAmbientTraffic(world,{quality='high',streets={},obstacles=n
   const colour=new THREE.Color(),matrix=new THREE.Matrix4();
   const cap=()=>level==='low'?Math.ceil(most/2):most;
   const start=()=>{sim=createAmbient(net,{maxCars:cap(),drivable,solid:(x,z)=>{const hit=obstacles?.query(x,z,1.1);return Boolean(hit&&hit.obstacle.kind!=='car'&&hit.obstacle.sector!=='toronto-traffic');},
-    weather:()=>1-.3*snowTheme.amount,paints:PAINTS.length});if(cleared)sim.clear(cleared);};
+    weather:()=>1-.3*snowTheme.amount,paints:PAINTS.length,lights:{at:(crossing,dx,dz)=>signalRegistry().lightAt(crossing,dx,dz,signalNow())}});if(cleared)sim.clear(cleared);};
   const draw=()=>{
     const counts=meshes.map(()=>0);let l=0;
     for(const car of sim.cars){
@@ -130,8 +131,8 @@ export function buildAmbientTraffic(world,{quality='high',streets={},obstacles=n
       if(!avatar){if(sim){root.visible=false;clearObstacles();}return;}
       // The network is a window of the map around her, rebuilt when she gets within `WINDOW - 260` m of its edge.
       if(!net||Math.hypot(avatar[0]-box[0],avatar[1]-box[1])>WINDOW_MOVE){
-        index??=indexRoads(roads);
-        box=[avatar[0],avatar[1]];net=buildRoadNet(roadsAround(index,avatar[0],avatar[1],WINDOW),{reject,bad});
+        index??=roadIndexOf(roads);
+        box=[avatar[0],avatar[1]];net=buildRoadNet(roadsAround(index,avatar[0],avatar[1],WINDOW),{reject,bad,signals:signalRegistry()});
         if(sim)sim.setNet(net);else start();
       }
       if(!sim)return;

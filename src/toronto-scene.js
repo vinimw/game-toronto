@@ -15,6 +15,7 @@ import {atSunset,nearSunset} from './sunset.js'; // spec 0114, 0119
 import {buildTorontoBuildings,planBuilding} from './toronto-buildings.js';
 import {corridorPolyline} from './toronto-city.js';
 import {buildAmbientTraffic} from './ambient-traffic.js'; // Spec 0185
+import {tickSignals} from './traffic-signals.js'; // Spec 0196
 import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,splitAvenuePlan,crossingTrafficPlan,yongeTrafficPlan,spadinaTrafficPlan,carDistance,parkedObstacles} from './toronto-traffic.js';
 import * as THREE from 'three';
 import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto-context.js';
@@ -293,6 +294,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     streets:{covered:coveredLines,tracks:(world.city?.streetcarLines??[]).flatMap(l=>[l.data.route,l.data.axis].filter(Boolean))},
     drivable:(x,z)=>Boolean(streaming.handleAt?.(x,z)?.corridor)&&!world.city?.waterSurfaces?.blocked(x,z)});
   if(ambient)scene.add(ambient.root);
+  if(ambient&&import.meta.env?.DEV)globalThis.torontoAmbient=ambient; // dev only: the review scripts read the cars (spec 0196)
   const onTrack=(x,z)=>x>QUAY_CROSSING[0]&&x<QUAY_CROSSING[2]&&z>QUAY_CROSSING[1]&&z<QUAY_CROSSING[3]&&Boolean(quay?.root.visible)&&quay.traffic.cars.some(c=>Math.abs(c.x-x)<6&&Math.abs(c.z-z)<6&&carDistance(c,[x,z])<1.55);
   const spadinaCar=spadinaLine?createStreetcarService({scene,line:spadinaLine,quality,obstacles:physicalObstacles,canStand:([x,z])=>!physicalObstacles.query(x,z,.38),count:12,id:'spadina-streetcar',crossing:{box:QUAY_CROSSING,blocked:onTrack}}):null;
   // Spec 0204: the Union Station <-> Coca-Cola Coliseum bus: the two stops with their buses (the ride is the game's, like the farewell car).
@@ -357,6 +359,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       const real=performance.now();
       if(frozen){away+=real-lastTick;lastTick=real;}
       const now=real-away,dt=frozen?0:Math.min(.1,(real-lastTick)/1000);if(!frozen)lastTick=real;
+      tickSignals(dt); // spec 0196: the one clock of every traffic light, read by the cars and by the shader of the heads
       aura.update(dt,position??null);portals.update(dt,position??null);
       traffic?.update(dt,position??null);traffic?.syncObstacles(physicalObstacles,position??null);
       if(quay){

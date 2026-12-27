@@ -5,12 +5,15 @@
 import {seeded} from './geo.js';
 import {at} from './toronto-street-art.js';
 import {carDistance} from './toronto-traffic.js';
-import {AMBIENT_CLASSES,AMBIENT_ORDER,edgesNear,nextLeg,legFor} from './ambient-roads.js';
+import {AMBIENT_CLASSES,AMBIENT_ORDER,edgesNear,nextLeg,legFor,endNode,startNode} from './ambient-roads.js';
 
 export const LENGTH=4.6,AVATAR=.35;
 export const SPAWN_MIN=70,SPAWN_MAX=190,HIDE_FAR=260,HIDE_UNSEEN=205,REFRESH=40;
 // Cars of the spec 0096 avenues are about this far apart; here the street density below says how many, per km of street within SPAWN_MAX.
-export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,solid=()=>false,weather=()=>1,paints=12}={}){
+// Spec 0196: `lights` = {at(crossing, dx, dz) → {light: 'green'|'amber'|'red'}}; with it, the cars stop at the line of a crossing that is red (or amber when
+// they can still stop in comfort), queue behind each other and go when it turns green. Without it they never wait (the older tests).
+export const MIN_WAIT_LEG=9,STUCK_LIMIT=45,EXIT_WAIT=12,DEAD_STAY=3,STOP_LINE=3,STOP_GAP=2,STOP_SHORT=.6,BRAKE=4.5; // the first car of a queue stops with its nose 1.4 m short of the line
+export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,solid=()=>false,weather=()=>1,paints=12,lights=null}={}){
   const random=seeded(seed),cars=[];
   let net=first,max=maxCars;
   let nextId=0,centre=null,candidates=[],pools={},want={},clock=0,since=0;
@@ -36,7 +39,7 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
   const pose=car=>{const p=at(car.leg.points,car.leg.cum,car.s);car.x=p.x;car.z=p.z;car.dx=p.dx;car.dz=p.dz;};
   const place=(edge,dir,s,v)=>{
     const leg=nextLeg(edge,dir,random,{usable});
-    const car={id:nextId++,leg,s:Math.min(s,leg.length-.5),v,model:Math.floor(random()*(AMBIENT_CLASSES[edge.cls].speed>10?4:3)),tone:Math.floor(random()*paints),stuck:0,go:false,dead:false};
+    const car={id:nextId++,leg,s:Math.min(s,leg.length-.5),v,model:Math.floor(random()*(AMBIENT_CLASSES[edge.cls].speed>10?4:3)),tone:Math.floor(random()*paints),stuck:0,exitWait:0,go:false,dead:false};
     pose(car);return car;
   };
   const have=cls=>cars.reduce((n,c)=>n+(c.leg.edge.cls===cls?1:0),0);
@@ -89,6 +92,29 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
     }
     return gap;
   };
+  // The distance from the car's front to the stop line of the crossing at the end of its leg, when that light says stop. Infinity otherwise.
+  // The line is a few metres into the corner (the lane stops short of it already by the street's clearance).
+  let dtNow=0;
+  const lightGap=car=>{
+    if(!lights)return Infinity;
+    const {leg}=car,node=endNode(leg.edge,leg.dir),crossing=node?.signal;
+    // A car that came into the crossing from one of its own nodes (a slip lane, the other carriageway) has passed its line already.
+    // A connector of a few metres is not a place to wait on: the cars pile up on the next junction (they wait on the street before it).
+    if(!crossing||startNode(leg.edge,leg.dir).signal===crossing||leg.length<MIN_WAIT_LEG)return Infinity;
+    const line=Math.min(leg.length-.5,leg.run+STOP_LINE),front=car.s+LENGTH/2,left=line-front;
+    if(left<-.5)return Infinity; // already over the line: it goes on through
+    const end=at(leg.points,leg.cum,Math.max(0,leg.run-1)),state=lights.at(crossing,end.dx,end.dz).light;
+    // Amber: a car that cannot stop before the line in comfort goes on, the others stop.
+    if(state==='amber'&&car.v*car.v/(2*BRAKE)>left+1)return Infinity;
+    if(state==='green'||state==='amber'){
+      // Spec 0203 (rev. 2): never drive into a crossing there is no room to leave. When the street beyond it is full (a queue back from the next
+      // light, a car standing there) the car waits at its line, on its green, until there is room (at most EXIT_WAIT s: no gridlock for ever).
+      const next=leg.next;
+      if(next&&left<14&&car.exitWait<EXIT_WAIT&&cars.some(o=>o!==car&&o.leg.edge===next[0]&&o.leg.dir===next[1]&&o.s<LENGTH+4&&o.v<2.5)){car.exitWait+=dtNow;return Math.max(0,left);}
+      return Infinity;
+    }
+    return Math.max(0,left);
+  };
   return {
     cars,
     get want(){return want;},
@@ -100,7 +126,7 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
     // Moves the flow by `dt` seconds. `avatar` [x, z] is where she stands; `view` {sees(x, z)} tells where the camera looks (may be null).
     step(dt,avatar,view=null){
       if(!avatar||!(dt>0))return;
-      clock+=dt;since+=dt;
+      clock+=dt;since+=dt;dtNow=dt;
       const arrived=!centre;
       if(!centre||Math.hypot(centre[0]-avatar[0],centre[1]-avatar[1])>REFRESH)refresh(avatar[0],avatar[1]);
       // The flow is already there when she arrives (or crosses to a new part of the city): a burst of tries, then one every 0.35 s.
@@ -108,10 +134,12 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
       if(since>.35){since=0;if(cars.length<max)spawn(avatar,view);}
       const mood=weather();
       for(const car of cars){
+        if(car.dead){car.v=0;continue;} // spec 0203 (rev. 2): a car at the end of its street stays where it stopped until it is taken off the road
         const {leg}=car,cls=AMBIENT_CLASSES[leg.edge.cls],gap=gapAhead(car,avatar);
         let target=cls.speed*mood;
+        const light=lightGap(car);car.atLight=light<Infinity;
         if(car.s>leg.run-9)target=Math.min(target,leg.cornerSpeed*(car.s>leg.run?1:Math.max(.8,(leg.run-car.s)/9+.4)));
-        target=Math.min(target,Math.sqrt(Math.max(0,2*4*(gap-2))));
+        target=Math.min(target,Math.sqrt(Math.max(0,2*BRAKE*(Math.min(gap,light+STOP_SHORT)-STOP_GAP))));
         // A solid thing (a wall, a pole) a few metres ahead: stop, and if it never goes away the street is not for cars.
         const ahead=at(leg.points,leg.cum,Math.min(leg.length,car.s+3.4));
         const blocked=target>0&&solid(ahead.x,ahead.z);
@@ -122,17 +150,17 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
         if(car.unbuilt)target=0;
         car.v=target>car.v?Math.min(target,car.v+2.2*dt):Math.max(target,car.v-7*dt);
         car.v=Math.max(0,car.v);
-        if(car.v<.15&&!car.dead){car.stuck+=dt;if(blocked&&car.stuck>2.5){leg.edge.bad=true;net.bad?.add(leg.edge.key);car.dead=true;}if(car.stuck>6)car.go=true;}
-        else{car.stuck=0;if(car.v>3&&car.go)car.go=false;}
+        if(car.v<.15&&!car.dead&&!car.atLight){car.stuck+=dt;if(blocked&&car.stuck>2.5){leg.edge.bad=true;net.bad?.add(leg.edge.key);car.dead=true;}if(car.stuck>6)car.go=true;}
+        else{if(!car.atLight)car.stuck=0;if(car.v>3&&car.go)car.go=false;}
         // Never advance into her, even when braking cannot make it in time.
         const before={x:car.x,z:car.z,dx:car.dx,dz:car.dz,s:car.s};
         car.s+=car.v*dt;
         if(car.s>=leg.length){
           const [edge,dir]=leg.next??[null,0];
-          if(!edge){car.dead=true;car.s=leg.length-.01;car.v=0;}
+          if(!edge){car.dead=true;car.deadFor=0;car.s=leg.length-.01;car.v=0;}
           else{
             const over=car.s-leg.length;
-            car.leg=nextLeg(edge,dir,random,{usable});car.s=over;
+            car.leg=nextLeg(edge,dir,random,{usable});car.s=over;car.exitWait=0;
           }
         }
         pose(car);
@@ -140,7 +168,8 @@ export function createAmbient(first,{maxCars=20,seed=0xa3b17,drivable=()=>true,s
       }
       for(let i=cars.length-1;i>=0;i--){
         const c=cars[i],d=Math.hypot(c.x-avatar[0],c.z-avatar[1]),unseen=view?!view.sees(c.x,c.z):false;
-        if(d>HIDE_FAR||d>HIDE_UNSEEN&&unseen||c.dead&&unseen||!drivable(c.x,c.z)||c.unbuilt&&c.stuck>8||c.stuck>40&&unseen)cars.splice(i,1); // Spec 0208: never on unbuilt ground
+        if(c.dead)c.deadFor=(c.deadFor??0)+dt;
+        if(d>HIDE_FAR||d>HIDE_UNSEEN&&unseen||c.dead&&(unseen||c.deadFor>DEAD_STAY&&d>9)||!drivable(c.x,c.z)||c.unbuilt&&c.stuck>8||c.stuck>40&&unseen||c.stuck>STUCK_LIMIT&&!c.atLight&&Math.hypot(c.x-avatar[0],c.z-avatar[1])>30)cars.splice(i,1); // spec 0196: a jam of cars on a knot of short streets is never left for ever; spec 0208: never on unbuilt ground
       }
     },
     clear(fn){for(let i=cars.length-1;i>=0;i--)if(fn(cars[i].x,cars[i].z))cars.splice(i,1);},

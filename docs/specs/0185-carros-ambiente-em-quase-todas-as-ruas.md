@@ -44,3 +44,4 @@ Pedido do dono: carros em quase todas as ruas. Em bairro, pouca atividade; em av
 ## Notas posteriores
 *(append-only)*
 - 2026-12-27: a [spec 0191](0191-carros-sem-meia-volta.md) tira o retorno em becos sem saída: o carro para e some fora da vista.
+- 2026-12-27 · [0203](0203-semaforos-do-mapa-todo.md): os carros passam a parar, fazer fila e sair nos semáforos do mapa; carro preso mais de 45 s fora de sinal some.
