@@ -15,6 +15,7 @@ import {createWater} from './waterfront-geo.js';
 import {spanDecks} from './toronto-spans.js';
 import {signedArea} from './building-shape.js';
 import {FOOTPRINT,LEVEL_PLANE,toLocal} from './cne-midway.js'; // spec 0174
+import {levelCrescent} from './spadina-crescent.js'; // spec 0206
 
 const segmentDistance=([x,z],[ax,az],[bx,bz])=>{const vx=bx-ax,vz=bz-az,L2=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/L2));return Math.hypot(ax+vx*t-x,az+vz*t-z);};
 
@@ -167,6 +168,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   // Spec 0072: streets lie on the ground, not on its cross slope (see regradeStreets).
   const patches=terrainPatches(data,terrain,roads),patchAt=(x,z)=>patches.find(p=>inPatch(p,x,z)); // spec 0109
   if(roads.length)regradeStreets(terrain,data,roads.filter(r=>!onSpan(r,LAND_SPANS)&&!onSpan(r,landSpans)&&!(patches.length&&r.points?.length&&patchAt(...r.points[0]))),lake); // spec 0085: a bridge way is the deck's
+  levelCrescent(terrain,data); // spec 0206: after the regrade, so the plane is fitted to the street that now rings the island
   const cuts=cutWalls.flatMap(w=>cutRuns(w.points,terrain.at,{exclude:near}));
   editGround(terrain,data,cuts);
   const under=underpassRuns(underpasses);under.prepare(terrain.at);
