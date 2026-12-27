@@ -28,3 +28,6 @@ Arquivos: `src/intro/intro.css`, `src/intro/intro-screen.js`, `src/characters/se
 
 ## Notas posteriores
 *(append-only)*
+
+### Olho da direita
+O remendo só cobre pele e o próprio olho: cabelo, sobrancelha e fundo que tocam o olho ficam com os pixels originais (a região "não pele" ligada à borda do recorte, sem passar pelo núcleo do olho, é excluída). Assim a pálpebra do olho mais afastado de cada personagem não borra o contorno do rosto nem o cabelo. Conferido com zoom, os dois olhos de cada personagem nos três passos.
