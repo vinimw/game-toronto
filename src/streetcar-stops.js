@@ -102,7 +102,7 @@ export function buildStreetcarStops(line,bounds,{sector='toronto-streetcar',qual
     const post=at(...p(side*-10,4.95));signs(stop,post.x,y,post.z,yaw(mid));
     if(platform.shelter)plate(stop,...p(0,3.93),y+2.72,side);
   }
-  // Spec 0196: a street OSM maps as it is (Spadina Ave) has no finished platforms, so each stop gets what marks it: a yellow tactile strip along the
+  // Spec 0199: a street OSM maps as it is (Spadina Ave) has no finished platforms, so each stop gets what marks it: a yellow tactile strip along the
   // car's door side, where the OSM platform is, and the red and white pole with the stop's name, just ahead of where the car's nose stops.
   if(!line.finished)for(const stop of line.stops){
     const point=(u,r)=>line.route.at(stop.s+u,r),mark=point(0,2.5);if(!inside(mark))continue;

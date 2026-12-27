@@ -92,7 +92,7 @@ test('nothing stands on the 510 track', () => {
   assert.equal(trackClear(line,p.x,p.z),false);assert.equal(trackClear(line,p.x+30,p.z),true);
 });
 
-// Spec 0196: the 510 is boarded at its stops, in both directions, as the 512 is.
+// Spec 0199: the 510 is boarded at its stops, in both directions, as the 512 is.
 test('she can board the 510 at every stop it serves, ride to the next one and get off on the footway', () => {
   assert.equal(line.street,'Spadina');
   const eastNames=line.stops.filter(s=>s.direction==='east').map(s=>s.name);
