@@ -7,7 +7,7 @@ import * as THREE from 'three';
 export const SIT_SECONDS=1.7;
 // Angles in the side plane (0 hangs straight down, positive is forward). `thigh` is fixed; the rest is solved against the real skeleton when the clip is
 // built (see `solve` below): the shin angle puts his hips on the grass. Both forearms rest on his knees.
-export const SEATED={thigh:142,shin:18,lean:8,neck:-8,arms:{Left:{arm:34,forearm:78},Right:{arm:34,forearm:78}}};
+export const SEATED={thigh:142,shin:18,lean:-6,neck:-4,arms:{Left:{arm:34,forearm:78},Right:{arm:34,forearm:78}}};
 // Where the hips bone sits when he is seated on the grass, as a share of his standing height.
 export const HIPS_SEATED=.07;
 const SIDES=['Left','Right'];
