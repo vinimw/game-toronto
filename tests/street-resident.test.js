@@ -70,8 +70,8 @@ test('Broadway replaces the old primitive person and owns every resource until t
 });
 
 test('all imported Tim Hortons have one stable placement, with the approved Broadway composition preserved',()=>{
-  assert.equal(TIM_HORTONS_RESIDENTS.length,76);
-  assert.equal(new Set(TIM_HORTONS_RESIDENTS.map(p=>p.id)).size,76);
+  assert.equal(TIM_HORTONS_RESIDENTS.length,98);
+  assert.equal(new Set(TIM_HORTONS_RESIDENTS.map(p=>p.id)).size,98);
   for(const p of TIM_HORTONS_RESIDENTS){
     assert.ok([p.x,p.z,p.yaw].every(Number.isFinite));
     assert.equal(p.sector,sectorId(p.x,p.z));
