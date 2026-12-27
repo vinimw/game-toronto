@@ -244,8 +244,12 @@ export function buildWorld(scene,world,portals=[],evidence){
   // Toronto scene: asphalt, sidewalks and paint are drawn by toronto-street-art.js (spec 0017).
   const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):world.dataset==='woodbine-beach'?paths.filter(feature=>feature.tags?.boardwalk!=='yes').map(widenBeachPath):paths; // Woodbine's planks are drawn by woodbine-art.js
   const routeMeshes=terrain||ground?drawnPaths.map(feature=>({...feature,points:densify(feature.points)})):drawnPaths;
-  addPathBatches(scene,routeMeshes,style,pathWidth,texture,evidence?.strip,real,terrain??ground??undefined,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
+  // Spec 0187: a trail under a bridge deck lies on the land beneath it; only the deck's own paths (`bridge`) lie on the deck.
+  const standGround=ground?.standOn?{...ground,at:ground.standOn}:null,onDeckPath=f=>f.tags?.bridge&&f.tags.bridge!=='no';
+  const drawPaths=(list,under)=>addPathBatches(scene,list,style,pathWidth,texture,evidence?.strip,real,under??terrain??ground??undefined,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
     hill?((feature,base)=>feature.osmId===cherryHill.trailId&&(base?hillSurface(base,'path'):true)):null);
+  if(standGround){drawPaths(routeMeshes.filter(f=>!onDeckPath(f)),standGround);drawPaths(routeMeshes.filter(onDeckPath));}
+  else drawPaths(routeMeshes);
   let vegetation,cameraOccluders=new Set();
   const activeSakuraArts=new Set();
   const furniture=[],cameraObstacles=[],clearings=[];
@@ -436,7 +440,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     ]});
   }
   // Spec 0043 (revisão 9): she walks on the Rod Robbie Bridge deck.
-  const baseStand=ground?standingSurface(world.city?.landmarks,(x,z)=>ground.at(x,z),ground.trenches??[]):null;
+  const baseStand=ground?standingSurface(world.city?.landmarks,(x,z)=>(ground.standOn??ground.at)(x,z),ground.trenches??[]):null; // Spec 0187: under a bridge deck she stands on the land
   // Spec 0072: and on the WaveDecks, the public piers and HTO's knolls.
   const decks=ground?world.city?.waterSurfaces:null;
   const ground0=decks?(x,z)=>decks.height(x,z)??baseStand(x,z):baseStand;
@@ -444,22 +448,31 @@ export function buildWorld(scene,world,portals=[],evidence){
   const deck=world.city?.gardinerWalker;
   const ground1=deck?(x,z)=>deck.stand(x,z,ground0(x,z)):ground0;
   // Spec 0099: and on the streetcar platforms and medians of St Clair Ave.
-  const tramLine=ground1?world.city?.streetcar:null;
-  const base=tramLine?(x,z)=>tramLine.stand(x,z,ground1(x,z)):ground1;
+  // Spec 0187: and on a bridge deck she has stepped onto (the Spadina Rd bridge over the Nordheimer Ravine); beneath it she walks on the land.
+  const bridge=ground1?world.city?.bridgeWalker:null;
+  const ground2=bridge?(x,z)=>bridge.stand(x,z,ground1(x,z)):ground1;
+  const tramLine=ground2?world.city?.streetcar:null;
+  const base=tramLine?(x,z)=>tramLine.stand(x,z,ground2(x,z)):ground2;
+  // The ground height her own height is told apart from (what is drawn over it only lifts her where she stands on it).
+  const reference=ground?(x,z)=>bridge&&!bridge.on||!bridge?(ground.standOn??ground.at)(x,z):ground.at(x,z):null;
   // Spec 0109 (revisão 3): and on what is drawn over the ground: the asphalt, the sidewalks and the kerbs. `footAt` is the same for one foot. Not on
   // a deck, a pier or a platform, which has its own height.
-  const over=part=>(x,z)=>{const y=base(x,z),streets=world.city?.footing;return streets&&Math.abs(y-ground.at(x,z))<.02?y+streets[part](x,z):y;};
+  const over=part=>(x,z)=>{const y=base(x,z),streets=world.city?.footing;return streets&&Math.abs(y-reference(x,z))<.02?y+streets[part](x,z):y;};
   const standAt=ground&&base?over('body'):base,footAt=ground&&base?over('foot'):null;
-  const walkOn=deck?Object.assign((x,z,radius=.35,current=null)=>deck.walk(x,z,radius,()=>canWalk(x,z,radius,current),(px,pz,r)=>canWalk.inspect(px,pz,r).reason!=='region-boundary'),{inspect:canWalk.inspect}):canWalk;
+  const insideDeck=(px,pz,r)=>canWalk.inspect(px,pz,r).reason!=='region-boundary';
+  const walkGardiner=deck?(x,z,radius=.35,current=null)=>deck.walk(x,z,radius,()=>canWalk(x,z,radius,current),insideDeck):canWalk;
+  const walkOn=deck||bridge?Object.assign(bridge?(x,z,radius=.35,current=null)=>bridge.walk(x,z,radius,()=>walkGardiner(x,z,radius,current),insideDeck):walkGardiner,{inspect:canWalk.inspect}):canWalk;
   // Spec 0121: what her steps sound like: 'grass' or 'pavement'. A bridge, a deck or a platform over the ground is not a lawn.
   const parkPaths=world.city||!String(world.dataset).startsWith('high-park')?null:world.features.filter(f=>f.kind==='path'&&f.points?.length>1).map(f=>({points:f.points,...realPathAppearance(f)}));
   const parkIndex=parkPaths&&createGridIndex(parkPaths,p=>pointsBounds(p.points,p.width/2));
   const surfaceAt=(x,z)=>{
     if(parkPaths)return parkIndex.near([x,z]).some(i=>{const p=parkPaths[i];return p.surface!=='trail'&&p.points.some((b,k)=>k&&nearSegment([x,z],p.points[k-1],b)<=p.width/2);})?'pavement':'grass';
     const streets=world.city?.footing;
-    return streets&&Math.abs(base(x,z)-ground.at(x,z))<.02&&streets.grass(x,z)?'grass':'pavement';
+    return streets&&Math.abs(base(x,z)-reference(x,z))<.02&&streets.grass(x,z)?'grass':'pavement';
   };
-  return {terrain:terrain??ground??undefined,standAt,surfaceAt,footing:footAt?{at:footAt}:null,buildingPlacements,streaming,collisionTrace,physicalObstacles,
+  // Spec 0187: the camera's floor: the land beneath a deck while she is not on it (the boom must not be pushed up onto the deck above her).
+  const cameraTerrain=ground?.standOn&&bridge?{at:(x,z)=>bridge.on?ground.at(x,z):ground.standOn(x,z)}:null;
+  return {terrain:terrain??ground??undefined,cameraTerrain,standAt,surfaceAt,footing:footAt?{at:footAt}:null,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk:walkOn,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,updatePortals,trees,
     landmarks:landmarks.map(({definition:{build,...identity}})=>identity),
     counts:{paths:paths.length,buildings:buildings.length,water:waters.length,trees}};

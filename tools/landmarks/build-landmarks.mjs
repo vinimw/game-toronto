@@ -100,7 +100,8 @@ for(const [id,[build,details]] of Object.entries(builders)){
   if(some?!some.has(id):only&&only!==id&&!(only.endsWith('*')&&id.startsWith(only.slice(0,-1))))continue; // spec 0089: `shop-*` builds every street shop
   for(const detail of details){
     const scene=new THREE.Scene();scene.name=`${id}-${detail}`;const g=REGRADED.has(id)||shopById(id)?.fronts?streetWorld:world,[ox,oz]=landmarkOrigin(byId[id]),y0=landmarkBaseY(byId[id],(x,z)=>g.at(x,z));
-    scene.add(await build(byId[id],detail,{ground:(x,z)=>g.at(x+ox,z+oz)-y0,taken:(x,z)=>taken(id,x+ox,z+oz)}));
+    // Spec 0187: what a model draws on the ground lies on the land under a bridge deck (`standOn`), not up on the deck.
+    scene.add(await build(byId[id],detail,{ground:(x,z)=>(g.standOn??g.at)(x+ox,z+oz)-y0,taken:(x,z)=>taken(id,x+ox,z+oz)}));
     const bytes=await exportGlb(scene,`public/assets/landmarks/${id}-${detail}.glb`);
     console.log(id,detail,triangles(scene),'triangles',(bytes/1024).toFixed(0),'KB');
   }

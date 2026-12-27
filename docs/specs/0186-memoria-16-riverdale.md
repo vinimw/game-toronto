@@ -19,7 +19,7 @@ A memória 16 é diferente das outras: ao chegar ao mirante do Riverdale Park (c
 - **Sentar:** máquina de estados `createRiverdaleSit` (parado, caminhando, sentando, pronto). Caminha até o assento, vira para a vista e toca o sentar existente da mulher (`GroundSitPlayback`). O homem não senta (decisão do dono, revisão 3): ele anda até o ponto, vira para o sol e cruza os braços com o clipe que já existe (`fold-arms`); ao terminar de cruzar (2,6 s) conta como "sentado" para abrir a memória. A dica dele diz "Let's stand here..." com o botão "Take it in". Qualquer movimento solta o personagem.
 - **Desbloqueio:** gatilho `interaction` com `objectId` `riverdale:sit` passando por `announceHome`. Sem destaque de proximidade (memória aberta por interação).
 - **Cartão:** estilo `scene` (uma imagem inteira, texto em CSS, camadas animadas: nuvens, luzes, grama, borla, brilho, piscada), em inglês, português e coreano. Arte gerada por `tools/art/build_riverdale_postcard.py`, tudo selado (`public/assets/memories/locked/riverdale-*.enc`); fonte coreana e letras regeneradas.
-- **Álbum:** `ALBUM_SLOTS` 17; a memória de demonstração passa para o bloco 17.
+- **Álbum:** com a spec 0189 mesclada, o álbum tem 20 blocos (`ALBUM_SLOTS` 20) e a demonstração fica no 20; a 16 é a do Riverdale.
 
 ## Alternativas consideradas
 - Sentar só para a mulher — descartada: a dica precisa funcionar para todos.

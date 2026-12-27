@@ -31,13 +31,16 @@ import {libraryMemoryAnchors} from './library-memory.js'; // Spec 0155
 import {mujaeMemoryAnchors} from './mujae-memory.js'; // Spec 0169
 import {coliseumMemoryAnchors} from './coliseum-memory.js'; // Spec 0175
 import {riverdaleMemoryAnchors} from './riverdale-memory.js'; // Spec 0186
+import {ecEnglishMemoryAnchors} from './ec-english-memory.js'; // Spec 0189
+import {haySushiMemoryAnchors} from './hay-sushi-memory.js'; // Spec 0189
+import {theParkerMemoryAnchors} from './the-parker-memory.js'; // Spec 0189
 import {exhibitionAnchors} from './exhibition-place.js'; // Spec 0133
 import {midwayAnchors} from './cne-midway.js'; // Spec 0174
 import {campusAnchors} from './uoft-campus.js'; // spec 0147
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [residentTestSpawn(),...riverdaleAnchors(),...downtownAnchors(),...exhibitionAnchors(),...midwayAnchors(),...campusAnchors(list),...couchMonsterAnchors(),...parkBenchAnchors(),...loblawsMemoryAnchors(),...casaLomaMemoryAnchors(),...libraryMemoryAnchors(),...mujaeMemoryAnchors(),...coliseumMemoryAnchors(),...riverdaleMemoryAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
+  return [residentTestSpawn(),...riverdaleAnchors(),...riverdaleMemoryAnchors(),...downtownAnchors(),...exhibitionAnchors(),...midwayAnchors(),...campusAnchors(list),...couchMonsterAnchors(),...parkBenchAnchors(),...loblawsMemoryAnchors(),...casaLomaMemoryAnchors(),...libraryMemoryAnchors(),...mujaeMemoryAnchors(),...coliseumMemoryAnchors(),...ecEnglishMemoryAnchors(),...haySushiMemoryAnchors(),...theParkerMemoryAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
     ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`
