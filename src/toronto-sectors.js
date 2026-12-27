@@ -15,6 +15,18 @@ export function sectorDistance([x,z],[w,n,e,s]){
   return Math.hypot(Math.max(w-x,0,x-e),Math.max(n-z,0,z-s));
 }
 
+// Spec 0208: how much of her pace she keeps, walking towards `heading` ([dx, dz], any length), when a street block that is still being built
+// (`unbuilt(sectorId)`) lies ahead. A point every 8 m up to PACE_REACH; the first unbuilt one decides: the nearer, the slower, never below PACE_MIN.
+export const PACE_REACH=70,PACE_MIN=.12;
+export function paceTowardsUnbuilt(position,heading,unbuilt){
+  const length=heading?Math.hypot(heading[0],heading[1]):0;
+  if(!position||!(length>0))return 1;
+  const ux=heading[0]/length,uz=heading[1]/length;
+  for(let d=0;d<=PACE_REACH;d+=8)
+    if(unbuilt(sectorId(position[0]+ux*d,position[1]+uz*d)))return Math.max(PACE_MIN,Math.min(1,d/PACE_REACH));
+  return 1;
+}
+
 // Spec 0101: where she is and will be: her position, then a point every sector along the look-ahead, each with the metres
 // she runs to get there. At running speeds the look-ahead is several sectors long, and all of them are on her way.
 const lookAheadPoints=(point,v,seconds)=>{

@@ -18,7 +18,7 @@ import {buildAmbientTraffic} from './ambient-traffic.js'; // Spec 0185
 import {buildTraffic,trafficPlan,quayTrafficPlan,avenueTrafficPlan,splitAvenuePlan,crossingTrafficPlan,yongeTrafficPlan,spadinaTrafficPlan,carDistance,parkedObstacles} from './toronto-traffic.js';
 import * as THREE from 'three';
 import {buildTorontoContext,sceneTrees,treeObstacles,houseBatch} from './toronto-context.js';
-import {createSectorStreaming,sectorId,sectorDistance} from './toronto-sectors.js';
+import {createSectorStreaming,sectorId,sectorDistance,paceTowardsUnbuilt} from './toronto-sectors.js';
 import {buildTtcStations} from './toronto-stations.js';
 import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 import {buildCorridorSectorStepped} from './toronto-corridor.js';
@@ -81,6 +81,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     levels:Number.parseFloat(f.tags?.['building:levels'])||null,roofShape:f.tags?.['roof:shape'],points:f.points})),h=>centre(h.points));
   const sectorTrees=bySector(streetTrees.kept,t=>[t.x,t.z]);
   const sectors=world.city?.sectors?.length?world.city.sectors:[{id:'toronto:scene',bounds:world.bbox,status:'playable',context:null}];
+  const sectorById=new Map(sectors.map(s=>[s.id,s]));
   const emptyContext={buildings:[],roads:[],walks:[],woods:[],trees:[]};
   const loadContext=async sector=>{
     if(!sector.context)return emptyContext;
@@ -390,7 +391,10 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
     walkable(x,z){const h=streaming.handleAt?.(x,z);return Boolean(h&&h.corridor)&&!world.city?.waterSurfaces?.blocked(x,z);},
     sectorReady:id=>streaming.isActive?.(id)??false,
     // Spec 0101: a playable square of the city that is still on its way (she waits at its edge).
-    sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectors.find(s=>s.id===id)?.corridor);},
+    sectorLoading:(x,z)=>{const id=sectorId(x,z);return Boolean(streaming.isLoading(id)&&sectorById.get(id)?.corridor);},
+    // Spec 0208: the share of her pace to keep while she walks `heading` ([dx, dz]): the nearer a street block that is still being built lies ahead
+    // (within PACE_REACH metres), the slower, down to PACE_MIN. A fast test speed (up to 15x) outran the builds and she hit the cut edge of the street.
+    pace:(position,heading)=>paceTowardsUnbuilt(position,heading,id=>Boolean(sectorById.get(id)?.corridor&&streaming.isLoading(id))),
     landmarkBounds:()=>null,
     setQuality(profile){if(profile===quality)return;quality=profile;waterfront?.setQuality(profile);riverdale?.view.setQuality(profile);buildStreetArt();buildQuay(profile);avenue?.setQuality(profile);ambient?.setQuality(profile);stClair?.setQuality(profile);sheppard?.setQuality(profile);yonge?.setQuality(profile);front?.setQuality(profile);spadina?.setQuality(profile);streetcar?.setQuality(profile);spadinaCar?.setQuality(profile);buildForest();streaming.rebuild();},
     city:state,

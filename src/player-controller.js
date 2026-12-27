@@ -18,8 +18,9 @@ export class PlayerController {
     return this.multiplier;
   }
   configuredSpeed(running=false){return (running&&!this.indoors?RUN_SPEED:WALK_SPEED)*this.effectiveMultiplier(running);}
-  move(position,{right,forward,yaw,running,dt,canWalk,radius}){
-    const delta=movementDelta(right,forward,yaw,this.configuredSpeed(running),dt);
+  // Spec 0208: `pace` (0 to 1) slows her down when the next block of the city is not built yet, so she eases to its edge instead of hitting it.
+  move(position,{right,forward,yaw,running,dt,canWalk,radius,pace=1}){
+    const delta=movementDelta(right,forward,yaw,this.configuredSpeed(running)*(Number.isFinite(pace)?Math.max(0,Math.min(1,pace)):1),dt);
     const motion=movePlayer(position,delta,canWalk,dt,radius);
     // Preserve normal walk/run cadence while still stopping animation at walls.
     return {...motion,animationSpeed:motion.speed/this.effectiveMultiplier(running)};
