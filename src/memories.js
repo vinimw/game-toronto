@@ -9,6 +9,7 @@ import {OFFER_AT,OFFER_RADIUS,SIT_OBJECT} from './riverdale-memory.js';
 import {EC_ENGLISH_MEMORY} from './ec-english-memory.js';
 import {HAY_SUSHI_MEMORY} from './hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from './the-parker-memory.js';
+import {ROGERS_CENTRE_MEMORY} from './rogers-centre-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -26,13 +27,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=20; // spec 0189: 19 numbered cards of the owner (EC English, Hay Sushi and The Parker are 17 to 19) and the demo memory after them
+export const ALBUM_SLOTS=22; // spec 0193: 21 numbered cards of the owner (the Rogers Centre is the 21st; 20 is No Frills, spec 0192) and the demo memory after them
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:20, // the last block, out of the way of the owner's numbered cards (spec 0189: the owner's cards go up to 19)
+  number:22, // the last block, out of the way of the owner's numbered cards (spec 0193: the owner's cards go up to 21)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -104,7 +105,10 @@ localizeMemory({id:'ec-english',number:17,regionId:'toronto',kind:'toronto',rari
 localizeMemory({id:'hay-sushi',number:18,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Hay Sushi, 530 Eglinton Avenue West',texts:LOCKED_TEXTS,style:'postcard',
   scene:'hay-sushi',image:{src:'/assets/memories/hay-sushi-illustration.webp'},cover:{src:'/assets/memories/album/hay-sushi.webp'},motion:'hay-sushi',at:HAY_SUSHI_MEMORY,radius:4,visual:'glow',demo:false}),
 localizeMemory({id:'the-parker',number:19,regionId:'toronto',kind:'toronto',rarity:'normal',place:'The Parker, 200 Redpath Avenue',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'the-parker',image:{src:'/assets/memories/the-parker-illustration.webp'},cover:{src:'/assets/memories/album/the-parker.webp'},motion:'the-parker',at:THE_PARKER_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'the-parker',image:{src:'/assets/memories/the-parker-illustration.webp'},cover:{src:'/assets/memories/album/the-parker.webp'},motion:'the-parker',at:THE_PARKER_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0193: the twenty-first waits on the lawn in front of Gate 6 of the Rogers Centre, with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
+localizeMemory({id:'rogers-centre',number:21,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Rogers Centre, 1 Blue Jays Way',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'rogers-centre',image:{src:'/assets/memories/rogers-centre-illustration.webp'},cover:{src:'/assets/memories/album/rogers-centre.webp'},motion:'rogers-centre',at:ROGERS_CENTRE_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

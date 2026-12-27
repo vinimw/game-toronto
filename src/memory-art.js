@@ -17,10 +17,11 @@ export const MOTION_LAYERS={balcony:['arm','glow','blink'],kitchen:['vine','pin'
   riverdale:['clouds','lightsa','lightsb','grassl','grassr','tassel','glow','blink'],
   'ec-english':['sun','leafa','leafb','dust','tassel','glow','blink'],
   'hay-sushi':['lamps','bokeha','bokehb','sparka','sparkb','steam','tassel','glow','blink'],
-  'the-parker':['lamps','lane','citya','cityb','steam','tassel','glow','blink']};
+  'the-parker':['lamps','lane','citya','cityb','steam','tassel','glow','blink'],
+  'rogers-centre':['lights','tower','pennant','flasha','flashb','stitch','tassel','glow','blink']};
 
 // The memories whose card is one whole picture (a `scene`) and whose album cover is not named after the home.
-const SCENES=['second-cup','park','market','castle','library','mujae','coliseum','kream','riverdale','ec-english','hay-sushi','the-parker'];
+const SCENES=['second-cup','park','market','castle','library','mujae','coliseum','kream','riverdale','ec-english','hay-sushi','the-parker','rogers-centre'];
 export const LOCKED_FILES=['bed','balcony','kitchen','coffee','delivery','bathtub',...SCENES].flatMap(name=>[
   ...['illustration',...(SCENES.includes(name)?['scene']:[]),...(MOTION_LAYERS[name]??[])].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/${SCENES.includes(name)?'':'home-'}${name}.webp`]);
 
