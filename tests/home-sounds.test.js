@@ -10,7 +10,7 @@ import {COFFEE,DISHES} from '../src/home/home-actions.js';
 
 const {RATE}=synth;
 test('every sound is audible, never clips, and ends in silence unless it repeats',()=>{
-  const once={doorbell:synth.doorbell(),plate:synth.plate(),eating:synth.eating(),drinking:synth.drinking(),done:synth.coffeeDone()};
+  const once={doorbell:synth.doorbell(),phoneOrder:synth.phoneOrder(),plate:synth.plate(),eating:synth.eating(),drinking:synth.drinking(),done:synth.coffeeDone()};
   for(const floor of ['wood','tile'])for(const seed of [1,2,3,4])once[floor+seed]=synth.step(floor,seed);
   for(const [name,data] of Object.entries({...once,cooking:synth.cooking(),coffee:synth.coffee()})){
     let peak=0;for(const v of data){assert.ok(Number.isFinite(v));peak=Math.max(peak,Math.abs(v));}
