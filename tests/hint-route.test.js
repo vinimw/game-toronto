@@ -57,7 +57,7 @@ test('the route is the hint\'s: its target comes from the saved hint (not from t
 });
 
 test('reload: the saved hint puts its route back once, and an old save with the hint as main objective is cleaned',()=>{
-  assert.match(source,/hintRouteRestored&&.*hints\.phase\(\)==='active'.*toggleHintRoute\(true\)/);
+  assert.match(source,/hintRouteRestored!==world&&.*hints\.phase\(\)==='active'.*toggleHintRoute\(true\)/); // spec 0208: once on each world
   assert.match(source,/mainObjective\.clearIf\(HINT_MISSION_PREFIX\);\n/);
   const old={mainObjective:{id:'hint:second-cup',state:'active',place:{name:'x',text:'y',reached:'z',destination:[1,2],arrivalRadius:5}},hints:{phase:'active',memoryId:'second-cup'}};
   const main=createMainObjective({progress:()=>old,save(){}});

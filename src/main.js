@@ -65,7 +65,7 @@ import './loading-screen.css';
 import './subway-travel.css';
 import './farewell/farewell.css';
 import {SceneManager,freeSpot} from './scene-manager.js';
-import {regionManifest} from './regions.js';
+import {regionManifest,GATE_AURA} from './regions.js';
 import {DROP_OFF,createTrip,farewellFlag,farewellOpen} from './farewell/farewell-trip.js';
 import {createRoute} from './farewell/farewell-route.js';
 import {createFarewellCar} from './farewell/farewell-car.js';
@@ -108,6 +108,7 @@ import {LoadingProgress,connectionHint,formatBytes,formatEta} from './loading-pr
 import {AssetLoadError,assets} from './asset-fetch.js';
 import {preloadAssets,prefetchAssets} from './preload.js';
 import {regionAssets,shouldPrefetch} from './preload-plan.js';
+import {parkIsExpanded} from './park-mode.js'; // spec 0208
 import {getCharacter,isCharacterId,characterAssets} from './characters/registry.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
 import {characterLoader} from './characters/loaders.js';
@@ -388,7 +389,7 @@ function afterFirstScene(){
   if(!shouldPrefetch({saveData:hint.saveData,verySlow:hint.verySlow,demo:flags.get('map')==='demo'}))return;
   void prefetchAssets(parkFiles(),{assets,idle:callback=>('requestIdleCallback' in window?requestIdleCallback(callback,{timeout:4000}):setTimeout(callback,400))});
 }
-const parkFiles=()=>regionAssets('high-park',{expanded:flags.get('park')==='expanded',quality});
+const parkFiles=()=>regionAssets('high-park',{expanded:parkIsExpanded(),quality});
 // Lets the loading screen repaint before a blocking step; never waits on a hidden tab.
 const nextPaint=()=>new Promise(resolve=>{
   const timer=setTimeout(resolve,120);
@@ -398,7 +399,7 @@ const nextPaint=()=>new Promise(resolve=>{
 // reuses whatever already reached the cache.
 async function downloadRegion(definition){
   if(flags.get('map')==='demo'||definition.id!=='high-park')return;
-  const paths=regionAssets(definition.id,{expanded:flags.get('park')==='expanded',quality});
+  const paths=regionAssets(definition.id,{expanded:parkIsExpanded(),quality});
   for(;;){
     try{await preloadAssets(paths,{assets,progress,concurrency:mobile?2:3});return;}
     catch(error){
@@ -580,7 +581,8 @@ function updateStationObjective(position){
     else if(!mainObjective.current())$('objective-distance').textContent='· '+Math.round(d)+' m';
   }
   // After a reload the hint (saved) puts its route back once, when the city is ready and nothing else is routed.
-  if(!hintRouteRestored&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=true;if(!navigation)toggleHintRoute(true);}
+  // Spec 0208: also once on each new world (arriving in High Park puts the hint's route back, from the gate to the memory).
+  if(hintRouteRestored!==world&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=world;if(!navigation)toggleHintRoute(true);}
   if(!stationObjective)return;
   const main=mainObjective.current();
   if(main&&!manager.loading){
@@ -1168,7 +1170,7 @@ function kreamResume(){
 }
 // Spec 0188: paid hints. The button next to the bell asks his card; paying (or earning the money by delivering, as a mission) gives the hint of the first memory
 // she has not found, with its place as the main objective. All the rules are in src/hints/hints.js; this is only the glue to the card, the wallet and the map.
-let hintAnchors=[],hintRouteRestored=false;
+let hintAnchors=[],hintRouteRestored=null; // spec 0208: `hintRouteRestored` is the world whose route was last put back
 const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
   spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
@@ -1195,6 +1197,10 @@ function hintTarget(){
   const phase=hints.phase();
   if(phase==='active'){
     const hint=hints.activeHint(),at=hint&&hintPlace(hint.go);
+    // Spec 0208: a place inside High Park: until she is in the park the route leads to its gate (the arch of the "Enter High Park" portal).
+    if(at&&hint.go.region&&manager.active?.id!==hint.go.region)return {id:'hint:'+hint.memory+':gate',name:'the High Park gate',text:`Find the memory: ${hint.place}. First, go to the High Park gate`,
+      destination:GATE_AURA.center.slice(),entrance:GATE_AURA.center.slice(),arrivalRadius:6,objective:true,hint:true,
+      reached:'This is the High Park gate. Step into the arch to go in: the route to the memory starts inside.'};
     return at?{id:'hint:'+hint.memory,name:hint.place,text:`Find the memory: ${hint.place}`,destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,
       reached:'You are close. Look around: the memory is waiting right here.'}:null;
   }
@@ -1992,7 +1998,11 @@ function updateNavigation(position){
   if(world?.home)return; // the route outside waits for her
   if(navigationWorld!==world){
     stopNavigationWorker();
+    const wasHint=Boolean(navigation?.target.hint);
     navigation=null;navigationWorld=world;navigationAt=null;
+    // Spec 0208: a hint's route follows her through the High Park gate (and back): it is worked out again for the new world.
+    const next=wasHint&&hints.phase()==='active'?hintTarget():null;
+    if(next)navigation={target:next,points:null,steps:['Calculating route…']};
   }
   // Spec 0130: arriving at the chosen place takes the route, the minimap ring and the instruction card away.
   if(navigation&&!navigation.target.job&&navigation.target.destination&&
