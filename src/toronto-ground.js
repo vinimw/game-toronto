@@ -180,7 +180,7 @@ export function torontoGround(data,context,{underpasses=[],cutWalls=[],water=nul
   const main=spans.decks.length?(x,z)=>Math.max(land(x,z),spans.at(x,z)):land;
   // Spec 0109: only points north of the grid look for a patch.
   const north=terrain.zAt(0),at=patches.length?(x,z)=>{const p=z<north?patchAt(x,z):null;return p?p.at(x,z):main(x,z);}:main;
-  // Spec 0179: where she stands. Under a deck with room beneath it (`under`) that is the land; everywhere else, `at`. The deck's own walker lifts her onto it.
+  // Spec 0187: where she stands. Under a deck with room beneath it (`under`) that is the land; everywhere else, `at`. The deck's own walker lifts her onto it.
   const standOn=spans.overhead?(x,z)=>spans.overhead(x,z)?land(x,z):at(x,z):at;
   const surface={...terrain,at};
   // Spec 0134: is (x, z) on a vehicular street's carriageway? (the trench caps leave the asphalt alone)

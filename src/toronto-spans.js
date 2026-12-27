@@ -51,7 +51,7 @@ export function spanDecks(spans,at){
   return {decks,height,contains:(x,z,margin=0)=>Boolean(find(x,z,margin)),at:deckAt,...walkUnder(decks,at,local,lay)};
 }
 
-// Spec 0179: a deck flagged `under` (a bridge with room beneath it: the Spadina Rd bridge over the Nordheimer Ravine) is a layer over the land, not a
+// Spec 0187: a deck flagged `under` (a bridge with room beneath it: the Spadina Rd bridge over the Nordheimer Ravine) is a layer over the land, not a
 // lid on it. What is drawn on the deck (street, sidewalks) keeps using `at`; the land under it is `land`. The `walker` lifts her onto the deck once she
 // steps onto it and keeps that one bit of state (as the Gardiner's does); `overhead(x, z)` tells the deck over the land from the land itself.
 export const CLEAR=3; // metres between land and deck from which the deck is overhead
@@ -117,16 +117,16 @@ export function buildSpans({decks,height,walker},under){
         batch.quad(v(a,o-side*.35,ya-.12),v(b,o-side*.35,yb-.12),v(b,o-side*.35,yb+PARAPET),v(a,o-side*.35,ya+PARAPET),concrete,[-hint[0],0,-hint[2]]);
         batch.quad(v(a,o,ya+PARAPET),v(b,o,yb+PARAPET),v(b,o-side*.35,yb+PARAPET),v(a,o-side*.35,ya+PARAPET),concrete,[0,1,0]);
         const [x,z]=d.point(mid,o-side*.18);
-        // Spec 0179: on an `under` deck the parapets hold her only while she is on it (the walker), never from the land beneath.
+        // Spec 0187: on an `under` deck the parapets hold her only while she is on it (the walker), never from the land beneath.
         if(!d.under)obstacles.push({id:`span:${k}:parapet:${side}:${i}`,sector:'toronto-spans',kind:'bridge',x,z,halfX:step/2+.05,halfZ:.2,yaw,height:PARAPET});
       }
-      // Spec 0179: the slab of an `under` deck stops the camera boom from below (it would rise through it).
+      // Spec 0187: the slab of an `under` deck stops the camera boom from below (it would rise through it).
       if(d.under)cameraObstacles.push({kind:'bridge',id:`span:${k}:slab:${i}`,minHeight:Math.min(ya,yb)-SLAB,height:Math.max(ya,yb),points:[v(a,d.o0,0),v(b,d.o0,0),v(b,d.o1,0),v(a,d.o1,0)].map(([x,,z])=>[x,z])});
       // A pier bent every ~24 m where the cutting is deep.
       if(i%6===3)for(const o of [d.o0+1.5,d.o1-1.5]){
         const [x,z]=d.point(mid,o),foot=under(x,z),top=y-SLAB;
         if(top-foot>1)batch.add(box,place(x,(foot+top)/2-.2,z,yaw,[1.2,top-foot+.4,1.2]),concrete);
-        // Spec 0179: she walks beneath an `under` deck, so its piers are solid.
+        // Spec 0187: she walks beneath an `under` deck, so its piers are solid.
         if(d.under&&top-foot>1)obstacles.push({id:`span:${k}:pier:${o<(d.o0+d.o1)/2?0:1}:${i}`,sector:'toronto-spans',kind:'bridge',x,z,halfX:.6,halfZ:.6,yaw,height:top-foot});
       }
     }

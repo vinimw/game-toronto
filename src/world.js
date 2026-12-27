@@ -244,7 +244,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   // Toronto scene: asphalt, sidewalks and paint are drawn by toronto-street-art.js (spec 0017).
   const drawnPaths=world.dataset==='toronto-city'?paths.filter(feature=>!torontoDrawsPath(feature)):world.dataset==='woodbine-beach'?paths.filter(feature=>feature.tags?.boardwalk!=='yes').map(widenBeachPath):paths; // Woodbine's planks are drawn by woodbine-art.js
   const routeMeshes=terrain||ground?drawnPaths.map(feature=>({...feature,points:densify(feature.points)})):drawnPaths;
-  // Spec 0179: a trail under a bridge deck lies on the land beneath it; only the deck's own paths (`bridge`) lie on the deck.
+  // Spec 0187: a trail under a bridge deck lies on the land beneath it; only the deck's own paths (`bridge`) lie on the deck.
   const standGround=ground?.standOn?{...ground,at:ground.standOn}:null,onDeckPath=f=>f.tags?.bridge&&f.tags.bridge!=='no';
   const drawPaths=(list,under)=>addPathBatches(scene,list,style,pathWidth,texture,evidence?.strip,real,under??terrain??ground??undefined,world.entranceEnabled?((geometry,color)=>pathLayers.push([geometry,color])):null,
     hill?((feature,base)=>feature.osmId===cherryHill.trailId&&(base?hillSurface(base,'path'):true)):null);
@@ -440,7 +440,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     ]});
   }
   // Spec 0043 (revisão 9): she walks on the Rod Robbie Bridge deck.
-  const baseStand=ground?standingSurface(world.city?.landmarks,(x,z)=>(ground.standOn??ground.at)(x,z),ground.trenches??[]):null; // spec 0179: under a bridge deck she stands on the land
+  const baseStand=ground?standingSurface(world.city?.landmarks,(x,z)=>(ground.standOn??ground.at)(x,z),ground.trenches??[]):null; // Spec 0187: under a bridge deck she stands on the land
   // Spec 0072: and on the WaveDecks, the public piers and HTO's knolls.
   const decks=ground?world.city?.waterSurfaces:null;
   const ground0=decks?(x,z)=>decks.height(x,z)??baseStand(x,z):baseStand;
@@ -448,7 +448,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   const deck=world.city?.gardinerWalker;
   const ground1=deck?(x,z)=>deck.stand(x,z,ground0(x,z)):ground0;
   // Spec 0099: and on the streetcar platforms and medians of St Clair Ave.
-  // Spec 0179: and on a bridge deck she has stepped onto (the Spadina Rd bridge over the Nordheimer Ravine); beneath it she walks on the land.
+  // Spec 0187: and on a bridge deck she has stepped onto (the Spadina Rd bridge over the Nordheimer Ravine); beneath it she walks on the land.
   const bridge=ground1?world.city?.bridgeWalker:null;
   const ground2=bridge?(x,z)=>bridge.stand(x,z,ground1(x,z)):ground1;
   const tramLine=ground2?world.city?.streetcar:null;
@@ -470,7 +470,7 @@ export function buildWorld(scene,world,portals=[],evidence){
     const streets=world.city?.footing;
     return streets&&Math.abs(base(x,z)-reference(x,z))<.02&&streets.grass(x,z)?'grass':'pavement';
   };
-  // Spec 0179: the camera's floor: the land beneath a deck while she is not on it (the boom must not be pushed up onto the deck above her).
+  // Spec 0187: the camera's floor: the land beneath a deck while she is not on it (the boom must not be pushed up onto the deck above her).
   const cameraTerrain=ground?.standOn&&bridge?{at:(x,z)=>bridge.on?ground.at(x,z):ground.standOn(x,z)}:null;
   return {terrain:terrain??ground??undefined,cameraTerrain,standAt,surfaceAt,footing:footAt?{at:footAt}:null,buildingPlacements,streaming,collisionTrace,physicalObstacles,
     updateCharacterShadow:position=>characterShadow(position,quality,entrance),get entranceArt(){return entrance?.evidence;},environment:environment.id,canWalk:walkOn,cameraObstacles,cameraVolumes,setCameraOccluders,setQuality,setDetailFocus,vegetationMetrics,memoryPoints,animateMemoryMarkers,updatePortals,trees,

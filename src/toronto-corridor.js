@@ -162,7 +162,7 @@ export function clearUnderDecks(features,spans,land=null){
   if(!spans?.decks?.length)return features;
   const deckOf=(x,z)=>spans.decks.find(k=>{const s=(x-k.p[0])*k.u[0]+(z-k.p[1])*k.u[1],o=(x-k.p[0])*k.n[0]+(z-k.p[1])*k.n[1];return s>=k.s0-1&&s<=k.s1+1&&o>=k.o0-1&&o<=k.o1+1;});
   // 0: free. 1: under a deck (on its footprint and more than UNDER m below it; the approaches, where the street meets the land, are not): dropped.
-  // 2 (spec 0179): under a deck flagged `under`, which she walks beneath: kept, lying on the land.
+  // 2 (Spec 0187): under a deck flagged `under`, which she walks beneath: kept, lying on the land.
   // A street that runs along the deck (the bridge's own approach ways, whose ground the deck line lifts) is not under it; only what crosses it is.
   const state=(x,z,dx,dz)=>{
     if(!spans.contains(x,z,1)||land&&!(spans.at(x,z)-land(x,z)>UNDER))return 0;
@@ -454,7 +454,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
     const mesh=new THREE.Mesh(g,m);mesh.name='toronto:rail-underpass';mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
     disposers.push(()=>{g.dispose();m.dispose();});box.dispose();
   }
-  // Spec 0179: lawns and greens run on under a bridge deck over the land (the Spadina Rd bridge), not up its side as a wall.
+  // Spec 0187: lawns and greens run on under a bridge deck over the land (the Spadina Rd bridge), not up its side as a wall.
   const underDeck_=ground?.spans?.decks.some(d=>d.under&&[[d.s0,d.o0],[d.s0,d.o1],[d.s1,d.o0],[d.s1,d.o1]].some(([a,b])=>{const [x,z]=d.point(a,b);return x>=data.bounds[0]-30&&x<=data.bounds[2]+30&&z>=data.bounds[1]-30&&z<=data.bounds[3]+30;}));
   if(!lawn.empty){
     const woods=(data.greens??[]).filter(isWood).map(g=>normalizeRing(g.points)).filter(Boolean);

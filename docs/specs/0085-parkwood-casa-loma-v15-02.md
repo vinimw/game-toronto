@@ -227,4 +227,4 @@ O dono pediu as trilhas de caminhada do Churchill Park, que faltavam, gráficos 
 - 2026-12-22 · [0114](0114-riverdale-park-por-do-sol.md): `LAND_SPANS` ganha a passarela do Riverdale Park e o Prince Edward Viaduct; cada ponte pode ter o seu `approach` e o seu `drop`.
 - 2026-12-22: a [spec 0118](0118-interior-do-apartamento-parkwood-v20.md) abre a casa de Parkwood; a menção à entrada travada deixa de valer. Casa Loma continua só exterior.
 - 2026-12-23 · [0127](0127-quadra-da-kream-na-yonge.md) (revisão 1): `GROUND_FILLS` aceita `heal`, que cobre só o buraco com uma superfície suave.
-- 0179: a ponte da Spadina Rd passa a ser uma camada sobre o vale (`under`): se anda por baixo dela.
+- 0187: a ponte da Spadina Rd passa a ser uma camada sobre o vale (`under`): se anda por baixo dela.
