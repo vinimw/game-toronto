@@ -47,6 +47,39 @@ O dono mandou a décima quinta lembrança (`15.png` e `15.json`, na pasta dele):
 - **Depende de:** 0181, 0182, 0106. **Afeta:** `src/main.js`, `src/job-points.js`, `src/job-routes.js`.
 - **Validação:** `tests/need-money-tip.test.js` (textos dos três passos, GPS a cada passo, recusar mantém pendente, retomar, dinheiro gasto no caminho, objetivo alheio intacto, novos pontos com rotas); navegador: aceitar → GPS 114 m; Continue com dinheiro → "go back" → compra → missão `done`, memória 15 aberta.
 
+### Auditoria dos pontos de entrega (pedido do dono: pontos em ponto de ônibus, na porta do metrô e dentro de prédio)
+- `tools/audit-job-points.mjs` confere cada ponto contra os dados do jogo (setores `toronto-context`, entradas das estações, eixo do bonde, ruas e calçadas): falha se estiver dentro de um prédio ou encostado nele (2,2 m), a menos de 9 m de ponto de ônibus, a menos de 11 m de entrada de metrô, sobre a faixa do bonde, no leito da rua ou fora de calçada/caminho/acostamento. `--suggest` propõe o ponto válido mais próximo. `tests/job-points-audit.test.js` roda isso para todos os pontos, então um ponto novo em lugar ruim quebra a suíte.
+- 29 de 43 pontos estavam ruins (as estações estavam exatamente na porta). Todos foram movidos para o ponto válido mais próximo (`xz` explícito em `src/job-points.js`) e as rotas foram regeradas (todas até 1 km):
+  - `high-park-station`: [-106, -185] → [-106, -188] (3 m): inside a building
+  - `keele-station`: [410, -337] → [406, -335] (4 m): inside a building
+  - `dundas-west-station`: [963, -505] → [964, -497] (8 m): inside a building
+  - `chinatown-spadina-dundas`: [5407.59, -80.27] → [5406.6, -80.3] (1 m): against a building
+  - `chinatown-dundas-mccaul`: [5934.92, -211.82] → [5933.9, -211.8] (1 m): against a building
+  - `st-patrick-station`: [6141, -295.68] → [6144, -304.7] (9 m): against a building, at a bus stop or a subway entrance, on a station entrance
+  - `osgoode-station`: [6359.42, 174.22] → [6352.4, 168.2] (9 m): against a building, at a bus stop or a subway entrance, on a station entrance
+  - `st-andrew-station`: [6483.06, 526.69] → [6488.1, 518.7] (9 m): at a bus stop or a subway entrance, on a station entrance
+  - `union-station`: [6882.35, 732.48] → [6874.4, 727.5] (9 m): at a bus stop or a subway entrance, on a station entrance
+  - `queen-station`: [6902.94, -38.88] → [6900.9, -49.9] (11 m): at a bus stop or a subway entrance, on a station entrance
+  - `dundas-station`: [6741.85, -440.19] → [6744.9, -430.2] (10 m): at a bus stop or a subway entrance, on a station entrance
+  - `college-station`: [6623.22, -1012.62] → [6613.2, -1009.6] (10 m): at a bus stop or a subway entrance, on a station entrance
+  - `wellesley-station`: [6549.55, -1427.14] → [6539.6, -1423.1] (11 m): at a bus stop or a subway entrance, on a station entrance
+  - `bloor-yonge-station`: [6395.71, -2004.23] → [6391.7, -2012.2] (9 m): at a bus stop or a subway entrance, on a station entrance
+  - `yonge-carlton`: [6522, -1110] → [6516, -1109] (6 m): inside a building
+  - `yonge-irwin`: [6524, -1385] → [6538, -1390] (15 m): inside a building
+  - `yonge-st-joseph`: [6520, -1490] → [6511, -1492] (9 m): inside a building
+  - `queens-park-station`: [6043.4, -862] → [6035.4, -856] (10 m): inside a building, at a bus stop or a subway entrance, on a station entrance
+  - `museum-station`: [5746.13, -1662.08] → [5751.1, -1652.1] (10 m): at a bus stop or a subway entrance, on a station entrance
+  - `st-george-station`: [5235.85, -1766.64] → [5228.9, -1773.6] (10 m): at a bus stop or a subway entrance, on a station entrance
+  - `spadina-station`: [4912.99, -1664.29] → [4908, -1673.3] (10 m): at a bus stop or a subway entrance, on a station entrance
+  - `bay-station`: [5977.25, -1981.23] → [5969.3, -1977.2] (9 m): at a bus stop or a subway entrance, on a station entrance
+  - `montclair-parkette`: [4247, -3946.3] → [4247, -3948.3] (2 m): in the roadway
+  - `st-clair-west-station`: [4000.02, -3513.71] → [4009, -3510.7] (9 m): at a bus stop or a subway entrance, on a station entrance
+  - `casa-loma-front`: [4472.56, -2923.13] → [4471.6, -2922.1] (1 m): in the roadway
+  - `casa-loma-spadina-austin`: [4523.06, -2953.07] → [4522.1, -2953.1] (1 m): in the roadway
+  - `eglinton-station`: [5374.09, -5900.63] → [5382.1, -5904.6] (9 m): at a bus stop or a subway entrance, on a station entrance
+  - `line-5-condos`: [5838.15, -6501.52] → [5838.2, -6504.5] (3 m): not on a sidewalk or path
+  - `north-toronto-collegiate`: [5520, -6410] → [5519, -6416] (6 m): not on a sidewalk or path
+
 ## Resultado
 Memória 15 aberta pela compra do Ddujjonku na Kream, com cartão em três idiomas e animação. Testes `need-money-tip` (palavras e valor que falta; oferece a cada tentativa; aceitar e recusar respondem uma vez; afastar-se não define nada; o lugar é salvo e sobrevive a recarregar; com dinheiro compra e abre a lembrança; só Kream, só por falta de dinheiro e nunca com objetivo ou entrega) e `memories` (compra abre uma vez, a segunda não repete, álbum reabre, sem ponto na rua), `memory-lock`, `english-only` e o conjunto completo; build e `tools/check-pages-dist.mjs` com a chave. A luz do cartão no celular real e o FPS não foram medidos.
 
