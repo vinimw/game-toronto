@@ -14,7 +14,7 @@ import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalS
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
-import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
+import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem,isCafe} from './inventory.js';
 import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
@@ -32,6 +32,7 @@ import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-ac
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {createNeedMoneyTip} from './tutorial/need-money-tip.js'; // spec 0183
+import {createCoffeeHelp,createCoffeeHelpUi} from './tutorial/coffee-help.js'; // spec 0218
 import {createKreamMission,isKreamObjectiveId,kreamReturnPlace,pickupPlace,KREAM_OBJECTIVE_PREFIX} from './tutorial/kream-mission.js';
 import {createTipCard} from './tutorial/tip-card.js';
 import {SEAT,SIT_OBJECT,createRiverdaleSit,goldenHourWeight,sitTip} from './riverdale-memory.js'; // spec 0186
@@ -992,6 +993,7 @@ function ferryTickets(){return gameState.itemCount(FERRY_TICKET);}
 function renderBagCount(){const n=slotsOf(gameState.state.inventory).length;$('bag-count').textContent=n;$('btn-bag').classList.toggle('has-items',n>0);}
 // Spec 0106 (V16): the 30-slot bag. Selecting a slot shows what it is and what may be done with it; Use and Throw away go through the economy.
 function showBag(selected=null,message=''){
+  message=message||coffeeHelp.bagHint();
   showModal(bagMarkup(gameState.state.inventory,{selected,wallet:economy.balance()})+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
   for(const button of box.querySelectorAll('[data-bag-slot]'))button.onclick=()=>showBag(Number(button.dataset.bagSlot));
@@ -1027,7 +1029,11 @@ economy.subscribe(event=>{
   if(event.type==='purchase'){
     results.push(progression.handle(event));
     if(event.itemId)results.push(progression.handle({type:'item',action:'possess',itemId:event.itemId}));
-  }else if(event.type==='consume'&&event.itemId)results.push(progression.handle({type:'item',action:'consume',itemId:event.itemId}));
+    if(event.itemId)coffeeHelp.bought(event.itemId);
+  }else if(event.type==='consume'&&event.itemId){
+    results.push(progression.handle({type:'item',action:'consume',itemId:event.itemId}));
+    if(coffeeHelp.drank(event.itemId))renderBagCount();
+  }
   for(const r of results)if(r.memories.length||r.achievements.length){unlockNotes.push(r);if(r.memories.length)updateMemoryProgress();}
 });
 // One deliberate action at a time: a double tap or a held key never repeats a purchase, an acceptance or a delivery.
@@ -1181,6 +1187,10 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
 // Spec 0183: the "you need money" offer, for a purchase she cannot pay. Only Kream calls it for now. With no objective yet it offers to start a delivery and, if she
 // accepts, makes the nearest pickup (the gold ? on the map) the main objective, with its route drawn on the map. With an objective or a job already running: no offer.
 const moneyTip=createNeedMoneyTip({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+// Spec 0218: the help for the first café drink: he explains the inventory, guides the first drink, then gives one on the house.
+const coffeeHelp=createCoffeeHelp({progress:()=>gameState.state.progress,save:()=>gameState.save(),grant:id=>gameState.addItem(id)});
+const coffeeHelpUi=createCoffeeHelpUi({root:$('app'),help:coffeeHelp,touch:mobile,covered:()=>modalOpen||mapOpen||manager.loading,
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 const kreamMission=createKreamMission({progress:()=>gameState.state.progress,save:()=>gameState.save(),price:()=>PRODUCTS.ddujjonku.price});
 // The Kream mission can use the objective (the GPS) when there is none, or when the current one is its own (a pickup or the way back).
 const kreamOwnsObjective=()=>!mainObjective.current()||isKreamObjectiveId(gameState.state.progress.mainObjective?.id);
@@ -2819,7 +2829,7 @@ function animate(now){
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(id=>isUnlocked(id)||seatHides(id),tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
-  tutorialUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
+  tutorialUi.update();coffeeHelpUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();syncHints();}
