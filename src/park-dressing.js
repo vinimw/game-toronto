@@ -27,6 +27,9 @@ function cross(a,b,c,d){
 export const GAP=1.6;
 // Landmarks whose planted beds are raised in stone walls (0.5 m, ESTIMATED): Montclair Avenue Parkette's planters.
 export const RAISED_BEDS={'montclair-parkette':.5};
+// Spec 0179: Casa Loma's grounds are dressed with shrubs and low (0.5 m) kerb walls she cannot step through: its beds and every
+// wall, whatever the height, block. The mapped paths still cut the walls (gaps) and none of the beds lies on a path.
+export const SOLID_GARDENS=new Set(['casa-loma']);
 // A barrier line cut into runs: each run [a, b] stops GAP/2 short of every mapped path that crosses it.
 export function barrierRuns(points,paths){
   const runs=[];
@@ -93,19 +96,19 @@ export function dressingTrees(landmarks){
     ...(plaza?SAPLINGS:[]).map(([x,z],i)=>({id:'plaza-tree:'+i,x,z,species:'serviceberry',leaf:'broadleaved',dbh:9,source:'park'}))];
 }
 // What blocks her: fences, walls of 0.9 m or more and hedges (their runs), masts, trunks, fountain basins, play structures
-// and the swing frame. Courts, beds and lawns are ground.
+// and the swing frame. Courts, beds and lawns are ground (except Casa Loma's beds and low walls, spec 0179).
 export function dressingObstacles(l,layout=dressingLayout(l)){
   const out=[],id=`landmark:${l.id}`;
   const slab=(a,b,half)=>{const len=Math.hypot(b[0]-a[0],b[1]-a[1])||1,n=[-(b[1]-a[1])/len*half,(b[0]-a[0])/len*half];return [[a[0]+n[0],a[1]+n[1]],[b[0]+n[0],b[1]+n[1]],[b[0]-n[0],b[1]-n[1]],[a[0]-n[0],a[1]-n[1]]];};
   const square=(c,h)=>[[c[0]-h,c[1]-h],[c[0]+h,c[1]-h],[c[0]+h,c[1]+h],[c[0]-h,c[1]+h]];
   const runs=(list,kind,half,keep=()=>true)=>list.filter(keep).forEach(w=>w.runs.forEach((r,i)=>out.push(polygonObstacle(`${id}:${kind}:${w.osmId}:${i}`,slab(r.a,r.b,half),{kind:'furniture',landmark:l.id}))));
   runs(layout.fences,'fence',.08);
-  runs(layout.walls,'wall',.25,w=>w.retaining||(w.height??1)>=.9);
+  runs(layout.walls,'wall',.25,w=>w.retaining||(w.height??1)>=.9||SOLID_GARDENS.has(l.id));
   runs(layout.hedges,'hedge',.5);
   layout.masts.forEach((m,i)=>out.push(polygonObstacle(`${id}:mast:${i}`,square(m,.25),{kind:'furniture',landmark:l.id})));
   layout.trees.forEach((t,i)=>out.push(polygonObstacle(`${id}:tree:${i}`,square(t.point,.3),{kind:'furniture',landmark:l.id})));
   layout.fountains.forEach(f=>out.push(polygonObstacle(`${id}:fountain:${f.osmId}`,f.ring,{kind:'furniture',landmark:l.id})));
-  if(RAISED_BEDS[l.id])layout.beds.forEach(b=>out.push(polygonObstacle(`${id}:planter:${b.osmId}`,b.ring,{kind:'furniture',landmark:l.id})));
+  if(RAISED_BEDS[l.id]||SOLID_GARDENS.has(l.id))layout.beds.forEach(b=>out.push(polygonObstacle(`${id}:planter:${b.osmId}`,b.ring,{kind:'furniture',landmark:l.id})));
   layout.structures.forEach((c,i)=>out.push(polygonObstacle(`${id}:play:${i}`,square(c,1.6),{kind:'furniture',landmark:l.id})));
   layout.swings.forEach((c,i)=>out.push(polygonObstacle(`${id}:swing:${i}`,square(c,1.4),{kind:'furniture',landmark:l.id})));
   return out;
