@@ -80,6 +80,14 @@ O dono mandou a décima quinta lembrança (`15.png` e `15.json`, na pasta dele):
   - `line-5-condos`: [5838.15, -6501.52] → [5838.2, -6504.5] (3 m): not on a sidewalk or path
   - `north-toronto-collegiate`: [5520, -6410] → [5519, -6416] (6 m): not on a sidewalk or path
 
+### Dicas pagas das lembranças (antiga spec 0188, PR 187, incorporada aqui por decisão do dono: dicas pagas e Kream andam juntas)
+A regra do repositório é uma spec por PR, então a decisão e a validação da 0188 vivem nesta seção e o arquivo `0188-dicas-pagas-das-lembrancas.md` foi removido.
+- **Botão de dica** ao lado do sino (`#btn-hints`) abre o cartão dele (`src/hints/hint-dialog.js`). Regras puras em `src/hints/hints.js`, estado em `progress.hints = {phase:'idle'|'work'|'active', memoryId?}`.
+- **Com $15** (`PRICES.hint`, `economy.debit`): Pay $15 dá a dica da primeira lembrança da sequência ainda não encontrada; o lugar vira o objetivo principal (`hint:<memória>`) com rota. **Sem $15:** oferece trabalhar (missão `hint:work`, GPS na coleta mais próxima; ao entregar e ter o dinheiro, "Now you have the money you needed…"; sair da missão em Objetivos para de sugerir trabalho). **Uma dica por vez:** com uma dica não encontrada (ou a missão de trabalho) o botão só avisa. Uma dica por lembrança em `src/hints/hint-list.js` (a da Kream vale agora que a lembrança existe).
+- `main-objective.js` ganha `clearIf(prefix)` (o lugar personalizado já veio da Kream).
+- **Regra entre os dois fluxos (um objetivo por vez):** a missão da Kream só usa o objetivo quando não há nenhum ou quando é o dela (`kreamOwnsObjective`); a dica paga nunca troca o objetivo da Kream (`giveHintMission` recusa e o botão responde "You are in the middle of the Kream errand. Finish it, then ask me for a hint."), e enquanto a missão de trabalho da dica está ativa (`hints.phase()==='work'`) a Kream não oferece dicas depois da entrega (a dica manda nas entregas). Dinheiro da dica e da Kream é o mesmo bolso: gastar em um volta o passo 1 do outro.
+- **Validação (da 0188):** `tests/hints.test.js`, `tests/economy.test.js` (`PRICES.hint`, `debit`).
+
 ## Resultado
 Memória 15 aberta pela compra do Ddujjonku na Kream, com cartão em três idiomas e animação. Testes `need-money-tip` (palavras e valor que falta; oferece a cada tentativa; aceitar e recusar respondem uma vez; afastar-se não define nada; o lugar é salvo e sobrevive a recarregar; com dinheiro compra e abre a lembrança; só Kream, só por falta de dinheiro e nunca com objetivo ou entrega) e `memories` (compra abre uma vez, a segunda não repete, álbum reabre, sem ponto na rua), `memory-lock`, `english-only` e o conjunto completo; build e `tools/check-pages-dist.mjs` com a chave. A luz do cartão no celular real e o FPS não foram medidos.
 

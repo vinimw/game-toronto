@@ -25,6 +25,8 @@ export function createMainObjective({progress,save,places=PLACES}){
     current(){const o=raw();return o?.state==='active'?placeOf(o):null;},
     // Marks it reached; true only the first time.
     complete(){const o=raw();if(o?.state!=='active')return false;const {place}=o;progress().mainObjective={id:o.id,state:'done',...(place?{place}:{})};save();return true;},
+    // Spec 0188: drops the objective when its id starts with `prefix` (a hint mission given up); true when something was dropped.
+    clearIf(prefix){const o=raw();if(!o||!String(o.id).startsWith(prefix))return false;delete progress().mainObjective;save();return true;},
     // Is `position` ([x,z]) within reach of the place?
     reached(position){const p=this.current();return Boolean(p)&&Math.hypot(p.destination[0]-position[0],p.destination[1]-position[1])<=p.arrivalRadius;},
     // The map's target for the route (what a click on a place on the map selects).

@@ -174,3 +174,12 @@ test('more delivery points around Kream: pickups within 1,000 m on foot, each wi
   assert.equal(new Set(JOB_POINTS.map(p=>p.id)).size,JOB_POINTS.length,'no duplicate ids');
   for(const p of JOB_POINTS)assert.ok(JOB_ROUTES[p.id],p.id+' has a routes row');
 });
+
+test('spec 0183 + paid hints: one objective at a time; neither flow replaces the other\'s',()=>{
+  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/const kreamOwnsObjective=\(\)=>!mainObjective\.current\(\)\|\|isKreamObjectiveId/,'the Kream errand uses the objective only when free or its own');
+  assert.match(source,/if\(!mission\|\|kreamBusy\(\)\|\|!mainObjective\.give\(mission\.id,mission\.place\)\)return false/,'a hint never replaces the Kream objective');
+  assert.match(source,/if\(kreamBusy\(\)\)\{showHintCard\('kream-busy'/,'asking for a hint during the errand is answered, not paid');
+  assert.match(source,/hints\.phase\(\)==='work'\)return;/,'while the hint\'s delivery work is on, Kream does not offer after a delivery');
+  assert.equal(PRICES.hint,15);
+});

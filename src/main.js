@@ -28,6 +28,8 @@ import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {createNeedMoneyTip} from './tutorial/need-money-tip.js'; // spec 0183
 import {createKreamMission,isKreamObjectiveId,kreamReturnPlace,pickupPlace,KREAM_OBJECTIVE_PREFIX} from './tutorial/kream-mission.js';
 import {createMainObjective} from './tutorial/main-objective.js';
+import {createHints,HINT_MISSION_PREFIX,LINES as HINT_LINES} from './hints/hints.js'; // spec 0188
+import {createHintDialog} from './hints/hint-dialog.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -742,7 +744,7 @@ function showToast(msg,duration=3000){
 }
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
 $('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();
-// Spec 0183: a development test link, `?wallet=30` (or `?wallet=0`), sets the wallet to exactly that many dollars, for the Ddujjonku at Kream.
+// Spec 0183: a development test link, `?wallet=30` (or `?wallet=0`), sets the wallet to exactly that many dollars (spec 0188 uses it for the hint).
 if(import.meta.env.DEV&&flags.has('wallet')){const dollars=Number(flags.get('wallet'));if(Number.isInteger(dollars)&&dollars>=0&&dollars<=999){gameState.state.wallet=dollars;gameState.save();}renderWallet();}
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
@@ -1045,7 +1047,7 @@ function setupWorldInteractions(city,scene){
   worldMarkers?.dispose();worldMarkers=null;placedShops=[];homeDoor=null;jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;backpackTried=null;backpackWaits=0;
   renderWallet();applyEffects(true);
   if(!city?.landmarks||!scene){updateJobHud();if(avatar?.hasBackpack)avatar.setBackpackWorn(gameState.itemCount(PARCEL)>0);return;} // a region without the city's jobs: the bag still follows the parcel
-  const anchors=spawnAnchors(city.landmarks);
+  const anchors=spawnAnchors(city.landmarks);hintAnchors=anchors;
   placedShops=resolveShops(anchors);
   const stations=(city.corridorStations??[]).map(s=>({id:s.id,destination:s.destination}));
   for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
@@ -1146,7 +1148,7 @@ function moneyTipFor(shop,productId){
 }
 // A delivery was just done: if the mission is on, the next step.
 function kreamAfterDelivery(){
-  if(!kreamMission.active())return;
+  if(!kreamMission.active()||hints.phase()==='work')return; // while a hint's delivery work is on, the hint owns the deliveries
   kreamOffer(kreamMission.next(economy.balance())==='return'?'return':'again');
 }
 // Objectives -> Continue: the tip for where the mission is now.
@@ -1155,6 +1157,81 @@ function kreamResume(){
   if(jobs?.active?.()){showToast('Finish your delivery first.',3200);return false;}
   if(!kreamOffer(kreamMission.next(economy.balance())==='return'?'return':'first')){showToast('Finish your current objective first.',3200);return false;}
   return true;
+}
+// Spec 0188: paid hints. The button next to the bell asks his card; paying (or earning the money by delivering, as a mission) gives the hint of the first memory
+// she has not found, with its place as the main objective. All the rules are in src/hints/hints.js; this is only the glue to the card, the wallet and the map.
+let hintAnchors=[];
+const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
+  spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
+const avatarAt=()=>[avatar.root.position.x,avatar.root.position.z];
+function hintPlace(go){
+  if(go.at)return go.at;
+  if(go.anchor)return hintAnchors.find(a=>a.id===go.anchor)?.position?.slice()??null;
+  if(go.arrival)return arrivalList.find(a=>a.id===go.arrival)?.destination?.slice()??null;
+  return null;
+}
+// One objective at a time: a hint never replaces the Kream errand's objective (and the Kream errand never replaces a hint's: `kreamOwnsObjective`).
+const kreamBusy=()=>Boolean(mainObjective.current())&&isKreamObjectiveId(gameState.state.progress.mainObjective?.id);
+function giveHintMission(mission){
+  if(!mission||kreamBusy()||!mainObjective.give(mission.id,mission.place))return false;
+  renderObjective();toggleObjectiveRoute(true);
+  showToast('New objective: '+mission.place.text,5000);return true;
+}
+function nearestGiver(){
+  const at=avatarAt();
+  return worldMarkerList.filter(m=>m.kind==='giver'&&m.at).sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0]??null;
+}
+function startHintWork(){
+  if(!hints.startWork())return;
+  const giver=nearestGiver();
+  if(giver)giveHintMission(hints.workMission({name:giver.name,at:giver.at}));
+  else if(jobs?.active?.())showToast('Finish your delivery first. It pays $'+PRICES.delivery+', and you are closer to a hint.',5000);
+  else showToast('No delivery work around here. Look for a gold ? on the map.',4500);
+}
+function showHintCard(id,text,{primary,secondary=null,who='him',pose='explain'}={}){
+  hintDialog.show({id:'hint-'+id+'-'+Date.now(),text,primary:primary??{label:'Got it',run:()=>{}},secondary,who,pose,position:avatarAt()});
+}
+function payForHint(){
+  const result=hints.pay(economy.nextEventId('hint'));
+  if(!result.ok){
+    if(result.code==='blocked')showHintCard('blocked',HINT_LINES.blocked({place:result.hint?.place??'your last hint'}),{pose:'playful'});
+    else showToast(result.code==='funds'?'Not enough money for a hint.':'That did not work.',3000);
+    return;
+  }
+  renderWallet();
+  showHintCard('given',HINT_LINES.given({text:result.hint.text}),{pose:'point'});
+  giveHintMission(hints.missionFor(result.hint,hintPlace));
+}
+function askHint(){
+  if(manager.loading||modalOpen||mapOpen||farewellRide)return;
+  if(tutorial.tip){showToast('Finish the tips first. Then you can ask me for a hint.',3500);return;}
+  // The Kream errand has the objective (the GPS): a hint waits until she is done with it.
+  if(kreamBusy()){showHintCard('kream-busy',['You are in the middle of the Kream errand. Finish it, then ask me for a hint.'],{pose:'playful'});return;}
+  const answer=hints.request();
+  if(answer.kind==='none')return showHintCard('none',HINT_LINES.none());
+  if(answer.kind==='blocked')return showHintCard('blocked',HINT_LINES.blocked({place:answer.hint?.place??'your last hint'}),{pose:'playful'});
+  if(answer.kind==='pay')return showHintCard('pay',HINT_LINES.pay(),{primary:{label:`Pay $${hints.price}`,run:payForHint},secondary:{label:'Never mind',run:()=>{}}});
+  const lines=answer.kind==='work'?HINT_LINES.work(answer):HINT_LINES.stillWorking(answer);
+  showHintCard('work',lines,{pose:'point',primary:{label:'Show me the way',run:startHintWork},secondary:{label:'Not now',run:()=>{}}});
+}
+$('btn-hints').addEventListener('click',askHint);
+// The money for the hint arrived (a delivery paid): while the mission is active she is told, and can spend it right away.
+economy.subscribe(event=>{
+  if(event.type==='credit'&&hints.readyToPay()&&!hintDialog.visible)
+    setTimeout(()=>{if(hints.readyToPay())showHintCard('enough',HINT_LINES.enough(),{pose:'thumb',primary:{label:`Pay $${hints.price}`,run:payForHint},secondary:{label:'Not yet',run:()=>{}}});},1800);
+});
+// The memory of a paid hint was found: the mission is over.
+function syncHints(){
+  if(!hints.finished())return;
+  mainObjective.clearIf(HINT_MISSION_PREFIX);renderObjective();
+  showToast('Hint complete. You found it!',4500);
+}
+function giveUpHint(){
+  if(hints.phase()==='work')hints.cancelWork();else hints.giveUp();
+  mainObjective.clearIf(HINT_MISSION_PREFIX);
+  if(navigation?.target.objective){navigation=null;stopNavigationWorker();}
+  renderObjective();showObjectives(false,HINT_LINES.gaveUp()[0]);
 }
 function startTutorialIfNew(){
   // Spec 0181: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
@@ -1419,6 +1496,13 @@ function deliverParcel(pointId){
   renderWallet();renderBagCount();refreshWorld();showToast(result.message,3600);
   kreamAfterDelivery();
 }
+// Spec 0188: the hint mission in Objectives: what it is waiting for, and a way out (a paid hint is not refunded).
+function hintSection(){
+  const phase=hints.phase();if(phase==='idle')return '';
+  const hint=hints.activeHint();
+  const body=phase==='work'?`Earn $${hints.price} with deliveries to get a hint. You have ${money(economy.balance())}.`:`${hint?.text??'Find the memory.'} (${hint?.place??''})`;
+  return `<div class="objective-section" data-hint-section><h3>Hint mission</h3><p class="memory-copy">${body}</p><div class="job-actions"><button type="button" data-hint-giveup>${phase==='work'?'Leave mission':'Give up hint (no refund)'}</button></div></div>`;
+}
 function showObjectives(confirming=false,message=''){
   if(manager.loading||mapOpen)return;
   const job=jobs?.summary();
@@ -1432,11 +1516,12 @@ function showObjectives(confirming=false,message=''){
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
     (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button></div></div>`:'')+
     (kreamMission.active()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button></div></div>`:'')+
-    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
+    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection()+
     (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
   box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
   box.querySelector('[data-kream-continue]')?.addEventListener('click',()=>{closeModal();kreamResume();});
+  box.querySelector('[data-hint-giveup]')?.addEventListener('click',giveUpHint);
   box.querySelector('[data-job-track]')?.addEventListener('click',()=>{setJobNavigation();closeModal();toggleMap(true);});
   box.querySelector('[data-job-cancel]')?.addEventListener('click',()=>showObjectives(true));
   box.querySelector('[data-job-keep]')?.addEventListener('click',()=>showObjectives(false));
@@ -2417,10 +2502,10 @@ function animate(now){
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(isUnlocked,tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
-  tutorialUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);
+  tutorialUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
-  if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}
+  if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();syncHints();}
 
   // Translate the whole orbit with the avatar. Smoothing its world position
   // would temporarily rotate the view after sideways motion.
