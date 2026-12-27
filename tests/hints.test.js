@@ -116,5 +116,5 @@ test('the hint button sits next to the bell and everything is wired',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.ok(html.indexOf('id="btn-hints"')>0&&html.indexOf('id="btn-hints"')<html.indexOf('id="btn-notifications"'));
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  for(const part of ["$('btn-hints')",'hints.request()','hintSection()','syncHints()'])assert.ok(main.includes(part),part);
+  for(const part of ["$('btn-hints')",'hints.request()','hintSection(','syncHints()'])assert.ok(main.includes(part),part);
 });
