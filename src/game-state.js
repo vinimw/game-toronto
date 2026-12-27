@@ -99,9 +99,19 @@ export function createGameState(storage,{now=()=>Date.now()}={}) {
     return true;
   }
   const hasArrived=id=>Boolean(state.progress.arrivals?.[id]);
+  // Spec 0180: a subway station counts as visited when she walked to it (an arrival) or stood at its exit after a trip or at its portal.
+  // Kept apart from `arrivals` so the objectives and the arrival toasts do not change.
+  function markStationVisited(id){
+    const visited=state.progress.stationsVisited&&typeof state.progress.stationsVisited==='object'?state.progress.stationsVisited:{};
+    if(visited[id])return false;
+    state.progress.stationsVisited={...visited,[id]:true};
+    save();
+    return true;
+  }
+  const hasVisitedStation=id=>Boolean(state.progress.stationsVisited?.[id])||hasArrived(id);
   // The bag (spec 0074): one id per piece; every change is saved.
   const addItem=(id,n=1)=>{const ok=bagAdd(state.inventory,id,n);if(ok)save();return ok;};
   const removeItem=(id,n=1)=>{const ok=bagRemove(state.inventory,id,n);if(ok)save();return ok;};
   const itemCount=id=>countOf(state.inventory,id);
-  return {state,save,snapshot,replace,discoverMemory,unlockMemory,markArrival,hasArrived,addItem,removeItem,itemCount};
+  return {state,save,snapshot,replace,discoverMemory,unlockMemory,markArrival,hasArrived,markStationVisited,hasVisitedStation,addItem,removeItem,itemCount};
 }

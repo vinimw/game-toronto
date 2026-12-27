@@ -8,7 +8,7 @@ import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
-import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,REGION_STATIONS} from './metro.js';
+import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,tutorialStations,REGION_STATIONS} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
@@ -23,6 +23,9 @@ import {createWorldMarkers} from './world-markers.js';
 import {homeEntry} from './parkwood.js';
 import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
+import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
+import {createTutorialUi} from './tutorial/tutorial-ui.js';
+import {createMainObjective} from './tutorial/main-objective.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -49,6 +52,7 @@ import './journey/journey.css';
 import './map-hud.css';
 import './hud.css';
 import './panels.css';
+import './tutorial/tutorial.css';
 import './loading-screen.css';
 import './subway-travel.css';
 import './farewell/farewell.css';
@@ -66,6 +70,7 @@ import {createGameState} from './game-state.js';
 import {gameClock,parseHour} from './game-clock.js'; // Spec 0153
 import {snowTheme,parseSnowFlag,wantsSnow,SNOW_RULE} from './snow-theme.js'; // Spec 0172
 import {createSnowfall,exemptFromSnow} from './snow.js'; // Spec 0172
+import {setBareTrees} from './tree-season.js'; // spec 0184
 import {pageJourney} from './journey/journey.js';
 import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
@@ -192,7 +197,7 @@ const followModeDefault=['stable','assisted-auto'].includes(requestedReviewMode)
 const recentering=new CameraRecentering(followModeDefault);
 const coupledRig=new ThirdPersonRig();
 const usesCoupledRig=()=>recentering.mode==='third-person-coupled';
-let farewellRide=null,modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
+let subwayView=null,farewellRide=null,modalOpen=false,mapOpen=false,nearMemory=null,nearPortal=null,nearMetro=null,nearFerry=null,ferryTerminals=[],metroStations=[],metroBusy=false,ferryBusy=false,ferryTransport=null,ferryHome=null,frameCounter=0,accum=0;
 let clock=0;
 const transition=$('scene-transition');
 const retry=$('transition-retry');
@@ -316,7 +321,9 @@ async function startGame(){
       const saved=gameState.state.progress.location,inside=keepsPlace&&saved?.region===HOME_ID&&[saved.x,saved.z,saved.yaw].every(Number.isFinite);
       await enterHome(undefined,{keepProgress:true,resume:inside?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
       if(farewellFlagValue==='ride'&&world.home){void startFarewell();return;} // Spec 0129: test link
-      if(world.home&&returning)showToast(`Welcome back, ${journey.name}.`,4000);
+      if(world.home)startTutorialIfNew();
+      if(world.home&&tutorial.started()&&!tutorial.replay&&tutorial.tip)hideToast();
+      else if(world.home&&returning)showToast(`Welcome back, ${journey.name}.`,4000);
       else if(world.home)showToast('Home, sweet home. The golden glows are things to do and memories to find. Toronto is behind the door.',6500);
       return;
     }
@@ -546,9 +553,31 @@ function showStationObjective(city,scene=null){
   $('station-label').classList.add('hidden');
   if(stationObjective)renderObjective();
 }
+// Spec 0181: the main objective (`src/tutorial/main-objective.js`): the chip and Objectives show it, a click draws or hides its route.
+const mainObjective=createMainObjective({progress:()=>gameState.state.progress,save:()=>gameState.save()});
+function toggleObjectiveRoute(on=null){
+  const target=mainObjective.target();if(!target||world?.home)return false;
+  const shown=navigation?.target.id===target.id;
+  if(shown&&on!==true)navigation=null;else if(!shown){stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};}
+  navigationAt=null;minimapFrame=null;
+  if(!navigation)stopNavigationWorker();
+  renderNavigationSteps();renderObjective();updateNavigation([avatar.root.position.x,avatar.root.position.z]);
+  if(mapOpen)drawExpandedMap();
+  return Boolean(navigation);
+}
+$('objective').addEventListener('click',()=>toggleObjectiveRoute());
+$('objective').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleObjectiveRoute();}});
 let objectiveId=null; // chosen once and kept until she gets there, so it does not change while she walks
 const currentObjective=()=>arrivalList.find(a=>a.id===objectiveId&&!hasArrived(a.id))??null;
 function renderObjective(){
+  const main=mainObjective.current();
+  // Spec 0181: a main objective (a tip gave it) takes the chip; clicking it draws the route.
+  $('objective').classList.toggle('routable',Boolean(main));$('objective').tabIndex=main?0:-1;
+  if(main){
+    objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
+    $('objective-text').textContent=main.text;$('objective').title=navigation?.target.objective?'Click to hide the route':'Click to show the route on the map';
+    return;
+  }
   const {x,z}=avatar.root.position,next=closestArrival(arrivalList,hasArrived,[x,z]),done=!next;objectiveId=next?.id??null;
   $('objective').classList.toggle('done',done);
   $('objective-icon').textContent=done?'✓':'◎';
@@ -563,6 +592,11 @@ const stationLabelPoint=new THREE.Vector3();
 const ttcLineText=id=>{const lines=stationLines(id);return lines.length?'TTC · '+lines.map(l=>TTC_LINES[l].name).join(' · '):'';};
 function updateStationObjective(position){
   if(!stationObjective)return;
+  const main=mainObjective.current();
+  if(main&&!manager.loading){
+    if(mainObjective.reached(position)&&mainObjective.complete()){showToast(main.reached,6500);renderObjective();}
+    else $('objective-distance').textContent='· '+Math.round(Math.hypot(main.destination[0]-position[0],main.destination[1]-position[1]))+' m';
+  }
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
     gameState.markArrival(arrival.id);renderObjective();
     const unlocked=progression.handle({type:'arrival',id:arrival.id});if(unlocked.memories.length)updateMemoryProgress();
@@ -603,7 +637,7 @@ function updateStationObjective(position){
 let modalTrigger=null;
 function updateOverlay(){
   const active=mapOpen?'map-panel':modalOpen?'modal-layer':null;
-  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop');
+  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop'&&!child.classList.contains('tip-card')); // spec 0180: the tip over the subway map stays clickable
 }
 function showModal(html){
   if(manager.loading||mapOpen)return;
@@ -614,7 +648,7 @@ function showModal(html){
 function closeModal(){
   if(!modalOpen)return;
   endEntrance?.();postcardSounds?.stop(.25);
-  modalOpen=false;$('modal-layer').classList.add('hidden');updateOverlay();
+  modalOpen=false;subwayView=null;$('modal-layer').classList.add('hidden');updateOverlay();
   if(ferryTransport?.state===FERRY_STATES.selecting)ferryTransport.close();
   if(!manager.loading)modalTrigger?.focus({preventScroll:true});
   modalTrigger=null;
@@ -692,7 +726,7 @@ function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hid
 const auraLayer=$('memory-aura'),auraDark=auraLayer.querySelector('.memory-aura-dark'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let auraShown=-1,auraDim=-1,auraPhase=0;
 function updateMemoryAura(dt,blocked){
-  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z],isUnlocked);
+  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z],isUnlocked);
   auraPhase+=dt*Math.PI*2*(.2+.45*screen);
   const wave=.5-.5*Math.cos(auraPhase),dim=auraReduced?0:Math.round((.35+.65*screen)*(1-settle)*wave*100)/100;
   memoryHum?.update(dt,screen,wave,settle);
@@ -717,6 +751,7 @@ function showConfig(){
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
   <div class="config-help"><button id="config-help" type="button">How to play and keys</button></div>
+  <div class="config-help"><button id="config-tutorial" type="button">Replay tutorial</button></div>
   <div class="config-time"><label><span>Time of day <b id="config-time-label"></b></span><input id="config-time" type="range" min="0" max="23.75" step="0.25"></label>
     <label class="config-flag"><input id="config-time-hold" type="checkbox"><span><strong>Stop the clock</strong><small>Keep this hour until you turn it off.</small></span></label></div>
   <details class="config-actions">
@@ -727,6 +762,7 @@ function showConfig(){
   </details>`);
   bindJourneyPanel($('modal-content'),journey);
   $('config-help').onclick=()=>{closeModal();showHelp();};
+  $('config-tutorial').onclick=()=>{closeModal();showReplayTutorial();};
   // Spec 0162: the hour of the game can be set here (the day keeps its date).
   const timeSlider=$('config-time'),timeLabel=$('config-time-label'),holdBox=$('config-time-hold');
   const showTime=()=>{const {hours,minutes}=gameClock.read();timeLabel.textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}`;};
@@ -765,7 +801,11 @@ function toggleMap(force){
   if((manager.loading||modalOpen)&&force!==false)return;
   const open=typeof force==='boolean'?force:!mapOpen;
   if(open===mapOpen)return;
-  if(open&&world?.home){showToast('You are at home. The map opens again outside.');return;}
+  if(open&&world?.home){
+    // Spec 0180: during the tutorial the map at home is the subway diagram, with no missions yet.
+    if(tutorial.tip){showTutorialMap();return;}
+    showToast('You are at home. The map opens again outside.');return;
+  }
   if(open)mapTrigger=document.activeElement;
   mapOpen=open;
   controls.reset();
@@ -798,7 +838,7 @@ async function interact(){
   if(nearPortal){
     try{await manager.travel(nearPortal.id,nearPortal.arrivesAt?{resume:arrivalAtStation(nearPortal.arrivesAt)}:{});}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
-    const point=nearbyMemory(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z]);
+    const point=nearbyMemory(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
@@ -839,6 +879,11 @@ function rideStreetcar(dt){
   if(service.ride.active){
     const car=riddenCar(service),turn=streetcarView.follow(car,dt);
     current.yaw+=turn;view.yaw+=turn;streetcarShot=streetcarView.place(car,view);
+  }
+  if(pose.done){
+    // Spec 0180: getting off at a subway station's loop is a visit to that station.
+    const visited={'St Clair Station':'st-clair-station','St Clair West Station':'st-clair-west-station'}[stop?.name];
+    if(visited)gameState.markStationVisited(visited);
   }
   if(pose.done){endStreetcarRide();showToast(`${stop?.name??'St Clair Ave'} · St Clair streetcar`,3500);}
 }
@@ -1022,7 +1067,10 @@ function markerWanted(id){
 // What the action key does here, if anything: a shop (one product buys at once, several open a menu), a job-giver or a receiver.
 function worldInteraction([x,z]){
   if(stats.home){
-    const near=stats.home.near([x,z]),offer=near&&homeActions.at(near.id);
+    const near=stats.home.near([x,z]);
+    // Spec 0182: until the first memory is found only the bed matters; the door says so and everything else offers nothing.
+    if(tutorialLocksHome())return homeOfferWhileLocked(near?.id);
+    const offer=near&&homeActions.at(near.id);
     return offer?{kind:'home',homeId:near.id,label:offer.label}:null;
   }
   if(!placedShops.length&&!worldMarkerList.length&&!homeDoor)return null;
@@ -1052,6 +1100,31 @@ function runWorldInteraction(action){
 let homeDoor=null,outdoorCamera=null;
 // Spec 0129: the phone offers the farewell ride once the memories are found (or a test link opens it).
 const farewellFlagValue=farewellFlag(flags.get('farewell'));
+// Spec 0182: the tutorial of a new player. The state lives in the save (`progress.tutorial`); the card is drawn over the game.
+const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked});
+const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
+// While the house is locked the bed is the only memory in it.
+const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocksHome());
+const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
+  position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
+  modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,subwayView:()=>subwayView,
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds'),
+  onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
+function startTutorialIfNew(){
+  // Spec 0181: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
+  if(flags.get('tutorial')==='leave'){tutorial.start();gameState.unlockMemory(BED_MEMORY);updateMemoryProgress();void leaveHome();return;}
+  // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
+  if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
+}
+// Settings → Replay tutorial: it takes her back home, so it asks first.
+function showReplayTutorial(){
+  showModal(`<p class="eyebrow">TUTORIAL</p><h2 id="modal-title" class="memory-title">Replay the tutorial?</h2><p class="memory-copy">You'll go back home and do the tutorial again.</p><div class="config-help"><button id="tutorial-replay" type="button">Replay tutorial</button> <button id="tutorial-cancel" type="button">Cancel</button></div>`);
+  $('tutorial-cancel').onclick=closeModal;
+  $('tutorial-replay').onclick=async()=>{
+    closeModal();tutorial.start({replay:true});
+    if(!world?.home)await enterHome();
+  };
+}
 const homeActions=createHomeActions(economy,gameState,{farewellOpen:()=>farewellOpen(gameState.state.unlockedMemories,memories,{override:Boolean(farewellFlagValue)})});
 const HOME_CAMERA={distance:3.3,pitch:.3,minDistance:1.6,maxDistance:5,maxPitch:1.15,minimumBodyDistance:1.25};
 // On the balcony the camera comes closer and levels out, so that the sky is not cut by the top of the window. Dragging still works.
@@ -1103,6 +1176,7 @@ async function leaveHome(){
   if(cancelled)showToast('You left before it was ready. Nothing was charged.',3500);
 }
 function runHomeAction(id){
+  if(tutorialLocksHome()){showToast(LOCK_TOAST,3500);return;}
   const offer=homeActions.at(id);
   if(!offer)return;
   if(offer.use){
@@ -1301,10 +1375,14 @@ function showObjectives(confirming=false,message=''){
     (confirming?`<div class="confirm-row" role="group" aria-label="Confirm"><span class="bag-reason">Cancel this job? The parcel goes back and you get no payment.</span><button type="button" class="danger" data-job-cancel-yes>Yes, cancel job</button><button type="button" data-job-keep>Keep job</button></div>`
       :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`
     :`<p class="memory-copy">No delivery job right now. Look for a gold <b>?</b> on the map or in the streets: it marks someone with a parcel to deliver.</p>`;
-  const walk=$('objective').classList.contains('hidden')?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
-  showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2><div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
+  const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.objective);
+  const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
+  showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
+    (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button></div></div>`:'')+
+    `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+
     (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
+  box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
   box.querySelector('[data-job-track]')?.addEventListener('click',()=>{setJobNavigation();closeModal();toggleMap(true);});
   box.querySelector('[data-job-cancel]')?.addEventListener('click',()=>showObjectives(true));
   box.querySelector('[data-job-keep]')?.addEventListener('click',()=>showObjectives(false));
@@ -1438,8 +1516,17 @@ async function travelFerry(terminalId,destinationId){
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
   void preloadSubwayTravel(); // spec 0112
-  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,hasArrived,{requireDiscovery:!settings.get('metroAllStations')}));
+  gameState.markStationVisited(from.id); // spec 0180: standing at its portal counts as a visit
+  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,gameState.hasVisitedStation,{requireDiscovery:!settings.get('metroAllStations')}));
+  subwayView='travel';
   bindMetroMap($('modal-content'),{onTravel:to=>travelMetro(from.id,to)});
+}
+// Spec 0180: the map of the tutorial, opened at home before the city exists: the subway diagram only, nothing to choose, no missions.
+function showTutorialMap(){
+  if(manager.loading||modalOpen||mapOpen)return;
+  showModal(metroMarkup(tutorialStations(),null,gameState.hasVisitedStation,{viewOnly:true}));
+  subwayView='map';
+  bindMetroMap($('modal-content'),{onTravel:()=>{}});
 }
 // Spec 0112: the trip has its own screen, written for the two stations.
 const subwayTravel=createSubwayTravel($('app'));
@@ -1455,6 +1542,7 @@ async function travelMetro(fromId,toId){
     await subwayTravel.open(trip);
     // Spec 0131: Woodbine opens another region, Woodbine Beach; the trip screen stays over its loading.
     if(to.region){
+      gameState.markStationVisited(to.id);
       subwayTravel.report({done:1,total:4});
       await manager.load(to.region.id,to.region.entry,{keepProgress:true});
       subwayTravel.report({done:3,total:4});
@@ -1485,6 +1573,7 @@ async function travelMetro(fromId,toId){
     avatar.root.rotation.y=current.yaw=arrivalYaw;avatar.resetMotion();
     Object.assign(view,current);recentering.reset();coupledRig.reset(arrivalYaw);cameraClearance=null;
     streaming?.update?.([x,z],[0,0]);
+    gameState.markStationVisited(to.id); // spec 0180: it lights up on the diagram
     gameState.save();
     await subwayTravel.arrive();
     message=`Arrived at ${to.name}.`;
@@ -2189,7 +2278,8 @@ function animate(now){
   const timing=frameTiming(now,previous);const dt=farewellRide?.trip.paused?0:timing.simulation;previous=now;clock+=dt; // a paused ride stops the whole world (spec 0129)
   if(!manager.active)return;
   if(!manager.loading){
-    snowTheme.set(snowWanted());snowTheme.advance(dt);
+        snowTheme.set(snowWanted());snowTheme.advance(dt);
+    setBareTrees(snowTheme.amount>.5); // spec 0184: broadleaf trees are bare while it snows (a no-op unless it changed)
     snowfall.update({scene:manager.active.scene,camera,time:clock,amount:snowTheme.amount,outdoors:!world.home});
     gameClock.advance(dt);manager.active.scene?.userData?.dayNight?.update();
   } // Spec 0153: time passes, then the light follows it
@@ -2271,8 +2361,9 @@ function animate(now){
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],isUnlocked,camera);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(isUnlocked,tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
+  tutorialUi.update();
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}
@@ -2331,7 +2422,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     }
   }
   if(!blocked)updateStationObjective([avatar.root.position.x,avatar.root.position.z]);
-  nearMemory=blocked?null:nearbyMemory(stats.memoryPoints,[avatar.root.position.x,avatar.root.position.z]);
+  nearMemory=blocked?null:nearbyMemory(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z]);
   if(nearMemory?.memory.style==='postcard')for(const rarity of postcardPreview?Object.keys(RARITIES):[rarityOf(nearMemory.memory)])postcardSounds?.prepare(rarity);
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);

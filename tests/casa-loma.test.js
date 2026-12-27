@@ -278,3 +278,15 @@ test('Churchill Park keeps its gravel and untagged walks, which its model draws'
   assert.ok(trails.some(p=>p.osmId===34371239&&p.tags.surface==='fine_gravel'));
   assert.ok(!l.paths.filter(p=>p.tags?.footway==='sidewalk').some(unpavedTrail));
 });
+
+// Spec 0179: the garden's beds (shrubs) and its low kerb walls block; the mapped paths stay open.
+test('Casa Loma grounds: every planted bed and low wall is solid, and the paths still cross the walls',async()=>{
+  const {landmarks,l}=await load(),G=dressingLayout(l),obs=landmarkObstacles(landmarks);
+  for(const b of G.beds)assert.ok(obs.some(o=>o.id===`landmark:casa-loma:planter:${b.osmId}`),`bed ${b.osmId} blocks`);
+  for(const w of G.walls)assert.ok(w.runs.every((_,i)=>obs.some(o=>o.id===`landmark:casa-loma:wall:${w.osmId}:${i}`)),`wall ${w.osmId} blocks`);
+  assert.ok(G.walls.some(w=>(w.height??1)<.9),'the 0.5 m kerb walls are among them');
+  const castle=obs.filter(o=>/^landmark:casa-loma:(planter|wall)/.test(o.id));
+  for(const p of l.paths)for(let i=1;i<p.points.length;i++){const a=p.points[i-1],b=p.points[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    for(let t=0;t<=len;t+=.5){const q=[a[0]+(b[0]-a[0])*t/len,a[1]+(b[1]-a[1])*t/len];
+      for(const o of castle.filter(o=>o.id.includes(':planter:')))assert.ok(!inPoly(q,o.points)||edgeDistance(q,o.points)<.6,`path ${p.osmId} runs through bed ${o.id}`);}}
+});
