@@ -39,3 +39,16 @@ test('the album makes a locked memory tappable only in admin mode', () => {
   assert.ok(!albumMarkup(memories,state).includes('data-admin-unlock'));
   assert.ok(albumMarkup(memories,state,{admin:true}).includes('data-admin-unlock="a"'));
 });
+
+test('an unlocked memory can be locked again in admin mode', async () => {
+  const {createGameState}=await import('../src/game-state.js');
+  const game=createGameState(null);
+  game.unlockMemory('a');assert.ok(game.state.unlockedMemories.includes('a'));
+  assert.equal(game.lockMemory('a'),true);
+  assert.ok(!game.state.unlockedMemories.includes('a')&&!game.state.discoveredMemories.includes('a')&&!game.state.memoryDates.a);
+  assert.equal(game.lockMemory('a'),false);
+  const memories=[{id:'a',number:1,title:'A',kind:'photo'}];
+  const open={unlockedMemories:['a'],memoryDates:{}};
+  assert.ok(albumMarkup(memories,open,{admin:true,selected:'a'}).includes('data-admin-lock="a"'));
+  assert.ok(!albumMarkup(memories,open,{selected:'a'}).includes('data-admin-lock'));
+});

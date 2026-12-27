@@ -670,7 +670,7 @@ function updateStationObjective(position){
 let modalTrigger=null;
 function updateOverlay(){
   const active=mapOpen?'map-panel':modalOpen?'modal-layer':null;
-  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop'&&!child.classList.contains('tip-card')); // spec 0180: the tip over the subway map stays clickable
+  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop'&&!child.classList.contains('tip-card')&&!child.classList.contains('admin-confirm')); // spec 0180: the tip over the subway map stays clickable
 }
 function showModal(html){
   if(manager.loading||mapOpen)return;
@@ -732,6 +732,10 @@ function showAlbum(selected){
     admin:adminOn,onUnlock:async memory=>{
       const yes=await adminConfirm.ask({title:'Unlock this memory?',body:'Admin mode: the memory opens in your album as if you had found it.',yes:'Unlock'});
       if(!yes||!gameState.unlockMemory(memory.id))return false;
+      updateMemoryProgress();return true;
+    },onLock:async memory=>{
+      const yes=await adminConfirm.ask({title:'Lock this memory again?',body:'Admin mode: the memory goes back to a locked block, as if it had never been found.',yes:'Lock again'});
+      if(!yes||!gameState.lockMemory(memory.id))return false;
       updateMemoryProgress();return true;
     }});
 }

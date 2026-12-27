@@ -14,6 +14,7 @@ O dono precisa testar qualquer ponto do mapa e qualquer memória sem refazer o c
 - A opção **Admin mode** só aparece em Config depois de digitar `q1w2e3` em sequência durante o jogo (as teclas não são engolidas; campos de texto são ignorados). O desbloqueio fica salvo (`adminUnlocked`) junto das configurações; o interruptor `admin` começa desligado.
 - Com o modo ligado, um clique no mapa aberto pergunta "Travel to <rua>?" e, com o sim, escurece a tela, carrega o entorno e coloca a personagem no ponto livre mais próximo da rua mais próxima (só ruas de carro do overview, nunca calçadas, trilhas ou pontos fora da rua). O clique em marcadores deixa de traçar rota nesse modo (a lista de lugares continua).
 - No álbum, o bloco "?" de uma memória existente vira botão; a confirmação "Unlock this memory?" chama `unlockMemory`.
+- Revisão: a confirmação não recebia cliques porque `updateOverlay` marca os filhos de `#app` como `inert` com modal ou mapa abertos; `.admin-confirm` fica fora dessa regra. Uma memória já aberta ganha "Lock again (admin)" no painel do álbum (`lockMemory` tira de desbloqueadas, descobertas e datas), também com confirmação.
 - Confirmação própria (`createConfirm`), sem `window.confirm`.
 
 ## Alternativas consideradas

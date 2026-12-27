@@ -55,7 +55,7 @@ function tileMarkup(memory,number,unlocked,selected,language,admin=false){
     ${coverMarkup(memory)}<span class="album-gem" data-rarity="${rarity}">${ICONS.gem}</span></button></li>`;
 }
 
-function panelMarkup(definition,number,state,language){
+function panelMarkup(definition,number,state,language,admin=false){
   if(!definition)return `<section class="album-panel album-panel-empty" aria-label="Selected memory">
     <h3>No memories yet</h3><p>Look for the golden glow as you explore. Each memory you find appears here.</p></section>`;
   const memory=localizeMemory(definition,language),rarity=rarityOf(memory),at=state.memoryDates?.[memory.id];
@@ -69,6 +69,7 @@ function panelMarkup(definition,number,state,language){
       <p class="album-fact">${ICONS.pin}${regionName(memory)}</p>
       <p class="album-fact">${ICONS.calendar}${at?'Discovered on '+formatDate(at):'Discovery date not recorded'}</p>
       <button type="button" class="album-open" data-open-memory="${text(memory.id)}">Open memory</button>
+      ${admin?`<button type="button" class="album-open album-admin-lock" data-admin-lock="${text(memory.id)}">Lock again (admin)</button>`:''}
     </div>
   </section>`;
 }
@@ -93,12 +94,12 @@ export function albumMarkup(memories,state,{achievements=[],language=DEFAULT_LAN
       <div id="album-view" role="tabpanel" aria-labelledby="album-tab-${tab}">${tab==='achievements'?achievementsMarkup(achievements,state):`<div class="album-spread">
         <div><ol class="album-grid" start="${first+1}">${slots.slice(first,first+PAGE_SIZE).map((memory,i)=>
           tileMarkup(memory,first+i+1,isOpen(memory),first+i===at,language,admin)).join('')}</ol>${pagerMarkup(page,pages)}</div>
-        ${panelMarkup(slots[at],at+1,state,language)}</div>`}</div>
+        ${panelMarkup(slots[at],at+1,state,language,admin)}</div>`}</div>
     </div>
   </div>`;
 }
 
-export function mountAlbum(root,{memories,achievements,state,language,selected,onOpen,total,admin=()=>false,onUnlock=null}){
+export function mountAlbum(root,{memories,achievements,state,language,selected,onOpen,total,admin=()=>false,onUnlock=null,onLock=null}){
   const ids=albumSlots(memories,total).map(memory=>memory?.id);
   // It opens on the memory asked for, or on the latest one unlocked.
   const view={tab:'memories',selected:selected??state.unlockedMemories.findLast(id=>ids.includes(id))??null};
@@ -113,10 +114,13 @@ export function mountAlbum(root,{memories,achievements,state,language,selected,o
   const showTab=tab=>{view.tab=tab;render(`[data-album-tab="${tab}"]`);};
   root.onclick=event=>{
     const button=event.target.closest('.album button');if(!button)return;
-    const {selectMemory,openMemory,albumTab,albumPage,adminUnlock}=button.dataset;
+    const {selectMemory,openMemory,albumTab,albumPage,adminUnlock,adminLock}=button.dataset;
     if(adminUnlock){
       const memory=memories.find(m=>m.id===adminUnlock);
       if(memory)Promise.resolve(onUnlock(memory)).then(done=>{if(done){view.selected=memory.id;render(`[data-select-memory="${CSS.escape(memory.id)}"]`);}});
+    }else if(adminLock){
+      const memory=memories.find(m=>m.id===adminLock);
+      if(memory&&onLock)Promise.resolve(onLock(memory)).then(done=>{if(done){view.selected=null;render();}});
     }else if(albumTab)showTab(albumTab);
     else if(albumPage){view.page=Number(albumPage);render(`.album-pager [aria-current]`);}
     else if(selectMemory){
