@@ -23,6 +23,8 @@ import {createWorldMarkers} from './world-markers.js';
 import {homeEntry} from './parkwood.js';
 import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
+import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
+import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
 import {createFerryTransport,FERRY_STATES} from './ferry-transport.js';
@@ -49,6 +51,7 @@ import './journey/journey.css';
 import './map-hud.css';
 import './hud.css';
 import './panels.css';
+import './tutorial/tutorial.css';
 import './loading-screen.css';
 import './subway-travel.css';
 import './farewell/farewell.css';
@@ -317,7 +320,9 @@ async function startGame(){
       const saved=gameState.state.progress.location,inside=keepsPlace&&saved?.region===HOME_ID&&[saved.x,saved.z,saved.yaw].every(Number.isFinite);
       await enterHome(undefined,{keepProgress:true,resume:inside?{position:[saved.x,saved.z],yaw:saved.yaw}:null});
       if(farewellFlagValue==='ride'&&world.home){void startFarewell();return;} // Spec 0129: test link
-      if(world.home&&returning)showToast(`Welcome back, ${journey.name}.`,4000);
+      if(world.home)startTutorialIfNew();
+      if(world.home&&tutorial.started()&&!tutorial.replay&&tutorial.tip)hideToast();
+      else if(world.home&&returning)showToast(`Welcome back, ${journey.name}.`,4000);
       else if(world.home)showToast('Home, sweet home. The golden glows are things to do and memories to find. Toronto is behind the door.',6500);
       return;
     }
@@ -693,7 +698,7 @@ function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hid
 const auraLayer=$('memory-aura'),auraDark=auraLayer.querySelector('.memory-aura-dark'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let auraShown=-1,auraDim=-1,auraPhase=0;
 function updateMemoryAura(dt,blocked){
-  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z],isUnlocked);
+  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z],isUnlocked);
   auraPhase+=dt*Math.PI*2*(.2+.45*screen);
   const wave=.5-.5*Math.cos(auraPhase),dim=auraReduced?0:Math.round((.35+.65*screen)*(1-settle)*wave*100)/100;
   memoryHum?.update(dt,screen,wave,settle);
@@ -718,6 +723,7 @@ function showConfig(){
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
   <div class="config-help"><button id="config-help" type="button">How to play and keys</button></div>
+  <div class="config-help"><button id="config-tutorial" type="button">Replay tutorial</button></div>
   <div class="config-time"><label><span>Time of day <b id="config-time-label"></b></span><input id="config-time" type="range" min="0" max="23.75" step="0.25"></label>
     <label class="config-flag"><input id="config-time-hold" type="checkbox"><span><strong>Stop the clock</strong><small>Keep this hour until you turn it off.</small></span></label></div>
   <details class="config-actions">
@@ -728,6 +734,7 @@ function showConfig(){
   </details>`);
   bindJourneyPanel($('modal-content'),journey);
   $('config-help').onclick=()=>{closeModal();showHelp();};
+  $('config-tutorial').onclick=()=>{closeModal();showReplayTutorial();};
   // Spec 0162: the hour of the game can be set here (the day keeps its date).
   const timeSlider=$('config-time'),timeLabel=$('config-time-label'),holdBox=$('config-time-hold');
   const showTime=()=>{const {hours,minutes}=gameClock.read();timeLabel.textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}`;};
@@ -799,7 +806,7 @@ async function interact(){
   if(nearPortal){
     try{await manager.travel(nearPortal.id,nearPortal.arrivesAt?{resume:arrivalAtStation(nearPortal.arrivesAt)}:{});}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
-    const point=nearbyMemory(stats?.memoryPoints??[],[avatar.root.position.x,avatar.root.position.z]);
+    const point=nearbyMemory(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
@@ -1023,7 +1030,10 @@ function markerWanted(id){
 // What the action key does here, if anything: a shop (one product buys at once, several open a menu), a job-giver or a receiver.
 function worldInteraction([x,z]){
   if(stats.home){
-    const near=stats.home.near([x,z]),offer=near&&homeActions.at(near.id);
+    const near=stats.home.near([x,z]);
+    // Spec 0182: until the first memory is found only the bed matters; the door says so and everything else offers nothing.
+    if(tutorialLocksHome())return homeOfferWhileLocked(near?.id);
+    const offer=near&&homeActions.at(near.id);
     return offer?{kind:'home',homeId:near.id,label:offer.label}:null;
   }
   if(!placedShops.length&&!worldMarkerList.length&&!homeDoor)return null;
@@ -1053,6 +1063,28 @@ function runWorldInteraction(action){
 let homeDoor=null,outdoorCamera=null;
 // Spec 0129: the phone offers the farewell ride once the memories are found (or a test link opens it).
 const farewellFlagValue=farewellFlag(flags.get('farewell'));
+// Spec 0182: the tutorial of a new player. The state lives in the save (`progress.tutorial`); the card is drawn over the game.
+const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked});
+const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
+// While the house is locked the bed is the only memory in it.
+const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocksHome());
+const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
+  position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
+  modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+function startTutorialIfNew(){
+  // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
+  if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
+}
+// Settings → Replay tutorial: it takes her back home, so it asks first.
+function showReplayTutorial(){
+  showModal(`<p class="eyebrow">TUTORIAL</p><h2 id="modal-title" class="memory-title">Replay the tutorial?</h2><p class="memory-copy">You'll go back home and do the tutorial again.</p><div class="config-help"><button id="tutorial-replay" type="button">Replay tutorial</button> <button id="tutorial-cancel" type="button">Cancel</button></div>`);
+  $('tutorial-cancel').onclick=closeModal;
+  $('tutorial-replay').onclick=async()=>{
+    closeModal();tutorial.start({replay:true});
+    if(!world?.home)await enterHome();
+  };
+}
 const homeActions=createHomeActions(economy,gameState,{farewellOpen:()=>farewellOpen(gameState.state.unlockedMemories,memories,{override:Boolean(farewellFlagValue)})});
 const HOME_CAMERA={distance:3.3,pitch:.3,minDistance:1.6,maxDistance:5,maxPitch:1.15,minimumBodyDistance:1.25};
 // On the balcony the camera comes closer and levels out, so that the sky is not cut by the top of the window. Dragging still works.
@@ -1104,6 +1136,7 @@ async function leaveHome(){
   if(cancelled)showToast('You left before it was ready. Nothing was charged.',3500);
 }
 function runHomeAction(id){
+  if(tutorialLocksHome()){showToast(LOCK_TOAST,3500);return;}
   const offer=homeActions.at(id);
   if(!offer)return;
   if(offer.use){
@@ -2273,8 +2306,9 @@ function animate(now){
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],isUnlocked,camera);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(isUnlocked,tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
+  tutorialUi.update();
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();}
@@ -2333,7 +2367,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     }
   }
   if(!blocked)updateStationObjective([avatar.root.position.x,avatar.root.position.z]);
-  nearMemory=blocked?null:nearbyMemory(stats.memoryPoints,[avatar.root.position.x,avatar.root.position.z]);
+  nearMemory=blocked?null:nearbyMemory(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z]);
   if(nearMemory?.memory.style==='postcard')for(const rarity of postcardPreview?Object.keys(RARITIES):[rarityOf(nearMemory.memory)])postcardSounds?.prepare(rarity);
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);
