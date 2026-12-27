@@ -4,7 +4,7 @@ import {nearSegment} from './geo.js';
 import {Batch,place} from './toronto-batch.js';
 import {addPlinth,groundGrade,groundY} from './toronto-ground.js';
 import {normalizeRing} from './building-shape.js';
-import {isCarRoad} from './toronto-street-art.js';
+import {isCarRoad,isPavedWalk} from './toronto-street-art.js';
 import {roundelTexture,signTexture} from './toronto-stations.js';
 
 // TTC station exteriors of the V4 corridor (docs/specs/0019), built with their sector. OSM decides
@@ -18,7 +18,7 @@ import {roundelTexture,signTexture} from './toronto-stations.js';
 //   glass-and-steel stair enclosure along the street, solid, with a roundel post.
 // Heights, materials and sign sizes are illustrative; no interiors.
 
-const BRICK=0x8c5a45,TRIM=0xb8b0a2,GLASS=0x4f6b78,STEEL=0x3c4044,ROOF=0x55524e;
+const BRICK=0x8c5a45,TRIM=0xb8b0a2,GLASS=0x4f6b78,STEEL=0x3c4044,ROOF=0x55524e,CONCRETE=0xb7b3aa;
 const box=(id,sector,kind,[x,z],u,halfX,halfZ,height)=>({id,sector,kind,x,z,halfX,halfZ,yaw:Math.atan2(-u[1],u[0]),height});
 const unit=new THREE.BoxGeometry(1,1,1);
 
@@ -36,12 +36,36 @@ function nearestRoad(world,point){
   return best;
 }
 
+// Spec 0216: a door on a building whose mapped footway is not paved (OSM draws only sidewalks and hard-surfaced walks) would open onto bare lawn. When no
+// drawn walk is within 6 m, a concrete strip joins the door to the nearest drawn walk within 30 m, if nothing stands in the way.
+export function doorWalk(door,n,walks,buildings){
+  let best=null;
+  for(const w of walks)for(let i=1;i<w.points.length;i++){
+    const a=w.points[i-1],b=w.points[i],d=nearSegment(door,a,b);
+    if(d<6)return null;
+    if(d>30||(best&&d>=best.d))continue;
+    const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,t=Math.max(0,Math.min(l,((door[0]-a[0])*(b[0]-a[0])+(door[1]-a[1])*(b[1]-a[1]))/l));
+    best={d,q:[a[0]+(b[0]-a[0])/l*t,a[1]+(b[1]-a[1])/l*t]};
+  }
+  if(!best)return null;
+  // Leave the door along its outward normal for a metre, then go straight to the walk.
+  const start=[door[0]+n[0]*1.2,door[1]+n[1]*1.2],points=[door,start,best.q];
+  for(let k=1;k<points.length;k++)for(let s=0;s<=1;s+=.1){
+    const p=[points[k-1][0]+(points[k][0]-points[k-1][0])*s,points[k-1][1]+(points[k][1]-points[k-1][1])*s];
+    if(k>1)for(const ring of buildings)if(pointInRing(p,ring)||ring.some((c,i)=>nearSegment(p,c,ring[(i+1)%ring.length])<1))return null;
+  }
+  return points;
+}
+function pointInRing(p,r){let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[i],[bx,bz]=r[j];if((az>p[1])!==(bz>p[1])&&p[0]<(bx-ax)*(p[1]-az)/(bz-az)+ax)hit=!hit;}return hit;}
+
 export function buildTtcEntrances(world,data,stations=[],quality='high',{stationBuildings=new Set()}={}){
   const root=new THREE.Group();root.name='toronto:ttc-entrances:'+data.sector;
   const solid=new Batch(),glass=new Batch(),owned=[],signs=[],obstacles=[],cameraObstacles=[];
   const byEntrance=new Map(stations.flatMap(s=>s.entrances.map(e=>[e.osmId,{station:s,entrance:e}])));
   const entrances=(data.points??[]).filter(p=>p.type==='subway_entrance'&&!String(p.tags?.level??'0').startsWith('-'));
   const buildings=world.features.filter(f=>f.kind==='building');
+  const walks=world.features.filter(f=>isPavedWalk(f)&&!f.edge&&f.points?.length>1);
+  const rings=buildings.map(b=>normalizeRing(b.points)).filter(Boolean);
   const sign=(text,at,n,y,width,height,both=false)=>signs.push({text,at,n,y,width,height,both});
   const piece=(batch,c,u,n,s,t,y,w,h,d,color)=>batch.add(unit,place(c[0]+u[0]*s+n[0]*t,y+h/2,c[1]+u[1]*s+n[1]*t,Math.atan2(-u[1],u[0]),[w,h,d]),color);
   // Headhouses on their OSM footprint.
@@ -84,8 +108,27 @@ export function buildTtcEntrances(world,data,stations=[],quality='high',{station
       piece(solid,door,u,n,0,.1,2.7,3.2,.35,.3,STEEL);
       for(const s of [-1.45,1.45])piece(solid,door,u,n,s,.08,0,.25,2.7,.2,STEEL);
       Batch.lift=0;
+      const strip=doorWalk(door,n,walks,rings);
+      if(strip){
+        const col=new THREE.Color(CONCRETE),half=1.3;
+        for(let k=1;k<strip.length;k++){
+          const a=strip[k-1],b=strip[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.max(1,Math.ceil(l/1.5)),w=[-(b[1]-a[1])/l*half,(b[0]-a[0])/l*half];
+          for(let i=0;i<steps;i++){
+            const p0=[a[0]+(b[0]-a[0])*i/steps,a[1]+(b[1]-a[1])*i/steps],p1=[a[0]+(b[0]-a[0])*(i+1)/steps,a[1]+(b[1]-a[1])*(i+1)/steps];
+            const v=(p,s)=>{const x=p[0]+w[0]*s,z=p[1]+w[1]*s;return [x,groundY(x,z)+.07,z];};
+            solid.quad(v(p0,-1),v(p1,-1),v(p1,1),v(p0,1),col,[0,1,0]);
+          }
+        }
+      }
       if(name&&headhouse)sign(name,[door[0]+n[0]*.06,door[1]+n[1]*.06],n,base+4.1,Math.min(9,Math.max(4,name.length*.62)),.85);
-      sign('TTC',[door[0]+n[0]*.3+u[0]*2.2,door[1]+n[1]*.3+u[1]*2.2],n,base+(headhouse?4.1:3.4),1,1);
+      // Spec 0216: the roundel goes on the side with more wall (a door beside an inner corner would bury it in the cross wall).
+      const clearance=s=>{
+        const c=[door[0]+u[0]*3*s+n[0]*.6,door[1]+u[1]*3*s+n[1]*.6];let m=Infinity;
+        for(const b of buildings){const r=normalizeRing(b.points);if(!r)continue;for(let i=0;i<r.length;i++)m=Math.min(m,nearSegment(c,r[i],r[(i+1)%r.length]));}
+        return m;
+      };
+      const side=clearance(-1)>clearance(1)+.05?-1:1;
+      sign('TTC',[door[0]+n[0]*.3+u[0]*2.2*side,door[1]+n[1]*.3+u[1]*2.2*side],n,base+(headhouse?4.1:3.4),1,1);
       continue;
     }
     // Sidewalk stair: 4.6 m along the street, 2.2 m across, open at the downhill end.
