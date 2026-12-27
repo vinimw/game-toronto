@@ -32,6 +32,7 @@ import {buildDemoCafe} from './demo-cafe.js';
 import {plantPark} from './park-vegetation.js';
 import {addPathBatches,terrainTexture,worldUVs,addGrassDetail} from './park-surfaces.js';
 import {pathWidth,realPathAppearance} from './visual-settings.js';
+import {STANDS} from './hot-dog-stand.js'; // Spec 0211
 import {entranceDressingObstacles,entranceGateBlocks,entranceTreeObstacles} from './north-entrance-art.js';
 import {highParkStreaming} from './high-park-streaming.js';
 import {torontoCityArt} from './toronto-scene.js';
@@ -369,6 +370,7 @@ export function buildWorld(scene,world,portals=[],evidence){
   for(const {model} of landmarks)model.decorate?.({canWalk,paths});
   if(furniture.length&&!real)clearings.push([60,114.5,10]);
   // The Maple Leaf Garden middle is open lawn and flower beds: no planted trees inside its walls.
+  if(world.dataset==='high-park-expanded')for(const stand of STANDS)clearings.push([stand.x,stand.z,4.5]); // Spec 0211: no tree grows at a cart
   if(world.dataset==='high-park-expanded')for(const [x,z] of [[-139,1022],[-150,1010],[-128,1010],[-150,1036],[-128,1036]])clearings.push([x,z,14]);
   // Spec 0131: no tree grows on the beach itself (the park polygon that holds it is wider than the sand).
   const sands=world.features.filter(f=>f.kind==='sand'&&f.tags?.surface!=='wet_sand'),onSand=point=>sands.some(f=>pointInPolygon(point,f.points));

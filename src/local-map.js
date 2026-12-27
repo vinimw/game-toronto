@@ -384,6 +384,13 @@ export function drawLocalMap(canvas,world,portals,position,memories=[],arrivals=
     if(px<8||px>width-8||py<8||py>height-8)continue;
     drawPlaceIcon(ctx,arrival.id==='union-station'?'subway':placeKind(arrival),px,py,6,{done:arrival.reached});
   }
+  // Spec 0211: High Park has no city layers, but its places (the hot dog carts) still carry their badge on the open map.
+  if(!world.city&&!compact)for(const arrival of arrivals){
+    if(!arrival.entrance)continue;
+    const [px,py]=xy(arrival.entrance);
+    if(px<-10||px>width+10||py<-10||py>height+10)continue;
+    drawPlaceIcon(ctx,placeKind(arrival),px,py,8,{done:arrival.reached});
+  }
   const targets=arrivals.map(arrival=>({...arrival,pixel:xy(arrival.entrance)}));
   if(beachPin)targets.push({...WOODBINE_TARGET,pixel:beachPin}); // a signpost to the subway, not a walk
   if(navigation){

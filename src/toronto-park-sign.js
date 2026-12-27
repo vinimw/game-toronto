@@ -12,7 +12,7 @@ import {seeded} from './geo.js';
 // normal towards Bloor St W. The sign stands on the lawn just west of the west wing pier, the
 // planting bed just east of the east one, both facing the street, both clear of the Bloor and
 // Colborne Lodge Drive sidewalks and of the gate path.
-const GATE={x:-16.8,z:-118.87,axis:[.9713,-.2377],street:[-.2377,-.9713]};
+export const GATE={x:-16.8,z:-118.87,axis:[.9713,-.2377],street:[-.2377,-.9713]};
 const beside=(along,back)=>[GATE.x+GATE.axis[0]*along-GATE.street[0]*back,GATE.z+GATE.axis[1]*along-GATE.street[1]*back];
 const facing=Math.atan2(GATE.street[0],GATE.street[1]); // local +Z (the front) towards Bloor
 const [signX,signZ]=beside(-15.8,1.5),[bedX,bedZ]=beside(15.5,2);
