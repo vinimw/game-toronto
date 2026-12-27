@@ -73,7 +73,7 @@ test('every tip has a drawing, a side, words, and a real HUD button when it poin
   TIPS.slice(1).forEach((tip,i)=>assert.notEqual(tip.who,TIPS[i].who,tip.id));
 });
 
-// Spec 0179: the tip when she leaves home, and the main objective it gives.
+// Spec 0181: the tip when she leaves home, and the main objective it gives.
 import {LEAVE_HOME_TIP} from '../src/tutorial/tips.js';
 import {createMainObjective,PLACES} from '../src/tutorial/main-objective.js';
 

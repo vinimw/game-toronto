@@ -36,7 +36,7 @@ export const tipsFor=replay=>replay?TIPS.filter(tip=>!tip.last):TIPS;
 export const BED_MEMORY='home-bed';
 export const OBJECTIVE_TEXT='Find the memory at your bed';
 
-// Spec 0179: the tip when she leaves home for the first time after the bed memory. It is not in the list above (it is not a step of the
+// Spec 0181: the tip when she leaves home for the first time after the bed memory. It is not in the list above (it is not a step of the
 // walkthrough at home) and it gives the main objective `objective`. The playful pose is the owner's drawing.
 export const LEAVE_HOME_TIP={id:'leave-home',who:'him',pose:'playful',side:'top',button:'Got it',objective:'st-clair-station',
   text:['Hey, I’ll pop up now and then with a tip, but don’t get used to it. I won’t always be this nice! Hahaha.',
