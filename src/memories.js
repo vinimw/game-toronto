@@ -89,6 +89,10 @@ localizeMemory({id:'mujae',number:12,regionId:'toronto',kind:'the-beginning',rar
 // Spec 0175: the fourteenth one waits on the pavement of Manitoba Drive in front of the main doors of the Coca-Cola Coliseum, at Exhibition Place.
 localizeMemory({id:'coliseum',number:14,regionId:'toronto',kind:'the-beginning',rarity:'normal',place:'Coca-Cola Coliseum, 45 Manitoba Drive',texts:LOCKED_TEXTS,style:'postcard',
   scene:'coliseum',image:{src:'/assets/memories/coliseum-illustration.webp'},cover:{src:'/assets/memories/album/coliseum.webp'},motion:'coliseum',at:COLISEUM_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0183: the fifteenth one opens after buying the Ddujjonku at the Kream counter (526 Yonge Street), like the coffee at Second Cup. It has no spot on the street. Its album kind is this one field (`toronto`, purple, or `the-beginning`, blue).
+localizeMemory({id:'kream',number:15,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Kream, 526 Yonge Street',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'kream',image:{src:'/assets/memories/kream-illustration.webp'},cover:{src:'/assets/memories/album/kream.webp'},motion:'kream',visual:'glow',demo:false,
+  trigger:{type:'purchase',locationId:'kream',productId:'ddujjonku'}}),
 // Spec 0186: the sixteenth one opens when she sits down at the viewpoint of Riverdale Park East (a tip offers it as she arrives), it glows where she interacts (`at`, with the highlight even though an interaction opens it) but pressing E there does nothing (`sitOnly`): the tip's button walks her to the seat.
 localizeMemory({id:'riverdale',number:16,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Riverdale Park East',texts:LOCKED_TEXTS,style:'postcard',
   scene:'riverdale',image:{src:'/assets/memories/riverdale-illustration.webp'},cover:{src:'/assets/memories/album/riverdale.webp'},motion:'riverdale',at:OFFER_AT,radius:OFFER_RADIUS,aura:true,sitOnly:true,visual:'glow',demo:false,

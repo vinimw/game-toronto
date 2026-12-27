@@ -1,0 +1,58 @@
+// Spec 0188: one hint for each memory, in the order of the owner's cards. Her next hint is always the first memory of this list that is not found yet
+// (found 15 but not 1: the hint is for 1). `place` is how the memory is named in the "finish the last one" warning; `text` is his hint, in his voice.
+// Where the hint sends her (`go`), at most one of: `anchor` (a landmark interaction anchor of spawn-link.js), `arrival` (a toronto-objectives arrival)
+// or `at` ([x, z] in world metres). `radius`: how close counts as arrived. Home hints point at the door of 6 Parkwood Ave.
+// A memory that is not in the game yet (memory-list.js says which exist) is skipped, so a card can be added here before its memory lands.
+import {PARK_BENCH_MEMORY} from '../park-bench.js';
+import {LOBLAWS_MEMORY} from '../loblaws-memory.js';
+import {CASA_LOMA_MEMORY} from '../casa-loma-memory.js';
+import {WYCHWOOD_MEMORY} from '../library-memory.js';
+import {MUJAE_MEMORY} from '../mujae-memory.js';
+import {COLISEUM_MEMORY} from '../coliseum-memory.js';
+import {OFFER_AT as RIVERDALE_MEMORY} from '../riverdale-memory.js';
+import {EC_ENGLISH_MEMORY} from '../ec-english-memory.js';
+import {HAY_SUSHI_MEMORY} from '../hay-sushi-memory.js';
+import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
+
+const HOME={anchor:'parkwood-6:entrance',radius:10};
+
+export const HINTS=Object.freeze([
+  {memory:'home-bed',place:'your bed',go:HOME,
+    text:'Every day starts and ends in the same place. Take a good look at your bed.'},
+  {memory:'home-balcony',place:'your balcony',go:HOME,
+    text:'Sometimes the best view is right outside your own door. Step out onto your balcony.'},
+  {memory:'home-kitchen',place:'your kitchen',go:HOME,
+    text:'Hungry? Cook something at the stove. Some memories taste better warm.'},
+  {memory:'home-coffee',place:'your coffee machine',go:HOME,
+    text:'Make yourself a coffee at home. That machine knows more than it lets on.'},
+  {memory:'home-delivery',place:'your front door',go:HOME,
+    text:'Order something to eat and be at the door when it arrives.'},
+  {memory:'home-bathtub',place:'your bathtub',go:HOME,
+    text:'Had a long day? Go and relax by the bathtub.'},
+  {memory:'second-cup',place:'Second Cup, 415 Spadina Rd',go:{anchor:'second-cup:entrance',radius:8},
+    text:'Have you heard that the iced coffee at the Second Cup on Spadina Rd is the best there is? Why not give it a try?'},
+  {memory:'park-bench',place:'Sir Winston Churchill Park',go:{at:PARK_BENCH_MEMORY,radius:12},
+    text:'There is a bench on the lawn of Sir Winston Churchill Park that faces Spadina Rd. Go and sit with the view for a while.'},
+  {memory:'loblaws-market',place:'the sidewalk by Loblaws, St Clair Ave W',go:{at:LOBLAWS_MEMORY,radius:12},
+    text:'Groceries can wait. The sidewalk between Loblaws and St Clair West Station has something for you.'},
+  {memory:'casa-loma',place:'Casa Loma',go:{at:CASA_LOMA_MEMORY,radius:12},
+    text:'A castle in the middle of the city? Go and stand in front of the main doors of Casa Loma.'},
+  {memory:'wychwood-library',place:'Wychwood Library',go:{at:WYCHWOOD_MEMORY,radius:12},
+    text:'Books are quiet, but the sidewalk in front of the Wychwood Library on Bathurst Street has a story to tell.'},
+  {memory:'mujae',place:'Mujae Korean Bistro',go:{at:MUJAE_MEMORY,radius:12},
+    text:'In the mood for Korean food? Take a walk to the door of Mujae on Spring Garden Avenue.'},
+  {memory:'coliseum',place:'the Coca-Cola Coliseum',go:{at:COLISEUM_MEMORY,radius:14},
+    text:'Ever been to Exhibition Place? Stand in front of the main doors of the Coca-Cola Coliseum, on Manitoba Drive.'},
+  {memory:'kream',place:'Kream, 526 Yonge Street',go:{arrival:'kream',radius:8},
+    text:'Ever tried a Ddujjonku? Kream, on Yonge Street, sells them. Go and treat yourself.'},
+  // Spec 0186 has no hint text: this one is written here, in his voice (to be confirmed by the owner).
+  {memory:'riverdale',place:'the viewpoint of Riverdale Park East',go:{at:RIVERDALE_MEMORY,radius:12},
+    text:'Want to watch the sun go down over the skyline? Climb the hill at Riverdale Park East and stay for a while.'},
+  // Spec 0189: the three hints written there, for memories 17 to 19.
+  {memory:'ec-english',place:'EC English, 124 Eglinton Ave W',go:{at:EC_ENGLISH_MEMORY,radius:12},
+    text:'Remember where it all began? Walk west along Eglinton Ave W, past Yonge, and stop in front of EC English.'},
+  {memory:'hay-sushi',place:'Hay Sushi, 530 Eglinton Ave W',go:{at:HAY_SUSHI_MEMORY,radius:12},
+    text:'Dinner B or Dinner C? It depends on how hungry you are. Walk a little further along Eglinton Ave W to Hay Sushi.'},
+  {memory:'the-parker',place:'The Parker, 200 Redpath Ave',go:{at:THE_PARKER_MEMORY,radius:12},
+    text:'Every story has a first home. Walk down Redpath Avenue to The Parker and stand a few steps from its front door.'},
+]);

@@ -864,6 +864,57 @@
   .postcard[data-scene=coliseum] .postcard-picture img.postcard-motion { inset: 0; width: auto; max-width: 100%; height: 100%; margin: auto; -webkit-mask: none; mask: none; }
 }
 
+/* Spec 0183: the Kream card. The picture is the WHOLE card (1536 x 1024): a heart-shaped window with the couple and their Dujjonku on the left, and a sheet of cream paper on the right that holds the words,
+   under the cut-open dessert. The name KREAM and the street line are painted in the picture (a proper name, in English); the heading stays for screen readers. What moves: the hanging vine, the neon sign
+   and the tube light, the steam of the two mugs, the pistachio glitter, the flecks on his jacket, her tassel, a blush and the blinking. */
+.modal-layer:has([data-scene=kream]) .modal-backdrop { background: radial-gradient(circle at 30% 25%, #6c7a43, #2c3519 62%, #10130a); }
+.postcard[data-scene=kream] { background: #f6eedc; }
+.postcard[data-scene=kream] .postcard-picture { width: 100%; aspect-ratio: 1536 / 1024; overflow: clip; }
+.postcard[data-scene=kream] .postcard-words { margin: 0 0 0 60.6cqw; padding: 17.6cqw 3.2cqw 0 0; color: #4d1d1d; }
+.postcard[data-scene=kream] .postcard-label, .postcard[data-scene=kream] .postcard-divider, .postcard[data-scene=kream] .postcard-heart { display: none; }
+.postcard[data-scene=kream] .postcard-title, .postcard[data-scene=kream]:lang(ko) .postcard-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.postcard[data-scene=kream] .postcard-message { align-self: stretch; margin: 0; font-size: 1.66cqw; line-height: 1.36; }
+.postcard[data-scene=kream]:lang(ko) .postcard-message { font-size: 1.86cqw; line-height: 1.42; }
+.postcard[data-scene=kream] .postcard-message p { max-width: none; margin: 0 0 .75em; }
+.postcard[data-scene=kream] .postcard-message p:last-child { margin: 1em 0 0; font-size: 1.16em; color: #7a1626; }
+.postcard[data-scene=kream] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=kream] .memory-languages { align-self: flex-start; margin: auto 0 9.6cqw; padding-top: 0; }
+[data-motion=kream] .postcard-motion-sign, [data-motion=kream] .postcard-motion-shoplight, [data-motion=kream] .postcard-motion-crumbsa, [data-motion=kream] .postcard-motion-crumbsb,
+[data-motion=kream] .postcard-motion-flecksa, [data-motion=kream] .postcard-motion-flecksb { mix-blend-mode: screen; opacity: .6; }
+[data-motion=kream] .postcard-motion-vine { transform-origin: 16% 12%; }
+[data-motion=kream] .postcard-motion-tassel { transform-origin: 18.3% 40.4%; }
+[data-motion=kream] .postcard-motion-steam { opacity: 0; transform-origin: 38% 72%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=kream] .postcard-motion-vine { animation: kream-vine 5.6s ease-in-out infinite alternate; }
+  [data-motion=kream] .postcard-motion-sign { animation: kream-pulse 3.2s ease-in-out infinite alternate; }
+  [data-motion=kream] .postcard-motion-shoplight { animation: kream-pulse 4.8s ease-in-out -2s infinite alternate; }
+  [data-motion=kream] .postcard-motion-steam { animation: kream-steam 4.4s ease-out infinite; }
+  [data-motion=kream] .postcard-motion-crumbsa { animation: kream-twinkle 2s ease-in-out infinite alternate; }
+  [data-motion=kream] .postcard-motion-crumbsb { animation: kream-twinkle 2.4s ease-in-out -1.2s infinite alternate; }
+  [data-motion=kream] .postcard-motion-flecksa { animation: kream-twinkle 2.8s ease-in-out infinite alternate; }
+  [data-motion=kream] .postcard-motion-flecksb { animation: kream-twinkle 2.8s ease-in-out -1.4s infinite alternate; }
+  [data-motion=kream] .postcard-motion-tassel { animation: cafe-tassel 3.6s ease-in-out infinite alternate; }
+  [data-motion=kream] .postcard-motion-glow { animation: coffee-sun 5.2s ease-in-out infinite alternate; }
+  [data-motion=kream] .postcard-motion-blink { animation: balcony-blink 6.3s steps(1, end) infinite; }
+}
+@keyframes kream-twinkle { from { opacity: .12; } to { opacity: 1; } }
+@keyframes kream-pulse { from { opacity: .3; } to { opacity: 1; } }
+@keyframes kream-vine { from { transform: rotate(-1.2deg) translateX(-1px); } to { transform: rotate(1.4deg) translateX(1.2px); } }
+@keyframes kream-steam {
+  0% { opacity: 0; transform: translate(0, 2.4%) scale(.97); }
+  25% { opacity: .8; }
+  100% { opacity: 0; transform: translate(.5%, -5%) scale(1.04); }
+}
+/* Narrow or low screens: the whole picture on top, and the words on a sheet of paper below it. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-scene=kream] { display: flex; flex-direction: column; min-height: 0; background: #f6eedc; }
+  .postcard[data-scene=kream] .postcard-picture { flex: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1536 / 1024; }
+  .postcard[data-scene=kream] .postcard-picture img:not(.postcard-motion), .postcard[data-scene=kream] .postcard-picture img.postcard-motion { inset: 0; width: 100%; max-width: 100%; height: 100%; margin: 0; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=kream] .postcard-words { margin: 0; padding: 12px 22px 14px; background: #fbf5e6; box-shadow: 0 0 14px #0004; }
+  .postcard[data-scene=kream] .postcard-message, .postcard[data-scene=kream]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
+  .postcard[data-scene=kream] .memory-languages { margin: 0; padding-top: 6px; }
+}
+
 /* Spec 0186: the Riverdale Park card. The picture (the park at sunset, the skyline and the two of them on the hill, with the name painted in the sky) is the TOP of the card; the
    paper below it holds the words in three columns between two thin rules, over the small drawing and the signature. What moves: the glow of the clouds, the windows of the towers,
    the grass on both sides of the hill, her tassel, a blush and the blinks. The name is painted in the sky (a proper name, in English); the heading stays for screen readers. */

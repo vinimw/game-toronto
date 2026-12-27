@@ -7,7 +7,7 @@ export const MAX_BALANCE=Number.MAX_SAFE_INTEGER;
 export const isDollars=n=>Number.isSafeInteger(n)&&n>=0;
 
 // Approved rules (2026-12-21/22). Prices live only here: no UI or shop definition repeats them.
-export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10,dessert:18});
+export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,ferry:2,meal:10,delivery:10,dessert:18,hint:15});
 export const CAFE_BOOST_SECONDS=300;
 
 // Temporary effects (owner rules, 2026-12-22). Every drink (café drinks, soft drink, beer) gives the same drink boost: 2× for 5 minutes.
@@ -136,6 +136,20 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
       return {ok:true,receipt,balance:state.wallet};
     });
   }
+  // Spec 0188: money that leaves the wallet for something that is not a product (a hint). Idempotent by `eventId`, never below zero.
+  function debit(amount,{eventId,reason='debit'}={}){
+    if(!isDollars(amount)||amount<1||!eventId)return fail(FAILURE.invalid);
+    const eco=book();
+    if(eco.receipts[eventId])return fail(FAILURE.duplicate,{receipt:eco.receipts[eventId]});
+    if(state.wallet<amount)return fail(FAILURE.funds);
+    return atomic(()=>{
+      state.wallet-=amount;
+      const receipt=record(eco,{id:eventId,kind:'debit',reason,amount});
+      gs.save();
+      emit({type:'debit',transactionId:eventId,amount,reason,status:'committed'});
+      return {ok:true,receipt,balance:state.wallet};
+    });
+  }
   function record(eco,receipt){
     const stored={...receipt,at:now()};
     eco.receipts[receipt.id]=stored;eco.order.push(receipt.id);
@@ -204,5 +218,5 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
   const grantMoney=(amount,eventId)=>credit(amount,{eventId,reason:'pickup'});
 
   resume();
-  return {balance,purchase,prepare,holdEffects,credit,useItem,discardItem,grantMoney,subscribe,nextEventId,activeEffects,speedFactors,applyEffect,products,effects};
+  return {balance,purchase,prepare,holdEffects,credit,debit,useItem,discardItem,grantMoney,subscribe,nextEventId,activeEffects,speedFactors,applyEffect,products,effects};
 }

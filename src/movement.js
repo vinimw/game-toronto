@@ -67,6 +67,8 @@ export function createWalkTest(features, bbox, {onReject,environment,area}={}) {
 }
 
 // Small steps prevent tunnelling; independent axes allow sliding along walls.
+// Turns tried, in order, when a step is stopped by a wall that is not along an axis (never a head-on slide past 50°).
+const SLIDE_ANGLES = [12, 24, 36, 50];
 export function movePlayer(position, delta, canWalk, dt, radius = PLAYER_RADIUS) {
   if (!finitePoint(position)) throw new RangeError('Invalid player position');
   if (!finitePoint(delta) || !Number.isFinite(dt) || dt <= 0) return {position: [...position], speed: 0, heading: null};
@@ -76,9 +78,20 @@ export function movePlayer(position, delta, canWalk, dt, radius = PLAYER_RADIUS)
   if (!Number.isFinite(distance) || distance > maximumDisplacement + 1e-9) return {position: [...position], speed: 0, heading: null};
   let [x, z] = position;
   const steps = Math.max(1, Math.ceil(distance / (radius / 2)));
+  const sx = delta[0] / steps, sz = delta[1] / steps, stepLength = Math.hypot(sx, sz);
   for (let i = 0; i < steps; i++) {
-    if (canWalk(x + delta[0] / steps, z, radius, [x,z])) x += delta[0] / steps;
-    if (canWalk(x, z + delta[1] / steps, radius, [x,z])) z += delta[1] / steps;
+    const [x0, z0] = [x, z];
+    if (canWalk(x + sx, z, radius, [x,z])) x += sx;
+    if (canWalk(x, z + sz, radius, [x,z])) z += sz;
+    // Spec 0183: a wall that is not along an axis (a slanted facade) stops a straight walk along the other axis cold. When the step made
+    // almost no progress, slide along the wall: the same step turned a little to either side, shorter the more it turns.
+    if (stepLength > 1e-9 && Math.hypot(x - x0, z - z0) < stepLength * .25) {
+      for (const degrees of SLIDE_ANGLES) {
+        const angle = degrees * Math.PI / 180, c = Math.cos(angle), n = Math.sin(angle);
+        const slid = [1, -1].map(side => [x0 + (sx * c - side * sz * n) * c, z0 + (side * sx * n + sz * c) * c]).find(([tx, tz]) => canWalk(tx, tz, radius, [x0, z0]));
+        if (slid) { [x, z] = slid; break; }
+      }
+    }
   }
   const dx = x - position[0], dz = z - position[1];
   const executed = Math.hypot(dx, dz);

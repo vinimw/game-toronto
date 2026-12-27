@@ -1,6 +1,6 @@
 import {HAS_KEY,MEMORY_WORDS} from './memory-words.js';
 import {OFFER_AT} from '../src/riverdale-memory.js';
-import {LOCKED_FILES,sealedPath} from '../src/memory-art.js';
+import {LOCKED_FILES,MOTION_LAYERS,sealedPath} from '../src/memory-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -265,6 +265,26 @@ test('spec 0128: a dish unlocks the kitchen memory a coffee the coffee one and a
   assert.deepEqual(make(COFFEE),only('home-coffee'));
   for(const order of DELIVERY)assert.deepEqual(make(order),only(),order.id+' has only arrived');
   assert.deepEqual(make({objectId:PICK_UP}),only('home-delivery'));
+});
+
+test('spec 0183: memory 15 opens after the first Ddujjonku bought at the Kream counter, once, and has no spot on the street',()=>{
+  const kream=memories.find(m=>m.id==='kream');
+  assert.equal(kream.number,15);assert.equal(kream.regionId,'toronto');assert.equal(kream.scene,'kream');assert.equal(kream.at,undefined,'no spot on the street');
+  assert.ok(['toronto','the-beginning'].includes(kindOf(kream)));
+  const gs=createGameState({getItem:()=>null,setItem(){}}),engine=createProgression(gs,{memories});
+  let n=0;const buy=(locationId,productId)=>engine.handle({type:'purchase',transactionId:'t'+n++,locationId,productId,status:'committed'}).memories.map(m=>m.id);
+  assert.deepEqual(buy('kream','iced-coffee'),[]);assert.deepEqual(buy('second-cup','ddujjonku'),[]);
+  assert.deepEqual(buy('kream','ddujjonku'),['kream']);
+  assert.ok(gs.state.unlockedMemories.includes('kream'));
+  assert.deepEqual(buy('kream','ddujjonku'),[],'only the first time');
+  assert.equal(gs.state.unlockedMemories.filter(id=>id==='kream').length,1,'no duplicate unlock');
+  // The album opens it again, and it is no memory point on the map.
+  const html=albumMarkup(memories,gs.state,{selected:'kream'});
+  assert.match(html,/kream\.webp/);assert.match(html,/data-select-memory="kream"/);
+  assert.equal(resolveMemoryPoints('toronto',{mode:'osm'},()=>true).some(p=>p.memory.id==='kream'),false);
+  for(const layer of ['illustration','scene',...MOTION_LAYERS.kream])assert.ok(LOCKED_FILES.includes(`assets/memories/kream-${layer}.webp`),layer);
+  assert.ok(LOCKED_FILES.includes('assets/memories/album/kream.webp'));
+  for(const layer of ['blink','vine','sign','shoplight','steam','crumbsa','crumbsb','flecksa','flecksb','tassel','glow'])assert.ok(MOTION_LAYERS.kream.includes(layer),layer);
 });
 
 test('spec 0142: memory 07 opens after an iced coffee at Second Cup, and nothing else opens it',()=>{
