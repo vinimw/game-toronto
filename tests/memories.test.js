@@ -238,7 +238,7 @@ const MADE_AT_HOME={ // number on the card, layers that move over the picture
   bathtub:[6,['vine','towel','steam','thumb','scent','spark','glow','blink']],
 };
 test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06, in three languages, with pictures that move',async()=>{
-  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,21,'clear of the numbers on the cards');
+  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,24,'clear of the numbers on the cards');
   for(const [name,[number,layers]] of Object.entries(MADE_AT_HOME)){
     const memory=memories.find(m=>m.id==='home-'+name);
     assert.equal(memory.number,number,'as its postcard says');assert.equal(rarityOf(memory),'normal');

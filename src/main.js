@@ -307,6 +307,14 @@ async function startGame(){
       afterFirstScene();
       return;
     }
+    // Spec 0213: `?spawn=memory-woodbine` (and `-far`) opens the game on the boardwalk beside memory 23, in Woodbine Beach.
+    if(/^memory-woodbine(-far)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
+      await manager.load('woodbine-beach',flags.get('spawn').slice('memory-woodbine'.length)?'memory-far':'memory',{keepProgress:true});
+      boundaryToastAt=performance.now();
+      showToast('Test link: you start on the Woodbine Beach boardwalk, near the memory.');
+      afterFirstScene();
+      return;
+    }
     // Spec 0123: the game starts at home. Links and tools that name a place, and the demo map without the building, start outside.
     const homeOf=place=>startsAtHome?homeEntry(place.city?.landmarks?.landmarks):null;
     await manager.load('toronto','start',{keepProgress:true,behind:place=>Boolean(homeOf(place))});
@@ -577,7 +585,9 @@ function updateStationObjective(position){
     else if(!mainObjective.current())$('objective-distance').textContent='· '+Math.round(d)+' m';
   }
   // After a reload the hint (saved) puts its route back once, when the city is ready and nothing else is routed.
-  if(!hintRouteRestored&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=true;if(!navigation)toggleHintRoute(true);}
+  if(!hintRouteRestored&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=true;hintRouteRegion=manager.active?.id;if(!navigation)toggleHintRoute(true);}
+  // Spec 0213: a hint's route is made for one region (the city's streets, or the beach's boardwalk): going into another one puts the right route back once.
+  else if(hintRouteRestored&&!manager.loading&&!world?.home&&hintRouteRegion!==manager.active?.id&&hints.phase()==='active'){hintRouteRegion=manager.active?.id;if(!navigation)toggleHintRoute(true);}
   if(!stationObjective)return;
   const main=mainObjective.current();
   if(main&&!manager.loading){
@@ -1160,7 +1170,7 @@ function kreamResume(){
 }
 // Spec 0188: paid hints. The button next to the bell asks his card; paying (or earning the money by delivering, as a mission) gives the hint of the first memory
 // she has not found, with its place as the main objective. All the rules are in src/hints/hints.js; this is only the glue to the card, the wallet and the map.
-let hintAnchors=[],hintRouteRestored=false;
+let hintAnchors=[],hintRouteRestored=false,hintRouteRegion=null;
 const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
   spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
@@ -1173,7 +1183,12 @@ if(import.meta.env.DEV){
   if(flags.get('objective')==='streetcar')mainObjective.give('st-clair-station');
 }
 const avatarAt=()=>[avatar.root.position.x,avatar.root.position.z];
+// Spec 0213: a hint can point into another region (`go.region`, Woodbine Beach). From the city the way there is the subway, so the route leads to the nearest station
+// (the card says where to ride); inside that region it is the plain spot; in any other region there is nothing to route to.
+const hintElsewhere=go=>Boolean(go.region)&&manager.active?.id!==go.region;
 function hintPlace(go){
+  if(hintElsewhere(go))return manager.active?.id==='toronto'?nearestMetroTarget(avatarAt())?.destination?.slice()??null:null;
+  if(!go.region&&manager.active?.id!=='toronto')return null; // the other hints are places of the city
   if(go.at)return go.at;
   if(go.anchor)return hintAnchors.find(a=>a.id===go.anchor)?.position?.slice()??null;
   if(go.arrival)return arrivalList.find(a=>a.id===go.arrival)?.destination?.slice()??null;
@@ -1187,8 +1202,10 @@ function hintTarget(){
   const phase=hints.phase();
   if(phase==='active'){
     const hint=hints.activeHint(),at=hint&&hintPlace(hint.go);
-    return at?{id:'hint:'+hint.memory,name:hint.place,text:`Find the memory: ${hint.place}`,destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,
-      reached:'You are close. Look around: the memory is waiting right here.'}:null;
+    const subway=hint&&hintElsewhere(hint.go);
+    return at?{id:'hint:'+hint.memory,name:subway?'Subway station':hint.place,text:subway?`Find the memory: ${hint.place}. Ride the subway, Line 2 to Woodbine Station`:`Find the memory: ${hint.place}`,
+      destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,walkOnly:subway||undefined,metro:subway||undefined,
+      reached:subway?'You are at the station. Take the subway and choose Woodbine Station on Line 2.':'You are close. Look around: the memory is waiting right here.'}:null;
   }
   if(phase==='work'){
     const giver=nearestGiver();

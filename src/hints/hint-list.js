@@ -14,6 +14,7 @@ import {EC_ENGLISH_MEMORY} from '../ec-english-memory.js';
 import {HAY_SUSHI_MEMORY} from '../hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from '../no-frills-memory.js';
+import {WOODBINE_MEMORY} from '../woodbine-memory.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
 
@@ -59,4 +60,7 @@ export const HINTS=Object.freeze([
   // Spec 0192: written here, in his voice (to be confirmed by the owner).
   {memory:'no-frills',place:'No Frills, 755 Mount Pleasant Rd',go:{at:NO_FRILLS_MEMORY,radius:12},
     text:'Remember the day the snow-clearing machine made us wait? Walk to the No Frills on Mount Pleasant Rd and stop in front of the doors.'},
+  // Spec 0213: written here, in his voice (to be confirmed by the owner). `region`: the beach is its own scene, so away from it the route is the way to the subway.
+  {memory:'woodbine',place:'Woodbine Beach',go:{at:WOODBINE_MEMORY,radius:12,region:'woodbine-beach'},
+    text:'Remember the long walk, the coffee and that wide sunny beach? Take the subway to Woodbine Station and follow the boardwalk until the sunflowers.'},
 ]);
