@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 
 // Spec 0186: the man's GLB has no sitting clip, so his sit is built the way his walk is (man-walk.js): joint angles (degrees) laid over his own
-// standing pose. He sits on the grass with his knees up and his feet flat, one hand on the ground behind him and the other resting on his knee. The clip goes
+// standing pose. He sits on the grass with his knees up and his feet flat, both forearms resting on his knees. The clip goes
 // from standing (time 0) to seated (its end); it is played forward to sit and backwards to stand up. The feet stay where they were and the hips
 // ride so that the lowest sole is on the ground, so he sits down in place instead of sliding.
 export const SIT_SECONDS=1.7;
 // Angles in the side plane (0 hangs straight down, positive is forward). `thigh` is fixed; the rest is solved against the real skeleton when the clip is
-// built (see `solve` below): the shin angle puts his hips on the grass, and the planted hand's arm angle (and, if it cannot reach, the lean) puts the palm on it.
-export const SEATED={thigh:142,shin:18,lean:-12,neck:0,arms:{Left:{arm:38,forearm:70},Right:{arm:-20,forearm:-6}}};
-// Where the hips bone sits when he is seated on the grass, as a share of his standing height, and how far under the lowest finger bone the grass is.
-export const HIPS_SEATED=.07,HAND_CLEARANCE=.004;
+// built (see `solve` below): the shin angle puts his hips on the grass. Both forearms rest on his knees.
+export const SEATED={thigh:142,shin:18,lean:8,neck:-8,arms:{Left:{arm:34,forearm:78},Right:{arm:34,forearm:78}}};
+// Where the hips bone sits when he is seated on the grass, as a share of his standing height.
+export const HIPS_SEATED=.07;
 const SIDES=['Left','Right'];
 const X=new THREE.Vector3(1,0,0);
 const rad=THREE.MathUtils.degToRad;
@@ -47,8 +47,6 @@ export function sitClip(probe,{prefix='mixamorig',keys=36,seconds=SIT_SECONDS,po
   const swing=degrees=>new THREE.Quaternion().setFromAxisAngle(X,rad(-degrees));
 
   const standing=bones.map(item=>point(item).y),floor=Math.min(...standing),height=Math.max(...standing)-floor;
-  const handBones=side=>bones.filter(item=>item.name.startsWith(prefix+side+'Hand'));
-  const lowest=list=>Math.min(...list.map(item=>point(item).y));
   // Poses the bones for progress `p` (0 standing, 1 seated) and returns where the hips go: the feet stay put (the hips slide back by how far the
   // ankles moved) and the hips come down until the lowest sole is on the ground.
   function compose(p,P,rotations=null,key=0){
@@ -92,20 +90,7 @@ export function sitClip(probe,{prefix='mixamorig',keys=36,seconds=SIT_SECONDS,po
   if (solveSeat) {
     // 1. The shin angle that brings the hips bone down to the grass (a more slanted shin puts the feet further out and the hips lower).
     P.shin=bisect(0,60,shin=>{P.shin=shin;compose(1,P);return point(hips).y-floor;},HIPS_SEATED*height);
-    // 2. The planted hand: the arm swings back until the lowest finger bone touches the grass; if even that is too high he leans back a little more.
-    const handGap=()=>lowest(handBones('Right'))-floor-HAND_CLEARANCE*height;
-    for (const lean of [pose.lean,pose.lean-4,pose.lean-8,pose.lean-12,pose.lean-16]) {
-      P.lean=lean;P.arms.Right.arm=pose.arms.Right.arm;compose(1,P);
-      // the arm hangs lowest when it is straight down (0); further back lifts the hand
-      const reach=(arm)=>{P.arms.Right.arm=arm;compose(1,P);return lowest(handBones('Right'))-floor;};
-      if (reach(0)<=HAND_CLEARANCE*height) {
-        P.arms.Right.arm=-bisect(0,70,back=>-reach(-back),-HAND_CLEARANCE*height); // the most backward arm angle that still touches
-        break;
-      }
-      P.arms.Right.arm=0;
-    }
-    P.arms.Right.forearm=P.arms.Right.arm*.4;
-    compose(1,P);void handGap;
+    compose(1,P);
   }
   solved=P;
   const times=new Float32Array(keys+1);
