@@ -1013,6 +1013,7 @@ function applyEffects(force=false){
 // Navigation: the delivery's destination is pinned on the existing map and route planner; the previous target comes back afterwards.
 function setJobNavigation(){
   const target=jobs?.target();if(!target)return;
+  dropPin(); // the delivery's route takes the pin's place
   if(navigation&&!navigation.target.job)previousNavigation=navigation.target;
   stopNavigationWorker();
   navigation={target,points:null,steps:['Calculating route…']};navigationAt=null;minimapFrame=null;
@@ -1140,7 +1141,7 @@ function kreamOffer(kind){
   const givers=worldMarkerList.filter(marker=>marker.kind==='giver'&&marker.at);
   const near=givers.sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0];
   if(!near)return false;
-  if(kind==='info')return moneyTip.offer({...common,giverName:near.name,memoryLocked:false}); // no mission, no objective, no GPS: only a hint about work
+  if(kind==='info')return moneyTip.offer({...common,giverName:near.name,memoryLocked:false,onAccept(){pinPickup(near);}}); // no mission, no objective, no GPS: only a hint about work
   return moneyTip.offer({...common,giverName:near.name,onAccept(){giveKreamObjective(KREAM_OBJECTIVE_PREFIX+'pickup:'+near.pointId,pickupPlace(near));}});
 }
 // A save that has the memory but still carries the errand (older builds) is cleaned on load.
@@ -1469,6 +1470,17 @@ function updateHome(dt){
 function finishKreamMission(){
   kreamMission.finish();clearKreamErrand();
 }
+// Spec 0183: after the memory is found, a failed purchase may pin the nearest pickup on the map: the route display with a non-objective target.
+// It is not in Objectives, never replaces a main objective, a hint or a delivery's route (then only a toast says where it is), and it goes away on
+// arrival (updateNavigation), when she takes a delivery (the job's route takes its place) or with the route's clear button.
+function pinPickup(near){
+  if(navigation){showToast(`The pickup is the gold ? at ${near.name}.`,4500);return false;}
+  const target={id:'pin:'+near.pointId,name:near.name,destination:near.at,arrivalRadius:12,pin:true};
+  stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};navigationAt=null;minimapFrame=null;
+  renderNavigationSteps();updateNavigation([avatar.root.position.x,avatar.root.position.z]);if(mapOpen)drawExpandedMap();
+  showToast(`Marked on the map: ${near.name}.`,4000);return true;
+}
+function dropPin(){if(navigation?.target.pin){stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;renderNavigationSteps();}}
 // Leave the errand (optional, any step): its GPS, route, chip and flag go; a delivery job she already took stays a normal job, so no parcel is lost.
 function leaveKream(){
   if(!kreamMission.leave())return false;

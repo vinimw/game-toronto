@@ -8,13 +8,13 @@ import {createTipCard} from './tip-card.js';
 import {createTipSounds} from './tip-sounds.js';
 
 export const MONEY_TIP_AWAY_METRES=30;
-export const ACCEPT_LABEL='Show me the way',DECLINE_LABEL='Not now';
+export const ACCEPT_LABEL='Show me the way',DECLINE_LABEL='Not now',PIN_LABEL='Mark it on the map';
 
 // The words, in English. `kind`: 'info' (the memory is already found: only says where work is, no mission, no objective), 'first' (cannot pay at the counter), 'again' (a delivery is done and it is still not enough), 'return' (enough now).
-export function needMoneyTip({shopName,missing,giverName,kind='first',productName='Ddujjonku'}){
+export function needMoneyTip({shopName,missing,giverName,kind='first',productName='Ddujjonku',pin=false}){
   const gap=Math.max(1,Math.ceil(missing));
-  if(kind==='info')return {id:'need-money',who:'her',pose:'point',side:'left',hint:true,button:'Got it',
-    text:[`You need **$${gap} more** for ${shopName}.`,`A delivery pays **$${PRICES.delivery}**. There is one at **${giverName}**, marked with a gold **?** on the map.`]};
+  if(kind==='info')return {id:'need-money',who:'her',pose:'point',side:'left',hint:true,button:pin?PIN_LABEL:'Got it',
+    text:[`You need **$${gap} more** for ${shopName}.`,`A delivery pays **$${PRICES.delivery}**. There is one at **${giverName}**, marked with a gold **?** on the map.${pin?' Want me to mark it for you?':''}`]};
   const text=kind==='return'
     ?['Now we have what we need.',`Let's go back to **${shopName}** and buy a **${productName}**. Want me to show you the way?`]
     :kind==='again'
@@ -35,13 +35,15 @@ export function createNeedMoneyTip({root,touch=false,volume,soundsOn,sounds=crea
     get visible(){return shown;},
     // Shows the offer (again, if it is already up it only changes its answers). Returns true.
     // `memoryLocked`: an offer (and a mission or an objective) exists only when the purchase is tied to a memory she has not unlocked yet. With
-    // `memoryLocked:false` it is only a tip about where work is: 'Got it', nothing is created.
+    // `memoryLocked:false` it is only a tip about where work is: 'Got it', or 'Mark it on the map' when the caller gives `onAccept` (a map pin).
     offer({shopName,missing,giverName,kind,productName,position=[0,0],stay=false,memoryLocked=true,onAccept,onDecline}){
-      if(!memoryLocked){kind='info';onAccept=undefined;onDecline=undefined;stay=false;}
+      // Only a tip: with `onAccept` it can pin the pickup on the map (a pin, never a mission or an objective); the caller passes nothing else.
+      if(!memoryLocked){kind='info';stay=false;}
+      const pin=kind==='info'&&Boolean(onAccept);
       anchor=position;stays=stay;answers={accept:onAccept,decline:onDecline};
       const fresh=!shown;shown=true;
-      card.show(needMoneyTip({shopName,missing,giverName,kind,productName}),{touch,showSkip:kind!=='info',handlers:{next:()=>close('accept'),skip:()=>close('decline')}});
-      if(kind!=='info')card.element.querySelector('.tip-skip').textContent=DECLINE_LABEL;
+      card.show(needMoneyTip({shopName,missing,giverName,kind,productName,pin}),{touch,showSkip:kind!=='info'||pin,handlers:{next:()=>close('accept'),skip:()=>close('decline')}});
+      if(kind!=='info'||pin)card.element.querySelector('.tip-skip').textContent=DECLINE_LABEL;
       card.element.classList.remove('hidden');
       if(fresh)sounds.appear();
       return true;

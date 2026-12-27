@@ -8,6 +8,8 @@ import {fileURLToPath} from 'node:url';
 import {pointInPolygon,nearSegment} from '../src/geo.js';
 import {spawnAnchors} from '../src/spawn-link.js';
 import {JOB_POINTS,resolvePoint} from '../src/job-points.js';
+import {JOB_ROUTES} from '../src/job-routes.js';
+import {createMapNavigation} from '../src/map-navigation.js';
 
 const read=p=>JSON.parse(readFileSync(new URL('../public/data/'+p,import.meta.url)));
 export const RULES={buildingMargin:2.2,stopClear:9,entranceClear:11,axisClear:7.5,walkReach:3.2,verge:5.5};
@@ -21,19 +23,21 @@ export function loadWorld(){
   const line=read('toronto-streetcar.json').axis;
   return {city,sector,entrances,axis:line};
 }
+// Canopies (building=roof) and open shelters are roofs over a walk, not walls.
+export const solid=b=>b.tags?.building!=='roof'&&b.tags?.amenity!=='shelter';
 // What is near [x,z]: the 3×3 sectors around it.
-function near(world,[x,z]){
+function near(world,[x,z],{parts=true}={}){
   const ix=Math.floor(x/200),iz=Math.floor(z/200),out={buildings:[],roads:[],walks:[],stops:[]};
   for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++){
     const s=world.sector(i,j);if(!s)continue;
-    out.buildings.push(...(s.buildings??[]).map(b=>b.points),...(s.parts??[]).map(b=>b.points));
+    out.buildings.push(...(s.buildings??[]).filter(solid).map(b=>b.points),...(parts?(s.parts??[]):[]).map(b=>b.points));
     out.roads.push(...(s.roads??[]));out.walks.push(...(s.walks??[]));
     out.stops.push(...(s.points??[]).filter(p=>p.type==='bus_stop'||p.type==='subway_entrance').map(p=>[p.x,p.z]));
   }
   // The High Park box is not in the sectors: its buildings, streets and paths are in toronto-city.osm.json.
   for(const f of world.city.features){
     if(!f.points?.some(p=>Math.hypot(p[0]-x,p[1]-z)<200))continue;
-    if(f.kind==='building')out.buildings.push(f.points);
+    if(f.kind==='building'&&solid(f))out.buildings.push(f.points);
     else if(f.kind==='path'){const h=f.tags?.highway;if(HALF[h])out.roads.push({highway:h,points:f.points});else if(h)out.walks.push({points:f.points});}
   }
   return out;
@@ -80,7 +84,46 @@ export function auditJobPoints(){
   const world=loadWorld(),anchors=spawnAnchors(read('toronto-landmarks.json')),stations=world.city.corridorStations.map(s=>({id:s.id,destination:s.destination}));
   return JOB_POINTS.map(point=>{const at=resolvePoint(point,{anchors,stations});return {point,at,why:at?problems(world,at):['cannot be resolved'],world};});
 }
+// The GPS route of every delivery (pickup -> drop-off, both ways, old and new points) and from each point to a few others: the path the game's
+// planner draws must exist, never run through a building (the first and last 14 m are the join to the walk network).
+export const ROUTE_RULES={endClear:14,sample:2};
+// The pairs of `routes` ({from:{to:metres}}) whose GPS route is bad: [{from,to,why}].
+export function badRoutes(routes){
+  const world=loadWorld(),overview=read('toronto-overview.json');
+  const nav=createMapNavigation({bbox:world.city.bbox,features:world.city.features,city:{sectors:world.city.sectors,overview}},[]);
+  const anchors=spawnAnchors(read('toronto-landmarks.json')),stations=world.city.corridorStations.map(s=>({id:s.id,destination:s.destination}));
+  const at=Object.fromEntries(JOB_POINTS.map(p=>[p.id,resolvePoint(p,{anchors,stations})]));
+  const pairs=[];
+  for(const [from,row] of Object.entries(routes))for(const to of Object.keys(row))pairs.push([from,to]);
+  const bad=[];
+  for(const [from,to] of pairs){
+    const route=nav.plan(at[from],{name:to,destination:at[to]});
+    if(!route.points){bad.push({from,to,why:'no walking route'});continue;}
+    const pts=route.points;
+    const buildings=[...new Set(pts.flatMap((_,i)=>i%6===0?near(world,pts[i],{parts:false}).buildings:[]))];
+    const length=pts.reduce((l,p,i)=>i?l+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]):0,0);
+    let travelled=0,hit=null;
+    for(let i=1;i<pts.length&&!hit;i++){
+      const a=pts[i-1],c=pts[i],len=Math.hypot(c[0]-a[0],c[1]-a[1]),steps=Math.max(1,Math.ceil(len/ROUTE_RULES.sample));
+      for(let k=0;k<=steps;k++){
+        const d=travelled+len*k/steps;if(d<ROUTE_RULES.endClear||d>length-ROUTE_RULES.endClear)continue;
+        const p=[a[0]+(c[0]-a[0])*k/steps,a[1]+(c[1]-a[1])*k/steps];
+        if(buildings.some(b=>pointInPolygon(p,b))){hit=p;break;}
+      }
+      travelled+=len;
+    }
+    if(hit)bad.push({from,to,why:`runs through a building at ${hit.map(v=>Math.round(v)).join(',')}`});
+  }
+  return {bad,count:pairs.length};
+}
+export const auditJobRoutes=()=>badRoutes(JOB_ROUTES);
 if(process.argv[1]===fileURLToPath(import.meta.url)){
+  if(process.argv.includes('--routes')){
+    const {bad,count}=auditJobRoutes();
+    for(const b of bad)console.log(b.from,'->',b.to,b.why);
+    console.log(bad.length?`${bad.length} of ${count} delivery routes are bad`:`all ${count} delivery routes are walkable`);
+    process.exit(bad.length?1:0);
+  }
   const bad=auditJobPoints().filter(r=>r.why.length);
   for(const r of bad){
     const fix=process.argv.includes('--suggest')?nearestValid(r.world,r.at):null;

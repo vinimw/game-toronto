@@ -212,11 +212,11 @@ test('after the memory is found Kream is no longer a mission: tip only, nothing 
   // the info tip: how much is missing, the pay, the nearest pickup, only "Got it"
   const tip=needMoneyTip({shopName:'Kream',missing:8,giverName:'College Station',kind:'info'});
   assert.match(tip.text[0],/\$8 more\*\* for Kream/);assert.match(tip.text[1],/\$10\*\*[^]*College Station[^]*gold/);assert.equal(tip.button,'Got it');
-  // an offer for a memory that is not locked creates nothing, whatever the caller passes
-  const {log,card,sounds}=fake(),ui=createNeedMoneyTip({root:null,card,sounds});let ran=0;
-  ui.offer({shopName:'Kream',missing:8,giverName:'X',kind:'first',position:[0,0],memoryLocked:false,onAccept:()=>ran++,onDecline:()=>ran++});
+  // an offer for a memory that is not locked, with no pin callback, is only a tip: nothing runs, whatever kind the caller passes
+  const {log,card,sounds}=fake(),ui=createNeedMoneyTip({root:null,card,sounds});
+  ui.offer({shopName:'Kream',missing:8,giverName:'X',kind:'first',position:[0,0],memoryLocked:false});
   const shown=log.filter(e=>e[0]==='show').at(-1);assert.equal(shown[1].text[0].includes('$8 more'),true);assert.equal(shown[1].button,'Got it');assert.equal(shown[2].showSkip,false,'no "Not now"');
-  shown[2].handlers.next();assert.equal(ran,0,'no accept or decline runs: nothing is created');
+  shown[2].handlers.next();assert.equal(ui.visible,false);
   // the mission cannot start again once it is done, and the wiring in main.js
   const {mission}=run(0);mission.start();mission.finish();assert.equal(mission.start(),false);assert.equal(mission.active(),false);
   assert.match(source,/if\(kreamMission\.done\(\)\|\|isUnlocked\('kream'\)\)\{kreamOffer\('info'\);return;\}/);
@@ -247,4 +247,23 @@ test('leaving the Kream errand at every step: GPS and mission cleared, back to n
   // a hint objective is not the errand's: leaving the errand never clears it
   const h=run(0);h.objective.give('hint:home-bed',{name:'P',text:'Find the memory: P',destination:[1,1],arrivalRadius:5,reached:'x'});
   assert.equal(h.objective.clearIf(KREAM_OBJECTIVE_PREFIX),false);assert.equal(h.objective.current().name,'P');
+});
+
+test('after the memory: the tip can pin the nearest pickup on the map, and it creates nothing else',()=>{
+  const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const tip=needMoneyTip({shopName:'Kream',missing:8,giverName:'College Station',kind:'info',pin:true});
+  assert.equal(tip.button,'Mark it on the map');assert.match(tip.text[1],/College Station[^]*Want me to mark it for you\?/);
+  assert.equal(needMoneyTip({shopName:'Kream',missing:8,giverName:'X',kind:'info'}).button,'Got it','no pin callback: only a tip');
+  const {log,card,sounds}=fake(),ui=createNeedMoneyTip({root:null,card,sounds});let pinned=0,declined=0;
+  const ask=()=>ui.offer({shopName:'Kream',missing:8,giverName:'X',position:[0,0],memoryLocked:false,onAccept:()=>pinned++,onDecline:()=>declined++});
+  ask();let shown=log.filter(e=>e[0]==='show').at(-1);assert.equal(shown[2].showSkip,true,'"Not now" is there');assert.equal(shown[1].button,'Mark it on the map');
+  shown[2].handlers.skip();assert.deepEqual([pinned,declined],[0,1],'declining marks nothing');
+  ask();log.filter(e=>e[0]==='show').at(-1)[2].handlers.next();assert.deepEqual([pinned,declined],[1,1],'accepting pins');
+  // the wiring: a pin is a route target with `pin:true`, not an objective, a mission or an errand; it never replaces another route
+  assert.match(source,/memoryLocked:false,onAccept\(\)\{pinPickup\(near\);\}/);
+  const pin=source.slice(source.indexOf('function pinPickup'),source.indexOf('function dropPin'));
+  assert.match(pin,/if\(navigation\)\{showToast/,'a route already on (objective, hint or delivery) is not replaced');
+  assert.match(pin,/pin:true/);assert.doesNotMatch(pin,/mainObjective|kreamMission|giveKreamObjective/,'no objective, mission or errand');
+  assert.match(source,/function setJobNavigation\(\)\{[^]*dropPin\(\)/,'taking a delivery replaces the pin with the job route');
+  assert.match(source,/arrivalRadius:12,pin:true/,'arriving clears it (updateNavigation)');
 });
