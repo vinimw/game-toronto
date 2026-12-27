@@ -36,5 +36,8 @@ O tabuleiro vira uma camada (`under: true` no vão da Spadina, em `LAND_SPANS`),
 ## Resultado
 Ver Decisão. Arquivos: `src/toronto-spans.js` (camada `under`, andador, pilares e laje de câmera), `src/toronto-ground.js` (`standOn`), `src/toronto-corridor.js` (trilha e verde no vale), `src/world.js` (andador, trilhas do parque, piso da câmera), `src/toronto-scene.js`, `src/park-camera.js`.
 
+## Revisão 1 (teste do dono)
+- Ainda havia uma faixa clara subindo do chão até o tabuleiro, e a mesma faixa na rua sobre a ponte. Era a trilha do Churchill Park, que vem gravada no modelo `churchill-park-near.glb`: o gerador (`tools/landmarks/build-landmarks.mjs`) a assentava no chão com o tabuleiro (`at`). O gerador agora usa `standOn` (o vale sob o tabuleiro) para tudo que o modelo desenha no chão, e o modelo foi refeito (`node tools/landmarks/build-landmarks.mjs churchill-park`). Só a trilha sob o tabuleiro muda.
+
 ## Notas posteriores
 *(append-only)*
