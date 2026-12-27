@@ -15,32 +15,72 @@ export function walkGraph(world,{avoid=()=>false}={}){
     const ka=node(a),kb=node(b),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
     edges.get(ka).push({to:kb,length,osmId:f.osmId});edges.get(kb).push({to:ka,length,osmId:f.osmId});
   }
-  const nearest=(p,canJoin)=>{
-    const ranked=[...nodes].filter(([k])=>edges.get(k).length).map(([k,q])=>({key:k,distance:Math.hypot(q[0]-p[0],q[1]-p[1]),q})).sort((a,b)=>a.distance-b.distance);
-    // With no free join (an end point off the walk), the nearest node: better a short step than no route.
-    return ranked.find(item=>!canJoin||canJoin(p,item.q))??ranked[0]??{key:null,distance:Infinity};
+  // Spec 0199: the walk network is made of separate pieces (a garden's paths, a plaza). The end of a route joins the NEAREST node of each piece,
+  // and the route goes through a piece that holds both ends: joining only the single nearest node left a place such as Casa Loma's door
+  // on a 13-node garden that no street reaches, and the route "did not exist" 20 m from a sidewalk.
+  const parent=new Map();
+  const find=k=>{let r=k;while(parent.get(r)!==r)r=parent.get(r);while(parent.get(k)!==r){const n=parent.get(k);parent.set(k,r);k=n;}return r;};
+  for(const k of nodes.keys())parent.set(k,k);
+  for(const [k,list] of edges)for(const e of list){const a=find(k),b=find(e.to);if(a!==b)parent.set(a,b);}
+  const CELL=32,grid=new Map();
+  for(const [k,q] of nodes){if(!edges.get(k).length)continue;const c=Math.floor(q[0]/CELL)+':'+Math.floor(q[1]/CELL);if(!grid.has(c))grid.set(c,[]);grid.get(c).push(k);}
+  // The nearest node of each separate piece within `maxJoin`, nearest first (at most `pieces` of them).
+  const candidates=(p,canJoin,maxJoin,pieces)=>{
+    const reach=Number.isFinite(maxJoin)?Math.ceil(maxJoin/CELL)+1:Infinity,cx=Math.floor(p[0]/CELL),cz=Math.floor(p[1]/CELL);
+    const ranked=[];
+    const consider=k=>{const q=nodes.get(k);ranked.push({key:k,distance:Math.hypot(q[0]-p[0],q[1]-p[1]),q});};
+    if(Number.isFinite(reach)){for(let i=-reach;i<=reach;i++)for(let j=-reach;j<=reach;j++)for(const k of grid.get((cx+i)+':'+(cz+j))??[])consider(k);}
+    else for(const list of grid.values())for(const k of list)consider(k);
+    ranked.sort((a,b)=>a.distance-b.distance);
+    const out=[],seen=new Map();
+    for(const item of ranked){
+      const piece=find(item.key),free=!canJoin||canJoin(p,item.q);
+      const have=seen.get(piece);
+      if(have){if(!have.free&&free){out[out.indexOf(have)]=item;item.free=true;seen.set(piece,item);}continue;}
+      item.free=free;seen.set(piece,item);out.push(item);
+    }
+    return out.filter(c=>c.distance<=maxJoin).sort((a,b)=>(b.free-a.free)||(a.distance-b.distance)).slice(0,pieces);
   };
-  // Shortest walk between two points (each joined to its nearest graph node).
-  // `canJoin(point,node)`: whether the straight step from an end point to a graph node is free
-  // (not through a door or a wall).
-  function route(from,to,{canJoin=null,maxJoin=Infinity}={}){
-    const start=nearest(from,canJoin),goal=nearest(to,canJoin);
-    if(!start.key||!goal.key||start.distance>maxJoin||goal.distance>maxJoin)return null;
-    const dist=new Map([[start.key,0]]),prev=new Map(),open=new Set([start.key]),done=new Set();
-    while(open.size){
-      let current=null,best=Infinity;for(const k of open){const d=dist.get(k);if(d<best){best=d;current=k;}}
-      open.delete(current);done.add(current);
-      if(current===goal.key)break;
+  // A* over the graph with a binary heap.
+  function search(startKey,goalKey){
+    const goal=nodes.get(goalKey),dist=new Map([[startKey,0]]),prev=new Map(),heap=[];
+    const push=(f,k)=>{heap.push([f,k]);let i=heap.length-1;while(i){const u=(i-1)>>1;if(heap[u][0]<=heap[i][0])break;[heap[u],heap[i]]=[heap[i],heap[u]];i=u;}};
+    const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){let m=i;const l=2*i+1,r=l+1;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};
+    const h=k=>{const q=nodes.get(k);return Math.hypot(q[0]-goal[0],q[1]-goal[1]);};
+    push(h(startKey),startKey);const done=new Set();
+    while(heap.length){
+      const [,current]=pop();
+      if(done.has(current))continue;done.add(current);
+      if(current===goalKey)break;
+      const base=dist.get(current);
       for(const edge of edges.get(current)){
         if(done.has(edge.to))continue;
-        const d=best+edge.length;
-        if(d<(dist.get(edge.to)??Infinity)){dist.set(edge.to,d);prev.set(edge.to,{from:current,osmId:edge.osmId});open.add(edge.to);}
+        const d=base+edge.length;
+        if(d<(dist.get(edge.to)??Infinity)){dist.set(edge.to,d);prev.set(edge.to,{from:current,osmId:edge.osmId});push(d+h(edge.to),edge.to);}
       }
     }
-    if(!dist.has(goal.key))return null;
-    const points=[],ways=[];let k=goal.key;
+    if(!dist.has(goalKey))return null;
+    const points=[],ways=[];let k=goalKey;
     while(k){points.unshift(nodes.get(k));const p=prev.get(k);if(p&&ways[0]!==p.osmId)ways.unshift(p.osmId);k=p?.from;}
-    return {points:[from,...points,to],ways,length:dist.get(goal.key)+start.distance+goal.distance,joins:[start.distance,goal.distance]};
+    return {points,ways,length:dist.get(goalKey)};
+  }
+  // Shortest walk between two points (each joined to the nearest node of a piece that holds both).
+  // `canJoin(point,node)`: whether the straight step from an end point to a graph node is free
+  // (not through a door or a wall).
+  function route(from,to,{canJoin=null,maxJoin=Infinity,pieces=3}={}){
+    const starts=candidates(from,canJoin,maxJoin,pieces),goals=candidates(to,canJoin,maxJoin,pieces);
+    let best=null;
+    const tried=new Set();
+    for(const s of starts){
+      for(const g of goals){
+        const piece=find(s.key);if(piece!==find(g.key)||tried.has(piece))continue;
+        tried.add(piece);
+        const found=search(s.key,g.key);if(!found)continue;
+        const total=found.length+s.distance+g.distance;
+        if(!best||total<best.length)best={points:[from,...found.points,to],ways:found.ways,length:total,joins:[s.distance,g.distance]};
+      }
+    }
+    return best;
   }
   return {nodes:nodes.size,route};
 }

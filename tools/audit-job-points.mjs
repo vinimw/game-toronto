@@ -26,7 +26,7 @@ export function loadWorld(){
 // Canopies (building=roof) and open shelters are roofs over a walk, not walls.
 export const solid=b=>b.tags?.building!=='roof'&&b.tags?.amenity!=='shelter';
 // What is near [x,z]: the 3×3 sectors around it.
-function near(world,[x,z],{parts=true}={}){
+export function near(world,[x,z],{parts=true}={}){
   const ix=Math.floor(x/200),iz=Math.floor(z/200),out={buildings:[],roads:[],walks:[],stops:[]};
   for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++){
     const s=world.sector(i,j);if(!s)continue;
