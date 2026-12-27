@@ -16,6 +16,7 @@ import {THE_PARKER_MEMORY} from '../the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from '../no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from '../rogers-centre-memory.js';
 import {CHERRY_BLOSSOMS_MEMORY} from '../cherry-blossoms-memory.js';
+import {REFERENCE_LIBRARY_MEMORY} from '../reference-library-memory.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
 
@@ -67,4 +68,7 @@ export const HINTS=Object.freeze([
   // Spec 0210: written here, in his voice (to be confirmed by the owner). `region`: the spot is inside High Park, so the route first leads to its gate.
   {memory:'cherry-blossoms',place:'Cherry Hill, High Park',go:{at:CHERRY_BLOSSOMS_MEMORY,region:'high-park',radius:12},
     text:'Remember when we went looking for cherry blossoms? Walk into High Park and follow the trail up Cherry Hill, until the trees are all around you.'},
+  // Spec 0208: written here, in his voice (to be confirmed by the owner).
+  {memory:'reference-library',place:'Toronto Reference Library, 789 Yonge St',go:{at:REFERENCE_LIBRARY_MEMORY,radius:12},
+    text:'Our first date was among the shelves. Walk up Yonge St to the Toronto Reference Library and stop in front of its glass entrance.'},
 ]);

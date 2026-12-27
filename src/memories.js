@@ -12,6 +12,7 @@ import {THE_PARKER_MEMORY} from './the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from './no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from './rogers-centre-memory.js';
 import {CHERRY_BLOSSOMS_MEMORY} from './cherry-blossoms-memory.js';
+import {REFERENCE_LIBRARY_MEMORY} from './reference-library-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -29,13 +30,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=25; // spec 0210: 24 numbered cards of the owner (the Rogers Centre is the 21st, the High Park cherry blossoms the 24th; 22 and 23 are on their way) and the demo memory after them
+export const ALBUM_SLOTS=26; // specs 0193, 0208 and 0210: 25 numbered cards of the owner (No Frills 20th, Rogers Centre 21st, High Park cherry blossoms 24th, Toronto Reference Library 25th; 22 and 23 are on their way) and the demo memory after them
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:25, // the last block, out of the way of the owner's numbered cards (spec 0210: the owner's cards go up to 24)
+  number:26, // the last block, out of the way of the owner's numbered cards (spec 0208: the owner's cards go up to 25)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -117,7 +118,11 @@ localizeMemory({id:'rogers-centre',number:21,regionId:'toronto',kind:'toronto',r
 // Spec 0210: the twenty-fourth is a legendary one. It waits on the trail through the cherry trees of Cherry Hill in High Park, with no interaction of its own. Album colour `toronto` (purple):
 // the owner did not pick one, change `kind` here if he does.
 localizeMemory({id:'cherry-blossoms',number:24,regionId:'high-park',kind:'toronto',rarity:'legendary',place:'High Park, Cherry Hill',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'cherry-blossoms',image:{src:'/assets/memories/cherry-blossoms-illustration.webp'},cover:{src:'/assets/memories/album/cherry-blossoms.webp'},motion:'cherry-blossoms',at:CHERRY_BLOSSOMS_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'cherry-blossoms',image:{src:'/assets/memories/cherry-blossoms-illustration.webp'},cover:{src:'/assets/memories/album/cherry-blossoms.webp'},motion:'cherry-blossoms',at:CHERRY_BLOSSOMS_MEMORY,radius:4,visual:'glow',demo:false}),
+
+// Spec 0208: the twenty-fifth, a rare one, waits on the pavement of Yonge St in front of the entrance of the Toronto Reference Library, with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one.
+localizeMemory({id:'reference-library',number:25,regionId:'toronto',kind:'toronto',rarity:'rare',place:'Toronto Reference Library, 789 Yonge Street',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'reference-library',image:{src:'/assets/memories/reference-library-illustration.webp'},cover:{src:'/assets/memories/album/reference-library.webp'},motion:'reference-library',at:REFERENCE_LIBRARY_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.
