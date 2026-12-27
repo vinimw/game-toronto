@@ -93,6 +93,34 @@ export function trimNested(volumes){
   return out.filter(v=>!v.skip).map(({order,box,...v})=>v);
 }
 
+// Spec 0220: the facade setback moves an outline's street walls back but not the building:parts, so a part (16 York's
+// 3-storey brick "roof" part, under its 32-storey glass outline) sticks partly out of the outline it was inside: its
+// walls stand on the same plane as the tower's own and flicker through it (z-fighting). `visibleSpans` cuts the wall
+// a->b (outward side of a positive-area ring) where it crosses the `cover` rings and keeps the pieces that are not
+// inside one. A wall that only touches a cover ring from outside (a neighbour sharing the edge) stays, because its
+// inward side is not inside the cover.
+export function visibleSpans(a,b,cover){
+  if(!cover?.length)return [[a,b]];
+  const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);if(length<.05)return [];
+  const ts=[0,1];
+  for(const ring of cover)for(let i=0;i<ring.length;i++){
+    const c=ring[i],d=ring[(i+1)%ring.length],ex=d[0]-c[0],ez=d[1]-c[1],den=dx*ez-dz*ex;
+    if(Math.abs(den)<1e-9)continue;
+    const t=((c[0]-a[0])*ez-(c[1]-a[1])*ex)/den,u=((c[0]-a[0])*dz-(c[1]-a[1])*dx)/den;
+    if(t>.001&&t<.999&&u>=0&&u<=1)ts.push(t);
+  }
+  ts.sort((m,n)=>m-n);
+  const nx=dz/length,nz=-dx/length,out=[];
+  for(let i=1;i<ts.length;i++){
+    const t0=ts[i-1],t1=ts[i];if((t1-t0)*length<.05)continue;
+    const mid=(t0+t1)/2,p=[a[0]+dx*mid-nx*.15,a[1]+dz*mid-nz*.15];
+    if(cover.some(ring=>pointIn(p,ring)))continue;
+    const pa=[a[0]+dx*t0,a[1]+dz*t0],pb=[a[0]+dx*t1,a[1]+dz*t1],last=out[out.length-1];
+    if(last&&last[1][0]===pa[0]&&last[1][1]===pa[1])last[1]=pb;else out.push([pa,pb]);
+  }
+  return out;
+}
+
 // Parts (building:part) whose centre lies inside a building outline.
 export function partsOf(feature,parts=[]){
   const ring=normalizeRing(feature.points);
@@ -569,10 +597,10 @@ export function buildTorontoBuildings(world,features,quality='high'){
       trim.quad(p[0],p[1],p[2],p[2],colour,[0,-1,0]);
     }
   };
-  const prism=(plan,ring,y0,y1,style,rand,{parapet=true,cornice=false}={})=>{
+  const prism=(plan,ring,y0,y1,style,rand,{parapet=true,cornice=false,cover=null}={})=>{
     const tint=style==='tower'?plan.concrete:plan.tint;
-    for(let i=0;i<ring.length;i++){
-      const a=ring[i],b=ring[(i+1)%ring.length],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    for(let i=0;i<ring.length;i++)for(const [a,b] of visibleSpans(ring[i],ring[(i+1)%ring.length],cover)){ // spec 0220: walls inside a taller volume are not drawn
+      const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       if(length<.05)continue;
       const normal=[(b[1]-a[1])/length,-(b[0]-a[0])/length];
       const edge=ring===plan.ring?plan.edges[i]:null;
@@ -931,16 +959,19 @@ export function buildTorontoBuildings(world,features,quality='high'){
         else volumes.push({ring,y0,y1:part.levels*storey,draw:'tower'});
       }
       // Parts within the outline or within a bigger part start at its top (spec 0043: no coplanar walls).
-      for(const v of trimNested(volumes)){
+      const trimmed=trimNested(volumes);
+      for(const v of trimmed){
         if(v.y1-v.y0<.3)continue;
+        // Spec 0220: the volumes of this building that start at or below this one and reach at least its height (the earlier one wins a tie).
+        const cover=v.ring===plan.ring?null:trimmed.filter(w=>w!==v&&w.ring!==v.ring&&w.y0<=v.y0+.01&&(w.y1>v.y1+.01||w.y1>=v.y1-.01&&trimmed.indexOf(w)<trimmed.indexOf(v))).map(w=>w.ring);
         // Postal Station K: close the underside of the setback where the
         // seventh-floor tower projects beyond the lower podium (spec 0082).
         if(plan.osmId===96001323&&v.y0>0)flatRoof(v.ring,v.y0,ROOF,true);
-        if(v.draw==='bare')prism(plan,v.ring,v.y0,v.y1,style,rand,{parapet:false});
-        else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,plan.osmId===EATON_CENTRE?'concrete':'brick',rand,plan.osmId===EATON_CENTRE?{}:{cornice:true}); // spec 0119: the Eaton Centre's low blocks are precast with glazed shopfronts, not brick walk-ups
-        else if(v.draw==='glass')prism(plan,v.ring,v.y0,v.y1,'glass',rand,{parapet:false});
-        else if(v.draw==='concrete')prism(plan,v.ring,v.y0,v.y1,'concrete',rand);
-        else prism(plan,v.ring,v.y0,v.y1,style,rand);
+        if(v.draw==='bare')prism(plan,v.ring,v.y0,v.y1,style,rand,{parapet:false,cover});
+        else if(v.draw==='brick')prism(plan,v.ring,v.y0,v.y1,plan.osmId===EATON_CENTRE?'concrete':'brick',rand,plan.osmId===EATON_CENTRE?{cover}:{cornice:true,cover}); // spec 0119: the Eaton Centre's low blocks are precast with glazed shopfronts, not brick walk-ups
+        else if(v.draw==='glass')prism(plan,v.ring,v.y0,v.y1,'glass',rand,{parapet:false,cover});
+        else if(v.draw==='concrete')prism(plan,v.ring,v.y0,v.y1,'concrete',rand,{cover});
+        else prism(plan,v.ring,v.y0,v.y1,style,rand,{cover});
       }
       continue;
     }
