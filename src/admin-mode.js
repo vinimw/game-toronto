@@ -14,11 +14,11 @@ export function createCodeWatcher(code,onMatch){
   };
 }
 
-// The point on a drivable street closest to `point`, searching wider rings until `limit` metres. Null when no street is near.
-export function nearestStreet(roads,point,limit=1200){
+// The point on a drivable street closest to `point`, searching wider rings until `limit` metres. `accept(x,z)` keeps only streets she can stand on (the built part of the map). Null when no street is near.
+export function nearestStreet(roads,point,limit=3000,accept=()=>true){
   if(!roads?.length)return null;
   const index=roadIndexOf(roads);
-  for(const half of [150,500,limit]){
+  for(const half of [...new Set([150,500,1500,limit])].filter(h=>h<=limit)){
     let best=null;
     for(const road of roadsAround(index,point[0],point[1],half)){
       for(let i=1;i<road.points.length;i++){
@@ -26,7 +26,9 @@ export function nearestStreet(roads,point,limit=1200){
         if(best&&gap>=best.distance)continue;
         const vx=b[0]-a[0],vz=b[1]-a[1],n=vx*vx+vz*vz||1,t=Math.max(0,Math.min(1,((point[0]-a[0])*vx+(point[1]-a[1])*vz)/n));
         const length=Math.sqrt(n);
-        best={distance:gap,point:[a[0]+vx*t,a[1]+vz*t],direction:[vx/length,vz/length],name:road.name??''};
+        const at=[a[0]+vx*t,a[1]+vz*t];
+        if(!accept(at[0],at[1]))continue;
+        best={distance:gap,point:at,direction:[vx/length,vz/length],name:road.name??''};
       }
     }
     if(best&&best.distance<=half)return best;

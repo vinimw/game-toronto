@@ -25,7 +25,7 @@ O dono precisa testar qualquer ponto do mapa e qualquer memória sem refazer o c
 A sequência usa W/E/1/2/3, que o jogo também usa: a personagem anda um pouco ao digitar. Viajar para sector ainda não construído depende de `primeSurroundings`; se não houver vaga livre a personagem não se move e um aviso aparece. Pode haver conflito de arquivos com a PR de rotas e metrô (`main.js`).
 
 ## Resultado
-Implementada em `src/admin-mode.js`, com testes em `tests/admin-mode.test.js`. Verificação em navegador e em celular pendente.
+Implementada em `src/admin-mode.js`, com testes em `tests/admin-mode.test.js`. Verificado no navegador (servidor de dev): código, interruptor em Config, viagem pelo mapa até a Lennox Street e desbloqueio de memória no álbum. A viagem só aceita ruas dentro da área construída do mapa e roda com `metroBusy` ligado para o streaming não descarregar os setores novos. Celular pendente.
 
 ## Notas posteriores
 *(append-only)*

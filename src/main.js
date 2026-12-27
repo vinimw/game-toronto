@@ -2220,7 +2220,8 @@ const adminCode=createCodeWatcher(ADMIN_CODE,()=>{
 let adminTraveling=false;
 async function askAdminTravel(point){
   if(!point||adminTraveling||manager.loading||metroBusy||ferryBusy||farewellRide)return;
-  const street=nearestStreet(world.city?.overview?.roads,point);
+  const built=(x,z)=>world.bbox[0]<=x&&x<=world.bbox[2]&&world.bbox[1]<=z&&z<=world.bbox[3]||(world.city?.sectors??[]).some(r=>r.status==='playable'&&x>=r.bounds[0]&&x<=r.bounds[2]&&z>=r.bounds[1]&&z<=r.bounds[3]);
+  const street=nearestStreet(world.city?.overview?.roads,point,3000,built);
   if(!street){showToast('No street is near that spot.',3000);return;}
   const where=street.name||'the nearest street',gap=Math.round(street.distance);
   const yes=await adminConfirm.ask({title:`Travel to ${where}?`,body:gap>5?`Admin mode: you will be placed on the street about ${gap} m from the spot you picked.`:'Admin mode: you will be placed on that street.',yes:'Travel'});
@@ -2228,6 +2229,7 @@ async function askAdminTravel(point){
 }
 async function adminTravel(street){
   if(adminTraveling)return;adminTraveling=true;
+  metroBusy=true; // the frame loop leaves the streaming alone while she is carried, as on a subway trip
   let spot=null;
   try{
     toggleMap(false);controls.reset();hideToast();
@@ -2235,6 +2237,7 @@ async function adminTravel(street){
     await streaming()?.primeSurroundings?.(street.point,{report:()=>{}});
     const ready=([x,z])=>stats.canWalk(x,z,character.collisionRadius)&&(streaming()?.sectorReady?.(sectorId(x,z))??true)&&Number.isFinite(stats.standAt?.(x,z)??stats.terrain?.at(x,z));
     const found=standingCandidates(street.point).find(ready);
+    if(!found)console.warn('Admin travel: no free spot',street.point.map(v=>+v.toFixed(1)),{walk:stats.canWalk(street.point[0],street.point[1],character.collisionRadius),ready:streaming()?.sectorReady?.(sectorId(street.point[0],street.point[1])),prime:typeof streaming()?.primeSurroundings,h:stats.standAt?.(street.point[0],street.point[1])??stats.terrain?.at(street.point[0],street.point[1])});
     if(found){
       const [x,z]=found,yaw=Math.atan2(-street.direction[0],-street.direction[1]);
       avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
@@ -2245,7 +2248,7 @@ async function adminTravel(street){
   }catch(error){console.error('Admin travel failed:',error);}
   finally{
     try{await manager.fade(false,'Travelling');}catch{}
-    adminTraveling=false;
+    adminTraveling=false;metroBusy=false;
   }
   showToast(spot?`You are on ${street.name||'the street'}.`:'Could not stand there. Try another spot.',3500);
 }
