@@ -24,6 +24,8 @@ import {buildTtcEntrances} from './ttc-entrances.js';
 import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {buildCneMidway} from './cne-midway-build.js'; // Spec 0174
+import {buildNightMarket} from './night-market-build.js'; // Spec 0215
+import {inPlaza as inNightMarket} from './night-market.js'; // Spec 0215
 import {buildYongeStreetLife} from './yonge-street-life.js';
 import {buildCouchMonster} from './couch-monster.js';
 import {buildParkBench} from './park-bench.js';
@@ -515,6 +517,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0174: the CNE midway (rides, game booths and food stalls) on the lot north of the Coliseum.
   const midway=buildCneMidway(id,quality);
   if(midway){root.add(midway.root);obstacles.push(...midway.obstacles);disposers.push(()=>midway.dispose());}
+  // Spec 0215: the Lunar New Year night market on the lawn in front of the Stanley Barracks.
+  const nightMarket=buildNightMarket(id,quality);
+  if(nightMarket){root.add(nightMarket.root);obstacles.push(...nightMarket.obstacles);disposers.push(()=>nightMarket.dispose());}
   // Spec 0146: the bench of memory 08 in Sir Winston Churchill Park.
   const parkBench=buildParkBench(id);
   if(parkBench){root.add(parkBench.root);obstacles.push(...parkBench.obstacles);cameraObstacles.push(...parkBench.cameraObstacles);disposers.push(()=>parkBench.dispose());}
@@ -584,7 +589,7 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   const blocked=t=>buildings.some(f=>pointIn([t.x,t.z],f.points))||zoneHit(portalClear,[t.x,t.z],.6)||
     sector.features.some(f=>f.kind==='path'&&!f.edge&&f.points.some((q,i)=>i&&nearSegment([t.x,t.z],f.points[i-1],q)<(isCarRoad(f)?roadHalf(f)+.4:.9)))||
     obstacles.some(o=>o.radius!==undefined&&Math.hypot(o.x-t.x,o.z-t.z)<o.radius+1.1)||
-    (sherwood?.treeFree??[]).some(c=>Math.hypot(c.x-t.x,c.z-t.z)<c.r);
+    (sherwood?.treeFree??[]).some(c=>Math.hypot(c.x-t.x,c.z-t.z)<c.r)||inNightMarket(t.x,t.z,1.5); // spec 0215: no tree stands on the market's ground
   const tdFrontageTrees=new Set([12069145634,12069145635,12069145636,659588]);
   // Spec 0095: the mapped woods (Cedarvale Ravine and the other ravines) get an estimated canopy, kept off trails and streets.
   const paths=sector.features.filter(f=>f.kind==='path');
