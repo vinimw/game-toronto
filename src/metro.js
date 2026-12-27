@@ -127,18 +127,29 @@ export function routeText(from,to){
   return legs.map(l=>`Line ${l.line} to ${TTC_NAMES[l.to]??l.to}`).join(' · ');
 }
 
+// Spec 0180: stations in the network that the game has not built yet (no playable area). The tutorial map is opened at home, before the
+// city exists, so it cannot ask the registry; every other station of the network is shown as open.
+export const NOT_BUILT_YET=new Set(['summerhill-station','lawrence-station','york-mills-station']);
+export const tutorialStations=()=>[...new Set(Object.values(TTC_LINES).flatMap(line=>line.stations))].filter(id=>!NOT_BUILT_YET.has(id)).map(id=>({id,ready:true}));
+
 // The travel screen (spec 0111): the whole subway diagram, with the stations she can travel to standing out.
-export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false}={}){
+// Spec 0180: a station she has visited keeps its colour; one she has not is gray but still open for travel. `viewOnly` is the map the
+// tutorial opens at home: the same diagram, nobody to travel from, nothing to choose.
+export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false,viewOnly=false}={}){
   const byId=new Map(metroDestinations(stations,from,hasArrived,{requireDiscovery}).map(s=>[s.id,s]));
   const stateOf=id=>{
     const s=byId.get(id);
     if(!s)return {text:'not in the game yet'};
-    const text=s.current?'you are here':s.available?routeText(from,id):requireDiscovery&&!s.discovered?'not discovered yet':'unavailable';
-    return {current:s.current,available:s.available,text};
+    if(viewOnly)return {open:s.ready,visited:s.discovered,text:s.discovered?'visited':'not visited yet'};
+    const visit=s.discovered?'visited':'not visited yet';
+    const text=s.current?'you are here':s.available?`${routeText(from,id)} · ${visit}`:requireDiscovery&&!s.discovered?'not discovered yet':'unavailable';
+    return {current:s.current,available:s.available,open:s.available,visited:s.discovered,text};
   };
-  return `<div class="subway-map"><header><h2 id="modal-title" class="memory-title">Where to?</h2>`+
-    `<p class="subway-info" aria-live="polite">${requireDiscovery?'Pick a station you have already reached on foot.':'Pick a station in bold to travel there.'}</p></header>`+
-    `<div class="subway-frame"><div class="subway-scroll">${metroMapSvg(stateOf)}</div>${metroMapLegend()}</div></div>`;
+  const title=viewOnly?'Subway map':'Where to?';
+  const hint=viewOnly?'Stations you visit light up in color.':requireDiscovery?'Pick a station you have already reached on foot.':'Pick a station in bold to travel there.';
+  return `<div class="subway-map"><header><h2 id="modal-title" class="memory-title">${title}</h2>`+
+    `<p class="subway-info" aria-live="polite">${hint}</p></header>`+
+    `<div class="subway-frame"><div class="subway-scroll">${metroMapSvg(stateOf)}</div>${metroMapLegend({viewOnly})}</div></div>`;
 }
 
 // The portals' auras, all in one group (one small veil per portal), on the ground at their places.

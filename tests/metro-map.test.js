@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {TTC_LINES} from '../src/ttc-network.js';
-import {metroMarkup} from '../src/metro.js';
+import {metroMarkup,tutorialStations} from '../src/metro.js';
 import {METRO_MAP_STATIONS,METRO_MAP_LINES,METRO_MAP_BOX} from '../src/metro-map.js';
 import {nearSegment} from '../src/geo.js';
 
@@ -39,4 +39,25 @@ test('with the on-foot setting, a station not reached yet is shown but cannot be
   assert.ok(map.get('union-station').rest.includes('data-metro-go'));
   assert.ok(!map.get('dufferin-station').rest.includes('data-metro-go'));
   assert.match(map.get('dufferin-station').rest,/not discovered yet/);
+});
+
+// Spec 0180: gray = open but not visited yet, today's look = visited.
+test('an open station is gray until it is visited, and the trip stays open to both',()=>{
+  const built=['st-george-station','union-station','dufferin-station'].map(station);
+  const map=stops(metroMarkup(built,'st-george-station',id=>id==='union-station'));
+  assert.match(map.get('union-station').kind,/open visited/);
+  assert.match(map.get('dufferin-station').kind,/open unvisited/);
+  assert.ok(map.get('union-station').rest.includes('data-metro-go')&&map.get('dufferin-station').rest.includes('data-metro-go'));
+  assert.match(map.get('dufferin-station').rest,/not visited yet/);
+  assert.doesNotMatch(map.get('kipling-station').kind,/open/);
+});
+
+test('the tutorial map shows the network with nothing to choose and no "you are here"',()=>{
+  const html=metroMarkup(tutorialStations(),null,id=>id==='union-station',{viewOnly:true});
+  const map=stops(html);
+  assert.ok(![...map.values()].some(s=>s.rest.includes('data-metro-go')));
+  assert.match(map.get('union-station').kind,/open visited/);
+  assert.match(map.get('keele-station').kind,/open unvisited/);
+  for(const id of ['summerhill-station','lawrence-station','york-mills-station'])assert.doesNotMatch(map.get(id).kind,/open/);
+  assert.doesNotMatch(html,/You are here/);
 });
