@@ -42,7 +42,7 @@ test('the signal nodes of the map become one crossing each, and every crossing h
   assert.ok(periods.size>=10,'cycle lengths vary from crossing to crossing');
   assert.ok(offsets.size>150,'and so do the offsets: a street of lights is never in step');
 });
-const GREENS={a:[16,30],b:[9,18]};
+const GREENS={a:[14,24],b:[9,16]};
 
 test('at one crossing the two streets are never green together; amber then an all-red pause separate them',()=>{
   const sig=createSignals(file.signals,{roadsNear});
@@ -206,7 +206,7 @@ test('the other street gets its green while the first one waits',()=>{
 
 test('on the real map, with its lights, traffic never locks up, never stops in the road for ever and no car turns back on itself',()=>{
   const real=createSignals(file.signals,{roadsNear});let waitedAtLights=0;
-  for(const spot of [[4109,-2248],[1609,-294]]){
+  for(const spot of [[4109,-2248],[1609,-294],[5149,-1493]]){
     const net=buildRoadNet(roadsAround(index,spot[0],spot[1],700),{bad:new Set(),signals:real}),avatar=offRoad(net,spot);
     const withLights=[...net.nodes.values()].filter(n=>n.signal).length;
     assert.ok(withLights>5,'there are lights in the window ('+withLights+')');
@@ -214,7 +214,7 @@ test('on the real map, with its lights, traffic never locks up, never stops in t
       clock.t=seed*13;
       const sim=createAmbient(net,{maxCars:22,seed,lights:{at:(c,dx,dz)=>real.lightAt(c,dx,dz,clock.t)}});
       const view={sees:(x,z)=>Math.hypot(x-avatar[0],z-avatar[1])<90},last=new Map(),still=new Map();
-      let worst=1,moved=0,waited=0,atLight=0;
+      let worst=1,moved=0,waited=0,atLight=0;const idle=[],reason=new Map();
       for(let i=0;i<20*300;i++){
         sim.step(.05,avatar,view);clock.t+=.05;
         for(const c of sim.cars){
@@ -225,12 +225,17 @@ test('on the real map, with its lights, traffic never locks up, never stops in t
           last.set(c.id,[c.x,c.z,c.dx,c.dz]);
           if(c.v<.15&&!c.dead&&Math.hypot(c.x-avatar[0],c.z-avatar[1])>12){still.set(c.id,(still.get(c.id)??0)+.05);if(c.atLight)atLight++;}else still.set(c.id,0);
           waited=Math.max(waited,still.get(c.id)??0);
+          // Spec 0203 (rev. 2): a car that stands still for more than 20 s has a reason: a red light, a car ahead or the crossing beyond is full. Never "for nothing".
+          if(c.atLight||c.exitWait||sim.gapOf(c,avatar)<Infinity)reason.set(c.id,clock.t);
+          if((still.get(c.id)??0)>20&&clock.t-(reason.get(c.id)??0)>3)idle.push(`${c.leg.edge.name} at ${c.x|0},${c.z|0}${c.dead?' (dead)':''}`);
+          assert.ok(!(c.dead&&c.deadFor>4&&Math.hypot(c.x-avatar[0],c.z-avatar[1])>9),'a car at the end of its street is taken off the road');
           // The cars of the sim are kept out of the way of the avatar and of each other.
         }
       }
       assert.ok(moved>2000,'cars drove ('+moved+')');
       assert.ok(worst>-.45,'a car turned back on itself (dot '+worst.toFixed(2)+')');
       waitedAtLights+=atLight;
+      assert.deepEqual(idle,[],'cars stood still for nothing');
       assert.ok(waited<100,'no car stood still for '+waited.toFixed(0)+' s: the longest light is about a minute');
     }
   }

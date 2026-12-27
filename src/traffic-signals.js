@@ -6,7 +6,7 @@
 // the signal heads of the streets (src/signal-lenses.js) and later the buses all read the same clock and the same answer: `lightAt`.
 // ILLUSTRATIVE timing: OSM says where a signal is, not how it is timed.
 export const AMBER=3,CLEAR=2;
-export const GREEN_A=[16,30],GREEN_B=[9,18]; // seconds: the main street gets the longer green
+export const GREEN_A=[14,24],GREEN_B=[9,16]; // seconds: the main street gets the longer green; nobody waits more than ~35 s at a red (spec 0203, rev. 2)
 const CLUSTER=26,NEAR_CELL=64;
 
 // Where the crossings are in the world clock, one for the whole game. `signalTime.value` is shared with the shader of the heads (src/signal-lenses.js).
@@ -23,7 +23,7 @@ const RANK={primary:4,secondary:3,tertiary:2,residential:1,unclassified:1};
 
 // A crossing with fixed timing: the cycle starts with group 0's green at `offset` seconds before the clock's zero.
 export function timingOf(x,z,rank=1){
-  const bonus=rank>=3?6:rank===2?3:0;
+  const bonus=rank>=3?4:rank===2?2:0;
   const gA=Math.round(GREEN_A[0]+hash(x,z,0)*(GREEN_A[1]-GREEN_A[0])+bonus),gB=Math.round(GREEN_B[0]+hash(x,z,1)*(GREEN_B[1]-GREEN_B[0]));
   const period=gA+gB+2*(AMBER+CLEAR);
   return {gA,gB,amber:AMBER,clear:CLEAR,period,offset:Math.round(hash(x,z,2)*period*10)/10};
