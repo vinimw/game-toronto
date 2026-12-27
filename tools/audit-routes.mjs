@@ -24,7 +24,7 @@ export function routeTargets(w=loadRouteWorld()){
   for(const s of w.stations)if(s.ready)out.set('station:'+s.id,{name:s.name+' station',destination:s.destination});
   for(const o of Object.values(OBJECTIVES))out.set('objective:'+o.id,{id:o.id,name:o.name,destination:o.destination,radius:o.arrivalRadius}); // the main objectives (the streetcar tip's St Clair Station)
   for(const h of HINTS){
-    const go=h.go;if(!go||go.region||go.anchor?.startsWith('parkwood'))continue; // spec 0213: a hint into another region (Woodbine Beach) is not a place of the city's graph
+    const go=h.go;if(!go||go.anchor?.startsWith('parkwood')||go.region)continue; // spec 0210: a place inside High Park is not on the city's walk network
     const at=go.at??(go.anchor?anchors.find(a=>a.id===go.anchor)?.position:null)??(go.arrival?w.arrivals.find(a=>a.id===go.arrival)?.destination:null);
     if(at)out.set('memory:'+h.memory,{name:h.place,destination:at,radius:go.radius});
   }

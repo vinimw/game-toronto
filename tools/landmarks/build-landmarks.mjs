@@ -30,6 +30,7 @@ import {buildLoblaws} from './loblaws.mjs';
 import {buildNoFrills} from './no-frills.mjs';
 import {buildVillageShop} from './village-shops.mjs';
 import {buildWychwoodLibrary} from './wychwood-library.mjs';
+import {buildReferenceLibrary} from './reference-library.mjs';
 import {ALL_SHOPS,shopById} from '../../src/village-shops.js';
 import {buildTowerHillPlaza} from './tower-hill-plaza.mjs';
 import {buildEcToronto,buildNorthernDistrictLibrary,buildSakeBarKushi,buildCommunityCentre} from './eglinton-west.mjs';
@@ -85,6 +86,7 @@ builders['bishop-strachan']=[buildBishopStrachan,['near','far']]; // spec 0104
 for(const id of CAMPUS_BUILDINGS){builders[id]=[buildCampusBuilding,['near','far']];REGRADED.add(id);} // spec 0147: the St. George campus
 builders['varsity-stadium']=[buildVarsityStadium,['near','far']];builders['back-campus-fields']=[buildBackCampusFields,['near','far']];REGRADED.add('varsity-stadium');REGRADED.add('back-campus-fields');
 builders['wychwood-library']=[buildWychwoodLibrary,['near','far']]; // spec 0091
+builders['toronto-reference-library']=[buildReferenceLibrary,['near','far']];REGRADED.add('toronto-reference-library'); // spec 0208: 789 Yonge St meets the regraded Yonge St
 // Spec 0133: Exhibition Place and the airport's mainland terminal (the stadium and the arena read from afar).
 builders['bmo-field']=[buildBmoField,['near','far']];builders['coca-cola-coliseum']=[buildColiseum,['near','far']];
 builders['princes-gates']=[buildPrincesGates,['near']];builders['billy-bishop-terminal']=[buildBillyBishopTerminal,['near','far']];

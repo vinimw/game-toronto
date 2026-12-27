@@ -11,6 +11,8 @@ import {HAY_SUSHI_MEMORY} from './hay-sushi-memory.js';
 import {THE_PARKER_MEMORY} from './the-parker-memory.js';
 import {NO_FRILLS_MEMORY} from './no-frills-memory.js';
 import {ROGERS_CENTRE_MEMORY} from './rogers-centre-memory.js';
+import {CHERRY_BLOSSOMS_MEMORY} from './cherry-blossoms-memory.js';
+import {REFERENCE_LIBRARY_MEMORY} from './reference-library-memory.js';
 import {WOODBINE_MEMORY} from './woodbine-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
@@ -29,13 +31,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=24; // spec 0213: the owner's numbered cards go up to 23 (Woodbine Beach); 21, 22 and the next ones are in other PRs, and the demo memory goes after them
+export const ALBUM_SLOTS=26; // specs 0193, 0208, 0210 and 0213: the owner's numbered cards go up to 25 (22 is on its way) and the demo memory goes after them
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:24, // the last block, out of the way of the owner's numbered cards (spec 0213: the owner's cards go up to 23)
+  number:26, // the last block, out of the way of the owner's numbered cards (spec 0208: the owner's cards go up to 25)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -114,6 +116,15 @@ localizeMemory({id:'no-frills',number:20,regionId:'toronto',kind:'toronto',rarit
 // Spec 0193: the twenty-first waits on the pavement in front of Gate 14 of the Rogers Centre (spec 0193), with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one, change `kind` here if he does.
 localizeMemory({id:'rogers-centre',number:21,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Rogers Centre, 1 Blue Jays Way',texts:LOCKED_TEXTS,style:'postcard',
   scene:'rogers-centre',image:{src:'/assets/memories/rogers-centre-illustration.webp'},cover:{src:'/assets/memories/album/rogers-centre.webp'},motion:'rogers-centre',at:ROGERS_CENTRE_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0210: the twenty-fourth is a legendary one. It waits on the trail through the cherry trees of Cherry Hill in High Park, with no interaction of its own. Album colour `toronto` (purple):
+// the owner did not pick one, change `kind` here if he does.
+localizeMemory({id:'cherry-blossoms',number:24,regionId:'high-park',kind:'toronto',rarity:'legendary',place:'High Park, Cherry Hill',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'cherry-blossoms',image:{src:'/assets/memories/cherry-blossoms-illustration.webp'},cover:{src:'/assets/memories/album/cherry-blossoms.webp'},motion:'cherry-blossoms',at:CHERRY_BLOSSOMS_MEMORY,radius:4,visual:'glow',demo:false}),
+
+// Spec 0208: the twenty-fifth, a rare one, waits on the pavement of Yonge St in front of the entrance of the Toronto Reference Library, with no interaction of its own. Album colour `toronto` (purple): the owner did not pick one.
+localizeMemory({id:'reference-library',number:25,regionId:'toronto',kind:'toronto',rarity:'rare',place:'Toronto Reference Library, 789 Yonge Street',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'reference-library',image:{src:'/assets/memories/reference-library-illustration.webp'},cover:{src:'/assets/memories/album/reference-library.webp'},motion:'reference-library',at:REFERENCE_LIBRARY_MEMORY,radius:4,visual:'glow',demo:false}),
+
 // Spec 0213: the twenty-third waits on the Woodbine Beach boardwalk (its own region, reached by subway), with no interaction of its own. Normal rarity and album colour `toronto`: the owner did not say.
 localizeMemory({id:'woodbine',number:23,regionId:'woodbine-beach',kind:'toronto',rarity:'normal',place:'Woodbine Beach',texts:LOCKED_TEXTS,style:'postcard',
   scene:'woodbine',image:{src:'/assets/memories/woodbine-illustration.webp'},cover:{src:'/assets/memories/album/woodbine.webp'},motion:'woodbine',at:WOODBINE_MEMORY,radius:4,visual:'glow',demo:false})];
@@ -138,7 +149,11 @@ export function resolveMemoryPoints(regionId,world,canWalk,definitions=memories)
     if(memory.regionId!==regionId)continue;
     let position;
     // A spot in local metres (`at`) is chosen by hand on the walkable ground; the city streams in by sector, so its sector may not be built yet and canWalk cannot tell.
-    if(world.mode==='osm'&&memory.at){points.push({memory,position:memory.at});continue;}
+    if(world.mode==='osm'&&memory.at){
+      // Spec 0210: the park's small north snapshot does not reach Cherry Hill; the spot only exists where the map does.
+      if(memory.regionId==='high-park'&&world.bbox&&!(memory.at[0]>=world.bbox[0]&&memory.at[0]<=world.bbox[2]&&memory.at[1]>=world.bbox[1]&&memory.at[1]<=world.bbox[3]))continue;
+      points.push({memory,position:memory.at});continue;
+    }
     if(world.mode==='osm'&&world.origin&&memory.anchor){
       const {lat,lon,pathId}=memory.anchor;
       const projected=latLonToLocal(lat,lon,world.origin);

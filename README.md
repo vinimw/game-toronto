@@ -6,8 +6,8 @@ Protótipo jogável de exploração em terceira pessoa por Toronto, com visual l
 
 | Modo | Como abrir | O que carrega |
 | --- | --- | --- |
-| Entrada norte (padrão) | `/` | Recorte OSM de aproximadamente 400 × 400 m na entrada norte, em terreno plano |
-| Prévia ampliada | `/?park=expanded` | Recorte OSM maior com **terreno HRDEM**, carregamento por setores (streaming), entrada, Nature Centre, conjunto esportivo, Cherry Hill, Grenadier Pond, Maple Leaf Gardens, Grenadier Café, Trackless Train (estático) e Zoo |
+| Entrada norte (só desenvolvimento) | `/?park=basic` | Recorte OSM de aproximadamente 400 × 400 m na entrada norte, em terreno plano (rápido de carregar, para ferramentas e testes) |
+| High Park ampliado (padrão, spec 0210) | `/` (também `/?park=expanded`) | Recorte OSM maior com **terreno HRDEM**, carregamento por setores (streaming), entrada, Nature Centre, conjunto esportivo, Cherry Hill, Grenadier Pond, Maple Leaf Gardens, Grenadier Café, Trackless Train (estático) e Zoo |
 | Demonstrativo | `/?map=demo` | Cena ilustrativa do High Park, usada também como fallback se os dados não carregarem |
 
 O rodapé indica se a cena atual é **OSM REAL** ou **DEMO**.
@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Abra `http://localhost:5173`. O jogo começa em **Toronto DEMO**. Aproxime-se do portal de madeira e use `E` (ou o botão na tela) para **entrar no High Park**. A saída do parque oferece **Voltar a Toronto**, com o mesmo personagem e o mesmo progresso. Para experimentar a prévia ampliada, abra `http://localhost:5173/?park=expanded`.
+Abra `http://localhost:5173`. O jogo começa em **Toronto DEMO**. Aproxime-se do portal de madeira e use `E` (ou o botão na tela) para **entrar no High Park**. A saída do parque oferece **Voltar a Toronto**, com o mesmo personagem e o mesmo progresso. O High Park abre sempre ampliado (spec 0210); para o recorte pequeno da entrada norte, abra `http://localhost:5173/?park=basic`.
 
 Antes do mundo aparece a [seleção de personagem](docs/specs/0065-tela-de-selecao-de-personagem.md); depois o jogo começa no portão do High Park, na Bloor St W.
 
@@ -37,7 +37,7 @@ npm run dev -- --port 5175 --strictPort
 | --- | --- |
 | `?character=man`, `?character=woman`, `?select=0` | Entra direto no jogo, sem a tela de seleção de personagem |
 | `?map=demo` | Força a cena ilustrativa do High Park |
-| `?park=expanded` | Carrega a prévia ampliada com terreno e streaming |
+| `?park=basic` | Abre o recorte pequeno da entrada norte em vez do High Park ampliado (que é o padrão e também aceita `?park=expanded`) |
 | `?entrance=legacy` | Na prévia ampliada, usa a entrada anterior em vez da arte atual |
 | `?review=1`, `?streaming=eager`, `?grounding=v1`, `?grounding=legacy`, `?collision-debug` | Diagnóstico, **somente no servidor de desenvolvimento** |
 | `?throttle=400`, `?fail=texto`, `?flaky=texto`, `?precompile=off` | Simulam rede lenta, falha de download e comparam a pré-compilação, **somente no servidor de desenvolvimento** ([LOADING](docs/LOADING.md)) |
