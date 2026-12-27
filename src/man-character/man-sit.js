@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
 // Spec 0186: the man's GLB has no sitting clip, so his sit is built the way his walk is (man-walk.js): joint angles (degrees) laid over his own
-// standing pose. He sits on the grass with his knees up and his feet flat, leaning a little forward, his forearms resting on his knees. The clip goes
+// standing pose. He sits on the grass with his knees up and his feet flat, one hand on the ground behind him and the other resting on his knee. The clip goes
 // from standing (time 0) to seated (its end); it is played forward to sit and backwards to stand up. The feet stay where they were and the hips
 // ride so that the lowest sole is on the ground, so he sits down in place instead of sliding.
 export const SIT_SECONDS=1.7;
 // Angles in the side plane (0 hangs straight down, positive is forward), at the seated end.
-export const SEATED={thigh:130,shin:2,lean:12,neck:8,arm:38,forearm:70};
+// One hand is planted on the grass behind his hip (the arm swings back and down, he leans a little back onto it), the other rests on his knee.
+export const SEATED={thigh:130,shin:2,lean:-22,neck:24,arms:{Left:{arm:-24,forearm:-8},Right:{arm:38,forearm:70}}};
 const SIDES=['Left','Right'];
 const X=new THREE.Vector3(1,0,0);
 const rad=THREE.MathUtils.degToRad;
@@ -49,7 +50,7 @@ export function sitClip(probe,{prefix='mixamorig',keys=36,seconds=SIT_SECONDS,po
     const p=ease(key/keys);
     times[key]=key/keys*seconds;
     const turn=new Map();
-    // The torso leans forward from the hips; the neck takes most of it back so he still looks ahead.
+    // The torso leans from the hips (back onto the planted hand); the neck takes most of it back so he still looks ahead.
     const lean=pose.lean*p;
     turn.set(spine,swing(-lean));
     turn.set(neck,swing(-lean+pose.neck*p));
@@ -59,7 +60,7 @@ export function sitClip(probe,{prefix='mixamorig',keys=36,seconds=SIT_SECONDS,po
       turn.set(limb.thigh,swing(thigh-limb.base.thigh));
       turn.set(limb.shin,swing(shin-limb.base.shin));
       turn.set(limb.foot,new THREE.Quaternion()); // the soles stay flat on the ground
-      const arm=THREE.MathUtils.lerp(limb.base.upper,pose.arm,p),fore=THREE.MathUtils.lerp(limb.base.fore,pose.forearm,p);
+      const goal=pose.arms[side],arm=THREE.MathUtils.lerp(limb.base.upper,goal.arm,p),fore=THREE.MathUtils.lerp(limb.base.fore,goal.forearm,p);
       turn.set(limb.upper,swing(arm-limb.base.upper));
       turn.set(limb.fore,swing(fore-limb.base.fore));
     }
