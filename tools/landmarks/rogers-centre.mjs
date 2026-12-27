@@ -8,6 +8,7 @@
 // panel seam positions (quarters along the bowl's long axis), rib spacing, pilaster rhythm, gate
 // portal size, the panel-edge fascia (3.4 m), the concourse band (9–11.5 m), sign height (3 m), the seam lip, podium fin rhythm (6 m), the upper concourse window band. No sculptures (artworks are not replicated), no interior.
 import * as THREE from 'three';
+import {ROGERS_CENTRE_MEMORY} from '../../src/rogers-centre-memory.js';
 import {Batch,mat,faces,prism,loft} from './lib.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
 import {textBoxes} from './letters.mjs';
@@ -102,7 +103,8 @@ function gate14(B,l,gate,ground){
   let n=[t[1],-t[0]];if(n[0]*(best.at[0]-cen[0])+n[1]*(best.at[1]-cen[1])<0)n=[-n[0],-n[1]];
   // Centre of the tower along the edge: level with the gate.
   const W=[gx,gz],along=(W[0]-best.at[0])*t[0]+(W[1]-best.at[1])*t[1],origin=[best.at[0]+t[0]*along,best.at[1]+t[1]*along];
-  const g=ground(origin[0]+n[0]*5,origin[1]+n[1]*5);
+  // Spec 0193 (revisão 3): the floor of the plaza is the ground where the memory stands (it floated 1.5 m over the lawn), and everything stands on footings 8 m deep that the ground hides.
+  const spot=toLandmark(l,ROGERS_CENTRE_MEMORY),g=ground(spot[0],spot[1]);
   const P=(x,y,z)=>[origin[0]+t[0]*x+n[0]*z,g+y,origin[1]+t[1]*x+n[1]*z];
   const basis=new THREE.Matrix4().makeBasis(new THREE.Vector3(t[0],0,t[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]));
   const at=(x,y,z)=>new THREE.Matrix4().makeTranslation(...P(x,y,z)).multiply(basis);
@@ -120,6 +122,7 @@ function gate14(B,l,gate,ground){
     [P(-top,H,D),P(top,H,D),P(top,H,0),P(-top,H,0)],     // roof
   ].map(quad);
   B.add(M.concrete,faces(solid));
+  box(M.concrete,foot*2,8,D,0,-8,0);
   // Doorway: a dark recess, glass doors and the gate number.
   box(M.dark,20,8.4,.5,0,0,D+.02);
   box(M.glass,18,6.2,.2,0,.4,D+.5);
@@ -150,12 +153,12 @@ function gate14(B,l,gate,ground){
   [-1.8,1.4,4].forEach((dx,i)=>figure(1+dx,30+.9,D+1.2,i*.4));
   // Plaza: paving wider than the tower, planters with grass and flowers at both ends and a row of
   // concrete barriers along the edge (photograph 2), flush with the pavement.
-  box(M.paving,44,.3,12,0,-.25,D);
+  box(M.paving,44,8.02,12,0,-8,D);
   for(const sx of [-1,1]){
-    box(M.planter,8,1,3.2,sx*19,-.2,D+1);box(M.grass,7.4,.15,2.6,sx*19,.8,D+1.3);
-    for(let k=0;k<6;k++)box(M.flowers,.7,.5,.7,sx*19+(k-2.5)*1.1,.9,D+2.2);
+    box(M.planter,8,9,3.2,sx*19,-8,D+1);box(M.grass,7.4,.15,2.6,sx*19,1.0,D+1.3);
+    for(let k=0;k<6;k++)box(M.flowers,.7,.5,.7,sx*19+(k-2.5)*1.1,1.1,D+2.2);
   }
-  for(let k=-6;k<=6;k++)if(Math.abs(k)>1)box(M.barrier,2.6,.9,.6,k*3.4,-.2,D+10.8);
+  for(let k=-6;k<=6;k++)if(Math.abs(k)>1)box(M.barrier,2.6,.9,.6,k*3.4,0,D+10.8);
   // The blue wing on the left of the banner, as in the second photograph.
   box(M.banner,7,8.5,.4,-foot+.9,0,D+.02);
 }
