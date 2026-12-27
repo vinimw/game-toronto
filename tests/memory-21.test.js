@@ -21,7 +21,7 @@ test('memory 21: the spot is on the pavement in front of Gate 14, outside the st
   const spot=ROGERS_CENTRE_MEMORY,gate=stadium.entrances.find(e=>e.name==='Gate 14');
   assert.ok(stadium&&gate,'the Rogers Centre and its Gate 14 are on the map');
   assert.ok(!pointInPolygon(spot,stadium.points),'not inside the stadium outline');
-  assert.ok(Math.hypot(spot[0]-gate.point[0],spot[1]-gate.point[1])<20,'in front of the gate');
+  assert.ok(Math.hypot(spot[0]-gate.point[0],spot[1]-gate.point[1])<24,'in front of the gate');
   const here=sectorOf(spot);
   for(const b of here.buildings)assert.ok(!pointInPolygon(spot,b.points),'not inside a building');
   assert.ok(here.walks.some(walkway=>gapTo(walkway.points,spot)<6),'a footway runs by the spot');

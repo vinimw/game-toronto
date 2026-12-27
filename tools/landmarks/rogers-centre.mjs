@@ -113,7 +113,7 @@ function gate14(B,l,gate,ground){
   const inside=P(0,12,1);
   const quad=(pts)=>{const [a,b,c]=pts,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],nn=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
     return nn[0]*(inside[0]-a[0])+nn[1]*(inside[1]-a[1])+nn[2]*(inside[2]-a[2])>0?pts.slice().reverse():pts;};
-  const H=38,D=5,foot=17,top=10;
+  const H=38,D=3.5,foot=17,top=10;
   const half=y=>foot-(foot-top)*y/H;
   const solid=[
     [P(-foot,0,D),P(foot,0,D),P(top,H,D),P(-top,H,D)],  // front
@@ -151,14 +151,13 @@ function gate14(B,l,gate,ground){
   };
   [-2.8,.2,3.4].forEach((dx,i)=>figure(1+dx,24.5+.9,D+1.2,i*.3-.3));
   [-1.8,1.4,4].forEach((dx,i)=>figure(1+dx,30+.9,D+1.2,i*.4));
-  // Plaza: paving wider than the tower, planters with grass and flowers at both ends and a row of
-  // concrete barriers along the edge (photograph 2), flush with the pavement.
-  box(M.paving,44,8.02,12,0,-8,D);
+  // Plaza: a shallow forecourt of 4.6 m between the tower and Blue Jays Way (a deeper one covered the bike lane and the road bends away at both ends), planters at both ends, flush with the pavement.
+  box(M.paving,30,8.02,4.6,0,-8,D);
   for(const sx of [-1,1]){
-    box(M.planter,8,9,3.2,sx*19,-8,D+1);box(M.grass,7.4,.15,2.6,sx*19,1.0,D+1.3);
-    for(let k=0;k<6;k++)box(M.flowers,.7,.5,.7,sx*19+(k-2.5)*1.1,1.1,D+2.2);
+    box(M.planter,5,9,3,sx*12.5,-8,D+1.2);box(M.grass,4.4,.15,2.4,sx*12.5,1.0,D+1.5);
+    for(let k=0;k<4;k++)box(M.flowers,.7,.5,.7,sx*12.5+(k-1.5)*1.1,1.1,D+2.4);
   }
-  for(let k=-6;k<=6;k++)if(Math.abs(k)>1)box(M.barrier,2.6,.9,.6,k*3.4,0,D+10.8);
+  
   // The blue wing on the left of the banner, as in the second photograph.
   box(M.banner,7,8.5,.4,-foot+.9,0,D+.02);
 }
