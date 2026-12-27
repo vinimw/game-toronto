@@ -1121,6 +1121,50 @@
   .postcard[data-scene=cne] .postcard-words { min-height: 0; margin: 0; padding: 12px 22px 14px; background: #0c6978; box-shadow: 0 0 14px #0006; }
   .postcard[data-scene=cne] .postcard-message, .postcard[data-scene=cne]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
   .postcard[data-scene=cne] .memory-languages { margin: 0; padding-top: 6px; }
+}
+/* Spec 0208: the Toronto Reference Library card (memory 25, a rare one). The picture is the top 1536 x 660 of the owner's postcard: the couple at a library table under a red-brick arch,
+   with the Toronto Public Library sign and the glass tower; the words lie in two columns over the dark green ground below, with the closing line across both. The painted Portuguese title
+   is taken off the arch and the title is text laid there in its place, in the language of the card. What moves: the lamps, the lit windows of the tower, the sunlit leaves, dust in the
+   light, her tassel, a blush and the blinks. */
+.modal-layer:has([data-scene=reference-library]) .modal-backdrop { background: radial-gradient(circle at 30% 25%, #6a3a1a, #26150a 62%, #0b0603); }
+.postcard[data-scene=reference-library] { background: #12281f; }
+.postcard[data-scene=reference-library] .postcard-picture { width: 100%; aspect-ratio: 1536 / 660; overflow: clip; }
+.postcard[data-scene=reference-library] .postcard-words { min-height: 66.59cqw; margin: 0 3.7cqw 0 6.2cqw; padding: 43.9cqw 0 0; color: #f4ead0; text-shadow: 0 .1cqw .5cqw #0009; }
+.postcard[data-scene=reference-library] :is(.postcard-label, .postcard-divider, .postcard-heart) { display: none; }
+.postcard[data-scene=reference-library] .postcard-title, .postcard[data-scene=reference-library]:lang(ko) .postcard-title { position: absolute; left: 24cqw; top: 3.1cqw; width: 52cqw; margin: 0; padding: 0; text-align: center; color: #f6e7b4; font: italic 600 5.6cqw/1.1 Georgia, 'Source Serif 4', 'Noto Serif KR', serif; text-shadow: 0 .15cqw .5cqw #3a1008, 0 0 1.4cqw #3a100880; white-space: nowrap; pointer-events: none; }
+.postcard[data-scene=reference-library]:lang(ko) .postcard-title { font: 400 4.6cqw/1.1 'Memory Korean', cursive; }
+.postcard[data-scene=reference-library] .postcard-message { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8.4cqw; align-self: stretch; margin: 0; font-size: 1.62cqw; line-height: 1.34; }
+.postcard[data-scene=reference-library]:lang(ko) .postcard-message { font-size: 1.76cqw; line-height: 1.38; }
+.postcard[data-scene=reference-library] .postcard-message p { max-width: none; margin: 0 0 .7em; }
+.postcard[data-scene=reference-library] .postcard-message p:last-child { grid-column: 1 / -1; margin: 1.6cqw 0 0; text-align: center; font-size: 1.12em; color: #ffd96a; }
+.postcard[data-scene=reference-library] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=reference-library] .memory-languages { align-self: center; margin: auto 0 1.6cqw; padding-top: 0; }
+[data-motion=reference-library] :is(.postcard-motion-lamps, .postcard-motion-windowsa, .postcard-motion-windowsb, .postcard-motion-leafa, .postcard-motion-leafb, .postcard-motion-dust) { mix-blend-mode: screen; opacity: .6; }
+[data-motion=reference-library] .postcard-motion-dust { opacity: 0; }
+[data-motion=reference-library] .postcard-motion-tassel { transform-origin: 37.8% 37.1%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=reference-library] .postcard-motion-lamps { animation: kream-pulse 4.6s ease-in-out infinite alternate; }
+  [data-motion=reference-library] .postcard-motion-windowsa { animation: kream-twinkle 3.1s ease-in-out infinite alternate; }
+  [data-motion=reference-library] .postcard-motion-windowsb { animation: kream-twinkle 3.7s ease-in-out -1.7s infinite alternate; }
+  [data-motion=reference-library] .postcard-motion-leafa { animation: coliseum-twinkle 2.6s ease-in-out infinite alternate; }
+  [data-motion=reference-library] .postcard-motion-leafb { animation: coliseum-twinkle 3.2s ease-in-out -1.4s infinite alternate; }
+  [data-motion=reference-library] .postcard-motion-dust { animation: ec-english-dust 9s ease-in-out infinite; }
+  [data-motion=reference-library] .postcard-motion-tassel { animation: cafe-tassel 3.6s ease-in-out infinite alternate; }
+  [data-motion=reference-library] .postcard-motion-glow { animation: coffee-sun 5.2s ease-in-out infinite alternate; }
+  [data-motion=reference-library] .postcard-motion-blink { animation: balcony-blink 6.3s steps(1, end) infinite; }
+}
+/* Narrow or low screens: the picture on top, and the words on a sheet of dark green paper below it, with the title in the picture's place under it. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-scene=reference-library] { display: flex; flex-direction: column; min-height: 0; background: #12281f; }
+  .postcard[data-scene=reference-library] .postcard-picture { flex: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1536 / 660; }
+  .postcard[data-scene=reference-library] .postcard-picture img:not(.postcard-motion), .postcard[data-scene=reference-library] .postcard-picture img.postcard-motion { inset: 0; width: 100%; max-width: 100%; height: 100%; margin: 0; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=reference-library] .postcard-words { min-height: 0; margin: 0; padding: 8px 22px 14px; background: #162f25; box-shadow: 0 0 14px #0006; }
+  .postcard[data-scene=reference-library] .postcard-title, .postcard[data-scene=reference-library]:lang(ko) .postcard-title { position: static; width: auto; margin: 4px 0 0; align-self: center; font-size: clamp(26px, min(9cqw, 4.8dvh), 44px); white-space: normal; }
+  .postcard[data-scene=reference-library] .postcard-message, .postcard[data-scene=reference-library]:lang(ko) .postcard-message { display: block; margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
+  .postcard[data-scene=reference-library] .postcard-message p:last-child { margin-top: .6em; }
+  .postcard[data-scene=reference-library] .memory-languages { margin: 0; padding-top: 6px; }
+}
+
 /* Spec 0193: the Rogers Centre card (memory 21). The picture is the WHOLE card (1536 x 1024): the couple in the stands at dusk, the CN Tower in the roof opening, the pitch behind them, a blue
    pennant with the painted name on top, and a panel of navy leather on the right, cut by a red baseball seam, that holds the words. The painted name and the signature stay in the picture, so the
    heading and the label are only for screen readers. The seam runs on a diagonal, so a float with the same outline (a `shape-outside` polygon) makes the lines of words start along it.
