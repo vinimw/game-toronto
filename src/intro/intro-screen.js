@@ -86,7 +86,7 @@ function choose(step){
 }
 
 // `steps` come from introSteps(); `select(id)` and `start()` talk to the character selection underneath.
-export function createIntro({steps,landscape,portrait,reveal}){
+export function createIntro({steps,landscape,portrait,reveal,startAt=0}){
   const element=document.createElement('div');
   element.className='il';
   element.lang='en';
@@ -137,8 +137,8 @@ export function createIntro({steps,landscape,portrait,reveal}){
   const bubbleBottom=()=>{
     const bubble=art.querySelector('.il-bubble'),box=art.getBoundingClientRect();
     if(!bubble)return 0;
-    return getComputedStyle(bubble).position==='relative'?bubble.getBoundingClientRect().bottom:box.top+box.height*(318/941);
+    return getComputedStyle(bubble).position==='relative'?bubble.getBoundingClientRect().bottom:box.top+box.height*(336/941);
   };
-  show(0);
+  show(startAt);
   return {element,bubbleBottom,get last(){return steps[index].last;}};
 }

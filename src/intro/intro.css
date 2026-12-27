@@ -99,12 +99,12 @@
 
 /* Scene C: the character choice */
 .il-bubble{position:absolute;inset:0;pointer-events:none}
-.il-bubble:before{content:'';position:absolute;left:calc(467*var(--u));top:calc(137*var(--u));width:calc(838*var(--u));height:calc(176*var(--u));border-radius:calc(32*var(--u));background:linear-gradient(180deg,#faf5ea,#f1e8d8);box-shadow:0 calc(10*var(--u)) calc(30*var(--u)) rgba(6,8,26,.4),inset 0 0 0 calc(3*var(--u)) rgba(255,255,255,.75)}
-.il-bubble:after{content:'';position:absolute;left:calc(512*var(--u));top:calc(305*var(--u));width:calc(48*var(--u));height:calc(48*var(--u));background:#f1e8d8;clip-path:polygon(0 0,100% 0,0 100%);filter:drop-shadow(0 calc(4*var(--u)) calc(4*var(--u)) rgba(6,8,26,.25))}
+.il-bubble:before{content:'';position:absolute;left:calc(467*var(--u));top:calc(137*var(--u));width:calc(838*var(--u));height:calc(194*var(--u));border-radius:calc(32*var(--u));background:linear-gradient(180deg,#faf5ea,#f1e8d8);box-shadow:0 calc(10*var(--u)) calc(30*var(--u)) rgba(6,8,26,.4),inset 0 0 0 calc(3*var(--u)) rgba(255,255,255,.75)}
+.il-bubble:after{content:'';position:absolute;left:calc(512*var(--u));top:calc(323*var(--u));width:calc(48*var(--u));height:calc(48*var(--u));background:#f1e8d8;clip-path:polygon(0 0,100% 0,0 100%);filter:drop-shadow(0 calc(4*var(--u)) calc(4*var(--u)) rgba(6,8,26,.25))}
 .il-art[data-scene="C"] .il-tab{--x:506;--y:106;--w:114;font-size:calc(21*var(--u));rotate:-5deg}
 .il-art[data-scene="C"] .il-title{--x:553;--y:146;font-size:calc(36*var(--u))}
-.il-art[data-scene="C"] .il-desc{--x:553;--y:210;--w:740;font-size:calc(19.5*var(--u));white-space:nowrap}
-.il-art[data-scene="C"] .il-high{--x:553;--y:244;--w:735;padding:calc(6*var(--u)) calc(20*var(--u)) calc(6*var(--u)) calc(18*var(--u));font-size:calc(21*var(--u));transform:none;border-radius:calc(8*var(--u))}
+.il-art[data-scene="C"] .il-desc{--x:553;--y:206;--w:740;font-size:calc(19.5*var(--u));white-space:nowrap}
+.il-art[data-scene="C"] .il-high{--x:553;--y:240;--w:728;padding:calc(6*var(--u)) calc(20*var(--u)) calc(6*var(--u)) calc(18*var(--u));font-size:calc(21*var(--u));transform:none;border-radius:calc(8*var(--u))}
 .il-art[data-scene="C"] .il .il-icon,.il .il-art[data-scene="C"] .il-icon{width:calc(40*var(--u));height:calc(30*var(--u));animation:none}
 .il-art[data-scene="C"] .il-fig{z-index:2}
 .il-art[data-scene="C"] .il-back{--x:45;--y:840;--w:172;height:calc(50*var(--u));font-size:calc(22*var(--u));color:#fff;background:rgba(14,16,34,.55);box-shadow:inset 0 0 0 calc(2.5*var(--u)) rgba(255,255,255,.75)}
@@ -141,7 +141,7 @@
   .il-art[data-scene="B"] .il-card{padding-bottom:calc(8*var(--u))}
   /* Scene C */
   .il-art[data-scene="C"]{gap:calc(8*var(--u))}
-  .il .il-bubble{order:1;padding:calc(24*var(--u)) calc(14*var(--u)) calc(12*var(--u)) calc(112*var(--u));margin-top:calc(26*var(--u))}
+  .il .il-bubble{order:1;padding:calc(24*var(--u)) calc(14*var(--u)) calc(20*var(--u)) calc(112*var(--u));margin-top:calc(26*var(--u))}
   .il .il-bubble .il-fig{position:absolute;order:0;left:calc(6*var(--u));bottom:0;top:auto;width:calc(104*var(--u));margin:0;z-index:2}
   .il-art[data-scene="C"] .il-tab{left:calc(112*var(--u))!important}
   .il .il-art[data-scene="C"] .il-back{position:absolute;left:10px;top:max(8px,env(safe-area-inset-top));bottom:auto;order:4;width:auto;height:calc(40*var(--u));font-size:calc(16*var(--u));padding:0 calc(16*var(--u)) 0 calc(8*var(--u));z-index:3}
