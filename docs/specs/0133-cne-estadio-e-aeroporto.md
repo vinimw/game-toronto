@@ -50,3 +50,4 @@ Fora: Woodbine Beach (outra tarefa), interior de qualquer prédio, o terminal da
 - Revisão 5 (quarta conferência no Mac): o campo do BMO ficou menor (92×60 m) e a abertura das arquibancadas maior, para as duas pontas aparecerem; "BMO FIELD" mais baixo, para caber na tela na chegada; as entradas do Enercare vão do chão ao topo do vidro e a marquise desceu sob o nome; os pontos de chegada do Coliseum e do Enercare passaram para a frente do letreiro.
 - Revisão 6: pontos de chegada do BMO, do Coliseum e do Enercare afastados da parede e virados para o letreiro (posições testadas no Mac).
 - 2026-12-25 · [0147](0147-universidade-de-toronto-st-george.md): novos `?spawn=` do campus da Universidade de Toronto (`src/uoft-campus.js`).
+- 2026-12-26 · [0174](0174-cne-midway.md): o midway da CNE (roda-gigante, brinquedos, barracas) ao norte do Coliseum; novos `?spawn=cne-midway`, `cne-superwheel`, `cne-games`, `cne-food-row`.

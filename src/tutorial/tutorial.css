@@ -65,6 +65,6 @@
 
 /* Spec 0180: a tip over the subway map (the modal layer is z-index 10). */
 .tip-card.tip-over-modal { z-index: 11; }
-/* Spec 0179: the main objective chip is a button: a click draws its route on the map. */
+/* Spec 0181: the main objective chip is a button: a click draws its route on the map. */
 .objective.routable { cursor: pointer; pointer-events: auto; }
 .objective.routable:hover, .objective.routable:focus-visible { filter: brightness(1.12); outline: 2px solid var(--gold-bright, #f3cf7a); outline-offset: 2px; }

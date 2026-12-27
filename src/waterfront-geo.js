@@ -10,21 +10,56 @@ const bounds=ring=>ring.reduce((b,[x,z])=>[Math.min(b[0],x),Math.min(b[1],z),Mat
 const inside=(p,ring,b)=>p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3]&&pointInPolygon(p,ring);
 export const edgeDistance=(p,ring)=>{let d=Infinity;for(let i=0;i<ring.length;i++)d=Math.min(d,nearSegment(p,ring[i],ring[(i+1)%ring.length]));return d;};
 
+// Spec 0177: the west shore made the lake outline 1200 points long and the ground asks about every vertex of an 8 m grid, so the outline
+// is indexed in bands of `BAND` metres along z: a point only meets the edges whose z range touches its band.
+const BAND=32;
+function bandIndex(ring){
+  const bands=new Map(),n=ring.length;
+  for(let i=0;i<n;i++){
+    const a=ring[i],b=ring[(i+1)%n];
+    for(let k=Math.floor(Math.min(a[1],b[1])/BAND);k<=Math.floor(Math.max(a[1],b[1])/BAND);k++){const list=bands.get(k);if(list)list.push(i);else bands.set(k,[i]);}
+  }
+  return (x,z)=>{
+    const list=bands.get(Math.floor(z/BAND));if(!list)return false;
+    let inside=false;
+    for(const i of list){
+      const a=ring[i],b=ring[(i+1)%n];
+      if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+    }
+    return inside;
+  };
+}
+// The line cut into runs of 24 segments, each with its box, so a far run is skipped whole.
+function runsOf(line,closed=false){
+  const runs=[],n=line.length+(closed?1:0);
+  for(let i=1;i<n;i+=24){
+    const pts=[];for(let k=i-1;k<=Math.min(i+24-1,n-1);k++)pts.push(line[k%line.length]);
+    runs.push({pts,box:bounds(pts)});
+  }
+  return runs;
+}
+
 // The lake: `contains` is the water polygon; `shoreDistance` the distance to the mapped shore way.
 export function createWater(data,zeroMeters){
   const ring=data.water,shore=data.shore,box=bounds(ring),north=Math.min(...shore.map(p=>p[1]));
   // Spec 0074 (V8): islands are holes in the lake; their outline is a shore too.
-  const islands=(data.islands??[]).map(points=>({points,box:bounds(points)}));
-  const edges=[shore,...islands.map(i=>i.points)];
+  const islands=(data.islands??[]).map(points=>({points,box:bounds(points),inside:bandIndex(points)}));
+  const lake=bandIndex(ring);
+  const runs=[...runsOf(shore),...islands.flatMap(i=>runsOf(i.points))];
   return {
     level:data.waterLevelMeters-zeroMeters,ring,shore,north,islands:islands.map(i=>i.points),
-    contains:(x,z)=>z>north&&inside([x,z],ring,box)&&!islands.some(i=>inside([x,z],i.points,i.box)),
+    // Spec 0177: the lake outline reaches the west shore (`westShore`, x from `x0` to `x1`); there the land is never under the lake level.
+    westShore:data.westShore??null,
+    contains:(x,z)=>z>north&&x>=box[0]&&x<=box[2]&&z>=box[1]&&z<=box[3]&&lake(x,z)&&!islands.some(i=>x>=i.box[0]&&x<=i.box[2]&&z>=i.box[1]&&z<=i.box[3]&&i.inside(x,z)),
     shoreDistance(x,z,limit=Infinity){
       let d=limit;
-      for(const line of edges)for(let i=1;i<line.length;i++){
-        const a=line[i-1],b=line[i];
-        if(Math.min(a[0],b[0])-d>x||Math.max(a[0],b[0])+d<x||Math.min(a[1],b[1])-d>z||Math.max(a[1],b[1])+d<z)continue;
-        d=Math.min(d,nearSegment([x,z],a,b));
+      for(const {pts,box:b} of runs){
+        if(b[0]-d>x||b[2]+d<x||b[1]-d>z||b[3]+d<z)continue;
+        for(let i=1;i<pts.length;i++){
+          const a=pts[i-1],c=pts[i];
+          if(Math.min(a[0],c[0])-d>x||Math.max(a[0],c[0])+d<x||Math.min(a[1],c[1])-d>z||Math.max(a[1],c[1])+d<z)continue;
+          d=Math.min(d,nearSegment([x,z],a,c));
+        }
       }
       return d;
     },

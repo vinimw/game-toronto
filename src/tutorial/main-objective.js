@@ -1,4 +1,4 @@
-// Spec 0179: the main objective. One place the player is asked to go to, shown on the HUD chip and in Objectives, with a route she can draw on
+// Spec 0181: the main objective. One place the player is asked to go to, shown on the HUD chip and in Objectives, with a route she can draw on
 // the map by clicking it. No DOM, no scene: the state is `progress.mainObjective = {id, state}` in the saved game (`active` or `done`).
 // It is reusable: a tip gives it with `give(id)`; later hints after a memory will give other places by adding them to `PLACES`.
 //   destination: [x, z] in world metres; arrivalRadius: how close counts as arrived; reached: the toast on arrival.

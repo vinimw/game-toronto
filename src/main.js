@@ -70,6 +70,7 @@ import {createGameState} from './game-state.js';
 import {gameClock,parseHour} from './game-clock.js'; // Spec 0153
 import {snowTheme,parseSnowFlag,wantsSnow,SNOW_RULE} from './snow-theme.js'; // Spec 0172
 import {createSnowfall,exemptFromSnow} from './snow.js'; // Spec 0172
+import {setBareTrees} from './tree-season.js'; // spec 0184
 import {pageJourney} from './journey/journey.js';
 import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
@@ -552,7 +553,7 @@ function showStationObjective(city,scene=null){
   $('station-label').classList.add('hidden');
   if(stationObjective)renderObjective();
 }
-// Spec 0179: the main objective (`src/tutorial/main-objective.js`): the chip and Objectives show it, a click draws or hides its route.
+// Spec 0181: the main objective (`src/tutorial/main-objective.js`): the chip and Objectives show it, a click draws or hides its route.
 const mainObjective=createMainObjective({progress:()=>gameState.state.progress,save:()=>gameState.save()});
 function toggleObjectiveRoute(on=null){
   const target=mainObjective.target();if(!target||world?.home)return false;
@@ -570,7 +571,7 @@ let objectiveId=null; // chosen once and kept until she gets there, so it does n
 const currentObjective=()=>arrivalList.find(a=>a.id===objectiveId&&!hasArrived(a.id))??null;
 function renderObjective(){
   const main=mainObjective.current();
-  // Spec 0179: a main objective (a tip gave it) takes the chip; clicking it draws the route.
+  // Spec 0181: a main objective (a tip gave it) takes the chip; clicking it draws the route.
   $('objective').classList.toggle('routable',Boolean(main));$('objective').tabIndex=main?0:-1;
   if(main){
     objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
@@ -1110,7 +1111,7 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
   volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds'),
   onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
 function startTutorialIfNew(){
-  // Spec 0179: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
+  // Spec 0181: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
   if(flags.get('tutorial')==='leave'){tutorial.start();gameState.unlockMemory(BED_MEMORY);updateMemoryProgress();void leaveHome();return;}
   // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
   if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
@@ -2277,7 +2278,8 @@ function animate(now){
   const timing=frameTiming(now,previous);const dt=farewellRide?.trip.paused?0:timing.simulation;previous=now;clock+=dt; // a paused ride stops the whole world (spec 0129)
   if(!manager.active)return;
   if(!manager.loading){
-    snowTheme.set(snowWanted());snowTheme.advance(dt);
+        snowTheme.set(snowWanted());snowTheme.advance(dt);
+    setBareTrees(snowTheme.amount>.5); // spec 0184: broadleaf trees are bare while it snows (a no-op unless it changed)
     snowfall.update({scene:manager.active.scene,camera,time:clock,amount:snowTheme.amount,outdoors:!world.home});
     gameClock.advance(dt);manager.active.scene?.userData?.dayNight?.update();
   } // Spec 0153: time passes, then the light follows it

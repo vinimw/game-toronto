@@ -24,7 +24,7 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
   const current=()=>tutorial.tip??tutorial.hint;
   const handlers={
     next(){
-      // Spec 0179: the tip outside the house lets go with its button and gives the main objective.
+      // Spec 0181: the tip outside the house lets go with its button and gives the main objective.
       if(!atHome()&&tutorial.leaveTip()){const tip=tutorial.leaveTip();leave();tutorial.finishLeaveTip();onLeaveTip(tip);return;}
       const tip=current();if(!tip||!(tip.hint||tutorial.canContinue()))return;
       leave();

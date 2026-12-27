@@ -2,10 +2,10 @@
 // terminal at 2 Eireann Quay. SOURCES: the OSM outlines (way 663457707, 227711310, 22952678, 160135295). ESTIMATED: every height, the
 // proportions of the stands, the arch and the canopy, and the colours; no photo is traced or shipped.
 import * as THREE from 'three';
-import {Batch,mat,prism} from './lib.mjs';
+import {Batch,mat,prism,faces} from './lib.mjs';
 import {textBoxes} from './letters.mjs';
 import {toLandmark} from '../../src/landmark-frame.js';
-import {DROP_OFF,orientedBox} from '../../src/exhibition-place.js';
+import {DROP_OFF,orientedBox,COLISEUM_DOOR} from '../../src/exhibition-place.js';
 
 const M={
   concrete:mat('ep-concrete',0xbdb9b0,{roughness:.9,side:THREE.DoubleSide}),dark:mat('ep-dark-concrete',0x8d8a84,{roughness:.9}),
@@ -57,13 +57,41 @@ function wallFrames(ring,min){
   return out;
 }
 const wallAt=(f,y,out)=>f.basis.clone().setPosition(f.m[0]+f.n[0]*out,y,f.m[1]+f.n[1]*out);
-function windowBands(B,ring,Y0,{min,y,h,mullions=true}){
+function windowBands(B,ring,Y0,{min,y,h,mullions=true,skip=null}){
   for(const f of wallFrames(ring,min)){
+    if(skip&&Math.hypot(f.m[0]-skip[0],f.m[1]-skip[1])<1)continue;
     B.add(M.pane,BOX,wallAt(f,Y0+y,.08).multiply(new THREE.Matrix4().makeScale(f.len-3,h,.14)));
     if(mullions)for(let t=-f.len/2+5;t<f.len/2-4;t+=10)B.add(M.dark,BOX,wallAt(f,Y0+y,.14).multiply(new THREE.Matrix4().makeTranslation(t,0,0)).multiply(new THREE.Matrix4().makeScale(.35,h+.2,.12)));
   }
 }
 
+// The walls of a hall as one quad per edge, with the opening of a door in the edge `door.a`-`door.b`: two stubs, and a lintel over the gap.
+function hallWalls(B,ring,y0,y1,door){
+  const quads=[],q=(a,b,ya,yb)=>quads.push([[a[0],ya,a[1]],[b[0],ya,b[1]],[b[0],yb,b[1]],[a[0],yb,a[1]]]);
+  const same=(p,r)=>Math.hypot(p[0]-r[0],p[1]-r[1])<.6;
+  ring.forEach((a,i)=>{
+    const b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(!((same(a,door.a)&&same(b,door.b))||(same(a,door.b)&&same(b,door.a)))){q(a,b,y0,y1);return;}
+    const d=[(b[0]-a[0])/len,(b[1]-a[1])/len],w=door.width/2,m=len/2,at=t=>[a[0]+d[0]*t,a[1]+d[1]*t];
+    q(a,at(m-w),y0,y1);q(at(m+w),b,y0,y1);q(at(m-w),at(m+w),door.top,y1);
+  });
+  B.add(M.cladding,faces(quads));
+}
+// What frames the door on the outside: two dark jambs, a red canopy over the opening and the Gaming Garage board on the wall above it.
+function doorFront(B,ring,mid,y){
+  const cen=centroid(ring);let n=null;
+  ring.forEach((a,i)=>{const b=ring[(i+1)%ring.length];if(Math.hypot((a[0]+b[0])/2-mid[0],(a[1]+b[1])/2-mid[1])<.7){const len=Math.hypot(b[0]-a[0],b[1]-a[1]);n=[(b[1]-a[1])/len,-(b[0]-a[0])/len];}});
+  if(!n)return;
+  if((mid[0]-cen[0])*n[0]+(mid[1]-cen[1])*n[1]<0)n=[-n[0],-n[1]];
+  const d=[n[1],-n[0]],basis=new THREE.Matrix4().makeBasis(new THREE.Vector3(d[0],0,d[1]),new THREE.Vector3(0,1,0),new THREE.Vector3(n[0],0,n[1]));
+  const at=(t,h,out)=>basis.clone().setPosition(mid[0]+d[0]*t+n[0]*out,y+h,mid[1]+d[1]*t+n[1]*out);
+  const sc=(m,x,yy,z)=>m.multiply(new THREE.Matrix4().makeScale(x,yy,z));
+  for(const s of [-1,1])B.add(M.dark,BOX,sc(at(s*5.4,2.4,.3),.9,4.8,.9));
+  B.add(M.red,BOX,sc(at(0,4.75,1.6),13,.5,3.4));B.add(M.white,BOX,sc(at(0,5.1,1.6),13.4,.14,3.8));
+  B.add(M.red,BOX,sc(at(0,6.3,.2),19,1.5,.3));
+  letters(B,M.white,'CNE GAMING GARAGE',at(0,5.95,.4),{height:.7,stroke:.16});
+  for(let t=-6;t<=6;t+=1.5)B.add(M.light,BOX,sc(at(t,4.35,3.3),.3,.3,.3));
+}
 // Seating slopes face up and into the bowl: flip any triangle that points down.
 function faceUp(g){
   const p=g.attributes.position;
@@ -104,8 +132,11 @@ export function buildColiseum(l,detail='near',{ground=()=>0}={}){
   // The Enercare Centre (way 227711309) is mapped around the arena: it goes with this model, so the two do not overlap as separate buildings.
   for(const e of l.extras??[]){
     const er=open(e.points.map(p=>toLandmark(l,p))),eh=Math.max(...er.map(p=>ground(...p)));
-    B.add(M.cladding,prism(er,Math.min(...er.map(p=>ground(...p)))-1.2,eh+9,{top:true,bottom:false}));
-    if(detail==='near')windowBands(B,er,eh,{min:20,y:3,h:2.2,mullions:false});
+    const bottom=Math.min(...er.map(p=>ground(...p)))-1.2,top=eh+9,da=toLandmark(l,COLISEUM_DOOR.a),db=toLandmark(l,COLISEUM_DOOR.b),doorMid=[(da[0]+db[0])/2,(da[1]+db[1])/2];
+    hallWalls(B,er,bottom,top,{a:da,b:db,width:COLISEUM_DOOR.width,top:ground(...doorMid)+COLISEUM_DOOR.height});
+    B.add(M.cladding,slab(er,null,top,0)[0]);
+    if(detail==='near')doorFront(B,er,doorMid,ground(...doorMid));
+    if(detail==='near')windowBands(B,er,eh,{min:20,y:3,h:2.2,mullions:false,skip:doorMid});
     if(detail==='near')for(const [i,f] of wallFrames(er,50).slice(0,3).entries()){
       if(i===0)letters(B,M.white,'ENERCARE CENTRE',wallAt(f,eh+7.1,.25),{height:1.3,stroke:.2,depth:.1});
       B.add(M.pane,BOX,wallAt(f,eh+2,.2).multiply(new THREE.Matrix4().makeScale(16,7,.3)));B.add(M.concrete,BOX,wallAt(f,eh+4.9,2.2).multiply(new THREE.Matrix4().makeScale(18,.4,4.4)));

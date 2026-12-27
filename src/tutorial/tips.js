@@ -49,7 +49,7 @@ export const METRO_TIP={id:'metro-travel',who:'her',pose:'explain',side:'right',
   text:['All the stations are open for you to travel to. The ones you have actually visited light up in color. Visit them all!']};
 export const AFTER_BED_TIP={id:'after-bed',who:'her',pose:'thumb',side:'left',button:'Got it',
   text:['You found your first memory! From now on, every memory in Toronto is waiting to be found. Stuck? You can ask for a hint, but remember: hints cost game money.']};
-// Spec 0179: the tip when she leaves home for the first time after the bed memory. It is not in the list above (it is not a step of the
+// Spec 0181: the tip when she leaves home for the first time after the bed memory. It is not in the list above (it is not a step of the
 // walkthrough at home) and it gives the main objective `objective`. The playful pose is the owner's drawing.
 export const LEAVE_HOME_TIP={id:'leave-home',who:'him',pose:'playful',side:'top',button:'Got it',objective:'st-clair-station',
   text:['Hey, I’ll pop up now and then with a tip, but don’t get used to it. I won’t always be this nice! Hahaha.',
