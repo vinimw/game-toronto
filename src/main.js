@@ -25,6 +25,8 @@ import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
+import {createTipCard} from './tutorial/tip-card.js';
+import {SEAT,SIT_OBJECT,createRiverdaleSit,goldenHourWeight,sitTip} from './riverdale-memory.js'; // spec 0186
 import {createMainObjective} from './tutorial/main-objective.js';
 import {demoEnabled,DEMO_MEMORIES,DEMO_ACHIEVEMENTS,grantDemoBag} from './demo-fixtures.js';
 import {TICKET_STATUS,ticketStatus,canBuyTicket,canBoard,buyTicket,board as boardTicket,undoBoard,completeReturn,reconcileOnLoad} from './ferry-ticket.js';
@@ -726,7 +728,7 @@ function hideToast(){clearTimeout(showToast.timer);$('toast').classList.add('hid
 const auraLayer=$('memory-aura'),auraDark=auraLayer.querySelector('.memory-aura-dark'),auraReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let auraShown=-1,auraDim=-1,auraPhase=0;
 function updateMemoryAura(dt,blocked){
-  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z],isUnlocked);
+  const {screen,settle}=blocked?{screen:0,settle:0}:strongestAura(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z],id=>isUnlocked(id)||seatHides(id));
   auraPhase+=dt*Math.PI*2*(.2+.45*screen);
   const wave=.5-.5*Math.cos(auraPhase),dim=auraReduced?0:Math.round((.35+.65*screen)*(1-settle)*wave*100)/100;
   memoryHum?.update(dt,screen,wave,settle);
@@ -838,7 +840,7 @@ async function interact(){
   if(nearPortal){
     try{await manager.travel(nearPortal.id,nearPortal.arrivesAt?{resume:arrivalAtStation(nearPortal.arrivesAt)}:{});}catch(error){console.error('Scene transition failed:',error);showToast(error instanceof AssetLoadError?error.message+' Check your connection and try again.':'Could not load this place. Try again.',6000);}
   }else{
-    const point=nearbyMemory(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z]);
+    const point=nearbyMemory(pressablePoints(),[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
@@ -1105,11 +1107,33 @@ const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>ga
 const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
 // While the house is locked the bed is the only memory in it.
 const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocksHome());
+// Memories that open by sitting (Riverdale) glow like the others but have no "open" press.
+const pressablePoints=()=>memoryPointsNow().filter(point=>!point.memory.sitOnly);
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
   modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,subwayView:()=>subwayView,
   volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds'),
   onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
+// Spec 0186: memory 16 opens when she sits down at the Riverdale Park viewpoint. A tip (the card of the tutorial) offers it as she arrives.
+const riverdaleSit=createRiverdaleSit();
+let seatCamera=null;
+// While she walks to the seat or sits, the memory's postcard and glow are gone (the postcard hangs right in front of the camera).
+// He does not sit: he walks to the spot and crosses his arms (his own "Fold arms" clip, whose arms are crossed from 2.6 s on), which counts as "seated" for the memory.
+const manFold={since:null};
+const MAN_FOLD_SECONDS=2.6;
+const seatPhase=()=>character.id!=='man'?avatar.sitPhase:(manFold.since===null?'standing':clock-manFold.since>=MAN_FOLD_SECONDS?'seated':'sitting');
+const seatHides=id=>id==='riverdale'&&riverdaleSit.locked;
+const sitCard=createTipCard($('app'));
+let sitCardOn=false;
+function updateSitTip(blocked){
+  if(isUnlocked('riverdale'))riverdaleSit.finish();
+  const offer=riverdaleSit.offering({position:[avatar.root.position.x,avatar.root.position.z],unlocked:isUnlocked('riverdale'),
+    blocked:blocked||Boolean(world?.home)||tutorialLocksHome(),sitPhase:seatPhase()});
+  if(offer&&!sitCardOn){
+    sitCard.show(sitTip(character.id),{touch:mobile,showSkip:false,handlers:{next:()=>riverdaleSit.press()}});
+    sitCard.element.classList.remove('hidden');sitCardOn=true;
+  }else if(!offer&&sitCardOn){sitCard.hide();sitCardOn=false;}
+}
 function startTutorialIfNew(){
   // Spec 0181: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
   if(flags.get('tutorial')==='leave'){tutorial.start();gameState.unlockMemory(BED_MEMORY);updateMemoryProgress();void leaveHome();return;}
@@ -2281,7 +2305,9 @@ function animate(now){
         snowTheme.set(snowWanted());snowTheme.advance(dt);
     setBareTrees(snowTheme.amount>.5); // spec 0184: broadleaf trees are bare while it snows (a no-op unless it changed)
     snowfall.update({scene:manager.active.scene,camera,time:clock,amount:snowTheme.amount,outdoors:!world.home});
-    gameClock.advance(dt);manager.active.scene?.userData?.dayNight?.update();
+    gameClock.advance(dt);
+    {const dayNight=manager.active.scene?.userData?.dayNight; // spec 0186: the light stays golden at Riverdale until the memory is hers
+      dayNight?.setLock?.(world.mode==='osm'&&!world.home?goldenHourWeight([avatar.root.position.x,avatar.root.position.z],isUnlocked('riverdale')):0);dayNight?.update();}
   } // Spec 0153: time passes, then the light follows it
   syncBackpack();
   if(!manager.loading){
@@ -2293,12 +2319,13 @@ function animate(now){
   const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar();
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
-  const [inputRight,inputForward]=blocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
+  const seatLocked=riverdaleSit.locked; // spec 0186: walking to the seat and sitting: no steering, no camera, until the memory opens
+  const [inputRight,inputForward]=blocked||seatLocked?[0,0]:keyboard?[keyRight,keyForward]:movementInput(inputs);
   const sitting=avatar.advanceSit(dt,Math.hypot(inputRight,inputForward)>.08);
   const right=sitting?0:inputRight,forward=sitting?0:inputForward;
   const coupled=usesCoupledRig();
   if(blocked)coupledRig.endKeyboardGesture();
-  const turn=coupled&&!blocked?coupledRig.step({right,forward,dt,yaw:view.yaw,
+  const turn=coupled&&!blocked&&!seatLocked?coupledRig.step({right,forward,dt,yaw:view.yaw,
     manualYaw:current.yaw,dragging:controls.isCameraDragging(),keyboard:keyboard&&!sitting}):null;
   const blend=-Math.expm1(-dt*cameraSettings.orbit);
   if(turn){
@@ -2320,7 +2347,11 @@ function animate(now){
   const commandYaw=command.yaw;
   const running=wantsToRun(inputs)&&!player.indoors;
   const previousPosition=[avatar.root.position.x,avatar.root.position.z];
-  const motion=player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
+  // Spec 0186: after "Sit down" she walks to the viewpoint by herself; any key or the stick takes it back.
+  if(blocked)riverdaleSit.cancel();
+  const toSeat=riverdaleSit.approach({position:previousPosition,yaw:avatar.root.rotation.y,dt});
+  const motion=toSeat?{position:toSeat.position,speed:toSeat.speed,animationSpeed:toSeat.speed,heading:null}
+    :player.move(previousPosition,{...command,running,dt,canWalk:stats.canWalk,radius:stats.playerRadius??character.collisionRadius});
   if(finitePoint(motion.position)){
     const [x,z]=motion.position;
     avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
@@ -2341,6 +2372,13 @@ function animate(now){
     if(motion.heading!==null)
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
+  if(toSeat)avatar.root.rotation.y=toSeat.yaw;
+  else if(riverdaleSit.locked)avatar.root.rotation.y=SEAT.yaw; // sitting: the body stays square to the sun whatever the mouse does
+  if(riverdaleSit.locked){ // the camera stays behind her, looking at the sun she sits facing; a drag, a pinch or a wheel does nothing
+    view.yaw=current.yaw=riverdaleSit.phase==='sitting'?SEAT.yaw:advanceCameraYaw(view.yaw,SEAT.yaw,dt,{rate:2.2});
+    seatCamera??={pitch:current.pitch,distance:current.distance,lookUp:current.lookUp};
+    current.pitch=seatCamera.pitch;current.distance=seatCamera.distance;current.lookUp=seatCamera.lookUp;
+  }else seatCamera=null;
   const cameraYaw=view.yaw;
   const still=!blocked&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
     &&!right&&!forward&&motion.speed<.05;
@@ -2350,6 +2388,11 @@ function animate(now){
     discontinuity:timing.real>.16,terrain:stats.footing??stats.terrain, // spec 0109: each foot on the surface drawn under it
     castShadow:quality!=='low',still,
     faceYaw:Math.atan2(-(camera.position.x-avatar.root.position.x),-(camera.position.z-avatar.root.position.z))});
+  const seatStep=riverdaleSit.sitting({sitPhase:seatPhase(),dt,blocked});
+  if(seatStep.sit){if(character.id==='man'){if(avatar.playAction('fold-arms'))manFold.since=clock;}else avatar.playSit();}
+  if(riverdaleSit.phase==='idle')manFold.since=null;
+  if(seatStep.open)announceHome('You sat down and watched the sunset over the city.',SIT_OBJECT); // the note waits for the card (presentServed)
+  updateSitTip(blocked);
   const stride=motion.speed>.3?avatar.stride:null;
   stats.home?.sounds?.update(dt,avatar.root,{yaw:view.yaw,stride});
   streetSounds?.update(dt,{ready:!manager.loading,stride,running,home:Boolean(stats.home),birds:!manager.loading&&!metroBusy,park:manager.active.id==='high-park',
@@ -2361,7 +2404,7 @@ function animate(now){
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(isUnlocked,tutorialLocksHome()),camera);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(id=>isUnlocked(id)||seatHides(id),tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
   tutorialUi.update();
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
@@ -2422,7 +2465,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
     }
   }
   if(!blocked)updateStationObjective([avatar.root.position.x,avatar.root.position.z]);
-  nearMemory=blocked?null:nearbyMemory(memoryPointsNow(),[avatar.root.position.x,avatar.root.position.z]);
+  nearMemory=blocked?null:nearbyMemory(pressablePoints(),[avatar.root.position.x,avatar.root.position.z]);
   if(nearMemory?.memory.style==='postcard')for(const rarity of postcardPreview?Object.keys(RARITIES):[rarityOf(nearMemory.memory)])postcardSounds?.prepare(rarity);
   if(nearMemory&&!gameState.state.discoveredMemories.includes(nearMemory.memory.id))
     gameState.discoverMemory(nearMemory.memory.id);
