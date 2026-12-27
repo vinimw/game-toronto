@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
-import {BIRDS,GAINS,MUSIC,MUSIC_TRACKS,STEP_BANKS,STREET_STEP_SECONDS,createBirds,createStreetSounds,stepSound} from '../src/street-sounds.js';
+import {BIRDS,GAINS,MUSIC,MUSIC_TRACKS,ROTATE,STEP_BANKS,STREET_STEP_SECONDS,createBirds,createStreetSounds,rotationStep,stepSound} from '../src/street-sounds.js';
 import {cutClips,loudness} from '../src/audio-output.js';
 import {createStreetFooting} from '../src/street-footing.js';
 import {CHOICES,FLAGS,LEVELS,SETTINGS_KEY,createSettings} from '../src/settings.js';
@@ -63,10 +63,10 @@ test('every calm loop plays between two points inside its file, and what is down
 });
 
 test('the calm loop is chosen in Config, remembered, and unknown names are refused',()=>{
-  assert.deepEqual(CHOICES.musicTrack.options,Object.keys(MUSIC_TRACKS),'the choices are the loops of the player');
+  assert.deepEqual(CHOICES.musicTrack.options,[ROTATE.id,...Object.keys(MUSIC_TRACKS)],'the choices are rotating and the loops of the player');
   assert.equal(CHOICES.musicTrack.config,true);
   const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},s=createSettings(storage);
-  assert.equal(s.get('musicTrack'),'piano');assert.equal(s.set('musicTrack','bells'),true);assert.equal(createSettings(storage).get('musicTrack'),'bells');
+  assert.equal(s.get('musicTrack'),'rotate');assert.equal(s.set('musicTrack','bells'),true);assert.equal(createSettings(storage).get('musicTrack'),'bells');
   assert.equal(s.set('musicTrack','nope'),false);assert.equal(s.get('musicTrack'),'bells');
 });
 
@@ -97,4 +97,16 @@ test('she is on grass only where a mapped lawn is the top layer and no street is
   assert.equal(footing.grass(15,15),true);assert.equal(footing.grass(50,50),false,'the path across the park');
   assert.equal(footing.grass(30,30),false,'a plaza over the lawn');assert.equal(footing.grass(70,30),true,'paving under the lawn');
   assert.equal(footing.grass(5,5),false,'unmapped ground');remove();assert.equal(footing.grass(15,15),false);
+});
+
+test('the loops take turns every five minutes, and the music never waits for a download',()=>{
+  assert.equal(ROTATE.seconds,300);assert.deepEqual(ROTATE.order,Object.keys(MUSIC_TRACKS));
+  let state={index:0,elapsed:0};const loaded=new Set(['piano']),seen=[];
+  // Before the last `lead` seconds nothing is asked for; then the next loop is, and the turn waits until it is there.
+  state=rotationStep(state,ROTATE.seconds-ROTATE.lead-1,loaded);assert.equal(state.load,null);
+  state=rotationStep(state,2,loaded);assert.equal(state.load,'pads');
+  state=rotationStep(state,ROTATE.lead,loaded);assert.equal(state.index,0,'pads is not loaded yet: piano goes on');assert.equal(state.load,'pads');
+  loaded.add('pads');state=rotationStep(state,1,loaded);assert.deepEqual([state.index,state.elapsed],[1,0]);
+  for(let i=0;i<2;i++){loaded.add(ROTATE.order[(state.index+1)%3]);state=rotationStep(state,ROTATE.seconds,loaded);seen.push(state.index);}
+  assert.deepEqual(seen,[2,0],'then bells, then back to piano');
 });

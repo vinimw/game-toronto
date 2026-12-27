@@ -15,6 +15,15 @@ export const MUSIC_TRACKS={
   bells:{label:'Music box',file:'street-music-bells.mp3',seconds:64,spare:.25,rate:24000,loop:[.2,64.2]},
 };
 export const MUSIC=MUSIC_TRACKS.piano;
+// Spec 0217: 'rotate' plays the loops one after another, each for `seconds` of music, and preloads the next one `lead` seconds before the change.
+export const ROTATE={id:'rotate',label:'Rotate every 5 minutes',order:['piano','pads','bells'],seconds:300,lead:40};
+// One step of the rotation: `state` is {index, elapsed}; returns {index, elapsed, load} where `load` is the loop to fetch now (or null) and the index moves on
+// only when that next loop is in `loaded`, so the music never stops to wait for a download.
+export function rotationStep(state,dt,loaded,{order=ROTATE.order,seconds=ROTATE.seconds,lead=ROTATE.lead}={}){
+  const next=order[(state.index+1)%order.length];let {index,elapsed}=state;elapsed+=dt;
+  if(elapsed>=seconds&&loaded.has(next)){index=(index+1)%order.length;elapsed=0;}
+  return {index,elapsed,load:elapsed>=seconds-lead?next:null};
+}
 export const GAINS={walk:.125,run:.19,grass:.05,grassRun:.08,birds:.075,music:.32};
 // At home the music stays, further away; there it is night, so no birds.
 const HOME_MUSIC=.45;
@@ -39,7 +48,8 @@ export function createStreetSounds(){
   const audio=audioOutput();
   if(!audio)return null;
   const nextStep=createStepClock(),nextBird=createBirds(),buffers={steps:null,birds:null,music:null},tracks={},asked=new Set(),played=[];
-  let sounds=null,music=null,soundLevel=0,musicLevel=0,song=null,place=1,lastStep=-1,choice='piano';
+  let sounds=null,music=null,soundLevel=0,musicLevel=0,song=null,place=1,lastStep=-1,choice=ROTATE.id,turn={index:0,elapsed:0};
+  const playing=()=>choice===ROTATE.id?ROTATE.order[turn.index]:choice;
   const bus=level=>{const g=audio.context.createGain();g.gain.value=level;g.connect(audio.context.destination);return g;};
   const file=async path=>{const response=await fetch(assetUrl(path));if(!response.ok)throw Error('HTTP '+response.status);return response.arrayBuffer();};
   // Each file is asked for once; without it the game goes on without that sound.
@@ -85,7 +95,7 @@ export function createStreetSounds(){
       if(sounds){glide(sounds.gain,soundLevel,.03);glide(music.gain,musicLevel*place,.03);}
     },
     // Which calm loop plays (a key of MUSIC_TRACKS); the one playing fades out and the new one fades in. Unknown keys are ignored.
-    setTrack(id){if(id in MUSIC_TRACKS)choice=id;},
+    setTrack(id){if(id===ROTATE.id||id in MUSIC_TRACKS)choice=id;},
     // Once per frame. `ready`: the loading screen is gone. `stride`: the avatar's, or null while she does not walk. `birds`: she is under the open sky.
     update(dt,{ready=true,stride=null,running=false,surfaceAt=()=>'pavement',birds=true,park=false,home=false}={}){
       if(!audio.running)return;
@@ -94,9 +104,11 @@ export function createStreetSounds(){
       if(now!==place){place=now;glide(music.gain,musicLevel*place,.6);}
       if(ready&&soundLevel&&!home){load('steps',loadSteps);load('birds',async()=>decode(await file('assets/audio/birds.mp3'),1,22050));}
       if(musicLevel){
-                if(ready)loadTrack(choice);
-        if(song&&song.id!==choice)stopMusic();
-        if(tracks[choice]&&!song)startMusic(choice);
+                if(choice===ROTATE.id&&song){const step=rotationStep(turn,dt,new Set(Object.keys(tracks)));turn=step;if(step.load&&ready)loadTrack(step.load);}
+        const id=playing();
+        if(ready)loadTrack(id);
+        if(song&&song.id!==id)stopMusic();
+        if(tracks[id]&&!song)startMusic(id);
       }else if(song)stopMusic();
       const wait=nextStep(home?null:stride,dt,audio.latency); // the apartment has its own steps (spec 0120)
       if(!soundLevel||home)return;

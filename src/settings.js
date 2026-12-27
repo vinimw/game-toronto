@@ -18,7 +18,7 @@ export const LEVELS={
 };
 // Settings that are one of a list. Most are not in Config: each is chosen where it matters (`config: true` puts it in Config).
 export const CHOICES={
-  musicTrack:{default:'piano',options:['piano','pads','bells'],label:'Calm music',config:true}, // spec 0197: which calm loop plays (shown in Config; names in MUSIC_TRACKS)
+  musicTrack:{default:'rotate',options:['rotate','piano','pads','bells'],label:'Calm music',config:true}, // spec 0197, 0217 ('rotate' changes loop every 5 minutes): which calm loop plays (shown in Config; names in MUSIC_TRACKS)
   memoryLanguage:{default:DEFAULT_LANGUAGE,options:Object.keys(LANGUAGES)}, // spec 0123: chosen on a memory
 };
 const ALL={...FLAGS,...LEVELS,...CHOICES};
