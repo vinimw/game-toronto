@@ -3,7 +3,7 @@ import {createMontclairCoyotes} from './montclair-coyotes.js';
 import {createCoyoteDemo} from './coyote-demo.js';
 import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
-import {torontoArrivals,closestArrival,reachedArrivals} from './toronto-objectives.js';
+import {torontoArrivals,reachedArrivals} from './toronto-objectives.js';
 import {spawnPoint} from './spawn-link.js';
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
@@ -536,9 +536,8 @@ function showStationObjective(city,scene=null){
   ferryTerminals=stats.streaming?.ferry?.terminals??ferryRegistry(city); // specs 0073/0074: terminals, anchors and routes (same water as the scene)
   reconcileOnLoad(gameState);setupFerry();syncGateBarriers(true);renderBagCount();setupWorldInteractions(city,scene);
   stationObjective=arrivalList.length?city:null;
-  $('objective').classList.toggle('hidden',!stationObjective);
   $('station-label').classList.add('hidden');
-  if(stationObjective)renderObjective();
+  renderObjective();
 }
 // Spec 0181: the main objective (`src/tutorial/main-objective.js`): the chip and Objectives show it, a click draws or hides its route.
 const mainObjective=createMainObjective({progress:()=>gameState.state.progress,save:()=>gameState.save()});
@@ -555,31 +554,16 @@ function toggleObjectiveRoute(on=null){
 const chipRoute=()=>navigation?.target.hint?toggleHintRoute(false):toggleObjectiveRoute();
 $('objective').addEventListener('click',chipRoute);
 $('objective').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();chipRoute();}});
-let objectiveId=null; // chosen once and kept until she gets there, so it does not change while she walks
-const currentObjective=()=>arrivalList.find(a=>a.id===objectiveId&&!hasArrived(a.id))??null;
 function renderObjective(){
   const main=mainObjective.current(),hintRoute=navigation?.target.hint?navigation.target:null;
-  // Spec 0181: a main objective (a tip gave it) takes the chip; clicking it draws the route.
-  // Spec 0194: while the route of a paid hint is on the map, the chip is the hint's and clicking it hides that route.
+  // The chip only shows a real objective: a paid hint's route (spec 0194) or the main objective a tip gave (spec 0181).
+  // There is no automatic "walk to the next station" objective any more. Clicking the chip draws or hides the route.
+  $('objective').classList.toggle('hidden',!stationObjective||!(main||hintRoute));
   $('objective').classList.toggle('routable',Boolean(main||hintRoute));$('objective').tabIndex=main||hintRoute?0:-1;
-  if(hintRoute){
-    objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
-    $('objective-text').textContent=hintRoute.text;$('objective').title='Click to hide the route';
-    return;
-  }
-  if(main){
-    objectiveId=null;$('objective').classList.remove('done');$('objective-icon').textContent='◎';
-    $('objective-text').textContent=main.text;$('objective').title=navigation?.target.id===mainObjective.target()?.id?'Click to hide the route':'Click to show the route on the map';
-    return;
-  }
-  const {x,z}=avatar.root.position,next=closestArrival(arrivalList,hasArrived,[x,z]),done=!next;objectiveId=next?.id??null;
-  $('objective').classList.toggle('done',done);
-  $('objective-icon').textContent=done?'✓':'◎';
-  const last=[...arrivalList].reverse().find(a=>hasArrived(a.id));
-  const finale=arrivalList.some(a=>a.id==='cn-tower')?'You reached the CN Tower':arrivalList.some(a=>a.id==='union-station')?'You reached Union Station':'You reached the Bloor stations';
-  $('objective-text').textContent=done?finale:next.objective??`Walk to ${next.name}${next.full.endsWith(" Station")?" station":""}`;
-  if(done)$('objective-distance').textContent='· head back to the park whenever you like';
-  $('objective').title=last?`Last arrival: ${last.full}`:'';
+  $('objective').classList.remove('done');$('objective-icon').textContent='◎';
+  if(hintRoute){$('objective-text').textContent=hintRoute.text;$('objective').title='Click to hide the route';return;}
+  if(main){$('objective-text').textContent=main.text;$('objective').title=navigation?.target.id===mainObjective.target()?.id?'Click to hide the route':'Click to show the route on the map';return;}
+  $('objective-text').textContent='';$('objective-distance').textContent='';$('objective').title='';
 }
 const stationLabelPoint=new THREE.Vector3();
 // Spec 0077: the label names the station's own line(s) (it said Line 2 for every station).
@@ -607,8 +591,6 @@ function updateStationObjective(position){
     discoveryMarkers.find(m=>m.id===arrival.id)?.marker.setVisited(true);
   }
   for(const m of discoveryMarkers)m.marker.update(performance.now()/1000);
-  const next=currentObjective();
-  if(next)$('objective-distance').textContent='· '+Math.max(0,Math.round(Math.hypot(next.destination[0]-position[0],next.destination[1]-position[1])))+' m';
   // Floating name over the nearest entrance while it is near and in front of the camera.
   let nearest=null,best=60;
   for(const arrival of arrivalList){const [ex,ez]=arrival.entrance,d=Math.hypot(ex-position[0],ez-position[1]);if(d<best){best=d;nearest=arrival;}}
@@ -1622,12 +1604,11 @@ function showObjectives(confirming=false,message=''){
       :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`
     :`<p class="memory-copy">No delivery job right now. Look for a gold <b>?</b> on the map or in the streets: it marks someone with a parcel to deliver.</p>`;
   const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.id===mainObjective.target()?.id);
-  const walk=$('objective').classList.contains('hidden')||main?'':`${$('objective-text').textContent} ${$('objective-distance').textContent}`;
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
     (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button>${kreamBusy()?' <button type="button" data-kream-leave>Leave mission</button>':''}</div></div>`:'')+
     (kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button> <button type="button" data-kream-leave>Leave mission</button></div></div>`:'')+
     `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection(`<button type="button" class="primary" data-hint-route>${navigation?.target.hint?'Hide route':'Show route on map'}</button> `)+
-    (walk?`<div class="objective-section"><h3>Exploring</h3><p class="memory-copy">${walk}</p></div>`:'')+(message?`<p class="shop-message" role="status">${message}</p>`:''));
+    (message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
   box.querySelector('[data-main-route]')?.addEventListener('click',()=>{if(routed){toggleObjectiveRoute(false);showObjectives();}else{toggleObjectiveRoute(true);closeModal();toggleMap(true);}});
   box.querySelector('[data-hint-route]')?.addEventListener('click',()=>{
@@ -2175,11 +2156,10 @@ function drawExpandedMap(){
   ensureMapDetail(world,refreshMapDetail);
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
   const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
-  const next=currentObjective();
   const position=[avatar.root.position.x,avatar.root.position.z];
   updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
-    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:a===next})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
+    known.map(point=>point.position),arrivalList.map(a=>({...a,reached:hasArrived(a.id),next:false})),avatar.root.rotation.y,{zoom:mapZoom,center:mapCenter??position,radius:mapRadius,navigation,jobMarkers:worldMarkerList,travelMarkers:travelMarkers()});
   mapDrawnAt=performance.now();mapDrawCost=mapDrawnAt-drawStart;
   if(mapView&&mapZoom==='corridor'){const {width,height}=expandedCanvas.getBoundingClientRect();mapWhole={width,height,radius:mapView.radius};}
   expandedCanvas.classList.toggle('pannable',Boolean(mapView?.center));
