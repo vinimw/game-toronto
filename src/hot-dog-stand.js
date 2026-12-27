@@ -1,25 +1,23 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {GATE} from './toronto-park-sign.js';
 
-// Spec 0211: the hot dog stand at the High Park gate. A street cart on the lawn east of the gate planting, facing Bloor St W.
-// Illustrative (not a surveyed object): a red cart with a striped umbrella, a steam tray and a sign. It sells one product, the hot
-// dog ($2, economy.js), straight from the action key (shops.js). Positions use the gate frame of toronto-park-sign.js.
+// Spec 0211: the hot dog stand inside High Park, on the lawn beside the main path just south of the north gate, its counter turned
+// to the path. Illustrative (not a surveyed object): a red cart with a striped umbrella, a steam tray and a sign. It sells one
+// product, the hot dog ($2, economy.js), straight from the action key (shops.js). Positions are local metres of the park frame.
 export const STAND_ID='hot-dog-stand';
-const beside=(along,back)=>[GATE.x+GATE.axis[0]*along-GATE.street[0]*back,GATE.z+GATE.axis[1]*along-GATE.street[1]*back];
-const facing=Math.atan2(GATE.street[0],GATE.street[1]); // local +Z (the counter side) towards Bloor
-const [standX,standZ]=beside(24,3.2);
-export const hotDogStand={x:standX,z:standZ,yaw:facing,width:1.9,depth:.95,height:1.0};
+export const hotDogStand={x:-11.6,z:-80,yaw:-Math.PI/2,width:1.9,depth:.95,height:1.0}; // yaw -90 deg: the counter (local +Z) faces west, to the path
+// Streaming bounds [west,north,east,south] around the cart (the sector loads only when she is near).
+export const hotDogStandBounds=[hotDogStand.x-8,hotDogStand.z-8,hotDogStand.x+8,hotDogStand.z+8];
 const round=n=>Math.round(n*100)/100;
 // The spot she buys from: in front of the counter, looking at it. The game's yaw: 0 faces north (-z).
 export function hotDogStandAnchors(stand=hotDogStand){
   const {x,z,yaw}=stand,out=[Math.sin(yaw)*1.9,Math.cos(yaw)*1.9];
   const position=[round(x+out[0]),round(z+out[1])];
-  return [{id:STAND_ID+':counter',label:'Hot dog stand · High Park gate',landmark:STAND_ID,position,yaw:round(Math.atan2(-(x-position[0]),-(z-position[1]))),content:'pending'}];
+  return [{id:STAND_ID+':counter',label:'Hot dog stand · High Park',landmark:STAND_ID,position,yaw:round(Math.atan2(-(x-position[0]),-(z-position[1]))),content:'pending'}];
 }
 export function hotDogStandObstacles(stand=hotDogStand){
   const {x,z,yaw,width,depth,height}=stand;
-  return [{id:'hot-dog-stand:cart',sector:'toronto-park-sign',kind:'wall',x,z,yaw,halfX:width/2+.1,halfZ:depth/2+.1,height}];
+  return [{id:'hot-dog-stand:cart',sector:'high-park-hot-dog-stand',kind:'wall',x,z,yaw,halfX:width/2+.1,halfZ:depth/2+.1,height}];
 }
 
 const colorize=(geometry,color)=>{
@@ -45,7 +43,7 @@ function signTexture(){
 
 export function buildHotDogStand(stand=hotDogStand){
   const {x,z,yaw,width,depth,height}=stand;
-  const root=new THREE.Group();root.name='toronto:hot-dog-stand';root.position.set(x,0,z);root.rotation.y=yaw;
+  const root=new THREE.Group();root.name='high-park:hot-dog-stand';root.position.set(x,0,z);root.rotation.y=yaw;
   const parts=[
     box(width,.12,depth,0,.42,0,0x4a4a4a), // chassis
     box(width,.5,depth,0,.73,0,0xb3261e), // red body

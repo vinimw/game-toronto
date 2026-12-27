@@ -5,6 +5,7 @@ import {sectorId} from './toronto-sectors.js';
 import {createWalkTest,overlapsPolygon} from './movement.js';
 import {torontoArrivals,reachedArrivals} from './toronto-objectives.js';
 import {spawnPoint} from './spawn-link.js';
+import {hotDogStandAnchors} from './hot-dog-stand.js'; // Spec 0211
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
@@ -308,6 +309,19 @@ async function startGame(){
       await manager.load('woodbine-beach','boardwalk',{keepProgress:true});
       boundaryToastAt=performance.now();
       showToast('Test link: you start on the sand at Woodbine Beach.');
+      afterFirstScene();
+      return;
+    }
+    // Spec 0211: `?spawn=hot-dog-stand` opens High Park with the character in front of the stand (owner test link).
+    if(/^hot-dog-stand(:counter)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
+      const spot=hotDogStandAnchors()[0];
+      await manager.load('high-park','toronto-gate',{keepProgress:true});
+      const [x,z]=spot.position;
+      avatar.root.position.set(x,stats.terrain?.at(x,z)??0,z);
+      avatar.root.rotation.y=current.yaw=spot.yaw;avatar.resetMotion();
+      Object.assign(view,current);recentering.reset();coupledRig.reset(spot.yaw);cameraClearance=null;
+      stats.streaming?.primeArrival?.([x,z]);boundaryToastAt=performance.now();
+      showToast('Test link: you start in front of the hot dog stand in High Park.');
       afterFirstScene();
       return;
     }
@@ -1044,7 +1058,17 @@ function refreshWorld(){
 function setupWorldInteractions(city,scene){
   worldMarkers?.dispose();worldMarkers=null;placedShops=[];homeDoor=null;jobPositions={};worldMarkerList=[];jobs=null;backpackSynced=false;backpackTried=null;backpackWaits=0;
   renderWallet();applyEffects(true);
-  if(!city?.landmarks||!scene){updateJobHud();if(avatar?.hasBackpack)avatar.setBackpackWorn(gameState.itemCount(PARCEL)>0);return;} // a region without the city's jobs: the bag still follows the parcel
+  if(!city?.landmarks||!scene){
+    updateJobHud();if(avatar?.hasBackpack)avatar.setBackpackWorn(gameState.itemCount(PARCEL)>0);
+    // Spec 0211: High Park has no city jobs, but the hot dog stand inside it is a shop (one product, bought from the action key).
+    if(scene&&manager.active?.id==='high-park'){
+      const anchors=hotDogStandAnchors();placedShops=resolveShops(anchors);
+      worldMarkers=createWorldMarkers();
+      for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
+      scene.add(worldMarkers.root);
+    }
+    return;
+  } // a region without the city's jobs: the bag still follows the parcel
   const anchors=spawnAnchors(city.landmarks);hintAnchors=anchors;
   placedShops=resolveShops(anchors);
   const stations=(city.corridorStations??[]).map(s=>({id:s.id,destination:s.destination}));
