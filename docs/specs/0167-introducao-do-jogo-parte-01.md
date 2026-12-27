@@ -36,3 +36,5 @@ Arquivos: `src/intro/*`, `public/assets/intro/*`, `src/characters/selection-scre
 
 ## Notas posteriores
 *(append-only)*
+
+- 2026-12-27: o balão do passo 03/03 ganhou mais respiro embaixo (spec 0190).

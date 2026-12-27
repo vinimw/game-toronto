@@ -195,13 +195,14 @@ export async function chooseCharacter({flags,greeting,intro=null}){
   if(intro?.length){
     const {createIntro}=await import('../intro/intro-screen.js');
     element.classList.add('intro-on');
-    view=createIntro({steps:intro,landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image,
+    view=createIntro({steps:intro,startAt:Number(flags?.get('step'))-1||0,landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image,
       reveal(step){
         revealed=step.last;
         element.classList.toggle('revealed',revealed);
-        if(revealed){start.querySelector('span').textContent=step.nextButton;layout();}
+        if(revealed){start.querySelector('span').textContent=step.nextButton;if(view)layout();}
       }});
     element.append(view.element);
+    if(revealed)layout(); // opened straight on the last step (?step=3)
   }
   for(const [id,button] of names)button.addEventListener('click',()=>select(id),{signal});
   start.addEventListener('click',confirm,{signal});

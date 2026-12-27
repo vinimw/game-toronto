@@ -24,11 +24,10 @@
 /* Figures: breathing, a hand that moves, blinking and little marks that pulse. */
 .il-fig{aspect-ratio:var(--w)/var(--h);transform-origin:50% 100%;animation:il-breathe 4.6s ease-in-out infinite}
 .il-fig>img,.il-fig .il-base{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.il-lid{position:absolute;border-radius:50%;background-repeat:no-repeat;rotate:var(--tilt);transform-origin:50% 0;scale:1 0;animation:il-blink 5.2s infinite}
-.il-lid:after{content:'';position:absolute;left:4%;right:4%;bottom:22%;height:46%;border-bottom:max(2px,calc(3.2*var(--u))) solid #2a1812;border-radius:0 0 50% 50%}
+.il-fig>.il-lid{position:absolute;inset:auto;display:block;opacity:0;animation:il-blink 5.2s infinite}
 .il-fig.front{z-index:2}
 @keyframes il-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.008,1.016)}}
-@keyframes il-blink{0%,93%,100%{scale:1 0}95.5%,97.5%{scale:1 1}}
+@keyframes il-blink{0%,93%,100%{opacity:0}95%,97%{opacity:1}}
 .il-ticks{--w:40;--h:46;height:calc(46*var(--u));pointer-events:none}
 .il-ticks i{position:absolute;left:50%;bottom:calc(-42*var(--u));width:calc(5*var(--u));height:calc(26*var(--u));margin-left:calc(-2.5*var(--u));border-radius:calc(3*var(--u));background:#ffd24d;transform-origin:50% 240%;animation:il-tick 1.8s ease-in-out infinite}
 .il-ticks i:nth-child(1){rotate:-42deg}.il-ticks i:nth-child(2){rotate:0deg;animation-delay:.15s;height:calc(32*var(--u))}.il-ticks i:nth-child(3){rotate:42deg;animation-delay:.3s}
@@ -99,12 +98,12 @@
 
 /* Scene C: the character choice */
 .il-bubble{position:absolute;inset:0;pointer-events:none}
-.il-bubble:before{content:'';position:absolute;left:calc(467*var(--u));top:calc(137*var(--u));width:calc(838*var(--u));height:calc(176*var(--u));border-radius:calc(32*var(--u));background:linear-gradient(180deg,#faf5ea,#f1e8d8);box-shadow:0 calc(10*var(--u)) calc(30*var(--u)) rgba(6,8,26,.4),inset 0 0 0 calc(3*var(--u)) rgba(255,255,255,.75)}
-.il-bubble:after{content:'';position:absolute;left:calc(512*var(--u));top:calc(305*var(--u));width:calc(48*var(--u));height:calc(48*var(--u));background:#f1e8d8;clip-path:polygon(0 0,100% 0,0 100%);filter:drop-shadow(0 calc(4*var(--u)) calc(4*var(--u)) rgba(6,8,26,.25))}
+.il-bubble:before{content:'';position:absolute;left:calc(467*var(--u));top:calc(137*var(--u));width:calc(838*var(--u));height:calc(194*var(--u));border-radius:calc(32*var(--u));background:linear-gradient(180deg,#faf5ea,#f1e8d8);box-shadow:0 calc(10*var(--u)) calc(30*var(--u)) rgba(6,8,26,.4),inset 0 0 0 calc(3*var(--u)) rgba(255,255,255,.75)}
+.il-bubble:after{content:'';position:absolute;left:calc(512*var(--u));top:calc(323*var(--u));width:calc(48*var(--u));height:calc(48*var(--u));background:#f1e8d8;clip-path:polygon(0 0,100% 0,0 100%);filter:drop-shadow(0 calc(4*var(--u)) calc(4*var(--u)) rgba(6,8,26,.25))}
 .il-art[data-scene="C"] .il-tab{--x:506;--y:106;--w:114;font-size:calc(21*var(--u));rotate:-5deg}
 .il-art[data-scene="C"] .il-title{--x:553;--y:146;font-size:calc(36*var(--u))}
-.il-art[data-scene="C"] .il-desc{--x:553;--y:210;--w:740;font-size:calc(19.5*var(--u));white-space:nowrap}
-.il-art[data-scene="C"] .il-high{--x:553;--y:244;--w:735;padding:calc(6*var(--u)) calc(20*var(--u)) calc(6*var(--u)) calc(18*var(--u));font-size:calc(21*var(--u));transform:none;border-radius:calc(8*var(--u))}
+.il-art[data-scene="C"] .il-desc{--x:553;--y:206;--w:740;font-size:calc(19.5*var(--u));white-space:nowrap}
+.il-art[data-scene="C"] .il-high{--x:553;--y:240;--w:728;padding:calc(6*var(--u)) calc(20*var(--u)) calc(6*var(--u)) calc(18*var(--u));font-size:calc(21*var(--u));transform:none;border-radius:calc(8*var(--u))}
 .il-art[data-scene="C"] .il .il-icon,.il .il-art[data-scene="C"] .il-icon{width:calc(40*var(--u));height:calc(30*var(--u));animation:none}
 .il-art[data-scene="C"] .il-fig{z-index:2}
 .il-art[data-scene="C"] .il-back{--x:45;--y:840;--w:172;height:calc(50*var(--u));font-size:calc(22*var(--u));color:#fff;background:rgba(14,16,34,.55);box-shadow:inset 0 0 0 calc(2.5*var(--u)) rgba(255,255,255,.75)}
@@ -141,7 +140,7 @@
   .il-art[data-scene="B"] .il-card{padding-bottom:calc(8*var(--u))}
   /* Scene C */
   .il-art[data-scene="C"]{gap:calc(8*var(--u))}
-  .il .il-bubble{order:1;padding:calc(24*var(--u)) calc(14*var(--u)) calc(12*var(--u)) calc(112*var(--u));margin-top:calc(26*var(--u))}
+  .il .il-bubble{order:1;padding:calc(24*var(--u)) calc(14*var(--u)) calc(20*var(--u)) calc(112*var(--u));margin-top:calc(26*var(--u))}
   .il .il-bubble .il-fig{position:absolute;order:0;left:calc(6*var(--u));bottom:0;top:auto;width:calc(104*var(--u));margin:0;z-index:2}
   .il-art[data-scene="C"] .il-tab{left:calc(112*var(--u))!important}
   .il .il-art[data-scene="C"] .il-back{position:absolute;left:10px;top:max(8px,env(safe-area-inset-top));bottom:auto;order:4;width:auto;height:calc(40*var(--u));font-size:calc(16*var(--u));padding:0 calc(16*var(--u)) 0 calc(8*var(--u));z-index:3}

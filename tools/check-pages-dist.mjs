@@ -24,6 +24,7 @@ const approved=new Set([
   'assets/selection/background-landscape.webp','assets/selection/background-portrait.webp',
   // Spec 0167: the intro's drawings, cut from the pictures sent by the owner.
   ...['duo','man-bust','woman-portrait','photo-1','photo-2'].map(name=>'assets/intro/'+name+'.webp'),
+  ...[['duo',4],['man',2],['portrait',2]].flatMap(([name,count])=>Array.from({length:count},(_,i)=>'assets/intro/lids/lid-'+name+'-'+i+'.webp')),
   // Spec 0182: the tutorial's tip cards (her and him, six poses each, full body), from the drawings made by the owner.
   ...['her','him'].flatMap(who=>['wave','explain','point','thumb','postcard','playful'].map(pose=>'assets/tutorial/tip-'+who+'-'+pose+'.webp')),
   'assets/tutorial/example-postcard.webp', // the example postcard of tip 3
