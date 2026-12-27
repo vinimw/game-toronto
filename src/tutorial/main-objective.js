@@ -9,21 +9,27 @@ export const PLACES={
 };
 
 export function createMainObjective({progress,save,places=PLACES}){
-  const raw=()=>{const o=progress().mainObjective;return o&&typeof o==='object'&&!Array.isArray(o)&&places[o.id]?o:null;};
+  // Spec 0183: a place made on the spot (the delivery pickup a shop offers) is saved with the objective, so it survives a reload.
+  const valid=place=>Boolean(place)&&typeof place.name==='string'&&typeof place.text==='string'&&typeof place.reached==='string'&&Array.isArray(place.destination)&&place.destination.length===2&&place.destination.every(Number.isFinite)&&Number.isFinite(place.arrivalRadius);
+  const raw=()=>{const o=progress().mainObjective;return o&&typeof o==='object'&&!Array.isArray(o)&&(places[o.id]||valid(o.place))?o:null;};
+  const placeOf=o=>places[o.id]??o.place;
   return {
-    // Gives the player a place to go to. A place she already reached is not given again.
-    give(id){
+    // Gives the player a place to go to. A place she already reached is not given again. `place` (id starting with `custom:`) is a place made on the spot.
+    give(id,place=null){
+      if(place){if(!valid(place))return false;progress().mainObjective={id,state:'active',place:{...place}};save();return true;}
       if(!places[id])return false;
       const o=raw();if(o?.id===id&&o.state==='done')return false;
       progress().mainObjective={id,state:'active'};save();return true;
     },
     // The place now, or null when there is none (never given, or reached).
-    current(){const o=raw();return o?.state==='active'?places[o.id]:null;},
+    current(){const o=raw();return o?.state==='active'?placeOf(o):null;},
     // Marks it reached; true only the first time.
-    complete(){const o=raw();if(o?.state!=='active')return false;progress().mainObjective={id:o.id,state:'done'};save();return true;},
+    complete(){const o=raw();if(o?.state!=='active')return false;const {place}=o;progress().mainObjective={id:o.id,state:'done',...(place?{place}:{})};save();return true;},
+    // Spec 0188: drops the objective when its id starts with `prefix` (a hint mission given up); true when something was dropped.
+    clearIf(prefix){const o=raw();if(!o||!String(o.id).startsWith(prefix))return false;delete progress().mainObjective;save();return true;},
     // Is `position` ([x,z]) within reach of the place?
     reached(position){const p=this.current();return Boolean(p)&&Math.hypot(p.destination[0]-position[0],p.destination[1]-position[1])<=p.arrivalRadius;},
     // The map's target for the route (what a click on a place on the map selects).
-    target(){const p=this.current();return p?{id:'objective:'+p.id,name:p.name,destination:p.destination,arrivalRadius:p.arrivalRadius,objective:true}:null;},
+    target(){const p=this.current();return p?{id:'objective:'+p.id,name:p.name,destination:p.destination,entrance:p.destination,arrivalRadius:p.arrivalRadius,objective:true}:null;},
   };
 }
