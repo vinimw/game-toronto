@@ -45,7 +45,7 @@ const world=torontoGround(JSON.parse(await readFile('public/data/toronto-terrain
 // Spec 0080: the Eglinton West models meet the runtime ground, streets regraded (map-loader.js passes the same roads).
 const overview=city.overview?.file?JSON.parse(await readFile('public/'+city.overview.file,'utf8')):null;
 const streetWorld=overview?torontoGround(JSON.parse(await readFile('public/data/toronto-terrain.json','utf8')),city.terrainBox,{underpasses:city.underpasses??[],cutWalls:city.cutWalls??[],roads:(overview.roads??[]).filter(r=>!r.walk)}):world;
-const REGRADED=new Set(['bishop-strachan','north-toronto-collegiate','ntci-athletics','st-monicas-church','ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre','street-grill-bar','japanese-yakitori-izakaya']); // spec 0083: Baldwin St is regraded too
+const REGRADED=new Set(['rogers-centre','bishop-strachan','north-toronto-collegiate','ntci-athletics','st-monicas-church','ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre','street-grill-bar','japanese-yakitori-izakaya']); // spec 0083: Baldwin St is regraded too
 const byId=Object.fromEntries(data.landmarks.map(l=>[l.id,l]));
 // Far models only where the landmark reads from far away (the tower, the stadium roof).
 const builders={'cn-tower':[buildCnTower,['near','far']],'rogers-centre':[buildRogersCentre,['near','far']],
