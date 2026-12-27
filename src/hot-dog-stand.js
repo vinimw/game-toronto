@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GATE} from './toronto-park-sign.js';
 
-// Spec 0210: the hot dog stand at the High Park gate. A street cart on the lawn east of the gate planting, facing Bloor St W.
+// Spec 0211: the hot dog stand at the High Park gate. A street cart on the lawn east of the gate planting, facing Bloor St W.
 // Illustrative (not a surveyed object): a red cart with a striped umbrella, a steam tray and a sign. It sells one product, the hot
 // dog ($2, economy.js), straight from the action key (shops.js). Positions use the gate frame of toronto-park-sign.js.
 export const STAND_ID='hot-dog-stand';

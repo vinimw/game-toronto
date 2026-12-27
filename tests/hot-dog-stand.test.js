@@ -1,4 +1,4 @@
-// Spec 0210: the hot dog stand at the High Park gate.
+// Spec 0211: the hot dog stand at the High Park gate.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PRODUCTS,EFFECTS,PRICES,createEconomy} from '../src/economy.js';

@@ -41,7 +41,7 @@ import {exhibitionAnchors} from './exhibition-place.js'; // Spec 0133
 import {midwayAnchors} from './cne-midway.js'; // Spec 0174
 import {busAnchors} from './bus/bus-line.js'; // Spec 0204
 import {campusAnchors} from './uoft-campus.js'; // spec 0147
-import {hotDogStandAnchors} from './hot-dog-stand.js'; // Spec 0210
+import {hotDogStandAnchors} from './hot-dog-stand.js'; // Spec 0211
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];

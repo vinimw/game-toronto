@@ -5,7 +5,7 @@ import {placeStation,stationMassing,stationModelKey} from './high-park-station.j
 import {entranceGate,entranceTrees} from './north-entrance-art.js';
 import {EDGE_VARIANTS,buildEdgeForest,parkEdgeObstacles,parkEdgeTrees,selectEdgeTrees} from './toronto-park-edge.js';
 import {buildParkSign,parkSign} from './toronto-park-sign.js';
-import {buildHotDogStand,hotDogStand} from './hot-dog-stand.js'; // Spec 0210
+import {buildHotDogStand,hotDogStand} from './hot-dog-stand.js'; // Spec 0211
 import {activeGround,groundY,setActiveGround} from './toronto-ground.js';
 import {buildPortal} from './portal-arch.js';
 import {GATE_AURA,insideAura} from './regions.js';
@@ -200,7 +200,7 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
   const edgeTrees=parkEdgeTrees(world.city?.parkEdge,world.features);
   obstacles.push(...parkEdgeObstacles(edgeTrees,world.bbox));
   const sign=buildParkSign();sign.root.position.y+=groundY(parkSign.x,parkSign.z);scene.add(sign.root);obstacles.push(...sign.obstacles);
-  const stand=buildHotDogStand();stand.root.position.y+=groundY(hotDogStand.x,hotDogStand.z);scene.add(stand.root);obstacles.push(...stand.obstacles); // Spec 0210: hot dogs at the gate
+  const stand=buildHotDogStand();stand.root.position.y+=groundY(hotDogStand.x,hotDogStand.z);scene.add(stand.root);obstacles.push(...stand.obstacles); // Spec 0211: hot dogs at the gate
   // The bluish aura in the gate's arch: touching it offers the way into High Park (regions.js).
   const aura=buildPortal({box:GATE_AURA,variant:'park',label:'High Park'});aura.root.position.y+=groundY(...GATE_AURA.center);scene.add(aura.root);
   let lastTick=performance.now();

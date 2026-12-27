@@ -12,7 +12,7 @@ export const SHOPS=Object.freeze([
   // Spec 0127: a single product, bought straight from the action key. Its memory comes later: a memory with the trigger
   // {type:'purchase',locationId:'kream',productId:'ddujjonku'} (the event in interaction-descriptors.js) unlocks on this purchase.
   {id:'kream',name:'Kream',kind:'bakery',anchor:'shop:kream',district:'Yonge St, Downtown',products:['ddujjonku'],approved:true},
-  // Spec 0210: the cart at the High Park gate (Bloor St W). One product, bought straight from the action key.
+  // Spec 0211: the cart at the High Park gate (Bloor St W). One product, bought straight from the action key.
   {id:'hot-dog-stand',name:'Hot dog stand',kind:'stand',anchor:'hot-dog-stand:counter',district:'High Park gate',products:['hot-dog'],approved:true},
   {id:'sake-bar-kushi',name:'Sake Bar Kushi',kind:'bar',anchor:'sake-bar-kushi:entrance',district:'Midtown',products:['beer'],approved:false},
   {id:'japanese-yakitori-izakaya',name:'Japanese Yakitori Izakaya',kind:'bar',anchor:'japanese-yakitori-izakaya:entrance',district:'Chinatown',products:['beer'],approved:false},

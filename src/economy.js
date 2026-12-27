@@ -35,7 +35,7 @@ export const PRODUCTS=Object.freeze({
   'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Meal consumed · 2× Speed Boost'},
   // Spec 0127: the one thing Kream sells (the chewy Dubai cookie, 두쫀쿠, in the owner's spelling). Food, so it gives the meal boost. Price ESTIMATED.
   'ddujjonku':{id:'ddujjonku',name:'Ddujjonku',properName:true,price:PRICES.dessert,policy:'consume',effect:'meal-boost',done:'Ddujjonku consumed · 2× Speed Boost'},
-  // Spec 0210: the hot dog stand at the High Park gate. Food: the meal boost (2× for 10 minutes), eaten on the spot.
+  // Spec 0211: the hot dog stand at the High Park gate. Food: the meal boost (2× for 10 minutes), eaten on the spot.
   'hot-dog':{id:'hot-dog',name:'Hot dog',price:PRICES.hotDog,policy:'consume',effect:'meal-boost',done:'Hot dog eaten · 2× Speed Boost for 10 min'},
   // Spec 0118 (V20): delivered to the apartment; a delivery costs and feeds like any restaurant meal.
   'tteokbokki':delivery('tteokbokki','Tteokbokki'),

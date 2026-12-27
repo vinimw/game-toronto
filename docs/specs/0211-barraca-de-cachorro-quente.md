@@ -1,4 +1,4 @@
-# 0210 · Barraca de cachorro-quente no portão do High Park
+# 0211 · Barraca de cachorro-quente no portão do High Park
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-27
