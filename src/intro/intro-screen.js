@@ -16,25 +16,20 @@ const CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.
 const COMPASS='<svg class="il-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="26" r="17" fill="#f6dfa2" stroke="#b07a2a" stroke-width="3"/><circle cx="24" cy="26" r="12" fill="#fff6dc" stroke="#d9a84a" stroke-width="1.5"/><path d="M24 14l5 12-5 3-5-3z" fill="#d6372f"/><path d="M24 38l-5-12 5-3 5 3z" fill="#4a5a68"/><circle cx="24" cy="26" r="2" fill="#b07a2a"/><rect x="21" y="5" width="6" height="6" rx="2" fill="#b07a2a"/></svg>';
 const PAD='<svg class="il-icon" viewBox="0 0 48 32" aria-hidden="true"><path d="M12 3h24c6 0 9 6 10 14s-2 13-6 13c-3 0-4-3-7-6H15c-3 3-4 6-7 6-4 0-7-5-6-13S6 3 12 3z" fill="#2c2a30"/><path d="M13 11v8M9 15h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="33" cy="12" r="2.4" fill="#fff"/><circle cx="38" cy="17" r="2.4" fill="#fff"/></svg>';
 
-// Where the eyes are in each cutout (picture pixels: cx, cy, rx, ry, tilt) and where to copy bare skin from (dx, dy), so a lid can close over them now and then.
+// Each eye has a closed-eye patch cut for it (tools in the spec): [x, y, w, h] inside the cutout, in picture pixels. The
+// patch is the face's own skin, smoothed, with a curved lash line, and fades in over the open eye for a blink.
+// `top` is where the cutout's flat bottom edge sits (the balloon's bottom edge for the woman).
 const FIGURES={
-  duo:{src:'duo.webp',x:480,y:95,w:760,h:415,
-    eyes:[[722,272,30,19,-14,3,36],[794,244,19,23,-22,-35,-3],[915,248,21,18,0,24,-33],[980,226,24,19,-8,-45,-9]]},
-  man:{src:'man-bust.webp',x:235,y:120,w:485,h:663,
-    eyes:[[458,313,26,23,0,35,-42],[540,287,24,23,-6,-45,-12]]},
-  portrait:{src:'woman-portrait.webp',x:280,y:90,w:280,h:224,
-    eyes:[[383,199,23,14,-14,2,27],[436,179,13,15,-18,-26,-3]]},
+  duo:{src:'duo.webp',x:480,y:95,w:760,h:415,eyes:[[198,146,84,64],[283,107,71,75],[403,120,65,62],[471,105,58,58]]},
+  man:{src:'man-bust.webp',x:235,y:120,w:485,h:663,eyes:[[183,157,77,72],[269,132,71,72]]},
+  portrait:{src:'woman-portrait.webp',x:280,y:90,w:280,h:224,top:107,eyes:[[67,82,71,55],[129,61,55,56]]},
 };
 const pct=(v,total)=>(v/total*100).toFixed(3)+'%';
 
 function figure(name,extra=''){
   const f=FIGURES[name];
-  // The lid is a patch of the cheek below the eye, so it matches the drawing's own skin and shading.
-  const eyes=f.eyes.map(([cx,cy,rx,ry,tilt,dx,dy],i)=>{
-    const lw=rx*2,lh=ry*2,sx=cx-rx-f.x,sy=cy-ry-f.y,fromX=Math.max(0,Math.min(f.w-lw,sx+dx)),from=Math.max(0,Math.min(f.h-lh,sy+dy));
-    return `<i class="il-lid" style="left:${pct(sx,f.w)};top:${pct(sy,f.h)};width:${pct(lw,f.w)};height:${pct(lh,f.h)};--tilt:${tilt}deg;background-image:url('${A(f.src)}');background-size:${pct(f.w,lw)} ${pct(f.h,lh)};background-position:${pct(fromX,f.w-lw)} ${pct(from,f.h-lh)};animation-delay:${(i%2)*.04}s"></i>`;
-  }).join('');
-  return `<div class="il-fig p ${extra}" style="--x:${f.x};--y:${f.y};--w:${f.w};--h:${f.h}"><img class="il-base" src="${A(f.src)}" alt="">${eyes}</div>`;
+  const lids=f.eyes.map(([x,y,w,h],i)=>`<img class="il-lid" src="${A('lids/lid-'+name+'-'+i+'.webp')}" alt="" style="left:${pct(x,f.w)};top:${pct(y,f.h)};width:${pct(w,f.w)};height:${pct(h,f.h)};animation-delay:${(i%2)*.04}s">`).join('');
+  return `<div class="il-fig p ${extra}" style="--x:${f.x};--y:${f.top??f.y};--w:${f.w};--h:${f.h}"><img class="il-base" src="${A(f.src)}" alt="">${lids}</div>`;
 }
 
 const sentences=text=>text.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g)?.map(s=>s.trim())??[text];

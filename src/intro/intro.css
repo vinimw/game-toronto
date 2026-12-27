@@ -24,11 +24,10 @@
 /* Figures: breathing, a hand that moves, blinking and little marks that pulse. */
 .il-fig{aspect-ratio:var(--w)/var(--h);transform-origin:50% 100%;animation:il-breathe 4.6s ease-in-out infinite}
 .il-fig>img,.il-fig .il-base{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.il-lid{position:absolute;border-radius:50%;background-repeat:no-repeat;rotate:var(--tilt);transform-origin:50% 0;scale:1 0;animation:il-blink 5.2s infinite}
-.il-lid:after{content:'';position:absolute;left:4%;right:4%;bottom:22%;height:46%;border-bottom:max(2px,calc(3.2*var(--u))) solid #2a1812;border-radius:0 0 50% 50%}
+.il-fig>.il-lid{position:absolute;inset:auto;display:block;opacity:0;animation:il-blink 5.2s infinite}
 .il-fig.front{z-index:2}
 @keyframes il-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.008,1.016)}}
-@keyframes il-blink{0%,93%,100%{scale:1 0}95.5%,97.5%{scale:1 1}}
+@keyframes il-blink{0%,93%,100%{opacity:0}95%,97%{opacity:1}}
 .il-ticks{--w:40;--h:46;height:calc(46*var(--u));pointer-events:none}
 .il-ticks i{position:absolute;left:50%;bottom:calc(-42*var(--u));width:calc(5*var(--u));height:calc(26*var(--u));margin-left:calc(-2.5*var(--u));border-radius:calc(3*var(--u));background:#ffd24d;transform-origin:50% 240%;animation:il-tick 1.8s ease-in-out infinite}
 .il-ticks i:nth-child(1){rotate:-42deg}.il-ticks i:nth-child(2){rotate:0deg;animation-delay:.15s;height:calc(32*var(--u))}.il-ticks i:nth-child(3){rotate:42deg;animation-delay:.3s}
