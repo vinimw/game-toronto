@@ -875,7 +875,7 @@ $('action-btn').addEventListener('click',interact);
 // Spec 0099: the 512 St Clair streetcar. streetcar-ride.js decides when she may step in or out; this moves her with the car, turns the
 // camera with it and writes the labels. Riding locks her movement, not the camera.
 let streetcarAction=null,streetcarCheck=0,streetcarSaved=null;
-// Spec 0199: two lines can be boarded, the 512 on St Clair Ave and the 510 on Spadina Ave. `streetcarService()` is the one she rides now.
+// Spec 0202: two lines can be boarded, the 512 on St Clair Ave and the 510 on Spadina Ave. `streetcarService()` is the one she rides now.
 const streetcarServices=()=>[stats?.streaming?.streetcar,stats?.streaming?.spadinaCar].filter(Boolean);
 const streetcarService=()=>streetcarServices().find(s=>s.ride.active)??null;
 const ridingStreetcar=()=>Boolean(streetcarService());
