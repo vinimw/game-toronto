@@ -2322,7 +2322,7 @@ function animate(now){
   const right=sitting?0:inputRight,forward=sitting?0:inputForward;
   const coupled=usesCoupledRig();
   if(blocked)coupledRig.endKeyboardGesture();
-  const turn=coupled&&!blocked?coupledRig.step({right,forward,dt,yaw:view.yaw,
+  const turn=coupled&&!blocked&&!seatLocked?coupledRig.step({right,forward,dt,yaw:view.yaw,
     manualYaw:current.yaw,dragging:controls.isCameraDragging(),keyboard:keyboard&&!sitting}):null;
   const blend=-Math.expm1(-dt*cameraSettings.orbit);
   if(turn){
@@ -2370,8 +2370,9 @@ function animate(now){
       avatar.root.rotation.y=advanceCameraYaw(avatar.root.rotation.y,motion.heading,dt,{rate:9});
   }
   if(toSeat)avatar.root.rotation.y=toSeat.yaw;
+  else if(riverdaleSit.locked)avatar.root.rotation.y=SEAT.yaw; // sitting: the body stays square to the sun whatever the mouse does
   if(riverdaleSit.locked){ // the camera stays behind her, looking at the sun she sits facing; a drag, a pinch or a wheel does nothing
-    view.yaw=current.yaw=advanceCameraYaw(view.yaw,SEAT.yaw,dt,{rate:2.2});
+    view.yaw=current.yaw=riverdaleSit.phase==='sitting'?SEAT.yaw:advanceCameraYaw(view.yaw,SEAT.yaw,dt,{rate:2.2});
     seatCamera??={pitch:current.pitch,distance:current.distance,lookUp:current.lookUp};
     current.pitch=seatCamera.pitch;current.distance=seatCamera.distance;current.lookUp=seatCamera.lookUp;
   }else seatCamera=null;
