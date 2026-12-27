@@ -36,3 +36,15 @@ Pedido do dono: nas partes com streetcar, criar pontos em alguns lugares e conse
 
 ## Notas posteriores
 *(append-only)*
+
+### Revisão 1 (2026-12-27): paradas e trilhos como na St Clair
+Feedback do dono: "os pontos e os trilhos não ficaram legais igual temos lá na região de St Clair". Na primeira versão ela ficava em pé no asfalto, com uma tira de tinta e um poste no meio da rua.
+
+1. **Plataforma de verdade em cada parada** (`buildStreetcarStops`): ilha elevada de 0,2 m com guia, rampas de 2,2 m nas pontas, faixa tátil, grade do lado dos carros, abrigo com banco, mapa e placa, lixeira e poste com o nome, como na St Clair. Ela fica ao lado dos trilhos, do lado das portas (1,3 a 3,55 m do eixo do trilho, comprimento do OSM, no máximo 42 m). O centro das pistas de carros da Spadina fica a pelo menos 5,7 m do trilho, então a ilha não invade as faixas (medido em Dundas e Queen).
+2. **O chão acompanha** (`platformAt` em `streetcar-line.js`): os pés dela sobem na ilha e nas rampas; a descida do carro cai na ilha. A ilha só se alcança pelas pontas (grade do lado dos carros), a partir das faixas de pedestre que ficam junto de cada parada.
+3. **Canteiros e rede aérea como na St Clair:** canteiros com guia e plantas ao longo dos dois lados dos trilhos, fora das paradas, dos cruzamentos e da rampa; postes de rede a cada 36 m entre os trilhos. Só valem onde os dois trilhos mantêm 1,64 m do eixo (`aligned`); na Spadina Crescent e onde a via foi acrescentada pelo importador eles somem, para não cair em faixa de carros.
+4. Embarque e descida nos dois sentidos continuam iguais (reverificado no jogo); GPS e semáforos não foram tocados.
+
+**Alternativa descartada:** mover as faixas de carros para abrir espaço (0138, 0185 e as rotas do GPS dependem delas).
+
+**Validação:** `tests/spadina.test.js` (teste novo: ilha em todas as paradas, canteiros e postes; 10 testes), `tests/st-clair-streetcar.test.js` e `english-only` passam. No jogo (Chromium com GPU): capturas de cima e ao nível da rua em Dundas Street West (Chinatown), Queen Street West e Bremner Boulevard, e embarque, viagem e descida nos dois sentidos em Dundas.

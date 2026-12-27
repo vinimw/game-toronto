@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {Batch,place,bar} from './toronto-batch.js';
 import {groundY} from './toronto-ground.js';
-import {PLATFORM,MEDIAN,TUNNEL} from './streetcar-line.js';
+import {PLATFORM,MEDIAN,TUNNEL,ROUTE_PLATFORM} from './streetcar-line.js';
 
 const SLAB=0xc3bfb6,EDGE=0x9d9991,TACTILE=0xe6b92a,KERB=0xb5b1a8,GRASS=0x76854e,SOIL=0x5a4636,METAL=0x3b4145,RED=0xc8102e,BENCH=0x8a6a49,POLE=0x59605f;
 const SHRUBS=[0x4f7440,0x5f8547,0x3f6339,0x86955a],BLOOMS=[0xb06aa0,0xe0c04a,0xd8d3e6,0xc65a4a];
@@ -25,7 +25,9 @@ export function buildStreetcarStops(line,bounds,{sector='toronto-streetcar',qual
   const root=new THREE.Group();root.name='toronto:streetcar-stops';
   const solid=new Batch(),glass=new Batch(),box=new THREE.BoxGeometry(1,1,1),cylinder=new THREE.CylinderGeometry(1,1,1,8),blob=new THREE.IcosahedronGeometry(1,quality==='low'?0:1);
   const obstacles=[],textures=[];
-  const at=(d,r)=>line.axis.at(d,r),Y=(d,r)=>{const p=at(d,r);return height(p.x,p.z);};
+  // The frame the helpers measure in: the avenue's axis, or (spec 0202, a street OSM maps as it is) the track itself while its platforms are built.
+  let base=line.axis;
+  const at=(d,r)=>base.at(d,r),Y=(d,r)=>{const p=at(d,r);return height(p.x,p.z);};
   const V=(d,r,y)=>{const p=at(d,r);return [p.x,y,p.z];};
   const yaw=d=>{const p=at(d);return Math.atan2(-p.dz,p.dx);};
   const put=(d,r,y,size,color,batch=solid,shape=box)=>{const p=at(d,r);batch.add(shape,place(p.x,y,p.z,yaw(d),size),color);};
@@ -57,8 +59,11 @@ export function buildStreetcarStops(line,bounds,{sector='toronto-streetcar',qual
     }
   }
   // ---- Platforms ----
-  for(const platform of line.finished?line.platforms:[]){
+  const own=!line.finished; // spec 0202: Spadina Ave's platforms are measured from its track, on the doors' side
+  for(const platform of line.platforms){
     const stop=line.stops.find(q=>q.platform===platform);
+    base=own?line.route:line.axis;
+    const inner=own?ROUTE_PLATFORM.inner:PLATFORM.inner,outer=own?ROUTE_PLATFORM.outer:PLATFORM.outer,shift=inner-PLATFORM.inner,half=own?Math.min(ROUTE_PLATFORM.half,Math.max(16,platform.half)):0;
     if(!platform.s){
       // St Clair Station's loop: a paved platform beside the track, with its sign.
       const p=line.route.at(platform.routeS,3.5);if(!inside(p))continue;
@@ -71,22 +76,22 @@ export function buildStreetcarStops(line,bounds,{sector='toronto-streetcar',qual
       }
       signs(stop,p.x,y,p.z,along);continue;
     }
-    const [a,b]=platform.s,side=platform.side,lift=d=>PLATFORM.height*Math.max(0,Math.min(1,Math.min(d-a,b-d)/PLATFORM.ramp));
+    const [a,b]=own?[stop.s-half,stop.s+half]:platform.s,side=own?1:platform.side,lift=d=>PLATFORM.height*Math.max(0,Math.min(1,Math.min(d-a,b-d)/PLATFORM.ramp));
     const mid=(a+b)/2;
     // The slopes at both ends and the level part between them are cut at the same places as her feet (`platformAt`).
     for(const [p,q] of [[a,a+PLATFORM.ramp],[a+PLATFORM.ramp,b-PLATFORM.ramp],[b-PLATFORM.ramp,b]]){
-      strip(side,p,q,PLATFORM.inner,PLATFORM.outer,lift,SLAB,EDGE);
-      strip(side,p,q,PLATFORM.inner+.06,PLATFORM.inner+.62,d=>lift(d)+.012,TACTILE,null);
+      strip(side,p,q,inner,outer,lift,SLAB,EDGE);
+      strip(side,p,q,inner+.06,inner+.62,d=>lift(d)+.012,TACTILE,null);
     }
     // Railing on the traffic side, open at both ends.
-    const r=side*(PLATFORM.outer-.1),from=a+PLATFORM.ramp+.4,to=b-PLATFORM.ramp-.4;
+    const r=side*(outer-.1),from=a+PLATFORM.ramp+.4,to=b-PLATFORM.ramp-.4;
     for(let d=from;d<=to+.01;d+=(to-from)/Math.round((to-from)/2)){if(!inside(at(d,r)))continue;put(d,r,Y(d,r)+lift(d)+.55,[.06,1.1,.06],METAL);}
     for(let d=from;d<to-.01;d+=STEP){const f=Math.min(to,d+STEP),m=(d+f)/2;if(!inside(at(m,r)))continue;
       for(const h of [.55,.82,1.1])solid.add(box,bar(V(d,r,Y(d,r)+PLATFORM.height+h),V(f,r,Y(f,r)+PLATFORM.height+h),.05),METAL);
       put(m,r,Y(m,r)+PLATFORM.height+.3,[f-d-.1,.42,.025],0x9fb0b4,glass);
       const p=at(m,r);obstacles.push({id:`streetcar:rail:${platform.osmId}:${Math.round(m)}`,sector,kind:'furniture',x:p.x,z:p.z,halfX:(f-d)/2,halfZ:.05,yaw:yaw(m),height:1.1});}
-    const c=at(mid,side*4.7);if(!inside(c))continue;
-    const y=Y(mid,side*4.7)+PLATFORM.height,p=(u,v)=>[mid+u,side*v];
+    const c=at(mid,side*(4.7+shift));if(!inside(c))continue;
+    const y=Y(mid,side*(4.7+shift))+PLATFORM.height,p=(u,v)=>[mid+u,side*(v+shift)];
     if(platform.shelter){
       // Between the second and third doors: posts, a curved-looking roof in two slabs, glass at the back and the ends, a bench.
       for(const u of [-3.4,-1.15,1.15,3.4])for(const v of [5.05,4.2]){if(v===4.2&&Math.abs(u)<2)continue;put(...p(u,v),y+1.25,[.08,2.5,.08],METAL);}
@@ -99,20 +104,10 @@ export function buildStreetcarStops(line,bounds,{sector='toronto-streetcar',qual
       const g=at(...p(-.6,4.86));obstacles.push({id:'streetcar:bench:'+platform.osmId,sector,kind:'furniture',x:g.x,z:g.z,halfX:1.3,halfZ:.16,yaw:yaw(mid),height:.5});
     }
     put(...p(8.2,5),y+.45,[.45,.9,.4],0x4b5357);put(...p(8.2,5),y+.93,[.5,.06,.45],0x2d3336);                               // a bin
-    const post=at(...p(side*-10,4.95));signs(stop,post.x,y,post.z,yaw(mid));
+    const post=at(...p((own?-1:side)*-10,4.95));signs(stop,post.x,y,post.z,yaw(mid));
     if(platform.shelter)plate(stop,...p(0,3.93),y+2.72,side);
   }
-  // Spec 0202: a street OSM maps as it is (Spadina Ave) has no finished platforms, so each stop gets what marks it: a yellow tactile strip along the
-  // car's door side, where the OSM platform is, and the red and white pole with the stop's name, just ahead of where the car's nose stops.
-  if(!line.finished)for(const stop of line.stops){
-    const point=(u,r)=>line.route.at(stop.s+u,r),mark=point(0,2.5);if(!inside(mark))continue;
-    const run=point(-1,0),ahead=point(1,0),along=Math.atan2(-(ahead.z-run.z),ahead.x-run.x);
-    for(let u=-14;u<14;u+=2){
-      const quad=[point(u,1.5),point(u+2,1.5),point(u+2,2.1),point(u,2.1)].map(q=>[q.x,height(q.x,q.z)+.075,q.z]);
-      solid.quad(...quad,TACTILE,[0,1,0]);
-    }
-    const q=point(-17.5,3.4);if(inside(q))signs(stop,q.x,height(q.x,q.z),q.z,along);
-  }
+  base=line.axis;
   // The stop's pole: the red and white sign with the route number.
   function signs(stop,x,y,z,along){
     solid.add(cylinder,place(x,y+1.45,z,0,[.04,2.9,.04]),METAL);

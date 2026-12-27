@@ -10,6 +10,10 @@ export const DOOR_OPEN_SECONDS=5;                 // fully open, so there is tim
 const DOOR_MOVE_SECONDS=.9;
 export const PLATFORM={inner:3.05,outer:5.3,height:.2,ramp:2.2}; // from the axis; its ends slope down to the crosswalk
 export const MEDIAN={inner:3.3,outer:5.25,height:.14};
+// Spec 0202: the same platform for a street OSM maps as it is (Spadina Ave): measured from the track's own centre line, on the side of the doors
+// (its tracks are 1.64 m from the axis, so these are PLATFORM's numbers less 1.75 m), with the stop's own length.
+export const ROUTE_PLATFORM={inner:1.3,outer:3.55,height:.2,ramp:2.2,half:21};
+const ALIGN=.4; // how far (m) a track may stray from the axis' usual offset before the planted median and the poles give way
 // The ramp down to St Clair West's underground station: `length` metres of ramp before the portal, `depth` at the portal, `inside` the piece of tunnel drawn.
 export const TUNNEL={length:78,depth:5,half:3.6,inside:64,clear:4.2};
 // St Clair Station's own platform is inside the station building, which the game does not open: the cars stop this many metres further along the
@@ -70,7 +74,7 @@ export function createLine(data,ground=()=>0){
     }
     const mid=(p.s[0]+p.s[1])/2,side=p.direction==='east'?1:-1,c=axis.at(mid,1.75*side);
     const q=side>0?route.project([c.x,c.z],0,middle):route.project([c.x,c.z],middle,route.length);
-    return {...p,side,routeS:q.s,half:(p.s[1]-p.s[0])/2};
+    return {...p,side,routeS:q.s,half:(p.s[1]-p.s[0])/2,shelter:p.shelter??!finished};
   });
   const stops=platforms.map(p=>({s:p.routeS,name:p.name==='Tweedsmuir Ave'?names.tunnel:p.name,cross:p.name,direction:p.direction,platform:p})).sort((a,b)=>a.s-b.s);
   stops.forEach((stop,i)=>{stop.index=i;stop.last=i===stops.length-1;});
@@ -83,7 +87,17 @@ export function createLine(data,ground=()=>0){
   const inside=s=>{if(s>200&&s<route.length-200)return 0;const p=route.at(s),q=axis.project([p.x,p.z]);return Math.max(0,Math.min(...tunnels.map(t=>t.down(q.s)-TUNNEL.length)));};
   // Platform floors for her feet: [height above the ground] or 0.
   const platformAt=(x,z)=>{
-    if(!finished)return 0;
+    if(!finished){ // spec 0202: the platform runs along the track on the doors' side, from where the stop is
+      for(const stop of stops){
+        const c=route.at(stop.s),half=Math.min(ROUTE_PLATFORM.half,Math.max(16,stop.platform.half));
+        if(Math.abs(c.x-x)>half+8||Math.abs(c.z-z)>half+8)continue;
+        const q=route.project([x,z],stop.s-half,stop.s+half);
+        if(q.r<ROUTE_PLATFORM.inner||q.r>ROUTE_PLATFORM.outer)continue;
+        const e=Math.min(q.s-(stop.s-half),stop.s+half-q.s);if(e<=0)continue;
+        return ROUTE_PLATFORM.height*Math.min(1,e/ROUTE_PLATFORM.ramp);
+      }
+      return 0;
+    }
     const q=axis.project([x,z]);
     for(const p of platforms){
       if(!p.s||Math.sign(q.r)!==p.side)continue;
@@ -104,13 +118,21 @@ export function createLine(data,ground=()=>0){
     if(to-s>4)out.push([s,to]);
     return out;
   };
-  const medians=finished?[1,-1].flatMap(side=>free(side).map(([a,b])=>({side,s:[a,b]}))):[];
+  // Spec 0202: on a street OSM maps as it is, the median and the poles only stand where both tracks keep their usual 1.64 m from the axis.
+  const aligned=(s,side)=>{const p=axis.at(s,side*1.64);return route.project([p.x,p.z]).d<ALIGN;};
+  const alignedRuns=(a,b,side)=>{
+    const out=[];let start=null;
+    for(let s=a;s<=b+.01;s+=3){const ok=aligned(Math.min(s,b),side);if(ok&&start===null)start=s;if(!ok&&start!==null){if(s-3-start>4)out.push([start,s-3]);start=null;}}
+    if(start!==null&&b-start>4)out.push([start,b]);
+    return out;
+  };
+  const medians=[1,-1].flatMap(side=>free(side).flatMap(([a,b])=>finished?[[a,b]]:alignedRuns(a,b,side)).map(([a,b])=>({side,s:[a,b]})));
   const medianAt=(s,side)=>medians.some(m=>m.side===side&&s>m.s[0]&&s<m.s[1]);
   // Is the way across the tracks open here (a crossing or a crosswalk on either side)?
   const open=s=>['east','west'].some(k=>data.gaps[k].some(([a,b])=>s>a-1.5&&s<b+1.5));
   // Overhead line poles between the tracks, about every 36 m, never in a crossing or on a ramp.
   const onRamp=s=>tunnels.some(t=>s>Math.min(t.portal,t.top)-3&&s<Math.max(t.portal,t.top)+3)||tunnels.length>1&&s>tunnels[1].portal&&s<tunnels[0].portal;
-  const poles=[];if(finished)for(let s=from+12;s<to;){if(open(s)||onRamp(s)){s+=3;continue;}poles.push(s);s+=36;}
+  const poles=[];for(let s=from+12;s<to;){if(open(s)||onRamp(s)||!finished&&!(aligned(s,1)&&aligned(s,-1))){s+=3;continue;}poles.push(s);s+=36;}
   // Street trees (slender species, so the shopfronts stay in view) in the sidewalk's edge band, about every 13 m, clear of the crossings.
   const trees=[];
   if(finished)for(const side of [1,-1])for(let s=from+6,i=0;s<to;s+=13,i++){

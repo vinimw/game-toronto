@@ -111,3 +111,17 @@ test('she can board the 510 at every stop it serves, ride to the next one and ge
     assert.ok(next&&next.index>stop.index,`${stop.name} ${stop.direction}: lands at the next stop`);
   }
 });
+
+// Spec 0202 (review): the 510's stops are real platforms, as on St Clair: raised, with a median and poles along the track.
+test('every stop has a raised platform on the doors side, reachable by its ramps, and the track has medians and poles', () => {
+  for(const stop of line.stops){
+    const doorSide=line.route.at(stop.s,2.4),far=line.route.at(stop.s,-2.4),beyond=line.route.at(stop.s,6.5),end=line.route.at(stop.s+30,2.4);
+    assert.equal(line.stand(doorSide.x,doorSide.z,0),.2,`${stop.name} ${stop.direction}: the platform lifts her feet`);
+    assert.ok(line.stand(beyond.x,beyond.z,0)<.2,'and stops short of the traffic lane');
+    assert.ok(line.stand(end.x,end.z,0)<.2,'and at both ends');
+    assert.ok(line.stand(far.x,far.z,0)<.2,'the other side of the track has no platform');
+  }
+  assert.ok(line.platforms.every(p=>p.shelter),'a shelter at every stop');
+  assert.ok(line.medians.length>20&&line.poles.length>40,'planted medians and overhead poles along the avenue');
+  for(const s of line.poles)assert.ok(!line.tunnels.some(t=>Math.abs(s-t.portal)<6),'no pole on the ramp');
+});
