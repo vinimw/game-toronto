@@ -311,6 +311,14 @@ async function startGame(){
       afterFirstScene();
       return;
     }
+    // Spec 0213: `?spawn=memory-woodbine` (and `-far`) opens the game on the boardwalk beside memory 23, in Woodbine Beach.
+    if(/^memory-woodbine(-far)?$/.test(flags.get('spawn')??'')&&!flags.has('city')&&!flags.has('at')){
+      await manager.load('woodbine-beach',flags.get('spawn').slice('memory-woodbine'.length)?'memory-far':'memory',{keepProgress:true});
+      boundaryToastAt=performance.now();
+      showToast('Test link: you start on the Woodbine Beach boardwalk, near the memory.');
+      afterFirstScene();
+      return;
+    }
     // Spec 0123: the game starts at home. Links and tools that name a place, and the demo map without the building, start outside.
     const homeOf=place=>startsAtHome?homeEntry(place.city?.landmarks?.landmarks):null;
     await manager.load('toronto','start',{keepProgress:true,behind:place=>Boolean(homeOf(place))});
@@ -1183,7 +1191,11 @@ if(import.meta.env.DEV){
   if(flags.get('objective')==='streetcar')mainObjective.give('st-clair-station');
 }
 const avatarAt=()=>[avatar.root.position.x,avatar.root.position.z];
+// Spec 0213: a hint can point into another region (`go.region`, Woodbine Beach). From the city the way there is the subway, so the route leads to the nearest station
+// (the card says where to ride); inside that region it is the plain spot; in any other region there is nothing to route to.
+const hintByMetro=go=>go.region==='woodbine-beach'&&manager.active?.id!==go.region;
 function hintPlace(go){
+  if(hintByMetro(go))return manager.active?.id==='toronto'?nearestMetroTarget(avatarAt())?.destination?.slice()??null:null;
   if(go.at)return go.at;
   if(go.anchor)return hintAnchors.find(a=>a.id===go.anchor)?.position?.slice()??null;
   if(go.arrival)return arrivalList.find(a=>a.id===go.arrival)?.destination?.slice()??null;
@@ -1197,6 +1209,9 @@ function hintTarget(){
   const phase=hints.phase();
   if(phase==='active'){
     const hint=hints.activeHint(),at=hint&&hintPlace(hint.go);
+    const subway=hint&&hintByMetro(hint.go);
+    if(subway)return {id:'hint:'+hint.memory,name:'Subway station',text:`Find the memory: ${hint.place}. Ride the subway, Line 2 to Woodbine Station`,destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,walkOnly:true,metro:true,
+      reached:'You are at the station. Take the subway and choose Woodbine Station on Line 2.'};
     // Spec 0210: a place inside High Park: until she is in the park the route leads to its gate (the arch of the "Enter High Park" portal).
     if(at&&hint.go.region&&manager.active?.id!==hint.go.region)return {id:'hint:'+hint.memory+':gate',name:'the High Park gate',text:`Find the memory: ${hint.place}. First, go to the High Park gate`,
       destination:GATE_AURA.center.slice(),entrance:GATE_AURA.center.slice(),arrivalRadius:6,objective:true,hint:true,

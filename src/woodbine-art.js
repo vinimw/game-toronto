@@ -7,6 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {seeded,pointInPolygon,nearSegment} from './geo.js';
 import {setActiveGround} from './toronto-ground.js';
 import {buildTorontoBuildings} from './toronto-buildings.js';
+import {SUNFLOWER_PLANTER} from './woodbine-memory.js';
 import {buildSpeciesTrees,TREE_PACK_KEY} from './toronto-tree-models.js';
 
 const hasDocument=typeof document!=='undefined';
@@ -109,6 +110,24 @@ const colored=(geometry,hex)=>{
 };
 const box=(w,h,d,x,y,z,hex,yaw=0)=>{const g=new THREE.BoxGeometry(w,h,d);g.rotateY(yaw);g.translate(x,y,z);return colored(g,hex);};
 const cyl=(rt,rb,h,x,y,z,hex,seg=6)=>{const g=new THREE.CylinderGeometry(rt,rb,h,seg);g.translate(x,y,z);return colored(g,hex);};
+
+// Spec 0213: the raised wooden planter of memory 23, with sunflowers (a green bed, stems with leaves, brown faces ringed in yellow looking at the lake). In its own frame
+// +x runs along the boardwalk and -z faces the lake; `yaw` and the centre place it (woodbine-memory.js).
+export function sunflowerPlanter(x,z,yaw){
+  const geometries=[],wood=0x8a6a45,at=g=>{g.rotateY(yaw);g.translate(x,0,z);return g;};
+  const local=(w,h,d,lx,y,lz,hex)=>{const g=new THREE.BoxGeometry(w,h,d);g.translate(lx,y,lz);return colored(at(g),hex);};
+  geometries.push(local(2.7,.55,.9,0,.275,0,wood),local(2.5,.05,.7,0,.57,0,0x3a2a1c),local(2.7,.06,1,0,.57,0,0x6f5336)); // the box, its soil and the rim
+  geometries.push(local(2.4,.22,.6,0,.7,0,0x3d7a3a)); // the green bed
+  const rand=seeded(23),flowers=[[-.95,.1,1.6],[-.45,-.12,1.9],[.05,.12,1.7],[.55,-.1,2.05],[1.0,.08,1.5]];
+  for(const [lx,lz,height] of flowers){
+    const stem=new THREE.CylinderGeometry(.03,.04,height,5);stem.translate(lx,.57+height/2,lz);geometries.push(colored(at(stem),0x3f7a35));
+    for(const side of [-1,1]){const leaf=new THREE.BoxGeometry(.34,.02,.2);leaf.rotateZ(side*.45);leaf.translate(lx+side*.2,.57+height*.45+side*.04,lz);geometries.push(colored(at(leaf),0x4f8f3f));}
+    const head=h=>{const g=new THREE.CylinderGeometry(h[0],h[0],h[1],12);g.rotateX(-1.05);g.translate(lx,.57+height+h[2],lz-h[3]);return colored(at(g),h[4]);};
+    geometries.push(head([.27,.03,.01,.02,0xf4b81c]),head([.15,.04,.0,.045,0x55371b])); // the yellow ring of petals, then the brown face in front of it
+  }
+  for(let i=0;i<5;i++){const g=new THREE.BoxGeometry(.25+rand()*.15,.05,.18);g.rotateY(rand()*3);g.translate(-1+i*.5,.82,.18*(rand()-.5));geometries.push(colored(at(g),0x3d7a3a));}
+  return geometries;
+}
 
 // Points along a polyline every `step` metres, with the direction there.
 function along(points,step,start=step/2){
@@ -408,6 +427,12 @@ export function woodbineArt(scene,world,{physicalObstacles=null,quality='balance
       obstacles.push({id:`woodbine:lamp:${obstacles.length}`,sector:'woodbine',kind:'prop',x:lx,z:lz,radius:.12,height:4.2});
       if(i%3===0){parts.push(cyl(.26,.22,.8,x+nx*side*3.4+d[0]*3,.4,z+nz*side*3.4+d[1]*3,0x3d5a45,8));}
     });
+  }
+  // Spec 0213: the sunflower planter of memory 23, just off the deck beside the spot.
+  {
+    const {at:[px,pz],yaw}=SUNFLOWER_PLANTER;
+    parts.push(...sunflowerPlanter(px,pz,yaw));
+    for(const lx of [-.9,0,.9])obstacles.push({id:`woodbine:planter:${lx}`,sector:'woodbine',kind:'prop',x:px+Math.cos(yaw)*lx,z:pz-Math.sin(yaw)*lx,radius:.55,height:.8});
   }
   // Lifeguard towers along the waterline (the foam band marks it), a umbrella field on the dry sand of the bowl.
   const foam=world.features.find(f=>f.kind==='sand'&&f.tags?.surface==='foam');
