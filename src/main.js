@@ -17,6 +17,7 @@ import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
 import {JOB_POINTS,resolvePoint,pointById} from './job-points.js';
+import {timHortonsShops} from './tim-hortons.js';
 import {SHOPS,resolveShops,nearestShop,shopAction,shopMenuMarkup,SHOP_RADIUS} from './shops.js';
 import {spawnAnchors} from './spawn-link.js';
 import {createWorldMarkers} from './world-markers.js';
@@ -1069,7 +1070,7 @@ function setupWorldInteractions(city,scene){
   renderWallet();applyEffects(true);
   if(!city?.landmarks||!scene){updateJobHud();if(avatar?.hasBackpack)avatar.setBackpackWorn(gameState.itemCount(PARCEL)>0);return;} // a region without the city's jobs: the bag still follows the parcel
   const anchors=spawnAnchors(city.landmarks);hintAnchors=anchors;
-  placedShops=resolveShops(anchors);
+  placedShops=resolveShops(anchors,[...SHOPS,...timHortonsShops()]); // spec 0197: one shop per Tim Hortons
   const stations=(city.corridorStations??[]).map(s=>({id:s.id,destination:s.destination}));
   for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
   jobs=createJobs(gameState,economy,{positions:jobPositions});

@@ -1,3 +1,4 @@
+import {buildTimHortonsStores} from './tim-hortons.js';
 import {residentBytes,parseResident,disposeResident,buildStreetResidents} from './street-resident.js';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {createStreetFooting} from './street-footing.js';
@@ -133,6 +134,9 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       if(model){const residents=buildStreetResidents(sector.id,model,quality);
         if(residents){root.add(residents.mesh);parts.push(residents);residentObstacles.push(...residents.obstacles);for(const o of residents.obstacles)physicalObstacles.add(o);}
         else disposeResident(model);}
+      // Spec 0197: the Tim Hortons storefronts of this sector.
+      const timStores=buildTimHortonsStores(sector.id,quality);
+      if(timStores){root.add(timStores.root);parts.push(timStores);residentObstacles.push(...timStores.obstacles);for(const o of timStores.obstacles)physicalObstacles.add(o);}
       // Spec 0019: the detailed ground of this sector (the far ground is coarse).
       const tileGeometry=ground&&world.city?.groundMaterial?groundTile(ground,sector.bounds):null;
       if(tileGeometry){const tile=new THREE.Mesh(tileGeometry,world.city.groundMaterial);tile.position.y=-.1;tile.receiveShadow=true;tile.name='toronto:ground-tile';root.add(tile);parts.push({dispose:()=>tileGeometry.dispose()});}

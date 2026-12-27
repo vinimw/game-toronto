@@ -8,6 +8,8 @@ for(const sector of city.sectors){if(!sector.context)continue;const d=await read
 const tim=t=>/^tim hortons$/i.test(t?.name??'')||/^tim hortons$/i.test(t?.brand??'');
 const project=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<.01)return null;const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l**2));const q=[a[0]+dx*t,a[1]+dz*t];return {q,u:[dx/l,dz/l],d:Math.hypot(p[0]-q[0],p[1]-q[1])};};
 const inside=(p,ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
+// Spec 0197: keep the person clear of the storefront's door (its anchor is 2.2 m out from the wall): slide along the sidewalk until 4.4 m away.
+let stores=[];try{stores=(await import('../../src/tim-hortons-stores.js?'+Date.now())).TIM_HORTONS_STORES;}catch{}
 const output=[],seen=new Set();
 for(const data of datasets){
  const shops=(data.points??[]).filter(p=>tim(p.tags)).map(p=>({id:p.osmId,p:[p.x,p.z]}));
@@ -43,6 +45,23 @@ for(const data of datasets){
    }
   }
   if(!best)throw Error('No clear sidewalk for Tim Hortons '+shop.id+' '+JSON.stringify(shop.p));
+  const store=stores.find(t=>t.id===shop.id);
+  if(store){
+    const door=[store.x+store.nx*2.2,store.z+store.nz*2.2],clear=p=>Math.hypot(p[0]-door[0],p[1]-door[1])>=4.4&&Math.hypot(p[0]-store.x,p[1]-store.z)>=3.6;
+    if(!clear(best.p)){
+      const along=[store.ux,store.uz],cross=[-best.n[1],best.n[0]];
+      let found=null;
+      for(const dir of [cross,along])for(const k of [4.6,-4.6,6,-6,8,-8,10,-10,12,-12])for(const inset of [0,.6,-.6]){
+        if(found)break;
+        const p=[best.p[0]+dir[0]*k+best.n[0]*inset,best.p[1]+dir[1]*k+best.n[1]*inset];
+        if(!clear(p))continue;
+        if((data.buildings??[]).some(b=>inside(p,b.points)||b.points.slice(1).some((q,i)=>project(p,b.points[i],q)?.d<.95)))continue;
+        if(segments.some(r=>project(p,r.a,r.b)?.d<r.half+.9))continue;
+        found=p;
+      }
+      if(found)best={...best,p:found};else console.warn('Resident left near the door of',shop.id);
+    }
+  }
   const [x,z]=best.p.map(v=>Math.round(v*100)/100);
   output.push({id:shop.id,sector:`toronto:${Math.floor(x/200)}:${Math.floor(z/200)}`,x,z,yaw:Math.round(Math.atan2(-best.n[0],-best.n[1])*1e4)/1e4});
  }

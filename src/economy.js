@@ -30,6 +30,11 @@ export const PRODUCTS=Object.freeze({
   'iced-coffee':cafe('iced-coffee','Iced Coffee'),
   'iced-americano':cafe('iced-americano','Iced Americano'),
   'matcha':cafe('matcha','Matcha'),
+  // Spec 0197: Tim Hortons. Same price and boost as every café drink; the breakfast sandwich costs and feeds like a meal. No memory is tied to any of them.
+  'double-double':cafe('double-double','Double-Double'),
+  'iced-capp':cafe('iced-capp','Iced Capp'),
+  'hot-chocolate':cafe('hot-chocolate','Hot Chocolate'),
+  'breakfast-sandwich':{id:'breakfast-sandwich',name:'Breakfast Sandwich',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Breakfast Sandwich consumed · 2× Speed Boost'},
   'soft-drink':{id:'soft-drink',name:'Soft drink',price:PRICES.softDrink,policy:'store',item:'soft-drink',done:'Soft drink added to your bag'},
   'beer':{id:'beer',name:'Beer',price:PRICES.beer,policy:'consume',effect:'drink-boost',done:'Beer consumed · 2× Speed Boost'},
   'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Meal consumed · 2× Speed Boost'},
