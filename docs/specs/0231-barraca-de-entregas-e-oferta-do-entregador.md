@@ -38,3 +38,7 @@ Verificado no navegador: a barraca 3D na esquina de Spadina e Baldwin, a tecla E
 ## The Parker
 
 O saguão do The Parker é um lugar especial: a barraca não fica na entrada. O ponto de trabalho `the-parker` usa `xz` e fica na calçada do outro lado da Redpath Avenue (cerca de 13 m do saguão), com a barraca virada para a rua. A tabela de rotas foi regerada (`tools/build-job-routes.mjs`).
+
+## Publicação
+
+Os dois recortes das cartas (`tip-delivery-guy.webp`, `tip-delivery-receiver.webp`) entraram na lista de arquivos públicos aprovados de `tools/check-pages-dist.mjs`; sem isso a publicação no Pages falha.

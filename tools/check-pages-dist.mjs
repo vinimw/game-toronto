@@ -28,6 +28,7 @@ const approved=new Set([
   ...[['duo',4],['man',2],['portrait',2]].flatMap(([name,count])=>Array.from({length:count},(_,i)=>'assets/intro/lids/lid-'+name+'-'+i+'.webp')),
   // Spec 0182: the tutorial's tip cards (her and him, six poses each, full body), from the drawings made by the owner.
   ...['her','him'].flatMap(who=>['wave','explain','point','thumb','postcard','playful'].map(pose=>'assets/tutorial/tip-'+who+'-'+pose+'.webp')),
+  'assets/tutorial/tip-delivery-guy.webp','assets/tutorial/tip-delivery-receiver.webp', // spec 0231: the courier and the receiver in the delivery cards
   'assets/tutorial/example-postcard.webp', // the example postcard of tip 3
 
   // Spec 0108: street and streetcar of the loading screen, cut from an image sent by the user.
