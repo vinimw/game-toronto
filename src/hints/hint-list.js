@@ -19,6 +19,7 @@ import {CHERRY_BLOSSOMS_MEMORY} from '../cherry-blossoms-memory.js';
 import {REFERENCE_LIBRARY_MEMORY} from '../reference-library-memory.js';
 import {CNE_MEMORY} from '../cne-memory.js';
 import {WOODBINE_MEMORY} from '../woodbine-memory.js';
+import {ISLAND_MEMORY} from '../island-memory.js';
 import {BEAVERTAILS_MEMORY} from '../beavertails-spot.js';
 
 const HOME={anchor:'parkwood-6:entrance',radius:10};
@@ -80,6 +81,9 @@ export const HINTS=Object.freeze([
   // Spec 0208: written here, in his voice (to be confirmed by the owner).
   {memory:'reference-library',place:'Toronto Reference Library, 789 Yonge St',go:{at:REFERENCE_LIBRARY_MEMORY,radius:12},
     text:'Our first date was among the shelves. Walk up Yonge St to the Toronto Reference Library and stop in front of its glass entrance.'},
+  // Spec 0226: written here, in his voice (to be confirmed by the owner). `island`: the walk network does not reach Toronto Island yet, so the route audit skips it (tools/audit-routes.mjs).
+  {memory:'island',place:'Centre Island, Toronto Island',go:{at:ISLAND_MEMORY,radius:12,island:true},
+    text:'Remember our bike ride, the photos and how grumpy you got with me? Take the ferry to Centre Island and look for the lawn with the orange bikes, right in front of the spinning gondolas.'},
   // Spec 0223: written here, in his voice (to be confirmed by the owner). `island`: the spot is on Centre Island, which the route planner does not trace yet (tools/audit-routes.mjs skips it).
   {memory:'beavertails',place:'BeaverTails, Centre Island',go:{at:BEAVERTAILS_MEMORY,radius:12,island:true},
     text:'Remember that long day walking all over the island, and the sweet treat we ran to try? Take the ferry to Centre Island and find the BeaverTails stand on the lawn, then sit at the picnic table beside it.'},

@@ -31,6 +31,7 @@ import {inPlaza as inNightMarket} from './night-market.js'; // Spec 0215
 import {buildYongeStreetLife} from './yonge-street-life.js';
 import {buildCouchMonster} from './couch-monster.js';
 import {buildParkBench} from './park-bench.js';
+import {buildIslandBikes} from './island-bikes.js'; // Spec 0226
 import {buildSherwoodDressing} from './sherwood-dressing.js';
 import {underBridge} from './landmark-crossings.js';
 import {buildChinatownDressing,onV15Walk} from './chinatown.js';
@@ -528,6 +529,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0146: the bench of memory 08 in Sir Winston Churchill Park.
   const parkBench=buildParkBench(id);
   if(parkBench){root.add(parkBench.root);obstacles.push(...parkBench.obstacles);cameraObstacles.push(...parkBench.cameraObstacles);disposers.push(()=>parkBench.dispose());}
+  // Spec 0226: the set of orange rental bikes beside memory 26 on Centre Island.
+  const islandBikes=buildIslandBikes(id);
+  if(islandBikes){root.add(islandBikes.root);obstacles.push(...islandBikes.obstacles);cameraObstacles.push(...islandBikes.cameraObstacles);disposers.push(()=>islandBikes.dispose());}
   const residents=buildStreetResidents(id,residentModel,quality);
   if(residents){root.add(residents.mesh);obstacles.push(...residents.obstacles);disposers.push(()=>residents.dispose());}
   // Spec 0198: the Tim Hortons storefronts of this sector.

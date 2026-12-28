@@ -15,6 +15,7 @@ import {CHERRY_BLOSSOMS_MEMORY} from './cherry-blossoms-memory.js';
 import {REFERENCE_LIBRARY_MEMORY} from './reference-library-memory.js';
 import {CNE_MEMORY} from './cne-memory.js';
 import {WOODBINE_MEMORY} from './woodbine-memory.js';
+import {ISLAND_MEMORY} from './island-memory.js';
 import {BEAVERTAILS_MEMORY} from './beavertails-spot.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
@@ -134,6 +135,11 @@ localizeMemory({id:'cne',number:22,regionId:'toronto',kind:'toronto',rarity:'nor
 // Spec 0213: the twenty-third waits on the Woodbine Beach boardwalk (its own region, reached by subway), with no interaction of its own. Normal rarity and album colour `toronto`: the owner did not say.
 localizeMemory({id:'woodbine',number:23,regionId:'woodbine-beach',kind:'toronto',rarity:'normal',place:'Woodbine Beach',texts:LOCKED_TEXTS,style:'postcard',
   scene:'woodbine',image:{src:'/assets/memories/woodbine-illustration.webp'},cover:{src:'/assets/memories/album/woodbine.webp'},motion:'woodbine',at:WOODBINE_MEMORY,radius:4,visual:'glow',demo:false}),
+
+// Spec 0226: the twenty-sixth waits on the lawn of Centre Island, in front of the spinning gondola ride, with a set of orange rental bikes beside it and no interaction of its own. Normal rarity and album colour `toronto`: the owner did not say.
+localizeMemory({id:'island',number:26,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Centre Island, Toronto Island',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'island',image:{src:'/assets/memories/island-illustration.webp'},cover:{src:'/assets/memories/album/island.webp'},motion:'island',at:ISLAND_MEMORY,radius:4,visual:'glow',demo:false}),
+
 
 // Spec 0223: the twenty-seventh waits at the picnic table beside the BeaverTails stand on Centre Island, with no interaction of its own (buying a BeaverTail does not open it). Normal rarity and album colour `toronto`: the owner did not say.
 localizeMemory({id:'beavertails',number:27,regionId:'toronto',kind:'toronto',rarity:'normal',place:'BeaverTails, Centre Island',texts:LOCKED_TEXTS,style:'postcard',
