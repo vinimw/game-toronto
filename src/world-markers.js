@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {createStandKit,standPlacement,standBlocks} from './delivery-stand.js';
+import {createStandKit,choosePlacement,standBlocks} from './delivery-stand.js';
 
 // Spec 0106 (V16/V18): the lightweight interaction aura. A soft golden glow on the ground and a faint column of light mark a place you can
 // use (a ticket counter, a shop, a job-giver, a parcel's receiver); job points also carry a floating "?" (work) or "✓" (hand over).
@@ -7,7 +7,7 @@ import {createStandKit,standPlacement,standBlocks} from './delivery-stand.js';
 // Everything is shared geometry and material, so a marker costs two small meshes (plus one sprite for jobs) and nothing to build per frame.
 const GOLD=0xffcf6a;
 // Spec 0231: a job-giver is a Special Deliveries stand (delivery-stand.js, modelled after the owner's drawing) that glows with the same pulse as the circle.
-const NEAR=140; // metres: beyond this a marker is hidden (it is far outside the streaming window anyway)
+const NEAR=140,STAND_NEAR=70; // a stand is built into the map only when she is near: the walk data around it is loaded by then // metres: beyond this a marker is hidden (it is far outside the streaming window anyway)
 
 function gradientTexture(kind){
   const size=128,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
@@ -30,7 +30,7 @@ function gradientTexture(kind){
 }
 
 // `streetTowards([x,z])`: the unit vector from a point to the nearest street, so the stands face it (or null: they face the way she came from).
-export function createWorldMarkers({streetTowards=()=>null}={}){
+export function createWorldMarkers({streetTowards=()=>null,isFree=()=>true}={}){
   const root=new THREE.Group();root.name='toronto:world-interactions';
   const textures={disc:gradientTexture('disc'),column:gradientTexture('column'),question:gradientTexture('question'),check:gradientTexture('check')};
   const discGeometry=new THREE.CircleGeometry(1.7,28).rotateX(-Math.PI/2);
@@ -65,7 +65,7 @@ export function createWorldMarkers({streetTowards=()=>null}={}){
     discMaterial.opacity=.5+Math.sin(time*2.2)*.14;columnMaterial.opacity=.2+Math.sin(time*2.2+.8)*.06;
     for(const kit of Object.values(standKits))kit.glow(.5+Math.sin(time*2.2)*.5); // 0 to 1, in step with the circle
     for(const m of markers.values()){
-      const near=wanted(m.id)&&Math.hypot(m.at[0]-px,m.at[1]-pz)<NEAR;
+      const near=wanted(m.id)&&Math.hypot(m.at[0]-px,m.at[1]-pz)<(m.stand?STAND_NEAR:NEAR);
       if(m.group.visible!==near)m.group.visible=near;
       if(!near)continue;
       if(m.stand&&!m.oriented){ // the counter turns to the street, once; the standing point is in front of it
@@ -73,7 +73,7 @@ export function createWorldMarkers({streetTowards=()=>null}={}){
         if(!face){ // no street near: towards where she comes from, or south if she is already at the point (a test link, a fast travel)
           const dx=px-m.at[0],dz=pz-m.at[1],d=Math.hypot(dx,dz);face=d<6?[0,1]:[dx/d,dz/d];
         }
-        const spot=standPlacement(m.at,face);m.placement=spot;
+        const spot=choosePlacement(m.at,face,isFree);m.placement=spot; // on the sidewalk: every point of its footprint must be walkable ground
         m.stand.position.set(spot.x-m.at[0],0,spot.z-m.at[1]);m.stand.rotation.y=spot.yaw;m.oriented=true;
       }
       if(time-m.placedAt>2){m.group.position.y=(heightAt(m.at[0],m.at[1])??0)+.06;m.placedAt=time;}

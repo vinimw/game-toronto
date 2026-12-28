@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // counter, a red and cream striped awning, shelves of parcels, a cork board on the side, a bell, a clipboard, a parcel and a mail sack.
 // Illustrative, not surveyed. Local frame in metres: the counter faces +Z, the middle of the stand is the origin. One merged mesh and two small
 // textured planes (the sign and the bicycle plaque) shared by every stand: building a stand costs three meshes, never new geometry.
-export const STAND_FRONT_OFFSET=1.9; // metres from the stand's middle to the standing point in front of the counter
+export const STAND_FRONT_OFFSET=1.5; // metres from the stand's middle to the standing point in front of the counter (the counter's front is .9 m out)
 const WOOD=0xa8672a,DARK_WOOD=0x6e3f1b,CREAM=0xf1e3bd,CARD=0xb9854a,CARD_DARK=0x9a6c3a;
 // Two stands of one model, told apart by colour: where a parcel is picked up (green counter, red awning) and where it is handed over (blue).
 export const STAND_STYLES=Object.freeze({
@@ -100,11 +100,19 @@ export function createStandKit(styleName='pickup'){
 }
 
 // ---- Placement and collision (pure, no scene) -------------------------------------------------------------------------------------------
-const CAR_ROADS=new Set(['primary','secondary','tertiary','residential','unclassified','service']);
+const CAR_ROADS=new Set(['primary','secondary','tertiary','residential','unclassified']); // not 'service': alleys and driveways run along buildings
 export const STAND_HALF_WIDTH=1.75,STAND_BACK=.65,STAND_FRONT=.9; // the footprint of the cabinet, posts and counter top, in the stand's frame
 export const STREET_REACH=60; // metres: a road farther than this does not decide which way a stand faces
 
-// The unit vector from `point` to the nearest car road (its middle line), or null when none is within STREET_REACH.
+// From admin-mode.js nearestStreet(): {point (on the road), direction (its unit tangent)}. The way a stand at `point` faces: square to that road, towards it.
+export function facingFromStreet(street,[x,z]){
+  if(!street?.direction||!street.point)return null;
+  let nx=-street.direction[1],nz=street.direction[0];
+  if(nx*(street.point[0]-x)+nz*(street.point[1]-z)<0){nx=-nx;nz=-nz;}
+  return [nx,nz];
+}
+// (The same, straight from OSM path features, for the park and for tests.) The way a stand at `point` should face: square to the nearest car road (the perpendicular of its segment, towards the road), never the
+// slanted line to a segment's end. null when no road is within STREET_REACH.
 export function directionToStreet(features,[x,z],reach=STREET_REACH){
   let best=null,bestD=reach;
   for(const f of features??[]){
@@ -112,15 +120,38 @@ export function directionToStreet(features,[x,z],reach=STREET_REACH){
     const pts=f.points;
     for(let i=1;i<pts.length;i++){
       const [ax,az]=pts[i-1],[bx,bz]=pts[i],vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz;
-      const t=l2?Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/l2)):0,cx=ax+vx*t,cz=az+vz*t,d=Math.hypot(cx-x,cz-z);
-      if(d<bestD&&d>.01){bestD=d;best=[(cx-x)/d,(cz-z)/d];}
+      if(!l2)continue;
+      const t=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/l2)),cx=ax+vx*t,cz=az+vz*t,d=Math.hypot(cx-x,cz-z);
+      if(d<bestD&&d>.01){
+        const l=Math.sqrt(l2);let nx=-vz/l,nz=vx/l; // a normal of the segment
+        if(nx*(cx-x)+nz*(cz-z)<0){nx=-nx;nz=-nz;} // the one that points to the road
+        bestD=d;best=[nx,nz];
+      }
     }
   }
   return best;
 }
-// Where a stand goes for a standing point and the way it faces ([dx,dz], unit, towards the street): behind the point, counter to the street.
-export function standPlacement(point,facing){
-  return {x:point[0]-facing[0]*STAND_FRONT_OFFSET,z:point[1]-facing[1]*STAND_FRONT_OFFSET,yaw:Math.atan2(facing[0],facing[1])};
+// Where a stand goes for a standing point and the way it faces ([dx,dz], unit, towards the street): behind the point, counter to the street,
+// slid `lateral` metres along the street. The point stays in front of the counter.
+export function standPlacement(point,facing,{offset=STAND_FRONT_OFFSET,lateral=0}={}){
+  return {x:point[0]-facing[0]*offset+facing[1]*lateral,z:point[1]-facing[1]*offset-facing[0]*lateral,yaw:Math.atan2(facing[0],facing[1])};
+}
+// The footprint's sample points in the world, to ask the map whether the stand fits (`free(x,z)`).
+export function standFits(spot,free){
+  const c=Math.cos(spot.yaw),s=Math.sin(spot.yaw);
+  for(const lx of [-1.6,-.8,0,.8,1.6])for(const lz of [-.55,.2,.85]){
+    if(!free(spot.x+lx*c+lz*s,spot.z-lx*s+lz*c))return false;
+  }
+  return true;
+}
+// The first placement that fits: set back as far as the sidewalk allows, then slid along the street. Falls back to the plain one.
+export function choosePlacement(point,facing,free){
+  const first=standPlacement(point,facing);
+  for(const offset of [STAND_FRONT_OFFSET,1.3,1.15])for(const lateral of [0,1,-1,2,-2,3,-3]){
+    const spot=standPlacement(point,facing,{offset,lateral});
+    if(standFits(spot,free))return spot;
+  }
+  return first;
 }
 // Whether a walker of `radius` at (x,z) overlaps a stand placed by standPlacement.
 export function standBlocks({x:cx,z:cz,yaw},x,z,radius){

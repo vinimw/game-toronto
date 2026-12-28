@@ -46,7 +46,7 @@ test('stands face the nearest car road, sit behind their standing point and are 
   const {directionToStreet,standPlacement,standBlocks,STAND_FRONT_OFFSET}=await import('../src/delivery-stand.js');
   const road={kind:'path',tags:{highway:'residential'},points:[[-50,10],[50,10]]},footway={kind:'path',tags:{highway:'footway'},points:[[-50,2],[50,2]]};
   const face=directionToStreet([footway,road],[0,0]);
-  assert.deepEqual(face.map(v=>Math.round(v)),[0,1],'towards the road (z +), not the footway');
+  assert.deepEqual(face.map(v=>Math.round(v)+0),[0,1],'towards the road (z +), not the footway');
   assert.equal(directionToStreet([road],[0,200]),null,'a road too far away decides nothing');
   const spot=standPlacement([0,0],face);
   assert.ok(Math.abs(spot.z+STAND_FRONT_OFFSET)<1e-9&&Math.abs(spot.yaw)<1e-9,'behind the point, counter to the road');
@@ -67,4 +67,25 @@ test('the receiver answers in the same card, stays until "Got it", and what foll
   assert.equal(ui.visible,true);ui.update([500,500]);assert.equal(ui.visible,true,'walking away does not close it');
   const shown=log.filter(e=>e[0]==='show').at(-1);assert.equal(shown[2].showSkip,false);
   shown[2].handlers.next();assert.equal(closed,1);assert.equal(ui.visible,false);
+});
+
+test('a stand is set back and slid along the street until all of its footprint is walkable ground',async()=>{
+  const {choosePlacement,standFits,STAND_FRONT_OFFSET}=await import('../src/delivery-stand.js');
+  const face=[0,1],free=()=>true;
+  const plain=choosePlacement([0,0],face,free);assert.ok(Math.abs(plain.z+STAND_FRONT_OFFSET)<1e-9&&plain.x===0,'open ground: the plain spot');
+  // a wall behind the point, 1.9 m back: the stand must come forward
+  const wall=(x,z)=>z>-2.4;const wallFree=(x,z)=>wall(x,z)===false?false:true;
+  const shallow=choosePlacement([0,0],face,(x,z)=>z>=-1.9);assert.ok(shallow.z>plain.z,'set back less');assert.equal(standFits(shallow,(x,z)=>z>=-1.9),true);
+  // a doorway strip in the way at the middle: it slides sideways
+  const blocked=(x,z)=>!(Math.abs(x)<1.2&&z<-.3);
+  const slid=choosePlacement([0,0],face,blocked);assert.ok(Math.abs(slid.x)>0,'slid along the street');assert.equal(standFits(slid,blocked),true);
+  assert.ok(wallFree);
+  const none=choosePlacement([0,0],face,()=>false);assert.equal(none.x,plain.x,'nothing fits: the plain spot, not a crash');
+});
+
+test('a street found by the map decides the facing: square to the road, towards it',async()=>{
+  const {facingFromStreet}=await import('../src/delivery-stand.js');
+  assert.deepEqual(facingFromStreet({point:[0,9],direction:[1,0]},[0,0]).map(v=>Math.round(v)+0),[0,1]);
+  assert.deepEqual(facingFromStreet({point:[-8,0],direction:[0,1]},[0,0]).map(v=>Math.round(v)+0),[-1,0]);
+  assert.equal(facingFromStreet(null,[0,0]),null);
 });
