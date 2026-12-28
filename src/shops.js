@@ -18,7 +18,7 @@ export const SHOPS=Object.freeze([
   ...STANDS.map(s=>({id:s.id,name:s.name,kind:'stand',anchor:s.id+':counter',district:'High Park',products:['hot-dog'],approved:true})),
   // Spec 0223: the BeaverTails stand on Centre Island, one product, bought straight from the action key.
   standShop(),
-  {id:'sake-bar-kushi',name:'Sake Bar Kushi',kind:'bar',anchor:'sake-bar-kushi:entrance',district:'Midtown',products:['beer'],approved:false},
+  {id:'sake-bar-kushi',name:'Sake Bar Kushi',kind:'bar',anchor:'sake-bar-kushi:entrance',district:'Midtown',products:['asahi','sapporo'],approved:true},
   {id:'japanese-yakitori-izakaya',name:'Japanese Yakitori Izakaya',kind:'bar',anchor:'japanese-yakitori-izakaya:entrance',district:'Chinatown',products:['beer'],approved:false},
   {id:'street-grill-bar',name:'Street Grill Bar',kind:'restaurant',anchor:'street-grill-bar:entrance',district:'Chinatown',products:['meal','soft-drink'],approved:false},
 ]);

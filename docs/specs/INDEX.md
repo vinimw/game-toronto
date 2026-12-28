@@ -225,3 +225,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0232](0232-rota-da-cidade-ate-as-memorias-da-ilha.md) | Rota da cidade até as lembranças 26 e 27 na Centre Island: destino da ilha reconhecido pela posição, e a auditoria deixa de ignorá-las | implementada (validação do dono pendente) | mapa, mapa-dados | 0230, 0199, 0216, 0226, 0223; `src/map-navigation.js`, `tools/audit-routes.mjs` |
 
 | [0234](0234-memoria-28-praca-lendaria.md) | Memória 28: sua praça, entrada lendária e arte viva | implementada | memorias, assets, ui | álbum, camadas, dicas, spawn, horário noturno, encontro dos coiotes e deploy |
+
+| [0235](0235-memoria-29-kushi-sapporo.md) | Memória 29 no Kushi ao comprar Sapporo | implementada | memorias, ui, assets | menu de cervejas, catálogo, álbum, arte e deploy |

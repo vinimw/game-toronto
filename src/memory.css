@@ -1487,3 +1487,61 @@
   12% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--x),var(--y)) rotate(160deg) scale(.6); }
 }
+
+/* Spec 0235: Kushi's approved burgundy composition, with editable words in its original open spaces. */
+.modal-layer:has([data-scene=kushi]) .modal-backdrop { background: radial-gradient(ellipse at 20% 40%,#74401d,#320c12 58%,#11070b); }
+.postcard[data-scene=kushi] { min-height: 66.667cqw; background: #28090b; overflow: clip; }
+.postcard[data-scene=kushi] .postcard-picture { position: absolute; inset: 0 auto auto 0; width: 100%; height: auto; aspect-ratio: 3 / 2; margin: 0; }
+.postcard[data-scene=kushi] .postcard-words, .postcard[data-scene=kushi] .postcard-message { display: contents; }
+.postcard[data-scene=kushi] :is(.postcard-label,.postcard-divider,.postcard-heart) { display: none; }
+.postcard[data-scene=kushi] .postcard-title, .postcard[data-scene=kushi]:lang(ko) .postcard-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.postcard[data-scene=kushi] .postcard-message p { position: absolute; margin: 0; max-width: none; color: #fff0cd; font: italic 400 2.1cqw/1.22 Georgia,'Memory Korean',serif; text-shadow: 0 1px 3px #130305; }
+.postcard[data-scene=kushi] .postcard-message p:first-child { top: 9cqw; left: 11.2cqw; width: 62cqw; }
+.postcard[data-scene=kushi] .postcard-message p:nth-child(2) { top: 20.8cqw; left: 66.6cqw; width: 30cqw; padding-left: 2.4cqw; border-left: 1px solid #b97b42; }
+.postcard[data-scene=kushi] .postcard-message p:last-child { top: 42.6cqw; left: 69cqw; width: 27.5cqw; margin: 0; padding-top: 2.2cqw; border-top: 1px solid #b97b42; }
+.postcard[data-scene=kushi]:lang(ko) .postcard-message p { font: 400 2.2cqw/1.28 'Memory Korean',serif; word-break: keep-all; }
+.postcard[data-scene=kushi] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=kushi] .memory-languages { position: absolute; right: 3.5cqw; bottom: 3.5cqw; margin: 0; padding: 0; gap: 5px; }
+.postcard[data-scene=kushi] .memory-languages button { color: #ffe2b7; border-color: #be875477; background: #2d0c0fdd; }
+.postcard[data-scene=kushi] .memory-languages button[aria-pressed=true] { color: #321013; background: #f0c78b; }
+.postcard[data-scene=kushi] .postcard-rarity { left: auto; right: 4%; bottom: 17%; }
+[data-motion=kushi] :is(.postcard-motion-lamplight,.postcard-motion-glow) { opacity: .4; mix-blend-mode: screen; }
+[data-motion=kushi] :is(.postcard-motion-koi,.postcard-motion-waves,.postcard-motion-bamboo) { opacity: 1; }
+.kushi-lantern-halo { opacity: .3; transform-box: view-box; transform-origin: 68px 315px; mix-blend-mode: screen; }
+.kushi-ember { fill: #ffd99b; opacity: 0; }
+.kushi-bubbles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.kushi-beer-bubble { fill: #ffdc89; stroke: #fff1ca; stroke-width: .5; opacity: 0; transform-origin: center; transform-box: fill-box; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=kushi] .postcard-motion-lamplight { animation: kushi-lantern 5.6s ease-in-out -1s infinite; }
+  [data-motion=kushi] .postcard-motion-bamboo { animation: kushi-bamboo 7.8s ease-in-out -2s infinite alternate; transform-origin: 98% 0; }
+  [data-motion=kushi] .postcard-motion-glow { animation: square-lantern 6.2s ease-in-out -2s infinite alternate; }
+  [data-motion=kushi] .postcard-motion-koi { animation: kushi-koi 8s ease-in-out -2s infinite; transform-origin: 16% 37%; }
+  [data-motion=kushi] .postcard-motion-waves { animation: kushi-waves 10s ease-in-out -4s infinite; transform-origin: 56% 38%; }
+  .kushi-lantern-halo { animation: kushi-halo 5.6s ease-in-out -1s infinite; }
+  .kushi-ember { animation: kushi-ember 7s linear var(--d) infinite; }
+  .kushi-beer-bubble { animation: kushi-bubble var(--t) linear var(--d) infinite; }
+}
+@keyframes kushi-bamboo { from { transform: rotate(-.65deg); } to { transform: rotate(.8deg); } }
+@keyframes kushi-koi { 0%,100% { transform: translate(0,0) rotate(-2deg); } 45% { transform: translate(13px,-7px) rotate(2deg); } 70% { transform: translate(7px,-3px) rotate(.5deg); } }
+@keyframes kushi-waves { 0%,100% { transform: translateX(-4px) scaleX(.98); opacity: .7; } 50% { transform: translateX(9px) scaleX(1.035); opacity: 1; } }
+@keyframes kushi-lantern { 0%,100% { opacity: .22; } 42% { opacity: .9; } 64% { opacity: .55; } 78% { opacity: .72; } }
+@keyframes kushi-halo { 0%,100% { opacity: .12; transform: scale(.88); } 42% { opacity: .65; transform: scale(1.14); } 64% { opacity: .35; transform: scale(1); } 78% { opacity: .48; transform: scale(1.06); } }
+@keyframes kushi-ember { 0% { opacity: 0; transform: translate(0,0); } 20% { opacity: .65; } 75% { opacity: .35; } 100% { opacity: 0; transform: translate(var(--sway),-160px); } }
+@keyframes kushi-bubble { 0% { opacity: 0; transform: translateY(0) scale(.6); } 18% { opacity: .8; } 80% { opacity: .65; } 100% { opacity: 0; transform: translateY(-45px) scale(1.1); } }
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard[data-scene=kushi] { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+  .postcard[data-scene=kushi] > .postcard-scene { display: none; }
+  .postcard[data-scene=kushi] .postcard-picture { position: relative; inset: auto; flex: none; width: 100%; height: auto; aspect-ratio: 1060 / 754; overflow: clip; }
+  .postcard[data-scene=kushi] .postcard-picture img:not(.postcard-motion), .postcard[data-scene=kushi] .postcard-picture img.postcard-motion, .postcard[data-scene=kushi] .kushi-bubbles { position: absolute; inset: auto auto 0 0; width: 144.906%; max-width: none; height: auto; margin: 0; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=kushi] .kushi-bubbles { aspect-ratio: 3 / 2; }
+  .postcard[data-scene=kushi] .postcard-words { display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 18px 22px 24px; background: linear-gradient(#3b0c10,#230809); }
+  .postcard[data-scene=kushi] .postcard-title, .postcard[data-scene=kushi]:lang(ko) .postcard-title { position: static; align-self: center; width: auto; height: auto; margin: 0 0 15px; overflow: visible; clip-path: none; white-space: normal; font: italic 400 34px/1.1 Georgia,serif; color: #f5ae69; }
+  .postcard[data-scene=kushi] .postcard-message { display: block; margin: 0; }
+  .postcard[data-scene=kushi] .postcard-message p:nth-child(n), .postcard[data-scene=kushi]:lang(ko) .postcard-message p { position: static; width: auto; margin: 0 0 .9em; padding: 0; border: 0; font-size: 17px; line-height: 1.4; }
+  .postcard[data-scene=kushi] .postcard-message p:last-child { margin-bottom: 0; }
+  .postcard[data-scene=kushi] .memory-languages { position: static; align-self: flex-start; margin: 18px 0 0; padding: 0; }
+  .postcard[data-scene=kushi] .postcard-rarity { right: 3%; bottom: 3%; }
+}
+@media (min-width: 600px) and (max-height: 600px) and (min-aspect-ratio: 1301/1000) {
+  .modal-card:has([data-scene=kushi]) { max-width: 1100px; }
+}
