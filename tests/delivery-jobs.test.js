@@ -77,7 +77,7 @@ test('Second Cup: four drinks at exactly $3, a compact menu, kept in the invento
 });
 
 test('shops carry no prices: one product buys directly, several open a menu, bars and restaurants use the same products',()=>{
-  const bar=SHOPS.find(s=>s.kind==='bar'),restaurant=SHOPS.find(s=>s.kind==='restaurant');
+  const bar=SHOPS.find(s=>s.kind==='bar'&&s.products.length===1),restaurant=SHOPS.find(s=>s.kind==='restaurant');
   assert.equal(shopAction(bar).mode,'direct');assert.equal(shopAction(bar).label,'Buy beer ($4)');
   assert.ok(restaurant.products.includes('meal')&&restaurant.products.includes('soft-drink'));
   assert.ok(!SHOPS.some(s=>'price' in s));assert.match(shopAction({...bar,products:['meal'],name:'x'}).label,/Order meal \(\$10\)/);

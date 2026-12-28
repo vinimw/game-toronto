@@ -1775,6 +1775,8 @@ function buyProduct(shop,productId,{fromMenu=false}={}){
   if(result.ok)announceUnlocks(result.message,3600);else{showToast(result.message,3200);if(result.code==='insufficient-funds')moneyTipFor(shop,productId);}
 }
 function showShopMenu(shop,message=null){
+  const reward=memories.find(memory=>memory.trigger?.type==='purchase'&&memory.trigger.locationId===shop.id&&!isUnlocked(memory.id));
+  if(reward)postcardSounds?.prepare(rarityOf(reward));
   showModal(shopMenuMarkup(shop,{wallet:economy.balance(),message,effects:economy.effects}));
   for(const button of $('modal-content').querySelectorAll('[data-buy]'))button.onclick=()=>{if(!frozenAction())buyProduct(shop,button.dataset.buy,{fromMenu:true});};
   $('modal-content').querySelector('[data-buy]')?.focus({preventScroll:true});

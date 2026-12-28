@@ -152,9 +152,9 @@ test('the Korean font has every letter of the Korean texts',{skip:!HAS_KEY&&'nee
   assert.deepEqual([...new Set(used)].filter(c=>!letters.has(c)),[],'run tools/art/build_memory_font.py');
 });
 
-test('memories 24 and 28 are legendary and 25 is rare; an unknown rarity counts as normal',()=>{
+test('memories 24 and 28 are legendary and 25 and 29 are rare; an unknown rarity counts as normal',()=>{
   assert.deepEqual(RARITIES,{normal:'Normal',rare:'Rare',legendary:'Legendary'});
-  assert.deepEqual(memories.map(m=>m.rarity),memories.map(m=>['cherry-blossoms','square'].includes(m.id)?'legendary':m.id==='reference-library'?'rare':'normal'),'only memories 24, 25 and 28 are not normal');
+  assert.deepEqual(memories.map(m=>m.rarity),memories.map(m=>['cherry-blossoms','square'].includes(m.id)?'legendary':['reference-library','kushi'].includes(m.id)?'rare':'normal'),'only memories 24, 25, 28 and 29 are not normal');
   for(const value of [undefined,'epic','toString'])assert.equal(rarityOf({rarity:value}),'normal');
   assert.doesNotMatch(memoryMarkup(bed,false),/postcard-rarity|postcard-rays/);
   for(const rarity of ['rare','legendary']){
@@ -244,7 +244,7 @@ const MADE_AT_HOME={ // number on the card, layers that move over the picture
   bathtub:[6,['vine','towel','steam','thumb','scent','spark','glow','blink']],
 };
 test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06, in three languages, with pictures that move',async()=>{
-  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,29,'clear of the numbers on the cards');
+  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,30,'clear of the numbers on the cards');
   for(const [name,[number,layers]] of Object.entries(MADE_AT_HOME)){
     const memory=memories.find(m=>m.id==='home-'+name);
     assert.equal(memory.number,number,'as its postcard says');assert.equal(rarityOf(memory),'normal');

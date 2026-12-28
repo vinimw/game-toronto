@@ -91,4 +91,6 @@ export const HINTS=Object.freeze([
   // Spec 0234: a navigation hint based only on the owner's approved memory and screenshot.
   {memory:'square',place:'the little garden by Spadina Road',go:{at:SQUARE_MEMORY,radius:8},
     text:'Find the path between the flower beds beside Spadina Road, near the bench. Our little spot is waiting there.'},
+  {memory:'kushi',place:'Sake Bar Kushi, 257 Eglinton Avenue West',go:{anchor:'sake-bar-kushi:entrance',radius:8},
+    text:'Find Sake Bar Kushi on Eglinton Avenue West and open the beer menu. Choose a Sapporo to uncover our memory.'},
 ]);

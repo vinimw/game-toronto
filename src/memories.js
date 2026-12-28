@@ -35,13 +35,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=29; // Spec 0234: the demo follows the owner’s numbered cards, including 28.
+export const ALBUM_SLOTS=30; // Spec 0235: the demo follows the owner’s numbered cards, including 29.
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:29, // the last block, out of the way of the owner's numbered cards (spec 0234: the owner’s cards go up to 28)
+  number:30, // the last block, out of the way of the owner's numbered cards (spec 0235: the owner’s cards go up to 29)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -147,7 +147,11 @@ localizeMemory({id:'beavertails',number:27,regionId:'toronto',kind:'toronto',rar
   scene:'beavertails',image:{src:'/assets/memories/beavertails-illustration.webp'},cover:{src:'/assets/memories/album/beavertails.webp'},motion:'beavertails',at:BEAVERTAILS_MEMORY,radius:4,visual:'glow',demo:false}),
 // Spec 0234: the bench-side garden in the owner's screenshot. No new interaction: open at the exact spot.
 localizeMemory({id:'square',number:28,regionId:'toronto',kind:'toronto',rarity:'legendary',timeWindow:{start:19.5,end:5},place:'Spadina Road',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'square',image:{src:'/assets/memories/square-illustration.webp'},cover:{src:'/assets/memories/album/square.webp'},motion:'square',at:SQUARE_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'square',image:{src:'/assets/memories/square-illustration.webp'},cover:{src:'/assets/memories/album/square.webp'},motion:'square',at:SQUARE_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0235: only a committed Sapporo purchase at the existing Kushi counter reveals memory 29.
+localizeMemory({id:'kushi',number:29,regionId:'toronto',kind:'toronto',rarity:'rare',place:'Sake Bar Kushi, 257 Eglinton Avenue West',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'kushi',image:{src:'/assets/memories/kushi-illustration.webp'},cover:{src:'/assets/memories/album/kushi.webp'},motion:'kushi',visual:'glow',demo:false,
+  trigger:{type:'purchase',locationId:'sake-bar-kushi',productId:'sapporo'}})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

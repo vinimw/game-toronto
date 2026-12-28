@@ -7,7 +7,7 @@ export const MAX_BALANCE=Number.MAX_SAFE_INTEGER;
 export const isDollars=n=>Number.isSafeInteger(n)&&n>=0;
 
 // Approved rules (2026-12-21/22). Prices live only here: no UI or shop definition repeats them.
-export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,ferry:2,bus:2,meal:10,delivery:10,dessert:18,hint:15,hotDog:2,beaverTail:4});
+export const PRICES=Object.freeze({cafeDrink:3,softDrink:4,beer:4,asahi:5,sapporo:4,ferry:2,bus:2,meal:10,delivery:10,dessert:18,hint:15,hotDog:2,beaverTail:4});
 export const CAFE_BOOST_SECONDS=300;
 
 // Temporary effects (owner rules, 2026-12-22). Every drink (café drinks, soft drink, beer) gives the same drink boost: 2× for 5 minutes.
@@ -36,6 +36,8 @@ export const PRODUCTS=Object.freeze({
   'hot-chocolate':cafe('hot-chocolate','Hot Chocolate'),
   'breakfast-sandwich':{id:'breakfast-sandwich',name:'Breakfast Sandwich',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Breakfast Sandwich consumed · 2× Speed Boost'},
   'soft-drink':{id:'soft-drink',name:'Soft drink',price:PRICES.softDrink,policy:'store',item:'soft-drink',done:'Soft drink added to your bag'},
+  'asahi':{id:'asahi',name:'Asahi',properName:true,price:PRICES.asahi,policy:'consume',effect:'drink-boost',done:'Asahi consumed · 2× Speed Boost'},
+  'sapporo':{id:'sapporo',name:'Sapporo',properName:true,price:PRICES.sapporo,policy:'consume',effect:'drink-boost',done:'Sapporo consumed · 2× Speed Boost'},
   'beer':{id:'beer',name:'Beer',price:PRICES.beer,policy:'consume',effect:'drink-boost',done:'Beer consumed · 2× Speed Boost'},
   'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Meal consumed · 2× Speed Boost'},
   // Spec 0127: the one thing Kream sells (the chewy Dubai cookie, 두쫀쿠, in the owner's spelling). Food, so it gives the meal boost. Price ESTIMATED.

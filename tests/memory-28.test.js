@@ -23,16 +23,16 @@ test('28 opens at the exact screenshot position, not at an estimated nearby benc
   assert.equal(Math.hypot(...far.position.map((v,i)=>v-SQUARE_MEMORY[i])),30);
 });
 
-test('personal 28 and demo 29 have distinct slots; existing save IDs remain valid',()=>{
+test('personal 28 and demo 30 have distinct slots; existing save IDs remain valid',()=>{
   assert.equal(memory.number,28);assert.equal(memory.rarity,'legendary');
-  assert.equal(ALBUM_SLOTS,29);assert.equal(memories.find(m=>m.id===MEMORY_ID).number,29);
+  assert.equal(ALBUM_SLOTS,30);assert.equal(memories.find(m=>m.id===MEMORY_ID).number,30);
   assert.equal(new Set(memories.map(m=>m.number)).size,memories.length);
   const gs=createGameState({storage:null});
   gs.unlockMemory(MEMORY_ID);assert.ok(gs.state.unlockedMemories.includes(MEMORY_ID));
   assert.ok(!gs.state.unlockedMemories.includes(memory.id));
   gs.unlockMemory(memory.id);gs.unlockMemory(memory.id);
   assert.equal(gs.state.unlockedMemories.filter(id=>id===memory.id).length,1);
-  const slots=albumSlots(memories);assert.equal(slots[27].id,memory.id);assert.equal(slots[28].id,MEMORY_ID);
+  const slots=albumSlots(memories);assert.equal(slots[27].id,memory.id);assert.equal(slots[29].id,MEMORY_ID);
 });
 
 test('the legendary scene has private assets, motion layers, languages and navigation hint',()=>{
