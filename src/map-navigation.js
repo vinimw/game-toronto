@@ -23,7 +23,7 @@ export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=nul
   const playable=(x,z)=>world.bbox[0]<=x&&x<=world.bbox[2]&&world.bbox[1]<=z&&z<=world.bbox[3]||
     sectors.some(s=>s.status==='playable'&&x>=s.bounds[0]&&x<=s.bounds[2]&&z>=s.bounds[1]&&z<=s.bounds[3]);
   // Spec 0183: segments of walks that run through a building (tools/build-nav-blocked.mjs) are never part of a route: the buildings are solid.
-  const KEY=4096;
+  const KEY=4096,ISLAND_NEAR=40;
   const roads=[...world.features.filter(f=>f.kind==='path').map(f=>f.island?{...f,blocked:BLOCKED_ISLAND,id:f.islandId}:{...f,blocked:BLOCKED_WAYS,id:f.osmId}),
     ...(world.city?.overview?.roads??[]).flatMap((r,i)=>r.walk?[{kind:'path',tags:{highway:r.highway,layer:r.layer},points:r.points,blocked:BLOCKED_OVERVIEW,id:i}]:[])];
   const features=roads.flatMap(road=>road.points.slice(1).flatMap((b,i)=>{
@@ -31,6 +31,15 @@ export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=nul
     if(road.id!==undefined&&road.blocked.has(road.id*KEY+i))return [];
     return playable((a[0]+b[0])/2,(a[1]+b[1])/2)?[{...road,points:[a,b]}]:[];
   }));
+  // Spec 0232: a place is on an island when an island walk passes close to it (the memories there are not arrivals, so no id says so).
+  const islandPoints=roads.filter(r=>r.island).flatMap(r=>r.points);
+  const onIsland=p=>islandPoints.some(q=>Math.abs(q[0]-p[0])<ISLAND_NEAR&&Math.abs(q[1]-p[1])<ISLAND_NEAR&&Math.hypot(q[0]-p[0],q[1]-p[1])<ISLAND_NEAR);
+  const islandOf=(target)=>{
+    if(ferry?.islands?.[target.id])return ferry.islands[target.id];
+    if(!onIsland(target.destination))return null;
+    const d=(ferry?.docks??[]).map(k=>({k,m:dist(k.destination,target.destination)})).sort((a,b)=>a.m-b.m)[0];
+    return d?d.k.name.replace(/ Ferry Dock$/,''):'the island';
+  };
   const links=ROUTE_LINKS.map(link=>({kind:'path',tags:{highway:'footway'},points:link.points,osmId:'link:'+link.id}));
   const graph=walkGraph({features:[...features,...links,...stitchWalks([...features,...links])]});
   const walk=(from,to)=>graph.nodes?graph.route(from,to,{maxJoin:tuning.maxJoinMetres}):null;
@@ -156,7 +165,7 @@ export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=nul
       if(direct)return onFoot();
       // An island place: on foot or by transport to the ferry terminal, then the ferry, then the island walk (`via`: where the route leads now,
       // `tail`: how many of its last steps are about what comes after).
-      const island=ferry?.islands?.[target.id];
+      const island=islandOf(target);
       if(island){
         const there=planner.plan(position,{name:ferry.terminal.name,destination:ferry.terminal.destination},{money});
         if(there.points)return {...there,island:true,via:ferry.terminal,tail:2,steps:[...there.steps,`Buy a ticket and take the ferry to ${island}.`,`Then walk to ${target.name}.`]};

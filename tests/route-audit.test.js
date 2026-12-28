@@ -54,10 +54,23 @@ test('the islands have routes: between their places, from the city (by ferry) an
   assert.match(out.steps.at(-1),/Ward's Beach/);
 });
 
+test('the memories on Centre Island (26 and 27) have routes from the city, by ferry, and on the island (spec 0232)',()=>{
+  const targets=routeTargets(world);
+  for(const id of ['memory:island','memory:beavertails']){
+    const t=targets.get(id);assert.ok(t,id+' is an audit target');
+    for(const from of [[-20,-108],[3976,-3496]]){
+      const r=nav.plan(from,{id:t.id,name:t.name,destination:t.destination});
+      assert.ok(r.points&&r.island,id+' from '+from+': '+r.steps[0]);
+      assert.ok(r.steps.some(x=>/take the ferry to Centre Island/.test(x)),r.steps.join(' | '));assert.match(r.steps.at(-1),/^Then walk to /);
+    }
+    const near=nav.plan([7259,3591],{id:t.id,name:t.name,destination:t.destination});assert.ok(near.points&&near.mode==='walk',id);
+  }
+});
+
 test('every memory, station and place is a target, the streetcar tip\'s St Clair Station included',()=>{
   const targets=routeTargets(world);
   assert.ok(targets.size>=100,'targets: '+targets.size);
-  for(const id of ['memory:casa-loma','memory:coliseum','memory:no-frills','station:st-clair-west-station','arrival:casa-loma','objective:st-clair-station'])assert.ok(targets.has(id),id);
+  for(const id of ['memory:casa-loma','memory:coliseum','memory:no-frills','station:st-clair-west-station','arrival:casa-loma','objective:st-clair-station','memory:island','memory:beavertails'])assert.ok(targets.has(id),id);
 });
 
 test('routes from many points of the city reach every target, through no building',()=>{
