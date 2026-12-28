@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {doorWalk} from '../src/ttc-entrances.js';
 import {nearSegment} from '../src/geo.js';
 
-// Spec 0216: Osgoode's Four Seasons door sits in a notch of the theatre wall. Its portal used to open toward Queen St
+// Spec 0222: Osgoode's Four Seasons door sits in a notch of the theatre wall. Its portal used to open toward Queen St
 // (along the wall), so the doorway ran into the brick and its signs were cut.
 const root=new URL('../',import.meta.url);
 const read=async path=>JSON.parse(await readFile(new URL(path,root)));

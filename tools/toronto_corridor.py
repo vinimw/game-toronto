@@ -1628,12 +1628,12 @@ STATIONS = [
      'entrances': [4454371823, 5262723000, 5262723001]},
     {'id': 'museum-station', 'name': 'Museum', 'line': 1, 'main': 2143277574,
      'entrances': [2143277574, 2143277998, 2143277573, 2143277999]},
-    # Spec 0216: the kiosk door's nearest road ran along its wall, so the portal opened inside the kiosk; it opens along the wall's normal.
+    # Spec 0222: the kiosk door's nearest road ran along its wall, so the portal opened inside the kiosk; it opens along the wall's normal.
     {'id': 'queens-park-station', 'name': "Queen's Park", 'line': 1, 'main': 89447064, 'indoor': 'strict', 'wall_out': True, 'snap': [89447064],
      'entrances': [89447064, 89447066, 89447068, 89447072, 3081114130]},
     {'id': 'st-patrick-station', 'name': 'St Patrick', 'line': 1, 'main': 3712907651,
      'entrances': [3712907651, 3712907644, 1385339540, 606308644]},
-    # Spec 0216: the Four Seasons door sits in a notch of the theatre's wall; its portal opens along the wall's normal, not toward Queen St
+    # Spec 0222: the Four Seasons door sits in a notch of the theatre's wall; its portal opens along the wall's normal, not toward Queen St
     # (that ran parallel to the wall and drove the portal into it). Only that door is snapped; the three street stairs stay as mapped.
     {'id': 'osgoode-station', 'name': 'Osgoode', 'line': 1, 'main': 281660485, 'indoor': 'strict', 'wall_out': True, 'snap': [281660485],
      'entrances': [281660485, 281660487, 281660489, 4061861175]},
@@ -1648,7 +1648,7 @@ STATIONS = [
      'entrances': [209248121, 209248120, 243633329]},
     # Spec 0109: North York Centre, an accessible street entrance first (OSM, wheelchair=yes). `indoor`: OSM maps these doors inside the
     # complexes, so each is brought out to the wall it opens through.
-    # Spec 0216: the Sheppard Avenue West kiosk door opens along its wall's normal (only that door is snapped).
+    # Spec 0222: the Sheppard Avenue West kiosk door opens along its wall's normal (only that door is snapped).
     {'id': 'sheppard-yonge-station', 'name': 'Sheppard–Yonge', 'line': 1, 'main': 4316214947, 'indoor': 'strict', 'wall_out': True, 'snap': [5802396020],
      'entrances': [4316214947, 3501591758, 272329435, 927183316, 927183343, 5802396020, 11285040601]},
     {'id': 'north-york-centre-station', 'name': 'North York Centre', 'line': 1, 'main': 540270520, 'indoor': True,

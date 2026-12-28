@@ -36,7 +36,7 @@ function nearestRoad(world,point){
   return best;
 }
 
-// Spec 0216: a door on a building whose mapped footway is not paved (OSM draws only sidewalks and hard-surfaced walks) would open onto bare lawn. When no
+// Spec 0222: a door on a building whose mapped footway is not paved (OSM draws only sidewalks and hard-surfaced walks) would open onto bare lawn. When no
 // drawn walk is within 6 m, a concrete strip joins the door to the nearest drawn walk within 30 m, if nothing stands in the way.
 export function doorWalk(door,n,walks,buildings){
   let best=null;
@@ -121,7 +121,7 @@ export function buildTtcEntrances(world,data,stations=[],quality='high',{station
         }
       }
       if(name&&headhouse)sign(name,[door[0]+n[0]*.06,door[1]+n[1]*.06],n,base+4.1,Math.min(9,Math.max(4,name.length*.62)),.85);
-      // Spec 0216: the roundel goes on the side with more wall (a door beside an inner corner would bury it in the cross wall).
+      // Spec 0222: the roundel goes on the side with more wall (a door beside an inner corner would bury it in the cross wall).
       const clearance=s=>{
         const c=[door[0]+u[0]*3*s+n[0]*.6,door[1]+u[1]*3*s+n[1]*.6];let m=Infinity;
         for(const b of buildings){const r=normalizeRing(b.points);if(!r)continue;for(let i=0;i<r.length;i++)m=Math.min(m,nearSegment(c,r[i],r[(i+1)%r.length]));}

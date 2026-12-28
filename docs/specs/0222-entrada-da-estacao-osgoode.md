@@ -1,4 +1,4 @@
-# 0216 · Entrada da estação Osgoode: o portal sai da parede, a calçada chega à porta (e Queen's Park e Sheppard, com o mesmo defeito)
+# 0222 · Entrada da estação Osgoode: o portal sai da parede, a calçada chega à porta (e Queen's Park e Sheppard, com o mesmo defeito)
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-27
