@@ -8,6 +8,7 @@ import {TIM_HORTONS_DRAWN} from '../src/tim-hortons-drawn.js';
 import {timHortonsAnchors,timHortonsShops,storeSector,storeFootprint,storeObstacle,buildTimHortonsStores,TIM,TIM_HORTONS_PRODUCTS,anchorId} from '../src/tim-hortons.js';
 import {validateShops,resolveShops,nearestShop,shopMenuMarkup} from '../src/shops.js';
 import {PRODUCTS,PRICES} from '../src/economy.js';
+import {ITEMS} from '../src/inventory.js';
 import {spawnPoint} from '../src/spawn-link.js';
 import {memories as MEMORIES} from '../src/memories.js';
 
@@ -49,7 +50,7 @@ test('each storefront has a way in: a spawn link and a shop at its door, with no
 
 test('the menu is balanced with Second Cup and the meal: drinks cost one café drink, the sandwich one meal',()=>{
   assert.deepEqual([...TIM_HORTONS_PRODUCTS],['double-double','iced-coffee','hot-chocolate','breakfast-sandwich']);
-  for(const id of ['double-double','iced-coffee','hot-chocolate']){assert.equal(PRODUCTS[id].price,PRICES.cafeDrink);assert.equal(PRODUCTS[id].effect,'drink-boost');}
+  for(const id of ['double-double','iced-coffee','hot-chocolate']){assert.equal(PRODUCTS[id].price,PRICES.cafeDrink);assert.equal(PRODUCTS[id].policy,'store');assert.equal(ITEMS[id].use.effect,'drink-boost');}
   assert.equal(PRODUCTS['breakfast-sandwich'].price,PRICES.meal);assert.equal(PRODUCTS['breakfast-sandwich'].effect,'meal-boost');
   const html=shopMenuMarkup(timHortonsShops()[0],{wallet:10});
   assert.match(html,/Tim Hortons/);assert.match(html,/Double-Double/);assert.match(html,/data-buy="breakfast-sandwich"/);
