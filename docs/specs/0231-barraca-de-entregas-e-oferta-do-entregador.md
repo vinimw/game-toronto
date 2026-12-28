@@ -42,3 +42,7 @@ O saguão do The Parker é um lugar especial: a barraca não fica na entrada. O 
 ## Publicação
 
 Os dois recortes das cartas (`tip-delivery-guy.webp`, `tip-delivery-receiver.webp`) entraram na lista de arquivos públicos aprovados de `tools/check-pages-dist.mjs`; sem isso a publicação no Pages falha.
+
+## Parque
+
+No High Park a direção da rua vem dos caminhos do mapa do parque (`directionToStreet`); o mapa da cidade só serve de primeira opção onde existe. Sem isso as barracas do parque perdiam a direção da rua.
