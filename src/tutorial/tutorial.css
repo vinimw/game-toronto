@@ -49,16 +49,16 @@
 @keyframes tutorial-ring { 50% { outline-color: #f3cf7a33; box-shadow: 0 0 22px 6px #f3cf7a88; } }
 
 /* Spec 0231: the courier's offer is a speech bubble: a tail towards him, raised clear of the action prompt. */
-.tip-card[data-tip=delivery-offer] .tip-body { margin-bottom: 96px; }
-.tip-card[data-tip=delivery-offer] .tip-body::before {
+.tip-card[data-tip=delivery-offer] .tip-body, .tip-card[data-tip=delivery-reply] .tip-body { margin-bottom: 96px; }
+.tip-card[data-tip=delivery-offer] .tip-body::before, .tip-card[data-tip=delivery-reply] .tip-body::before {
   content: ""; position: absolute; left: -9px; top: 46px; width: 16px; height: 16px; transform: rotate(45deg);
   background: var(--panel-solid, #17130fe6); border-left: 1px solid var(--gold, #d9ad55); border-bottom: 1px solid var(--gold, #d9ad55);
 }
-.tip-card[data-tip=delivery-offer].tip-right .tip-body::before { left: auto; right: -9px; transform: rotate(-135deg); }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 520px) { .tip-card[data-tip=delivery-offer] .tip-body { margin-bottom: 0; } .tip-card[data-tip=delivery-offer] .tip-body::before { top: 30px; } }
+.tip-card[data-tip=delivery-offer].tip-right .tip-body::before, .tip-card[data-tip=delivery-reply].tip-right .tip-body::before { left: auto; right: -9px; transform: rotate(-135deg); }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 520px) { .tip-card[data-tip=delivery-offer] .tip-body { margin-bottom: 0; } .tip-card[data-tip=delivery-offer] .tip-body::before, .tip-card[data-tip=delivery-reply] .tip-body::before { top: 30px; } }
 
 /* Spec 0183: the money tip is shown out in the city, where the minimap sits at the bottom left: it stands to the right of it. */
-@media (min-width: 701px) and (pointer: fine), (min-width: 701px) and (min-height: 521px) { .tip-card[data-tip=need-money], .tip-card[data-tip=delivery-offer] { left: 236px; } }
+@media (min-width: 701px) and (pointer: fine), (min-width: 701px) and (min-height: 521px) { .tip-card[data-tip=need-money], .tip-card[data-tip=delivery-offer], .tip-card[data-tip=delivery-reply] { left: 236px; } }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 520px) {
   /* On a phone only her or his top half shows, so the face stays readable. */
   .tip-art, .tip-top .tip-art { --tip-art-height: 124px; width: 92px; overflow: hidden; }

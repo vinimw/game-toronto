@@ -1780,8 +1780,10 @@ function showJobOffer(pointId){
 function deliverParcel(pointId){
   const result=jobs.deliver(pointId);
   if(!result.ok){showToast(result.message,3200);return;}
-  moneySound.play();renderWallet();renderBagCount();refreshWorld();showToast(result.response?`“${result.response}” · ${result.message}`:result.message,result.response?7000:3600);
-  kreamAfterDelivery();
+  moneySound.play();renderWallet();renderBagCount();refreshWorld();
+  // Spec 0231: the receiver answers in the card, like the courier did at the start; what Kream offers next waits until it is closed.
+  if(result.response)deliveryOffer.reply({response:result.response,reward:result.job.reward},{onClose:kreamAfterDelivery});
+  else{showToast(result.message,3600);kreamAfterDelivery();}
 }
 // Spec 0188: the hint mission in Objectives: what it is waiting for, and a way out (a paid hint is not refunded).
 // `route`: the hint's own objective is the main objective, so the one entry carries the route button (never two entries with the same end).

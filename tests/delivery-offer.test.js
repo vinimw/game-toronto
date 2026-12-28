@@ -56,3 +56,15 @@ test('stands face the nearest car road, sit behind their standing point and are 
   assert.equal(standBlocks(spot,3,spot.z,.35),false,'and so is the side');
   const turned=standPlacement([0,0],[1,0]);assert.equal(standBlocks(turned,-STAND_FRONT_OFFSET,0,.35),true,'rotated stands are solid too');
 });
+
+test('the receiver answers in the same card, stays until "Got it", and what follows waits for it',async()=>{
+  const {deliveryReplyTip}=await import('../src/delivery-offer.js');
+  const tip=deliveryReplyTip({response:'Thanks!',reward:12});
+  assert.equal(tip.pose,'receiver');assert.equal(tip.text[0],'Thanks!');assert.match(tip.text[1],/\+\$12/);
+  assert.equal(existsSync(new URL('../public/assets/tutorial/tip-delivery-receiver.webp',import.meta.url)),true);
+  const {log,card,sounds}=fake(),ui=createDeliveryOffer({root:null,card,sounds});let closed=0;
+  ui.reply({response:'Thanks!',reward:12},{onClose:()=>closed++});
+  assert.equal(ui.visible,true);ui.update([500,500]);assert.equal(ui.visible,true,'walking away does not close it');
+  const shown=log.filter(e=>e[0]==='show').at(-1);assert.equal(shown[2].showSkip,false);
+  shown[2].handlers.next();assert.equal(closed,1);assert.equal(ui.visible,false);
+});

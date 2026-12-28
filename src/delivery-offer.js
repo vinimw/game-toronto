@@ -15,8 +15,14 @@ export function deliveryOfferTip(offer){
       `Drop it at **${offer.receiverName}** in ${offer.district}, about **${metres} m** on foot. The item: **${offer.itemName}**. Pays **$${offer.reward}**. Deal?`]};
 }
 
+// The other end of the delivery: the receiver answers, in the same card (the hooded figure), when the parcel is handed over.
+export function deliveryReplyTip({response,reward}){
+  return {id:'delivery-reply',who:'delivery',pose:'receiver',side:'left',hint:true,button:'Got it',
+    text:[response,`Delivery completed · **+$${reward}**`]};
+}
+
 export function createDeliveryOffer({root,touch=false,volume,soundsOn,sounds=createTipSounds({volume,enabled:soundsOn}),card=createTipCard(root)}){
-  let shown=false,anchor=[0,0],answers={};
+  let shown=false,replying=false,anchor=[0,0],answers={};
   const close=answer=>{
     if(!shown)return;
     shown=false;card.hide();sounds.dismiss();
@@ -35,10 +41,19 @@ export function createDeliveryOffer({root,touch=false,volume,soundsOn,sounds=cre
       if(fresh)sounds.appear();
       return true;
     },
+    // The receiver's answer. It stays until she presses "Got it" (`onClose` runs then), so nothing else speaks over it.
+    reply({response,reward},{onClose}={}){
+      anchor=[0,0];answers={accept:onClose,decline:onClose};
+      const fresh=!shown;shown=true;replying=true;
+      card.show(deliveryReplyTip({response,reward}),{touch,showSkip:false,handlers:{next:()=>{replying=false;close('accept');},skip:()=>{}}});
+      card.element.classList.remove('hidden');
+      if(fresh)sounds.appear();
+      return true;
+    },
     // Every frame: walking away withdraws the offer (nothing is set).
     update(position){
-      if(shown&&Math.hypot(position[0]-anchor[0],position[1]-anchor[1])>OFFER_AWAY_METRES)close('away');
+      if(shown&&!replying&&Math.hypot(position[0]-anchor[0],position[1]-anchor[1])>OFFER_AWAY_METRES)close('away');
     },
-    hide(){close('away');},
+    hide(){replying=false;close('away');},
   };
 }
