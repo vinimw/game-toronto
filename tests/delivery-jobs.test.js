@@ -63,17 +63,17 @@ test('shops and job points never share a spot, and shop anchors exist',()=>{
   for(let i=0;i<placed.length;i++)for(let j=i+1;j<placed.length;j++)assert.ok(Math.hypot(placed[i].at[0]-placed[j].at[0],placed[i].at[1]-placed[j].at[1])>2*SHOP_RADIUS,'shops do not overlap');
 });
 
-test('Second Cup: four drinks at exactly $3, a compact menu, immediate effect, no bag slot',()=>{
+test('Second Cup: four drinks at exactly $3, a compact menu, kept in the inventory',()=>{
   const cup=SHOPS.find(s=>s.id==='second-cup');
   assert.deepEqual(cup.products,['coffee','iced-americano','matcha','iced-coffee']);
-  for(const id of cup.products){assert.equal(PRODUCTS[id].price,3);assert.equal(PRODUCTS[id].policy,'consume');assert.equal(PRODUCTS[id].effect,'drink-boost');}
+  for(const id of cup.products){assert.equal(PRODUCTS[id].price,3);assert.equal(PRODUCTS[id].policy,'store');assert.equal(PRODUCTS[id].item,id);}
   assert.equal(shopAction(cup).mode,'menu');
   const html=shopMenuMarkup(cup,{wallet:10,effects:EFFECTS});
   for(const name of ['Coffee','Iced Coffee','Iced Americano','Matcha'])assert.match(html,new RegExp(name));
   assert.equal((html.match(/\$3<\/b>/g)??[]).length,4);assert.match(html,/\$10/);assert.match(html,/2× speed for 5 min/);
   assert.match(shopMenuMarkup(cup,{wallet:1,message:'Not enough money',effects:EFFECTS}),/Not enough money/);
-  const {gs,eco}=setup();gs.state.inventory.push(...Array(30).fill('fixture-keepsake'));
-  const r=eco.purchase({eventId:'q',locationId:'second-cup',productId:'iced-coffee'});assert.equal(r.ok,true);assert.equal(r.message,'Iced Coffee consumed · 2× Speed Boost');assert.equal(slotCount(gs.state.inventory),30);
+  const {gs,eco}=setup();
+  const r=eco.purchase({eventId:'q',locationId:'second-cup',productId:'iced-coffee'});assert.equal(r.ok,true);assert.equal(r.message,'Iced Coffee added to your inventory');assert.equal(slotCount(gs.state.inventory),1);
 });
 
 test('shops carry no prices: one product buys directly, several open a menu, bars and restaurants use the same products',()=>{

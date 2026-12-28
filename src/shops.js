@@ -49,14 +49,14 @@ export function shopAction(shop,products=PRODUCTS){
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EFFECT_NOTE=(product,effects)=>{
-  if(product.policy==='store')return 'Goes to your bag';
+  if(product.policy==='store')return 'Goes to your inventory'+(product.boostNote?' · '+product.boostNote:'');
   const e=effects[product.effect];
   return e?`Consumed now · ${e.multiplier>=1?'+':''}${Math.round((e.multiplier-1)*100)}% ${e.stat==='run-speed'?'running ':''}speed for ${Math.round(e.seconds/60*10)/10>=1?Math.round(e.seconds/60)+' min':e.seconds+' s'}`:'Consumed now';
 };
 // The compact menu: wallet, one button per product (name, price, effect), a close button is the modal's own. `message`: the last refusal.
 export function shopMenuMarkup(shop,{wallet,message=null,products=PRODUCTS,effects={}}={}){
   const rows=shop.products.map(id=>{
-    const p=products[id],note=p.id==='coffee'||p.effect==='drink-boost'?'Consumed now · 2× speed for 5 min':p.effect==='meal-boost'?'Consumed now · 2× speed for 10 min':EFFECT_NOTE(p,effects);
+    const p=products[id],note=p.policy==='store'?EFFECT_NOTE(p,effects):p.effect==='drink-boost'?'Consumed now · 2× speed for 5 min':p.effect==='meal-boost'?'Consumed now · 2× speed for 10 min':EFFECT_NOTE(p,effects);
     return `<li><button type="button" class="shop-item" data-buy="${esc(p.id)}"><span class="shop-name">${esc(p.name)}</span><small>${esc(note)}</small><b class="shop-price">$${p.price}</b></button></li>`;
   }).join('');
   return `<p class="eyebrow">${esc(shop.kind.toUpperCase())}</p><h2 id="modal-title" class="memory-title">${esc(shop.name)}</h2>`+

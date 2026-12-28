@@ -4,10 +4,10 @@ let planner;
 self.onmessage=({data})=>{
   try{
     if(data.type==='initialize'){
-      planner=createMapNavigation(data.world,data.stations,undefined,data.ferry?.terminal?.destination?{terminal:data.ferry.terminal,islands:ISLAND_PLACES}:null);
+      planner=createMapNavigation(data.world,data.stations,undefined,data.ferry?.terminal?.destination?{terminal:data.ferry.terminal,islands:ISLAND_PLACES}:null,data.services??[]);
       return;
     }
-    self.postMessage({id:data.id,result:planner.plan(data.position,data.target)});
+    self.postMessage({id:data.id,result:planner.plan(data.position,data.target,{money:data.money??Infinity})});
   }catch(error){
     self.postMessage({id:data.id,error:error.message});
   }

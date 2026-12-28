@@ -1,7 +1,7 @@
 // Spec 0106 (V16): the economy. One catalogue of prices and products, one transaction service for the wallet, and the
 // consumable engine (temporary effects). Whole CAD dollars only. Pure functions over a game state (see game-state.js):
 // no DOM, no scene. V17 (progression.js) and V18 (shops.js, delivery-jobs.js) consume the same events and this same API.
-import {ITEMS,canAdd,addItem,removeItem,countOf,itemActions} from './inventory.js';
+import {ITEMS,canAdd,addItem,removeItem,countOf,itemActions,isCafe,cafeCount,CAFE_LIMIT} from './inventory.js';
 
 export const MAX_BALANCE=Number.MAX_SAFE_INTEGER;
 export const isDollars=n=>Number.isSafeInteger(n)&&n>=0;
@@ -23,7 +23,8 @@ export const MAX_SPEED_FACTOR=3;
 // Products. `policy`: 'consume' (the effect applies as part of the payment: no item, no slot),
 // 'store' (an item goes to the bag) or 'serve' (paid now, eaten later: the effect comes from `prepare`, spec 0118).
 // `done`: the short confirmation. A shop (shops.js) lists product ids; it never carries a price.
-const cafe=(id,name)=>({id,name,price:PRICES.cafeDrink,policy:'consume',effect:'drink-boost',done:`${name} consumed · 2× Speed Boost`});
+// Spec 0218: a café drink is not drunk at the counter: it goes to the inventory (at most CAFE_LIMIT in total) and she drinks it from there.
+const cafe=(id,name)=>({id,name,price:PRICES.cafeDrink,policy:'store',item:id,boostNote:'2× speed for 5 min',done:`${name} added to your inventory`});
 const delivery=(id,name)=>({id,name,price:PRICES.meal,policy:'serve',effect:'meal-boost',done:`${name} delivered`});
 export const PRODUCTS=Object.freeze({
   'coffee':cafe('coffee','Coffee'),
@@ -52,6 +53,7 @@ export const PRODUCTS=Object.freeze({
 });
 
 export const FAILURE=Object.freeze({
+  cafeLimit:{code:'cafe-limit',message:`You can carry up to ${CAFE_LIMIT} drinks. Drink one first`},
   funds:{code:'insufficient-funds',message:'Not enough money'},
   full:{code:'inventory-full',message:'Inventory full'},
   unknown:{code:'unknown-product',message:'This is not for sale'},
@@ -176,6 +178,7 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
     const refusal=product.refuse?.(gs);
     if(refusal)return fail(refusal);
     if(state.wallet<product.price)return fail(FAILURE.funds);
+    if(product.policy==='store'&&isCafe(product.item,catalogue)&&cafeCount(state.inventory,catalogue)>=CAFE_LIMIT)return fail(FAILURE.cafeLimit);
     if(product.policy==='store'&&(!catalogue[product.item]||!canAdd(state.inventory,product.item,1,catalogue)))return fail(FAILURE.full);
     if(product.policy!=='store'&&!effects[product.effect])return fail(FAILURE.invalid);
     return atomic(()=>{
@@ -212,7 +215,7 @@ export function createEconomy(gs,{now=()=>Date.now(),products=PRODUCTS,effects=E
       applyEffect(item.use.effect);
       gs.save();
       emit({type:'consume',transactionId:eventId,itemId,effect:item.use.effect,status:'committed'});
-      return {ok:true,message:`${item.name} used`,balance:state.wallet};
+      return {ok:true,message:item.use.done??`${item.name} used`,itemId,balance:state.wallet};
     });
   }
   // A confirmed discard of ordinary items only (the UI asks first). Protected and mission items refuse.
