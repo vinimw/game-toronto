@@ -51,16 +51,18 @@ export function routeProblem(route,from,target,buildingsNear,ferry=null){
   }
   if(!route.steps?.length||route.steps.some(s=>typeof s!=='string'||!s.trim()))return 'unclear steps';
   if(!route.steps.at(-1).includes(target.name)&&!route.steps.at(-1).startsWith('Walk'))return 'last step does not name the place';
-  const walks=route.mode==='metro'?[[route.points,from,route.metro.from],[route.after,null,route.metro.to]]:[[route.points,from,null]];
+  const walkLegs=route.mode==='transit'?route.legs.filter(l=>l.mode==='walk').map(l=>l.points):[route.points],walks=walkLegs.map((points,i)=>[points,i===walkLegs.length-1]);
   // The part walked last ends near the destination.
-  const last=route.mode==='metro'?route.after:route.points;
+  const last=route.mode==='transit'?route.legs.filter(l=>l.mode==='walk').at(-1).points:route.points;
   const end=last.at(-1);
   if(Math.hypot(end[0]-target.destination[0],end[1]-target.destination[1])>1)return 'does not end at the place';
   const stop=last.at(-2);
   if(Math.hypot(stop[0]-target.destination[0],stop[1]-target.destination[1])>RULES.maxEndGap)return 'ends far from the place';
-  for(const [pts] of walks){
+  // Transport: the first leg is a walk, rides are between a stop and a later one, and it takes less time than the walk it replaces says (a number).
+  if(route.mode==='transit'&&(!Number.isFinite(route.seconds)||route.legs[0].mode!=='walk'||route.legs.at(-1).mode!=='walk'))return 'transit route without a walk at each end';
+  for(const [pts,isLast] of walks){
     if(!pts)return 'missing walk';
-    const clear=Math.max(RULES.endClear,target.radius??0),length=metres(pts),buildings=[...new Set(pts.flatMap((_,i)=>i%6===0?buildingsNear(pts[i]):[]))];
+    const clear=isLast?Math.max(RULES.endClear,target.radius??0):RULES.endClear,length=metres(pts),buildings=[...new Set(pts.flatMap((_,i)=>i%6===0?buildingsNear(pts[i]):[]))];
     let travelled=0,run=0;
     for(let i=1;i<pts.length;i++){
       const a=pts[i-1],c=pts[i],len=Math.hypot(c[0]-a[0],c[1]-a[1]),steps=Math.max(1,Math.ceil(len/RULES.sample));
@@ -87,7 +89,7 @@ export function auditRoutes({spread=40,places=true,every=1,extra=[]}={}){
     if(Math.hypot(from[0]-target.destination[0],from[1]-target.destination[1])<20)continue; // already there
     count++;
     const route=nav.plan(from,{id:target.id,name:target.name,destination:target.destination});
-    if(route.mode==='metro')metro++;
+    if(route.mode==='transit')metro++;
     const why=routeProblem(route,from,target,buildingsNear,w.ferry);
     if(why)bad.push({from:fromId,at:from.map(Math.round),to:toId,why});
   }
@@ -96,6 +98,6 @@ export function auditRoutes({spread=40,places=true,every=1,extra=[]}={}){
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const {bad,count,metro,targets,origins}=auditRoutes();
   for(const b of bad)console.log(b.from,JSON.stringify(b.at),'->',b.to,':',b.why);
-  console.log(`${count} routes from ${origins} points to ${targets} places (${metro} by subway):`,bad.length?`${bad.length} are bad`:'all are good');
+  console.log(`${count} routes from ${origins} points to ${targets} places (${metro} by transport):`,bad.length?`${bad.length} are bad`:'all are good');
   process.exit(bad.length?1:0);
 }

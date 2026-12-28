@@ -20,6 +20,25 @@ test('the route to Casa Loma exists from St Clair Avenue West, where it used to 
   assert.ok(Math.hypot(last[0]-casa.destination[0],last[1]-casa.destination[1])<=64);
 });
 
+test('the Coca-Cola Coliseum is reached by the Union Station bus, from the subway and from the street next to it (spec 0216)',()=>{
+  const coliseum=world.arrivals.find(a=>a.id==='coca-cola-coliseum'),at=p=>nav.plan(p,{id:coliseum.id,name:coliseum.name,destination:coliseum.destination});
+  const fromStClair=at([3976,-3496]);
+  assert.deepEqual(fromStClair.legs.map(l=>l.mode),['walk','metro','walk','bus','walk'],fromStClair.steps.join(' | '));
+  assert.ok(fromStClair.steps.some(s=>/^Take the bus from Union Station to Coca-Cola Coliseum \(\$2\)/.test(s)));
+  const fromUnion=at([6882,732]);
+  assert.deepEqual(fromUnion.legs.map(l=>l.mode),['walk','bus','walk']);
+  assert.ok(fromUnion.seconds<500,'about six minutes, not a 4.5 km walk: '+fromUnion.seconds);
+  assert.equal(nav.plan([6882,732],{id:coliseum.id,name:coliseum.name,destination:coliseum.destination},{money:1}).mode,'walk','without the fare there is no bus');
+});
+
+test('a streetcar of St Clair is used to go along St Clair, and the subway still wins where it is quicker (spec 0216)',()=>{
+  const station={name:'St Clair Station',destination:[5873.2,-3953.2]};
+  const along=nav.plan([4364,-3600],{id:'x',...station}); // the 512's Spadina Rd stop, going east to its loop
+  assert.ok(along.legs.some(l=>l.mode==='streetcar'),along.steps.join(' | '));
+  const far=nav.plan([-20,-108],{id:'x',...station});
+  assert.ok(far.legs.some(l=>l.mode==='metro'));
+});
+
 test('every memory, station and place is a target, the streetcar tip\'s St Clair Station included',()=>{
   const targets=routeTargets(world);
   assert.ok(targets.size>=100,'targets: '+targets.size);

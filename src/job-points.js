@@ -21,7 +21,7 @@ export const JOB_POINTS=Object.freeze([
   {id:'chinatown-dundas-mccaul',name:'Dundas St W & McCaul St',district:'Chinatown',anchor:'chinatown:dundas-mccaul',xz:[5933.9,-211.8]},
   {id:'st-patrick-station',name:'St Patrick Station',district:'Chinatown',anchor:'chinatown:st-patrick',xz:[6144,-304.7]},
   // Downtown
-  {id:'osgoode-station',name:'Osgoode Station',district:'Downtown',station:'osgoode-station',giver:true,xz:[6352.4,168.2]},
+  {id:'osgoode-station',name:'Osgoode Station',district:'Downtown',station:'osgoode-station',giver:true,xz:[6351.4,168.2]},
   {id:'st-andrew-station',name:'St Andrew Station',district:'Downtown',station:'st-andrew-station',xz:[6488.1,518.7]},
   {id:'union-station',name:'Union Station',district:'Downtown',station:'union-station',xz:[6874.4,727.5]},
   // Spec 0183: Yonge Street from Dundas to Bloor, around Kream (526 Yonge St), so a player short of money always has a pickup close by.
