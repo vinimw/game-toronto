@@ -39,7 +39,7 @@ test('a streetcar of St Clair is used to go along St Clair, and the subway still
   assert.ok(far.legs.some(l=>l.mode==='metro'));
 });
 
-test('the islands have routes: between their places, from the city (by ferry) and back to the city (spec 0217)',()=>{
+test('the islands have routes: between their places, from the city (by ferry) and back to the city (spec 0230)',()=>{
   const place=id=>world.arrivals.find(a=>a.id===id),go=(from,id)=>{const t=place(id);return nav.plan(from,{id:t.id,name:t.name,destination:t.destination});};
   const centre=[7259,3591];
   // The prints: on Centre Island, the route to the dock, and now to the places that had none.

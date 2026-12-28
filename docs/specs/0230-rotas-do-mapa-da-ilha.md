@@ -1,4 +1,4 @@
-# 0217 · Rotas no mapa da ilha: caminhos das ilhas, e a balsa na ida e na volta
+# 0230 · Rotas no mapa da ilha: caminhos das ilhas, e a balsa na ida e na volta
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-28

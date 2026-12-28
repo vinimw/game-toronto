@@ -2098,13 +2098,13 @@ function updateNavigation(position){
     navigationGraph=new Worker(new URL('./map-navigation.worker.js',import.meta.url),{type:'module'});
     navigationGraph.postMessage({
       type:'initialize',
-      world:{bbox:world.bbox,features:[...world.features.filter(f=>f.kind==='path'),...islandWalks(world.city?.waterfront)], // spec 0217: the islands' own walks
+      world:{bbox:world.bbox,features:[...world.features.filter(f=>f.kind==='path'),...islandWalks(world.city?.waterfront)], // spec 0230: the islands' own walks
         
         city:{sectors:world.city?.sectors,overview:world.city?.overview}},
       stations:metroStations,
       services:transitServices({streetcarLines:world.city?.streetcarLines??[]}), // spec 0216: the buses and streetcars the route may use
       ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null},
-        docks:['centre-island-dock','hanlans-point-dock','wards-island-dock'].map(id=>arrivalList.find(a=>a.id===id)).filter(Boolean).map(a=>({name:a.full,destination:a.destination}))}, // spec 0199 and 0217
+        docks:['centre-island-dock','hanlans-point-dock','wards-island-dock'].map(id=>arrivalList.find(a=>a.id===id)).filter(Boolean).map(a=>({name:a.full,destination:a.destination}))}, // spec 0199 and 0230
     });
     navigationGraph.onmessage=({data})=>{
       if(data.id!==navigationRequest)return;
