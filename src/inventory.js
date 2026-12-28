@@ -7,7 +7,18 @@ export const MAX_SLOTS=30;
 //   protected: never used, discarded or sold by the ordinary actions · discard: may be thrown away after a confirmation
 //   use: {effect} makes the piece usable (stored consumables) · keyFor: lock ids a key opens (reusable unless `singleUse`)
 //   fixture: developer-only synthetic item, never granted by production content
+// Spec 0218: café drinks. Bought in a shop they wait in the inventory (never drunk at the counter); she carries at most `CAFE_LIMIT` of them in
+// total, whatever the shop or the drink. `group` ties the items to that shared limit.
+export const CAFE_LIMIT=10;
+const cafeDrink=(id,name,icon)=>({id,name,icon,stack:CAFE_LIMIT,category:'consumable',group:'cafe',discard:true,
+  use:{effect:'drink-boost',done:`${name} enjoyed · 2× Speed Boost`},description:`${name} from the café. Use it for 2× speed for 5 minutes.`});
 export const ITEMS=Object.freeze({
+  'coffee':cafeDrink('coffee','Coffee','☕'),
+  'iced-coffee':cafeDrink('iced-coffee','Iced Coffee','🧊'),
+  'iced-americano':cafeDrink('iced-americano','Iced Americano','🥤'),
+  'matcha':cafeDrink('matcha','Matcha','🍵'),
+  'double-double':cafeDrink('double-double','Double-Double','☕'),
+  'hot-chocolate':cafeDrink('hot-chocolate','Hot Chocolate','🍫'),
   'ferry-ticket':{id:'ferry-ticket',name:'Island ferry ticket',icon:'🎫',max:1,stack:1,category:'ticket',protected:true,
     description:'One round trip to the Toronto Islands. It stays with you while you are away: you spend it when you are back on the mainland.'},
   'soft-drink':{id:'soft-drink',name:'Soft drink',icon:'🥤',stack:10,category:'consumable',discard:true,use:{effect:'drink-boost'},
@@ -25,6 +36,9 @@ export const FERRY_TICKET='ferry-ticket';
 export const PARCEL='delivery-parcel';
 
 export const countOf=(list,id)=>list.filter(v=>v===id).length;
+export const isCafe=(id,catalogue=ITEMS)=>catalogue[id]?.group==='cafe';
+// Café drinks held, all kinds together.
+export const cafeCount=(list,catalogue=ITEMS)=>list.filter(id=>isCafe(id,catalogue)).length;
 const capOf=(id,catalogue)=>Math.max(1,catalogue[id]?.stack??1);
 // Slots in use: a known id fills ceil(count/stack) slots; an id the catalogue does not know (older save) takes one slot per piece
 // and is never dropped.
@@ -45,6 +59,7 @@ export function canAdd(list,id,n=1,catalogue=ITEMS){
   const item=catalogue[id];
   if(!item||!Number.isSafeInteger(n)||n<1)return false;
   const have=countOf(list,id);
+  if(item.group==='cafe'&&cafeCount(list,catalogue)+n>CAFE_LIMIT)return false;
   if(item.max!==undefined&&have+n>item.max)return false;
   const cap=capOf(id,catalogue),extra=Math.ceil((have+n)/cap)-Math.ceil(have/cap);
   return slotCount(list,catalogue)+extra<=MAX_SLOTS;
