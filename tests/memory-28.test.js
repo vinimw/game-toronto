@@ -42,13 +42,14 @@ test('the legendary scene has private assets, motion layers, languages and navig
   const definition={...memory,texts:Object.fromEntries(['en','pt-BR','ko'].map(code=>[code,{title:`Title ${code}`,paragraphs:['First paragraph','Second paragraph','Third paragraph'],label:'OUR SPOT',imageAlt:'A bench at sunset'}]))};
   for(const lang of ['en','pt-BR','ko']){
     const html=memoryMarkup(localizeMemory(definition,lang),true,{language:lang,entrance:true,preview:true});
-    assert.match(html,/data-rarity="legendary"/);assert.match(html,/postcard-entering/);assert.ok(html.includes(`lang="${lang}"`));
+    assert.match(html,/data-rarity="legendary"/);assert.match(html,/class="legendary-seed"/);assert.match(html,/class="legendary-orbit"/);assert.match(html,/class="legendary-wave"/);assert.match(html,/postcard-entering/);assert.ok(html.includes(`lang="${lang}"`));
     assert.equal((html.match(/data-memory-language=/g)||[]).length,3);
     assert.match(html,/postcard-motion-lamplight/);assert.match(html,/postcard-motion-leaves/);
     assert.equal((html.match(/class="square-maple-track"/g)||[]).length,12);
     assert.match(html,/class="square-clouds"><img data-memory-picture=/,'clouds use the existing private scene pixels');
     assert.doesNotMatch(memoryMarkup({...definition,scene:'island'},false),/square-weather/,'weather belongs only to this scene');
   }
-  assert.ok(ENTRANCE_MS.legendary>=5000);
+  for(const rarity of ['normal','rare'])assert.doesNotMatch(memoryMarkup({...definition,rarity},true,{entrance:true}),/class="legendary-(?:seed|orbit|wave)/);
+  assert.equal(ENTRANCE_MS.legendary,5400,'the existing audio and skip timing stay in sync');
   assert.deepEqual(HINTS.find(h=>h.memory==='square').go.at,SQUARE_MEMORY);
 });

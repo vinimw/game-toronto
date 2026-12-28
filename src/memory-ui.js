@@ -44,7 +44,7 @@ function effectsMarkup(rarity){
     const angle=i*2.39996,reach=26+(i*37%23); // golden angle: spread evenly, never the same line twice
     return `<i style="--x:${(Math.cos(angle)*reach*1.5).toFixed(1)}vmax;--y:${(Math.sin(angle)*reach).toFixed(1)}vmax;--d:${(i*53%40)/100}s;--s:${8+i*7%13}px"></i>`;
   }).join('');
-  return `<div class="postcard-effects" aria-hidden="true">${rarity==='legendary'?'<b class="postcard-rays"></b>':''}<b class="postcard-halo"></b>${motes}</div>`;
+  return `<div class="postcard-effects" aria-hidden="true">${rarity==='legendary'?'<b class="postcard-rays"></b><b class="legendary-seed"></b><b class="legendary-orbit"></b><b class="legendary-orbit legendary-orbit-cross"></b><b class="legendary-wave"></b><b class="legendary-wave legendary-wave-echo"></b>':''}<b class="postcard-halo"></b>${motes}</div>`;
 }
 
 // Spec 0128: layers laid over the picture that make it move (blinking eyelids, a swaying arm, candle light, flour, steam), bottom first. All are decoration.
