@@ -20,6 +20,7 @@ import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAd
 import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
+import {REWARD_RANGE_TEXT} from './delivery-stories.js';
 import {createDeliveryOffer} from './delivery-offer.js'; // Spec 0231
 import {JOB_POINTS,PARK_JOB_POINTS,ALL_JOB_POINTS,resolvePoint,pointById} from './job-points.js';
 import {JOB_ROUTES} from './job-routes.js';
@@ -1168,7 +1169,7 @@ function worldInteraction([x,z]){
   if(bus?.canBoard)found.push({d:bus.d,kind:'bus',stopId:bus.id,label:`Take the bus · $${FARE} · to ${bus.stop.towards}`});
   for(const m of worldMarkerList){
     const d=Math.hypot(m.at[0]-x,m.at[1]-z);
-    if(d<=SHOP_RADIUS)found.push({d,kind:m.kind,pointId:m.pointId,label:m.kind==='giver'?`Ask about work (+${money(PRICES.delivery)})`:`Deliver package (+${money(PRICES.delivery)})`});
+    if(d<=SHOP_RADIUS)found.push({d,kind:m.kind,pointId:m.pointId,label:m.kind==='giver'?`Ask about work (+${REWARD_RANGE_TEXT.replace(' to ','–')})`:`Deliver package (+${money(jobs?.summary()?.reward??PRICES.delivery)})`});
   }
   return found.sort((a,b)=>a.d-b.d)[0]??null;
 }
@@ -1329,7 +1330,7 @@ function startHintWork(){
   if(!hints.startWork())return;
   const giver=nearestGiver();
   if(giver)giveHintMission(hints.workMission({name:giver.name,at:giver.at}));
-  else if(jobs?.active?.())showToast('Finish your delivery first. It pays $'+PRICES.delivery+', and you are closer to a hint.',5000);
+  else if(jobs?.active?.())showToast('Finish your delivery first. It pays $'+(jobs.summary()?.reward??PRICES.delivery)+', and you are closer to a hint.',5000);
   else showToast('No delivery work around here. Look for a Special Deliveries stand on the map.',4500);
 }
 function showHintCard(id,text,{primary,secondary=null,who='him',pose='explain'}={}){
@@ -1770,7 +1771,7 @@ function showJobOffer(pointId){
 function deliverParcel(pointId){
   const result=jobs.deliver(pointId);
   if(!result.ok){showToast(result.message,3200);return;}
-  renderWallet();renderBagCount();refreshWorld();showToast(result.message,3600);
+  renderWallet();renderBagCount();refreshWorld();showToast(result.response?`“${result.response}” · ${result.message}`:result.message,result.response?7000:3600);
   kreamAfterDelivery();
 }
 // Spec 0188: the hint mission in Objectives: what it is waiting for, and a way out (a paid hint is not refunded).
@@ -1784,7 +1785,7 @@ function hintSection(route=''){
 function showObjectives(confirming=false,message=''){
   if(manager.loading||mapOpen)return;
   const job=jobs?.summary();
-  const delivery=job?`<div class="job-card"><b>${job.title}</b><p class="memory-copy">${job.request}</p><dl><dt>Cargo</dt><dd>Parcel (1)</dd><dt>Destination</dt><dd>${job.receiverName}</dd>`+
+  const delivery=job?`<div class="job-card"><b>${job.title}</b><p class="memory-copy">${job.request}</p><dl><dt>Cargo</dt><dd>${job.itemName} (1)</dd><dt>Destination</dt><dd>${job.receiverName}</dd>`+
     `<dt>Reward</dt><dd>${money(job.reward)}</dd><dt>Route</dt><dd>${routeMetres()!==null?routeMetres()+' m from here':'about '+Math.round(job.metres/10)*10+' m'}</dd></dl>`+
     (confirming?`<div class="confirm-row" role="group" aria-label="Confirm"><span class="bag-reason">Cancel this job? The parcel goes back and you get no payment.</span><button type="button" class="danger" data-job-cancel-yes>Yes, cancel job</button><button type="button" data-job-keep>Keep job</button></div>`
       :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`

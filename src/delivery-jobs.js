@@ -6,6 +6,7 @@
 import {JOB_POINTS,MAX_JOB_METRES,MIN_JOB_METRES,pointById} from './job-points.js';
 import {JOB_ROUTES} from './job-routes.js';
 import {PRICES} from './economy.js';
+import {DELIVERY_STORIES,storyById} from './delivery-stories.js';
 import {PARCEL,canAdd,addItem,removeItem,countOf} from './inventory.js';
 
 export const JOB_FAILURE=Object.freeze({
@@ -54,19 +55,29 @@ export function createJobs(gs,economy,{positions={},points=JOB_POINTS,routes=JOB
     const j=jobs();
     if(j.active||!point(giverId)?.giver)return null;
     const saved=j.offers[giverId];
-    if(saved&&available(saved.receiverId)&&eligible(giverId).some(e=>e.receiverId===saved.receiverId))return describe(giverId,saved);
+    if(saved&&available(saved.receiverId)&&eligible(giverId).some(e=>e.receiverId===saved.receiverId)){
+      if(!storyById(saved.storyId)){saved.storyId=pickStory(giverId);gs.save();} // an offer saved before the stories existed
+      return describe(giverId,saved);
+    }
     delete j.offers[giverId];
     const list=eligible(giverId);if(!list.length)return null;
     const pool=list.length>1?list.filter(e=>e.receiverId!==j.last[giverId]):list; // no immediate identical repeat when there is a choice
     const pick=pool[Math.floor(mulberry32(j.seed^hash(giverId)^Math.imul(j.counter,2654435761))()*pool.length)];
-    j.offers[giverId]={receiverId:pick.receiverId,metres:pick.metres};
+    j.offers[giverId]={receiverId:pick.receiverId,metres:pick.metres,storyId:pickStory(giverId)};
     gs.save();
     return describe(giverId,j.offers[giverId]);
   }
-  function describe(giverId,{receiverId,metres}){
+  // The story is chosen like the receiver: from the save's seed, so a reload never rerolls it, and never the one just done at this giver.
+  function pickStory(giverId){
+    const j=jobs(),lastStory=j.lastStory?.[giverId];
+    const pool=DELIVERY_STORIES.length>1?DELIVERY_STORIES.filter(x=>x.id!==lastStory):DELIVERY_STORIES;
+    return pool[Math.floor(mulberry32(j.seed^hash('story:'+giverId)^Math.imul(j.counter,2246822519))()*pool.length)].id;
+  }
+  function describe(giverId,{receiverId,metres,storyId}){
+    const story=storyById(storyId);
     const to=point(receiverId);
-    return {giverId,receiverId,metres,reward:PRICES.delivery,item:PARCEL,receiverName:to.name,district:to.district,
-      title:`Parcel for ${to.name}`,request:`Take this small parcel to ${to.name} in ${to.district}. It is about ${Math.round(metres/10)*10} m on foot.`};
+    return {giverId,receiverId,metres,reward:story?.reward??PRICES.delivery,item:PARCEL,itemName:story?.item??'Parcel',storyId,receiverName:to.name,district:to.district,
+      title:story?.title??`Parcel for ${to.name}`,request:story?.request??`Take this small parcel to ${to.name} in ${to.district}. It is about ${Math.round(metres/10)*10} m on foot.`};
   }
   // Markers: while a job is active no other offer shows anywhere; the receiver does. Idle: every giver that has work.
   function markers(){
@@ -87,7 +98,7 @@ export function createJobs(gs,economy,{positions={},points=JOB_POINTS,routes=JOB
     const before=snapshot();
     try{
       j.counter+=1;
-      const job={id:`job-${j.counter}`,giverId,receiverId:offer.receiverId,metres:offer.metres,reward:PRICES.delivery,item:PARCEL,acceptedAt:now()};
+      const job={id:`job-${j.counter}`,giverId,receiverId:offer.receiverId,metres:offer.metres,reward:offer.reward,item:PARCEL,storyId:offer.storyId,acceptedAt:now()};
       if(!addItem(state.inventory,PARCEL))throw new Error('no room for the parcel');
       j.active=job;j.status='active';j.offers={};
       gs.save();
@@ -108,9 +119,11 @@ export function createJobs(gs,economy,{positions={},points=JOB_POINTS,routes=JOB
       if(!paid.ok)throw new Error('payment refused: '+paid.code);
       j.receipts[job.id]={transaction:`${job.id}:reward`,amount:job.reward,receiverId:job.receiverId,at:now()};
       j.last[job.giverId]=job.receiverId;
+      if(!j.lastStory||typeof j.lastStory!=='object')j.lastStory={};
+      if(job.storyId)j.lastStory[job.giverId]=job.storyId;
       j.completed+=1;j.active=null;j.status='idle';j.offers={};
       gs.save();
-      return {ok:true,job,message:`Delivery completed. +$${job.reward}`,balance:state.wallet};
+      return {ok:true,job,message:`Delivery completed. +$${job.reward}`,response:storyById(job.storyId)?.response??null,balance:state.wallet};
     }catch(error){restore(before);console.error('Delivery rolled back:',error);return fail(JOB_FAILURE.stale);}
   }
   // Cancelling (after the player confirms): only this job's parcel goes, nothing is paid, no fee, no cooldown.
@@ -149,8 +162,9 @@ export function createJobs(gs,economy,{positions={},points=JOB_POINTS,routes=JOB
   const summary=()=>{
     const job=active();if(!job)return null;
     const to=point(job.receiverId);
-    return {...job,title:`Parcel for ${to?.name??job.receiverId}`,receiverName:to?.name??job.receiverId,district:to?.district??'',
-      request:`Take this small parcel to ${to?.name??job.receiverId}${to?.district?' in '+to.district:''}.`};
+    const story=storyById(job.storyId);
+    return {...job,title:story?.title??`Parcel for ${to?.name??job.receiverId}`,itemName:story?.item??'Parcel',receiverName:to?.name??job.receiverId,district:to?.district??'',
+      request:story?.request??`Take this small parcel to ${to?.name??job.receiverId}${to?.district?' in '+to.district:''}.`};
   };
   return {active,summary,offerFor,eligible,markers,accept,deliver,cancel,reconcile,target,positions};
 }

@@ -7,12 +7,12 @@ import {createTipSounds} from './tutorial/tip-sounds.js';
 export const OFFER_AWAY_METRES=18;
 export const ACCEPT_LABEL='Accept',DECLINE_LABEL='Decline';
 
-// `offer`: delivery-jobs.js offerFor(). One greeting, then what, where and for how much, in his voice.
+// `offer`: delivery-jobs.js offerFor(). His voice: the story's title and request (the customer's own words, with the pay), then where it goes.
 export function deliveryOfferTip(offer){
   const metres=Math.max(10,Math.round(offer.metres/10)*10);
   return {id:'delivery-offer',who:'delivery',pose:'guy',side:'left',hint:true,button:ACCEPT_LABEL,
-    text:[`Welcome to **Special Deliveries**! I have a parcel that needs a good pair of legs.`,
-      `Take it to **${offer.receiverName}** in ${offer.district}. It is about **${metres} m** on foot, and it pays **$${offer.reward}**. Deal?`]};
+    text:[`**${offer.title}**`,offer.request,
+      `Drop it at **${offer.receiverName}** in ${offer.district}, about **${metres} m** on foot. The item: **${offer.itemName}**. Pays **$${offer.reward}**. Deal?`]};
 }
 
 export function createDeliveryOffer({root,touch=false,volume,soundsOn,sounds=createTipSounds({volume,enabled:soundsOn}),card=createTipCard(root)}){
