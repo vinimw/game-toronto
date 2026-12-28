@@ -69,13 +69,15 @@ export function createStandKit(){
   // the cork board hinged at the right post
   parts.push(box(.08,1.0,.8,1.78,1.6,.2,DARK_WOOD,0,0),box(.05,.84,.64,1.83,1.6,.2,0xa9743c),box(.1,.18,.18,1.82,1.65,.3,0xf2efe6),box(.1,.14,.16,1.82,1.82,.0,0xf2efe6),box(.1,.28,.4,1.83,1.38,.2,0xcfe0c0));
   const geometry=mergeGeometries(parts);
-  const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:0xffb347,emissiveIntensity:0});
   const signMap=signTexture(),plaqueMap=plaqueTexture();
   const signGeometry=new THREE.PlaneGeometry(2.0,.75),plaqueGeometry=new THREE.PlaneGeometry(1.2,.6);
-  const signMaterial=new THREE.MeshLambertMaterial({map:signMap}),plaqueMaterial=new THREE.MeshLambertMaterial({map:plaqueMap});
+  const signMaterial=new THREE.MeshLambertMaterial({map:signMap,emissive:0xffb347,emissiveIntensity:0}),plaqueMaterial=new THREE.MeshLambertMaterial({map:plaqueMap});
   const triangles=geometry.attributes.position.count/3+4;
   return {
     triangles,
+    // The warm glow of a stand that has work: 0 (off) to 1 (strongest), shared by all of them.
+    glow(level){material.emissiveIntensity=signMaterial.emissiveIntensity=.02+level*.12;},
     // A new stand: three meshes over the shared geometry and materials.
     build(){
       const root=new THREE.Group();root.name='delivery-stand';

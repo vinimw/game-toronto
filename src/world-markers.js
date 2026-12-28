@@ -6,7 +6,7 @@ import {createStandKit,STAND_FRONT_OFFSET} from './delivery-stand.js';
 // Blue stays the travel portals' colour. No animation assets, no new rigs: a few shared meshes, one shared pulse, hidden when far away.
 // Everything is shared geometry and material, so a marker costs two small meshes (plus one sprite for jobs) and nothing to build per frame.
 const GOLD=0xffcf6a;
-// Spec 0231: a job-giver is a Special Deliveries stand (delivery-stand.js, modelled after the owner's drawing), not a glow.
+// Spec 0231: a job-giver is a Special Deliveries stand (delivery-stand.js, modelled after the owner's drawing) that glows with the same pulse as the circle.
 const NEAR=140; // metres: beyond this a marker is hidden (it is far outside the streaming window anyway)
 
 function gradientTexture(kind){
@@ -44,7 +44,9 @@ export function createWorldMarkers(){
     const group=new THREE.Group();group.name='world-marker:'+id;group.visible=false;
     if(kind==='giver'){ // the stand replaces the glow, the column and the "?" at every pickup
       standKit??=createStandKit();
-      const stand=standKit.build();group.add(stand);group.position.set(at[0],0,at[1]);root.add(group);
+      const stand=standKit.build();group.add(stand);
+      const disc=new THREE.Mesh(discGeometry,discMaterial); // the circle she steps into, in front of the counter (no column: it would hide the stand)
+      disc.renderOrder=4;disc.frustumCulled=false;group.add(disc);group.position.set(at[0],0,at[1]);root.add(group);
       markers.set(id,{id,kind,at,group,stand,oriented:false,sprite:null,wanted:true,placedAt:-Infinity});return;
     }
     const disc=new THREE.Mesh(discGeometry,discMaterial),column=new THREE.Mesh(columnGeometry,columnMaterial);
@@ -59,6 +61,7 @@ export function createWorldMarkers(){
   // `show(id)`: whether the game wants this marker visible now (job state); distance does the rest. `heightAt(x,z)` is the ground there.
   function update(time,[px,pz],{wanted=()=>true,heightAt=()=>0}={}){
     discMaterial.opacity=.5+Math.sin(time*2.2)*.14;columnMaterial.opacity=.2+Math.sin(time*2.2+.8)*.06;
+    standKit?.glow(.5+Math.sin(time*2.2)*.5); // 0 to 1, in step with the circle
     for(const m of markers.values()){
       const near=wanted(m.id)&&Math.hypot(m.at[0]-px,m.at[1]-pz)<NEAR;
       if(m.group.visible!==near)m.group.visible=near;
