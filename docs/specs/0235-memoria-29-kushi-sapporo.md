@@ -21,3 +21,8 @@ Compra correta, compra de Asahi, saldo insuficiente, evento não comprometido/lo
 Implementado com a interação existente, compras centralizadas e desbloqueio persistente uma única vez. O derivado mantém o título pintado, remove apenas a mensagem para texto editável e usa luz de lanterna, brilho do bambu e bolhas discretas; respeita movimento reduzido. Originais permanecem intactos e só arte/textos selados vão ao repositório.
 
 Validação: 1.244 testes JavaScript aprovados, incluindo os cinco novos testes de compra/desbloqueio; build de produção e verificador Pages aprovados. Chrome desktop e simulação touch verificam cancelamento, Asahi, Sapporo, saldo insuficiente, persistência, entrada rara e PT/EN/KO. Ajuste responsivo garante texto em largura contínua no celular. Sem alteração 3D ou expansão do mapa; FPS em aparelho móvel físico não medido.
+
+## Revisão solicitada: arte viva após a entrada
+O dono pediu movimento contínuo mais perceptível. Separar os traços originais do peixe, ondas e bambu em camadas, recompondo apenas o fundo sob esses desenhos para que realmente se movam, sem duplicação estática. Lanterna ganha halo que cresce e diminui, luz quente no ambiente e pequenos pontos de luz. Movimentos independentes lentos, sem cobrir texto ou alterar personagens. Alternativa descartada: apenas aumentar o brilho global, que não animaria os desenhos. Mantém movimento reduzido e enquadramento móvel.
+
+Validação da revisão: 43 testes direcionados aprovados, build e Pages aprovados. Chrome confirma as cinco camadas/halo com transformações ou opacidade mudando após a entrada, enquadramento desktop/celular e animações desligadas com movimento reduzido; nenhum erro de página.

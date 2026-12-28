@@ -25,7 +25,7 @@ export const MOTION_LAYERS={balcony:['arm','glow','blink'],kitchen:['vine','pin'
   cne:['sun','leafa','leafb','lightsa','lightsb','tassel','glow','blink'],
   woodbine:['sparka','sparkb','sun','leaves','tassel','glow','blink'],
   beavertails:['sparka','sparkb','leaves','tassel','glow','blink'],
-  kushi:['lamplight','bamboo','glow'],
+  kushi:['lamplight','bamboo','glow','koi','waves'],
   square:['lamplight','leaves','fireflies','glow'],
   island:['sparka','sparkb','leaves','tassel','glow','blink']};
 

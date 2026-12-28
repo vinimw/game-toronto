@@ -1505,16 +1505,28 @@
 .postcard[data-scene=kushi] .memory-languages button { color: #ffe2b7; border-color: #be875477; background: #2d0c0fdd; }
 .postcard[data-scene=kushi] .memory-languages button[aria-pressed=true] { color: #321013; background: #f0c78b; }
 .postcard[data-scene=kushi] .postcard-rarity { left: auto; right: 4%; bottom: 17%; }
-[data-motion=kushi] :is(.postcard-motion-lamplight,.postcard-motion-bamboo,.postcard-motion-glow) { opacity: .4; mix-blend-mode: screen; }
+[data-motion=kushi] :is(.postcard-motion-lamplight,.postcard-motion-glow) { opacity: .4; mix-blend-mode: screen; }
+[data-motion=kushi] :is(.postcard-motion-koi,.postcard-motion-waves,.postcard-motion-bamboo) { opacity: 1; }
+.kushi-lantern-halo { opacity: .3; transform-box: view-box; transform-origin: 68px 315px; mix-blend-mode: screen; }
+.kushi-ember { fill: #ffd99b; opacity: 0; }
 .kushi-bubbles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .kushi-beer-bubble { fill: #ffdc89; stroke: #fff1ca; stroke-width: .5; opacity: 0; transform-origin: center; transform-box: fill-box; }
 @media (prefers-reduced-motion: no-preference) {
-  [data-motion=kushi] .postcard-motion-lamplight { animation: square-lantern 4.7s ease-in-out infinite alternate; }
-  [data-motion=kushi] .postcard-motion-bamboo { animation: kushi-bamboo 6s ease-in-out infinite alternate; transform-origin: 95% 0; }
+  [data-motion=kushi] .postcard-motion-lamplight { animation: kushi-lantern 5.6s ease-in-out -1s infinite; }
+  [data-motion=kushi] .postcard-motion-bamboo { animation: kushi-bamboo 7.8s ease-in-out -2s infinite alternate; transform-origin: 98% 0; }
   [data-motion=kushi] .postcard-motion-glow { animation: square-lantern 6.2s ease-in-out -2s infinite alternate; }
+  [data-motion=kushi] .postcard-motion-koi { animation: kushi-koi 8s ease-in-out -2s infinite; transform-origin: 16% 37%; }
+  [data-motion=kushi] .postcard-motion-waves { animation: kushi-waves 10s ease-in-out -4s infinite; transform-origin: 56% 38%; }
+  .kushi-lantern-halo { animation: kushi-halo 5.6s ease-in-out -1s infinite; }
+  .kushi-ember { animation: kushi-ember 7s linear var(--d) infinite; }
   .kushi-beer-bubble { animation: kushi-bubble var(--t) linear var(--d) infinite; }
 }
-@keyframes kushi-bamboo { from { opacity: .2; transform: rotate(-.18deg); } to { opacity: .65; transform: rotate(.18deg); } }
+@keyframes kushi-bamboo { from { transform: rotate(-.65deg); } to { transform: rotate(.8deg); } }
+@keyframes kushi-koi { 0%,100% { transform: translate(0,0) rotate(-2deg); } 45% { transform: translate(13px,-7px) rotate(2deg); } 70% { transform: translate(7px,-3px) rotate(.5deg); } }
+@keyframes kushi-waves { 0%,100% { transform: translateX(-4px) scaleX(.98); opacity: .7; } 50% { transform: translateX(9px) scaleX(1.035); opacity: 1; } }
+@keyframes kushi-lantern { 0%,100% { opacity: .22; } 42% { opacity: .9; } 64% { opacity: .55; } 78% { opacity: .72; } }
+@keyframes kushi-halo { 0%,100% { opacity: .12; transform: scale(.88); } 42% { opacity: .65; transform: scale(1.14); } 64% { opacity: .35; transform: scale(1); } 78% { opacity: .48; transform: scale(1.06); } }
+@keyframes kushi-ember { 0% { opacity: 0; transform: translate(0,0); } 20% { opacity: .65; } 75% { opacity: .35; } 100% { opacity: 0; transform: translate(var(--sway),-160px); } }
 @keyframes kushi-bubble { 0% { opacity: 0; transform: translateY(0) scale(.6); } 18% { opacity: .8; } 80% { opacity: .65; } 100% { opacity: 0; transform: translateY(-45px) scale(1.1); } }
 @media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
   .postcard[data-scene=kushi] { display: flex; flex-direction: column; min-height: 0; padding: 0; }

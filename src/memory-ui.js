@@ -57,7 +57,7 @@ function sceneWeather(memory){
   if(memory.scene==='kushi'){
     const bubbles=[257,274,289,265,295,876,894,909,884,915].map((x,i)=>
       `<circle class="kushi-beer-bubble" cx="${x}" cy="${934-(i%5)*6}" r="${1.7+(i%3)*.55}" style="--t:${2.8+(i%4)*.4}s;--d:-${(i*.67).toFixed(2)}s"/>`).join('');
-    return `<svg class="kushi-bubbles" viewBox="0 0 1536 1024" aria-hidden="true">${bubbles}</svg>`;
+    return `<svg class="kushi-bubbles" viewBox="0 0 1536 1024" aria-hidden="true"><defs><radialGradient id="kushi-lantern-gradient"><stop stop-color="#ffd483" stop-opacity=".8"/><stop offset=".4" stop-color="#ffac49" stop-opacity=".25"/><stop offset="1" stop-color="#ff8b32" stop-opacity="0"/></radialGradient></defs><ellipse class="kushi-lantern-halo" cx="68" cy="315" rx="200" ry="255" fill="url(#kushi-lantern-gradient)"/>${Array.from({length:7},(_,i)=>`<circle class="kushi-ember" cx="${25+i*23}" cy="${450+i%3*24}" r="${1.4+i%3*.5}" style="--d:-${i*1.3}s;--sway:${i%2?12:-10}px"/>`).join('')}${bubbles}</svg>`;
   }
   if(memory.scene!=='square')return '';
   const positions=[6,16,23,61,70,80,88,95,12,74,92,20];
