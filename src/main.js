@@ -1,4 +1,5 @@
 import {ensureMapDetail} from './map-detail.js';
+import {createCoyoteEncounter,COYOTE_NOTICES} from './coyote-encounter.js';
 import {createMontclairCoyotes} from './montclair-coyotes.js';
 import {createCoyoteDemo} from './coyote-demo.js';
 import {sectorId} from './toronto-sectors.js';
@@ -900,6 +901,7 @@ async function interact(){
     if(point.memory.timeWindow)hintDialog.hide();
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
+    if(point.memory.id==='square')coyoteEncounter.arm();
     showMemory(point.memory,{firstOpening:opened,entrance:true});
   }
 }
@@ -1259,6 +1261,8 @@ function kreamResume(){
 // she has not found, with its place as the main objective. All the rules are in src/hints/hints.js; this is only the glue to the card, the wallet and the map.
 let hintAnchors=[],hintRouteRestored=null; // spec 0210: `hintRouteRestored` is the world whose route was last put back
 const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+const coyoteEncounter=createCoyoteEncounter({progress:()=>gameState.state.progress,save:()=>gameState.save(),
+  notice:kind=>showHintCard('coyotes-'+kind,COYOTE_NOTICES[kind],{pose:kind==='warning'?'point':'playful'})});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
   spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
 // Spec 0194: older saves kept the hint as the main objective; it now has its own route, so that entry is dropped (the hint itself stays).
@@ -2798,7 +2802,9 @@ function animate(now){
     coyoteDemo?.update(dt);
     montclairCoyotes.update(dt,isCityRegion(manager.active.id)?manager.active.scene:null,avatar.root.position,
       (x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,
-      stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true);
+      stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true,
+      {encounter:coyoteEncounter,blocked:modalOpen||mapOpen||metroBusy||ferryBusy||Boolean(farewellRide)||ridingStreetcar(),
+        canWalk:(x,z,radius)=>stats.canWalk(x,z,radius)});
   }
   const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar();
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
@@ -2866,7 +2872,7 @@ function animate(now){
     current.pitch=seatCamera.pitch;current.distance=seatCamera.distance;current.lookUp=seatCamera.lookUp;
   }else seatCamera=null;
   const cameraYaw=view.yaw;
-  const still=!blocked&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
+  const still=!blocked&&!coyoteEncounter.active&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
     &&!right&&!forward&&motion.speed<.05;
   if(previewThumbsUp&&still&&playThumbsUpReview(true))previewThumbsUp=false;
   playerActive=false;

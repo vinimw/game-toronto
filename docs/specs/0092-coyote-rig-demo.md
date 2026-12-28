@@ -70,3 +70,5 @@ Nomes reais das ruas acompanham o zoom. Ocultar rótulos genéricos de conjuntos
 ## Notas posteriores
 *(append-only)*
 - 2026-12-22 — [0104](0104-bishop-strachan-school.md): `tools/build-map-detail.mjs` inclui os contornos de todos os prédios que são landmarks, que antes sumiam do minimapa.
+
+- 2026-12-28: 0234 reutiliza os dois coiotes da Montclair num encontro único após a memória 28; controle externo de posição/Run mantém os ossos e amostras de contato existentes, restaurando a patrulha ao final.
