@@ -89,6 +89,15 @@ export function createGameState(storage,{now=()=>Date.now()}={}) {
     save();
     return true;
   }
+  // Spec 0224 (admin mode): a memory goes back to locked and undiscovered, with no date.
+  function lockMemory(id){
+    if(!state.unlockedMemories.includes(id))return false;
+    state.unlockedMemories=state.unlockedMemories.filter(m=>m!==id);
+    state.discoveredMemories=state.discoveredMemories.filter(m=>m!==id);
+    delete state.memoryDates[id];
+    save();
+    return true;
+  }
   // Places reached on foot (docs/specs/0015). Stored inside `progress`, apart
   // from memories, so the album and the memory mission never change.
   function markArrival(id,at=new Date().toISOString()){
@@ -113,5 +122,5 @@ export function createGameState(storage,{now=()=>Date.now()}={}) {
   const addItem=(id,n=1)=>{const ok=bagAdd(state.inventory,id,n);if(ok)save();return ok;};
   const removeItem=(id,n=1)=>{const ok=bagRemove(state.inventory,id,n);if(ok)save();return ok;};
   const itemCount=id=>countOf(state.inventory,id);
-  return {state,save,snapshot,replace,discoverMemory,unlockMemory,markArrival,hasArrived,markStationVisited,hasVisitedStation,addItem,removeItem,itemCount};
+  return {state,save,snapshot,replace,discoverMemory,unlockMemory,lockMemory,markArrival,hasArrived,markStationVisited,hasVisitedStation,addItem,removeItem,itemCount};
 }
