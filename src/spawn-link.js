@@ -26,6 +26,7 @@ import {riverdaleAnchors} from './riverdale-park.js';
 import {downtownAnchors} from './downtown-east.js'; // Spec 0119
 import {couchMonsterAnchors} from './couch-monster.js'; // Spec 0143
 import {parkBenchAnchors} from './park-bench.js'; // Spec 0146
+import {islandMemoryAnchors} from './island-memory.js'; // Spec 0226
 import {loblawsMemoryAnchors} from './loblaws-memory.js'; // Spec 0151
 import {casaLomaMemoryAnchors} from './casa-loma-memory.js'; // Spec 0154
 import {libraryMemoryAnchors} from './library-memory.js'; // Spec 0155
@@ -48,7 +49,7 @@ import {hotDogStandAnchors} from './hot-dog-stand.js'; // Spec 0211
 
 export function spawnAnchors(landmarks){
   const list=landmarks?.landmarks??[];
-  return [residentTestSpawn(),...riverdaleAnchors(),...riverdaleMemoryAnchors(),...downtownAnchors(),...exhibitionAnchors(),...midwayAnchors(),...marketAnchors(),...busAnchors(),...hotDogStandAnchors(),...campusAnchors(list),...couchMonsterAnchors(),...parkBenchAnchors(),...loblawsMemoryAnchors(),...casaLomaMemoryAnchors(),...libraryMemoryAnchors(),...mujaeMemoryAnchors(),...coliseumMemoryAnchors(),...ecEnglishMemoryAnchors(),...haySushiMemoryAnchors(),...theParkerMemoryAnchors(),...noFrillsMemoryAnchors(),...rogersCentreMemoryAnchors(),...referenceLibraryMemoryAnchors(),...cneMemoryAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
+  return [residentTestSpawn(),...riverdaleAnchors(),...riverdaleMemoryAnchors(),...downtownAnchors(),...exhibitionAnchors(),...midwayAnchors(),...marketAnchors(),...busAnchors(),...hotDogStandAnchors(),...campusAnchors(list),...couchMonsterAnchors(),...parkBenchAnchors(),...loblawsMemoryAnchors(),...casaLomaMemoryAnchors(),...libraryMemoryAnchors(),...mujaeMemoryAnchors(),...coliseumMemoryAnchors(),...ecEnglishMemoryAnchors(),...haySushiMemoryAnchors(),...theParkerMemoryAnchors(),...noFrillsMemoryAnchors(),...rogersCentreMemoryAnchors(),...referenceLibraryMemoryAnchors(),...cneMemoryAnchors(),...islandMemoryAnchors(),...broadwayAnchors(list),...schoolAnchors(list), // spec 0104: `?spawn=bishop-strachan`
     ...parkerAnchors(list),...line5Anchors(list),...eglintonWestAnchors(list),
     ...redpathRoehamptonAnchors(list.find(l=>l.id==='redpath-roehampton')),
     ...chinatownAnchors(list), // spec 0083: `?spawn=chinatown:spadina-dundas`, `?spawn=street-grill-bar`

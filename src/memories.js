@@ -15,6 +15,7 @@ import {CHERRY_BLOSSOMS_MEMORY} from './cherry-blossoms-memory.js';
 import {REFERENCE_LIBRARY_MEMORY} from './reference-library-memory.js';
 import {CNE_MEMORY} from './cne-memory.js';
 import {WOODBINE_MEMORY} from './woodbine-memory.js';
+import {ISLAND_MEMORY} from './island-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -32,13 +33,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=26; // specs 0193, 0208, 0210 and 0213: the owner's numbered cards go up to 25 (22 is on its way) and the demo memory goes after them
+export const ALBUM_SLOTS=28; // specs 0193, 0208, 0210, 0213 and 0226: the owner's numbered cards go up to 26 (27 is on its way) and the demo memory goes after them
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:26, // the last block, out of the way of the owner's numbered cards (spec 0208: the owner's cards go up to 25)
+  number:28, // the last block, out of the way of the owner's numbered cards (specs 0208 and 0226: the owner's cards go up to 27)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -132,7 +133,11 @@ localizeMemory({id:'cne',number:22,regionId:'toronto',kind:'toronto',rarity:'nor
 
 // Spec 0213: the twenty-third waits on the Woodbine Beach boardwalk (its own region, reached by subway), with no interaction of its own. Normal rarity and album colour `toronto`: the owner did not say.
 localizeMemory({id:'woodbine',number:23,regionId:'woodbine-beach',kind:'toronto',rarity:'normal',place:'Woodbine Beach',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'woodbine',image:{src:'/assets/memories/woodbine-illustration.webp'},cover:{src:'/assets/memories/album/woodbine.webp'},motion:'woodbine',at:WOODBINE_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'woodbine',image:{src:'/assets/memories/woodbine-illustration.webp'},cover:{src:'/assets/memories/album/woodbine.webp'},motion:'woodbine',at:WOODBINE_MEMORY,radius:4,visual:'glow',demo:false}),
+
+// Spec 0226: the twenty-sixth waits on the lawn of Centre Island, in front of the spinning gondola ride, with a set of orange rental bikes beside it and no interaction of its own. Normal rarity and album colour `toronto`: the owner did not say.
+localizeMemory({id:'island',number:26,regionId:'toronto',kind:'toronto',rarity:'normal',place:'Centre Island, Toronto Island',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'island',image:{src:'/assets/memories/island-illustration.webp'},cover:{src:'/assets/memories/album/island.webp'},motion:'island',at:ISLAND_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

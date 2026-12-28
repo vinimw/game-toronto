@@ -1286,3 +1286,38 @@
   .postcard[data-scene=woodbine] .postcard-message, .postcard[data-scene=woodbine]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
   .postcard[data-scene=woodbine] .memory-languages { margin: 0; padding-top: 6px; }
 }
+
+/* Spec 0226: the Toronto Island card (memory 26). The picture is the WHOLE card (1536 x 1024): the two of them cycling side by side on the lakeside path in the afternoon sun, she pouting at him,
+   he smiling back, the lake and the trees behind; the words lie over the dark trees and the lake at the left. The painted name (top left, with its little bicycle) stays in the picture, so the
+   heading and the label are only for screen readers. What moves: the glints on the lake, the sunlit leaves, her tassel, a blush and the blinks. */
+.modal-layer:has([data-scene=island]) .modal-backdrop { background: radial-gradient(circle at 30% 25%, #4f8f3a, #1f5a2c 62%, #07200f); }
+.postcard[data-scene=island] { background: #1d4f26; }
+.postcard[data-scene=island] .postcard-picture { width: 100%; aspect-ratio: 1536 / 1024; overflow: clip; }
+.postcard[data-scene=island] .postcard-words { min-height: 66.59cqw; margin: 0 66.2cqw 0 2.9cqw; padding: 13.8cqw 0 0; color: #fff3d2; text-shadow: 0 .1cqw .6cqw #06210cdd, 0 0 1.3cqw #08300fcc; }
+.postcard[data-scene=island] .postcard-label, .postcard[data-scene=island] .postcard-divider, .postcard[data-scene=island] .postcard-heart { display: none; }
+.postcard[data-scene=island] .postcard-title, .postcard[data-scene=island]:lang(ko) .postcard-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.postcard[data-scene=island] .postcard-message { align-self: stretch; margin: 0; font-size: 1.78cqw; line-height: 1.3; }
+.postcard[data-scene=island]:lang(ko) .postcard-message { font-size: 1.9cqw; line-height: 1.34; }
+.postcard[data-scene=island] .postcard-message p { max-width: none; margin: 0 0 .7em; }
+.postcard[data-scene=island] .postcard-message p:last-child { margin: 0; font-size: 1.1em; color: #ffd96a; }
+.postcard[data-scene=island] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=island] .memory-languages { align-self: flex-start; margin: auto 0 2.4cqw; padding-top: 0; }
+[data-motion=island] :is(.postcard-motion-sparka, .postcard-motion-sparkb, .postcard-motion-leaves) { mix-blend-mode: screen; opacity: .6; }
+[data-motion=island] .postcard-motion-tassel { transform-origin: 47.1% 19.6%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=island] .postcard-motion-sparka { animation: kream-twinkle 2.7s ease-in-out infinite alternate; }
+  [data-motion=island] .postcard-motion-sparkb { animation: kream-twinkle 3.3s ease-in-out -1.6s infinite alternate; }
+  [data-motion=island] .postcard-motion-leaves { animation: kream-twinkle 4.6s ease-in-out -2.2s infinite alternate; }
+  [data-motion=island] .postcard-motion-tassel { animation: cafe-tassel 3.6s ease-in-out infinite alternate; }
+  [data-motion=island] .postcard-motion-glow { animation: coffee-sun 5.2s ease-in-out infinite alternate; }
+  [data-motion=island] .postcard-motion-blink { animation: balcony-blink 6.3s steps(1, end) infinite; }
+}
+/* Narrow or low screens: the whole picture on top, and the words on a sheet of leaf-green paper below it. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-scene=island] { display: flex; flex-direction: column; min-height: 0; background: #1d4f26; }
+  .postcard[data-scene=island] .postcard-picture { flex: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1536 / 1024; }
+  .postcard[data-scene=island] .postcard-picture img:not(.postcard-motion), .postcard[data-scene=island] .postcard-picture img.postcard-motion { inset: 0; width: 100%; max-width: 100%; height: 100%; margin: 0; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=island] .postcard-words { min-height: 0; margin: 0; padding: 12px 22px 14px; background: #20562a; box-shadow: 0 0 14px #0006; }
+  .postcard[data-scene=island] .postcard-message, .postcard[data-scene=island]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
+  .postcard[data-scene=island] .memory-languages { margin: 0; padding-top: 6px; }
+}
