@@ -10,6 +10,7 @@ const ALL_JOB_ROUTES={...JOB_ROUTES,...PARK_JOB_ROUTES};
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
+import {transitServices} from './route-transit.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,tutorialStations,REGION_STATIONS} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
@@ -850,7 +851,7 @@ function toggleMap(force){
   $('map-backdrop').classList.toggle('hidden',!open);
   for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){$('map-nearest-metro').classList.toggle('hidden',Boolean(world?.home)||!metroStations.some(s=>s.ready));mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  if(open){$('map-nearest-metro').classList.toggle('hidden',Boolean(world?.home)||!metroStations.some(s=>s.ready));mapCenter=null;mapRadius=OPENING_MAP_RADIUS;mapZoom=world?.city?.corridor?'local':'corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
   else if(!manager.loading){
     const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
     trigger.focus({preventScroll:true});
@@ -2099,6 +2100,7 @@ function updateNavigation(position){
       world:{bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),
         city:{sectors:world.city?.sectors,overview:world.city?.overview}},
       stations:metroStations,
+      services:transitServices({streetcarLines:world.city?.streetcarLines??[]}), // spec 0216: the buses and streetcars the route may use
       ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null}}, // spec 0199
     });
     navigationGraph.onmessage=({data})=>{
@@ -2123,7 +2125,7 @@ function updateNavigation(position){
   navigationAt=[...position];
   navigationPending=true;
   navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
-    target:{id:navigation.target.id,name:navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)}});
+    target:{id:navigation.target.id,name:navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)},money:economy.balance()});
 }
 
 $('navigation-clear').addEventListener('click',()=>{
@@ -2145,6 +2147,8 @@ function renderNavigationSteps(){
   }
 }
 
+// Spec 0221: the big Toronto map opens about 7 km from the middle to the edge (Hanlan's Beach to Dundas on a laptop), centred on the character.
+const OPENING_MAP_RADIUS=7250;
 let mapZoom='corridor',mapCenter=null,mapView=null,mapDrag=null,mapDrawQueued=false;
 const expandedCanvas=$('map-canvas');
 let mapDragged=false;

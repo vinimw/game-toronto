@@ -3,6 +3,8 @@
 import {readFileSync} from 'node:fs';
 import {prepareTorontoCity} from '../src/toronto-city.js';
 import {createMapNavigation,ISLAND_PLACES} from '../src/map-navigation.js';
+import {createLine} from '../src/streetcar-line.js';
+import {transitServices} from '../src/route-transit.js';
 import {metroRegistry} from '../src/metro.js';
 import {torontoArrivals} from '../src/toronto-objectives.js';
 
@@ -23,6 +25,8 @@ export function loadRouteWorld(){
   const arrivals=torontoArrivals(world.city);
   // What main.js posts to the planner worker.
   const planWorld={bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),city:{sectors:world.city.sectors,overview:world.city.overview}};
+  const lines=['toronto-streetcar.json','toronto-spadina.json'].map(f=>createLine(read(f))).filter(Boolean);
+  const services=transitServices({streetcarLines:lines});
   const ferry={terminal:{name:'Jack Layton Ferry Terminal',destination:arrivals.find(a=>a.id==='jack-layton-ferry-terminal')?.destination},islands:ISLAND_PLACES};
-  return {world,planWorld,stations,arrivals,ferry,navigation:()=>createMapNavigation(planWorld,stations,undefined,ferry)};
+  return {world,planWorld,stations,arrivals,ferry,services,navigation:()=>createMapNavigation(planWorld,stations,undefined,ferry,services)};
 }
