@@ -77,7 +77,7 @@ test('main.js offers for a failed purchase for funds at Kream, never with a fore
   assert.match(source,/shop\.id!=='kream'/);
   assert.match(source,/jobs\?\.active\?\.\(\)\|\|\(kind!=='info'&&!kreamOwnsObjective\(\)\)/);
   assert.match(source,/giveKreamObjective\(KREAM_OBJECTIVE_PREFIX\+'pickup:'\+near\.pointId,pickupPlace\(near\)\)/);
-  assert.match(source,/kreamAfterDelivery\(\);\n\}/,'after a delivery the mission goes to its next step');
+  assert.match(source,/onClose:kreamAfterDelivery[^]*kreamAfterDelivery\(\);\}/,'after a delivery the mission goes to its next step');
   assert.match(source,/if\(shop\.id==='kream'\)finishKreamMission\(\)/,'buying at Kream finishes the mission');
   assert.match(source,/data-kream-continue/,'Objectives can continue a pending mission');
 });
