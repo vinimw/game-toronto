@@ -23,7 +23,7 @@ import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
 import {REWARD_RANGE_TEXT} from './delivery-stories.js';
-import {facingFromStreet,STREET_REACH} from './delivery-stand.js';
+import {directionToStreet,facingFromStreet,STREET_REACH} from './delivery-stand.js';
 import {createMoneySound} from './money-sound.js';
 import {createDeliveryOffer} from './delivery-offer.js'; // Spec 0231
 import {JOB_POINTS,PARK_JOB_POINTS,ALL_JOB_POINTS,resolvePoint,pointById} from './job-points.js';
@@ -1125,7 +1125,7 @@ function setupWorldInteractions(city,scene){
       for(const p of PARK_JOB_POINTS)jobPositions[p.id]=[...p.xz];
       jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES});
       const notice=jobs.reconcile();renderBagCount();
-      worldMarkers=createWorldMarkers({streetTowards:point=>facingFromStreet(nearestStreet(world?.city?.overview?.roads,point,STREET_REACH),point),isFree:(x,z)=>(stats.canWalk.base??stats.canWalk)(x,z,.1)});installStandCollision();
+      worldMarkers=createWorldMarkers({streetTowards:point=>facingFromStreet(nearestStreet(world?.city?.overview?.roads,point,STREET_REACH),point)??directionToStreet(world?.features,point),isFree:(x,z)=>(stats.canWalk.base??stats.canWalk)(x,z,.1)});installStandCollision();
       for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
       for(const p of PARK_JOB_POINTS)worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
       worldMarkers.add({id:'receiver',kind:'receiver',at:[0,0],badge:'check'});
@@ -1141,7 +1141,7 @@ function setupWorldInteractions(city,scene){
   for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
   jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES}); // spec 0211: a job begun in High Park survives a visit to the city
   const notice=jobs.reconcile();renderBagCount();
-  worldMarkers=createWorldMarkers({streetTowards:point=>facingFromStreet(nearestStreet(world?.city?.overview?.roads,point,STREET_REACH),point),isFree:(x,z)=>(stats.canWalk.base??stats.canWalk)(x,z,.1)});installStandCollision();
+  worldMarkers=createWorldMarkers({streetTowards:point=>facingFromStreet(nearestStreet(world?.city?.overview?.roads,point,STREET_REACH),point)??directionToStreet(world?.features,point),isFree:(x,z)=>(stats.canWalk.base??stats.canWalk)(x,z,.1)});installStandCollision();
   for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
   homeDoor=homeEntry(city.landmarks.landmarks);
   if(homeDoor?.enabled)worldMarkers.add({id:'home-door',kind:'home',at:homeDoor.exteriorArrival.position});
