@@ -34,3 +34,4 @@ Verificado no navegador: o ponto de partida igual ao print, a compra (US$ 10 →
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-28: 0234 acrescenta a memória pessoal 28 e move a demonstração para o bloco 29, sem alterar IDs ou progresso salvo.

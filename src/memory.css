@@ -1358,3 +1358,58 @@
   .postcard[data-scene=beavertails] .postcard-message, .postcard[data-scene=beavertails]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
   .postcard[data-scene=beavertails] .memory-languages { margin: 0; padding-top: 6px; }
 }
+
+/* Spec 0234: the square at dusk. The original curved wine ribbon carries three editable columns. */
+.modal-layer:has([data-scene=square]) .modal-backdrop { background: radial-gradient(ellipse at 58% 20%, #895444, #32132f 58%, #100d1a); }
+.postcard[data-scene=square] { background: #390420; overflow: clip; }
+.postcard[data-scene=square] .postcard-picture { width: 100%; aspect-ratio: 3 / 2; overflow: clip; border-radius: inherit; }
+.postcard[data-scene=square] .postcard-words { position: relative; min-height: 66.667cqw; margin: 0; padding: 46.7cqw 4cqw 1.8cqw; justify-content: flex-start; color: #fff3d8; }
+.postcard[data-scene=square] :is(.postcard-label,.postcard-divider,.postcard-heart) { display: none; }
+.postcard[data-scene=square] .postcard-title, .postcard[data-scene=square]:lang(ko) .postcard-title { position: absolute; top: 5.5cqw; right: 3.7cqw; width: 31cqw; margin: 0; font: italic 400 5cqw/1.08 Georgia, 'Memory Korean', serif; white-space: normal; color: #500d35; background: none; -webkit-text-fill-color: currentColor; text-shadow: 0 1px 12px #ffdca855; }
+.postcard[data-scene=square]:lang(ko) .postcard-title { font-size: 4.7cqw; }
+.postcard[data-scene=square] .postcard-message { display: grid; grid-template-columns: 1.1fr 1fr .9fr; gap: 2.5cqw; margin: 0; font: italic 400 1.85cqw/1.25 Georgia, 'Memory Korean', serif; text-shadow: 0 1px 2px #200012; }
+.postcard[data-scene=square]:lang(ko) .postcard-message { font: 400 1.9cqw/1.28 'Memory Korean', serif; }
+.postcard[data-scene=square] .postcard-message p, .postcard[data-scene=square] .postcard-message p:last-child { margin: 0; max-width: none; }
+.postcard[data-scene=square] .postcard-message p + p { border-left: 1px solid #e0b88577; padding-left: 2.5cqw; }
+.postcard[data-scene=square] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=square] .memory-languages { align-self: flex-end; margin: auto 0 0; padding-top: .7cqw; gap: 6px; }
+.postcard[data-scene=square] .memory-languages button { background: #330b26dd; border-color: #e5c08388; color: #ffeaca; }
+.postcard[data-scene=square] .memory-languages button[aria-pressed=true] { background: #eed4a0; color: #390420; }
+.postcard[data-scene=square] .postcard-rarity { left: auto; right: 3.7%; bottom: 34.5%; }
+[data-motion=square] :is(.postcard-motion-lamplight,.postcard-motion-leaves,.postcard-motion-fireflies,.postcard-motion-glow) { mix-blend-mode: screen; opacity: .45; }
+[data-motion=square] .postcard-motion-leaves { transform-origin: 30% 0; }
+/* A sunset lantern comes into focus, then the gold-edged scene settles. Only this memory uses this entrance. */
+.postcard[data-scene=square] .postcard-back { background: radial-gradient(ellipse at 59% 16%, #fff2c7 0, #ac6e27 4%, #4b1936 20%, #1d1027 65%); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-rarity=legendary].postcard-entering .postcard[data-scene=square] { animation: square-arrive var(--arrive) cubic-bezier(.18,.7,.2,1) both; }
+  [data-rarity=legendary].postcard-entering .postcard[data-scene=square] .postcard-back { animation: square-unveil var(--arrive) ease both; }
+  .postcard-entering [data-motion=square] > img:first-child { animation: square-scene-awaken 4.5s ease-out both; }
+  [data-motion=square] .postcard-motion-lamplight { animation: square-lantern 4.8s ease-in-out infinite alternate; }
+  [data-motion=square] .postcard-motion-leaves { animation: square-leaves 6s ease-in-out infinite alternate; }
+  [data-motion=square] .postcard-motion-fireflies { animation: square-fireflies 7s ease-in-out infinite; }
+  [data-motion=square] .postcard-motion-glow { animation: square-lantern 6.4s ease-in-out -2s infinite alternate; }
+}
+@keyframes square-arrive {
+  0% { opacity: 0; transform: perspective(1400px) translateY(5vh) rotateX(14deg) scale(.72); }
+  25% { opacity: 1; transform: perspective(1400px) translateY(1vh) rotateX(9deg) scale(.83); }
+  64% { transform: perspective(1400px) translateY(-.7vh) rotateX(-2deg) scale(1.025); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes square-unveil { 0%, 18% { opacity: 1; } 60%, 100% { opacity: 0; } }
+@keyframes square-scene-awaken { from { transform: scale(1.065); } to { transform: none; } }
+@keyframes square-lantern { 0%, 100% { opacity: .28; } 55% { opacity: .72; } 72% { opacity: .5; } }
+@keyframes square-leaves { from { opacity: .18; transform: rotate(-.12deg); } to { opacity: .55; transform: rotate(.16deg) translateY(.06%); } }
+@keyframes square-fireflies { 0%,100% { opacity: .12; transform: translate(0,0); } 40% { opacity: .8; } 70% { opacity: .35; transform: translate(.25%,-.6%); } }
+/* Phones keep the full drawing, followed by its wine ribbon with readable text. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px) {
+  .postcard[data-scene=square] { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+  .postcard[data-scene=square] > .postcard-scene { display: none; }
+  .postcard[data-scene=square] .postcard-picture { position: relative; flex: none; inset: auto; width: 100%; height: auto; aspect-ratio: 1536 / 710; border-radius: 16px 16px 0 0; }
+  .postcard[data-scene=square] .postcard-picture img:not(.postcard-motion), .postcard[data-scene=square] .postcard-picture img.postcard-motion { inset: 0; width: 100%; max-width: 100%; height: auto; margin: 0; object-fit: contain; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=square] .postcard-words { display: flex; min-height: 0; margin: 0; padding: 15px 22px 20px; background: linear-gradient(#50082d,#2e051f); }
+  .postcard[data-scene=square] .postcard-title, .postcard[data-scene=square]:lang(ko) .postcard-title { position: static; align-self: center; width: auto; margin: 0 0 12px; color: #ffe5b9; font-size: 34px; line-height: 1.1; }
+  .postcard[data-scene=square] .postcard-message, .postcard[data-scene=square]:lang(ko) .postcard-message { display: block; margin: 0; font-size: 17px; line-height: 1.38; }
+  .postcard[data-scene=square] .postcard-message p + p, .postcard[data-scene=square] .postcard-message p:last-child { border: 0; padding: 0; margin-top: .85em; }
+  .postcard[data-scene=square] .memory-languages { align-self: flex-start; padding-top: 16px; margin: 0; }
+  .postcard[data-scene=square] .postcard-rarity { right: 3%; bottom: 3%; }
+}
