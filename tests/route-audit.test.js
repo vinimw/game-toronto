@@ -39,6 +39,21 @@ test('a streetcar of St Clair is used to go along St Clair, and the subway still
   assert.ok(far.legs.some(l=>l.mode==='metro'));
 });
 
+test('the islands have routes: between their places, from the city (by ferry) and back to the city (spec 0230)',()=>{
+  const place=id=>world.arrivals.find(a=>a.id===id),go=(from,id)=>{const t=place(id);return nav.plan(from,{id:t.id,name:t.name,destination:t.destination});};
+  const centre=[7259,3591];
+  // The prints: on Centre Island, the route to the dock, and now to the places that had none.
+  for(const id of ['centre-island-dock','centreville-maze','franklin-garden','centre-island-beach','hanlans-point-statue','wards-island-beach','gibraltar-point-lighthouse']){
+    const r=go(centre,id);assert.ok(r.points&&r.mode==='walk',id+': '+r.steps[0]);assert.match(r.steps[0],/^Walk \d+ m to /);
+  }
+  const back=go(centre,'union-station');
+  assert.ok(back.points,'a route from the island to the city');
+  assert.match(back.steps[0],/Ferry Dock\.$/);assert.match(back.steps[1],/^Take the ferry back to the Jack Layton Ferry Terminal/);
+  const out=go([6882,732],'wards-island-beach');
+  assert.ok(out.steps.some(s=>/take the ferry to Ward's Island/.test(s)),out.steps.join(' | '));
+  assert.match(out.steps.at(-1),/Ward's Beach/);
+});
+
 test('every memory, station and place is a target, the streetcar tip\'s St Clair Station included',()=>{
   const targets=routeTargets(world);
   assert.ok(targets.size>=100,'targets: '+targets.size);

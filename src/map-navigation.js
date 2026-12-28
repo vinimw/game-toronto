@@ -1,6 +1,6 @@
 import {walkGraph,stitchWalks} from './toronto-walk-graph.js';
 import {TTC_LINES,TTC_INTERCHANGES,TTC_NAMES,stationLines} from './ttc-network.js';
-import {BLOCKED_OVERVIEW,BLOCKED_WAYS} from './nav-blocked.js';
+import {BLOCKED_OVERVIEW,BLOCKED_WAYS,BLOCKED_ISLAND} from './nav-blocked.js';
 import {ROUTE_TUNING} from './route-tuning.js';
 import {ROUTE_LINKS} from './route-links.js';
 
@@ -16,14 +16,15 @@ export const ISLAND_PLACES=Object.freeze({
   'hanlans-point-dock':"Hanlan's Point",'hanlans-point-statue':"Hanlan's Point",'hanlans-point-beach':"Hanlan's Point",'gibraltar-point-lighthouse':"Hanlan's Point",
   'wards-island-dock':"Ward's Island",'wards-island-community':"Ward's Island",'wards-island-beach':"Ward's Island",
 });
-// The Toronto Islands are reached by ferry from the Jack Layton Ferry Terminal: `ferry` is {terminal:{name,destination},islands:{placeId:'Centre Island'}}.
+// The Toronto Islands are reached by ferry from the Jack Layton Ferry Terminal: `ferry` is {terminal:{name,destination},islands:{placeId:'Centre Island'},
+// docks:[{name,destination}]} (the islands' docks, where the boat back leaves).
 export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=null,services=[]){
   const sectors=world.city?.sectors??[];
   const playable=(x,z)=>world.bbox[0]<=x&&x<=world.bbox[2]&&world.bbox[1]<=z&&z<=world.bbox[3]||
     sectors.some(s=>s.status==='playable'&&x>=s.bounds[0]&&x<=s.bounds[2]&&z>=s.bounds[1]&&z<=s.bounds[3]);
   // Spec 0183: segments of walks that run through a building (tools/build-nav-blocked.mjs) are never part of a route: the buildings are solid.
   const KEY=4096;
-  const roads=[...world.features.filter(f=>f.kind==='path').map(f=>({...f,blocked:BLOCKED_WAYS,id:f.osmId})),
+  const roads=[...world.features.filter(f=>f.kind==='path').map(f=>f.island?{...f,blocked:BLOCKED_ISLAND,id:f.islandId}:{...f,blocked:BLOCKED_WAYS,id:f.osmId}),
     ...(world.city?.overview?.roads??[]).flatMap((r,i)=>r.walk?[{kind:'path',tags:{highway:r.highway,layer:r.layer},points:r.points,blocked:BLOCKED_OVERVIEW,id:i}]:[])];
   const features=roads.flatMap(road=>road.points.slice(1).flatMap((b,i)=>{
     const a=road.points[i];
@@ -153,11 +154,21 @@ export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=nul
       const trip=transitTrip(position,target.destination,{money});
       if(trip&&(!direct||trip.seconds<=seconds(direct)*tuning.transitMustBe))return describe(trip,target);
       if(direct)return onFoot();
-      // An island place: on foot to the ferry terminal (or by transport to it), then the ferry, then the island walk.
+      // An island place: on foot or by transport to the ferry terminal, then the ferry, then the island walk (`via`: where the route leads now,
+      // `tail`: how many of its last steps are about what comes after).
       const island=ferry?.islands?.[target.id];
       if(island){
         const there=planner.plan(position,{name:ferry.terminal.name,destination:ferry.terminal.destination},{money});
-        if(there.points)return {...there,island:true,steps:[...there.steps,`Buy a ticket and take the ferry to ${island}.`,`Then walk to ${target.name}.`]};
+        if(there.points)return {...there,island:true,via:ferry.terminal,tail:2,steps:[...there.steps,`Buy a ticket and take the ferry to ${island}.`,`Then walk to ${target.name}.`]};
+      }
+      // On an island and the place is not (a boat takes her to the mainland): on foot to the nearest ferry dock, the boat back, then the route from the terminal.
+      const dock=(ferry?.docks??[]).map(d=>({d,walk:walk(position,d.destination)})).filter(x=>x.walk).sort((a,b)=>a.walk.length-b.walk.length)[0];
+      if(dock&&!island){
+        const back=planner.plan(ferry.terminal.destination,target,{money});
+        if(back.points){
+          const steps=[`Walk ${distance(dock.walk)} m to the ${dock.d.name}.`,`Take the ferry back to the ${ferry.terminal.name} (your ticket brings you back).`,...back.steps];
+          return {points:dock.walk.points,mode:'walk',island:true,via:dock.d,tail:steps.length-1,steps};
+        }
       }
       return {points:null,steps:['A connected walking or subway route is not available for this destination.']};
     },

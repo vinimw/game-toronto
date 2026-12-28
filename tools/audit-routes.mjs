@@ -12,6 +12,8 @@ import {loadWorld,near} from './audit-job-points.mjs';
 
 // The route is dropped when the player gets within the place's arrival radius, so the last metres (at least `endClear`) are never walked.
 // `crossing`: a route is bad when it is inside one building for this many metres in a row (a corner or a door sill is not a crossing).
+// A point on each island, found on its walks (the places themselves are origins too, in the full run).
+export const ISLAND_ORIGINS=[['island:centre',[7259,3591]],['island:hanlans',[6090,2760]],['island:wards',[8660,2340]]];
 export const RULES={endClear:14,sample:1,maxEndGap:64,crossing:4};
 const read=p=>JSON.parse(readFileSync(new URL('../public/data/'+p,import.meta.url)));
 const metres=pts=>pts.reduce((l,p,i)=>i?l+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]):0,0);
@@ -33,6 +35,8 @@ export function routeTargets(w=loadRouteWorld()){
 // Starting points: every target plus a spread of points on the walk network (a fixed sample, same on every run).
 export function routeOrigins(w,targets,spread=40,{places=true}={}){
   const origins=places?[...targets].map(([id,t])=>[id,t.destination]):[];
+  // The islands: a point on each of Centre Island, Hanlan's Point and Ward's Island.
+  for(const [id,p] of ISLAND_ORIGINS)origins.push([id,p]);
   const sidewalks=w.planWorld.features.filter(f=>f.kind==='path'&&f.tags?.highway==='footway');
   const pool=sidewalks.flatMap(f=>f.points.filter((_,i)=>i%5===0));
   const step=Math.floor(pool.length/spread);
@@ -42,15 +46,15 @@ export function routeOrigins(w,targets,spread=40,{places=true}={}){
 // Why `route` (the planner's answer from `from` to `target`) is bad, or null.
 export function routeProblem(route,from,target,buildingsNear,ferry=null){
   if(!route.points)return 'no route: '+route.steps[0];
-  // An island place: the route leads to the ferry terminal and says to take the ferry.
-  if(route.island){
-    const t=ferry.terminal;
-    if(!route.steps.some(s=>s.startsWith('Buy a ticket and take the ferry to'))||!route.steps.at(-1).includes(target.name))return 'ferry steps missing';
-    target={...target,destination:t.destination,name:t.name};
-    route={...route,steps:route.steps.slice(0,-2)};
+  // A ferry in the middle: the route leads to the terminal (or to an island dock) and says what the boat does; only that first part is checked.
+  if(route.via){
+    if(!route.steps.some(s=>/ferry/.test(s)))return 'ferry steps missing';
+    if(!route.steps.at(-1).includes(target.name))return 'last step does not name the place';
+    target={...target,destination:route.via.destination,name:route.via.name};
+    route={...route,steps:route.steps.slice(0,route.steps.length-route.tail)};
   }
   if(!route.steps?.length||route.steps.some(s=>typeof s!=='string'||!s.trim()))return 'unclear steps';
-  if(!route.steps.at(-1).includes(target.name)&&!route.steps.at(-1).startsWith('Walk'))return 'last step does not name the place';
+  if(!route.steps.at(-1).includes(target.name)&&!route.steps.at(-1).startsWith('Walk')&&!route.via)return 'last step does not name the place';
   const walkLegs=route.mode==='transit'?route.legs.filter(l=>l.mode==='walk').map(l=>l.points):[route.points],walks=walkLegs.map((points,i)=>[points,i===walkLegs.length-1]);
   // The part walked last ends near the destination.
   const last=route.mode==='transit'?route.legs.filter(l=>l.mode==='walk').at(-1).points:route.points;
@@ -87,7 +91,7 @@ export function auditRoutes({spread=40,places=true,every=1,extra=[]}={}){
   for(const [fromId,from] of origins)for(const [toId,target] of targets){
     if(fromId===toId)continue;
     if(Math.hypot(from[0]-target.destination[0],from[1]-target.destination[1])<20)continue; // already there
-    count++;
+    if(!fromId.startsWith('island:'))count++; // the islands' routes go on foot or by ferry, not by subway
     const route=nav.plan(from,{id:target.id,name:target.name,destination:target.destination});
     if(route.mode==='transit')metro++;
     const why=routeProblem(route,from,target,buildingsNear,w.ferry);

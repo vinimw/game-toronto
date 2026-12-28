@@ -11,6 +11,7 @@ import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
 import {transitServices} from './route-transit.js';
+import {islandWalks} from './route-island.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,tutorialStations,REGION_STATIONS} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
@@ -2121,11 +2122,13 @@ function updateNavigation(position){
     navigationGraph=new Worker(new URL('./map-navigation.worker.js',import.meta.url),{type:'module'});
     navigationGraph.postMessage({
       type:'initialize',
-      world:{bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),
+      world:{bbox:world.bbox,features:[...world.features.filter(f=>f.kind==='path'),...islandWalks(world.city?.waterfront)], // spec 0230: the islands' own walks
+        
         city:{sectors:world.city?.sectors,overview:world.city?.overview}},
       stations:metroStations,
       services:transitServices({streetcarLines:world.city?.streetcarLines??[]}), // spec 0216: the buses and streetcars the route may use
-      ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null}}, // spec 0199
+      ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null},
+        docks:['centre-island-dock','hanlans-point-dock','wards-island-dock'].map(id=>arrivalList.find(a=>a.id===id)).filter(Boolean).map(a=>({name:a.full,destination:a.destination}))}, // spec 0199 and 0230
     });
     navigationGraph.onmessage=({data})=>{
       if(data.id!==navigationRequest)return;
