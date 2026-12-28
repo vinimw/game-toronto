@@ -30,9 +30,9 @@ test('Accept and Decline answer once; walking away withdraws the offer and sets 
 });
 
 test('the art is in the repository and the giver marker uses the stand, not the glow',()=>{
-  for(const file of ['public/assets/delivery/stand.webp','public/assets/tutorial/tip-delivery-guy.webp'])assert.equal(existsSync(new URL('../'+file,import.meta.url)),true,file);
+  for(const file of ['public/assets/tutorial/tip-delivery-guy.webp'])assert.equal(existsSync(new URL('../'+file,import.meta.url)),true,file);
   const markers=readFileSync(new URL('../src/world-markers.js',import.meta.url),'utf8');
-  assert.match(markers,/kind==='giver'[^]*standSprite\(\)/);
+  assert.match(markers,/kind==='giver'[^]*createStandKit\(\)/);
 });
 
 test('the owner\'s 17 stories are all there, well formed, and a saved offer keeps its story across a reload',async()=>{

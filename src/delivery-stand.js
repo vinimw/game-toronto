@@ -1,0 +1,92 @@
+import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+// Spec 0231: the Special Deliveries stand, modelled in 3D after the owner's drawing (assets/delivery/station.png): a wooden kiosk with a green
+// counter, a red and cream striped awning, shelves of parcels, a cork board on the side, a bell, a clipboard, a parcel and a mail sack.
+// Illustrative, not surveyed. Local frame in metres: the counter faces +Z, the middle of the stand is the origin. One merged mesh and two small
+// textured planes (the sign and the bicycle plaque) shared by every stand: building a stand costs three meshes, never new geometry.
+export const STAND_FRONT_OFFSET=1.9; // metres from the stand's middle to the standing point in front of the counter
+const WOOD=0xa8672a,DARK_WOOD=0x6e3f1b,GREEN=0x587a6c,CREAM=0xf1e3bd,RED=0xc4503a,CARD=0xb9854a,CARD_DARK=0x9a6c3a;
+
+const colorize=(geometry,color)=>{
+  const c=new THREE.Color(color),count=geometry.attributes.position.count,colors=new Float32Array(count*3);
+  for(let i=0;i<count;i++){colors[i*3]=c.r;colors[i*3+1]=c.g;colors[i*3+2]=c.b;}
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  return geometry;
+};
+const plain=geometry=>{const g=geometry.index?geometry.toNonIndexed():geometry;g.deleteAttribute('uv');return g;};
+const box=(w,h,d,x,y,z,color,rx=0,ry=0)=>colorize(plain(new THREE.BoxGeometry(w,h,d)).rotateX(rx).rotateY(ry).translate(x,y,z),color);
+const ball=(r,x,y,z,color,sy=1)=>colorize(plain(new THREE.SphereGeometry(r,10,8)).scale(1,sy,1).translate(x,y,z),color);
+
+function signTexture(){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#f1e3bd';ctx.fillRect(0,0,512,192);
+  ctx.strokeStyle='#b8742e';ctx.lineWidth=14;ctx.strokeRect(7,7,498,178);
+  // the parcel icon at the left
+  ctx.fillStyle='#c98d3d';ctx.fillRect(40,70,86,66);ctx.fillStyle='#e0aa5a';ctx.beginPath();ctx.moveTo(40,70);ctx.lineTo(60,46);ctx.lineTo(146,46);ctx.lineTo(126,70);ctx.fill();
+  ctx.fillStyle='#8a5a22';ctx.fillRect(76,70,14,66);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#4b2a17';
+  ctx.font='900 62px Georgia, "Times New Roman", serif';ctx.fillText('SPECIAL',322,66);
+  ctx.font='900 50px Georgia, "Times New Roman", serif';ctx.fillText('DELIVERIES',318,126);
+  ctx.fillStyle='#c4503a';ctx.beginPath(); // the maple leaf, as a simple star
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?7:15;ctx.lineTo(466+Math.cos(a)*r,50+Math.sin(a)*r);}ctx.fill();
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
+}
+function plaqueTexture(){
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#4f6b5f';ctx.fillRect(0,0,256,128);
+  ctx.fillStyle='#f1e3bd';ctx.beginPath();ctx.ellipse(128,64,112,54,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#c4503a';ctx.lineWidth=7;ctx.stroke();
+  ctx.lineWidth=6;ctx.lineCap='round';ctx.strokeStyle='#c4503a';
+  for(const cx of [98,158]){ctx.beginPath();ctx.arc(cx,78,19,0,Math.PI*2);ctx.stroke();}
+  ctx.beginPath();ctx.moveTo(98,78);ctx.lineTo(120,52);ctx.lineTo(158,78);ctx.moveTo(120,52);ctx.lineTo(146,52);ctx.stroke();
+  ctx.fillStyle='#c4503a';ctx.fillRect(138,34,26,22);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
+}
+
+export function createStandKit(){
+  const parts=[];
+  // cabinet, trim and counter top
+  parts.push(box(3.0,1.0,1.2,0,.5,0,GREEN),box(3.15,.1,1.3,0,.05,0,DARK_WOOD),box(3.3,.12,1.55,0,1.06,.12,WOOD));
+  for(const x of [-1.5,1.5])parts.push(box(.14,1.0,1.3,x,.5,0,WOOD));
+  parts.push(box(3.0,.09,.06,0,.96,.62,WOOD),box(3.0,.09,.06,0,.1,.62,WOOD));
+  // posts, finials and the back wall with two shelves of parcels
+  for(const x of [-1.5,1.5]){for(const z of [-.55,.6])parts.push(box(.14,1.4,.14,x,1.75,z,WOOD));parts.push(ball(.15,x,2.62,-.55,WOOD));}
+  parts.push(box(3.0,1.3,.08,0,1.7,-.6,0x4f6b5f),box(2.7,.06,.34,0,1.65,-.42,WOOD),box(2.7,.06,.34,0,2.2,-.42,WOOD));
+  [[-.9,1.85,.5,.3],[-.2,1.8,.3,.22],[.6,1.85,.7,.3],[-.8,2.38,.45,.32],[.1,2.4,.65,.34],[1.0,2.36,.4,.26]].forEach(([x,y,w,h],i)=>parts.push(box(w,h,.3,x,y,-.42,i%2?CARD_DARK:CARD)));
+  // the awning: ten sloping strips, red and cream, lower at the front
+  const slope=.22;
+  for(let i=0;i<10;i++)parts.push(box(.34,.06,2.1,-1.53+i*.34,2.52,.3,i%2?CREAM:RED,slope));
+  parts.push(box(3.5,.1,.08,0,2.43,1.32,RED),box(3.5,.07,.1,0,2.42,1.31,CREAM)); // the front lip
+  // the sign board over the awning
+  parts.push(box(2.2,.86,.1,0,3.05,-.42,DARK_WOOD));
+  // on the counter: two parcels, the clipboard and the bell
+  parts.push(box(.46,.3,.4,-1.05,1.27,.15,CARD),box(.3,.2,.3,-.7,1.22,.3,CARD_DARK),box(.5,.03,.38,.15,1.14,.35,CREAM),box(.5,.02,.4,.15,1.13,.35,0x7a5a3a),
+    ball(.13,.95,1.2,.3,0xd9a93a,.7),box(.24,.04,.24,.95,1.13,.3,0x333333));
+  // on the ground: a big parcel at the left, the mail sack at the right, a hanging plant
+  parts.push(box(.8,.75,.75,-1.95,.4,.45,CARD,0,.2),box(.55,.04,.4,-1.95,.78,.45,CREAM,0,.2),ball(.28,1.9,.34,.55,0xe3d3a8,1.2),ball(.07,1.9,.7,.55,0xe3d3a8),box(.14,.05,.1,1.9,.34,.82,RED));
+  parts.push(box(.02,.7,.02,-1.35,2.1,.8,0x8a6a3a),ball(.2,-1.35,1.7,.8,0x3f8a3f,.75),box(.3,.12,.3,-1.35,1.85,.8,CREAM));
+  // the cork board hinged at the right post
+  parts.push(box(.08,1.0,.8,1.78,1.6,.2,DARK_WOOD,0,0),box(.05,.84,.64,1.83,1.6,.2,0xa9743c),box(.1,.18,.18,1.82,1.65,.3,0xf2efe6),box(.1,.14,.16,1.82,1.82,.0,0xf2efe6),box(.1,.28,.4,1.83,1.38,.2,0xcfe0c0));
+  const geometry=mergeGeometries(parts);
+  const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  const signMap=signTexture(),plaqueMap=plaqueTexture();
+  const signGeometry=new THREE.PlaneGeometry(2.0,.75),plaqueGeometry=new THREE.PlaneGeometry(1.2,.6);
+  const signMaterial=new THREE.MeshLambertMaterial({map:signMap}),plaqueMaterial=new THREE.MeshLambertMaterial({map:plaqueMap});
+  const triangles=geometry.attributes.position.count/3+4;
+  return {
+    triangles,
+    // A new stand: three meshes over the shared geometry and materials.
+    build(){
+      const root=new THREE.Group();root.name='delivery-stand';
+      const body=new THREE.Mesh(geometry,material);body.castShadow=body.receiveShadow=true;
+      const sign=new THREE.Mesh(signGeometry,signMaterial);sign.position.set(0,3.05,-.36);
+      const plaque=new THREE.Mesh(plaqueGeometry,plaqueMaterial);plaque.position.set(0,.5,.625);
+      sign.frustumCulled=plaque.frustumCulled=false;
+      root.add(body,sign,plaque);
+      const back=new THREE.Mesh(signGeometry,signMaterial);back.position.set(0,3.05,-.48);back.rotation.y=Math.PI;root.add(back);
+      return root;
+    },
+    dispose(){geometry.dispose();material.dispose();signGeometry.dispose();plaqueGeometry.dispose();signMaterial.dispose();plaqueMaterial.dispose();signMap.dispose();plaqueMap.dispose();},
+  };
+}
