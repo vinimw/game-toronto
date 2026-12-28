@@ -60,7 +60,7 @@ test('purchase triggers need the exact establishment AND product',()=>{
   assert.equal(prog.hasAchievement('a-matcha'),false);
   const hit=commit(eco,prog,'second-cup','matcha','t4').out;
   assert.deepEqual(hit.memories.map(m=>m.id),['m-buy']);assert.deepEqual(hit.achievements.map(a=>a.id),['a-matcha']);
-  assert.equal(gs.state.inventory.length,0,'an immediately consumed product unlocks without ever being in the bag');
+  assert.ok(gs.state.inventory.includes('matcha'),'spec 0218: the drink is in the inventory, and the purchase alone unlocks');
   assert.equal(gs.state.achievements['a-matcha'].eventId,'t4','the unlock keeps the event identity');
   const again=commit(eco,prog,'second-cup','matcha','t5').out;assert.deepEqual(again,{memories:[],achievements:[]},'a repeat purchase pays but never unlocks or notifies twice');
   assert.equal(gs.state.wallet,100-3-3-4-3-3);

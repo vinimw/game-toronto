@@ -12,7 +12,7 @@ const setup=(clock={t:1_000_000})=>{const storage=memory(),gs=createGameState(st
 const buy=(eco,productId,locationId='second-cup',n=Math.random())=>eco.purchase({eventId:'e'+n,locationId,productId});
 
 test('approved prices are exact whole dollars and live in one place',()=>{
-  assert.deepEqual({...PRICES},{cafeDrink:3,softDrink:4,beer:4,ferry:2,bus:2,meal:10,delivery:10,dessert:18,hint:15,hotDog:2});
+  assert.deepEqual({...PRICES},{cafeDrink:3,softDrink:4,beer:4,ferry:2,bus:2,meal:10,delivery:10,dessert:18,hint:15,hotDog:2,beaverTail:4});
   for(const id of ['coffee','iced-coffee','iced-americano','matcha'])assert.equal(PRODUCTS[id].price,3);
   assert.equal(PRODUCTS['soft-drink'].price,4);assert.equal(PRODUCTS.beer.price,4);assert.equal(PRODUCTS.meal.price,10);assert.equal(PRODUCTS['ferry-ticket'].price,2);
   for(const p of Object.values(PRODUCTS))assert.ok(isDollars(p.price),p.id);
@@ -84,8 +84,8 @@ test('transactions: insufficient funds and a full bag change nothing and emit no
   assert.equal(gs.state.wallet,2);assert.equal(eco.activeEffects().length,0);assert.equal(events.length,0,'no committed event on a refusal');
   gs.state.wallet=10;gs.state.inventory.push(...Array(30).fill('fixture-keepsake'));
   const full=buy(eco,'soft-drink');assert.equal(full.ok,false);assert.equal(full.message,'Inventory full');assert.equal(gs.state.wallet,10);
-  assert.equal(buy(eco,'coffee').ok,true,'café drinks are consumed on purchase: a full bag does not matter');
-  assert.equal(gs.state.inventory.length,30);assert.equal(gs.state.wallet,7);
+  const cafeFull=buy(eco,'coffee');assert.equal(cafeFull.ok,false,'spec 0218: café drinks go to the inventory, so a full one refuses');assert.equal(cafeFull.message,'Inventory full');
+  assert.equal(gs.state.inventory.length,30);assert.equal(gs.state.wallet,10);
   assert.equal(buy(eco,'not-a-product').ok,false);assert.equal(eco.purchase({eventId:'',locationId:'x',productId:'coffee'}).ok,false);
 });
 
@@ -104,20 +104,23 @@ test('purchase events carry the exact establishment, product, transaction and po
   const r=eco.purchase({eventId:'t-9',locationId:'second-cup',productId:'iced-americano'});
   assert.equal(r.ok,true);
   const purchases=events.filter(e=>e.type==='purchase');assert.equal(purchases.length,1);
-  assert.deepEqual({...purchases[0]},{type:'purchase',transactionId:'t-9',locationId:'second-cup',productId:'iced-americano',itemId:null,amount:3,policy:'consume',status:'committed'});
-  const linked=events.filter(e=>e.type==='consume');assert.equal(linked.length,1);assert.equal(linked[0].linkedTo,'t-9');
-  assert.equal(events.length,2,'one purchase and one linked consumption, never a second charge');
+  assert.deepEqual({...purchases[0]},{type:'purchase',transactionId:'t-9',locationId:'second-cup',productId:'iced-americano',itemId:'iced-americano',amount:3,policy:'store',status:'committed'});
+  assert.equal(events.filter(e=>e.type==='consume').length,0,'spec 0218: a café drink is not drunk at the counter');
+  assert.equal(events.length,1,'one purchase, never a second charge');
+  const meal=eco.purchase({eventId:'t-11',locationId:'x',productId:'meal'});assert.equal(meal.ok,false,'not enough money for a meal');
   const bar=eco.purchase({eventId:'t-10',locationId:'sake-bar-kushi',productId:'soft-drink'});assert.equal(bar.event.itemId,'soft-drink');assert.equal(bar.event.policy,'store');
 });
 
-test('café boost: $3, 2× for 300 s, immediate, no item, refresh not stack, expiry restores the baseline',()=>{
+test('café boost: $3, kept in the inventory, 2× for 300 s when used, refresh not stack, expiry restores the baseline',()=>{
   const clock={t:5_000_000},{gs,eco}=setup(clock);
   assert.equal(buy(eco,'coffee').ok,true);
-  assert.deepEqual(gs.state.inventory,[],'no inventory item');
+  assert.deepEqual(gs.state.inventory,['coffee'],'spec 0218: the drink waits in the inventory');
+  assert.deepEqual(eco.speedFactors(),{walk:1,run:1},'nothing happens until it is used');
+  assert.equal(eco.useItem('coffee').ok,true);assert.deepEqual(gs.state.inventory,[]);
   assert.deepEqual(eco.speedFactors(),{walk:2,run:2});
   assert.equal(Math.round(eco.activeEffects()[0].remaining),300);assert.equal(formatClock(300),'05:00');assert.equal(formatClock(299.2),'05:00');assert.equal(formatClock(59),'00:59');
   clock.t+=120_000;assert.equal(Math.round(eco.activeEffects()[0].remaining),180);
-  buy(eco,'matcha');assert.equal(Math.round(eco.activeEffects()[0].remaining),300,'a fresh café purchase refreshes to five minutes');
+  buy(eco,'matcha');eco.useItem('matcha');assert.equal(Math.round(eco.activeEffects()[0].remaining),300,'a fresh café purchase refreshes to five minutes');
   assert.equal(eco.activeEffects().length,1,'never two boosts');assert.deepEqual(eco.speedFactors(),{walk:2,run:2},'never above 2×');
   clock.t+=299_000;assert.deepEqual(eco.speedFactors(),{walk:2,run:2});
   clock.t+=1_001;assert.deepEqual(eco.speedFactors(),{walk:1,run:1});assert.equal(eco.activeEffects().length,0);
@@ -126,7 +129,7 @@ test('café boost: $3, 2× for 300 s, immediate, no item, refresh not stack, exp
 
 test('a drink and a meal together reach 3× only while both last; the boost survives a reload without resetting',()=>{
   const clock={t:9_000_000},{gs,eco,storage}=setup(clock);
-  buy(eco,'coffee');assert.deepEqual(eco.speedFactors(),{walk:2,run:2});
+  buy(eco,'coffee');eco.useItem('coffee');assert.deepEqual(eco.speedFactors(),{walk:2,run:2});
   gs.state.wallet=100;buy(eco,'meal','x');assert.deepEqual(eco.speedFactors(),{walk:3,run:3},'a drink and a meal: 3×');
   buy(eco,'beer','bar');assert.deepEqual(eco.speedFactors(),{walk:3,run:3},'two drinks never add up');
   clock.t+=100_000;
@@ -193,4 +196,17 @@ test('ferry: an aborted boarding keeps the ticket and charges nothing more; a se
 test('TTC is free: nothing in the catalogue sells a subway fare and the wallet is untouched by it',()=>{
   assert.equal(Object.keys(PRODUCTS).some(id=>/ttc|subway|metro/i.test(id)),false);
   assert.equal(Object.keys(ITEMS).some(id=>/ttc|subway|metro/i.test(id)),false);
+});
+
+test('spec 0218: at most 10 café drinks in total, of any kind and from any shop; drinking one frees a place',()=>{
+  const {gs,eco}=setup();gs.state.wallet=100;
+  const kinds=['coffee','matcha','double-double','iced-coffee','hot-chocolate'];
+  for(let i=0;i<10;i++)assert.equal(buy(eco,kinds[i%5],i%2?'second-cup':'tim-hortons:1').ok,true,'drink '+(i+1));
+  assert.equal(gs.state.inventory.length,10);
+  const over=buy(eco,'iced-americano');assert.equal(over.ok,false);assert.equal(over.code,'cafe-limit');assert.match(over.message,/up to 10/);
+  assert.equal(gs.state.wallet,70,'a refused purchase never charges');
+  assert.equal(addItem(gs.state.inventory,'coffee'),false,'no other path adds an eleventh');
+  assert.equal(buy(eco,'soft-drink','street-grill-bar').ok,true,'the limit is for café drinks only');
+  assert.equal(eco.useItem('coffee').ok,true);assert.equal(buy(eco,'iced-americano').ok,true);
+  assert.equal(buy(eco,'breakfast-sandwich','tim-hortons:1').ok,true,'a sandwich is a meal: eaten on the spot');
 });
