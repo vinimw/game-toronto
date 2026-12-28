@@ -89,6 +89,7 @@ import {BILLY_BISHOP_REGION} from './exhibition-place.js';
 const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
+import {memoryAvailableAt,memoryHoursNotice} from './memory-time.js';
 import {gameClock,parseHour} from './game-clock.js'; // Spec 0153
 import {snowTheme,parseSnowFlag,wantsSnow,SNOW_RULE} from './snow-theme.js'; // Spec 0172
 import {createSnowfall,exemptFromSnow} from './snow.js'; // Spec 0172
@@ -892,6 +893,11 @@ async function interact(){
   }else{
     const point=nearbyMemory(pressablePoints(),[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
+    if(!memoryAvailableAt(point.memory,gameClock.hour)){
+      showHintCard('memory-hours',memoryHoursNotice(point.memory),{pose:'point'});
+      return;
+    }
+    if(point.memory.timeWindow)hintDialog.hide();
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
     showMemory(point.memory,{firstOpening:opened,entrance:true});

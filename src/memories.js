@@ -146,7 +146,7 @@ localizeMemory({id:'island',number:26,regionId:'toronto',kind:'toronto',rarity:'
 localizeMemory({id:'beavertails',number:27,regionId:'toronto',kind:'toronto',rarity:'normal',place:'BeaverTails, Centre Island',texts:LOCKED_TEXTS,style:'postcard',
   scene:'beavertails',image:{src:'/assets/memories/beavertails-illustration.webp'},cover:{src:'/assets/memories/album/beavertails.webp'},motion:'beavertails',at:BEAVERTAILS_MEMORY,radius:4,visual:'glow',demo:false}),
 // Spec 0234: the bench-side garden in the owner's screenshot. No new interaction: open at the exact spot.
-localizeMemory({id:'square',number:28,regionId:'toronto',kind:'toronto',rarity:'legendary',place:'Spadina Road',texts:LOCKED_TEXTS,style:'postcard',
+localizeMemory({id:'square',number:28,regionId:'toronto',kind:'toronto',rarity:'legendary',timeWindow:{start:19.5,end:5},place:'Spadina Road',texts:LOCKED_TEXTS,style:'postcard',
   scene:'square',image:{src:'/assets/memories/square-illustration.webp'},cover:{src:'/assets/memories/album/square.webp'},motion:'square',at:SQUARE_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
