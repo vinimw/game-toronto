@@ -41,3 +41,18 @@ test('the owner\'s 17 stories are all there, well formed, and a saved offer keep
   for(const s of DELIVERY_STORIES){for(const k of ['id','title','item','request','response'])assert.ok(s[k],s.id+' '+k);assert.ok([10,12,15].includes(s.reward));assert.ok(s.request.includes('$'+s.reward),s.id+' says what it pays');}
   assert.equal(new Set(DELIVERY_STORIES.map(s=>s.id)).size,17);
 });
+
+test('stands face the nearest car road, sit behind their standing point and are solid',async()=>{
+  const {directionToStreet,standPlacement,standBlocks,STAND_FRONT_OFFSET}=await import('../src/delivery-stand.js');
+  const road={kind:'path',tags:{highway:'residential'},points:[[-50,10],[50,10]]},footway={kind:'path',tags:{highway:'footway'},points:[[-50,2],[50,2]]};
+  const face=directionToStreet([footway,road],[0,0]);
+  assert.deepEqual(face.map(v=>Math.round(v)),[0,1],'towards the road (z +), not the footway');
+  assert.equal(directionToStreet([road],[0,200]),null,'a road too far away decides nothing');
+  const spot=standPlacement([0,0],face);
+  assert.ok(Math.abs(spot.z+STAND_FRONT_OFFSET)<1e-9&&Math.abs(spot.yaw)<1e-9,'behind the point, counter to the road');
+  assert.equal(standBlocks(spot,0,spot.z,.35),true,'the middle of the stand is solid');
+  assert.equal(standBlocks(spot,1.5,spot.z+.5,.35),true,'so is the counter');
+  assert.equal(standBlocks(spot,0,0,.35),false,'the standing point in front is free');
+  assert.equal(standBlocks(spot,3,spot.z,.35),false,'and so is the side');
+  const turned=standPlacement([0,0],[1,0]);assert.equal(standBlocks(turned,-STAND_FRONT_OFFSET,0,.35),true,'rotated stands are solid too');
+});

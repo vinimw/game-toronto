@@ -21,6 +21,7 @@ import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
 import {REWARD_RANGE_TEXT} from './delivery-stories.js';
+import {directionToStreet} from './delivery-stand.js';
 import {createMoneySound} from './money-sound.js';
 import {createDeliveryOffer} from './delivery-offer.js'; // Spec 0231
 import {JOB_POINTS,PARK_JOB_POINTS,ALL_JOB_POINTS,resolvePoint,pointById} from './job-points.js';
@@ -1115,7 +1116,7 @@ function setupWorldInteractions(city,scene){
       for(const p of PARK_JOB_POINTS)jobPositions[p.id]=[...p.xz];
       jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES});
       const notice=jobs.reconcile();renderBagCount();
-      worldMarkers=createWorldMarkers();
+      worldMarkers=createWorldMarkers({streetTowards:point=>directionToStreet(world?.features,point)});installStandCollision();
       for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
       for(const p of PARK_JOB_POINTS)worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
       worldMarkers.add({id:'receiver',kind:'receiver',at:[0,0],badge:'check'});
@@ -1131,7 +1132,7 @@ function setupWorldInteractions(city,scene){
   for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
   jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES}); // spec 0211: a job begun in High Park survives a visit to the city
   const notice=jobs.reconcile();renderBagCount();
-  worldMarkers=createWorldMarkers();
+  worldMarkers=createWorldMarkers({streetTowards:point=>directionToStreet(world?.features,point)});installStandCollision();
   for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
   homeDoor=homeEntry(city.landmarks.landmarks);
   if(homeDoor?.enabled)worldMarkers.add({id:'home-door',kind:'home',at:homeDoor.exteriorArrival.position});
@@ -1143,6 +1144,12 @@ function setupWorldInteractions(city,scene){
   scene.add(worldMarkers.root);
   refreshWorld();
   if(notice)setTimeout(()=>showToast(notice,5000),1200);
+}
+// Spec 0231: the stands are solid. The scene's walk test gets one more rule (once per scene): not through a stand that is in play.
+function installStandCollision(){
+  const base=stats?.canWalk;if(!base||base.standsSolid)return;
+  const wrapped=(x,z,radius=.35,current=null)=>base(x,z,radius,current)&&!worldMarkers?.blocks(x,z,radius);
+  wrapped.inspect=base.inspect;wrapped.standsSolid=true;stats.canWalk=wrapped;
 }
 function markerWanted(id){
   if(id.startsWith('giver:'))return worldMarkerList.some(m=>m.kind==='giver'&&'giver:'+m.pointId===id);

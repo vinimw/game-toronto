@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {createStandKit,STAND_FRONT_OFFSET} from './delivery-stand.js';
+import {createStandKit,standPlacement,standBlocks} from './delivery-stand.js';
 
 // Spec 0106 (V16/V18): the lightweight interaction aura. A soft golden glow on the ground and a faint column of light mark a place you can
 // use (a ticket counter, a shop, a job-giver, a parcel's receiver); job points also carry a floating "?" (work) or "✓" (hand over).
@@ -29,7 +29,8 @@ function gradientTexture(kind){
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
 
-export function createWorldMarkers(){
+// `streetTowards([x,z])`: the unit vector from a point to the nearest street, so the stands face it (or null: they face the way she came from).
+export function createWorldMarkers({streetTowards=()=>null}={}){
   const root=new THREE.Group();root.name='toronto:world-interactions';
   const textures={disc:gradientTexture('disc'),column:gradientTexture('column'),question:gradientTexture('question'),check:gradientTexture('check')};
   const discGeometry=new THREE.CircleGeometry(1.7,28).rotateX(-Math.PI/2);
@@ -67,16 +68,24 @@ export function createWorldMarkers(){
       const near=wanted(m.id)&&Math.hypot(m.at[0]-px,m.at[1]-pz)<NEAR;
       if(m.group.visible!==near)m.group.visible=near;
       if(!near)continue;
-      if(m.stand&&!m.oriented){ // the counter turns to the street she comes from, the first time it is seen; the point is in front of it
-        let dx=px-m.at[0],dz=pz-m.at[1],d=Math.hypot(dx,dz);
-        if(d<6){dx=0;dz=1;d=1;} // she is already at the point (a test link, a fast travel): it faces south
-        m.stand.position.set(-dx/d*STAND_FRONT_OFFSET,0,-dz/d*STAND_FRONT_OFFSET);m.stand.rotation.y=Math.atan2(dx,dz);m.oriented=true;
+      if(m.stand&&!m.oriented){ // the counter turns to the street, once; the standing point is in front of it
+        let face=streetTowards(m.at);
+        if(!face){ // no street near: towards where she comes from, or south if she is already at the point (a test link, a fast travel)
+          const dx=px-m.at[0],dz=pz-m.at[1],d=Math.hypot(dx,dz);face=d<6?[0,1]:[dx/d,dz/d];
+        }
+        const spot=standPlacement(m.at,face);m.placement=spot;
+        m.stand.position.set(spot.x-m.at[0],0,spot.z-m.at[1]);m.stand.rotation.y=spot.yaw;m.oriented=true;
       }
       if(time-m.placedAt>2){m.group.position.y=(heightAt(m.at[0],m.at[1])??0)+.06;m.placedAt=time;}
       if(m.sprite)m.sprite.position.y=2.9+Math.sin(time*2+m.at[0])*.14;
     }
   }
-  const move=(id,at)=>{const m=markers.get(id);if(!m||(m.at[0]===at[0]&&m.at[1]===at[1]))return;m.at=at;m.group.position.x=at[0];m.group.position.z=at[1];m.placedAt=-Infinity;m.oriented=false;};
+  // Whether a stand that is in play stops a walker of `radius` at (x,z): she cannot walk through the counter.
+  const blocks=(x,z,radius=.35)=>{
+    for(const m of markers.values())if(m.placement&&m.group.visible&&Math.abs(m.at[0]-x)<6&&Math.abs(m.at[1]-z)<6&&standBlocks(m.placement,x,z,radius))return true;
+    return false;
+  };
+  const move=(id,at)=>{const m=markers.get(id);if(!m||(m.at[0]===at[0]&&m.at[1]===at[1]))return;m.at=at;m.group.position.x=at[0];m.group.position.z=at[1];m.placedAt=-Infinity;m.oriented=false;m.placement=null;};
   const setBadge=(id,badge)=>{const m=markers.get(id);if(m?.sprite&&badge)m.sprite.material=sprites[badge];};
   function dispose(){
     root.removeFromParent();
@@ -85,5 +94,5 @@ export function createWorldMarkers(){
     for(const t of Object.values(textures))t.dispose();for(const s of Object.values(sprites))s.dispose();
     markers.clear();
   }
-  return {root,add,update,dispose,setBadge,move,markers};
+  return {root,add,update,dispose,setBadge,move,blocks,markers};
 }

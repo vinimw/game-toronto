@@ -98,3 +98,32 @@ export function createStandKit(styleName='pickup'){
     dispose(){geometry.dispose();material.dispose();signGeometry.dispose();plaqueGeometry.dispose();signMaterial.dispose();plaqueMaterial.dispose();signMap.dispose();plaqueMap.dispose();},
   };
 }
+
+// ---- Placement and collision (pure, no scene) -------------------------------------------------------------------------------------------
+const CAR_ROADS=new Set(['primary','secondary','tertiary','residential','unclassified','service']);
+export const STAND_HALF_WIDTH=1.75,STAND_BACK=.65,STAND_FRONT=.9; // the footprint of the cabinet, posts and counter top, in the stand's frame
+export const STREET_REACH=60; // metres: a road farther than this does not decide which way a stand faces
+
+// The unit vector from `point` to the nearest car road (its middle line), or null when none is within STREET_REACH.
+export function directionToStreet(features,[x,z],reach=STREET_REACH){
+  let best=null,bestD=reach;
+  for(const f of features??[]){
+    if(f.kind!=='path'||!CAR_ROADS.has(f.tags?.highway))continue;
+    const pts=f.points;
+    for(let i=1;i<pts.length;i++){
+      const [ax,az]=pts[i-1],[bx,bz]=pts[i],vx=bx-ax,vz=bz-az,l2=vx*vx+vz*vz;
+      const t=l2?Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/l2)):0,cx=ax+vx*t,cz=az+vz*t,d=Math.hypot(cx-x,cz-z);
+      if(d<bestD&&d>.01){bestD=d;best=[(cx-x)/d,(cz-z)/d];}
+    }
+  }
+  return best;
+}
+// Where a stand goes for a standing point and the way it faces ([dx,dz], unit, towards the street): behind the point, counter to the street.
+export function standPlacement(point,facing){
+  return {x:point[0]-facing[0]*STAND_FRONT_OFFSET,z:point[1]-facing[1]*STAND_FRONT_OFFSET,yaw:Math.atan2(facing[0],facing[1])};
+}
+// Whether a walker of `radius` at (x,z) overlaps a stand placed by standPlacement.
+export function standBlocks({x:cx,z:cz,yaw},x,z,radius){
+  const dx=x-cx,dz=z-cz,c=Math.cos(yaw),s=Math.sin(yaw),lx=dx*c-dz*s,lz=dx*s+dz*c;
+  return Math.abs(lx)<=STAND_HALF_WIDTH+radius&&lz>=-STAND_BACK-radius&&lz<=STAND_FRONT+radius;
+}
