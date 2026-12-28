@@ -55,7 +55,7 @@ export const JOB_POINTS=Object.freeze([
   {id:'ec-toronto',name:'124 Eglinton Ave W',district:'Midtown',anchor:'ec-toronto:entrance'},
   {id:'north-toronto-community-centre',name:'North Toronto Memorial Community Centre',district:'Midtown',anchor:'north-toronto-community-centre:entrance'},
   {id:'northern-district-library',name:'Northern District Library',district:'Midtown',anchor:'northern-district-library:entrance'},
-  {id:'the-parker',name:'The Parker, Redpath Ave',district:'Midtown',anchor:'the-parker:lobby',giver:true},
+  {id:'the-parker',name:'The Parker, Redpath Ave',district:'Midtown',anchor:'the-parker:lobby',giver:true,xz:[5745.4,-6452.6]}, // the stand is across Redpath: the lobby is a special place of its own
   {id:'line-5-condos',name:'Line 5 Condos, Broadway Ave',district:'Midtown',anchor:'line-5-condos:entrance',xz:[5838.2,-6504.5]},
   {id:'redpath-parkette',name:'Redpath Avenue Parkette',district:'Midtown',anchor:'redpath-parkette:entrance'},
   {id:'north-toronto-collegiate',name:'North Toronto Collegiate Institute',district:'Midtown',anchor:'north-toronto-collegiate:entrance',xz:[5519,-6416]},
