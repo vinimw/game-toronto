@@ -1413,3 +1413,31 @@
   .postcard[data-scene=square] .memory-languages { align-self: flex-start; padding-top: 16px; margin: 0; }
   .postcard[data-scene=square] .postcard-rarity { right: 3%; bottom: 3%; }
 }
+
+/* Spec 0234 revision: motion within the picture, clipped before its message ribbon. */
+.square-weather { position: absolute; inset: 0 auto auto 0; width: 100%; aspect-ratio: 1536 / 710; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.square-clouds { position: absolute; inset: 0; opacity: .85; -webkit-mask-image: radial-gradient(ellipse 22% 14% at 84% 23%, #000 45%, transparent 100%); mask-image: radial-gradient(ellipse 22% 14% at 84% 23%, #000 45%, transparent 100%); }
+.postcard[data-scene=square] .square-clouds img { position: absolute; inset: 0 auto auto 0; width: 100%; height: auto; max-width: none; margin: 0; }
+.square-maple-track { position: absolute; left: var(--left); top: -10%; height: 110%; width: clamp(10px, var(--size), 28px); color: var(--leaf); opacity: 0; }
+.square-maple { display: block; width: 100%; height: auto; transform-origin: 50% 40%; }
+@media (prefers-reduced-motion: no-preference) {
+  .square-clouds { animation: square-cloud-drift 24s ease-in-out infinite alternate; }
+  .square-maple-track { animation: square-maple-fall var(--fall) linear var(--delay) infinite; }
+  .square-maple { animation: square-maple-flutter var(--turn) ease-in-out var(--delay) infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) { .square-weather { display: none; } }
+@keyframes square-cloud-drift { from { transform: translateX(-1.8%); } to { transform: translateX(1.8%); } }
+@keyframes square-maple-fall {
+  0% { opacity: 0; transform: translate3d(0,0,0); }
+  8% { opacity: .9; }
+  35% { transform: translate3d(var(--drift),35%,0); }
+  65% { transform: translate3d(calc(var(--drift) * -.3),65%,0); }
+  90% { opacity: .9; }
+  100% { opacity: 0; transform: translate3d(var(--drift),100%,0); }
+}
+@keyframes square-maple-flutter {
+  0% { transform: perspective(180px) rotate(-40deg) rotateY(-35deg) rotateX(15deg); }
+  40% { transform: perspective(180px) rotate(35deg) rotateY(65deg) rotateX(-20deg); }
+  75% { transform: perspective(180px) rotate(130deg) rotateY(-25deg) rotateX(25deg); }
+  100% { transform: perspective(180px) rotate(215deg) rotateY(50deg) rotateX(-15deg); }
+}

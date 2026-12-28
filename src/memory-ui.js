@@ -51,6 +51,17 @@ function effectsMarkup(rarity){
 const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
   `<img class="postcard-motion postcard-motion-${name}" ${pictureAttribute('/assets/memories/'+motion+'-'+name+'.webp')} alt="" aria-hidden="true">`).join('');
 
+// Spec 0234: actual sky pixels drift behind the title; maple leaves fall inside the illustration only.
+// Vector leaves keep the effect small and crisp on phones. No new private image copies are needed.
+function sceneWeather(memory){
+  if(memory.scene!=='square')return '';
+  const positions=[6,16,23,61,70,80,88,95,12,74,92,20];
+  const leaves=positions.map((left,i)=>`<span class="square-maple-track" style="--left:${left}%;--fall:${10+i*7%9}s;--delay:-${(i*3.7+2).toFixed(1)}s;--drift:${i%2?'-':''}${3+i%4}cqw;--size:${1.2+(i%4)*.35}cqw;--turn:${5+i%4}s;--leaf:${['#d89836','#bc572c','#e9b94c','#a83e2b'][i%4]}">
+    <svg class="square-maple" viewBox="0 0 64 76" aria-hidden="true"><path fill="currentColor" stroke="#743916" stroke-width="1" stroke-linejoin="round" d="M31 59 14 63 17 55 3 42 12 40 8 27 21 31 20 16 27 20 33 2 40 21 46 16 44 32 57 27 53 40 62 43 47 55 50 63 35 59 35 73 31 75Z"/><path d="M33 59V17m0 39L15 39m18 9 17-11m-17 2-8-11m9 1 6-6" fill="none" stroke="#ffe2a2" stroke-opacity=".55" stroke-width="1.1"/></svg>
+  </span>`).join('');
+  return `<div class="square-weather" aria-hidden="true"><div class="square-clouds"><img ${pictureAttribute(memory.image.src)} alt=""></div>${leaves}</div>`;
+}
+
 // Spec 0168: the sealed labels end in the memory's number ("HOME · MEMORY 01"); the number is dropped when shown, in every language.
 export const unnumbered=label=>String(label??'').replace(/\s*\d+\s*$/u,'');
 // In letters; a Korean one is as wide as two.
@@ -61,7 +72,7 @@ function postcardMarkup(memory,rarity){
   const picture=pictureOf(memory),last=memory.paragraphs.length-1;
   return `<div class="postcard"${memory.scene?` data-scene="${text(memory.scene)}"`:''}${memory.long?` data-long${memory.long==='extra'||titleWidth(memory.title)>30?'="extra"':''}`:''}${langOf(memory)}>${memory.scene?`
       <img class="postcard-scene" ${pictureAttribute(memory.image.src.replace('illustration','scene'))} alt="">`:''}
-      <div class="postcard-picture"${memory.motion&&picture?` data-motion="${text(memory.motion)}"`:''}>${picture?`<img ${picture} alt="${text(memory.image.alt)}">`:''}${picture?motionMarkup(memory):''}
+      <div class="postcard-picture"${memory.motion&&picture?` data-motion="${text(memory.motion)}"`:''}>${picture?`<img ${picture} alt="${text(memory.image.alt)}">`:''}${picture?motionMarkup(memory)+sceneWeather(memory):''}
         ${rarity==='normal'?'':`<p class="postcard-rarity" lang="en"><span>${RARITIES[rarity]}</span></p>`}</div>
       ${memory.scene?'':decor('sparkles-top')+decor('sparkles-bottom')+decor('stamp')+decor('branch')}
       <div class="postcard-words">
