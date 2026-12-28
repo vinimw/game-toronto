@@ -88,7 +88,7 @@ test('shops carry no prices: one product buys directly, several open a menu, bar
 
 test('offers: fixed givers, rotating destinations, persisted across reloads, no identical immediate repeat',()=>{
   const {jobs,storage,gs}=setup();
-  const first=jobs.offerFor('tower-hill-plaza');assert.ok(first);assert.equal(first.reward,10);assert.ok(first.metres<=1000);
+  const first=jobs.offerFor('tower-hill-plaza');assert.ok(first);assert.ok([10,12,15].includes(first.reward),'the story sets the pay');assert.ok(first.title&&first.request&&first.itemName,'the story is the message');assert.ok(first.metres<=1000);
   assert.deepEqual(jobs.offerFor('tower-hill-plaza'),first,'stable');
   const again=reload(storage);assert.equal(again.jobs.offerFor('tower-hill-plaza').receiverId,first.receiverId,'a reload never rerolls');
   assert.equal(jobs.offerFor('not-a-giver'),null);assert.equal(jobs.offerFor('parkwood-6'),null,'only givers offer work');
@@ -103,7 +103,7 @@ test('accept: one cargo, one active job, other markers vanish, the receiver beco
   const {jobs,gs}=setup();
   assert.ok(jobs.markers().length>=8&&jobs.markers().every(m=>m.kind==='giver'));
   const r=jobs.accept('wychwood-library');assert.equal(r.ok,true);
-  assert.equal(gs.itemCount(PARCEL),1);assert.equal(jobs.active().giverId,'wychwood-library');assert.equal(jobs.active().reward,10);
+  assert.equal(gs.itemCount(PARCEL),1);assert.equal(jobs.active().giverId,'wychwood-library');assert.equal(jobs.active().reward,jobs.summary().reward);assert.ok([10,12,15].includes(jobs.active().reward));assert.ok(jobs.active().storyId);
   assert.deepEqual(jobs.markers().map(m=>m.kind),['receiver'],'every other ? disappears');
   assert.equal(jobs.target().destination.join(),positions[jobs.active().receiverId].join());assert.match(jobs.target().name,/ \(delivery\)$/);
   const second=jobs.accept('tower-hill-plaza');assert.equal(second.ok,false);assert.equal(second.code,'job-active');assert.equal(gs.itemCount(PARCEL),1);
@@ -118,23 +118,23 @@ test('accept with a full bag leaves everything as it was',()=>{
   gs.state.inventory.pop();assert.equal(jobs.accept('tower-hill-plaza').ok,true,'freeing a slot is enough: no softlock');
 });
 
-test('delivery pays exactly $10 once; wrong, repeated and stale deliveries never pay',()=>{
+test('delivery pays the story\'s reward once; wrong, repeated and stale deliveries never pay',()=>{
   const {jobs,gs,storage,eco}=setup();gs.state.wallet=0;
   jobs.accept('tower-hill-plaza');const job=jobs.active(),other=JOB_POINTS.find(p=>p.id!==job.receiverId&&p.id!=='tower-hill-plaza').id;
   const wrong=jobs.deliver(other);assert.equal(wrong.ok,false);assert.equal(wrong.code,'wrong-receiver');assert.equal(gs.state.wallet,0);assert.equal(gs.itemCount(PARCEL),1);
-  const done=jobs.deliver(job.receiverId);assert.equal(done.ok,true);assert.equal(done.message,'Delivery completed. +$10');
-  assert.equal(gs.state.wallet,10);assert.equal(gs.itemCount(PARCEL),0);assert.equal(jobs.active(),null);
+  const done=jobs.deliver(job.receiverId);assert.equal(done.ok,true);assert.equal(done.message,`Delivery completed. +$${job.reward}`);assert.ok(done.response,'the receiver answers');
+  assert.equal(gs.state.wallet,job.reward);assert.equal(gs.itemCount(PARCEL),0);assert.equal(jobs.active(),null);
   for(let i=0;i<3;i++){assert.equal(jobs.deliver(job.receiverId).ok,false);}
-  assert.equal(gs.state.wallet,10,'a double tap or a replay never pays twice');
-  const again=reload(storage);assert.equal(again.jobs.deliver(job.receiverId).ok,false);assert.equal(again.gs.state.wallet,10);
-  assert.equal(eco.credit(10,{eventId:`${job.id}:reward`}).code,'duplicate','the receipt blocks the same reward id');
+  assert.equal(gs.state.wallet,job.reward,'a double tap or a replay never pays twice');
+  const again=reload(storage);assert.equal(again.jobs.deliver(job.receiverId).ok,false);assert.equal(again.gs.state.wallet,job.reward);
+  assert.equal(eco.credit(job.reward,{eventId:`${job.id}:reward`}).code,'duplicate','the receipt blocks the same reward id');
   assert.ok(jobs.markers().every(m=>m.kind==='giver')&&jobs.markers().length>=8,'every ? is back at once');
   assert.equal(createGameState(storage).state.progress.jobs.completed,1);
 });
 
 test('delivery without the matching parcel never pays',()=>{
   const {jobs,gs}=setup();jobs.accept('tower-hill-plaza');gs.state.inventory.splice(0);
-  const r=jobs.deliver(jobs.active().receiverId);assert.equal(r.ok,false);assert.equal(r.code,'no-cargo');assert.equal(gs.state.wallet,10);
+  const r=jobs.deliver(jobs.active().receiverId);assert.equal(r.ok,false);assert.equal(r.code,'no-cargo');assert.equal(gs.state.wallet,10,'unchanged');
 });
 
 test('cancel: removes only this parcel, pays nothing, no fee, no cooldown, offers return at once',()=>{

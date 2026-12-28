@@ -18,7 +18,7 @@ const memory=()=>{const store=new Map();return {getItem:k=>store.get(k)??null,se
 test('the words: how much is missing, that a delivery pays $10, where it starts, and the offer',()=>{
   const tip=needMoneyTip({shopName:'Kream',missing:18,giverName:'Osgoode Station'});
   assert.match(tip.text[0],/\$18 more\*\* for Kream/);
-  assert.match(tip.text[1],new RegExp(`\\$${PRICES.delivery}\\*\\*`));assert.match(tip.text[1],/Osgoode Station/);assert.match(tip.text[1],/show you the way\?/);
+  assert.match(tip.text[1],/\$10 to \$15\*\*/);assert.match(tip.text[1],/Osgoode Station/);assert.match(tip.text[1],/show you the way\?/);
   assert.match(needMoneyTip({shopName:'Kream',missing:8,giverName:'X'}).text[0],/\$8 more/);
   assert.equal(needMoneyTip({shopName:'Kream',missing:.4,giverName:'X'}).text[0].includes('$1 more'),true,'never $0 more');
   assert.equal(tip.button,'Show me the way');assert.equal(DECLINE_LABEL,'Not now');assert.equal(tip.who,'her');
@@ -77,7 +77,7 @@ test('main.js offers for a failed purchase for funds at Kream, never with a fore
   assert.match(source,/shop\.id!=='kream'/);
   assert.match(source,/jobs\?\.active\?\.\(\)\|\|\(kind!=='info'&&!kreamOwnsObjective\(\)\)/);
   assert.match(source,/giveKreamObjective\(KREAM_OBJECTIVE_PREFIX\+'pickup:'\+near\.pointId,pickupPlace\(near\)\)/);
-  assert.match(source,/kreamAfterDelivery\(\);\n\}/,'after a delivery the mission goes to its next step');
+  assert.match(source,/onClose:kreamAfterDelivery[^]*kreamAfterDelivery\(\);\}/,'after a delivery the mission goes to its next step');
   assert.match(source,/if\(shop\.id==='kream'\)finishKreamMission\(\)/,'buying at Kream finishes the mission');
   assert.match(source,/data-kream-continue/,'Objectives can continue a pending mission');
 });
@@ -211,7 +211,7 @@ test('after the memory is found Kream is no longer a mission: tip only, nothing 
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   // the info tip: how much is missing, the pay, the nearest pickup, only "Got it"
   const tip=needMoneyTip({shopName:'Kream',missing:8,giverName:'College Station',kind:'info'});
-  assert.match(tip.text[0],/\$8 more\*\* for Kream/);assert.match(tip.text[1],/\$10\*\*[^]*College Station[^]*gold/);assert.equal(tip.button,'Got it');
+  assert.match(tip.text[0],/\$8 more\*\* for Kream/);assert.match(tip.text[1],/\$10 to \$15\*\*[^]*Special Deliveries[^]*College Station/);assert.equal(tip.button,'Got it');
   // an offer for a memory that is not locked, with no pin callback, is only a tip: nothing runs, whatever kind the caller passes
   const {log,card,sounds}=fake(),ui=createNeedMoneyTip({root:null,card,sounds});
   ui.offer({shopName:'Kream',missing:8,giverName:'X',kind:'first',position:[0,0],memoryLocked:false});

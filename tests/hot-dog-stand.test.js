@@ -55,5 +55,5 @@ test('three delivery points in High Park: one beside the first cart, routes on t
   const city=createJobs(gs,eco,{positions:{'high-park-station':[0,0]},points:ALL_JOB_POINTS,routes});
   assert.equal(city.reconcile(),null,'the park job is kept in the city');assert.ok(city.active());assert.deepEqual(city.markers(),[]);
   const again=createJobs(gs,eco,{positions:Object.fromEntries(PARK_JOB_POINTS.map(p=>[p.id,p.xz])),points:ALL_JOB_POINTS,routes});
-  const receiver=again.active().receiverId,before=eco.balance();assert.equal(again.deliver(receiver).ok,true);assert.equal(eco.balance(),before+PRICES.delivery);
+  const receiver=again.active().receiverId,reward=again.active().reward,before=eco.balance();assert.equal(again.deliver(receiver).ok,true);assert.equal(eco.balance(),before+reward);
 });

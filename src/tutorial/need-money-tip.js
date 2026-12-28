@@ -3,7 +3,7 @@
 // shop or the home delivery can call `offer({shopName,missing,giverName,...})`. The caller decides whether to offer at all (never with an objective already
 // active); every failed attempt offers again. The card stays until it is answered, or she walks `MONEY_TIP_AWAY_METRES` away from where it came up
 // (unless the offer has `stay`: the ones after a delivery wait for an answer).
-import {PRICES} from '../economy.js';
+import {REWARD_RANGE_TEXT} from '../delivery-stories.js';
 import {createTipCard} from './tip-card.js';
 import {createTipSounds} from './tip-sounds.js';
 
@@ -14,12 +14,12 @@ export const ACCEPT_LABEL='Show me the way',DECLINE_LABEL='Not now',PIN_LABEL='M
 export function needMoneyTip({shopName,missing,giverName,kind='first',productName='Ddujjonku',pin=false}){
   const gap=Math.max(1,Math.ceil(missing));
   if(kind==='info')return {id:'need-money',who:'her',pose:'point',side:'left',hint:true,button:pin?PIN_LABEL:'Got it',
-    text:[`You need **$${gap} more** for ${shopName}.`,`A delivery pays **$${PRICES.delivery}**. There is one at **${giverName}**, marked with a gold **?** on the map.${pin?' Want me to mark it for you?':''}`]};
+    text:[`You need **$${gap} more** for ${shopName}.`,`A delivery pays **${REWARD_RANGE_TEXT}**. There is a **Special Deliveries** stand at **${giverName}**, marked on the map.${pin?' Want me to mark it for you?':''}`]};
   const text=kind==='return'
     ?['Now we have what we need.',`Let's go back to **${shopName}** and buy a **${productName}**. Want me to show you the way?`]
     :kind==='again'
-      ?[`Looks like we still don't have enough to buy at **${shopName}** (a **${productName}**): we need **$${gap} more**.`,`We'll have to do one more delivery. It pays **$${PRICES.delivery}**. Start it at **${giverName}**. Want me to show you the way?`]
-      :[`You need **$${gap} more** for ${shopName}.`,`A delivery pays **$${PRICES.delivery}**. Start one at **${giverName}**, where the **?** is on the map. Want me to show you the way?`];
+      ?[`Looks like we still don't have enough to buy at **${shopName}** (a **${productName}**): we need **$${gap} more**.`,`We'll have to do one more delivery. It pays **${REWARD_RANGE_TEXT}**. Start it at **${giverName}**. Want me to show you the way?`]
+      :[`You need **$${gap} more** for ${shopName}.`,`A delivery pays **${REWARD_RANGE_TEXT}**. Start one at **${giverName}**, at the **Special Deliveries** stand on the map. Want me to show you the way?`];
   return {id:'need-money',who:'her',pose:'point',side:'left',hint:true,button:ACCEPT_LABEL,text};
 }
 

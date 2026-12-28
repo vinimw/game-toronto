@@ -20,6 +20,10 @@ import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAd
 import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
+import {REWARD_RANGE_TEXT} from './delivery-stories.js';
+import {facingFromStreet,STREET_REACH} from './delivery-stand.js';
+import {createMoneySound} from './money-sound.js';
+import {createDeliveryOffer} from './delivery-offer.js'; // Spec 0231
 import {JOB_POINTS,PARK_JOB_POINTS,ALL_JOB_POINTS,resolvePoint,pointById} from './job-points.js';
 import {JOB_ROUTES} from './job-routes.js';
 import {PARK_JOB_ROUTES} from './park-job-routes.js';
@@ -1112,7 +1116,7 @@ function setupWorldInteractions(city,scene){
       for(const p of PARK_JOB_POINTS)jobPositions[p.id]=[...p.xz];
       jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES});
       const notice=jobs.reconcile();renderBagCount();
-      worldMarkers=createWorldMarkers();
+      worldMarkers=createWorldMarkers({streetTowards:point=>facingFromStreet(nearestStreet(world?.city?.overview?.roads,point,STREET_REACH),point),isFree:(x,z)=>(stats.canWalk.base??stats.canWalk)(x,z,.1)});installStandCollision();
       for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
       for(const p of PARK_JOB_POINTS)worldMarkers.add({id:'giver:'+p.id,kind:'giver',at:jobPositions[p.id],badge:'question'});
       worldMarkers.add({id:'receiver',kind:'receiver',at:[0,0],badge:'check'});
@@ -1128,7 +1132,7 @@ function setupWorldInteractions(city,scene){
   for(const p of JOB_POINTS){const at=resolvePoint(p,{anchors,stations});if(at)jobPositions[p.id]=at;}
   jobs=createJobs(gameState,economy,{positions:jobPositions,points:ALL_JOB_POINTS,routes:ALL_JOB_ROUTES}); // spec 0211: a job begun in High Park survives a visit to the city
   const notice=jobs.reconcile();renderBagCount();
-  worldMarkers=createWorldMarkers();
+  worldMarkers=createWorldMarkers({streetTowards:point=>facingFromStreet(nearestStreet(world?.city?.overview?.roads,point,STREET_REACH),point),isFree:(x,z)=>(stats.canWalk.base??stats.canWalk)(x,z,.1)});installStandCollision();
   for(const {shop,at} of placedShops)worldMarkers.add({id:'shop:'+shop.id,kind:'shop',at});
   homeDoor=homeEntry(city.landmarks.landmarks);
   if(homeDoor?.enabled)worldMarkers.add({id:'home-door',kind:'home',at:homeDoor.exteriorArrival.position});
@@ -1140,6 +1144,12 @@ function setupWorldInteractions(city,scene){
   scene.add(worldMarkers.root);
   refreshWorld();
   if(notice)setTimeout(()=>showToast(notice,5000),1200);
+}
+// Spec 0231: the stands are solid. The scene's walk test gets one more rule (once per scene): not through a stand that is in play.
+function installStandCollision(){
+  const base=stats?.canWalk;if(!base||base.standsSolid)return;
+  const wrapped=(x,z,radius=.35,current=null)=>base(x,z,radius,current)&&!worldMarkers?.blocks(x,z,radius);
+  wrapped.inspect=base.inspect;wrapped.base=base;wrapped.standsSolid=true;stats.canWalk=wrapped;
 }
 function markerWanted(id){
   if(id.startsWith('giver:'))return worldMarkerList.some(m=>m.kind==='giver'&&'giver:'+m.pointId===id);
@@ -1167,7 +1177,7 @@ function worldInteraction([x,z]){
   if(bus?.canBoard)found.push({d:bus.d,kind:'bus',stopId:bus.id,label:`Take the bus · $${FARE} · to ${bus.stop.towards}`});
   for(const m of worldMarkerList){
     const d=Math.hypot(m.at[0]-x,m.at[1]-z);
-    if(d<=SHOP_RADIUS)found.push({d,kind:m.kind,pointId:m.pointId,label:m.kind==='giver'?`Ask about work (+${money(PRICES.delivery)})`:`Deliver package (+${money(PRICES.delivery)})`});
+    if(d<=SHOP_RADIUS)found.push({d,kind:m.kind,pointId:m.pointId,label:m.kind==='giver'?`Ask about work (+${REWARD_RANGE_TEXT.replace(' to ','–')})`:`Deliver package (+${money(jobs?.summary()?.reward??PRICES.delivery)})`});
   }
   return found.sort((a,b)=>a.d-b.d)[0]??null;
 }
@@ -1200,6 +1210,8 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
   onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
 // Spec 0183: the "you need money" offer, for a purchase she cannot pay. Only Kream calls it for now. With no objective yet it offers to start a delivery and, if she
 // accepts, makes the nearest pickup (the gold ? on the map) the main objective, with its route drawn on the map. With an objective or a job already running: no offer.
+const moneySound=createMoneySound({volume:()=>settings.get('soundVolume'),enabled:()=>settings.get('sounds')}); // Spec 0231: the sound of a delivery's pay
+const deliveryOffer=createDeliveryOffer({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')}); // Spec 0231
 const moneyTip=createNeedMoneyTip({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 // Spec 0218: the help for the first café drink: he explains the inventory, guides the first drink, then gives one on the house.
 const coffeeHelp=createCoffeeHelp({progress:()=>gameState.state.progress,save:()=>gameState.save(),grant:id=>gameState.addItem(id)});
@@ -1295,7 +1307,7 @@ function hintTarget(){
   if(phase==='work'){
     const giver=nearestGiver();
     return giver?{id:'hint:work',name:giver.name,text:`Earn $${hints.price} for a hint: start a delivery at ${giver.name}`,destination:giver.at,entrance:giver.at,arrivalRadius:12,objective:true,hint:true,
-      reached:`You are at ${giver.name}. Walk up to the gold ? to take a parcel.`}:null;
+      reached:`You are at ${giver.name}. Walk up to the Special Deliveries stand to take a parcel.`}:null;
   }
   return null;
 }
@@ -1327,8 +1339,8 @@ function startHintWork(){
   if(!hints.startWork())return;
   const giver=nearestGiver();
   if(giver)giveHintMission(hints.workMission({name:giver.name,at:giver.at}));
-  else if(jobs?.active?.())showToast('Finish your delivery first. It pays $'+PRICES.delivery+', and you are closer to a hint.',5000);
-  else showToast('No delivery work around here. Look for a gold ? on the map.',4500);
+  else if(jobs?.active?.())showToast('Finish your delivery first. It pays $'+(jobs.summary()?.reward??PRICES.delivery)+', and you are closer to a hint.',5000);
+  else showToast('No delivery work around here. Look for a Special Deliveries stand on the map.',4500);
 }
 function showHintCard(id,text,{primary,secondary=null,who='him',pose='explain'}={}){
   hintDialog.show({id:'hint-'+id+'-'+Date.now(),text,primary:primary??{label:'Got it',run:()=>{}},secondary,who,pose,position:avatarAt()});
@@ -1603,7 +1615,7 @@ function busMoneyTip(){
 }
 function startBusRide(stopId){
   const service=busService();service.take(stopId);service.setRide(otherStop(stopId));
-  controls.reset();hideToast();moneyTip.hide();$('action-wrap').classList.add('hidden');
+  controls.reset();hideToast();moneyTip.hide();deliveryOffer.hide();$('action-wrap').classList.add('hidden');
   const trip=createBusTrip(stopId),route=trip.route,car=createBusVehicle({destination:STOPS[stopId].towards}),pose=trip.pose;
   manager.active.scene.add(car.root);
   farewellRide={kind:'bus',stop:stopId,trip,car,route,ease:1,hold:0,blocked:0,skip:0,camera:{distance:current.distance,pitch:current.pitch}};
@@ -1716,7 +1728,7 @@ function finishKreamMission(){
 // It is not in Objectives, never replaces a main objective, a hint or a delivery's route (then only a toast says where it is), and it goes away on
 // arrival (updateNavigation), when she takes a delivery (the job's route takes its place) or with the route's clear button.
 function pinPickup(near){
-  if(navigation?.target.job||navigation?.target.pin){showToast(`The pickup is the gold ? at ${near.name}.`,4500);return false;}
+  if(navigation?.target.job||navigation?.target.pin){showToast(`The pickup is the Special Deliveries stand at ${near.name}.`,4500);return false;}
   // An objective's route that is on the map (it usually is) steps aside for the pin and comes back afterwards; the objective itself is untouched.
   if(navigation)previousNavigation=navigation.target;
   const target={id:'pin:'+near.pointId,name:near.name,destination:near.at,arrivalRadius:12,pin:true};
@@ -1754,27 +1766,24 @@ function showShopMenu(shop,message=null){
   for(const button of $('modal-content').querySelectorAll('[data-buy]'))button.onclick=()=>{if(!frozenAction())buyProduct(shop,button.dataset.buy,{fromMenu:true});};
   $('modal-content').querySelector('[data-buy]')?.focus({preventScroll:true});
 }
-function showJobOffer(pointId,message=''){
+// Spec 0231: the courier at the stand speaks in a tip card (Accept or Decline), not in a window.
+function showJobOffer(pointId){
   const offer=jobs?.offerFor(pointId);
   if(!offer){showToast('There is no work here right now.',2500);return;}
-  showModal(`<p class="eyebrow">DELIVERY JOB</p><h2 id="modal-title" class="memory-title">${offer.title}</h2><div class="job-card"><p class="memory-copy">${offer.request}</p>`+
-    `<dl><dt>Item</dt><dd>Parcel (1)</dd><dt>Reward</dt><dd>${money(offer.reward)}</dd><dt>Destination</dt><dd>${offer.receiverName}</dd><dt>On foot</dt><dd>about ${Math.round(offer.metres/10)*10} m</dd></dl>`+
-    `<div class="job-actions"><button type="button" class="primary" data-job-accept>Accept</button><button type="button" data-job-decline>Decline</button></div>`+
-    `<p class="shop-message" role="alert">${message}</p></div>`);
-  $('modal-content').querySelector('[data-job-accept]').onclick=()=>{
-    if(frozenAction())return;
+  moneyTip.hide();
+  deliveryOffer.offer(offer,{position:jobPositions[pointId]??avatarAt(),onAccept(){
     const result=jobs.accept(pointId);
-    if(!result.ok){showJobOffer(pointId,result.message);return;}
-    closeModal();renderBagCount();refreshWorld();showToast(`${result.message} · the parcel is in your bag. Follow the route to ${offer.receiverName}.`,5200);
-  };
-  $('modal-content').querySelector('[data-job-decline]').onclick=closeModal;
-  $('modal-content').querySelector('[data-job-accept]').focus({preventScroll:true});
+    if(!result.ok){showToast(result.message,3600);return;}
+    renderBagCount();refreshWorld();showToast(`${result.message} · the parcel is in your bag. Follow the route to ${offer.receiverName}.`,5200);
+  }});
 }
 function deliverParcel(pointId){
   const result=jobs.deliver(pointId);
   if(!result.ok){showToast(result.message,3200);return;}
-  renderWallet();renderBagCount();refreshWorld();showToast(result.message,3600);
-  kreamAfterDelivery();
+  moneySound.play();renderWallet();renderBagCount();refreshWorld();
+  // Spec 0231: the receiver answers in the card, like the courier did at the start; what Kream offers next waits until it is closed.
+  if(result.response)deliveryOffer.reply({response:result.response,reward:result.job.reward},{onClose:kreamAfterDelivery});
+  else{showToast(result.message,3600);kreamAfterDelivery();}
 }
 // Spec 0188: the hint mission in Objectives: what it is waiting for, and a way out (a paid hint is not refunded).
 // `route`: the hint's own objective is the main objective, so the one entry carries the route button (never two entries with the same end).
@@ -1787,11 +1796,11 @@ function hintSection(route=''){
 function showObjectives(confirming=false,message=''){
   if(manager.loading||mapOpen)return;
   const job=jobs?.summary();
-  const delivery=job?`<div class="job-card"><b>${job.title}</b><p class="memory-copy">${job.request}</p><dl><dt>Cargo</dt><dd>Parcel (1)</dd><dt>Destination</dt><dd>${job.receiverName}</dd>`+
+  const delivery=job?`<div class="job-card"><b>${job.title}</b><p class="memory-copy">${job.request}</p><dl><dt>Cargo</dt><dd>${job.itemName} (1)</dd><dt>Destination</dt><dd>${job.receiverName}</dd>`+
     `<dt>Reward</dt><dd>${money(job.reward)}</dd><dt>Route</dt><dd>${routeMetres()!==null?routeMetres()+' m from here':'about '+Math.round(job.metres/10)*10+' m'}</dd></dl>`+
     (confirming?`<div class="confirm-row" role="group" aria-label="Confirm"><span class="bag-reason">Cancel this job? The parcel goes back and you get no payment.</span><button type="button" class="danger" data-job-cancel-yes>Yes, cancel job</button><button type="button" data-job-keep>Keep job</button></div>`
       :`<div class="job-actions"><button type="button" class="primary" data-job-track>View on map</button><button type="button" data-job-cancel>Cancel job</button></div>`)+`</div>`
-    :`<p class="memory-copy">No delivery job right now. Look for a gold <b>?</b> on the map or in the streets: it marks someone with a parcel to deliver.</p>`;
+    :`<p class="memory-copy">No delivery job right now. Look for a <b>Special Deliveries</b> stand on the map or in the streets: that is where parcels are handed out.</p>`;
   const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.id===mainObjective.target()?.id);
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
     (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button>${kreamBusy()?' <button type="button" data-kream-leave>Leave mission</button>':''}</div></div>`:'')+
@@ -2892,7 +2901,7 @@ function animate(now){
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(id=>isUnlocked(id)||seatHides(id),tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
-  tutorialUi.update();coffeeHelpUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
+  tutorialUi.update();coffeeHelpUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);deliveryOffer.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();syncHints();}
