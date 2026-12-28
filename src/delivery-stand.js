@@ -6,7 +6,12 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Illustrative, not surveyed. Local frame in metres: the counter faces +Z, the middle of the stand is the origin. One merged mesh and two small
 // textured planes (the sign and the bicycle plaque) shared by every stand: building a stand costs three meshes, never new geometry.
 export const STAND_FRONT_OFFSET=1.9; // metres from the stand's middle to the standing point in front of the counter
-const WOOD=0xa8672a,DARK_WOOD=0x6e3f1b,GREEN=0x587a6c,CREAM=0xf1e3bd,RED=0xc4503a,CARD=0xb9854a,CARD_DARK=0x9a6c3a;
+const WOOD=0xa8672a,DARK_WOOD=0x6e3f1b,CREAM=0xf1e3bd,CARD=0xb9854a,CARD_DARK=0x9a6c3a;
+// Two stands of one model, told apart by colour: where a parcel is picked up (green counter, red awning) and where it is handed over (blue).
+export const STAND_STYLES=Object.freeze({
+  pickup:{counter:0x587a6c,back:0x4f6b5f,accent:0xc4503a,glow:0xffb347,css:{back:'#4f6b5f',accent:'#c4503a'},lines:['SPECIAL','DELIVERIES']},
+  dropoff:{counter:0x3f6f93,back:0x35607f,accent:0x2f6fb0,glow:0x8cc4ff,css:{back:'#35607f',accent:'#2f6fb0'},lines:['PARCEL','DROP-OFF']},
+});
 
 const colorize=(geometry,color)=>{
   const c=new THREE.Color(color),count=geometry.attributes.position.count,colors=new Float32Array(count*3);
@@ -18,7 +23,7 @@ const plain=geometry=>{const g=geometry.index?geometry.toNonIndexed():geometry;g
 const box=(w,h,d,x,y,z,color,rx=0,ry=0)=>colorize(plain(new THREE.BoxGeometry(w,h,d)).rotateX(rx).rotateY(ry).translate(x,y,z),color);
 const ball=(r,x,y,z,color,sy=1)=>colorize(plain(new THREE.SphereGeometry(r,10,8)).scale(1,sy,1).translate(x,y,z),color);
 
-function signTexture(){
+function signTexture(style){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;const ctx=canvas.getContext('2d');
   ctx.fillStyle='#f1e3bd';ctx.fillRect(0,0,512,192);
   ctx.strokeStyle='#b8742e';ctx.lineWidth=14;ctx.strokeRect(7,7,498,178);
@@ -26,25 +31,26 @@ function signTexture(){
   ctx.fillStyle='#c98d3d';ctx.fillRect(40,70,86,66);ctx.fillStyle='#e0aa5a';ctx.beginPath();ctx.moveTo(40,70);ctx.lineTo(60,46);ctx.lineTo(146,46);ctx.lineTo(126,70);ctx.fill();
   ctx.fillStyle='#8a5a22';ctx.fillRect(76,70,14,66);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#4b2a17';
-  ctx.font='900 62px Georgia, "Times New Roman", serif';ctx.fillText('SPECIAL',322,66);
-  ctx.font='900 50px Georgia, "Times New Roman", serif';ctx.fillText('DELIVERIES',318,126);
-  ctx.fillStyle='#c4503a';ctx.beginPath(); // the maple leaf, as a simple star
+  ctx.font='900 62px Georgia, "Times New Roman", serif';ctx.fillText(style.lines[0],322,66);
+  ctx.font='900 50px Georgia, "Times New Roman", serif';ctx.fillText(style.lines[1],318,126);
+  ctx.fillStyle=style.css.accent;ctx.beginPath(); // the maple leaf, as a simple star
   for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?7:15;ctx.lineTo(466+Math.cos(a)*r,50+Math.sin(a)*r);}ctx.fill();
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
-function plaqueTexture(){
+function plaqueTexture(style){
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#4f6b5f';ctx.fillRect(0,0,256,128);
+  ctx.fillStyle=style.css.back;ctx.fillRect(0,0,256,128);
   ctx.fillStyle='#f1e3bd';ctx.beginPath();ctx.ellipse(128,64,112,54,0,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle='#c4503a';ctx.lineWidth=7;ctx.stroke();
-  ctx.lineWidth=6;ctx.lineCap='round';ctx.strokeStyle='#c4503a';
+  ctx.strokeStyle=style.css.accent;ctx.lineWidth=7;ctx.stroke();
+  ctx.lineWidth=6;ctx.lineCap='round';ctx.strokeStyle=style.css.accent;
   for(const cx of [98,158]){ctx.beginPath();ctx.arc(cx,78,19,0,Math.PI*2);ctx.stroke();}
   ctx.beginPath();ctx.moveTo(98,78);ctx.lineTo(120,52);ctx.lineTo(158,78);ctx.moveTo(120,52);ctx.lineTo(146,52);ctx.stroke();
-  ctx.fillStyle='#c4503a';ctx.fillRect(138,34,26,22);
+  ctx.fillStyle=style.css.accent;ctx.fillRect(138,34,26,22);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
 
-export function createStandKit(){
+export function createStandKit(styleName='pickup'){
+  const style=STAND_STYLES[styleName]??STAND_STYLES.pickup,GREEN=style.counter,RED=style.accent;
   const parts=[];
   // cabinet, trim and counter top
   parts.push(box(3.0,1.0,1.2,0,.5,0,GREEN),box(3.15,.1,1.3,0,.05,0,DARK_WOOD),box(3.3,.12,1.55,0,1.06,.12,WOOD));
@@ -52,7 +58,7 @@ export function createStandKit(){
   parts.push(box(3.0,.09,.06,0,.96,.62,WOOD),box(3.0,.09,.06,0,.1,.62,WOOD));
   // posts, finials and the back wall with two shelves of parcels
   for(const x of [-1.5,1.5]){for(const z of [-.55,.6])parts.push(box(.14,1.4,.14,x,1.75,z,WOOD));parts.push(ball(.15,x,2.62,-.55,WOOD));}
-  parts.push(box(3.0,1.3,.08,0,1.7,-.6,0x4f6b5f),box(2.7,.06,.34,0,1.65,-.42,WOOD),box(2.7,.06,.34,0,2.2,-.42,WOOD));
+  parts.push(box(3.0,1.3,.08,0,1.7,-.6,style.back),box(2.7,.06,.34,0,1.65,-.42,WOOD),box(2.7,.06,.34,0,2.2,-.42,WOOD));
   [[-.9,1.85,.5,.3],[-.2,1.8,.3,.22],[.6,1.85,.7,.3],[-.8,2.38,.45,.32],[.1,2.4,.65,.34],[1.0,2.36,.4,.26]].forEach(([x,y,w,h],i)=>parts.push(box(w,h,.3,x,y,-.42,i%2?CARD_DARK:CARD)));
   // the awning: ten sloping strips, red and cream, lower at the front
   const slope=.22;
@@ -69,15 +75,15 @@ export function createStandKit(){
   // the cork board hinged at the right post
   parts.push(box(.08,1.0,.8,1.78,1.6,.2,DARK_WOOD,0,0),box(.05,.84,.64,1.83,1.6,.2,0xa9743c),box(.1,.18,.18,1.82,1.65,.3,0xf2efe6),box(.1,.14,.16,1.82,1.82,.0,0xf2efe6),box(.1,.28,.4,1.83,1.38,.2,0xcfe0c0));
   const geometry=mergeGeometries(parts);
-  const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:0xffb347,emissiveIntensity:0});
-  const signMap=signTexture(),plaqueMap=plaqueTexture();
+  const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:style.glow,emissiveIntensity:0});
+  const signMap=signTexture(style),plaqueMap=plaqueTexture(style);
   const signGeometry=new THREE.PlaneGeometry(2.0,.75),plaqueGeometry=new THREE.PlaneGeometry(1.2,.6);
-  const signMaterial=new THREE.MeshLambertMaterial({map:signMap,emissive:0xffb347,emissiveIntensity:0}),plaqueMaterial=new THREE.MeshLambertMaterial({map:plaqueMap});
+  const signMaterial=new THREE.MeshLambertMaterial({map:signMap,emissive:style.glow,emissiveIntensity:0}),plaqueMaterial=new THREE.MeshLambertMaterial({map:plaqueMap});
   const triangles=geometry.attributes.position.count/3+4;
   return {
     triangles,
     // The warm glow of a stand that has work: 0 (off) to 1 (strongest), shared by all of them.
-    glow(level){material.emissiveIntensity=signMaterial.emissiveIntensity=.02+level*.12;},
+    glow(level){material.emissiveIntensity=signMaterial.emissiveIntensity=.01+level*.05;},
     // A new stand: three meshes over the shared geometry and materials.
     build(){
       const root=new THREE.Group();root.name='delivery-stand';

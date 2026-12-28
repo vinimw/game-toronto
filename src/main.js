@@ -21,6 +21,7 @@ import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
 import {REWARD_RANGE_TEXT} from './delivery-stories.js';
+import {createMoneySound} from './money-sound.js';
 import {createDeliveryOffer} from './delivery-offer.js'; // Spec 0231
 import {JOB_POINTS,PARK_JOB_POINTS,ALL_JOB_POINTS,resolvePoint,pointById} from './job-points.js';
 import {JOB_ROUTES} from './job-routes.js';
@@ -1202,6 +1203,7 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
   onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
 // Spec 0183: the "you need money" offer, for a purchase she cannot pay. Only Kream calls it for now. With no objective yet it offers to start a delivery and, if she
 // accepts, makes the nearest pickup (the gold ? on the map) the main objective, with its route drawn on the map. With an objective or a job already running: no offer.
+const moneySound=createMoneySound({volume:()=>settings.get('soundVolume'),enabled:()=>settings.get('sounds')}); // Spec 0231: the sound of a delivery's pay
 const deliveryOffer=createDeliveryOffer({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')}); // Spec 0231
 const moneyTip=createNeedMoneyTip({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 // Spec 0218: the help for the first café drink: he explains the inventory, guides the first drink, then gives one on the house.
@@ -1771,7 +1773,7 @@ function showJobOffer(pointId){
 function deliverParcel(pointId){
   const result=jobs.deliver(pointId);
   if(!result.ok){showToast(result.message,3200);return;}
-  renderWallet();renderBagCount();refreshWorld();showToast(result.response?`“${result.response}” · ${result.message}`:result.message,result.response?7000:3600);
+  moneySound.play();renderWallet();renderBagCount();refreshWorld();showToast(result.response?`“${result.response}” · ${result.message}`:result.message,result.response?7000:3600);
   kreamAfterDelivery();
 }
 // Spec 0188: the hint mission in Objectives: what it is waiting for, and a way out (a paid hint is not refunded).

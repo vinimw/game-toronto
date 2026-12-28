@@ -38,13 +38,14 @@ export function createWorldMarkers(){
   const discMaterial=new THREE.MeshBasicMaterial({...additive,map:textures.disc,color:GOLD,opacity:.6});
   const columnMaterial=new THREE.MeshBasicMaterial({...additive,map:textures.column,color:GOLD,opacity:.22});
   const sprites={question:new THREE.SpriteMaterial({map:textures.question,depthWrite:false,transparent:true}),check:new THREE.SpriteMaterial({map:textures.check,depthWrite:false,transparent:true})};
-  let standKit=null;
+  const standKits={}; // one kit per style, built the first time a stand of that style is added
+  const standStyleOf={giver:'pickup',receiver:'dropoff'};
   const markers=new Map();
   function add({id,kind,at,badge=null}){
     const group=new THREE.Group();group.name='world-marker:'+id;group.visible=false;
-    if(kind==='giver'){ // the stand replaces the glow, the column and the "?" at every pickup
-      standKit??=createStandKit();
-      const stand=standKit.build();group.add(stand);
+    if(standStyleOf[kind]){ // the stands replace the glow, the column and the badge: blue where a parcel is handed over, green where it is picked up
+      const style=standStyleOf[kind];standKits[style]??=createStandKit(style);
+      const stand=standKits[style].build();group.add(stand);
       const disc=new THREE.Mesh(discGeometry,discMaterial); // the circle she steps into, in front of the counter (no column: it would hide the stand)
       disc.renderOrder=4;disc.frustumCulled=false;group.add(disc);group.position.set(at[0],0,at[1]);root.add(group);
       markers.set(id,{id,kind,at,group,stand,oriented:false,sprite:null,wanted:true,placedAt:-Infinity});return;
@@ -61,7 +62,7 @@ export function createWorldMarkers(){
   // `show(id)`: whether the game wants this marker visible now (job state); distance does the rest. `heightAt(x,z)` is the ground there.
   function update(time,[px,pz],{wanted=()=>true,heightAt=()=>0}={}){
     discMaterial.opacity=.5+Math.sin(time*2.2)*.14;columnMaterial.opacity=.2+Math.sin(time*2.2+.8)*.06;
-    standKit?.glow(.5+Math.sin(time*2.2)*.5); // 0 to 1, in step with the circle
+    for(const kit of Object.values(standKits))kit.glow(.5+Math.sin(time*2.2)*.5); // 0 to 1, in step with the circle
     for(const m of markers.values()){
       const near=wanted(m.id)&&Math.hypot(m.at[0]-px,m.at[1]-pz)<NEAR;
       if(m.group.visible!==near)m.group.visible=near;
@@ -75,12 +76,12 @@ export function createWorldMarkers(){
       if(m.sprite)m.sprite.position.y=2.9+Math.sin(time*2+m.at[0])*.14;
     }
   }
-  const move=(id,at)=>{const m=markers.get(id);if(!m||(m.at[0]===at[0]&&m.at[1]===at[1]))return;m.at=at;m.group.position.x=at[0];m.group.position.z=at[1];m.placedAt=-Infinity;};
+  const move=(id,at)=>{const m=markers.get(id);if(!m||(m.at[0]===at[0]&&m.at[1]===at[1]))return;m.at=at;m.group.position.x=at[0];m.group.position.z=at[1];m.placedAt=-Infinity;m.oriented=false;};
   const setBadge=(id,badge)=>{const m=markers.get(id);if(m?.sprite&&badge)m.sprite.material=sprites[badge];};
   function dispose(){
     root.removeFromParent();
     discGeometry.dispose();columnGeometry.dispose();discMaterial.dispose();columnMaterial.dispose();
-    standKit?.dispose();
+    for(const kit of Object.values(standKits))kit.dispose();
     for(const t of Object.values(textures))t.dispose();for(const s of Object.values(sprites))s.dispose();
     markers.clear();
   }
