@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {coyoteCallGain,createCoyoteSounds} from '../src/coyote-sounds.js';
+import {readFile} from 'node:fs/promises';
 import {createCoyoteEncounter,COYOTE_NOTICES} from '../src/coyote-encounter.js';
 import {findCoyotePath,coyoteLineClear} from '../src/coyote-path.js';
 const initial=[{x:-24,z:-1,yaw:0},{x:-26,z:1,yaw:0}];
@@ -41,4 +43,10 @@ test('a pending event survives a reload and the local path bends around solid ge
 });
 test('the fictional encounter has a warning and reassurance, with no damage or attack instructions',()=>{
   assert.match(COYOTE_NOTICES.warning.join(' '),/heading our way/);assert.match(COYOTE_NOTICES.safe.join(' '),/these two are harmless/);
+});
+
+test('coyote calls grow as the animals approach and remain optional without an audio device',async()=>{
+  assert.ok(coyoteCallGain(3)>coyoteCallGain(80));assert.ok(coyoteCallGain(80)>0);assert.ok(coyoteCallGain(0)<=1);
+  assert.equal(createCoyoteSounds(),null);
+  const file=await readFile(new URL('../public/assets/audio/coyote-calls.mp3',import.meta.url));assert.ok(file.length>10000&&file.length<200000);
 });

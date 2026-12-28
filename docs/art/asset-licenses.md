@@ -61,3 +61,7 @@ O estudo do quimono foi derivado do STL `asian-girl-in-kimono.stl` fornecido pel
 - **Ilustrações das seis memórias da casa (spec 0128) e da memória do Second Cup (spec 0142):** fornecidas pelo usuário e hospedadas por ele fora do repositório; a cópia local fica em `assets/memory-uploads/`, ignorada pelo git. Autoria e licença de redistribuição não informadas.
 
 - **Campus da Universidade de Toronto (spec 0147):** `public/assets/landmarks/{university-college,hart-house,soldiers-tower,trinity-college,knox-college,convocation-hall,simcoe-hall,robarts-library,massey-college,wycliffe-college,sanford-fleming,varsity-stadium,back-campus-fields}-{near,far}.glb`, gerados por `tools/landmarks/uoft-campus.mjs` e `uoft-fields.mjs` a partir de contornos e partes do OpenStreetMap (ODbL), sem texturas nem modelos de terceiros. Cores, janelas e todo o detalhe são estimativas originais do projeto.
+
+## Coyote calls · Spec 0234
+
+`public/assets/audio/coyote-calls.mp3`: efeito original gerado com Sound a pedido do dono (2026-12-28), sem música nem fala humana. Dois coiotes com chamados agudos e uivos curtos, curiosos/alertas, sem ataque ou rosnado. Fonte WAV de 7 s e continuação DAT preservadas em pasta privada `assets/coyote-sound/` (não versionada). MP3 derivado sem mudar duração, com libmp3lame qualidade 3; cerca de 130 kB. Não é gravação de campo.

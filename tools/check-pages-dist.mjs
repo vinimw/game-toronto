@@ -50,7 +50,7 @@ const approved=new Set([
   ...['normal','rare','legendary'].map(rarity=>'assets/audio/postcard-'+rarity+'.mp3'), // Spec 0123: CC0 paper and the game's own melodies.
   'assets/home/balcony-steps.wav', // Spec 0120: steps on the balcony, cut from a CC0 recording.
   // Spec 0092: optional rigged coyote demo; source assets stay outside public/.
-  'assets/animals/coyote-rig.glb',
+  'assets/animals/coyote-rig.glb','assets/audio/coyote-calls.mp3', // Spec 0234: generated coyote yips/howls.
   // Spec 0043: the CN Tower district's landmarks (tools/landmarks/build-landmarks.mjs).
   ...['cn-tower','rogers-centre','the-parker','redpath-roehampton','line-5-condos','northern-district-library','parkwood-6','casa-loma','spadina-house','loblaws-st-clair'].map(id=>'assets/landmarks/'+id+'-far.glb'),
   ...['cn-tower','rogers-centre','ripleys-aquarium','roundhouse','skywalk','rod-robbie-bridge','the-parker','redpath-parkette','redpath-roehampton','line-5-condos','ec-toronto','northern-district-library','sake-bar-kushi','north-toronto-community-centre','parkwood-6','street-grill-bar','casa-loma','japanese-yakitori-izakaya','churchill-park','spadina-house','montclair-parkette','second-cup','loblaws-st-clair'].map(id=>'assets/landmarks/'+id+'-near.glb'), // spec 0078: The Parker and its park

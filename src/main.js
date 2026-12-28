@@ -1,4 +1,5 @@
 import {ensureMapDetail} from './map-detail.js';
+import {createCoyoteSounds} from './coyote-sounds.js';
 import {createCoyoteEncounter,COYOTE_NOTICES} from './coyote-encounter.js';
 import {createMontclairCoyotes} from './montclair-coyotes.js';
 import {createCoyoteDemo} from './coyote-demo.js';
@@ -54,7 +55,7 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {CHOICES,FLAGS,LEVELS,createSettings} from './settings.js';
 import {MUSIC_TRACKS,ROTATE,createStreetSounds} from './street-sounds.js';
-import {BED_RADIUS,createCitySounds} from './city-sounds.js'; // spec 0197
+import {BED_RADIUS,createCitySounds,panOf} from './city-sounds.js'; // spec 0197
 import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
 import {createPostcardSounds} from './postcard-sounds.js';
@@ -510,7 +511,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onBusy(busy){
     controls.reset();
     setLoading(busy,manager.active?.id??'');
-    if(busy)montclairCoyotes.detach();
+    if(busy){montclairCoyotes.detach();coyoteSounds?.stop();}
     if(busy&&ridingStreetcar()){streetcarService().ride.cancel();endStreetcarRide();} // spec 0099
     if(busy){transitionStarted=performance.now();firstImageMs=movementReadyMs=firstLandmarkVisibleMs=firstLandmarkDetailedMs=null;gameState.save();hideToast();closeModal();toggleMap(false);nearPortal=null;nearMemory=null;nearWorld=null;$('action-wrap').classList.add('hidden');}
     if(!busy&&manager.active)movementReadyMs=performance.now()-transitionStarted;
@@ -901,7 +902,7 @@ async function interact(){
     if(point.memory.timeWindow)hintDialog.hide();
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
-    if(point.memory.id==='square')coyoteEncounter.arm();
+    if(point.memory.id==='square'&&coyoteEncounter.arm())void coyoteSounds?.prepare();
     showMemory(point.memory,{firstOpening:opened,entrance:true});
   }
 }
@@ -1444,6 +1445,7 @@ const streetSounds=createStreetSounds(import.meta.env.DEV&&rotateTest>=5?{rotate
 const streetcarSounds=createStreetcarSounds(); // spec 0173
 const busSounds=createBusSounds(); // spec 0204
 const citySounds=createCitySounds(); // spec 0197
+const coyoteSounds=createCoyoteSounds(); // spec 0234
 const postcardSounds=createPostcardSounds(); // spec 0123
 const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
@@ -1454,6 +1456,7 @@ function applyVolume(){
   streetcarSounds?.setVolume(volumeOf('soundVolume'));
   busSounds?.setVolume(volumeOf('soundVolume'));
   citySounds?.setVolume(volumeOf('soundVolume'));
+  coyoteSounds?.setVolume(volumeOf('soundVolume'));
   postcardSounds?.setVolume(volumeOf('soundVolume'));
   memoryHum?.setVolume(volumeOf('soundVolume'));
 }
@@ -2629,6 +2632,7 @@ if(reviewCapture){
 // Spec 0118: used by tools/review/parkwood-home.mjs.
 if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;window.citySoundReview=()=>citySounds?.state;window.busSoundReview=()=>busSounds?.state;}
 if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
+if(import.meta.env.DEV)window.coyoteSoundReview=()=>coyoteSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
 if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
@@ -2807,6 +2811,9 @@ function animate(now){
         canWalk:(x,z,radius)=>stats.canWalk(x,z,radius)});
   }
   const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar();
+  {const at=coyoteEncounter.soundPosition,listener=[avatar.root.position.x,avatar.root.position.z];
+    coyoteSounds?.update({active:coyoteEncounter.phase==='warning'||coyoteEncounter.phase==='approach',paused:Boolean(blocked),
+      distance:at?Math.hypot(at[0]-listener[0],at[1]-listener[1]):90,pan:at?panOf(at,listener,view.yaw):0});}
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
   const seatLocked=riverdaleSit.locked; // spec 0186: walking to the seat and sitting: no steering, no camera, until the memory opens

@@ -13,6 +13,7 @@ export function createCoyoteEncounter({progress,save,notice}){
   const change=next=>{phase=next;elapsed=0;routes=[];target=null;};
   return {
     get phase(){return phase;},
+    get soundPosition(){return poses.length?[poses.reduce((sum,p)=>sum+p.x,0)/poses.length,poses.reduce((sum,p)=>sum+p.z,0)/poses.length]:null;},
     get active(){return phase!=='idle';},
     arm(){if(progress().squareCoyotes)return false;progress().squareCoyotes='pending';save();return true;},
     cancel(){reset();},
