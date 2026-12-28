@@ -226,3 +226,12 @@ button{touch-action:manipulation}
 .config-level:has(:disabled){opacity:.5}
 .config-level select{flex:1;min-width:0;height:36px;padding:0 10px;font:inherit;color:inherit;background:rgba(0,0,0,.28);border:1px solid var(--panel-line,rgba(52,70,60,.35));border-radius:8px}
 .config-time{margin-top:14px;padding-top:14px;border-top:1px solid #eadfd2;font-size:14px;color:#43584b}.config-time>label:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px}.config-time input[type=range]{flex:1;max-width:60%}.config-time .config-flag{margin-top:10px}
+.admin-confirm{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:#1d2d28a8}
+.admin-confirm-card{width:min(100%,380px);padding:24px;border-radius:18px;background:#fffaf0;box-shadow:0 30px 80px #15261c65;color:#34463c}
+.admin-confirm-title{margin:4px 0 8px;font:600 22px Georgia,serif}
+.admin-confirm-body{margin:0 0 18px;font-size:13px;line-height:1.6;color:#627066}
+.admin-confirm-actions{display:flex;justify-content:flex-end;gap:10px}
+.admin-confirm-actions button{height:40px;padding:0 18px;border:1px solid #d9cdb8;border-radius:20px;background:#fff;color:#34463c;font-weight:700}
+.admin-confirm-actions [data-yes]{border-color:#b75d70;background:#b75d70;color:#fff}
+.album-tile-admin{cursor:pointer;border:0;padding:0;font:inherit;color:inherit}
+.album-tile-admin:hover,.album-tile-admin:focus-visible{outline:3px solid #b75d70;outline-offset:2px}

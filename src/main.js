@@ -52,12 +52,14 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {CHOICES,FLAGS,LEVELS,createSettings} from './settings.js';
-import {MUSIC_TRACKS,createStreetSounds} from './street-sounds.js';
+import {MUSIC_TRACKS,ROTATE,createStreetSounds} from './street-sounds.js';
 import {BED_RADIUS,createCitySounds} from './city-sounds.js'; // spec 0197
 import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
+// Spec 0224: admin mode is listed in Config only after its code is typed, and works only while its switch is on.
+const adminOn=()=>Boolean(settings.get('adminUnlocked')&&settings.get('admin'));
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
 import * as THREE from 'three';
@@ -100,6 +102,7 @@ import {strongestAura} from './memory-aura.js';
 import {createMemoryHum} from './memory-hum.js';
 import {ENTRANCE_MS,memoryMarkup,showPictures} from './memory-ui.js';
 import {mountAlbum} from './memory-album.js';
+import {ADMIN_CODE,createCodeWatcher,createConfirm,nearestStreet,standingCandidates} from './admin-mode.js'; // spec 0224
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
@@ -670,7 +673,7 @@ function updateStationObjective(position){
 let modalTrigger=null;
 function updateOverlay(){
   const active=mapOpen?'map-panel':modalOpen?'modal-layer':null;
-  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop'&&!child.classList.contains('tip-card')); // spec 0180: the tip over the subway map stays clickable
+  for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop'&&!child.classList.contains('tip-card')&&!child.classList.contains('admin-confirm')); // spec 0180: the tip over the subway map stays clickable
 }
 function showModal(html){
   if(manager.loading||mapOpen)return;
@@ -728,7 +731,16 @@ function showAlbum(selected){
   postcardSounds?.stop(.25);
   showModal('');
   mountAlbum($('modal-content'),{memories:albumMemories,achievements:albumAchievements,state:gameState.state,
-    language:settings.get('memoryLanguage'),selected,onOpen:memory=>showMemory(memory)});
+    language:settings.get('memoryLanguage'),selected,onOpen:memory=>showMemory(memory),
+    admin:adminOn,onUnlock:async memory=>{
+      const yes=await adminConfirm.ask({title:'Unlock this memory?',body:'Admin mode: the memory opens in your album as if you had found it.',yes:'Unlock'});
+      if(!yes||!gameState.unlockMemory(memory.id))return false;
+      updateMemoryProgress();return true;
+    },onLock:async memory=>{
+      const yes=await adminConfirm.ask({title:'Lock this memory again?',body:'Admin mode: the memory goes back to a locked block, as if it had never been found.',yes:'Lock again'});
+      if(!yes||!gameState.lockMemory(memory.id))return false;
+      updateMemoryProgress();return true;
+    }});
 }
 function showHelp(){
   if(manager.loading)return;
@@ -781,11 +793,11 @@ if(import.meta.env.DEV&&flags.get('unlock')==='kream'&&!isUnlocked('kream'))game
 function showConfig(){
   if(manager.loading)return;
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
-    Object.entries(FLAGS).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
+    Object.entries(FLAGS).filter(([key,flag])=>!flag.hidden||settings.get('adminUnlocked')).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
   }</div>${
     Object.entries(LEVELS).map(([key,level])=>`<label class="config-level"><span>${level.label}</span><input data-level="${key}" type="range" min="0" max="1" step="0.05" value="${settings.get(key)}"${settings.get(level.flag)?'':' disabled'}></label>`).join('')
   }${
-    Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
+    Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${option===ROTATE.id?ROTATE.label:MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
@@ -1417,7 +1429,8 @@ function useHomeCamera(on){
     Object.assign(cameraSettings,outdoorCamera.settings);Object.assign(current,{distance:outdoorCamera.distance,pitch:outdoorCamera.pitch,lookUp:0});outdoorCamera=null;
   }
 }
-const streetSounds=createStreetSounds(); // spec 0121
+const rotateTest=Number(flags.get('music-rotate')); // spec 0217: development test link, `?music-rotate=15` changes the loop every 15 s
+const streetSounds=createStreetSounds(import.meta.env.DEV&&rotateTest>=5?{rotate:rotateTest}:{}); // spec 0121
 const streetcarSounds=createStreetcarSounds(); // spec 0173
 const busSounds=createBusSounds(); // spec 0204
 const citySounds=createCitySounds(); // spec 0197
@@ -2010,6 +2023,7 @@ window.addEventListener('keydown',e=>{
   if(key==='escape'){const wasOpen=modalOpen||mapOpen;closeModal();toggleMap(false);if(!wasOpen&&!e.repeat&&!manager.loading)showConfig();return;}
   const editing=e.target.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]');
   if(editing||e.ctrlKey||e.metaKey||e.altKey||key===' '&&runModeButtons.includes(e.target))return;
+  adminCode(e.key);
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(key))e.preventDefault();
   if(manager.loading||modalOpen)return;
   if(mapOpen){
@@ -2214,10 +2228,52 @@ expandedCanvas.addEventListener('click',event=>{
   if(mapDragged){mapDragged=false;return;}
   if(!mapOpen||!mapView)return;
   const rect=expandedCanvas.getBoundingClientRect();
+  if(adminOn()){askAdminTravel(mapView.pointAt(event.clientX-rect.left,event.clientY-rect.top));return;}
   const target=mapView.targetAt(event.clientX-rect.left,event.clientY-rect.top);
   if(!target)return;
   selectMapTarget(target,{toggle:true});
 });
+// Spec 0224: admin mode. A tap on the open map asks to travel to the nearest street; she is put on a free spot of that street.
+const adminConfirm=createConfirm($('app'));
+const adminCode=createCodeWatcher(ADMIN_CODE,()=>{
+  if(settings.get('adminUnlocked'))return;
+  settings.set('adminUnlocked',true);showToast('Admin mode is now listed in Config.',4000);
+});
+let adminTraveling=false;
+async function askAdminTravel(point){
+  if(!point||adminTraveling||manager.loading||metroBusy||ferryBusy||farewellRide)return;
+  const built=(x,z)=>world.bbox[0]<=x&&x<=world.bbox[2]&&world.bbox[1]<=z&&z<=world.bbox[3]||(world.city?.sectors??[]).some(r=>r.status==='playable'&&x>=r.bounds[0]&&x<=r.bounds[2]&&z>=r.bounds[1]&&z<=r.bounds[3]);
+  const street=nearestStreet(world.city?.overview?.roads,point,3000,built);
+  if(!street){showToast('No street is near that spot.',3000);return;}
+  const where=street.name||'the nearest street',gap=Math.round(street.distance);
+  const yes=await adminConfirm.ask({title:`Travel to ${where}?`,body:gap>5?`Admin mode: you will be placed on the street about ${gap} m from the spot you picked.`:'Admin mode: you will be placed on that street.',yes:'Travel'});
+  if(yes)await adminTravel(street);
+}
+async function adminTravel(street){
+  if(adminTraveling)return;adminTraveling=true;
+  metroBusy=true; // the frame loop leaves the streaming alone while she is carried, as on a subway trip
+  let spot=null;
+  try{
+    toggleMap(false);controls.reset();hideToast();
+    await manager.fade(true,'Travelling');
+    await streaming()?.primeSurroundings?.(street.point,{report:()=>{}});
+    const ready=([x,z])=>stats.canWalk(x,z,character.collisionRadius)&&(streaming()?.sectorReady?.(sectorId(x,z))??true)&&Number.isFinite(stats.standAt?.(x,z)??stats.terrain?.at(x,z));
+    const found=standingCandidates(street.point).find(ready);
+    if(!found)console.warn('Admin travel: no free spot',street.point.map(v=>+v.toFixed(1)),{walk:stats.canWalk(street.point[0],street.point[1],character.collisionRadius),ready:streaming()?.sectorReady?.(sectorId(street.point[0],street.point[1])),prime:typeof streaming()?.primeSurroundings,h:stats.standAt?.(street.point[0],street.point[1])??stats.terrain?.at(street.point[0],street.point[1])});
+    if(found){
+      const [x,z]=found,yaw=Math.atan2(-street.direction[0],-street.direction[1]);
+      avatar.root.position.set(x,stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,z);
+      avatar.root.rotation.y=current.yaw=view.yaw=yaw;avatar.resetMotion();
+      Object.assign(view,current);recentering.reset();coupledRig.reset(yaw);cameraClearance=null;
+      streaming()?.update?.([x,z],[0,0]);spot=found;
+    }
+  }catch(error){console.error('Admin travel failed:',error);}
+  finally{
+    try{await manager.fade(false,'Travelling');}catch{}
+    adminTraveling=false;metroBusy=false;
+  }
+  showToast(spot?`You are on ${street.name||'the street'}.`:'Could not stand there. Try another spot.',3500);
+}
 function selectMapTarget(target,{toggle=false}={}){
   if(target.remote){showBeachRoute();return;}
   stopNavigationWorker();
