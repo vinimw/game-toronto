@@ -2,7 +2,7 @@
 
 - Status: implementada
 - Área: memorias, assets, ui
-- Depende de: 0123 (idiomas), 0145 (arquivos pessoais selados), 0153 (aura), 0166 (tipos), 0223 e 0226 (cartão inteiro), 0232 (rotas)
+- Depende de: 0123 (idiomas), 0145 (arquivos pessoais selados), 0153 (aura), 0166 (tipos), 0223 e 0226 (cartão inteiro), 0232 (rotas), 0162 (relógio do jogo)
 - Afeta: cadastro de memórias, álbum (demonstração 28 → 29), arte/camadas, CSS, dicas, spawn de revisão e validação de deploy
 - Specs lidas: INDEX e README da main; 0145, 0153, 0223, 0226 e 0232; histórico local da aprovação 28 (0193).
 
@@ -34,3 +34,5 @@ O dono considerou a entrada rara mais interessante e pediu uma lendária sensaci
 
 ## Restrição noturna da memória 28
 O dono definiu que o marcador continua visível durante o dia, mas a interação local só abre a memória das 19:30 (inclusive) às 05:00 (exclusive), pelo relógio do jogo. Fora da janela, mostrar o personagem ilustrado do sistema de dicas com convite para voltar nesse horário; não desbloquear, cobrar ou consumir dica. Dados `timeWindow` no cadastro, avaliador puro reutilizável e verificação antes de `unlockMemory`. A janela cruza meia-noite. O álbum continua permitindo reler uma memória já desbloqueada em qualquer horário; a interação no local continua noturna. Ao entrar no horário correto, fechar a fala de bloqueio e usar a entrada lendária aprovada. Sem ocultar pontos ou alterar outras memórias. Implementado e validado: 54 testes relacionados passaram, build e verificação do Pages passaram. No Chrome, meio-dia mostra o personagem e os horários sem liberar conteúdo ou mudar o saldo; 19:30 e 04:59 abrem a memória; 05:00 bloqueia novamente; álbum ao meio-dia relê o cartão desbloqueado; ação mobile mostra a fala correta. Sem erros de página.
+
+Conferência adicional da restrição noturna: lida 0162 (ciclo de dia e noite); a implementação reutiliza o singleton `gameClock` e não altera ritmo, save, slider ou iluminação.
