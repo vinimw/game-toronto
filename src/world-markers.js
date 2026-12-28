@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {createStandKit,choosePlacement,standBlocks} from './delivery-stand.js';
+import {createStandKit,choosePlacement,standFits,standBlocks} from './delivery-stand.js';
 
 // Spec 0106 (V16/V18): the lightweight interaction aura. A soft golden glow on the ground and a faint column of light mark a place you can
 // use (a ticket counter, a shop, a job-giver, a parcel's receiver); job points also carry a floating "?" (work) or "✓" (hand over).
@@ -69,11 +69,14 @@ export function createWorldMarkers({streetTowards=()=>null,isFree=()=>true}={}){
       if(m.group.visible!==near)m.group.visible=near;
       if(!near)continue;
       if(m.stand&&!m.oriented){ // the counter turns to the street, once; the standing point is in front of it
-        let face=streetTowards(m.at);
+        m.waitSince??=time;
+        if(!isFree(m.at[0],m.at[1])&&time-m.waitSince<4){m.stand.visible=false;continue;} // the map around is still loading: wait for the ground to be known
+        m.stand.visible=true;
+        let face=streetTowards(m.at);m.onStreet=Boolean(face);
         if(!face){ // no street near: towards where she comes from, or south if she is already at the point (a test link, a fast travel)
           const dx=px-m.at[0],dz=pz-m.at[1],d=Math.hypot(dx,dz);face=d<6?[0,1]:[dx/d,dz/d];
         }
-        const spot=choosePlacement(m.at,face,isFree);m.placement=spot; // on the sidewalk: every point of its footprint must be walkable ground
+        const spot=choosePlacement(m.at,face,isFree);m.fits=standFits(spot,isFree);m.placement=spot; // on the sidewalk: every point of its footprint must be walkable ground
         m.stand.position.set(spot.x-m.at[0],0,spot.z-m.at[1]);m.stand.rotation.y=spot.yaw;m.oriented=true;
       }
       if(time-m.placedAt>2){m.group.position.y=(heightAt(m.at[0],m.at[1])??0)+.06;m.placedAt=time;}
@@ -85,7 +88,7 @@ export function createWorldMarkers({streetTowards=()=>null,isFree=()=>true}={}){
     for(const m of markers.values())if(m.placement&&m.group.visible&&Math.abs(m.at[0]-x)<6&&Math.abs(m.at[1]-z)<6&&standBlocks(m.placement,x,z,radius))return true;
     return false;
   };
-  const move=(id,at)=>{const m=markers.get(id);if(!m||(m.at[0]===at[0]&&m.at[1]===at[1]))return;m.at=at;m.group.position.x=at[0];m.group.position.z=at[1];m.placedAt=-Infinity;m.oriented=false;m.placement=null;};
+  const move=(id,at)=>{const m=markers.get(id);if(!m||(m.at[0]===at[0]&&m.at[1]===at[1]))return;m.at=at;m.group.position.x=at[0];m.group.position.z=at[1];m.placedAt=-Infinity;m.oriented=false;m.placement=null;m.waitSince=undefined;};
   const setBadge=(id,badge)=>{const m=markers.get(id);if(m?.sprite&&badge)m.sprite.material=sprites[badge];};
   function dispose(){
     root.removeFromParent();

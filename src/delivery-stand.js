@@ -136,22 +136,24 @@ export function directionToStreet(features,[x,z],reach=STREET_REACH){
 export function standPlacement(point,facing,{offset=STAND_FRONT_OFFSET,lateral=0}={}){
   return {x:point[0]-facing[0]*offset+facing[1]*lateral,z:point[1]-facing[1]*offset-facing[0]*lateral,yaw:Math.atan2(facing[0],facing[1])};
 }
-// The footprint's sample points in the world, to ask the map whether the stand fits (`free(x,z)`).
-export function standFits(spot,free){
-  const c=Math.cos(spot.yaw),s=Math.sin(spot.yaw);
-  for(const lx of [-1.6,-.8,0,.8,1.6])for(const lz of [-.55,.2,.85]){
-    if(!free(spot.x+lx*c+lz*s,spot.z-lx*s+lz*c))return false;
-  }
-  return true;
+// The footprint's sample points in the world; `free(x,z)` says whether the map allows walking there.
+const SAMPLES=[-1.6,-.8,0,.8,1.6].flatMap(lx=>[-.55,.2,.85].map(lz=>[lx,lz]));
+function freeShare(spot,free){
+  const c=Math.cos(spot.yaw),s=Math.sin(spot.yaw);let n=0;
+  for(const [lx,lz] of SAMPLES)if(free(spot.x+lx*c+lz*s,spot.z-lx*s+lz*c))n++;
+  return n/SAMPLES.length;
 }
-// The first placement that fits: set back as far as the sidewalk allows, then slid along the street. Falls back to the plain one.
+export const standFits=(spot,free)=>freeShare(spot,free)===1;
+// The placement with the most free ground under it: set back as far as the sidewalk allows, then slid along the street (a sidewalk is full of
+// lamps, trees and poles, so a perfect fit may not exist: the least blocked one wins, the plain one on a tie).
 export function choosePlacement(point,facing,free){
-  const first=standPlacement(point,facing);
-  for(const offset of [STAND_FRONT_OFFSET,1.3,1.15])for(const lateral of [0,1,-1,2,-2,3,-3]){
-    const spot=standPlacement(point,facing,{offset,lateral});
-    if(standFits(spot,free))return spot;
+  let best=standPlacement(point,facing),bestShare=freeShare(best,free);
+  if(bestShare===1)return best;
+  for(const offset of [STAND_FRONT_OFFSET,1.3,1.15])for(const lateral of [0,1,-1,2,-2,3,-3,4,-4]){
+    const spot=standPlacement(point,facing,{offset,lateral}),share=freeShare(spot,free);
+    if(share>bestShare){best=spot;bestShare=share;if(share===1)break;}
   }
-  return first;
+  return best;
 }
 // Whether a walker of `radius` at (x,z) overlaps a stand placed by standPlacement.
 export function standBlocks({x:cx,z:cz,yaw},x,z,radius){
