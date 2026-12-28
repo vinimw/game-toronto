@@ -1286,3 +1286,40 @@
   .postcard[data-scene=woodbine] .postcard-message, .postcard[data-scene=woodbine]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
   .postcard[data-scene=woodbine] .memory-languages { margin: 0; padding-top: 6px; }
 }
+
+/* Spec 0223: the BeaverTails card (memory 27). The picture is the WHOLE card (1536 x 1024): the two of them at a picnic table on Toronto Island, she biting into a chocolate BeaverTail, the lake and the
+   skyline behind; the words lie on the red banner on the left. The painted name (top left) stays in the picture, so the heading and the label are only for screen readers. What moves: the glints on
+   the lake, the sunlit leaves, her tassel, a blush and the blinks. */
+.modal-layer:has([data-scene=beavertails]) .modal-backdrop { background: radial-gradient(circle at 25% 30%, #a3202c, #5e0f19 62%, #1e0408); }
+.postcard[data-scene=beavertails] { background: #7d1521; }
+.postcard[data-scene=beavertails] .postcard-picture { width: 100%; aspect-ratio: 1536 / 1024; overflow: clip; }
+.postcard[data-scene=beavertails] .postcard-words { min-height: 66.59cqw; margin: 0 71cqw 0 2.5cqw; padding: 17.4cqw 0 0; color: #fbeccb; text-shadow: 0 .1cqw .5cqw #3a0509cc; }
+.postcard[data-scene=beavertails] .postcard-label, .postcard[data-scene=beavertails] .postcard-divider, .postcard[data-scene=beavertails] .postcard-heart { display: none; }
+.postcard[data-scene=beavertails] .postcard-title, .postcard[data-scene=beavertails]:lang(ko) .postcard-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.postcard[data-scene=beavertails] .postcard-message { align-self: stretch; margin: 0; font-size: 1.78cqw; line-height: 1.3; }
+.postcard[data-scene=beavertails]:lang(ko) .postcard-message { font-size: 1.86cqw; line-height: 1.32; }
+.postcard[data-scene=beavertails] .postcard-message p { max-width: none; margin: 0 0 .7em; }
+.postcard[data-scene=beavertails] .postcard-message p:last-child { margin: 0; font-size: 1.08em; color: #ffd96a; }
+.postcard[data-scene=beavertails] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=beavertails] .memory-languages { align-self: flex-start; margin: auto 0 2.4cqw; padding-top: 0; }
+.postcard[data-scene=beavertails] .memory-languages { flex-wrap: nowrap; gap: 4px; margin-bottom: 1.3cqw; }
+.postcard[data-scene=beavertails] .memory-languages button { min-height: 36px; padding: 0 10px; font-size: 12.5px; }
+[data-motion=beavertails] :is(.postcard-motion-sparka, .postcard-motion-sparkb, .postcard-motion-leaves) { mix-blend-mode: screen; opacity: .6; }
+[data-motion=beavertails] .postcard-motion-tassel { transform-origin: 40% 36.7%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=beavertails] .postcard-motion-sparka { animation: kream-twinkle 2.7s ease-in-out infinite alternate; }
+  [data-motion=beavertails] .postcard-motion-sparkb { animation: kream-twinkle 3.3s ease-in-out -1.6s infinite alternate; }
+  [data-motion=beavertails] .postcard-motion-leaves { animation: kream-twinkle 5.6s ease-in-out -2.2s infinite alternate; }
+  [data-motion=beavertails] .postcard-motion-tassel { animation: cafe-tassel 3.6s ease-in-out infinite alternate; }
+  [data-motion=beavertails] .postcard-motion-glow { animation: coffee-sun 5.2s ease-in-out infinite alternate; }
+  [data-motion=beavertails] .postcard-motion-blink { animation: balcony-blink 6.3s steps(1, end) infinite; }
+}
+/* Narrow or low screens: the whole picture on top, and the words on a sheet of banner-red paper below it. */
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (min-width: 600px) and (max-height: 719px) and (min-aspect-ratio: 1301/1000) {
+  .postcard[data-scene=beavertails] { display: flex; flex-direction: column; min-height: 0; background: #7d1521; }
+  .postcard[data-scene=beavertails] .postcard-picture { flex: 0 0 auto; width: 100%; height: auto; aspect-ratio: 1536 / 1024; }
+  .postcard[data-scene=beavertails] .postcard-picture img:not(.postcard-motion), .postcard[data-scene=beavertails] .postcard-picture img.postcard-motion { inset: 0; width: 100%; max-width: 100%; height: 100%; margin: 0; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=beavertails] .postcard-words { min-height: 0; margin: 0; padding: 12px 22px 14px; background: #8f1a26; box-shadow: 0 0 14px #0006; }
+  .postcard[data-scene=beavertails] .postcard-message, .postcard[data-scene=beavertails]:lang(ko) .postcard-message { margin-top: 1dvh; font-size: clamp(14px, 1.8dvh, 18px); line-height: 1.38; }
+  .postcard[data-scene=beavertails] .memory-languages { margin: 0; padding-top: 6px; }
+}
