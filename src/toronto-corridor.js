@@ -26,6 +26,7 @@ import {buildUnionStation} from './union-station.js';
 import {buildCnDistrictDetails} from './cn-district-details.js';
 import {buildCneMidway} from './cne-midway-build.js'; // Spec 0174
 import {buildNightMarket} from './night-market-build.js'; // Spec 0215
+import {buildBeaverTailsStand} from './beavertails-stand.js'; // Spec 0223
 import {inPlaza as inNightMarket} from './night-market.js'; // Spec 0215
 import {buildYongeStreetLife} from './yonge-street-life.js';
 import {buildCouchMonster} from './couch-monster.js';
@@ -522,6 +523,9 @@ function* corridorSectorSteps(world,data,quality='high',{material=null,stations=
   // Spec 0215: the Lunar New Year night market on the lawn in front of the Stanley Barracks.
   const nightMarket=buildNightMarket(id,quality);
   if(nightMarket){root.add(nightMarket.root);obstacles.push(...nightMarket.obstacles);disposers.push(()=>nightMarket.dispose());}
+  // Spec 0223: the BeaverTails stand on Centre Island.
+  const beaverTails=buildBeaverTailsStand(id);
+  if(beaverTails){root.add(beaverTails.root);obstacles.push(...beaverTails.obstacles);disposers.push(()=>beaverTails.dispose());}
   // Spec 0146: the bench of memory 08 in Sir Winston Churchill Park.
   const parkBench=buildParkBench(id);
   if(parkBench){root.add(parkBench.root);obstacles.push(...parkBench.obstacles);cameraObstacles.push(...parkBench.cameraObstacles);disposers.push(()=>parkBench.dispose());}

@@ -7,6 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {createGameState} from '../src/game-state.js';
+import {BEAVERTAILS_MEMORY} from '../src/beavertails-spot.js';
 import {ALBUM_SLOTS,KINDS,kindOf,RARITIES,localizeMemory,memories,rarityOf,nearbyMemory,resolveMemoryPoints,MEMORY_ID} from '../src/memories.js';
 import {ENTRANCE_MS,memoryMarkup,unnumbered} from '../src/memory-ui.js';
 import {albumMarkup,albumProgress,albumSlots,PAGE_SIZE} from '../src/memory-album.js';
@@ -46,7 +47,7 @@ test('location uses the OSM footway by the Nature Centre and matches its scene m
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius+.01,z]),null);
   assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius-.01,z]),point);
   // Specs 0146 and 0151: the Toronto memories with a place of their own (the park bench, the Loblaws sidewalk) are at spots in local metres.
-  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY],['mujae',MUJAE_MEMORY],['coliseum',COLISEUM_MEMORY],['riverdale',OFFER_AT],['ec-english',EC_ENGLISH_MEMORY],['hay-sushi',HAY_SUSHI_MEMORY],['the-parker',THE_PARKER_MEMORY],['no-frills',NO_FRILLS_MEMORY],['rogers-centre',ROGERS_CENTRE_MEMORY],['reference-library',REFERENCE_LIBRARY_MEMORY],['cne',CNE_MEMORY],['island',ISLAND_MEMORY]]);
+  assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY],['mujae',MUJAE_MEMORY],['coliseum',COLISEUM_MEMORY],['riverdale',OFFER_AT],['ec-english',EC_ENGLISH_MEMORY],['hay-sushi',HAY_SUSHI_MEMORY],['the-parker',THE_PARKER_MEMORY],['no-frills',NO_FRILLS_MEMORY],['rogers-centre',ROGERS_CENTRE_MEMORY],['reference-library',REFERENCE_LIBRARY_MEMORY],['cne',CNE_MEMORY],['island',ISLAND_MEMORY],['beavertails',BEAVERTAILS_MEMORY]]);
   assert.deepEqual(resolveMemoryPoints('toronto',{...world,mode:'demo'},stats.canWalk),[]);
   assert.deepEqual(resolveMemoryPoints('high-park',{...world,features:[]},stats.canWalk),[]);
 });

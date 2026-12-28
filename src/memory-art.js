@@ -24,10 +24,11 @@ export const MOTION_LAYERS={balcony:['arm','glow','blink'],kitchen:['vine','pin'
   'reference-library':['lamps','windowsa','windowsb','leafa','leafb','dust','tassel','glow','blink'],
   cne:['sun','leafa','leafb','lightsa','lightsb','tassel','glow','blink'],
   woodbine:['sparka','sparkb','sun','leaves','tassel','glow','blink'],
+  beavertails:['sparka','sparkb','leaves','tassel','glow','blink'],
   island:['sparka','sparkb','leaves','tassel','glow','blink']};
 
 // The memories whose card is one whole picture (a `scene`) and whose album cover is not named after the home.
-const SCENES=['second-cup','park','market','castle','library','mujae','coliseum','kream','riverdale','ec-english','hay-sushi','the-parker','no-frills','rogers-centre','cherry-blossoms','reference-library','cne','woodbine','island'];
+const SCENES=['second-cup','park','market','castle','library','mujae','coliseum','kream','riverdale','ec-english','hay-sushi','the-parker','no-frills','rogers-centre','cherry-blossoms','reference-library','cne','woodbine','beavertails','island'];
 export const LOCKED_FILES=['bed','balcony','kitchen','coffee','delivery','bathtub',...SCENES].flatMap(name=>[
   ...['illustration',...(SCENES.includes(name)?['scene']:[]),...(MOTION_LAYERS[name]??[])].map(layer=>`assets/memories/${name}-${layer}.webp`),`assets/memories/album/${SCENES.includes(name)?'':'home-'}${name}.webp`]);
 

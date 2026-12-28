@@ -10,11 +10,12 @@ const ALL_JOB_ROUTES={...JOB_ROUTES,...PARK_JOB_ROUTES};
 import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
+import {transitServices} from './route-transit.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,tutorialStations,REGION_STATIONS} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
 import {ferryRegistry,ferryTerminalAt,ferryMarkup,ferryTrip,ferryTerminalById,counterMarkup,gateMarkup,interactionLabel,GATE_CLOSED_NO_TICKET,GATE_ROUTE_CLOSED} from './ferry.js';
-import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem} from './inventory.js';
+import {bagMarkup,FERRY_TICKET,PARCEL,slotsOf,itemActions,ITEMS,addItem as bagAddItem,isCafe} from './inventory.js';
 import {createEconomy,formatClock,PRICES,PRODUCTS} from './economy.js';
 import {createProgression} from './progression.js';
 import {createJobs} from './delivery-jobs.js';
@@ -32,6 +33,7 @@ import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-ac
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {createNeedMoneyTip} from './tutorial/need-money-tip.js'; // spec 0183
+import {createCoffeeHelp,createCoffeeHelpUi} from './tutorial/coffee-help.js'; // spec 0218
 import {createKreamMission,isKreamObjectiveId,kreamReturnPlace,pickupPlace,KREAM_OBJECTIVE_PREFIX} from './tutorial/kream-mission.js';
 import {createTipCard} from './tutorial/tip-card.js';
 import {SEAT,SIT_OBJECT,createRiverdaleSit,goldenHourWeight,sitTip} from './riverdale-memory.js'; // spec 0186
@@ -49,7 +51,7 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {CHOICES,FLAGS,LEVELS,createSettings} from './settings.js';
-import {MUSIC_TRACKS,createStreetSounds} from './street-sounds.js';
+import {MUSIC_TRACKS,ROTATE,createStreetSounds} from './street-sounds.js';
 import {BED_RADIUS,createCitySounds} from './city-sounds.js'; // spec 0197
 import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
@@ -782,7 +784,7 @@ function showConfig(){
   }</div>${
     Object.entries(LEVELS).map(([key,level])=>`<label class="config-level"><span>${level.label}</span><input data-level="${key}" type="range" min="0" max="1" step="0.05" value="${settings.get(key)}"${settings.get(level.flag)?'':' disabled'}></label>`).join('')
   }${
-    Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
+    Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${option===ROTATE.id?ROTATE.label:MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
@@ -850,7 +852,7 @@ function toggleMap(force){
   $('map-backdrop').classList.toggle('hidden',!open);
   for(const id of ['btn-map','minimap-button'])$(id).setAttribute('aria-expanded',String(open));
   updateOverlay();
-  if(open){$('map-nearest-metro').classList.toggle('hidden',Boolean(world?.home)||!metroStations.some(s=>s.ready));mapCenter=null;mapRadius=800;mapZoom='corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
+  if(open){$('map-nearest-metro').classList.toggle('hidden',Boolean(world?.home)||!metroStations.some(s=>s.ready));mapCenter=null;mapRadius=OPENING_MAP_RADIUS;mapZoom=world?.city?.corridor?'local':'corridor';$('map-search').value='';renderMapPlaces();syncMapZoom();hideToast();drawExpandedMap();$('close-map').focus({preventScroll:true});}
   else if(!manager.loading){
     const trigger=mapTrigger===$('minimap-button')?mapTrigger:$('btn-map');
     trigger.focus({preventScroll:true});
@@ -992,7 +994,8 @@ function ferryTickets(){return gameState.itemCount(FERRY_TICKET);}
 function renderBagCount(){const n=slotsOf(gameState.state.inventory).length;$('bag-count').textContent=n;$('btn-bag').classList.toggle('has-items',n>0);}
 // Spec 0106 (V16): the 30-slot bag. Selecting a slot shows what it is and what may be done with it; Use and Throw away go through the economy.
 function showBag(selected=null,message=''){
-  showModal(bagMarkup(gameState.state.inventory,{selected,wallet:economy.balance()})+(message?`<p class="shop-message" role="status">${message}</p>`:''));
+  const hint=!message&&selected===null?coffeeHelp.bagHint():'';
+  showModal(bagMarkup(gameState.state.inventory,{selected,wallet:economy.balance()})+(message?`<p class="shop-message" role="status">${message}</p>`:'')+(hint?`<p class="map-note" role="status">${hint}</p>`:''));
   const box=$('modal-content');
   for(const button of box.querySelectorAll('[data-bag-slot]'))button.onclick=()=>showBag(Number(button.dataset.bagSlot));
   box.querySelector('.bag-slot.selected')?.focus({preventScroll:true});
@@ -1027,7 +1030,11 @@ economy.subscribe(event=>{
   if(event.type==='purchase'){
     results.push(progression.handle(event));
     if(event.itemId)results.push(progression.handle({type:'item',action:'possess',itemId:event.itemId}));
-  }else if(event.type==='consume'&&event.itemId)results.push(progression.handle({type:'item',action:'consume',itemId:event.itemId}));
+    if(event.itemId)coffeeHelp.bought(event.itemId);
+  }else if(event.type==='consume'&&event.itemId){
+    results.push(progression.handle({type:'item',action:'consume',itemId:event.itemId}));
+    if(coffeeHelp.drank(event.itemId))renderBagCount();
+  }
   for(const r of results)if(r.memories.length||r.achievements.length){unlockNotes.push(r);if(r.memories.length)updateMemoryProgress();}
 });
 // One deliberate action at a time: a double tap or a held key never repeats a purchase, an acceptance or a delivery.
@@ -1181,6 +1188,10 @@ const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()
 // Spec 0183: the "you need money" offer, for a purchase she cannot pay. Only Kream calls it for now. With no objective yet it offers to start a delivery and, if she
 // accepts, makes the nearest pickup (the gold ? on the map) the main objective, with its route drawn on the map. With an objective or a job already running: no offer.
 const moneyTip=createNeedMoneyTip({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+// Spec 0218: the help for the first café drink: he explains the inventory, guides the first drink, then gives one on the house.
+const coffeeHelp=createCoffeeHelp({progress:()=>gameState.state.progress,save:()=>gameState.save(),grant:id=>gameState.addItem(id)});
+const coffeeHelpUi=createCoffeeHelpUi({root:$('app'),help:coffeeHelp,touch:mobile,covered:()=>modalOpen||mapOpen||manager.loading,
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 const kreamMission=createKreamMission({progress:()=>gameState.state.progress,save:()=>gameState.save(),price:()=>PRODUCTS.ddujjonku.price});
 // The Kream mission can use the objective (the GPS) when there is none, or when the current one is its own (a pickup or the way back).
 const kreamOwnsObjective=()=>!mainObjective.current()||isKreamObjectiveId(gameState.state.progress.mainObjective?.id);
@@ -1405,7 +1416,8 @@ function useHomeCamera(on){
     Object.assign(cameraSettings,outdoorCamera.settings);Object.assign(current,{distance:outdoorCamera.distance,pitch:outdoorCamera.pitch,lookUp:0});outdoorCamera=null;
   }
 }
-const streetSounds=createStreetSounds(); // spec 0121
+const rotateTest=Number(flags.get('music-rotate')); // spec 0217: development test link, `?music-rotate=15` changes the loop every 15 s
+const streetSounds=createStreetSounds(import.meta.env.DEV&&rotateTest>=5?{rotate:rotateTest}:{}); // spec 0121
 const streetcarSounds=createStreetcarSounds(); // spec 0173
 const busSounds=createBusSounds(); // spec 0204
 const citySounds=createCitySounds(); // spec 0197
@@ -2099,6 +2111,7 @@ function updateNavigation(position){
       world:{bbox:world.bbox,features:world.features.filter(f=>f.kind==='path'),
         city:{sectors:world.city?.sectors,overview:world.city?.overview}},
       stations:metroStations,
+      services:transitServices({streetcarLines:world.city?.streetcarLines??[]}), // spec 0216: the buses and streetcars the route may use
       ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null}}, // spec 0199
     });
     navigationGraph.onmessage=({data})=>{
@@ -2123,7 +2136,7 @@ function updateNavigation(position){
   navigationAt=[...position];
   navigationPending=true;
   navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
-    target:{id:navigation.target.id,name:navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)}});
+    target:{id:navigation.target.id,name:navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)},money:economy.balance()});
 }
 
 $('navigation-clear').addEventListener('click',()=>{
@@ -2145,6 +2158,8 @@ function renderNavigationSteps(){
   }
 }
 
+// Spec 0221: the big Toronto map opens about 7 km from the middle to the edge (Hanlan's Beach to Dundas on a laptop), centred on the character.
+const OPENING_MAP_RADIUS=7250;
 let mapZoom='corridor',mapCenter=null,mapView=null,mapDrag=null,mapDrawQueued=false;
 const expandedCanvas=$('map-canvas');
 let mapDragged=false;
@@ -2819,7 +2834,7 @@ function animate(now){
   speedPanel.update(motion.speed);
   stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(id=>isUnlocked(id)||seatHides(id),tutorialLocksHome()),camera);
   updateMemoryAura(dt,blocked);
-  tutorialUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
+  tutorialUi.update();coffeeHelpUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();syncHints();}

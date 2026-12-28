@@ -6,6 +6,7 @@
 // to places that already exist so the loop can be tried, and the owner replaces them with the real menus and places.
 import {PRODUCTS} from './economy.js';
 import {STANDS} from './hot-dog-stand.js';
+import {standShop} from './beavertails-spot.js'; // Spec 0223
 
 export const SHOPS=Object.freeze([
   {id:'second-cup',name:'Second Cup',kind:'cafe',anchor:'second-cup:entrance',district:'St Clair West',
@@ -15,6 +16,8 @@ export const SHOPS=Object.freeze([
   {id:'kream',name:'Kream',kind:'bakery',anchor:'shop:kream',district:'Yonge St, Downtown',products:['ddujjonku'],approved:true},
   // Spec 0211: the six hot dog carts inside High Park (the first by the north gate). One product, bought straight from the action key.
   ...STANDS.map(s=>({id:s.id,name:s.name,kind:'stand',anchor:s.id+':counter',district:'High Park',products:['hot-dog'],approved:true})),
+  // Spec 0223: the BeaverTails stand on Centre Island, one product, bought straight from the action key.
+  standShop(),
   {id:'sake-bar-kushi',name:'Sake Bar Kushi',kind:'bar',anchor:'sake-bar-kushi:entrance',district:'Midtown',products:['beer'],approved:false},
   {id:'japanese-yakitori-izakaya',name:'Japanese Yakitori Izakaya',kind:'bar',anchor:'japanese-yakitori-izakaya:entrance',district:'Chinatown',products:['beer'],approved:false},
   {id:'street-grill-bar',name:'Street Grill Bar',kind:'restaurant',anchor:'street-grill-bar:entrance',district:'Chinatown',products:['meal','soft-drink'],approved:false},
@@ -46,14 +49,14 @@ export function shopAction(shop,products=PRODUCTS){
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EFFECT_NOTE=(product,effects)=>{
-  if(product.policy==='store')return 'Goes to your bag';
+  if(product.policy==='store')return 'Goes to your inventory'+(product.boostNote?' · '+product.boostNote:'');
   const e=effects[product.effect];
   return e?`Consumed now · ${e.multiplier>=1?'+':''}${Math.round((e.multiplier-1)*100)}% ${e.stat==='run-speed'?'running ':''}speed for ${Math.round(e.seconds/60*10)/10>=1?Math.round(e.seconds/60)+' min':e.seconds+' s'}`:'Consumed now';
 };
 // The compact menu: wallet, one button per product (name, price, effect), a close button is the modal's own. `message`: the last refusal.
 export function shopMenuMarkup(shop,{wallet,message=null,products=PRODUCTS,effects={}}={}){
   const rows=shop.products.map(id=>{
-    const p=products[id],note=p.id==='coffee'||p.effect==='drink-boost'?'Consumed now · 2× speed for 5 min':p.effect==='meal-boost'?'Consumed now · 2× speed for 10 min':EFFECT_NOTE(p,effects);
+    const p=products[id],note=p.policy==='store'?EFFECT_NOTE(p,effects):p.effect==='drink-boost'?'Consumed now · 2× speed for 5 min':p.effect==='meal-boost'?'Consumed now · 2× speed for 10 min':EFFECT_NOTE(p,effects);
     return `<li><button type="button" class="shop-item" data-buy="${esc(p.id)}"><span class="shop-name">${esc(p.name)}</span><small>${esc(note)}</small><b class="shop-price">$${p.price}</b></button></li>`;
   }).join('');
   return `<p class="eyebrow">${esc(shop.kind.toUpperCase())}</p><h2 id="modal-title" class="memory-title">${esc(shop.name)}</h2>`+
