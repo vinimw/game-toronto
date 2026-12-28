@@ -89,7 +89,7 @@ export function createGameState(storage,{now=()=>Date.now()}={}) {
     save();
     return true;
   }
-  // Spec 0217 (admin mode): a memory goes back to locked and undiscovered, with no date.
+  // Spec 0224 (admin mode): a memory goes back to locked and undiscovered, with no date.
   function lockMemory(id){
     if(!state.unlockedMemories.includes(id))return false;
     state.unlockedMemories=state.unlockedMemories.filter(m=>m!==id);

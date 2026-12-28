@@ -1,4 +1,5 @@
 import {buildTimHortonsStores} from './tim-hortons.js';
+import {buildBeaverTailsStand} from './beavertails-stand.js'; // Spec 0223
 import {residentBytes,parseResident,disposeResident,buildStreetResidents} from './street-resident.js';
 import {buildStreets,streetObstacles,streetPlan} from './city-streets.js';
 import {createStreetFooting} from './street-footing.js';
@@ -140,6 +141,9 @@ export function torontoCityArt(scene,world,physicalObstacles,cameraObstacles=[])
       // Spec 0198: the Tim Hortons storefronts of this sector.
       const timStores=buildTimHortonsStores(sector.id,quality);
       if(timStores){root.add(timStores.root);parts.push(timStores);residentObstacles.push(...timStores.obstacles);for(const o of timStores.obstacles)physicalObstacles.add(o);}
+      // Spec 0223: the BeaverTails stand on Centre Island.
+      const beaverTails=buildBeaverTailsStand(sector.id);
+      if(beaverTails){root.add(beaverTails.root);parts.push(beaverTails);residentObstacles.push(...beaverTails.obstacles);for(const o of beaverTails.obstacles)physicalObstacles.add(o);}
       // Spec 0019: the detailed ground of this sector (the far ground is coarse).
       const tileGeometry=ground&&world.city?.groundMaterial?groundTile(ground,sector.bounds):null;
       if(tileGeometry){const tile=new THREE.Mesh(tileGeometry,world.city.groundMaterial);tile.position.y=-.1;tile.receiveShadow=true;tile.name='toronto:ground-tile';root.add(tile);parts.push({dispose:()=>tileGeometry.dispose()});}

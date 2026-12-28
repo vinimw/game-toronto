@@ -1,4 +1,4 @@
-# 0217 · Modo administrador (viagem pelo mapa e desbloqueio de memórias)
+# 0224 · Modo administrador (viagem pelo mapa e desbloqueio de memórias)
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-27

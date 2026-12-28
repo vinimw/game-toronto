@@ -51,13 +51,13 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {CHOICES,FLAGS,LEVELS,createSettings} from './settings.js';
-import {MUSIC_TRACKS,createStreetSounds} from './street-sounds.js';
+import {MUSIC_TRACKS,ROTATE,createStreetSounds} from './street-sounds.js';
 import {BED_RADIUS,createCitySounds} from './city-sounds.js'; // spec 0197
 import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
-// Spec 0217: admin mode is listed in Config only after its code is typed, and works only while its switch is on.
+// Spec 0224: admin mode is listed in Config only after its code is typed, and works only while its switch is on.
 const adminOn=()=>Boolean(settings.get('adminUnlocked')&&settings.get('admin'));
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
@@ -101,7 +101,7 @@ import {strongestAura} from './memory-aura.js';
 import {createMemoryHum} from './memory-hum.js';
 import {ENTRANCE_MS,memoryMarkup,showPictures} from './memory-ui.js';
 import {mountAlbum} from './memory-album.js';
-import {ADMIN_CODE,createCodeWatcher,createConfirm,nearestStreet,standingCandidates} from './admin-mode.js'; // spec 0217
+import {ADMIN_CODE,createCodeWatcher,createConfirm,nearestStreet,standingCandidates} from './admin-mode.js'; // spec 0224
 import {cameraSettings,qualityProfiles} from './visual-settings.js';
 import {resolveGameplayCamera} from './park-camera.js';
 import {buildWorld} from './world.js';
@@ -796,7 +796,7 @@ function showConfig(){
   }</div>${
     Object.entries(LEVELS).map(([key,level])=>`<label class="config-level"><span>${level.label}</span><input data-level="${key}" type="range" min="0" max="1" step="0.05" value="${settings.get(key)}"${settings.get(level.flag)?'':' disabled'}></label>`).join('')
   }${
-    Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
+    Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${option===ROTATE.id?ROTATE.label:MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
@@ -1428,7 +1428,8 @@ function useHomeCamera(on){
     Object.assign(cameraSettings,outdoorCamera.settings);Object.assign(current,{distance:outdoorCamera.distance,pitch:outdoorCamera.pitch,lookUp:0});outdoorCamera=null;
   }
 }
-const streetSounds=createStreetSounds(); // spec 0121
+const rotateTest=Number(flags.get('music-rotate')); // spec 0217: development test link, `?music-rotate=15` changes the loop every 15 s
+const streetSounds=createStreetSounds(import.meta.env.DEV&&rotateTest>=5?{rotate:rotateTest}:{}); // spec 0121
 const streetcarSounds=createStreetcarSounds(); // spec 0173
 const busSounds=createBusSounds(); // spec 0204
 const citySounds=createCitySounds(); // spec 0197
@@ -2229,7 +2230,7 @@ expandedCanvas.addEventListener('click',event=>{
   if(!target)return;
   selectMapTarget(target,{toggle:true});
 });
-// Spec 0217: admin mode. A tap on the open map asks to travel to the nearest street; she is put on a free spot of that street.
+// Spec 0224: admin mode. A tap on the open map asks to travel to the nearest street; she is put on a free spot of that street.
 const adminConfirm=createConfirm($('app'));
 const adminCode=createCodeWatcher(ADMIN_CODE,()=>{
   if(settings.get('adminUnlocked'))return;

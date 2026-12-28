@@ -38,3 +38,4 @@ O dono disse que o jogo ainda é silencioso demais. Pediu sons de rua (carros pa
 
 ## Notas posteriores
 *(append-only)*
+- 2026-12-27 · [0217](0217-musica-calma-alterna-a-cada-5-minutos.md): nova opção "Rotate every 5 minutes", agora o padrão do seletor.
