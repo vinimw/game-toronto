@@ -1,4 +1,6 @@
 import {ensureMapDetail} from './map-detail.js';
+import {createCoyoteSounds} from './coyote-sounds.js';
+import {createCoyoteEncounter,COYOTE_NOTICES} from './coyote-encounter.js';
 import {createMontclairCoyotes} from './montclair-coyotes.js';
 import {createCoyoteDemo} from './coyote-demo.js';
 import {sectorId} from './toronto-sectors.js';
@@ -57,7 +59,7 @@ import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
 import {CHOICES,FLAGS,LEVELS,createSettings} from './settings.js';
 import {MUSIC_TRACKS,ROTATE,createStreetSounds} from './street-sounds.js';
-import {BED_RADIUS,createCitySounds} from './city-sounds.js'; // spec 0197
+import {BED_RADIUS,createCitySounds,panOf} from './city-sounds.js'; // spec 0197
 import {createStreetcarSounds} from './streetcar-sounds.js';
 import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
 import {createPostcardSounds} from './postcard-sounds.js';
@@ -93,6 +95,7 @@ import {BILLY_BISHOP_REGION} from './exhibition-place.js';
 const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
 import {createGameState} from './game-state.js';
+import {memoryAvailableAt,memoryHoursNotice} from './memory-time.js';
 import {gameClock,parseHour} from './game-clock.js'; // Spec 0153
 import {snowTheme,parseSnowFlag,wantsSnow,SNOW_RULE} from './snow-theme.js'; // Spec 0172
 import {createSnowfall,exemptFromSnow} from './snow.js'; // Spec 0172
@@ -512,7 +515,7 @@ const manager=new SceneManager({manifest:regionManifest,loadRegion,buildScene:bu
   onBusy(busy){
     controls.reset();
     setLoading(busy,manager.active?.id??'');
-    if(busy)montclairCoyotes.detach();
+    if(busy){montclairCoyotes.detach();coyoteSounds?.stop();}
     if(busy&&ridingStreetcar()){streetcarService().ride.cancel();endStreetcarRide();} // spec 0099
     if(busy){transitionStarted=performance.now();firstImageMs=movementReadyMs=firstLandmarkVisibleMs=firstLandmarkDetailedMs=null;gameState.save();hideToast();closeModal();toggleMap(false);nearPortal=null;nearMemory=null;nearWorld=null;$('action-wrap').classList.add('hidden');}
     if(!busy&&manager.active)movementReadyMs=performance.now()-transitionStarted;
@@ -896,8 +899,14 @@ async function interact(){
   }else{
     const point=nearbyMemory(pressablePoints(),[avatar.root.position.x,avatar.root.position.z]);
     if(!point)return;
+    if(!memoryAvailableAt(point.memory,gameClock.hour)){
+      showHintCard('memory-hours',memoryHoursNotice(point.memory),{pose:'point'});
+      return;
+    }
+    if(point.memory.timeWindow)hintDialog.hide();
     const opened=gameState.unlockMemory(point.memory.id);
     if(opened)updateMemoryProgress();
+    if(point.memory.id==='square'&&coyoteEncounter.arm())void coyoteSounds?.prepare();
     showMemory(point.memory,{firstOpening:opened,entrance:true});
   }
 }
@@ -1265,6 +1274,8 @@ function kreamResume(){
 // she has not found, with its place as the main objective. All the rules are in src/hints/hints.js; this is only the glue to the card, the wallet and the map.
 let hintAnchors=[],hintRouteRestored=null; // spec 0210: `hintRouteRestored` is the world whose route was last put back
 const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+const coyoteEncounter=createCoyoteEncounter({progress:()=>gameState.state.progress,save:()=>gameState.save(),
+  notice:kind=>showHintCard('coyotes-'+kind,COYOTE_NOTICES[kind],{pose:kind==='warning'?'point':'playful'})});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
   spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
 // Spec 0194: older saves kept the hint as the main objective; it now has its own route, so that entry is dropped (the hint itself stays).
@@ -1446,6 +1457,7 @@ const streetSounds=createStreetSounds(import.meta.env.DEV&&rotateTest>=5?{rotate
 const streetcarSounds=createStreetcarSounds(); // spec 0173
 const busSounds=createBusSounds(); // spec 0204
 const citySounds=createCitySounds(); // spec 0197
+const coyoteSounds=createCoyoteSounds(); // spec 0234
 const postcardSounds=createPostcardSounds(); // spec 0123
 const memoryHum=createMemoryHum(); // spec 0152
 const volumeOf=key=>settings.get(LEVELS[key].flag)?settings.get(key):0;
@@ -1456,6 +1468,7 @@ function applyVolume(){
   streetcarSounds?.setVolume(volumeOf('soundVolume'));
   busSounds?.setVolume(volumeOf('soundVolume'));
   citySounds?.setVolume(volumeOf('soundVolume'));
+  coyoteSounds?.setVolume(volumeOf('soundVolume'));
   postcardSounds?.setVolume(volumeOf('soundVolume'));
   memoryHum?.setVolume(volumeOf('soundVolume'));
 }
@@ -2628,6 +2641,7 @@ if(reviewCapture){
 // Spec 0118: used by tools/review/parkwood-home.mjs.
 if(import.meta.env.DEV){window.streetSoundReview=()=>streetSounds?.state;window.streetcarSoundReview=()=>streetcarSounds?.state;window.citySoundReview=()=>citySounds?.state;window.busSoundReview=()=>busSounds?.state;}
 if(import.meta.env.DEV)window.postcardSoundReview=()=>postcardSounds?.state;
+if(import.meta.env.DEV)window.coyoteSoundReview=()=>coyoteSounds?.state;
 if(import.meta.env.DEV)window.homeReview={enter:enterHome,sounds:()=>stats?.home?.sounds,leave:leaveHome,actions:homeActions,info:()=>renderer.info,
   place([x,z],yaw){avatar.root.position.set(x,0,z);avatar.root.rotation.y=current.yaw=yaw;Object.assign(view,current);coupledRig.reset(yaw);cameraClearance=null;}};
 if(import.meta.env.DEV)window.torontoGame={avatar,gameState,economy,progression,get jobs(){return jobs;},get shops(){return placedShops;},get positions(){return jobPositions;},
@@ -2801,9 +2815,14 @@ function animate(now){
     coyoteDemo?.update(dt);
     montclairCoyotes.update(dt,isCityRegion(manager.active.id)?manager.active.scene:null,avatar.root.position,
       (x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0,
-      stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true);
+      stats.streaming?.sectorReady?.(sectorId(4168,-3927))??true,
+      {encounter:coyoteEncounter,blocked:modalOpen||mapOpen||metroBusy||ferryBusy||Boolean(farewellRide)||ridingStreetcar(),
+        canWalk:(x,z,radius)=>stats.canWalk(x,z,radius)});
   }
   const blocked=manager.loading||modalOpen||mapOpen||metroBusy||ferryBusy||farewellRide||ridingStreetcar();
+  {const at=coyoteEncounter.soundPosition,listener=[avatar.root.position.x,avatar.root.position.z];
+    coyoteSounds?.update({active:coyoteEncounter.phase==='warning'||coyoteEncounter.phase==='approach',paused:Boolean(blocked),
+      distance:at?Math.hypot(at[0]-listener[0],at[1]-listener[1]):90,pan:at?panOf(at,listener,view.yaw):0});}
   const [keyRight,keyForward]=keyboardMovement(inputs.keys);
   const keyboard=Boolean(keyRight||keyForward);
   const seatLocked=riverdaleSit.locked; // spec 0186: walking to the seat and sitting: no steering, no camera, until the memory opens
@@ -2869,7 +2888,7 @@ function animate(now){
     current.pitch=seatCamera.pitch;current.distance=seatCamera.distance;current.lookUp=seatCamera.lookUp;
   }else seatCamera=null;
   const cameraYaw=view.yaw;
-  const still=!blocked&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
+  const still=!blocked&&!coyoteEncounter.active&&!playerActive&&!keyboard&&inputs.keys.size===0&&!controls.isPressing()
     &&!right&&!forward&&motion.speed<.05;
   if(previewThumbsUp&&still&&playThumbsUpReview(true))previewThumbsUp=false;
   playerActive=false;

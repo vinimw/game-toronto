@@ -17,6 +17,7 @@ import {CNE_MEMORY} from './cne-memory.js';
 import {WOODBINE_MEMORY} from './woodbine-memory.js';
 import {ISLAND_MEMORY} from './island-memory.js';
 import {BEAVERTAILS_MEMORY} from './beavertails-spot.js';
+import {SQUARE_MEMORY} from './square-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -34,13 +35,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=28; // specs 0193, 0208, 0210, 0213 and 0223: the owner's numbered cards go up to 27 (26 is on its way) and the demo memory goes after them
+export const ALBUM_SLOTS=29; // Spec 0234: the demo follows the owner’s numbered cards, including 28.
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:28, // the last block, out of the way of the owner's numbered cards (specs 0208 and 0223: the owner's cards go up to 27)
+  number:29, // the last block, out of the way of the owner's numbered cards (spec 0234: the owner’s cards go up to 28)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -143,7 +144,10 @@ localizeMemory({id:'island',number:26,regionId:'toronto',kind:'toronto',rarity:'
 
 // Spec 0223: the twenty-seventh waits at the picnic table beside the BeaverTails stand on Centre Island, with no interaction of its own (buying a BeaverTail does not open it). Normal rarity and album colour `toronto`: the owner did not say.
 localizeMemory({id:'beavertails',number:27,regionId:'toronto',kind:'toronto',rarity:'normal',place:'BeaverTails, Centre Island',texts:LOCKED_TEXTS,style:'postcard',
-  scene:'beavertails',image:{src:'/assets/memories/beavertails-illustration.webp'},cover:{src:'/assets/memories/album/beavertails.webp'},motion:'beavertails',at:BEAVERTAILS_MEMORY,radius:4,visual:'glow',demo:false})];
+  scene:'beavertails',image:{src:'/assets/memories/beavertails-illustration.webp'},cover:{src:'/assets/memories/album/beavertails.webp'},motion:'beavertails',at:BEAVERTAILS_MEMORY,radius:4,visual:'glow',demo:false}),
+// Spec 0234: the bench-side garden in the owner's screenshot. No new interaction: open at the exact spot.
+localizeMemory({id:'square',number:28,regionId:'toronto',kind:'toronto',rarity:'legendary',timeWindow:{start:19.5,end:5},place:'Spadina Road',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'square',image:{src:'/assets/memories/square-illustration.webp'},cover:{src:'/assets/memories/album/square.webp'},motion:'square',at:SQUARE_MEMORY,radius:4,visual:'glow',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

@@ -1,3 +1,4 @@
+import {SQUARE_MEMORY} from '../square-memory.js';
 // Spec 0188: one hint for each memory, in the order of the owner's cards. Her next hint is always the first memory of this list that is not found yet
 // (found 15 but not 1: the hint is for 1). `place` is how the memory is named in the "finish the last one" warning; `text` is his hint, in his voice.
 // Where the hint sends her (`go`), at most one of: `anchor` (a landmark interaction anchor of spawn-link.js), `arrival` (a toronto-objectives arrival)
@@ -87,4 +88,7 @@ export const HINTS=Object.freeze([
   // Spec 0223: written here, in his voice (to be confirmed by the owner). `island`: the spot is on Centre Island, which the route planner does not trace yet (tools/audit-routes.mjs skips it).
   {memory:'beavertails',place:'BeaverTails, Centre Island',go:{at:BEAVERTAILS_MEMORY,radius:12,island:true},
     text:'Remember that long day walking all over the island, and the sweet treat we ran to try? Take the ferry to Centre Island and find the BeaverTails stand on the lawn, then sit at the picnic table beside it.'},
+  // Spec 0234: a navigation hint based only on the owner's approved memory and screenshot.
+  {memory:'square',place:'the little garden by Spadina Road',go:{at:SQUARE_MEMORY,radius:8},
+    text:'Find the path between the flower beds beside Spadina Road, near the bench. Our little spot is waiting there.'},
 ]);

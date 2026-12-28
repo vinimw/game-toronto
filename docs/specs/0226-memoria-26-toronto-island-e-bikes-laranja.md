@@ -35,3 +35,4 @@ Implementada. Conferido no navegador com `?spawn=memory-island`: o cartão flutu
 ## Notas posteriores
 *(append-only)*
 - 2026-12-28: o deploy da main falhou em `tools/check-pages-dist.mjs` ("The words of island are in the clear"): o título "Toronto Island" é nome de lugar que o mapa já carrega no pacote. Acrescentado a `PLACE_TITLES`, como os outros títulos que são só nomes de lugares (0146, 0151).
+- 2026-12-28: 0234 amplia o álbum para 29 blocos ao integrar a memória 28; preserva as posições 26 e 27.

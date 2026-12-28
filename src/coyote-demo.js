@@ -39,6 +39,11 @@ export async function createCoyoteDemo(scene,origin,ground,options={}){
   sourcePromise??=prepareSource().catch(error=>{sourcePromise=null;throw error;});
   const {gltf,floorSamples}=await sourcePromise;
   const model=cloneSkeleton(gltf.scene);
+  const fading=[];
+  if(options.fading)model.traverse(object=>{if(object.isMesh){
+    const clone=material=>{const copy=material.clone();fading.push(copy);return copy;};
+    object.material=Array.isArray(object.material)?object.material.map(clone):clone(object.material);
+  }});
   const root=new THREE.Group();root.name=options.name??'coyote-animation-demo';
   root.add(model);scene.add(root);
   const mixer=new THREE.AnimationMixer(model);
@@ -58,9 +63,9 @@ export async function createCoyoteDemo(scene,origin,ground,options={}){
   if(options.label!==false)document.getElementById('app').append(label);
   return {
     root,
-    update(dt){
+    update(dt,pose=null){
       phase+=dt;
-      const running=!options.walkOnly&&Math.floor(phase/8)%2===1;
+      const running=pose?Boolean(pose.run&&pose.speed>.1):!options.walkOnly&&Math.floor(phase/8)%2===1;
       const segment=distance%loopLength;
       const firstTurn=segment>=straight&&segment<straight+arc;
       const secondTurn=segment>=2*straight+arc;
@@ -68,15 +73,17 @@ export async function createCoyoteDemo(scene,origin,ground,options={}){
       const untilTurn=segment<straight?straight-segment:
         segment<2*straight+arc?2*straight+arc-segment:0;
       const turnBlend=turning?1:1-THREE.MathUtils.smoothstep(untilTurn,0,1.25);
-      const runningStride=running&&turnBlend<.35;
+      const runningStride=running&&(pose||turnBlend<.35);
       const targetSpeed=THREE.MathUtils.lerp(running?2.35:.8,.65,turnBlend);
-      speed=THREE.MathUtils.damp(speed,targetSpeed,4,dt);
+      speed=pose?pose.speed:THREE.MathUtils.damp(speed,targetSpeed,4,dt);
       const action=runningStride?actions.Run:actions.Walk;
       if(action!==current){
         current?.fadeOut(.4);action?.reset().fadeIn(.4).play();current=action;
       }
-      mixer.timeScale=THREE.MathUtils.clamp(speed/(runningStride?2.35:.8),.65,1.2);
-      distance=(distance+speed*dt)%loopLength;
+      mixer.timeScale=pose?1:THREE.MathUtils.clamp(speed/(runningStride?2.35:.8),.65,1.2);
+      // Keep fades advancing while a stopped animal settles into the planted Walk pose.
+      for(const [name,action] of Object.entries(actions))action.setEffectiveTimeScale(pose?THREE.MathUtils.clamp(speed/(name==='Run'?2.35:.8),0,2.1):1);
+      if(!pose)distance=(distance+speed*dt)%loopLength;
       const d=distance;
       let x,z,yaw;
       if(d<straight){
@@ -95,8 +102,13 @@ export async function createCoyoteDemo(scene,origin,ground,options={}){
       const localX=x,localZ=z;
       x=origin.x+localX*cos+localZ*sin;
       z=origin.z+(options.offsetZ??-3)-localX*sin+localZ*cos;
+      if(pose){x=pose.x;z=pose.z;}
       root.position.set(x,ground(x,z),z);
-      root.rotation.y=yaw+angle;
+      root.rotation.y=pose?pose.yaw:yaw+angle;
+      const opacity=pose?.opacity??1;root.visible=opacity>0;
+      for(const material of fading){const transparent=opacity<1;if(material.transparent!==transparent){material.transparent=transparent;material.needsUpdate=true;}material.opacity=opacity;}
+      shadow.visible=opacity>.15;
+      if(pose&&speed<.05&&current)current.time=0;
       mixer.update(dt);
       let lift=0,totalWeight=0;
       for(const [name,action] of Object.entries(actions)){
