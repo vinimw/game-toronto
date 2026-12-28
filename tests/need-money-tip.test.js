@@ -211,7 +211,7 @@ test('after the memory is found Kream is no longer a mission: tip only, nothing 
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   // the info tip: how much is missing, the pay, the nearest pickup, only "Got it"
   const tip=needMoneyTip({shopName:'Kream',missing:8,giverName:'College Station',kind:'info'});
-  assert.match(tip.text[0],/\$8 more\*\* for Kream/);assert.match(tip.text[1],/\$10\*\*[^]*College Station[^]*gold/);assert.equal(tip.button,'Got it');
+  assert.match(tip.text[0],/\$8 more\*\* for Kream/);assert.match(tip.text[1],/\$10\*\*[^]*Special Deliveries[^]*College Station/);assert.equal(tip.button,'Got it');
   // an offer for a memory that is not locked, with no pin callback, is only a tip: nothing runs, whatever kind the caller passes
   const {log,card,sounds}=fake(),ui=createNeedMoneyTip({root:null,card,sounds});
   ui.offer({shopName:'Kream',missing:8,giverName:'X',kind:'first',position:[0,0],memoryLocked:false});

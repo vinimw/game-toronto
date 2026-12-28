@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import {assetUrl} from './asset-url.js';
 
 // Spec 0106 (V16/V18): the lightweight interaction aura. A soft golden glow on the ground and a faint column of light mark a place you can
 // use (a ticket counter, a shop, a job-giver, a parcel's receiver); job points also carry a floating "?" (work) or "✓" (hand over).
 // Blue stays the travel portals' colour. No animation assets, no new rigs: a few shared meshes, one shared pulse, hidden when far away.
 // Everything is shared geometry and material, so a marker costs two small meshes (plus one sprite for jobs) and nothing to build per frame.
 const GOLD=0xffcf6a;
+// Spec 0231: a job-giver is a Special Deliveries stand (the owner's drawing, cut out; one shared texture and material), not a glow.
+const STAND_WIDTH=3.6,STAND_ASPECT=613/768;
 const NEAR=140; // metres: beyond this a marker is hidden (it is far outside the streaming window anyway)
 
 function gradientTexture(kind){
@@ -36,9 +39,22 @@ export function createWorldMarkers(){
   const discMaterial=new THREE.MeshBasicMaterial({...additive,map:textures.disc,color:GOLD,opacity:.6});
   const columnMaterial=new THREE.MeshBasicMaterial({...additive,map:textures.column,color:GOLD,opacity:.22});
   const sprites={question:new THREE.SpriteMaterial({map:textures.question,depthWrite:false,transparent:true}),check:new THREE.SpriteMaterial({map:textures.check,depthWrite:false,transparent:true})};
+  let standTexture=null,standMaterial=null;
+  const standSprite=()=>{
+    if(!standMaterial){
+      standTexture=new THREE.TextureLoader().load(assetUrl('assets/delivery/stand.webp'));standTexture.colorSpace=THREE.SRGBColorSpace;
+      standMaterial=new THREE.SpriteMaterial({map:standTexture,transparent:true,alphaTest:.04,depthWrite:true});
+    }
+    const sprite=new THREE.Sprite(standMaterial);sprite.center.set(.5,0);sprite.scale.set(STAND_WIDTH,STAND_WIDTH*STAND_ASPECT,1);sprite.renderOrder=5;sprite.name='delivery-stand';
+    return sprite;
+  };
   const markers=new Map();
   function add({id,kind,at,badge=null}){
     const group=new THREE.Group();group.name='world-marker:'+id;group.visible=false;
+    if(kind==='giver'){ // the stand replaces the glow, the column and the "?" at every pickup
+      group.add(standSprite());group.position.set(at[0],0,at[1]);root.add(group);
+      markers.set(id,{id,kind,at,group,sprite:null,wanted:true,placedAt:-Infinity});return;
+    }
     const disc=new THREE.Mesh(discGeometry,discMaterial),column=new THREE.Mesh(columnGeometry,columnMaterial);
     disc.renderOrder=column.renderOrder=4;disc.frustumCulled=column.frustumCulled=false;
     group.add(disc,column);
@@ -64,6 +80,7 @@ export function createWorldMarkers(){
   function dispose(){
     root.removeFromParent();
     discGeometry.dispose();columnGeometry.dispose();discMaterial.dispose();columnMaterial.dispose();
+    standMaterial?.dispose();standTexture?.dispose();
     for(const t of Object.values(textures))t.dispose();for(const s of Object.values(sprites))s.dispose();
     markers.clear();
   }

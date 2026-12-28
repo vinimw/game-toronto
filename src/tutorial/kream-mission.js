@@ -28,4 +28,4 @@ export function kreamReturnPlace({destination,productName}){
     reached:`You are at Kream. Walk up to the counter and press E to buy a ${productName}.`};
 }
 export const pickupPlace=near=>({name:near.name,text:`Start a delivery at ${near.name}`,destination:near.at,arrivalRadius:12,
-  reached:`You are at ${near.name}. Walk up to the gold ? to take a parcel.`});
+  reached:`You are at ${near.name}. Walk up to the Special Deliveries stand to take a parcel.`});

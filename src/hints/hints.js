@@ -79,7 +79,7 @@ export function createHints({progress,save,isUnlocked=()=>false,balance=()=>0,sp
     // The pickup where a delivery starts, as a main objective.
     workMission({name,at}){
       return {id:WORK_MISSION_ID,place:{name,text:`Earn $${HINT_PRICE} for a hint: start a delivery at ${name}`,destination:at,arrivalRadius:12,
-        reached:`You are at ${name}. Walk up to the gold ? to take a parcel.`}};
+        reached:`You are at ${name}. Walk up to the Special Deliveries stand to take a parcel.`}};
     },
   };
   return api;
