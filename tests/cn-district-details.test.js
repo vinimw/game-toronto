@@ -111,3 +111,17 @@ test('a wall mapped across a street on a bridge leaves the carriageway open (spe
   assert.ok(wall.length>0,'the wall still stands away from the street');
   assert.ok(wall.every(o=>Math.abs(o.x)>=9),'no wall piece within 9 m of the bridge street');
 });
+
+test('walls of a low volume inside a taller one are cut away (spec 0220)',async()=>{
+  const {visibleSpans}=await import('../src/toronto-buildings.js');
+  const sq=(x,z,s)=>[[x,z],[x+s,z],[x+s,z+s],[x,z+s]];
+  const tower=sq(0,0,10);
+  // Edges run with the ring's winding (positive area: outward normal is (dz,-dx)).
+  assert.deepEqual(visibleSpans([20,0],[20,10],[tower]),[[[20,0],[20,10]]],'a wall clear of the tower stays');
+  assert.deepEqual(visibleSpans([2,2],[8,2],[tower]),[],'a wall inside the tower goes');
+  assert.deepEqual(visibleSpans([5,5],[12,5],[tower]).map(([a,b])=>[a[0],b[0]]),[[10,12]],'a wall crossing the tower keeps its outer part');
+  // A neighbour sharing the tower's east wall from outside keeps its wall (its inward side is not in the tower).
+  assert.equal(visibleSpans([10,10],[10,0],[tower]).length,1);
+  // A part inside the tower with its wall on the tower's outer plane: the coplanar wall goes.
+  assert.deepEqual(visibleSpans([0,0],[10,0],[tower]),[]);
+});
