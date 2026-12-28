@@ -54,7 +54,7 @@ test('the islands have routes: between their places, from the city (by ferry) an
   assert.match(out.steps.at(-1),/Ward's Beach/);
 });
 
-test('the memories on Centre Island (26 and 27) have routes from the city, by ferry, and on the island (spec 0231)',()=>{
+test('the memories on Centre Island (26 and 27) have routes from the city, by ferry, and on the island (spec 0232)',()=>{
   const targets=routeTargets(world);
   for(const id of ['memory:island','memory:beavertails']){
     const t=targets.get(id);assert.ok(t,id+' is an audit target');

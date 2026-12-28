@@ -31,7 +31,7 @@ export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=nul
     if(road.id!==undefined&&road.blocked.has(road.id*KEY+i))return [];
     return playable((a[0]+b[0])/2,(a[1]+b[1])/2)?[{...road,points:[a,b]}]:[];
   }));
-  // Spec 0231: a place is on an island when an island walk passes close to it (the memories there are not arrivals, so no id says so).
+  // Spec 0232: a place is on an island when an island walk passes close to it (the memories there are not arrivals, so no id says so).
   const islandPoints=roads.filter(r=>r.island).flatMap(r=>r.points);
   const onIsland=p=>islandPoints.some(q=>Math.abs(q[0]-p[0])<ISLAND_NEAR&&Math.abs(q[1]-p[1])<ISLAND_NEAR&&Math.hypot(q[0]-p[0],q[1]-p[1])<ISLAND_NEAR);
   const islandOf=(target)=>{

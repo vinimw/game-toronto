@@ -1,4 +1,4 @@
-# 0231 · Rota da cidade até as lembranças 26 e 27 na Centre Island
+# 0232 · Rota da cidade até as lembranças 26 e 27 na Centre Island
 
 - **Status:** implementada (validação do dono pendente)
 - **Data:** 2026-12-28
