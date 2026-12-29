@@ -83,7 +83,7 @@ test('the music starts quiet, and new defaults reach players who never chose a l
   const levels=s=>[s.get('soundVolume'),s.get('musicVolume')];
   assert.deepEqual(levels(open()),[.55,.4]);
   assert.deepEqual(levels(open({metroAllStations:false,sounds:true,soundVolume:.7})),[.55,.4],'old defaults saved with another choice');
-  assert.equal(open({metroAllStations:false,soundVolume:.7}).get('metroAllStations'),false);
+  assert.equal(open({metroAllStations:false,soundVolume:.7}).get('metroAllStations'),undefined);
   assert.deepEqual(levels(open({sounds:true,soundVolume:.3,musicVolume:.2})),[.3,.2],'real choices stay');
   const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};createSettings(storage).set('soundVolume',.7);
   assert.equal(createSettings(storage).get('soundVolume'),.7,'the old default can be chosen');

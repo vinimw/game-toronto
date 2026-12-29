@@ -118,12 +118,13 @@ test('settings: flags default, survive a reload and ignore bad values',async()=>
   const {createSettings,SETTINGS_KEY}=await import('../src/settings.js');
   const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
   const a=createSettings(storage);
-  assert.equal(a.get('metroAllStations'),true);
-  assert.ok(a.set('metroAllStations',false));
-  assert.equal(a.set('metroAllStations','yes'),false);
-  assert.equal(createSettings(storage).get('metroAllStations'),false);
+  assert.equal(a.get('metroAllStations'),undefined);
+  assert.equal(a.set('metroAllStations',false),false);
+  assert.ok(a.set('sounds',false));
+  assert.equal(a.set('sounds','yes'),false);
+  assert.equal(createSettings(storage).get('sounds'),false);
   store.set(SETTINGS_KEY,'{broken');
-  assert.equal(createSettings(storage).get('metroAllStations'),true);
+  assert.equal(createSettings(storage).get('sounds'),true);
 });
 
 test('metro arrivals require an active sector, finite floor, walking room and camera clearance',async()=>{

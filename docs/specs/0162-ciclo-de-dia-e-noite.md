@@ -37,3 +37,5 @@ Implementada. Verificação: testes de `tests/game-clock.test.js` (ritmo 16+8, p
 *(append-only)*
 
 - 2026-12-28: 0234 usa o relógio existente para a janela de interação da memória 28 (19:30–05:00), sem modificar o ciclo, a iluminação ou a persistência.
+
+- 0238 restringe os controles manuais de horário/pausa e links hour/hold ao admin ativo; ao sair, o relógio retoma sem mudar hora/data.
