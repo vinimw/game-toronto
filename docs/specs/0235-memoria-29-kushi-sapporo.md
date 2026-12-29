@@ -29,3 +29,5 @@ Validação da revisão: 43 testes direcionados aprovados, build e Pages aprovad
 
 ## Notas posteriores
 - 0236 integra a memória 13 no slot antes vazio e reutiliza a preparação de som/fluxo de compra; Kushi e memória 29 preservados.
+
+- 0237 reserva o slot 30 para a memória pessoal e move a demonstração ao 31, preservando IDs e memória 29.

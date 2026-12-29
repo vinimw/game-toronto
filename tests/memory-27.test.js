@@ -40,7 +40,7 @@ test('memory 27 waits at the table, beside the stand, with the proximity highlig
   assert.ok(Math.hypot(memory.at[0]-TABLE.x,memory.at[1]-TABLE.z)<3.5,'at the table');
   assert.ok(Math.hypot(memory.at[0]-STAND.x,memory.at[1]-STAND.z)<9,'beside the stand');
   assert.equal(new Set(memories.map(m=>m.number)).size,memories.length);
-  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,30,'the demo moved clear of 29');
+  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,31,'the demo moved clear of 30');
   const points=resolveMemoryPoints('toronto',{mode:'osm'},()=>true),[,near,far]=standAnchors().map(a=>a.position);
   assert.equal(nearbyMemory(points,near)?.memory.id,'beavertails','close enough to open it');
   assert.equal(nearbyMemory(points,far),null);
