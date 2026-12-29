@@ -37,3 +37,5 @@ Implementada. Arquivos: `index.html`, `src/hud.css`, `src/hud.js`, `src/game-clo
 ## Notas posteriores
 *(append-only)*
 - Correção: `main.js` ainda escrevia em `#brand-region` (removido do HUD) ao ativar uma região, e o jogo não abria na cidade. A linha saiu; todos os ids usados no código foram conferidos contra o `index.html`.
+
+- 0238 restringe o painel Speed e seus atalhos ao admin ativo; controles normais de caminhada/corrida continuam visíveis.

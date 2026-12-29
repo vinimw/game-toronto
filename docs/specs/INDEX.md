@@ -231,3 +231,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0236](0236-memoria-13-street-grill-matcha-beer.md) | Memória 13 no Street Grill com Matcha Beer | implementada | memorias, ui, assets | menu, álbum, arte, fonte e deploy |
 
 | [0237](0237-memoria-30-line-5-condos.md) | Memória 30 rara no Line 5 Condos, fotos e luzes animadas | implementada | memorias, ui, assets | álbum, entrada existente, arte e deploy |
+
+| [0238](0238-controles-exclusivos-admin.md) | Controles de saldo/horário/neve/velocidade só no admin; metrô sempre completo | implementada | ui, controles | Config, HUD, settings e metrô |

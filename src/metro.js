@@ -9,8 +9,8 @@ import {insideAura} from './regions.js';
 // V4 corridor stations — with its verified main entrance and the safe arrival outside it.
 // - MetroPortal: a small bluish aura (the gate aura's material) on the sidewalk in front of the
 //   main entrance of a station that is ready; touching it offers "Metrô".
-// - Destinations: every station that is ready, or (with the `metroAllStations` setting off) only
-//   those already reached on foot (`progress.arrivals`). Never a station this world does not build.
+// - Spec 0238: gameplay always offers every ready, connected station. The old Config discovery switch is removed.
+//   Discovery information still colors the map; never offer a station this world does not build.
 // - Travel stays in the same scene: the sectors around the arrival are built first, then she is
 //   placed outside the destination's main entrance, facing it. No interiors, no other scene.
 

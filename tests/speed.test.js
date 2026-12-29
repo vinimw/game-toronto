@@ -63,3 +63,17 @@ test('slider, buttons, minimize and output stay synchronized without persistence
   nodes['[data-normal]'].dispatchEvent(new Event('click'));assert.equal(player.multiplier,1);assert.equal(nodes.input.value,'1');
   assert.equal(nodes['[data-minus]'].disabled,true);assert.match(nodes['[data-configured]'].textContent,new RegExp(`${WALK_SPEED}`.replace('.','\\.')+'.*'+`${RUN_SPEED}`.replace('.','\\.')));
 });
+
+test('speed controls and shortcuts require access; leaving admin resets manual speed and keeps gameplay boosts',()=>{
+  const selectors=['input','[data-multiplier]','[data-configured]','[data-actual]','[data-toggle]','[data-chevron]','[data-body]','[data-minus]','[data-plus]','[data-normal]'];
+  const nodes=Object.fromEntries(selectors.map(s=>[s,new Element()])),root=new Element();root.querySelector=s=>nodes[s];
+  let allowed=false;const player=new PlayerController(),panel=bindSpeedPanel(root,player,{enabled:()=>allowed,minimized:true});
+  assert.equal(root.hidden,true);assert.equal(nodes.input.disabled,true);
+  let prevented=false;const key={key:'+',preventDefault:()=>{prevented=true;}};assert.equal(panel.shortcut(key),false);assert.equal(prevented,false);
+  nodes.input.value='8';nodes.input.dispatchEvent(new Event('input'));nodes['[data-plus]'].dispatchEvent(new Event('click'));assert.equal(player.multiplier,1);
+  allowed=true;panel.syncAccess();assert.equal(root.hidden,false);assert.equal(nodes.input.disabled,false);
+  nodes.input.value='8';nodes.input.dispatchEvent(new Event('input'));assert.equal(player.multiplier,8);assert.equal(panel.shortcut(key),true);assert.equal(player.multiplier,8.5);
+  player.setBoost({walk:2,run:2});allowed=false;panel.syncAccess();assert.equal(root.hidden,true);assert.equal(nodes['[data-body]'].hidden,true);assert.equal(player.multiplier,1);assert.equal(player.effectiveMultiplier(),2);
+  nodes['[data-plus]'].dispatchEvent(new Event('click'));assert.equal(player.multiplier,1);assert.equal(panel.shortcut(key),false);
+  allowed=true;panel.syncAccess();assert.equal(player.multiplier,1);assert.equal(root.hidden,false);
+});

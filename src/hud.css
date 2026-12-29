@@ -263,3 +263,6 @@ kbd { font: 700 12px 'DM Sans', system-ui, sans-serif; color: var(--ink); }
   #objective { top: var(--edge-top); }
 }
 @media (prefers-reduced-motion: reduce) { .menu-item { transition: none; } }
+
+/* Spec 0238: no test speed controls outside active admin mode, including during boot. */
+.move-hud .speed-panel[hidden] { display: none; }

@@ -5,13 +5,16 @@ import {DEFAULT_LANGUAGE,LANGUAGES} from './memory-texts.js';
 
 export const SETTINGS_KEY='toronto-live-settings-v1';
 export const FLAGS={
-  metroAllStations:{default:true,label:'Subway to every station',
-    note:'On: the subway goes to any built station, even one you have not walked to. Off: only to stations already discovered on foot.'},
   sounds:{default:true,label:'Sounds',note:'On: footsteps, birds outside, and the kitchen, coffee and doorbell at home. Off: none of these.'},
   music:{default:true,label:'Music',note:'On: quiet music while you explore, once its volume is above zero. Off: only the sounds.'}, // spec 0121
-  snow:{default:false,label:'Snow',note:'On: snow falls and covers the city. Off: the city as it is without the snow theme. Takes effect right away, no reload needed.'}, // spec 0172
-  admin:{default:false,label:'Admin mode',note:'On: tap any street on the map to travel there, and tap a locked memory in the album to unlock it. Only listed once the admin code has been typed.',hidden:true}, // spec 0224: shown in Config only after the code
+  snow:{default:false,adminOnly:true,label:'Snow',note:'On: snow falls and covers the city. Off: the city as it is without the snow theme. Takes effect right away, no reload needed.'}, // spec 0172
+  admin:{default:false,label:'Admin mode',note:'On: travel from the map, manage memories, and use test controls for money, time, snow and speed. Only listed once the admin code has been typed.',hidden:true}, // spec 0224: shown in Config only after the code
 };
+// Spec 0238: unlocking the switch does not grant admin access until it is on.
+export const adminEnabled=settings=>Boolean(settings.get('adminUnlocked')&&settings.get('admin'));
+export const canEditSetting=(settings,key)=>key==='admin'?Boolean(settings.get('adminUnlocked')):!FLAGS[key]?.adminOnly||adminEnabled(settings);
+export const visibleFlags=settings=>Object.entries(FLAGS).filter(([key,flag])=>(!flag.hidden||settings.get('adminUnlocked'))&&(!flag.adminOnly||adminEnabled(settings)));
+
 // Settings that are an amount from 0 to 1, shown as sliders.
 export const LEVELS={
   soundVolume:{default:.55,was:.7,label:'Sound volume',flag:'sounds'}, // `flag`: the switch that turns it off; `was`: its default in version 1
@@ -38,7 +41,7 @@ export function createSettings(storage=globalThis.localStorage){
   return {
     get:key=>values[key],
     set(key,value){
-      if(!(key in ALL)||!valid(key,value))return false;
+      if(!(key in ALL)||!valid(key,value)||!canEditSetting({get:key=>values[key]},key))return false;
       values[key]=chosen[key]=value;
       try{storage?.setItem(SETTINGS_KEY,JSON.stringify({version:VERSION,...chosen}));}catch{/* private mode: kept for this visit */}
       return true;

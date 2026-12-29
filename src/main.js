@@ -57,7 +57,7 @@ import {createStreetcarView,angleDelta,STREETCAR_VIEW} from './streetcar-camera.
 import {isIslandDock,destinationOfDock,FERRY_TRAVEL_SECONDS} from './ferry.js';
 // Spec 0076 (V10): where the boat lies for a terminal: 'mainland', or the destination id of an island dock.
 const boatSide=id=>isIslandDock(id)?destinationOfDock(id):'mainland';
-import {CHOICES,FLAGS,LEVELS,createSettings} from './settings.js';
+import {CHOICES,LEVELS,createSettings,adminEnabled,visibleFlags} from './settings.js';
 import {MUSIC_TRACKS,ROTATE,createStreetSounds} from './street-sounds.js';
 import {BED_RADIUS,createCitySounds,panOf} from './city-sounds.js'; // spec 0197
 import {createStreetcarSounds} from './streetcar-sounds.js';
@@ -65,7 +65,7 @@ import {createBusSounds} from './bus/bus-sounds.js'; // Spec 0204
 import {createPostcardSounds} from './postcard-sounds.js';
 const settings=createSettings();
 // Spec 0224: admin mode is listed in Config only after its code is typed, and works only while its switch is on.
-const adminOn=()=>Boolean(settings.get('adminUnlocked')&&settings.get('admin'));
+const adminOn=()=>adminEnabled(settings);
 import {explorationConnections,planParkConnection} from './park-connections.js';
 import {ThirdPersonRig} from './third-person-rig.js';
 import * as THREE from 'three';
@@ -194,12 +194,12 @@ const player=new PlayerController();
 // Spec 0126: the journey of this browser (name, code) and its storage; from here on the live state is what it saves.
 const journey=pageJourney();
 const gameState=createGameState(journey.storage);
-// Spec 0153: the game time resumes where this journey left it; `?hour=21:30` (a test link) starts at that hour instead, and `&hold` stops the clock there.
+// Spec 0238: resume the journey clock; only active admin may override it through hour/hold test links.
 gameClock.restore(gameState.state.progress.clock);
-if(flags.has('hour')){const hour=parseHour(flags.get('hour'));if(hour!==null)gameClock.setHour(hour,{hold:flags.has('hold')});}
-// Spec 0172: the snow theme. `?snow=1` / `?snow=0` (a test link) beats the Config setting; SNOW_RULE (src/snow-theme.js) is where the memories decide later.
+if(adminOn()&&flags.has('hour')){const hour=parseHour(flags.get('hour'));if(hour!==null)gameClock.setHour(hour,{hold:flags.has('hold')});}
+// Specs 0172/0238: manual Snow preference and links require active admin. Automatic story rules remain independent.
 const snowLink=parseSnowFlag(flags.get('snow')),snowfall=createSnowfall({count:/iPhone|iPad|Android/i.test(navigator.userAgent)?1800:3600});
-const snowWanted=()=>wantsSnow({setting:settings.get('snow'),link:snowLink,rule:SNOW_RULE,state:gameState.state});
+const snowWanted=()=>wantsSnow({setting:adminOn()&&settings.get('snow'),link:adminOn()?snowLink:null,rule:SNOW_RULE,state:gameState.state});
 snowTheme.set(snowWanted(),{instant:true});
 journey.attach({read:gameState.snapshot,replace(save){gameState.replace(save);showJourneyChanges();}});
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
@@ -751,7 +751,7 @@ function showAlbum(selected){
 }
 function showHelp(){
   if(manager.loading)return;
-  showModal(`<p class="eyebrow">HOW TO PLAY</p><h2 id="modal-title" class="memory-title">A walk through Toronto</h2><p class="memory-copy">This prototype tests the camera, movement, street import and the memory system.</p><div class="help-rows"><p><strong>W A S D</strong><span>Walk</span></p><p><strong>Mouse / swipe</strong><span>Turn the camera</span></p><p><strong>Shift</strong><span>Run while held</span></p><p><strong>↟ Run</strong><span>Switch between walking and running</span></p><p><strong>E / tap</strong><span>Interact near a memory</span></p><p><strong>M</strong><span>Map</span></p><p><strong>I</strong><span>Inventory</span></p><p><strong>J</strong><span>Memories</span></p><p><strong>O</strong><span>Objectives</span></p><p><strong>C</strong><span>Recenter the camera</span></p><p><strong>+ / −</strong><span>Test speed</span></p><p><strong>Esc</strong><span>Settings, or close a window</span></p><p><strong>H</strong><span>This help</span></p><p><strong>Scroll</strong><span>Camera zoom</span></p></div><fieldset class="visual-settings"><legend>Camera and graphics</legend>
+  showModal(`<p class="eyebrow">HOW TO PLAY</p><h2 id="modal-title" class="memory-title">A walk through Toronto</h2><p class="memory-copy">This prototype tests the camera, movement, street import and the memory system.</p><div class="help-rows"><p><strong>W A S D</strong><span>Walk</span></p><p><strong>Mouse / swipe</strong><span>Turn the camera</span></p><p><strong>Shift</strong><span>Run while held</span></p><p><strong>↟ Run</strong><span>Switch between walking and running</span></p><p><strong>E / tap</strong><span>Interact near a memory</span></p><p><strong>M</strong><span>Map</span></p><p><strong>I</strong><span>Inventory</span></p><p><strong>J</strong><span>Memories</span></p><p><strong>O</strong><span>Objectives</span></p><p><strong>C</strong><span>Recenter the camera</span></p>${adminOn()?'<p><strong>+ / −</strong><span>Test speed</span></p>':''}<p><strong>Esc</strong><span>Settings, or close a window</span></p><p><strong>H</strong><span>This help</span></p><p><strong>Scroll</strong><span>Camera zoom</span></p></div><fieldset class="visual-settings"><legend>Camera and graphics</legend>
     <label>Follow mode<select id="camera-follow-mode"><option value="stable">Stable</option><option value="third-person-coupled">Third person with turns</option></select></label>
     <button id="camera-recenter" type="button">Recenter camera</button>
     <label>Camera distance<input id="camera-distance" type="range" min="${cameraSettings.minDistance}" max="${cameraSettings.maxDistance}" step="0.1" value="${current.distance}"></label>
@@ -793,25 +793,25 @@ function showToast(msg,duration=3000){
 $('modal-close').addEventListener('click',closeModal);$('modal-backdrop').addEventListener('click',closeModal);
 $('btn-album').addEventListener('click',()=>showAlbum());$('btn-bag').addEventListener('click',()=>showBag());$('btn-objectives').addEventListener('click',()=>showObjectives());renderBagCount();renderWallet();
 // Spec 0183: a development test link, `?wallet=30` (or `?wallet=0`), sets the wallet to exactly that many dollars (spec 0188 uses it for the hint).
-if(import.meta.env.DEV&&flags.has('wallet')){const dollars=Number(flags.get('wallet'));if(Number.isInteger(dollars)&&dollars>=0&&dollars<=999){gameState.state.wallet=dollars;gameState.save();}renderWallet();}
+if(import.meta.env.DEV&&adminOn()&&flags.has('wallet')){const dollars=Number(flags.get('wallet'));if(Number.isInteger(dollars)&&dollars>=0&&dollars<=999){gameState.state.wallet=dollars;gameState.save();}renderWallet();}
 // Spec 0183: `?unlock=kream` (development test link) has memory 15 already found, to test the counter after the errand.
 if(import.meta.env.DEV&&flags.get('unlock')==='kream'&&!isUnlocked('kream'))gameState.unlockMemory('kream');
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
 function showConfig(){
   if(manager.loading)return;
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
-    Object.entries(FLAGS).filter(([key,flag])=>!flag.hidden||settings.get('adminUnlocked')).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
+    visibleFlags(settings).map(([key,flag])=>`<label class="config-flag"><input type="checkbox" data-flag="${key}"${settings.get(key)?' checked':''}><span><strong>${flag.label}</strong><small>${flag.note}</small></span></label>`).join('')
   }</div>${
     Object.entries(LEVELS).map(([key,level])=>`<label class="config-level"><span>${level.label}</span><input data-level="${key}" type="range" min="0" max="1" step="0.05" value="${settings.get(key)}"${settings.get(level.flag)?'':' disabled'}></label>`).join('')
   }${
     Object.entries(CHOICES).filter(([,choice])=>choice.config).map(([key,choice])=>`<label class="config-level"><span>${choice.label}</span><select data-choice="${key}">${choice.options.map(option=>`<option value="${option}"${settings.get(key)===option?' selected':''}>${option===ROTATE.id?ROTATE.label:MUSIC_TRACKS[option]?.label??option}</option>`).join('')}</select></label>`).join('')
   }<p class="map-note">Saved in this browser, separately from progress and memories.</p>
   ${journeyPanelMarkup(journey)}
-  <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span><button id="config-add-money" type="button">Add $10</button></div>
+  <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span>${adminOn()?'<button id="config-add-money" type="button">Add $10</button>':''}</div>
   <div class="config-help"><button id="config-help" type="button">How to play and keys</button></div>
   <div class="config-help"><button id="config-tutorial" type="button">Replay tutorial</button></div>
-  <div class="config-time"><label><span>Time of day <b id="config-time-label"></b></span><input id="config-time" type="range" min="0" max="23.75" step="0.25"></label>
-    <label class="config-flag"><input id="config-time-hold" type="checkbox"><span><strong>Stop the clock</strong><small>Keep this hour until you turn it off.</small></span></label></div>
+  ${adminOn()?`<div class="config-time"><label><span>Time of day <b id="config-time-label"></b></span><input id="config-time" type="range" min="0" max="23.75" step="0.25"></label>
+    <label class="config-flag"><input id="config-time-hold" type="checkbox"><span><strong>Stop the clock</strong><small>Keep this hour until you turn it off.</small></span></label></div>`:''}
   <details class="config-actions">
     <summary>Actions</summary>
     <div class="config-action-options">${gestureActions.map(({id,label,description})=>
@@ -821,18 +821,22 @@ function showConfig(){
   bindJourneyPanel($('modal-content'),journey);
   $('config-help').onclick=()=>{closeModal();showHelp();};
   $('config-tutorial').onclick=()=>{closeModal();showReplayTutorial();};
-  // Spec 0162: the hour of the game can be set here (the day keeps its date).
+  // Spec 0238: optional controls and their handlers both require active admin access.
   const timeSlider=$('config-time'),timeLabel=$('config-time-label'),holdBox=$('config-time-hold');
-  const showTime=()=>{const {hours,minutes}=gameClock.read();timeLabel.textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}`;};
-  timeSlider.value=Math.floor(gameClock.hour*4)/4;holdBox.checked=gameClock.held;showTime();
-  timeSlider.oninput=()=>{gameClock.setHour(timeSlider.valueAsNumber,{hold:holdBox.checked});showTime();};
-  holdBox.onchange=()=>gameClock.setHour(gameClock.hour,{hold:holdBox.checked});
-  $('config-add-money').onclick=()=>{
-    if(!economy.credit(10,{eventId:economy.nextEventId('config:add-money'),reason:'config'}).ok)return;
+  if(timeSlider&&holdBox){
+    const showTime=()=>{const {hours,minutes}=gameClock.read();timeLabel.textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}`;};
+    timeSlider.value=Math.floor(gameClock.hour*4)/4;holdBox.checked=gameClock.held;showTime();
+    timeSlider.oninput=()=>{if(!adminOn())return;gameClock.setHour(timeSlider.valueAsNumber,{hold:holdBox.checked});showTime();};
+    holdBox.onchange=()=>{if(adminOn())gameClock.setHour(gameClock.hour,{hold:holdBox.checked});};
+  }
+  const addMoney=$('config-add-money');
+  if(addMoney)addMoney.onclick=()=>{
+    if(!adminOn()||!economy.credit(10,{eventId:economy.nextEventId('config:add-money'),reason:'config'}).ok)return;
     renderWallet();$('config-wallet').textContent=money(economy.balance());
   };
   for(const input of $('modal-content').querySelectorAll('[data-flag]'))input.onchange=()=>{
-    settings.set(input.dataset.flag,input.checked);
+    if(!settings.set(input.dataset.flag,input.checked))return;
+    if(input.dataset.flag==='admin'){syncAdminControls();showConfig();$('modal-content').querySelector('[data-flag=admin]')?.focus();return;}
     for(const slider of $('modal-content').querySelectorAll('[data-level]'))slider.disabled=!settings.get(LEVELS[slider.dataset.level].flag);
     applyVolume();
   };
@@ -1961,12 +1965,12 @@ async function travelFerry(terminalId,destinationId){
   // A trip that did not happen leaves the ticket as it was.
   if(!result.ok&&outbound){undoBoard(gameState);renderBagCount();syncGateBarriers();}
 }
-// Spec 0019: the metro, from a station's portal to another station already reached on foot.
+// Spec 0238: the subway always offers every built, connected station, regardless of earlier visits.
 function showMetro(from){
   if(manager.loading||modalOpen||mapOpen||metroBusy)return;
   void preloadSubwayTravel(); // spec 0112
   gameState.markStationVisited(from.id); // spec 0180: standing at its portal counts as a visit
-  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,gameState.hasVisitedStation,{requireDiscovery:!settings.get('metroAllStations')}));
+  showModal(metroMarkup([...metroStations,...REGION_STATIONS],from.id,gameState.hasVisitedStation,{requireDiscovery:false}));
   subwayView='travel';
   bindMetroMap($('modal-content'),{onTravel:to=>travelMetro(from.id,to)});
 }
@@ -2089,7 +2093,13 @@ function renderMoveMode(){
   $('move-mode-hint').textContent=running?(inputs.runMode?(touchHud.matches?'Tap ↟ to Walk':'Click to Walk'):'Release Shift to Walk'):(touchHud.matches?'Tap ↟ to Run':'Shift to Run');
   $('btn-run-mode').classList.toggle('running',running);
 }
-const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:true});
+const speedPanel=bindSpeedPanel($('speed-panel'),player,{minimized:true,enabled:adminOn});
+function syncAdminControls(){
+  speedPanel.syncAccess();
+  if(!adminOn()&&gameClock.held)gameClock.setHour(gameClock.hour,{hold:false});
+  snowTheme.set(snowWanted());
+}
+syncAdminControls();
 function resetTiming(){controls.reset();coupledRig.endKeyboardGesture();avatar.resetMotion();previous=performance.now();accum=frameCounter=0;}
 window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);

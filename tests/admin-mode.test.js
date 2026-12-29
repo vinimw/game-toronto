@@ -52,3 +52,15 @@ test('an unlocked memory can be locked again in admin mode', async () => {
   assert.ok(albumMarkup(memories,open,{admin:true,selected:'a'}).includes('data-admin-lock="a"'));
   assert.ok(!albumMarkup(memories,open,{selected:'a'}).includes('data-admin-lock'));
 });
+
+test('test settings require the unlocked admin switch to be on; old snow preferences do not grant access', async()=>{
+  const {adminEnabled,visibleFlags,SETTINGS_KEY}=await import('../src/settings.js');
+  const map=new Map([[SETTINGS_KEY,JSON.stringify({version:2,admin:false,adminUnlocked:true,snow:true,metroAllStations:false})]]),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+  const settings=createSettings(storage),names=()=>visibleFlags(settings).map(([key])=>key);
+  assert.equal(adminEnabled(settings),false);assert.ok(names().includes('admin'));assert.ok(!names().includes('snow'));assert.equal(settings.set('snow',false),false);
+  assert.equal(settings.get('metroAllStations'),undefined);assert.equal(settings.set('metroAllStations',false),false);
+  settings.set('admin',true);assert.equal(adminEnabled(settings),true);assert.ok(names().includes('snow'));assert.equal(settings.set('snow',false),true);
+  settings.set('admin',false);assert.equal(adminEnabled(settings),false);assert.ok(!names().includes('snow'));assert.equal(settings.set('snow',true),false);
+  assert.ok(!('metroAllStations' in JSON.parse(map.get(SETTINGS_KEY))),'obsolete subway preference is not saved again');
+  const locked=createSettings(null);assert.equal(locked.set('admin',true),false);assert.equal(adminEnabled(locked),false);assert.ok(!visibleFlags(locked).some(([key])=>['admin','snow'].includes(key)));
+});

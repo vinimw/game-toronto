@@ -30,3 +30,5 @@ Implementada em `src/admin-mode.js`, com testes em `tests/admin-mode.test.js`. V
 
 ## Notas posteriores
 *(append-only)*
+
+- 0238 amplia o modo admin para saldo de teste, horário/pausa, neve manual e multiplicador de velocidade. O código libera o interruptor; só ligá-lo libera esses controles.
