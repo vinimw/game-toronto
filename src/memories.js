@@ -19,7 +19,7 @@ import {ISLAND_MEMORY} from './island-memory.js';
 import {BEAVERTAILS_MEMORY} from './beavertails-spot.js';
 import {SQUARE_MEMORY} from './square-memory.js';
 import {SECOND_HOME_MEMORY} from './second-home-memory.js';
-import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
+import {DEFAULT_LANGUAGE,LOCKED_TEXTS,UNAVAILABLE_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
 
@@ -172,8 +172,11 @@ export function localizeMemory(memory,language=DEFAULT_LANGUAGE){
 }
 
 // Spec 0145: puts the owner's words ({[memory id]: texts}) in place of the locked ones. Called once, before the game starts (memory-vault.js).
-export function openMemoryTexts(words){
-  for(const memory of memories)if(Object.hasOwn(words,memory.id))Object.assign(memory,localizeMemory({...memory,texts:words[memory.id]}));
+export function openMemoryTexts(words,{markMissing=false}={}){
+  for(const memory of memories){
+    const texts=words[memory.id]??(markMissing&&memory.texts?UNAVAILABLE_TEXTS:null);
+    if(texts)Object.assign(memory,localizeMemory({...memory,texts}));
+  }
 }
 
 export function resolveMemoryPoints(regionId,world,canWalk,definitions=memories){

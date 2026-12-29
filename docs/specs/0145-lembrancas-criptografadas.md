@@ -41,3 +41,5 @@ A trava da spec 0135 só barra quem abre o site. Quem lê o repositório públic
 
 ## Notas posteriores
 *(append-only)* Links para specs futuras que afetam ou substituem esta.
+
+- 0243: [Nova jornada isolada e acervo local](0243-nova-jornada-isolada-e-acervo-local.md) completa entradas e imagens locais ausentes pelo fluxo normal com a chave existente, preserva arquivos personalizados e distingue conteúdo indisponível de progresso bloqueado; arquivos publicados continuam protegidos.

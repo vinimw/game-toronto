@@ -197,7 +197,7 @@ const avatar=handoff?.avatar??createCharacter(new THREE.Group(),{greeting:greeti
 const player=new PlayerController();
 // Spec 0126: the journey of this browser (name, code) and its storage; from here on the live state is what it saves.
 const journey=pageJourney();
-const newCityJourney=cityIntroEnrollmentAllowed(readSave(journey.storage).saved);
+const newCityJourney=journey.fresh||cityIntroEnrollmentAllowed(readSave(journey.storage).saved);
 const gameState=createGameState(journey.storage);
 const cityIntro=createCityIntro({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked:id=>gameState.state.unlockedMemories.includes(id)});
 const memoryAllowed=memory=>cityIntro.allowed(memory);
@@ -1493,6 +1493,7 @@ function startTutorialIfNew(){
   if(newCityJourney&&tutorial.isNewPlayer(gameState.state))cityIntro.enroll();
   // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
   if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
+  if(cityIntro.enrolled())journey.markStarted();
 }
 // Settings → Replay tutorial: it takes her back home, so it asks first.
 function showReplayTutorial(){

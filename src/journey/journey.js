@@ -1,7 +1,7 @@
 // Spec 0126: the journey of this browser: its name, its code and how its save travels between the browser and the cloud.
 // The browser's save always opens the game; the cloud is compared with it by `revision`, never by date.
 import {clearSave,readSave,writeSave} from '../game-state.js';
-import {savedCharacterChoice,saveCharacterChoice} from '../characters/selection-store.js';
+import {savedCharacterChoice,saveCharacterChoice,clearCharacterChoice} from '../characters/selection-store.js';
 import {DEFAULT_CHARACTER_ID} from '../characters/registry.js';
 import {createCloud} from './cloud.js';
 import {cloudConfig} from './firebase-config.js';
@@ -42,7 +42,7 @@ export function createJourney({storage,cloud=null,newCode=createCode}){
     try{saved=JSON.parse(storage.getItem(JOURNEY_KEY)||'null');}catch{}
     const name=cleanName(saved?.name);
     return name?{name,code:parseCode(saved.code),revision:Number.isSafeInteger(saved.revision)&&saved.revision>0?saved.revision:0,
-      synced:typeof saved.synced==='string'?saved.synced:null}:null;
+      synced:typeof saved.synced==='string'?saved.synced:null,...(saved.fresh?{fresh:true}:{})}:null;
   }
   const keep=next=>{meta=next;try{storage.setItem(JOURNEY_KEY,JSON.stringify(meta));}catch{}};
   const local=()=>live?live.read():readSave(storage).saved??null;
@@ -93,6 +93,8 @@ export function createJourney({storage,cloud=null,newCode=createCode}){
   return {
     get name(){return meta?.name??null;},
     get code(){return meta?.code??null;},
+    get fresh(){return Boolean(meta?.fresh);},
+    markStarted(){if(meta?.fresh){const {fresh,...rest}=meta;keep(rest);}},
     get savedAt(){return savedAt;}, // the last time the cloud took a save, in this visit
     online:Boolean(cloud),storage,sync,
     hasProgress:()=>hasProgress(local()),
@@ -100,7 +102,7 @@ export function createJourney({storage,cloud=null,newCode=createCode}){
     attach(state){live=state;},
     // A named journey made before the cloud existed gets its code here.
     ensureCode(){if(cloud&&meta&&!meta.code)keep({...meta,code:newCode(),revision:0,synced:null});return meta?.code??null;},
-    // A new name. Progress made here without a name joins it; a named journey stays safe in the cloud under its own code first.
+    // Spec 0243: a new name always begins clean; a named predecessor stays under its own code.
     async start(text){
       const name=cleanName(text);
       // A code typed in the name field continues its journey instead of starting an empty one called "3452-NJ94-N4P5".
@@ -111,9 +113,9 @@ export function createJourney({storage,cloud=null,newCode=createCode}){
       if(!name)return {ok:false,message:'Write a name to begin.'};
       if(meta){
         const left=await leave();if(!left.ok)return left;
-        clearSave(storage);
       }
-      keep({name,code:cloud?newCode():null,revision:0,synced:null});
+      clearSave(storage);if(live)live.replace(readSave(storage).saved);clearCharacterChoice(storage);
+      keep({name,code:cloud?newCode():null,revision:0,synced:null,fresh:true});
       return {ok:true};
     },
     // Opens on this device the journey of a code.
@@ -127,10 +129,9 @@ export function createJourney({storage,cloud=null,newCode=createCode}){
       let remote;
       try{remote=await cloud.read(code);}catch{return {ok:false,message:'Could not reach your journey. Check your connection and try again.'};}
       if(!remote)return {ok:false,message:'No journey has this code. Check each letter and number.'};
-      if(meta){const left=await leave();if(!left.ok)return left;clearSave(storage);}
-      const mine=meta?null:local(),joins=hasProgress(mine);
-      take(joins?mergeSaves(mine,remote.save):remote.save,remote.character);
-      keep({name:cleanName(remote.name)||'Traveller',code,revision:remote.revision,synced:joins?null:fingerprint(local(),character())});
+      if(meta){const left=await leave();if(!left.ok)return left;}
+      clearSave(storage);clearCharacterChoice(storage);take(remote.save,remote.character);
+      keep({name:cleanName(remote.name)||'Traveller',code,revision:remote.revision,synced:fingerprint(local(),character())});
       return {ok:true};
     },
   };

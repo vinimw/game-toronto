@@ -17,3 +17,6 @@ export function saveCharacterChoice(storage,id){
   if(!isCharacterId(id))return false;
   try{storage?.setItem(CHARACTER_KEY,id);return true;}catch{return false;/* private mode */}
 }
+
+// Spec 0243: a genuinely new journey chooses again; preferences remain separate.
+export function clearCharacterChoice(storage){try{storage?.removeItem(CHARACTER_KEY);}catch{}}

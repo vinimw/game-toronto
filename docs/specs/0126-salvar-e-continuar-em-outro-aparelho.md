@@ -66,3 +66,5 @@ em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, 
 - 2026-12-24, [0135](0135-codigo-de-acesso.md): o site publicado pede um código antes da tela de nome; `boot.js` passa a exigir o código antes de qualquer link direto.
 
 - 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) persiste a etapa, o presente único e a transição de horário; sincronização mantém a etapa mais avançada. Saves sem adesão à nova introdução permanecem livres.
+
+- 0243: [Nova jornada isolada e acervo local](0243-nova-jornada-isolada-e-acervo-local.md) substitui a herança de progresso anônimo ao cadastrar um nome: nova jornada começa limpa; abrir outro código usa só o save escolhido. Merge entre dispositivos do mesmo código permanece.

@@ -37,9 +37,8 @@ export function askJourney(journey){
       button.disabled=false;button.textContent=label;say(result.message);
     }
     function askName(){
-      const kept=!current&&journey.hasProgress();
       show(`<h1 id="journey-title">${current?'Begin a new journey':'What is your name?'}</h1>
-        <p>${current?`${journey.online?'The current journey stays safe under its own code.':''}`:kept?'Your progress in this browser stays with you.':'Your journey through Toronto is saved under it.'}</p>
+        <p>${current?`${journey.online?'The current journey stays safe under its own code.':''}`:'A new journey starts from the beginning. Use your journey code to continue an existing game.'}</p>
         <form><label for="journey-name">Name</label>
         <input id="journey-name" maxlength="${NAME_LENGTH}" autocomplete="nickname" enterkeyhint="go" spellcheck="false" required>
         <p role="alert"></p><button type="submit" class="journey-main">Start journey</button></form>
