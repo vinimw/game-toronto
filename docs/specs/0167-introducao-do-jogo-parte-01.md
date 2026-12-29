@@ -38,3 +38,5 @@ Arquivos: `src/intro/*`, `public/assets/intro/*`, `src/characters/selection-scre
 *(append-only)*
 
 - 2026-12-27: o balão do passo 03/03 ganhou mais respiro embaixo (spec 0190).
+
+- 0241: [Pré-carregamento da apresentação e som](0241-precarregar-apresentacao-e-som.md) substitui o adiamento de todo render 3D até o último passo por um aquecimento único em tempo ocioso; antecipa decode das imagens e usa o som de dicas por tela.
