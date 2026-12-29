@@ -20,7 +20,7 @@ export const SHOPS=Object.freeze([
   standShop(),
   {id:'sake-bar-kushi',name:'Sake Bar Kushi',kind:'bar',anchor:'sake-bar-kushi:entrance',district:'Midtown',products:['asahi','sapporo'],approved:true},
   {id:'japanese-yakitori-izakaya',name:'Japanese Yakitori Izakaya',kind:'bar',anchor:'japanese-yakitori-izakaya:entrance',district:'Chinatown',products:['beer'],approved:false},
-  {id:'street-grill-bar',name:'Street Grill Bar',kind:'restaurant',anchor:'street-grill-bar:entrance',district:'Chinatown',products:['meal','soft-drink'],approved:false},
+  {id:'street-grill-bar',name:'Street Grill Bar',kind:'restaurant',anchor:'street-grill-bar:entrance',district:'Chinatown',products:['meal','soft-drink','matcha-beer'],approved:true},
 ]);
 export const SHOP_RADIUS=3.2; // existing interaction radius family (arrival points use 3-4 m)
 

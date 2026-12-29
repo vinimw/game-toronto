@@ -152,9 +152,9 @@ test('the Korean font has every letter of the Korean texts',{skip:!HAS_KEY&&'nee
   assert.deepEqual([...new Set(used)].filter(c=>!letters.has(c)),[],'run tools/art/build_memory_font.py');
 });
 
-test('memories 24 and 28 are legendary and 25 and 29 are rare; an unknown rarity counts as normal',()=>{
+test('memories 13, 24 and 28 are legendary and 25 and 29 are rare; an unknown rarity counts as normal',()=>{
   assert.deepEqual(RARITIES,{normal:'Normal',rare:'Rare',legendary:'Legendary'});
-  assert.deepEqual(memories.map(m=>m.rarity),memories.map(m=>['cherry-blossoms','square'].includes(m.id)?'legendary':['reference-library','kushi'].includes(m.id)?'rare':'normal'),'only memories 24, 25, 28 and 29 are not normal');
+  assert.deepEqual(memories.map(m=>m.rarity),memories.map(m=>['street-grill','cherry-blossoms','square'].includes(m.id)?'legendary':['reference-library','kushi'].includes(m.id)?'rare':'normal'),'only memories 13, 24, 25, 28 and 29 are not normal');
   for(const value of [undefined,'epic','toString'])assert.equal(rarityOf({rarity:value}),'normal');
   assert.doesNotMatch(memoryMarkup(bed,false),/postcard-rarity|postcard-rays/);
   for(const rarity of ['rare','legendary']){

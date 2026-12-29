@@ -50,6 +50,7 @@ export const HINTS=Object.freeze([
     text:'Books are quiet, but the sidewalk in front of the Wychwood Library on Bathurst Street has a story to tell.'},
   {memory:'mujae',place:'Mujae Korean Bistro',go:{at:MUJAE_MEMORY,radius:12},
     text:'In the mood for Korean food? Take a walk to the door of Mujae on Spring Garden Avenue.'},
+  {memory:'street-grill',place:'Street Grill Bar, 20 Baldwin Street',go:{anchor:'street-grill-bar:entrance',radius:8},text:'Head to Street Grill Bar on Baldwin Street and open the menu. A Matcha Beer will reveal our legendary memory.'},
   {memory:'coliseum',place:'the Coca-Cola Coliseum',go:{at:COLISEUM_MEMORY,radius:14},
     text:'Ever been to Exhibition Place? Stand in front of the main doors of the Coca-Cola Coliseum, on Manitoba Drive.'},
   {memory:'kream',place:'Kream, 526 Yonge Street',go:{arrival:'kream',radius:8},

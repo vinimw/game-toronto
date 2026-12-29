@@ -40,3 +40,5 @@ O dono pediu a memória 07, a primeira fora de casa: ela abre depois de comprar 
 - 2026-12-25, [0145](0145-lembrancas-criptografadas.md): imagens e textos da memória 07 também selados; ver `docs/LEMBRANCAS-CRIPTOGRAFADAS.md` para lembranças novas.
 
 - 0235 reutiliza o fluxo de compra comprometida para Sapporo no Kushi; o Second Cup mantém seu comportamento.
+
+- 0236 reutiliza a compra comprometida e apresentação após menu para Matcha Beer no Street Grill; não altera o Second Cup.

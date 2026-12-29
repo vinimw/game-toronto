@@ -38,6 +38,7 @@ export const PRODUCTS=Object.freeze({
   'soft-drink':{id:'soft-drink',name:'Soft drink',price:PRICES.softDrink,policy:'store',item:'soft-drink',done:'Soft drink added to your bag'},
   'asahi':{id:'asahi',name:'Asahi',properName:true,price:PRICES.asahi,policy:'consume',effect:'drink-boost',done:'Asahi consumed · 2× Speed Boost'},
   'sapporo':{id:'sapporo',name:'Sapporo',properName:true,price:PRICES.sapporo,policy:'consume',effect:'drink-boost',done:'Sapporo consumed · 2× Speed Boost'},
+  'matcha-beer':{id:'matcha-beer',name:'Matcha Beer',properName:true,price:PRICES.beer,policy:'consume',effect:'drink-boost',done:'Matcha Beer consumed · 2× Speed Boost'},
   'beer':{id:'beer',name:'Beer',price:PRICES.beer,policy:'consume',effect:'drink-boost',done:'Beer consumed · 2× Speed Boost'},
   'meal':{id:'meal',name:'Meal',price:PRICES.meal,policy:'consume',effect:'meal-boost',done:'Meal consumed · 2× Speed Boost'},
   // Spec 0127: the one thing Kream sells (the chewy Dubai cookie, 두쫀쿠, in the owner's spelling). Food, so it gives the meal boost. Price ESTIMATED.

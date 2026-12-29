@@ -54,6 +54,10 @@ const motionMarkup=({motion})=>(MOTION_LAYERS[motion]??[]).map(name=>
 // Spec 0234: actual sky pixels drift behind the title; maple leaves fall inside the illustration only.
 // Vector leaves keep the effect small and crisp on phones. No new private image copies are needed.
 function sceneWeather(memory){
+  if(memory.scene==='street-grill'){
+    const snow=Array.from({length:22},(_,i)=>`<circle class="street-grill-snow" cx="${660+i*97%850}" cy="${-15+i*31%120}" r="${1.4+i%4*.45}" style="--t:${6+i%5}s;--d:-${i*.87}s"/>`).join('');
+    return `<svg class="street-grill-weather" viewBox="0 0 1536 1024" aria-hidden="true"><defs><clipPath id="street-grill-window"><path d="M651 0H1536V290H651Z"/></clipPath></defs><g clip-path="url(#street-grill-window)">${snow}</g></svg>`;
+  }
   if(memory.scene==='kushi'){
     const bubbles=[257,274,289,265,295,876,894,909,884,915].map((x,i)=>
       `<circle class="kushi-beer-bubble" cx="${x}" cy="${934-(i%5)*6}" r="${1.7+(i%3)*.55}" style="--t:${2.8+(i%4)*.4}s;--d:-${(i*.67).toFixed(2)}s"/>`).join('');
