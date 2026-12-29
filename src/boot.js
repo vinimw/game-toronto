@@ -7,14 +7,15 @@ import {directEntry} from './characters/entry.js';
 import {setHandoff} from './characters/handoff.js';
 import {mountLoadingScene} from './loading-scene.js';
 import {savedCharacterChoice} from './characters/selection-store.js';
-import {pageJourney} from './journey/journey.js';
+import {pageJourney,usableStorage} from './journey/journey.js';
+import {consumeNewGameRequest} from './journey/new-game.js';
 import {openMemories} from './memory-vault.js';
 import {mark,showPreviousTrace} from './crash-log.js';
 
 // Spec 0126: whose journey this is, before choosing a character. A journey already in this browser opens straight away; the cloud
 // gets a few seconds to say whether another device went further, and otherwise the browser's save is what opens.
 const CLOUD_WAIT=3000;
-const journey=pageJourney();
+let journey;
 const saved=()=>savedCharacterChoice(journey.storage);
 async function openJourney(flags){
   if(!journey.name||flags.get('journey')==='1'){
@@ -33,6 +34,8 @@ showPreviousTrace(); // spec 0149
 const ACCESS=typeof __ACCESS__==='undefined'?null:__ACCESS__;
 
 async function boot(){
+  consumeNewGameRequest(usableStorage());
+  journey=pageJourney();
   let memoryKey='';
   if(ACCESS){
     const {askAccessCode}=await import('./access-gate.js');

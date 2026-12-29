@@ -107,7 +107,8 @@ import {setBareTrees} from './tree-season.js'; // spec 0184
 import {pageJourney} from './journey/journey.js';
 import {memoryProgress} from './journey/player-stats.js';
 import {createAutosave,LOCAL_SECONDS} from './journey/autosave.js';
-import {bindJourneyPanel,journeyPanelMarkup} from './journey/journey-panel.js';
+import {newGameMarkup,newGameUrl,requestNewGame} from './journey/new-game.js';
+import {bindJourneyPanel,journeyPanelMarkup,copyCode} from './journey/journey-panel.js';
 import {RARITIES,memories,nearbyMemory,rarityOf} from './memories.js';
 import {strongestAura} from './memory-aura.js';
 import {createMemoryHum} from './memory-hum.js';
@@ -820,6 +821,16 @@ if(import.meta.env.DEV&&adminOn()&&flags.has('wallet')){const dollars=Number(fla
 // Spec 0183: `?unlock=kream` (development test link) has memory 15 already found, to test the counter after the errand.
 if(import.meta.env.DEV&&flags.get('unlock')==='kream'&&!isUnlocked('kream'))gameState.unlockMemory('kream');
 // Spec 0019: the Config panel, one switch per setting flag (settings.js), saved apart from progress.
+function showNewGame(){
+  showModal(newGameMarkup(journey));
+  const box=$('modal-content'),cancel=box.querySelector('[data-new-game-cancel]'),confirm=box.querySelector('[data-new-game-confirm]');
+  box.querySelector('[data-new-game-copy]')?.addEventListener('click',event=>copyCode(event.currentTarget,journey.code));
+  cancel.onclick=showConfig;cancel.focus({preventScroll:true});
+  confirm.onclick=()=>{
+    if(!requestNewGame(journey.storage)){box.querySelector('[data-new-game-error]').textContent='Could not prepare a new game. Please check browser storage access and try again.';return;}
+    confirm.disabled=true;location.replace(newGameUrl(location.href));
+  };
+}
 function showConfig(){
   if(manager.loading)return;
   showModal(`<p class="eyebrow">SETTINGS</p><h2 id="modal-title" class="memory-title">Config</h2><div class="config-flags">${
@@ -833,6 +844,7 @@ function showConfig(){
   <div class="config-money"><span>Wallet <b id="config-wallet">${money(economy.balance())}</b></span>${adminOn()?'<button id="config-add-money" type="button">Add $10</button>':''}</div>
   <div class="config-help"><button id="config-help" type="button">How to play and keys</button></div>
   <div class="config-help"><button id="config-tutorial" type="button">Replay tutorial</button></div>
+  <div class="config-help"><button id="config-new-game" type="button">New game</button></div>
   ${adminOn()?`<div class="config-time"><label><span>Time of day <b id="config-time-label"></b></span><input id="config-time" type="range" min="0" max="23.75" step="0.25"></label>
     <label class="config-flag"><input id="config-time-hold" type="checkbox"><span><strong>Stop the clock</strong><small>Keep this hour until you turn it off.</small></span></label></div>`:''}
   <details class="config-actions">
@@ -844,6 +856,7 @@ function showConfig(){
   bindJourneyPanel($('modal-content'),journey);
   $('config-help').onclick=()=>{closeModal();showHelp();};
   $('config-tutorial').onclick=()=>{closeModal();showReplayTutorial();};
+  $('config-new-game').onclick=showNewGame;
   // Spec 0238: optional controls and their handlers both require active admin access.
   const timeSlider=$('config-time'),timeLabel=$('config-time-label'),holdBox=$('config-time-hold');
   if(timeSlider&&holdBox){

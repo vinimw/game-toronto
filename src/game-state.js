@@ -9,8 +9,8 @@ export const START_WALLET=10;
 const cleanWallet=v=>v===undefined||v===null?START_WALLET:Number.isFinite(Number(v))?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(Number(v)))):START_WALLET;
 // Keys from before the project was renamed. They are only read, never written,
 // so progress saved under the previous name survives. See docs/specs/0003.
-const LEGACY_SAVE_KEY='game-love-progress-v1';
-const LEGACY_MEMORY_KEY='game-love-memory-001';
+export const LEGACY_SAVE_KEY='game-love-progress-v1';
+export const LEGACY_MEMORY_KEY='game-love-memory-001';
 // Spec 0125: when each memory was unlocked. Saves from before it have no dates, and none is made up for them.
 const cleanDates=value=>value&&typeof value==='object'&&!Array.isArray(value)?
   Object.fromEntries(Object.entries(value).filter(([,at])=>typeof at==='string'&&!Number.isNaN(Date.parse(at)))):{};
