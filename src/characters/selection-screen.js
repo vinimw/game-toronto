@@ -14,6 +14,9 @@ import {loadCharacterChoice,saveCharacterChoice} from './selection-store.js';
 import {pageJourney} from '../journey/journey.js';
 import {selectionText as text,selectionConfig} from './selection-config.js';
 import {createSelectionScene} from './selection-scene.js';
+import {createSelectionWarmup} from '../intro/intro-preload.js';
+import {createIntroSounds} from '../intro/intro-sounds.js';
+import {createSettings} from '../settings.js';
 
 const $=id=>document.getElementById(id);
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -111,7 +114,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
 
   const app=$('app');
   const element=markup(mobile);
-  let view=null,revealed=false; // Spec 0167: the illustrated intro, drawn over this screen until its last step lets this one through.
+  let view=null,revealed=false,warmup=null; // Spec 0167: the illustrated intro, drawn over this screen until its last step lets this one through.
   element.prepend(renderer.domElement);
   document.body.append(element);
   app.inert=true;
@@ -153,7 +156,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
 
   async function confirm(){
     if(confirmed)return;
-    confirmed=true;
+    confirmed=true;warmup?.dispose();view?.dispose();
     saveCharacterChoice(storage,selected);
     start.disabled=true;start.querySelector('span').textContent=text.starting;
     for(const button of names.values())button.disabled=true;
@@ -195,7 +198,8 @@ export async function chooseCharacter({flags,greeting,intro=null}){
   if(intro?.length){
     const {createIntro}=await import('../intro/intro-screen.js');
     element.classList.add('intro-on');
-    view=createIntro({steps:intro,startAt:Number(flags?.get('step'))-1||0,landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image,
+    const settings=createSettings(storage),sounds=createIntroSounds({volume:()=>settings.get('soundVolume'),enabled:()=>settings.get('sounds')});
+    view=createIntro({steps:intro,sounds,startAt:Number(flags?.get('step'))-1||0,landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image,
       reveal(step){
         revealed=step.last;
         element.classList.toggle('revealed',revealed);
@@ -234,6 +238,10 @@ export async function chooseCharacter({flags,greeting,intro=null}){
 
   select(loadCharacterChoice(storage));
   layout();
+  if(view&&!revealed){
+    warmup=createSelectionWarmup({renderer,scene:stage.scene,camera:stage.camera,active:()=>!confirmed});
+    void warmup.prepare().then(ready=>{if(import.meta.env.DEV&&!confirmed)element.dataset.selectionPrepared=String(ready);});
+  }
   // Web fonts change the header's height after the first layout.
   document.fonts?.ready.then(()=>{if(!confirmed)layout();});
   let previous=performance.now();

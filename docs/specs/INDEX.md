@@ -237,3 +237,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0239](0239-tutorial-botao-de-dicas.md) | Tutorial ensina a lâmpada das dicas e seu funcionamento | implementada | ui, controles, memorias | roteiro, replay, saves e botão de dicas |
 
 | [0240](0240-introducao-guiada-de-toronto.md) | Introdução guiada obrigatória EC → biblioteca → Street Grill → MUJAE → Parker | implementada | memorias, ui, controles, render, mapa-dados | jornadas novas, bloqueios, neve, horários, objetivos, álbum e acesso Sheppard–Yonge |
+
+| [0241](0241-precarregar-apresentacao-e-som.md) | Pré-carregamento da apresentação e som de aparecimento das dicas | implementada | ui, performance, personagem | Next, imagens, aquecimento GPU, áudio e seleção |

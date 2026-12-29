@@ -4,6 +4,7 @@
 // its last step, where the player picks the character.
 import './intro.css';
 import {assetUrl} from '../asset-url.js';
+import {createIntroImagePreloader} from './intro-preload.js';
 
 const A=name=>assetUrl('assets/intro/'+name);
 const esc=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -81,7 +82,9 @@ function choose(step){
 }
 
 // `steps` come from introSteps(); `select(id)` and `start()` talk to the character selection underneath.
-export function createIntro({steps,landscape,portrait,reveal,startAt=0}){
+export function createIntro({steps,landscape,portrait,reveal,startAt=0,sounds}){
+  const images=createIntroImagePreloader(),listeners=new AbortController();
+  let disposed=false,appearance=0;
   const element=document.createElement('div');
   element.className='il';
   element.lang='en';
@@ -90,14 +93,24 @@ export function createIntro({steps,landscape,portrait,reveal,startAt=0}){
   element.innerHTML='<div class="il-bgimg" aria-hidden="true"></div><div class="il-art"></div><button type="button" class="il-skip" hidden>Skip intro</button>';
   const art=element.querySelector('.il-art'),skip=element.querySelector('.il-skip');
   let index=0;
+  const sceneFor=step=>step.last?'C':step.speakers.length===1&&step.speakers[0]==='man'?'B':'A';
+  const markupFor=step=>step.last?choose(step):SCENES[sceneFor(step)](step,steps);
+  function prepareNext(){
+    if(index+1>=steps.length)return;
+    const preview=document.createElement('template');preview.innerHTML=steps.slice(index+1).map(markupFor).join('');
+    void images.preload([...preview.content.querySelectorAll('img[src]')].map(image=>image.src));
+  }
 
   function show(next){
     index=Math.max(0,Math.min(steps.length-1,next));
     const step=steps[index];
     element.dataset.step=String(index);
-    element.dataset.scene=step.last?'C':step.speakers.length===1&&step.speakers[0]==='man'?'B':'A';
+    element.dataset.scene=sceneFor(step);
     art.dataset.scene=element.dataset.scene;
-    art.innerHTML=step.last?choose(step):SCENES[element.dataset.scene](step,steps);
+    art.innerHTML=markupFor(step);
+    prepareNext();
+    const page=++appearance;
+    requestAnimationFrame(()=>{if(!disposed&&element.isConnected&&page===appearance)sounds?.appear();});
     element.classList.toggle('reveal',step.last);
     reveal(step);
     art.classList.remove('enter');void art.offsetWidth;art.classList.add('enter');
@@ -117,7 +130,7 @@ export function createIntro({steps,landscape,portrait,reveal,startAt=0}){
     const key=event.key.toLowerCase();
     if(key==='arrowright'||(key==='enter'&&!event.target.closest?.('button'))){event.preventDefault();show(index+1);}
     else if(key==='arrowleft'&&index>0){event.preventDefault();show(index-1);}
-  });
+  },{signal:listeners.signal});
   // Parallax: the layers drift slowly and endlessly, each at its own depth (--px/--py, -1..1, drive the CSS).
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const frame=now=>{
@@ -135,5 +148,5 @@ export function createIntro({steps,landscape,portrait,reveal,startAt=0}){
     return getComputedStyle(bubble).position==='relative'?bubble.getBoundingClientRect().bottom:box.top+box.height*(336/941);
   };
   show(startAt);
-  return {element,bubbleBottom,get last(){return steps[index].last;}};
+  return {element,bubbleBottom,get last(){return steps[index].last;},dispose(){disposed=true;listeners.abort();images.dispose();sounds?.dispose();}};
 }

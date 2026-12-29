@@ -49,3 +49,5 @@ Arquivos: `src/tutorial/*`, `public/assets/tutorial/*` (8 poses), `src/main.js`,
 - 0239 acrescenta duas etapas antes da cama para ensinar a lâmpada das dicas, com demonstração sem cobrança. Roteiro versionado e índices legados migrados por IDs, inclusive em jornadas importadas; replay/skip/trava mantidos.
 
 - 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.
+
+- 0241: [Pré-carregamento da apresentação e som](0241-precarregar-apresentacao-e-som.md) reutiliza o som de aparecimento das dicas na apresentação, com as mesmas preferências de áudio.

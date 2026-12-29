@@ -108,3 +108,5 @@ A spec [0103](0103-mochila-da-personagem-feminina.md) acrescenta a mochila ao ca
 
 A [spec 0107](0107-mochila-do-personagem-masculino.md) estende ao homem a mochila e as ações de tirar/colocar. Ambos compartilham o GLB, com estado/material independentes e ajuste próprio para o rig Mixamo.
 - [0126](0126-salvar-e-continuar-em-outro-aparelho.md): a tela de nome e código vem antes da seleção; a personagem escolhida segue com a jornada.
+
+- 0241: [Pré-carregamento da apresentação e som](0241-precarregar-apresentacao-e-som.md) prepara shaders/texturas/sombras durante a apresentação, preservando a seleção sem intro e o handoff ao jogo.
