@@ -1,3 +1,5 @@
+import {PRICES} from '../economy.js';
+
 // Spec 0182: the tutorial's tips, as data. One tip is one card: who speaks (`her` or `him`), the pose of the drawing, the side of the
 // screen it sits on, the words, the HUD button to highlight (`target`) and what the player has to do before the tip lets go (`waitFor`).
 // The words are the owner's, approved in the thread; `touch` is the same tip for a phone. `**word**` is bold.
@@ -27,6 +29,16 @@ export const TIPS=[
   {id:'settings',completeOnOpen:true,who:'him',pose:'point',side:'left',target:'btn-config',
     text:['**Esc** opens Settings: sound, graphics, your save code. Press **H** anytime to see all the keys.'],
     touch:['Settings has sound, graphics and your save code. Tap the gear to open it.']},
+  // Spec 0239: a safe first look through the real HUD button, without buying a hint or starting delivery work.
+  {id:'hints-button',hintLesson:true,who:'her',pose:'point',side:'left',target:'btn-hints',waitFor:'hint-button',
+    text:['Need a little nudge to find a memory? We have a button just for that.',
+      'Click the glowing **light bulb** beside your wallet at the top. This first look is just practice!'],
+    touch:['Need a little nudge to find a memory? We have a button just for that.',
+      'Tap the glowing **light bulb** beside your wallet at the top. This first look is just practice!']},
+  {id:'hints-how',hintLesson:true,who:'him',pose:'playful',side:'left',target:'btn-hints',button:'Got it',
+    text:[`Of course I can help... but hints cost **$${PRICES.hint}** in game money! You always confirm before paying.`,
+      'Short on cash? I can point you to a delivery job. Once you buy a hint, its place is marked on your **map**.',
+      'You can have **one active hint at a time**. For now, keep your money: this was just a preview. Let us find your first memory!']},
   // The last tip stays until the first memory is found; it is the one a skipped tutorial lands on.
   {id:'bed',who:'her',pose:'thumb',side:'right',last:true,button:'Got it',
     text:['I will help you find your first memory. After that, you will have to explore and follow the clues yourself. Go to your bed and look for it!']},
@@ -48,7 +60,7 @@ export const MAP_TIPS=[
 export const METRO_TIP={id:'metro-travel',who:'her',pose:'explain',side:'right',button:'Got it',
   text:['All the stations are open for you to travel to. The ones you have actually visited light up in color. Visit them all!']};
 export const AFTER_BED_TIP={id:'after-bed',who:'her',pose:'thumb',side:'left',button:'Got it',
-  text:['You found your first memory! From now on, every memory in Toronto is waiting to be found. Stuck? You can ask for a hint, but remember: hints cost game money.']};
+  text:[`You found your first memory! From now on, every memory in Toronto is waiting to be found. Need help? Use the **light bulb** beside your wallet at the top. A hint costs **$${PRICES.hint}** in game money, and you always confirm before paying.`]};
 // Spec 0181: the tip when she leaves home for the first time after the bed memory. It is not in the list above (it is not a step of the
 // walkthrough at home) and it gives the main objective `objective`. The playful pose is the owner's drawing.
 export const LEAVE_HOME_TIP={id:'leave-home',who:'him',pose:'playful',side:'top',button:'Got it',objective:'st-clair-station',

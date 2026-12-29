@@ -39,6 +39,17 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
   let sideId=null;
   return {
     card,
+    hintButton(){
+      if(!atHome()||loading()||modalOpen()||mapOpen())return false;
+      const before=tutorial.tip?.id;
+      if(tutorial.useHintButton()){
+        if(tutorial.tip?.id!==before){leave();card.hide();light(null);hidden=true;}
+        return true;
+      }
+      // Using the real hint button also dismisses its post-bed reminder, so two character cards never overlap.
+      if(card.tip?.id==='after-bed'){tutorial.markSeen('after-bed');card.hide();hidden=true;sideId=null;}
+      return false;
+    },
     // Called every frame. The wait is counted in real seconds (the frame time is clamped when the device is slow).
     update(){
       const now=performance.now(),dt=lastTime===null?0:Math.min(2,(now-lastTime)/1000);lastTime=now;
@@ -79,7 +90,7 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
         card.element.classList.remove('hidden');hidden=false;
         if(fresh)sounds.appear();
       }else if(!hidden){card.hide();hidden=true;}
-      chip.classList.toggle('hidden',!(atHome()&&tutorial.bedObjective()&&!covered));
+      chip.classList.toggle('hidden',!(atHome()&&tutorial.bedObjective()&&!covered&&!tip?.hintLesson));
     },
     hideAll(){card.hide();light(null);chip.classList.add('hidden');hidden=true;},
   };

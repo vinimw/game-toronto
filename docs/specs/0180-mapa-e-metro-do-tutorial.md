@@ -32,3 +32,5 @@ Arquivos: `src/metro.js`, `src/metro-map.js`, `src/styles.css`, `src/game-state.
 
 ## Notas posteriores
 *(append-only)*
+
+- 0239 torna o lembrete após a cama explícito sobre a lâmpada e o preço; tocar no botão dispensa o lembrete antes do fluxo real para evitar sobreposição.

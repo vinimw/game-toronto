@@ -79,3 +79,15 @@
 /* Spec 0181: the main objective chip is a button: a click draws its route on the map. */
 .objective.routable { cursor: pointer; pointer-events: auto; }
 .objective.routable:hover, .objective.routable:focus-visible { filter: brightness(1.12); outline: 2px solid var(--gold-bright, #f3cf7a); outline-offset: 2px; }
+
+/* Spec 0239: name the highlighted light bulb without covering its click/touch target. */
+#btn-hints.tutorial-spotlight::after {
+  content: 'Hints'; position: absolute; top: calc(100% + 11px); left: 50%; transform: translateX(-50%);
+  padding: 6px 12px; border: 1px solid var(--gold, #d9ad55); border-radius: 12px;
+  background: var(--panel-solid, #17130fe6); color: var(--gold-bright, #f3cf7a); font-size: 12px; font-weight: 700; line-height: 1.2;
+  white-space: nowrap; box-shadow: 0 4px 16px #0006; pointer-events: none;
+}
+#btn-hints.tutorial-spotlight::before {
+  content: ''; position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%);
+  border: 5px solid transparent; border-top: 0; border-bottom: 6px solid var(--gold, #d9ad55); pointer-events: none;
+}

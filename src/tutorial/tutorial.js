@@ -3,11 +3,24 @@
 //   progress.tutorial = {step, replay?, leftHome?, seen?}   absent = never started (an old save), `step` = index in tipsFor(replay); `seen` = {tipId:true} (spec 0180)
 import {tipsFor,BED_MEMORY,LEAVE_HOME_TIP,MAP_TIPS,METRO_TIP,AFTER_BED_TIP} from './tips.js';
 
+export const TUTORIAL_VERSION=2; // Spec 0239: two hint lessons inserted before the bed.
 export const WAIT_FALLBACK_SECONDS=8;
 export const MOVE_DISTANCE=3; // metres walked before the movement tip is satisfied
 
 export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor}){
-  const data=()=>progress(),raw=()=>{const p=data().tutorial;return p&&typeof p==='object'&&!Array.isArray(p)?p:null;};
+  const data=()=>progress();
+  const raw=()=>{
+    const p=data().tutorial;if(!p||typeof p!=='object'||Array.isArray(p))return null;
+    // Map old numeric positions by their original card IDs, including a journey imported while the game is already open.
+    if(!(p.version>=TUTORIAL_VERSION)&&tips===tipsFor){
+      const current=tips(Boolean(p.replay)),legacy=current.filter(tip=>!tip.hintLesson);
+      const oldStep=Number.isInteger(p.step)?Math.max(0,p.step):0;
+      p.step=oldStep>=legacy.length?current.length:current.findIndex(tip=>tip.id===legacy[oldStep].id);
+      p.version=TUTORIAL_VERSION;save();
+    }
+    return p;
+  };
+  raw();
   const list=()=>tips(Boolean(raw()?.replay));
   let seen={albumOpened:false,moved:false,looked:false},waited=0;
   const resetWait=()=>{seen={albumOpened:false,moved:false,looked:false};waited=0;};
@@ -19,7 +32,7 @@ export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor}
     isNewPlayer:({unlockedMemories=[],discoveredMemories=[],progress:saved={}}={})=>!raw()&&!unlockedMemories.length&&!discoveredMemories.length&&
       !Object.keys(saved.arrivals??{}).some(id=>id!=='parkwood-6')&&(!saved.location?.region||saved.location.region==='parkwood-home'),
     started:()=>Boolean(raw()),
-    start({replay=false}={}){data().tutorial={step:0,...(replay?{replay:true}:{})};resetWait();save();},
+    start({replay=false}={}){data().tutorial={version:TUTORIAL_VERSION,step:0,...(replay?{replay:true}:{})};resetWait();save();},
     get tip(){return done()?null:list()[index()]??null;},
     get position(){return {index:index(),total:list().length};},
     get replay(){return Boolean(raw()?.replay);},
@@ -48,6 +61,12 @@ export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor}
       return text?{id:'home-hint',hint:true,who:'him',pose:'explain',side:'left',button:'Got it',last:true,text:[text]}:null;
     },
     dismissHint(){if(!raw())return;data().tutorial.homeHint=true;save();},
+    // The tutorial consumes its own light-bulb click. No paid-hint state is touched.
+    useHintButton(){
+      const tip=api.tip;if(!tip?.hintLesson)return false;
+      if(tip.waitFor==='hint-button')api.advance();
+      return true;
+    },
     advance(){if(!raw())return;data().tutorial.step=index()+1;resetWait();save();},
     // Skipping jumps to the last tip. Nothing is unlocked by it: the house stays locked until the bed memory.
     skip(){if(!raw())return;const last=list().length-1;data().tutorial.step=Math.max(0,last);resetWait();save();},
@@ -58,6 +77,7 @@ export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor}
       if(waited>=WAIT_FALLBACK_SECONDS)return true;
       if(tip.waitFor==='move-and-look')return seen.moved&&seen.looked;
       if(tip.waitFor==='album')return seen.albumOpened&&!seen.modalNow;
+      if(tip.waitFor==='hint-button')return false;
       return true;
     },
     // Called every frame: what the player did. Returns true when the tip should move on by itself.

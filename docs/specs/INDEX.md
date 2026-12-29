@@ -233,3 +233,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0237](0237-memoria-30-line-5-condos.md) | Memória 30 rara no Line 5 Condos, fotos e luzes animadas | implementada | memorias, ui, assets | álbum, entrada existente, arte e deploy |
 
 | [0238](0238-controles-exclusivos-admin.md) | Controles de saldo/horário/neve/velocidade só no admin; metrô sempre completo | implementada | ui, controles | Config, HUD, settings e metrô |
+
+| [0239](0239-tutorial-botao-de-dicas.md) | Tutorial ensina a lâmpada das dicas e seu funcionamento | implementada | ui, controles, memorias | roteiro, replay, saves e botão de dicas |
