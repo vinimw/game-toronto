@@ -269,3 +269,10 @@ kbd { font: 700 12px 'DM Sans', system-ui, sans-serif; color: var(--ink); }
 
 /* Spec 0240: paid hints are unlocked by completing the city introduction. */
 #btn-hints:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Spec 0244: warning, selectable recovery code and comfortable touch targets. */
+.new-game-confirm button { min-height: 44px; }
+.new-game-code { align-items: center; margin: 18px 0; }
+.new-game-code output { font: 700 clamp(16px, 4vw, 22px) ui-monospace, Menlo, monospace; user-select: all; -webkit-user-select: all; }
+.modal-card .new-game-confirm button.danger { background: #a4473f; color: #fff; border-color: #a4473f; }
+.modal-card .new-game-confirm button.danger:hover { background: #843932; border-color: #843932; }

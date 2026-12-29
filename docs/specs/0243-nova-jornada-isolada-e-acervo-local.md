@@ -28,3 +28,7 @@ Desenvolvimento completa catálogos parciais e imagens faltantes usando a chave 
 Reparo local autorizado na porta 5174: 10 entradas de texto e 94 arquivos ausentes restaurados a partir do acervo aprovado; 20 entradas locais preservadas e cópia privada do catálogo anterior mantida. Uma cópia isolada da jornada informada abriu a biblioteca com texto e imagem; todas as gravações de banco foram bloqueadas nesse teste. O save original não foi reescrito.
 
 Validação: 1.290 testes JS passaram, 44 focados em jornadas/conteúdo/guia/seleção passaram, build e Pages passaram. Chrome com banco simulado: navegador contendo álbum antigo, carteira 999, inventário, personagem e flags antigas mostrou a apresentação e depois casa, carteira zero, álbum vazio, tutorial passo zero e guia pending; reload da mesma jornada preservou nova coleta. Servidor isolado com catálogo antigo de 20 IDs e sem imagens serviu os 30 IDs aprovados e a imagem da biblioteca, preservando todas as entradas locais. PR e link para revisar a regra nova antes do merge.
+
+
+## Notas posteriores
+- 0244: [New game nas configurações](0244-new-game-nas-configuracoes.md) acrescenta New game em Config com aviso e confirmação: remove o vínculo local antes do nome e mantém o save remoto; o pedido é consumido no novo documento, sem corrida com o autosave antigo.

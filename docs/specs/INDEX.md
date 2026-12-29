@@ -243,3 +243,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0242](0242-musica-baixa-na-apresentacao.md) | Música original do jogo em volume baixo durante apresentação e seleção | implementada | ui, performance | loop, preferências de áudio e handoff |
 
 | [0243](0243-nova-jornada-isolada-e-acervo-local.md) | Nova jornada sem herdar save do navegador e reparo de acervo local parcial | implementada | memorias, ui, processo | códigos, tutorial, personagem e conteúdo local |
+
+| [0244](0244-new-game-nas-configuracoes.md) | New game em Config com confirmação, código e limpeza local | implementada | ui, memorias, controles | confirmação, reinício, nome e isolamento do save |
