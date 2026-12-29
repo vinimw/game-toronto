@@ -10,24 +10,24 @@ import {MOTION_LAYERS,LOCKED_FILES} from '../src/memory-art.js';
 import {HINTS} from '../src/hints/hint-list.js';
 import {readFileSync} from 'node:fs';
 const memory=memories.find(m=>m.id==='street-grill'),shop=SHOPS.find(s=>s.id==='street-grill-bar');
-function setup(wallet=20){
+function setup(wallet=24){
  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)},gs=createGameState(storage);gs.state.wallet=wallet;
  const economy=createEconomy(gs),progression=createProgression(gs,{memories}),unlocks=[];economy.subscribe(e=>unlocks.push(...progression.handle(e).memories));
  return {gs,economy,progression,unlocks,storage};
 }
-test('Street Grill keeps existing menu and entrance, adding Matcha Beer at the beer price',()=>{
- assert.deepEqual(shop.products,['meal','soft-drink','matcha-beer']);assert.equal(shopAction(shop).mode,'menu');assert.equal(PRODUCTS['matcha-beer'].price,PRICES.beer);assert.equal(PRICES.beer,4);
+test('Street Grill keeps existing menu and entrance, adding Matcha Beer at $8',()=>{
+ assert.deepEqual(shop.products,['meal','soft-drink','matcha-beer']);assert.equal(shopAction(shop).mode,'menu');assert.equal(PRODUCTS['matcha-beer'].price,PRICES.matchaBeer);assert.equal(PRICES.matchaBeer,8);assert.equal(PRICES.beer,4);
  const landmarks=JSON.parse(readFileSync(new URL('../public/data/toronto-landmarks.json',import.meta.url)));assert.ok(resolveShops(spawnAnchors(landmarks)).find(p=>p.shop.id===shop.id));
 });
 test('only Matcha Beer at Street Grill unlocks legendary 13, debiting once per transaction',()=>{
  const {gs,economy,unlocks}=setup();
  for(const productId of ['meal','soft-drink'])assert.ok(economy.purchase({eventId:productId,locationId:shop.id,productId}).ok);
- assert.equal(unlocks.length,0);assert.equal(gs.state.wallet,6);
+ assert.equal(unlocks.length,0);assert.equal(gs.state.wallet,10);
  const event={eventId:'matcha-beer',locationId:shop.id,productId:'matcha-beer'};assert.ok(economy.purchase(event).ok);assert.equal(gs.state.wallet,2);assert.deepEqual(unlocks.map(m=>m.id),['street-grill']);assert.equal(economy.speedFactors().walk,3);
  assert.equal(economy.purchase(event).ok,false);assert.equal(gs.state.wallet,2);assert.equal(unlocks.length,1);
 });
 test('insufficient funds, café Matcha, other locations and uncommitted events do not unlock 13',()=>{
- const poor=setup(3);assert.equal(poor.economy.purchase({eventId:'poor',locationId:shop.id,productId:'matcha-beer'}).ok,false);assert.equal(poor.gs.state.wallet,3);assert.equal(poor.unlocks.length,0);
+ const poor=setup(7);assert.equal(poor.economy.purchase({eventId:'poor',locationId:shop.id,productId:'matcha-beer'}).ok,false);assert.equal(poor.gs.state.wallet,7);assert.equal(poor.unlocks.length,0);
  const other=setup();other.economy.purchase({eventId:'tea',locationId:shop.id,productId:'matcha'});other.economy.purchase({eventId:'elsewhere',locationId:'sake-bar-kushi',productId:'matcha-beer'});assert.equal(other.unlocks.length,0);
  for(const status of [undefined,'pending','failed'])assert.deepEqual(other.progression.handle({type:'purchase',locationId:shop.id,productId:'matcha-beer',status}).memories,[]);
 });
