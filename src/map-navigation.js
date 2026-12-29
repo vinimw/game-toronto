@@ -18,6 +18,7 @@ export const ISLAND_PLACES=Object.freeze({
 });
 // The Toronto Islands are reached by ferry from the Jack Layton Ferry Terminal: `ferry` is {terminal:{name,destination},islands:{placeId:'Centre Island'},
 // docks:[{name,destination}]} (the islands' docks, where the boat back leaves).
+// Spec 0246: counter and gates come from the scene registry; plan's ferryTicket selects purchase vs boarding.
 export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=null,services=[]){
   const sectors=world.city?.sectors??[];
   const playable=(x,z)=>world.bbox[0]<=x&&x<=world.bbox[2]&&world.bbox[1]<=z&&z<=world.bbox[3]||
@@ -156,7 +157,7 @@ export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=nul
   };
   const planner={
     // `walkOnly`: the route is on foot whatever its length (to a station, for example). `money`: what she can pay (a bus is left out without it).
-    plan(position,target,{money=Infinity}={}){
+    plan(position,target,{money=Infinity,ferryTicket='none'}={}){
       const direct=walk(position,target.destination);
       const onFoot=()=>({points:direct.points,mode:'walk',seconds:Math.round(seconds(direct)),steps:[`Walk ${distance(direct)} m to ${target.name}.`]});
       if(direct&&(target.walkOnly||direct.length<=tuning.walkOnlyMetres))return onFoot();
@@ -167,8 +168,13 @@ export function createMapNavigation(world,stations,tuning=ROUTE_TUNING,ferry=nul
       // `tail`: how many of its last steps are about what comes after).
       const island=islandOf(target);
       if(island){
-        const there=planner.plan(position,{name:ferry.terminal.name,destination:ferry.terminal.destination},{money});
-        if(there.points)return {...there,island:true,via:ferry.terminal,tail:2,steps:[...there.steps,`Buy a ticket and take the ferry to ${island}.`,`Then walk to ${target.name}.`]};
+        const gate=ferryTicket==='valid'?(ferry.gates??[]).find(g=>g.island===island):null;
+        const via=gate??ferry.counter??ferry.terminal;
+        const there=planner.plan(position,{name:via.name,destination:via.destination},{money});
+        const instruction=gate?`Board the ferry to ${island} with your ticket.`:
+          ferryTicket==='valid'?`Take your ticket to the boarding gate for ${island}.`:
+          `Buy a ticket and take the ferry to ${island}.`;
+        if(there.points)return {...there,island:true,via,tail:2,steps:[...there.steps,instruction,`Then walk to ${target.name}.`]};
       }
       // On an island and the place is not (a boat takes her to the mainland): on foot to the nearest ferry dock, the boat back, then the route from the terminal.
       const dock=(ferry?.docks??[]).map(d=>({d,walk:walk(position,d.destination)})).filter(x=>x.walk).sort((a,b)=>a.walk.length-b.walk.length)[0];

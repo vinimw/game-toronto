@@ -35,3 +35,7 @@ Implementada como acima.
 
 ## Atualização relacionada · 0245
 [0245](0245-rota-de-saida-do-high-park.md) acrescenta o trecho de saída do High Park para dicas/objetivos externos, preserva a missão junto ao portal e recalcula sua rota em Toronto após a travessia.
+
+
+## Nota posterior · 0246
+[0246](0246-rota-da-balsa-apos-comprar-ticket.md) faz a rota consultar o ticket atual: sem ticket leva ao balcão; após a compra leva ao portal de embarque correspondente, mesmo sem movimento, preservando o destino da ilha.

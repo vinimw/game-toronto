@@ -34,3 +34,7 @@ Implementada como acima.
 
 ## Notas posteriores
 *(append-only)*
+
+
+## Nota posterior · 0246
+[0246](0246-rota-da-balsa-apos-comprar-ticket.md) faz a rota consultar o ticket atual: sem ticket leva ao balcão; após a compra leva ao portal de embarque correspondente, mesmo sem movimento, preservando o destino da ilha.
