@@ -172,3 +172,11 @@ button.album-tile[aria-pressed=true] { box-shadow: 0 0 0 4px var(--kind), 0 0 0 
   .album-header h2 { font-size: 25px; }
 }
 @media (prefers-reduced-motion: reduce) { button.album-tile { transition: none; } }
+
+/* Spec 0240: home and Toronto have independent album numbering. */
+.album-collections { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.album-collections button { min-height: 44px; padding: 8px 16px; border: 1px solid #b9ad9a; border-radius: 22px; background: #fff8ed; color: #314a3e; font: inherit; cursor: pointer; }
+.album-collections button[aria-pressed=true] { background: #234a3c; color: #fff8ec; border-color: #234a3c; }
+.album-collections small { margin-left: 6px; opacity: .75; }
+.album-grid > li { position: relative; }
+.album-sequence { position: absolute; z-index: 1; top: 6px; left: 6px; min-width: 24px; padding: 3px 6px; border-radius: 10px; background: #fff8e8e8; color: #344639; font-size: 12px; font-weight: 700; text-align: center; pointer-events: none; }

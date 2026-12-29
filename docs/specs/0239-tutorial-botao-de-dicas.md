@@ -23,3 +23,8 @@ Duas etapas novas antes da cama, presentes no onboarding e no replay, com vozes 
 Roteiro versão 2: saves antigos mapeados pelo ID de sua etapa anterior, inclusive quando uma jornada é importada com o jogo aberto; flags vistas/conclusão preservadas. Não reinicia tutorial em save antigo sem onboarding. Skip e fallback de 8 s mantidos, sem destravar a casa ou coletar a cama. Nenhum asset, dependência ou custo novo de dica.
 
 Validação: 1.261 testes JavaScript completos aprovados, sem skips; 51 direcionados aprovados após o ajuste final da apresentação. Build e Pages aprovados. Chrome testou início novo até as etapas de dicas, lâmpada acessível sem sobreposição, clique/toque, prévia sem cobrança/missão, reload na lição, continuação até a memória da cama, lembrete sem sobrepor o diálogo real, confirmação de $15/cancelamento sem débito, replay e movimento reduzido. Capturas em artifacts/reviews/tutorial-hints (ignoradas). Celular físico não testado. PR para revisão, sem merge.
+
+
+## Notas posteriores
+
+- 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.

@@ -117,3 +117,5 @@ Memória 15 aberta pela compra do Ddujjonku na Kream, com cartão em três idiom
 - 0235 acrescenta a dica e os arquivos selados da memória 29 seguindo o mesmo catálogo; Kream permanece inalterado.
 
 - 0239 ensina o botão e as regras de dicas no tutorial, sem cobrar nem iniciar trabalho durante a demonstração; economia/confirmação e missão real preservadas.
+
+- 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.

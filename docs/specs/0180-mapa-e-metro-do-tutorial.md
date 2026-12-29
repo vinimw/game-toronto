@@ -34,3 +34,5 @@ Arquivos: `src/metro.js`, `src/metro-map.js`, `src/styles.css`, `src/game-state.
 *(append-only)*
 
 - 0239 torna o lembrete após a cama explícito sobre a lâmpada e o preço; tocar no botão dispensa o lembrete antes do fluxo real para evitar sobreposição.
+
+- 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.

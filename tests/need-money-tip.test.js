@@ -186,7 +186,7 @@ test('spec 0183 + paid hints: one objective at a time; neither flow replaces the
 
 test('Objectives never lists the Kream errand twice: with its own main objective, the secondary entry is hidden',()=>{
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.match(source,/\(kreamMission\.active\(\)&&!kreamBusy\(\)\?`<div class="objective-section"><h3>Secondary mission/);
+  assert.match(source,/\(!cityIntro\.hintsLocked\(\)&&kreamMission\.active\(\)&&!kreamBusy\(\)\?`<div class="objective-section"><h3>Secondary mission/);
 });
 
 test('Objectives lists each goal once: Kream errand (pending, pickup, return) and a paid hint (work, found place)',()=>{

@@ -53,7 +53,7 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
     core.position.y=.95;
     ring.rotation.x=-Math.PI/2;ring.position.y=.045;
     // The lit patch of ground the player steps on, as wide as the memory's reach.
-    if(!hasAura(memory)){marker.add(ring,core);scene.add(marker);markers.push({memory,legacy:true,core,ring});continue;}
+    if(!hasAura(memory)){marker.add(ring,core);scene.add(marker);markers.push({memory,group:marker,legacy:true,core,ring});continue;}
     glow??=glowTexture();beam??=beamTexture();card??=postcardTexture();
     const pad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),additive(glow,0xffd98a));
     pad.rotation.x=-Math.PI/2;pad.position.y=.05;pad.scale.setScalar(memory.radius*2.1);pad.renderOrder=2;
@@ -70,8 +70,9 @@ export function addMemoryMarkers(scene,points,terrain,heightAt=null){
     scene.add(marker);
     markers.push({memory,x,z,group:marker,core,postcard,ring,pad,column,halo,motes,object,baseY:marker.position.y});
   }
-  return (time,[px,pz]=[Infinity,Infinity],isUnlocked=()=>false,camera=null)=>{
+  return (time,[px,pz]=[Infinity,Infinity],isUnlocked=()=>false,camera=null,isAvailable=()=>true)=>{
     for(const m of markers){
+      m.group.visible=Boolean(isAvailable(m.memory));if(!m.group.visible)continue;
       if(m.legacy){m.core.position.y=.95+Math.sin(time*1.7)*.09;m.core.rotation.y=time*.65;m.ring.material.opacity=.53+Math.sin(time*1.7)*.12;continue;}
       const open=isUnlocked(m.memory.id);
       // In the city the ground is the pavement and the sector may stream in late, so the height is looked up again while the player is near (spec 0152).

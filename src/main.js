@@ -37,6 +37,10 @@ import {createWorldMarkers} from './world-markers.js';
 import {homeEntry} from './parkwood.js';
 import {HOME_ID,HOME_NAME} from './home/home-layout.js';
 import {COFFEE,HOME_MENUS,createHomeActions,homeMenuMarkup} from './home/home-actions.js';
+import {collectionOf} from './memory-collections.js';
+import {createCityIntro,cityIntroEnrollmentAllowed,CITY_INTRO_PREFIX} from './tutorial/city-intro.js';
+import {createCityIntroUi} from './tutorial/city-intro-ui.js';
+import {BED_MEMORY} from './tutorial/tips.js';
 import {createTutorial,beginJourney,homeMemoryPoints,homeOfferWhileLocked,markerUnlocked,LOCK_TOAST} from './tutorial/tutorial.js';
 import {createTutorialUi} from './tutorial/tutorial-ui.js';
 import {createNeedMoneyTip} from './tutorial/need-money-tip.js'; // spec 0183
@@ -94,7 +98,7 @@ import {BILLY_BISHOP_REGION} from './exhibition-place.js';
 // Spec 0133: the airport region is the same city, opened at another entry.
 const isCityRegion=id=>id==='toronto'||id===BILLY_BISHOP_REGION;
 import {loadRegion} from './scenes/load-region.js';
-import {createGameState} from './game-state.js';
+import {createGameState,readSave} from './game-state.js';
 import {memoryAvailableAt,memoryHoursNotice} from './memory-time.js';
 import {gameClock,parseHour} from './game-clock.js'; // Spec 0153
 import {snowTheme,parseSnowFlag,wantsSnow,SNOW_RULE} from './snow-theme.js'; // Spec 0172
@@ -193,14 +197,25 @@ const avatar=handoff?.avatar??createCharacter(new THREE.Group(),{greeting:greeti
 const player=new PlayerController();
 // Spec 0126: the journey of this browser (name, code) and its storage; from here on the live state is what it saves.
 const journey=pageJourney();
+const newCityJourney=cityIntroEnrollmentAllowed(readSave(journey.storage).saved);
 const gameState=createGameState(journey.storage);
+const cityIntro=createCityIntro({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked:id=>gameState.state.unlockedMemories.includes(id)});
+const memoryAllowed=memory=>cityIntro.allowed(memory);
+let modalMemoryId=null,activeShopId=null;
 // Spec 0238: resume the journey clock; only active admin may override it through hour/hold test links.
 gameClock.restore(gameState.state.progress.clock);
 if(adminOn()&&flags.has('hour')){const hour=parseHour(flags.get('hour'));if(hour!==null)gameClock.setHour(hour,{hold:flags.has('hold')});}
 // Specs 0172/0238: manual Snow preference and links require active admin. Automatic story rules remain independent.
 const snowLink=parseSnowFlag(flags.get('snow')),snowfall=createSnowfall({count:/iPhone|iPad|Android/i.test(navigator.userAgent)?1800:3600});
-const snowWanted=()=>wantsSnow({setting:adminOn()&&settings.get('snow'),link:adminOn()?snowLink:null,rule:SNOW_RULE,state:gameState.state});
+const snowWanted=()=>cityIntro.active()||wantsSnow({setting:adminOn()&&settings.get('snow'),link:adminOn()?snowLink:null,rule:SNOW_RULE,state:gameState.state});
 snowTheme.set(snowWanted(),{instant:true});
+function applyCityIntroHour(){
+  const hour=cityIntro.pendingHour();if(hour===null)return;
+  gameClock.setHour(hour,{hold:false});gameState.state.progress.clock=gameClock.save();
+  if(cityIntro.completed()){snowTheme.set(false);if(adminOn())settings.set('snow',false);}
+  cityIntro.acknowledgeHour();
+}
+applyCityIntroHour();
 journey.attach({read:gameState.snapshot,replace(save){gameState.replace(save);showJourneyChanges();}});
 const isUnlocked=id=>gameState.state.unlockedMemories.includes(id);
 // Specs 0106 (V16 to V18): the wallet and transactions, the memory/achievement engine and the delivery jobs share this one save.
@@ -208,7 +223,7 @@ const economy=createEconomy(gameState);
 const demoFixtures=demoEnabled(location.search);
 const albumMemories=demoFixtures?[...memories,...DEMO_MEMORIES]:memories;
 const albumAchievements=demoFixtures?DEMO_ACHIEVEMENTS:[];
-const progression=createProgression(gameState,{memories:albumMemories,achievements:albumAchievements});
+const progression=createProgression(gameState,{memories:albumMemories,achievements:albumAchievements,canUnlock:memoryAllowed});
 let backpackSynced=false,backpackTried=null,backpackWaits=0,jobs=null,worldMarkers=null,placedShops=[],jobPositions={},worldMarkerList=[],nearWorld=null,lastWorldAction=0,previousNavigation=null;
 const money=n=>'$'+n;
 const inputs={keys:new Set(),joystickX:0,joystickY:0,runMode:false};
@@ -600,6 +615,7 @@ function showStationObjective(city,scene=null){
 const mainObjective=createMainObjective({progress:()=>gameState.state.progress,save:()=>gameState.save()});
 function toggleObjectiveRoute(on=null){
   const target=mainObjective.target();if(!target||world?.home)return false;
+  if(target.cityIntro&&on!==false)cityIntro.accept();
   const shown=navigation?.target.id===target.id;
   if(shown&&on!==true)navigation=null;else if(!shown){stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};}
   navigationAt=null;minimapFrame=null;
@@ -639,7 +655,7 @@ function updateStationObjective(position){
   if(!stationObjective)return;
   const main=mainObjective.current();
   if(main&&!manager.loading){
-    if(mainObjective.reached(position)&&mainObjective.complete()){showToast(main.reached,6500);renderObjective();}
+    if(main.completeOn!=='memory'&&mainObjective.reached(position)&&mainObjective.complete()){showToast(main.reached,6500);renderObjective();}
     else $('objective-distance').textContent='· '+Math.round(Math.hypot(main.destination[0]-position[0],main.destination[1]-position[1]))+' m';
   }
   for(const arrival of manager.loading?[]:reachedArrivals(arrivalList,position,hasArrived)){
@@ -682,14 +698,18 @@ function updateOverlay(){
   const active=mapOpen?'map-panel':modalOpen?'modal-layer':null;
   for(const child of $('app').children)child.inert=Boolean(active&&child.id!==active&&child.id!=='map-backdrop'&&!child.classList.contains('tip-card')&&!child.classList.contains('admin-confirm')); // spec 0180: the tip over the subway map stays clickable
 }
-function showModal(html){
+function showModal(html,{memoryId=null}={}){
   if(manager.loading||mapOpen)return;
+  if(modalMemoryId&&modalMemoryId!==memoryId)leftCityIntroMemory(modalMemoryId);
+  modalMemoryId=memoryId;activeShopId=null;
   if(!modalOpen)modalTrigger=document.activeElement;
   modalOpen=true;$('modal-content').innerHTML=html;$('modal-layer').classList.remove('hidden');
   controls.reset();updateOverlay();$('modal-close').focus({preventScroll:true});
 }
 function closeModal(){
   if(!modalOpen)return;
+  const closedMemory=modalMemoryId;modalMemoryId=null;activeShopId=null;
+  if(closedMemory)leftCityIntroMemory(closedMemory);
   endEntrance?.();postcardSounds?.stop(.25);
   modalOpen=false;subwayView=null;$('modal-layer').classList.add('hidden');updateOverlay();
   if(ferryTransport?.state===FERRY_STATES.selecting)ferryTransport.close();
@@ -716,9 +736,10 @@ function playEntrance(box){
   endEntrance=whole=>{if(whole!==true)postcardSounds?.stop();clearTimeout(timer);for(const type of events)layer.removeEventListener(type,skip,true);card.classList.remove('postcard-entering');endEntrance=null;};
 }
 function showMemory(memory,{firstOpening=false,entrance=false}={}){
+  if(!memoryAllowed(memory)){showToast('Complete the current introduction memory first.',3500);return;}
   endEntrance?.();
   showModal(memoryMarkup(memory,firstOpening,{language:settings.get('memoryLanguage'),
-    entrance:entrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches,preview:postcardPreview}));
+    entrance:entrance&&!matchMedia('(prefers-reduced-motion: reduce)').matches,preview:postcardPreview}),{memoryId:memory.id});
   const box=$('modal-content');
   showPictures(box);
   box.closest('.modal-card').scrollTop=0;
@@ -738,12 +759,14 @@ function showAlbum(selected){
   postcardSounds?.stop(.25);
   showModal('');
   mountAlbum($('modal-content'),{memories:albumMemories,achievements:albumAchievements,state:gameState.state,
-    language:settings.get('memoryLanguage'),selected,onOpen:memory=>showMemory(memory),
-    admin:adminOn,onUnlock:async memory=>{
+    language:settings.get('memoryLanguage'),selected,collection:selected?collectionOf(albumMemories.find(memory=>memory.id===selected)):(world?.home?'home':'toronto'),onOpen:memory=>showMemory(memory),
+    admin:()=>adminOn()&&!cityIntro.hintsLocked(),onUnlock:async memory=>{
+      if(cityIntro.hintsLocked())return false;
       const yes=await adminConfirm.ask({title:'Unlock this memory?',body:'Admin mode: the memory opens in your album as if you had found it.',yes:'Unlock'});
       if(!yes||!gameState.unlockMemory(memory.id))return false;
       updateMemoryProgress();return true;
     },onLock:async memory=>{
+      if(cityIntro.hintsLocked())return false;
       const yes=await adminConfirm.ask({title:'Lock this memory again?',body:'Admin mode: the memory goes back to a locked block, as if it had never been found.',yes:'Lock again'});
       if(!yes||!gameState.lockMemory(memory.id))return false;
       updateMemoryProgress();return true;
@@ -1210,22 +1233,59 @@ let homeDoor=null,outdoorCamera=null;
 // Spec 0129: the phone offers the farewell ride once the memories are found (or a test link opens it).
 const farewellFlagValue=farewellFlag(flags.get('farewell'));
 // Spec 0182: the tutorial of a new player. The state lives in the save (`progress.tutorial`); the card is drawn over the game.
-const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked});
+const tutorial=createTutorial({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,allowLeaveTip:()=>!cityIntro.enrolled()});
 const tutorialLocksHome=()=>Boolean(world?.home)&&tutorial.locksHome();
 // While the house is locked the bed is the only memory in it.
-const memoryPointsNow=()=>homeMemoryPoints(stats?.memoryPoints??[],tutorialLocksHome());
+const memoryPointsNow=()=>homeMemoryPoints((stats?.memoryPoints??[]).filter(point=>memoryAllowed(point.memory)),tutorialLocksHome());
 // Memories that open by sitting (Riverdale) glow like the others but have no "open" press.
 const pressablePoints=()=>memoryPointsNow().filter(point=>!point.memory.sitOnly);
 const tutorialUi=createTutorialUi({root:$('app'),tutorial,touch:mobile,atHome:()=>Boolean(world?.home),
   position:()=>[avatar.root.position.x,avatar.root.position.z],looking:()=>controls.isCameraDragging(),
   modalOpen:()=>modalOpen,mapOpen:()=>mapOpen,loading:()=>manager.loading,subwayView:()=>subwayView,
-  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds'),
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds'),guidedCity:()=>cityIntro.enrolled(),
   onLeaveTip:tip=>{if(tip.objective&&mainObjective.give(tip.objective)){renderObjective();showToast('New objective: '+mainObjective.current().text,5000);}}});
 // Spec 0183: the "you need money" offer, for a purchase she cannot pay. Only Kream calls it for now. With no objective yet it offers to start a delivery and, if she
 // accepts, makes the nearest pickup (the gold ? on the map) the main objective, with its route drawn on the map. With an objective or a job already running: no offer.
 const moneySound=createMoneySound({volume:()=>settings.get('soundVolume'),enabled:()=>settings.get('sounds')}); // Spec 0231: the sound of a delivery's pay
 const deliveryOffer=createDeliveryOffer({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')}); // Spec 0231
 const moneyTip=createNeedMoneyTip({root:$('app'),touch:mobile,volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
+// Spec 0240: the guide has its own card, so the disabled paid-hint system never owns the introduction.
+function clearCityIntroRoute(){
+  if(!navigation?.target.cityIntro)return;
+  stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;renderNavigationSteps();
+}
+function ensureCityIntroObjective(){
+  const back=manager.active?.id!=='toronto'?manager.active?.portals.find(portal=>portal.target?.region==='toronto'):null;
+  const target=cityIntro.objective(go=>back?.position??hintPlace(go));
+  if(back&&target){target.place.name='Back to Toronto';target.place.text='Introduction · return to Toronto for '+cityIntro.step().name;}
+  if(!target){mainObjective.clearIf(CITY_INTRO_PREFIX);return;}
+  const current=mainObjective.current();
+  if(gameState.state.progress.mainObjective?.id===target.id&&current&&current.destination.every((value,index)=>value===target.place.destination[index]))return;
+  mainObjective.give(target.id,target.place);renderObjective();
+}
+function leftCityIntroMemory(id){
+  if(!cityIntro.closeMemory(id))return;
+  clearCityIntroRoute();mainObjective.clearIf(CITY_INTRO_PREFIX);applyCityIntroHour();ensureCityIntroObjective();
+}
+function renderHintAccess(){
+  const preview=Boolean(world?.home&&tutorial.tip?.hintLesson);
+  const locked=cityIntro.hintsLocked()&&!preview,button=$('btn-hints');
+  button.disabled=locked;button.title=locked?'Hints unlock after the Toronto introduction':'Ask for a hint';
+}
+function syncCityIntro(){
+  if(cityIntro.hintsLocked()&&navigation?.target.hint)dropHintRoute();
+  if(manager.active?.id==='toronto'&&!world?.home&&!manager.loading&&cityIntro.start())snowTheme.set(true,{instant:true});
+  applyCityIntroHour();
+  if(cityIntro.active())ensureCityIntroObjective();
+}
+const cityIntroUi=createCityIntroUi({root:$('app'),intro:cityIntro,shopId:()=>activeShopId,position:()=>[avatar.root.position.x,avatar.root.position.z],
+  ready:()=>Boolean(manager.active)&&!world?.home&&!manager.loading&&!modalOpen&&!mapOpen&&!metroBusy&&!ferryBusy&&!farewellRide&&
+    ![...$('app').querySelectorAll('.tip-card:not(.hidden)')].some(card=>card!==cityIntroUi.card.element),
+  hasRoute:()=>Boolean(cityIntro.step()&&navigation?.target.id==='objective:'+CITY_INTRO_PREFIX+cityIntro.step().id),
+  route:()=>{ensureCityIntroObjective();toggleObjectiveRoute(true);},
+  credit:(amount,eventId)=>economy.credit(amount,{eventId,reason:'city-intro'}),
+  onGift:()=>{moneySound.play();renderWallet();const balance=$('modal-content').querySelector('.wallet-pill');if(balance)balance.textContent=money(economy.balance());},
+  volume:()=>settings.get('soundVolume'),soundsOn:()=>settings.get('sounds')});
 // Spec 0218: the help for the first café drink: he explains the inventory, guides the first drink, then gives one on the house.
 const coffeeHelp=createCoffeeHelp({progress:()=>gameState.state.progress,save:()=>gameState.save(),grant:id=>gameState.addItem(id)});
 const coffeeHelpUi=createCoffeeHelpUi({root:$('app'),help:coffeeHelp,touch:mobile,covered:()=>modalOpen||mapOpen||manager.loading,
@@ -1239,6 +1299,7 @@ function giveKreamObjective(id,place,message){
 }
 // `kind`: 'first' (cannot pay at the counter), 'again' (a delivery is done, still short), 'return' (enough money, back to the shop). Returns false when it cannot offer.
 function kreamOffer(kind){
+  if(cityIntro.hintsLocked())return false;
   const product=PRODUCTS.ddujjonku,shop=placedShops.find(p=>p.shop.id==='kream');
   if(!shop||jobs?.active?.()||(kind!=='info'&&!kreamOwnsObjective()))return false;
   const at=[avatar.root.position.x,avatar.root.position.z],common={shopName:'Kream',productName:product.name,kind,stay:kind!=='first',position:at,missing:Math.max(0,product.price-economy.balance())};
@@ -1256,6 +1317,7 @@ function kreamOffer(kind){
 if(isUnlocked('kream')){kreamMission.finish();if(isKreamObjectiveId(gameState.state.progress.mainObjective?.id)){mainObjective.clearIf(KREAM_OBJECTIVE_PREFIX);}}
 // A purchase at Kream failed for lack of money: step 1 again, wherever the mission was (it also covers money spent on the way back).
 function moneyTipFor(shop,productId){
+  if(cityIntro.active())return;
   if(shop.id!=='kream'||!PRODUCTS[productId]?.price)return;
   // Once the memory is found the errand is over: a failed purchase only says where work is (no mission, no objective).
   if(kreamMission.done()||isUnlocked('kream')){kreamOffer('info');return;}
@@ -1281,7 +1343,7 @@ const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>setting
 const coyoteEncounter=createCoyoteEncounter({progress:()=>gameState.state.progress,save:()=>gameState.save(),
   notice:kind=>showHintCard('coyotes-'+kind,COYOTE_NOTICES[kind],{pose:kind==='warning'?'point':'playful'})});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
-  spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
+  spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id),enabled:()=>!cityIntro.hintsLocked()});
 // Spec 0194: older saves kept the hint as the main objective; it now has its own route, so that entry is dropped (the hint itself stays).
 mainObjective.clearIf(HINT_MISSION_PREFIX);
 // Dev-only test link: `?hint=second-cup&objective=streetcar` starts with that paid hint active and the streetcar main objective at the same time (spec 0194).
@@ -1351,6 +1413,7 @@ function nearestGiver(){
   return worldMarkerList.filter(m=>m.kind==='giver'&&m.at).sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0]??null;
 }
 function startHintWork(){
+  if(cityIntro.hintsLocked())return;
   if(!hints.startWork())return;
   const giver=nearestGiver();
   if(giver)giveHintMission(hints.workMission({name:giver.name,at:giver.at}));
@@ -1361,6 +1424,7 @@ function showHintCard(id,text,{primary,secondary=null,who='him',pose='explain'}=
   hintDialog.show({id:'hint-'+id+'-'+Date.now(),text,primary:primary??{label:'Got it',run:()=>{}},secondary,who,pose,position:avatarAt()});
 }
 function payForHint(){
+  if(cityIntro.hintsLocked())return;
   const result=hints.pay(economy.nextEventId('hint'));
   if(!result.ok){
     if(result.code==='blocked')showHintCard('blocked',HINT_LINES.blocked({place:result.hint?.place??'your last hint'}),{pose:'playful'});
@@ -1374,10 +1438,12 @@ function payForHint(){
 function askHint(){
   if(manager.loading||modalOpen||mapOpen||farewellRide)return;
   if(tutorialUi.hintButton())return; // Spec 0239: guided preview, no payment or work mission
+  if(cityIntro.hintsLocked())return;
   if(tutorial.tip){showToast('Finish the tips first. Then you can ask me for a hint.',3500);return;}
   // The Kream errand has the objective (the GPS): a hint waits until she is done with it.
   if(kreamBusy()){showHintCard('kream-busy',['You are in the middle of the Kream errand. Finish it, then ask me for a hint.'],{pose:'playful'});return;}
   const answer=hints.request();
+  if(answer.kind==='disabled')return;
   if(answer.kind==='none')return showHintCard('none',HINT_LINES.none());
   if(answer.kind==='blocked')return showHintCard('blocked',HINT_LINES.blocked({place:answer.hint?.place??'your last hint'}),{pose:'playful'});
   if(answer.kind==='pay')return showHintCard('pay',HINT_LINES.pay(),{primary:{label:`Pay $${hints.price}`,run:payForHint},secondary:{label:'Never mind',run:()=>{}}});
@@ -1387,7 +1453,7 @@ function askHint(){
 $('btn-hints').addEventListener('click',askHint);
 // The money for the hint arrived (a delivery paid): while the mission is active she is told, and can spend it right away.
 economy.subscribe(event=>{
-  if(event.type==='credit'&&hints.readyToPay()&&!hintDialog.visible)
+  if(event.type==='credit'&&!cityIntro.hintsLocked()&&hints.readyToPay()&&!hintDialog.visible)
     setTimeout(()=>{if(hints.readyToPay())showHintCard('enough',HINT_LINES.enough(),{pose:'thumb',primary:{label:`Pay $${hints.price}`,run:payForHint},secondary:{label:'Not yet',run:()=>{}}});},1800);
 });
 // The memory of a paid hint was found: the mission is over.
@@ -1424,6 +1490,7 @@ function updateSitTip(blocked){
 function startTutorialIfNew(){
   // Spec 0181: test link, the bed memory is found and she walks out of the door, where the tip about the streetcar waits.
   if(flags.get('tutorial')==='leave'){tutorial.start();gameState.unlockMemory(BED_MEMORY);updateMemoryProgress();void leaveHome();return;}
+  if(newCityJourney&&tutorial.isNewPlayer(gameState.state))cityIntro.enroll();
   // A new player starts with an empty wallet; `?tutorial=1` (test link) starts it again for anyone.
   if(beginJourney(tutorial,gameState.state,{force:flags.get('tutorial')==='1'}))renderWallet();
 }
@@ -1492,6 +1559,7 @@ async function leaveHome(){
     }}));
   }catch(error){console.error('The city did not come back:',error);showToast('Could not open the door. Check your connection and try again.',5000);return;}
   boundaryToastAt=performance.now();
+  if(cityIntro.start()){snowTheme.set(true,{instant:true});ensureCityIntroObjective();}
   if(cancelled)showToast('You left before it was ready. Nothing was charged.',3500);
 }
 function runHomeAction(id){
@@ -1780,11 +1848,13 @@ function buyProduct(shop,productId,{fromMenu=false}={}){
   if(result.ok)announceUnlocks(result.message,3600);else{showToast(result.message,3200);if(result.code==='insufficient-funds')moneyTipFor(shop,productId);}
 }
 function showShopMenu(shop,message=null){
-  const reward=memories.find(memory=>memory.trigger?.type==='purchase'&&memory.trigger.locationId===shop.id&&!isUnlocked(memory.id));
+  const reward=memories.find(memory=>memory.trigger?.type==='purchase'&&memory.trigger.locationId===shop.id&&!isUnlocked(memory.id)&&memoryAllowed(memory));
   if(reward)postcardSounds?.prepare(rarityOf(reward));
   showModal(shopMenuMarkup(shop,{wallet:economy.balance(),message,effects:economy.effects}));
+  activeShopId=shop.id;
   for(const button of $('modal-content').querySelectorAll('[data-buy]'))button.onclick=()=>{if(!frozenAction())buyProduct(shop,button.dataset.buy,{fromMenu:true});};
   $('modal-content').querySelector('[data-buy]')?.focus({preventScroll:true});
+  cityIntroUi.shopOpened(shop.id);
 }
 // Spec 0231: the courier at the stand speaks in a tip card (Accept or Decline), not in a window.
 function showJobOffer(pointId){
@@ -1824,7 +1894,7 @@ function showObjectives(confirming=false,message=''){
   const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.id===mainObjective.target()?.id);
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
     (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button>${kreamBusy()?' <button type="button" data-kream-leave>Leave mission</button>':''}</div></div>`:'')+
-    (kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button> <button type="button" data-kream-leave>Leave mission</button></div></div>`:'')+
+    (!cityIntro.hintsLocked()&&kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button> <button type="button" data-kream-leave>Leave mission</button></div></div>`:'')+
     `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection(`<button type="button" class="primary" data-hint-route>${navigation?.target.hint?'Hide route':'Show route on map'}</button> `)+
     (message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');
@@ -2133,7 +2203,7 @@ function updateNavigation(position){
     if(next)navigation={target:next,points:null,steps:['Calculating route…']};
   }
   // Spec 0130: arriving at the chosen place takes the route, the minimap ring and the instruction card away.
-  if(navigation&&!navigation.target.job&&navigation.target.destination&&
+  if(navigation&&!navigation.target.job&&!navigation.target.cityIntro&&navigation.target.destination&&
     Math.hypot(position[0]-navigation.target.destination[0],position[1]-navigation.target.destination[1])<=Math.max(10,navigation.target.arrivalRadius??0)){
     const wasPin=navigation.target.pin;
     stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;
@@ -2431,7 +2501,7 @@ function drawExpandedMap(){
   const drawStart=performance.now();
   ensureMapDetail(world,refreshMapDetail);
   $('map-zoom').classList.toggle('hidden',!world.city?.corridor);
-  const known=stats.memoryPoints.filter(({memory})=>gameState.state.discoveredMemories.includes(memory.id));
+  const known=stats.memoryPoints.filter(({memory})=>memoryAllowed(memory)&&gameState.state.discoveredMemories.includes(memory.id));
   const position=[avatar.root.position.x,avatar.root.position.z];
   updateNavigation(position);
   mapView=drawLocalMap(expandedCanvas,world,manager.active.portals,position,
@@ -2931,9 +3001,9 @@ function animate(now){
     thumbsUpReviewCamera=null;
   }
   speedPanel.update(motion.speed);
-  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(id=>isUnlocked(id)||seatHides(id),tutorialLocksHome()),camera);
+  stats.animateMemoryMarkers(clock,[avatar.root.position.x,avatar.root.position.z],markerUnlocked(id=>isUnlocked(id)||seatHides(id)||!memoryAllowed(memories.find(memory=>memory.id===id)??{id}),tutorialLocksHome()),camera,memory=>memoryAllowed(memory)&&(!tutorialLocksHome()||memory.id===BED_MEMORY));
   updateMemoryAura(dt,blocked);
-  tutorialUi.update();coffeeHelpUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);deliveryOffer.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
+  syncCityIntro();tutorialUi.update();renderHintAccess();cityIntroUi.update();coffeeHelpUi.update();moneyTip.update([avatar.root.position.x,avatar.root.position.z]);deliveryOffer.update([avatar.root.position.x,avatar.root.position.z]);hintDialog.update(avatarAt());
   stats.updatePortals?.(dt,[avatar.root.position.x,avatar.root.position.z]);
   worldMarkers?.update(clock,[avatar.root.position.x,avatar.root.position.z],{wanted:markerWanted,heightAt:(x,z)=>stats.standAt?.(x,z)??stats.terrain?.at(x,z)??0});
   if(now-hudCheckedAt>250){hudCheckedAt=now;applyEffects();updateJobHud();syncHints();}
@@ -3065,6 +3135,7 @@ function showSaveNotice(kind){
 // What came from another device, shown without moving her.
 function showJourneyChanges(){
   if(!manager.active)return; // still loading: the first scene draws all of it
+  cityIntro.reconcile();applyCityIntroHour();ensureCityIntroObjective();
   updateMemoryProgress();renderBagCount();renderWallet();applyEffects(true);
   if(stationObjective)renderObjective();
   if(jobs){jobs.reconcile();renderBagCount();refreshWorld();}

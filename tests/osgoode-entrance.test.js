@@ -10,13 +10,14 @@ const root=new URL('../',import.meta.url);
 const read=async path=>JSON.parse(await readFile(new URL(path,root)));
 const inside=(p,r)=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [ax,az]=r[i],[bx,bz]=r[j];if((az>p[1])!==(bz>p[1])&&p[0]<(bx-ax)*(p[1]-az)/(bz-az)+ax)hit=!hit;}return hit;};
 
-for(const [id,sectorId] of [['osgoode-station','31_0'],['queens-park-station','30_-5']])test(id+': the portal opens along the wall normal and stands clear of every wall',async()=>{
+for(const [id,sectorId] of [['osgoode-station','31_0'],['queens-park-station','30_-5'],['sheppard-yonge-station','21_-62']])test(id+': the portal opens along the wall normal and stands clear of every wall',async()=>{
   const city=await read('public/data/toronto-city.osm.json');
   const sector=await read(`public/data/toronto-context/toronto_${sectorId}.json`);
   const station=city.corridorStations.find(s=>s.id===id);
   const main=station.entrances.find(e=>e.main),door=main.door;
   assert.ok(door,'the door is on the wall');
-  const out=main.toRoad,rings=sector.buildings.map(b=>b.points);
+  const shops=id==='sheppard-yonge-station'?(await read('public/data/toronto-landmarks.json')).landmarks.filter(l=>l.id==='shop-111776347'):[];
+  const out=main.toRoad,rings=[...sector.buildings,...shops].map(b=>b.points);
   const host=rings.find(r=>r.some((a,i)=>nearSegment(door,a,r[(i+1)%r.length])<.05));
   assert.ok(host,'the door is on a building outline');
   // Outward from the wall: a point a metre out is not inside the host; the wall's edge is perpendicular to `out`.

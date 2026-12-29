@@ -52,7 +52,7 @@ export function matches(trigger,event){
   }
 }
 
-export function createProgression(gs,{memories=[],achievements=[],now=()=>new Date().toISOString()}={}){
+export function createProgression(gs,{memories=[],achievements=[],now=()=>new Date().toISOString(),canUnlock=()=>true}={}){
   const state=gs.state;
   const unlocked=id=>state.unlockedMemories.includes(id);
   const seenList=()=>{const p=state.progress;if(!Array.isArray(p.seenEvents))p.seenEvents=[];return p.seenEvents;};
@@ -74,7 +74,7 @@ export function createProgression(gs,{memories=[],achievements=[],now=()=>new Da
     for(let i=0;i<queue.length&&i<20;i++){
       const current=queue[i];
       for(const def of memories){
-        if(!def.trigger||unlocked(def.id)||!matches(def.trigger,current)||!prerequisitesMet(def))continue;
+        if(!canUnlock(def)||!def.trigger||unlocked(def.id)||!matches(def.trigger,current)||!prerequisitesMet(def))continue;
         if(gs.unlockMemory(def.id)){out.memories.push(def);queue.push({type:'memory',id:def.id});}
       }
       for(const def of achievements){
