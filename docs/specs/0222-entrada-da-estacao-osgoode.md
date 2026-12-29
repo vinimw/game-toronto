@@ -32,3 +32,5 @@ Osgoode e Queen's Park abrem para fora da parede, com a moldura e os letreiros i
 
 ## Notas posteriores
 *(append-only)*
+
+- 0240: revisão do percurso da introdução corrige também a entrada principal Sheppard Centre: ajuste externo pela normal da parede, portal e chegada caminháveis, preservando as outras entradas.

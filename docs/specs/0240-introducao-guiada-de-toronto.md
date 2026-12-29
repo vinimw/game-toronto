@@ -1,7 +1,7 @@
 # 0240 · Introdução obrigatória de Toronto para jornadas novas
 
 - Status: implementada
-- Área: memorias, ui, controles, render
+- Área: memorias, ui, controles, render, mapa-dados
 - Depende de: 0182/0180/0181 (tutorial/casa/objetivos), 0183 (dicas e compras), 0162 (relógio), 0172 (neve), 0125 (álbum), 0236/0238/0239
 - Afeta: elegibilidade de memórias, marcadores, compras/progressão, objetivos/rotas, guia, neve/horários, álbum/ordem e saves
 - Specs lidas: INDEX, README e código atual de tutorial, dicas, objetivos, álbum, progressão, relógio, marcadores, compras e merge de jornadas; 0182, 0180, 0183, 0162, 0172, 0238 e 0239.
@@ -38,3 +38,12 @@ O dono encontrou uma missão de Churchill Park quando apenas EC deveria aparecer
 A revisão também remove o bypass automático de elegibilidade pelo modo admin: testar teleporte/horário não revela outras memórias ou missões durante a etapa EC. Cartas já coletadas ainda podem ser relidas; gerenciamento admin de desbloquear/rebloquear cartas fica suspenso até terminar a introdução, para não permitir atalhos pelo álbum. Teleporte e controles de teste permanecem disponíveis.
 
 Validação da correção: 1.273 testes JS passaram; 54 testes focados de introdução/dicas/Kream/admin passaram após os ajustes finais. Build e verificação Pages passaram. Chrome com admin ativo e save contendo dica paga `park-bench`: Objetivos mostrou apenas EC como memória, nenhuma missão/rota Churchill restaurada, somente marcador EC visível; álbum sem botões de desbloqueio/rebloqueio; reload preservou essas regras; a dica paga voltou apenas após a conclusão da introdução.
+
+## Revisão · acesso Sheppard–Yonge no percurso ao Parker
+O dono encontrou a entrada principal da Sheppard–Yonge dentro do prédio, ao seguir o roteiro MUJAE → Parker. Specs adicionais lidas: 0109, 0068 e 0222. A revisão permanece nesta spec/PR da introdução, conforme a regra de uma spec por PR. Depende de: dados OSM arquivados e projeção local do importador, chegada segura de 0068 e ajuste pela normal de parede de 0222. Afeta: configuração da estação no importador, registro publicado de Sheppard–Yonge, portal, destino de rota e chegada.
+
+Decisão: incluir a entrada principal no ajuste já existente (`indoor: strict`, `wall_out`, `snap`), movendo aura e chegada para o lado externo da fachada, com folga para caminhar. Preservar as demais entradas e as coordenadas OSM de origem; a posição jogável é uma adaptação de acesso, sem afirmar uma nova porta real. Alternativas descartadas: remover colisão, mover o prédio ou fazer um ajuste visual sem corrigir os dados usados por portal/GPS/chegada. Validar o registro contra o mesmo cálculo do importador, caminho até o portal, interação e viagem no navegador.
+
+Resultado do acesso: entrada jogável de `[4368.12, -12233.04]` para `[4363.18, -12231.55]`, chegada `[4360.88, -12230.86]`; porta na parede `[4364.38, -12231.91]`. Cálculo seletivo reproduziu o registro anterior integralmente antes do ajuste e o novo registro integralmente depois. Comparação semântica confirmou que todo o restante do JSON e as seis entradas extras são idênticos. Teste de regressão verifica normal externa, posição fora do prédio e folga de 2,15 m para aura/chegada; 22 testes de acesso/portais/Yonge passaram, além de 1.274 testes JS da suíte. Chrome confirmou 13 pontos caminháveis da calçada até a aura, abertura do menu por caminhada real, viagem a Eglinton, retorno a Sheppard–Yonge e movimento após a chegada. Build/Pages passaram.
+
+A reconstrução completa dos arquivos geográficos também passou: 17 testes Python, incluindo comparação byte a byte do snapshot e setores produzidos pelo importador.

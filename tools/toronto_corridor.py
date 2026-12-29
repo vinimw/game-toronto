@@ -1648,8 +1648,8 @@ STATIONS = [
      'entrances': [209248121, 209248120, 243633329]},
     # Spec 0109: North York Centre, an accessible street entrance first (OSM, wheelchair=yes). `indoor`: OSM maps these doors inside the
     # complexes, so each is brought out to the wall it opens through.
-    # Spec 0222: the Sheppard Avenue West kiosk door opens along its wall's normal (only that door is snapped).
-    {'id': 'sheppard-yonge-station', 'name': 'Sheppard–Yonge', 'line': 1, 'main': 4316214947, 'indoor': 'strict', 'wall_out': True, 'snap': [5802396020],
+    # Specs 0222/0240: the kiosk and Sheppard Centre main door open outward from their walls, with a walkable aura.
+    {'id': 'sheppard-yonge-station', 'name': 'Sheppard–Yonge', 'line': 1, 'main': 4316214947, 'indoor': 'strict', 'wall_out': True, 'snap': [4316214947, 5802396020],
      'entrances': [4316214947, 3501591758, 272329435, 927183316, 927183343, 5802396020, 11285040601]},
     {'id': 'north-york-centre-station', 'name': 'North York Centre', 'line': 1, 'main': 540270520, 'indoor': True,
      'entrances': [540270520, 859545361, 6230972945]},
