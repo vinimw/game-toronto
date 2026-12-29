@@ -200,7 +200,7 @@ const journey=pageJourney();
 const newCityJourney=cityIntroEnrollmentAllowed(readSave(journey.storage).saved);
 const gameState=createGameState(journey.storage);
 const cityIntro=createCityIntro({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked:id=>gameState.state.unlockedMemories.includes(id)});
-const memoryAllowed=memory=>adminOn()||cityIntro.allowed(memory);
+const memoryAllowed=memory=>cityIntro.allowed(memory);
 let modalMemoryId=null,activeShopId=null;
 // Spec 0238: resume the journey clock; only active admin may override it through hour/hold test links.
 gameClock.restore(gameState.state.progress.clock);
@@ -760,11 +760,13 @@ function showAlbum(selected){
   showModal('');
   mountAlbum($('modal-content'),{memories:albumMemories,achievements:albumAchievements,state:gameState.state,
     language:settings.get('memoryLanguage'),selected,collection:selected?collectionOf(albumMemories.find(memory=>memory.id===selected)):(world?.home?'home':'toronto'),onOpen:memory=>showMemory(memory),
-    admin:adminOn,onUnlock:async memory=>{
+    admin:()=>adminOn()&&!cityIntro.hintsLocked(),onUnlock:async memory=>{
+      if(cityIntro.hintsLocked())return false;
       const yes=await adminConfirm.ask({title:'Unlock this memory?',body:'Admin mode: the memory opens in your album as if you had found it.',yes:'Unlock'});
       if(!yes||!gameState.unlockMemory(memory.id))return false;
       updateMemoryProgress();return true;
     },onLock:async memory=>{
+      if(cityIntro.hintsLocked())return false;
       const yes=await adminConfirm.ask({title:'Lock this memory again?',body:'Admin mode: the memory goes back to a locked block, as if it had never been found.',yes:'Lock again'});
       if(!yes||!gameState.lockMemory(memory.id))return false;
       updateMemoryProgress();return true;
@@ -1267,10 +1269,11 @@ function leftCityIntroMemory(id){
 }
 function renderHintAccess(){
   const preview=Boolean(world?.home&&tutorial.tip?.hintLesson);
-  const locked=cityIntro.hintsLocked()&&!adminOn()&&!preview,button=$('btn-hints');
+  const locked=cityIntro.hintsLocked()&&!preview,button=$('btn-hints');
   button.disabled=locked;button.title=locked?'Hints unlock after the Toronto introduction':'Ask for a hint';
 }
 function syncCityIntro(){
+  if(cityIntro.hintsLocked()&&navigation?.target.hint)dropHintRoute();
   if(manager.active?.id==='toronto'&&!world?.home&&!manager.loading&&cityIntro.start())snowTheme.set(true,{instant:true});
   applyCityIntroHour();
   if(cityIntro.active())ensureCityIntroObjective();
@@ -1296,6 +1299,7 @@ function giveKreamObjective(id,place,message){
 }
 // `kind`: 'first' (cannot pay at the counter), 'again' (a delivery is done, still short), 'return' (enough money, back to the shop). Returns false when it cannot offer.
 function kreamOffer(kind){
+  if(cityIntro.hintsLocked())return false;
   const product=PRODUCTS.ddujjonku,shop=placedShops.find(p=>p.shop.id==='kream');
   if(!shop||jobs?.active?.()||(kind!=='info'&&!kreamOwnsObjective()))return false;
   const at=[avatar.root.position.x,avatar.root.position.z],common={shopName:'Kream',productName:product.name,kind,stay:kind!=='first',position:at,missing:Math.max(0,product.price-economy.balance())};
@@ -1313,7 +1317,7 @@ function kreamOffer(kind){
 if(isUnlocked('kream')){kreamMission.finish();if(isKreamObjectiveId(gameState.state.progress.mainObjective?.id)){mainObjective.clearIf(KREAM_OBJECTIVE_PREFIX);}}
 // A purchase at Kream failed for lack of money: step 1 again, wherever the mission was (it also covers money spent on the way back).
 function moneyTipFor(shop,productId){
-  if(cityIntro.active()&&!adminOn())return;
+  if(cityIntro.active())return;
   if(shop.id!=='kream'||!PRODUCTS[productId]?.price)return;
   // Once the memory is found the errand is over: a failed purchase only says where work is (no mission, no objective).
   if(kreamMission.done()||isUnlocked('kream')){kreamOffer('info');return;}
@@ -1339,7 +1343,7 @@ const hintDialog=createHintDialog({root:$('app'),touch:mobile,volume:()=>setting
 const coyoteEncounter=createCoyoteEncounter({progress:()=>gameState.state.progress,save:()=>gameState.save(),
   notice:kind=>showHintCard('coyotes-'+kind,COYOTE_NOTICES[kind],{pose:kind==='warning'?'point':'playful'})});
 const hints=createHints({progress:()=>gameState.state.progress,save:()=>gameState.save(),isUnlocked,balance:()=>economy.balance(),
-  spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id)});
+  spend:(amount,eventId)=>economy.debit(amount,{eventId,reason:'hint'}),exists:id=>memories.some(m=>m.id===id),enabled:()=>!cityIntro.hintsLocked()});
 // Spec 0194: older saves kept the hint as the main objective; it now has its own route, so that entry is dropped (the hint itself stays).
 mainObjective.clearIf(HINT_MISSION_PREFIX);
 // Dev-only test link: `?hint=second-cup&objective=streetcar` starts with that paid hint active and the streetcar main objective at the same time (spec 0194).
@@ -1409,7 +1413,7 @@ function nearestGiver(){
   return worldMarkerList.filter(m=>m.kind==='giver'&&m.at).sort((a,b)=>Math.hypot(a.at[0]-at[0],a.at[1]-at[1])-Math.hypot(b.at[0]-at[0],b.at[1]-at[1]))[0]??null;
 }
 function startHintWork(){
-  if(cityIntro.hintsLocked()&&!adminOn())return;
+  if(cityIntro.hintsLocked())return;
   if(!hints.startWork())return;
   const giver=nearestGiver();
   if(giver)giveHintMission(hints.workMission({name:giver.name,at:giver.at}));
@@ -1420,7 +1424,7 @@ function showHintCard(id,text,{primary,secondary=null,who='him',pose='explain'}=
   hintDialog.show({id:'hint-'+id+'-'+Date.now(),text,primary:primary??{label:'Got it',run:()=>{}},secondary,who,pose,position:avatarAt()});
 }
 function payForHint(){
-  if(cityIntro.hintsLocked()&&!adminOn())return;
+  if(cityIntro.hintsLocked())return;
   const result=hints.pay(economy.nextEventId('hint'));
   if(!result.ok){
     if(result.code==='blocked')showHintCard('blocked',HINT_LINES.blocked({place:result.hint?.place??'your last hint'}),{pose:'playful'});
@@ -1434,11 +1438,12 @@ function payForHint(){
 function askHint(){
   if(manager.loading||modalOpen||mapOpen||farewellRide)return;
   if(tutorialUi.hintButton())return; // Spec 0239: guided preview, no payment or work mission
-  if(cityIntro.hintsLocked()&&!adminOn())return;
+  if(cityIntro.hintsLocked())return;
   if(tutorial.tip){showToast('Finish the tips first. Then you can ask me for a hint.',3500);return;}
   // The Kream errand has the objective (the GPS): a hint waits until she is done with it.
   if(kreamBusy()){showHintCard('kream-busy',['You are in the middle of the Kream errand. Finish it, then ask me for a hint.'],{pose:'playful'});return;}
   const answer=hints.request();
+  if(answer.kind==='disabled')return;
   if(answer.kind==='none')return showHintCard('none',HINT_LINES.none());
   if(answer.kind==='blocked')return showHintCard('blocked',HINT_LINES.blocked({place:answer.hint?.place??'your last hint'}),{pose:'playful'});
   if(answer.kind==='pay')return showHintCard('pay',HINT_LINES.pay(),{primary:{label:`Pay $${hints.price}`,run:payForHint},secondary:{label:'Never mind',run:()=>{}}});
@@ -1448,7 +1453,7 @@ function askHint(){
 $('btn-hints').addEventListener('click',askHint);
 // The money for the hint arrived (a delivery paid): while the mission is active she is told, and can spend it right away.
 economy.subscribe(event=>{
-  if(event.type==='credit'&&(!cityIntro.hintsLocked()||adminOn())&&hints.readyToPay()&&!hintDialog.visible)
+  if(event.type==='credit'&&!cityIntro.hintsLocked()&&hints.readyToPay()&&!hintDialog.visible)
     setTimeout(()=>{if(hints.readyToPay())showHintCard('enough',HINT_LINES.enough(),{pose:'thumb',primary:{label:`Pay $${hints.price}`,run:payForHint},secondary:{label:'Not yet',run:()=>{}}});},1800);
 });
 // The memory of a paid hint was found: the mission is over.
@@ -1889,7 +1894,7 @@ function showObjectives(confirming=false,message=''){
   const main=mainObjective.current(),routed=Boolean(main&&navigation?.target.id===mainObjective.target()?.id);
   showModal(`<p class="eyebrow">OBJECTIVES</p><h2 id="modal-title" class="memory-title">Objectives</h2>`+
     (main?`<div class="objective-section"><h3>Main objective</h3><p class="memory-copy">${main.text} ${$('objective-distance').textContent}</p><div class="job-actions"><button type="button" class="primary" data-main-route>${routed?'Hide route':'Show route on map'}</button>${kreamBusy()?' <button type="button" data-kream-leave>Leave mission</button>':''}</div></div>`:'')+
-    (kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button> <button type="button" data-kream-leave>Leave mission</button></div></div>`:'')+
+    (!cityIntro.hintsLocked()&&kreamMission.active()&&!kreamBusy()?`<div class="objective-section"><h3>Secondary mission</h3><p class="memory-copy">Buy a ${PRODUCTS.ddujjonku.name} at Kream. ${economy.balance()>=PRODUCTS.ddujjonku.price?'You have the money: go back to the shop.':'You need '+money(PRODUCTS.ddujjonku.price-economy.balance())+' more: work a delivery.'}</p><div class="job-actions"><button type="button" data-kream-continue>Continue</button> <button type="button" data-kream-leave>Leave mission</button></div></div>`:'')+
     `<div class="objective-section"><h3>Delivery job</h3>${delivery}</div>`+hintSection(`<button type="button" class="primary" data-hint-route>${navigation?.target.hint?'Hide route':'Show route on map'}</button> `)+
     (message?`<p class="shop-message" role="status">${message}</p>`:''));
   const box=$('modal-content');

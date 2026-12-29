@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCityIntro,cityIntroEnrollmentAllowed,CITY_INTRO_STEPS,STREET_GIFT_ID} from '../src/tutorial/city-intro.js';
+import {createHints} from '../src/hints/hints.js';
 import {createCityIntroUi} from '../src/tutorial/city-intro-ui.js';
 import {createGameState} from '../src/game-state.js';
 import {createEconomy} from '../src/economy.js';
@@ -78,4 +79,17 @@ test('Street Grill guide repeats beer advice on menu entries without repeating i
 test('only absent or freshly cleared saves enroll; existing empty journeys remain legacy',()=>{
  assert.equal(cityIntroEnrollmentAllowed(undefined),true);assert.equal(cityIntroEnrollmentAllowed({version:3}),true);
  for(const saved of [{version:3,wallet:0},{version:3,progress:{}},{version:3,unlockedMemories:[]}])assert.equal(cityIntroEnrollmentAllowed(saved),false);
+});
+
+test('saved Churchill Park hints are suspended throughout the intro, including routes, objectives and payment',()=>{
+ const s=setup();s.gs.state.progress.hints={phase:'active',memoryId:'park-bench'};let charges=0;
+ const hints=createHints({progress:()=>s.gs.state.progress,save:()=>s.gs.save(),isUnlocked:()=>false,balance:()=>100,spend:()=>{charges++;return {ok:true};},enabled:()=>!s.intro.hintsLocked()});
+ assert.equal(hints.activeHint().memory,'park-bench','legacy journey remains free');
+ s.intro.enroll();s.intro.start();
+ assert.equal(hints.phase(),'idle');assert.equal(hints.activeHint(),null);assert.equal(hints.next(),null);assert.deepEqual(hints.request(),{kind:'disabled'});
+ assert.equal(hints.pay('blocked').code,'disabled');assert.equal(hints.startWork(),false);assert.equal(hints.missionFor({memory:'park-bench',go:{at:[1,2]}},go=>go.at),null);assert.equal(hints.workMission({name:'Stand',at:[1,2]}),null);assert.equal(hints.readyToPay(),false);assert.equal(hints.finished(),null);assert.equal(charges,0);
+ assert.deepEqual(s.gs.state.progress.hints,{phase:'active',memoryId:'park-bench'},'do not delete a paid hint');
+ s.gs.state.progress.hints={phase:'work'};assert.equal(hints.phase(),'idle');assert.equal(hints.readyToPay(),false,'saved work does not prompt for payment during intro');s.gs.state.progress.hints={phase:'active',memoryId:'park-bench'};
+ for(const step of CITY_INTRO_STEPS){s.intro.accept();finish(s,step.id);}
+ assert.equal(hints.phase(),'active');assert.equal(hints.activeHint().memory,'park-bench','paid hint resumes only after the introduction');
 });

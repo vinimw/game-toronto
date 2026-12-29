@@ -21,7 +21,7 @@ export const LINES=Object.freeze({
   gaveUp:()=>['Fine, forget the hint. Ask again whenever you change your mind.'],
 });
 
-export function createHints({progress,save,isUnlocked=()=>false,balance=()=>0,spend=()=>({ok:false}),list=HINTS,exists=()=>true}){
+export function createHints({progress,save,isUnlocked=()=>false,balance=()=>0,spend=()=>({ok:false}),list=HINTS,exists=()=>true,enabled=()=>true}){
   const raw=()=>{const h=progress().hints;return h&&typeof h==='object'&&!Array.isArray(h)&&['work','active'].includes(h.phase)?h:null;};
   const sequence=()=>list.filter(hint=>exists(hint.memory));
   const hintOf=memoryId=>list.find(hint=>hint.memory===memoryId)??null;
@@ -30,13 +30,14 @@ export function createHints({progress,save,isUnlocked=()=>false,balance=()=>0,sp
   const next=()=>sequence().find(hint=>!isUnlocked(hint.memory))??null;
   const missing=()=>Math.max(0,HINT_PRICE-balance());
   const api={
-    phase:()=>raw()?.phase??'idle',
-    next,
+    phase:()=>enabled()?raw()?.phase??'idle':'idle',
+    next:()=>enabled()?next():null,
     // The hint she paid for and has not found (null while idle or earning).
-    activeHint:()=>{const h=raw();return h?.phase==='active'?hintOf(h.memoryId):null;},
+    activeHint:()=>{if(!enabled())return null;const h=raw();return h?.phase==='active'?hintOf(h.memoryId):null;},
     price:HINT_PRICE,
     // She tapped the hint button. What to say and offer; nothing changes yet.
     request(){
+      if(!enabled())return {kind:'disabled'};
       const h=raw();
       if(h?.phase==='active')return {kind:'blocked',hint:hintOf(h.memoryId)};
       if(!next())return {kind:'none'};
@@ -45,6 +46,7 @@ export function createHints({progress,save,isUnlocked=()=>false,balance=()=>0,sp
     },
     // She accepts working for it: the mission starts. (Idempotent.)
     startWork(){
+      if(!enabled())return false;
       if(raw()?.phase==='active'||!next())return false;
       set({phase:'work'});return true;
     },
@@ -52,6 +54,7 @@ export function createHints({progress,save,isUnlocked=()=>false,balance=()=>0,sp
     cancelWork(){if(raw()?.phase!=='work')return false;set(null);return true;},
     // She pays. Returns {ok:true,hint} or {ok:false,code}. Never charges without a hint to give, never twice for one request.
     pay(eventId){
+      if(!enabled())return {ok:false,code:'disabled'};
       const h=raw();
       if(h?.phase==='active')return {ok:false,code:'blocked',hint:hintOf(h.memoryId)};
       const hint=next();if(!hint)return {ok:false,code:'none'};
@@ -63,21 +66,24 @@ export function createHints({progress,save,isUnlocked=()=>false,balance=()=>0,sp
     // Gives up a paid hint (no refund) so a new one can be asked for.
     giveUp(){if(raw()?.phase!=='active')return false;set(null);return true;},
     // After a delivery (or any credit): has she got what the mission was for?
-    readyToPay:()=>raw()?.phase==='work'&&Boolean(next())&&missing()===0,
+    readyToPay:()=>enabled()&&raw()?.phase==='work'&&Boolean(next())&&missing()===0,
     // Every now and then: the memory of a paid hint was found, so the mission is over. Returns the finished hint once.
     finished(){
+      if(!enabled())return null;
       const h=raw();if(h?.phase!=='active')return null;
       if(!isUnlocked(h.memoryId))return null;
       const hint=hintOf(h.memoryId);set(null);return hint??{memory:h.memoryId};
     },
     // The place of a hint, as a main objective (id, place) once `resolve(go)` found where it is ([x,z]); null when it cannot be placed.
     missionFor(hint,resolve){
+      if(!enabled())return null;
       const at=resolve(hint.go);if(!at)return null;
       return {id:HINT_MISSION_PREFIX+hint.memory,place:{name:hint.place,text:`Find the memory: ${hint.place}`,destination:at,arrivalRadius:hint.go.radius??10,
         reached:'You are close. Look around: the memory is waiting right here.'}};
     },
     // The pickup where a delivery starts, as a main objective.
     workMission({name,at}){
+      if(!enabled())return null;
       return {id:WORK_MISSION_ID,place:{name,text:`Earn $${HINT_PRICE} for a hint: start a delivery at ${name}`,destination:at,arrivalRadius:12,
         reached:`You are at ${name}. Walk up to the Special Deliveries stand to take a parcel.`}};
     },
