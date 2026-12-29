@@ -26,3 +26,6 @@ Validação: 1.244 testes JavaScript aprovados, incluindo os cinco novos testes 
 O dono pediu movimento contínuo mais perceptível. Separar os traços originais do peixe, ondas e bambu em camadas, recompondo apenas o fundo sob esses desenhos para que realmente se movam, sem duplicação estática. Lanterna ganha halo que cresce e diminui, luz quente no ambiente e pequenos pontos de luz. Movimentos independentes lentos, sem cobrir texto ou alterar personagens. Alternativa descartada: apenas aumentar o brilho global, que não animaria os desenhos. Mantém movimento reduzido e enquadramento móvel.
 
 Validação da revisão: 43 testes direcionados aprovados, build e Pages aprovados. Chrome confirma as cinco camadas/halo com transformações ou opacidade mudando após a entrada, enquadramento desktop/celular e animações desligadas com movimento reduzido; nenhum erro de página.
+
+## Notas posteriores
+- 0236 integra a memória 13 no slot antes vazio e reutiliza a preparação de som/fluxo de compra; Kushi e memória 29 preservados.

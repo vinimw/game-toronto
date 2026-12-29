@@ -227,3 +227,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0234](0234-memoria-28-praca-lendaria.md) | Memória 28: sua praça, entrada lendária e arte viva | implementada | memorias, assets, ui | álbum, camadas, dicas, spawn, horário noturno, encontro dos coiotes e deploy |
 
 | [0235](0235-memoria-29-kushi-sapporo.md) | Memória 29 no Kushi ao comprar Sapporo | implementada | memorias, ui, assets | menu de cervejas, catálogo, álbum, arte e deploy |
+
+| [0236](0236-memoria-13-street-grill-matcha-beer.md) | Memória 13 no Street Grill com Matcha Beer | implementada | memorias, ui, assets | menu, álbum, arte, fonte e deploy |

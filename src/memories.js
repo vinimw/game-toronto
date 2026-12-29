@@ -95,7 +95,11 @@ localizeMemory({id:'wychwood-library',number:11,regionId:'toronto',kind:'toronto
 // Spec 0169: the twelfth one waits on the Spring Garden Avenue pavement in front of the door of Mujae Korean Bistro.
 localizeMemory({id:'mujae',number:12,regionId:'toronto',kind:'the-beginning',rarity:'normal',place:'Mujae Korean Bistro, 41 Spring Garden Avenue',texts:LOCKED_TEXTS,style:'postcard',
   scene:'mujae',image:{src:'/assets/memories/mujae-illustration.webp'},cover:{src:'/assets/memories/album/mujae.webp'},motion:'mujae',at:MUJAE_MEMORY,radius:4,visual:'glow',demo:false}),
-// Spec 0175: the fourteenth one waits on the pavement of Manitoba Drive in front of the main doors of the Coca-Cola Coliseum, at Exhibition Place.
+// Spec 0236: the approved thirteenth card opens only after Matcha Beer at the existing Street Grill menu.
+localizeMemory({id:'street-grill',number:13,regionId:'toronto',kind:'toronto',rarity:'legendary',place:'Street Grill Bar, 20 Baldwin Street',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'street-grill',image:{src:'/assets/memories/street-grill-illustration.webp'},cover:{src:'/assets/memories/album/street-grill.webp'},motion:'street-grill',visual:'glow',demo:false,
+  trigger:{type:'purchase',locationId:'street-grill-bar',productId:'matcha-beer'}}),
+// Spec 0175: the fourteenth one waits by the main doors of the Coca-Cola Coliseum.
 localizeMemory({id:'coliseum',number:14,regionId:'toronto',kind:'the-beginning',rarity:'normal',place:'Coca-Cola Coliseum, 45 Manitoba Drive',texts:LOCKED_TEXTS,style:'postcard',
   scene:'coliseum',image:{src:'/assets/memories/coliseum-illustration.webp'},cover:{src:'/assets/memories/album/coliseum.webp'},motion:'coliseum',at:COLISEUM_MEMORY,radius:4,visual:'glow',demo:false}),
 // Spec 0183: the fifteenth one opens after buying the Ddujjonku at the Kream counter (526 Yonge Street), like the coffee at Second Cup. It has no spot on the street. Its album kind is this one field (`toronto`, purple, or `the-beginning`, blue).

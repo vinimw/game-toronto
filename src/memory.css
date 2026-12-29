@@ -1545,3 +1545,52 @@
 @media (min-width: 600px) and (max-height: 600px) and (min-aspect-ratio: 1301/1000) {
   .modal-card:has([data-scene=kushi]) { max-width: 1100px; }
 }
+
+/* Spec 0236: preserve the approved winter restaurant and its two-column linen message. */
+.modal-layer:has([data-scene=street-grill]) .modal-backdrop { background: radial-gradient(ellipse at 40% 20%,#74421f,#21170f 65%,#0b0c0c); }
+.postcard[data-scene=street-grill] { min-height: 66.667cqw; padding: 0; overflow: clip; background: #eedcc4; }
+.postcard[data-scene=street-grill] .postcard-picture { position: absolute; inset: 0 auto auto 0; width: 100%; height: auto; aspect-ratio: 3 / 2; margin: 0; }
+.postcard[data-scene=street-grill] .postcard-words, .postcard[data-scene=street-grill] .postcard-message { display: contents; }
+.postcard[data-scene=street-grill] :is(.postcard-label,.postcard-divider,.postcard-heart) { display: none; }
+.postcard[data-scene=street-grill] .postcard-title, .postcard[data-scene=street-grill]:lang(ko) .postcard-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.postcard[data-scene=street-grill] .postcard-message p { position: absolute; margin: 0; max-width: none; color: #3c2115; font: italic 400 1.75cqw/1.2 Georgia,'Memory Korean',serif; text-shadow: none; }
+.postcard[data-scene=street-grill] .postcard-message p:first-child { top: 43.7cqw; left: 5cqw; width: 42.5cqw; }
+.postcard[data-scene=street-grill] .postcard-message p:nth-child(2) { top: 43.7cqw; left: 52.5cqw; width: 42.5cqw; padding-left: 2cqw; border-left: 1px solid #a4683f; }
+.postcard[data-scene=street-grill] .postcard-message p:last-child { top: 57.7cqw; left: 9cqw; width: 75cqw; margin: 0; text-align: center; font-size: 1.95cqw; color: #761f16; }
+.postcard[data-scene=street-grill]:lang(ko) .postcard-message p { font-family: 'Memory Korean',serif; font-style: normal; font-size: 1.85cqw; line-height: 1.2; word-break: keep-all; }
+.postcard[data-scene=street-grill] .postcard-closing { text-decoration: none; }
+.postcard[data-scene=street-grill] .memory-languages { position: absolute; right: 3.6cqw; top: 36cqw; bottom: auto; margin: 0; gap: 5px; }
+.postcard[data-scene=street-grill] .memory-languages button { color: #ffe6ba; border-color: #c99654; background: #17271fee; }
+.postcard[data-scene=street-grill] .memory-languages button[aria-pressed=true] { color: #352111; background: #f5d294; }
+.postcard[data-scene=street-grill] .postcard-rarity { left: 3%; right: auto; bottom: auto; top: 3%; }
+[data-motion=street-grill] :is(.postcard-motion-lamps,.postcard-motion-candle,.postcard-motion-window) { mix-blend-mode: screen; opacity: .4; }
+.street-grill-weather { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.street-grill-snow { fill: #fff4e4; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion=street-grill] .postcard-motion-lamps { animation: street-grill-light 6s ease-in-out -2s infinite; }
+  [data-motion=street-grill] .postcard-motion-candle { animation: street-grill-candle 3.7s ease-in-out infinite; }
+  [data-motion=street-grill] .postcard-motion-window { animation: street-grill-light 9s ease-in-out -4s infinite; }
+  [data-motion=street-grill] .postcard-motion-tassel { animation: street-grill-tassel 5s ease-in-out -1s infinite alternate; transform-origin: 34.5% 17%; }
+  .street-grill-snow { animation: street-grill-snow var(--t) linear var(--d) infinite; }
+}
+@keyframes street-grill-light { 0%,100% { opacity: .2; } 50% { opacity: .75; } }
+@keyframes street-grill-candle { 0%,100% { opacity: .3; } 25% { opacity: .8; } 40% { opacity: .48; } 67% { opacity: .68; } 80% { opacity: .4; } }
+@keyframes street-grill-tassel { from { transform: rotate(-.9deg); } to { transform: rotate(.9deg); } }
+@keyframes street-grill-snow { 0% { opacity: 0; transform: translate(0,-20px); } 15% { opacity: .8; } 80% { opacity: .65; } 100% { opacity: 0; transform: translate(17px,210px); } }
+@media (max-width: 747px) and (max-aspect-ratio: 13/10), (max-width: 599px), (max-width: 1000px) and (max-height: 600px) {
+  .postcard[data-scene=street-grill] { display: flex; flex-direction: column; min-height: 0; }
+  .postcard[data-scene=street-grill] > .postcard-scene { display: none; }
+  .postcard[data-scene=street-grill] .postcard-picture { position: relative; inset: auto; flex: none; width: 100%; aspect-ratio: 1060 / 490; overflow: clip; }
+  .postcard[data-scene=street-grill] .postcard-picture img:not(.postcard-motion), .postcard[data-scene=street-grill] .postcard-picture img.postcard-motion, .postcard[data-scene=street-grill] .street-grill-weather { position: absolute; inset: 0 auto auto -23.585%; width: 144.906%; max-width: none; height: auto; margin: 0; -webkit-mask: none; mask: none; }
+  .postcard[data-scene=street-grill] .street-grill-weather { aspect-ratio: 3 / 2; }
+  .postcard[data-scene=street-grill] .postcard-words { display: flex; flex-direction: column; padding: 20px 22px 24px; background: linear-gradient(#f3e5d1,#e9d4b9); }
+  .postcard[data-scene=street-grill] .postcard-title, .postcard[data-scene=street-grill]:lang(ko) .postcard-title { position: static; width: auto; height: auto; margin: 0 0 18px; overflow: visible; clip-path: none; white-space: normal; font: italic 400 32px/1.1 Georgia,serif; color: #65341f; text-align: center; }
+  .postcard[data-scene=street-grill] .postcard-message { display: block; margin: 0; }
+  .postcard[data-scene=street-grill] .postcard-message p:nth-child(n), .postcard[data-scene=street-grill]:lang(ko) .postcard-message p { position: static; width: auto; margin: 0 0 1em; padding: 0; border: 0; font-size: 17px; line-height: 1.4; text-align: left; }
+  .postcard[data-scene=street-grill] .postcard-message p:last-child { margin-bottom: 0; }
+  .postcard[data-scene=street-grill] .memory-languages { position: static; align-self: center; margin: 20px 0 0; }
+  .postcard[data-scene=street-grill] .postcard-rarity { left: auto; right: 3%; top: 3%; }
+}
+@media (min-width: 600px) and (max-height: 600px) and (min-aspect-ratio: 1301/1000) {
+  .modal-card:has([data-scene=street-grill]) { max-width: 1100px; }
+}
