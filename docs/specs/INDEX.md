@@ -245,3 +245,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0243](0243-nova-jornada-isolada-e-acervo-local.md) | Nova jornada sem herdar save do navegador e reparo de acervo local parcial | implementada | memorias, ui, processo | códigos, tutorial, personagem e conteúdo local |
 
 | [0244](0244-new-game-nas-configuracoes.md) | New game em Config com confirmação, código e limpeza local | implementada | ui, memorias, controles | confirmação, reinício, nome e isolamento do save |
+
+| [0245](0245-rota-de-saida-do-high-park.md) | Rotas externas ao High Park passam pela saída e continuam em Toronto | implementada | ui, controles, memorias | dica, objetivo, portal e troca de região |
