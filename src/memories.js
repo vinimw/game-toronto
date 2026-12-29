@@ -18,6 +18,7 @@ import {WOODBINE_MEMORY} from './woodbine-memory.js';
 import {ISLAND_MEMORY} from './island-memory.js';
 import {BEAVERTAILS_MEMORY} from './beavertails-spot.js';
 import {SQUARE_MEMORY} from './square-memory.js';
+import {SECOND_HOME_MEMORY} from './second-home-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS} from './memory-texts.js';
 
 export const MEMORY_ID='memory-001';
@@ -35,13 +36,13 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=30; // Spec 0235: the demo follows the owner’s numbered cards, including 29.
+export const ALBUM_SLOTS=31; // Spec 0237: the demo follows the owner’s numbered cards, including 30.
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
 export const memories=[{
   id:MEMORY_ID,
-  number:30, // the last block, out of the way of the owner's numbered cards (spec 0235: the owner’s cards go up to 29)
+  number:31, // the demo follows the owner's numbered cards through 30 (spec 0237)
   cover:{src:'/assets/memories/album/memory-001.webp'},
   regionId:'high-park',
   kind:'toronto',
@@ -155,7 +156,11 @@ localizeMemory({id:'square',number:28,regionId:'toronto',kind:'toronto',rarity:'
 // Spec 0235: only a committed Sapporo purchase at the existing Kushi counter reveals memory 29.
 localizeMemory({id:'kushi',number:29,regionId:'toronto',kind:'toronto',rarity:'rare',place:'Sake Bar Kushi, 257 Eglinton Avenue West',texts:LOCKED_TEXTS,style:'postcard',
   scene:'kushi',image:{src:'/assets/memories/kushi-illustration.webp'},cover:{src:'/assets/memories/album/kushi.webp'},motion:'kushi',visual:'glow',demo:false,
-  trigger:{type:'purchase',locationId:'sake-bar-kushi',productId:'sapporo'}})];
+  trigger:{type:'purchase',locationId:'sake-bar-kushi',productId:'sapporo'}}),
+// Spec 0237: E/touch at the existing lobby marker, even if the building was discovered before this card existed.
+localizeMemory({id:'second-home',number:30,regionId:'toronto',kind:'toronto',rarity:'rare',place:'Line 5 Condos, 117 Broadway Avenue',texts:LOCKED_TEXTS,style:'postcard',
+  scene:'second-home',image:{src:'/assets/memories/second-home-illustration.webp'},cover:{src:'/assets/memories/album/second-home.webp'},motion:'second-home',
+  at:SECOND_HOME_MEMORY,radius:4,aura:false,visual:'landmark',demo:false})];
 
 // A memory with `texts` ({en:{title,paragraphs,...},'pt-BR':...}) can be read in each of those languages; English is the default and
 // what any language still missing falls back to. A memory without `texts` stays as it is.

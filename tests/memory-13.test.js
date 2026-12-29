@@ -37,7 +37,7 @@ test('Street Grill collection persists; buying again does not repeat its discove
 });
 test('13 fills its reserved slot with protected art and navigation hint, preserving 29 and the demo',()=>{
  assert.equal(memory.number,13);assert.equal(rarityOf(memory),'legendary');assert.deepEqual(memory.trigger,{type:'purchase',locationId:shop.id,productId:'matcha-beer'});assert.equal(memory.at,undefined);assert.equal(memory.timeWindow,undefined);
- assert.equal(memories.find(m=>m.id==='kushi').number,29);assert.equal(memories.find(m=>m.demo===true).number,30);assert.equal(ALBUM_SLOTS,30);assert.equal(new Set(memories.map(m=>m.number)).size,30);
+ assert.equal(memories.find(m=>m.id==='kushi').number,29);assert.equal(memories.find(m=>m.demo===true).number,31);assert.equal(ALBUM_SLOTS,31);assert.equal(new Set(memories.map(m=>m.number)).size,31);
  for(const layer of ['scene','illustration',...MOTION_LAYERS['street-grill']])assert.ok(LOCKED_FILES.includes(`assets/memories/street-grill-${layer}.webp`));assert.ok(LOCKED_FILES.includes('assets/memories/album/street-grill.webp'));
  const hint=HINTS.find(h=>h.memory===memory.id);assert.equal(hint.go.anchor,shop.anchor);assert.match(hint.text,/Matcha Beer/);
 });

@@ -94,4 +94,5 @@ export const HINTS=Object.freeze([
     text:'Find the path between the flower beds beside Spadina Road, near the bench. Our little spot is waiting there.'},
   {memory:'kushi',place:'Sake Bar Kushi, 257 Eglinton Avenue West',go:{anchor:'sake-bar-kushi:entrance',radius:8},
     text:'Find Sake Bar Kushi on Eglinton Avenue West and open the beer menu. Choose a Sapporo to uncover our memory.'},
+  {memory:'second-home',place:'Line 5 Condos, 117 Broadway Avenue',go:{anchor:'line-5-condos:entrance',radius:4},text:'Our second home has a story waiting for you. Find the lobby entrance of Line 5 Condos on Broadway Avenue and open our memory there.'},
 ]);

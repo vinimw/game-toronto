@@ -24,3 +24,6 @@ Validação: 111 testes direcionados e 1.249 testes na suíte JavaScript complet
 
 ## Revisão aprovada: preço
 O dono aprovou a memória e fixou Matcha Beer em $8. Preço próprio no catálogo central (`matchaBeer`); cerveja genérica permanece $4. Testes de saldo e débito ajustados para o novo limite.
+
+## Notas posteriores
+- 0237 acrescenta a memória 30 rara e um terceiro bloco/página de demonstração; memória 13 e preço de Matcha Beer permanecem iguais.

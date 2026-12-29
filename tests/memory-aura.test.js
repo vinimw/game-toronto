@@ -26,8 +26,8 @@ test('only closed memories with the aura switch on the screen filter',()=>{
   assert.equal(strongestAura([point(false)],[2,0],()=>false).screen,0);
 });
 
-test('every memory with a spot in the city has the aura, and the home memories do not',()=>{
-  for(const memory of memories)assert.equal(hasAura(memory),memory.regionId!=='parkwood-home'&&(!memory.trigger||memory.id==='riverdale'),memory.id);
+test('city memories have an aura except the existing Line 5 marker; home memories do not',()=>{
+  for(const memory of memories)assert.equal(hasAura(memory),memory.id!=='second-home'&&memory.regionId!=='parkwood-home'&&(!memory.trigger||memory.id==='riverdale'),memory.id);
   assert.equal(hasAura({regionId:'toronto',trigger:{type:'purchase'}}),false,'memories that open by an interaction have no spot');
   assert.ok(memories.some(memory=>memory.id==='loblaws-market'&&hasAura(memory)));
   assert.ok(memories.some(memory=>memory.id==='park-bench'&&hasAura(memory)));
