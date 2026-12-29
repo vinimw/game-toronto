@@ -4,8 +4,9 @@ import {readFileSync} from 'node:fs';
 import {prepareTorontoCity} from '../src/toronto-city.js';
 import {createMapNavigation,ISLAND_PLACES} from '../src/map-navigation.js';
 import {createLine} from '../src/streetcar-line.js';
-import {islandWalks} from '../src/route-island.js';
+import {islandWalks,ferryNavigationStops} from '../src/route-island.js';
 import {transitServices} from '../src/route-transit.js';
+import {ferryRegistry} from '../src/ferry.js';
 import {metroRegistry} from '../src/metro.js';
 import {torontoArrivals} from '../src/toronto-objectives.js';
 
@@ -28,6 +29,6 @@ export function loadRouteWorld(){
   const planWorld={bbox:world.bbox,features:[...world.features.filter(f=>f.kind==='path'),...islandWalks(world.city.waterfront)],city:{sectors:world.city.sectors,overview:world.city.overview}};
   const lines=['toronto-streetcar.json','toronto-spadina.json'].map(f=>createLine(read(f))).filter(Boolean);
   const services=transitServices({streetcarLines:lines});
-  const ferry={terminal:{name:'Jack Layton Ferry Terminal',destination:arrivals.find(a=>a.id==='jack-layton-ferry-terminal')?.destination},islands:ISLAND_PLACES,docks:['centre-island-dock','hanlans-point-dock','wards-island-dock'].map(id=>arrivals.find(a=>a.id===id)).filter(Boolean).map(a=>({name:a.full,destination:a.destination}))};
+  const ferry={...ferryNavigationStops(ferryRegistry(world.city)),terminal:{name:'Jack Layton Ferry Terminal',destination:arrivals.find(a=>a.id==='jack-layton-ferry-terminal')?.destination},islands:ISLAND_PLACES,docks:['centre-island-dock','hanlans-point-dock','wards-island-dock'].map(id=>arrivals.find(a=>a.id===id)).filter(Boolean).map(a=>({name:a.full,destination:a.destination}))};
   return {world,planWorld,stations,arrivals,ferry,services,navigation:()=>createMapNavigation(planWorld,stations,undefined,ferry,services)};
 }

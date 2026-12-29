@@ -14,7 +14,7 @@ import {createStreetNamer} from './street-name.js';
 import {createDiscoveryMarker} from './discovery-marker.js';
 import {createSubwayTravel,preloadSubwayTravel,subwayTrip} from './subway-travel.js';
 import {transitServices} from './route-transit.js';
-import {islandWalks} from './route-island.js';
+import {islandWalks,ferryNavigationStops} from './route-island.js';
 import {metroRegistry,findMetroExit,metroPortalAt,metroMarkup,portalAura,portalSites,tutorialStations,REGION_STATIONS} from './metro.js';
 import {bindMetroMap} from './metro-map.js';
 import {TTC_LINES,stationLines} from './ttc-network.js';
@@ -2200,7 +2200,7 @@ window.addEventListener('blur',resetTiming);
 document.addEventListener('visibilitychange',resetTiming);
 // Spec 0019: the map frames 1.6 km around her, or the whole corridor (Keele to Union).
 let mapRadius=800,navigation=null,navigationGraph=null,navigationWorld=null,navigationAt=null;
-let navigationPending=false,navigationRequest=0;
+let navigationPending=false,navigationRequest=0,navigationTicketStatus=null;
 function stopNavigationWorker(){
   navigationGraph?.terminate();
   navigationGraph=null;
@@ -2229,6 +2229,9 @@ function updateNavigation(position){
       previousTarget?.objective&&objective?.id===previousTarget.id?objectiveRouteTarget():null;
     if(next)navigation={target:next,points:null,steps:['Calculating route…']};
   }
+  // Spec 0246: purchasing/discarding a ticket changes the next leg even while standing still.
+  const currentTicket=ticketStatus(gameState);
+  if(navigationTicketStatus!==currentTicket){navigationTicketStatus=currentTicket;stopNavigationWorker();navigationAt=null;}
   // Spec 0130: arriving at the chosen place takes the route, the minimap ring and the instruction card away.
   if(navigation&&!navigation.target.job&&!navigation.target.cityIntro&&!navigation.target.regionExit&&navigation.target.destination&&
     Math.hypot(position[0]-navigation.target.destination[0],position[1]-navigation.target.destination[1])<=Math.max(10,navigation.target.arrivalRadius??0)){
@@ -2259,7 +2262,7 @@ function updateNavigation(position){
         city:{sectors:world.city?.sectors,overview:world.city?.overview}},
       stations:metroStations,
       services:transitServices({streetcarLines:world.city?.streetcarLines??[]}), // spec 0216: the buses and streetcars the route may use
-      ferry:{terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null},
+      ferry:{...ferryNavigationStops(ferryTerminals),terminal:{name:'Jack Layton Ferry Terminal',destination:arrivalList.find(a=>a.id==='jack-layton-ferry-terminal')?.destination??null},
         docks:['centre-island-dock','hanlans-point-dock','wards-island-dock'].map(id=>arrivalList.find(a=>a.id===id)).filter(Boolean).map(a=>({name:a.full,destination:a.destination}))}, // spec 0199 and 0230
     });
     navigationGraph.onmessage=({data})=>{
@@ -2284,7 +2287,7 @@ function updateNavigation(position){
   navigationAt=[...position];
   navigationPending=true;
   navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
-    target:{id:navigation.target.id,name:navigation.target.routeName??navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)},money:economy.balance()});
+    target:{id:navigation.target.id,name:navigation.target.routeName??navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)},money:economy.balance(),ferryTicket:currentTicket});
 }
 
 $('navigation-clear').addEventListener('click',()=>{

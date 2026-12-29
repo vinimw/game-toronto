@@ -11,3 +11,10 @@ export function islandWalks(waterfront){
   }
   return out;
 }
+
+// Spec 0246: the GPS uses exactly the counter and boarding portals used by scene interactions.
+export function ferryNavigationStops(terminals){
+  const counter=terminals.find(t=>t.kind==='counter');
+  return {counter:counter?{name:counter.name,destination:counter.anchor}:null,
+    gates:terminals.filter(t=>t.kind==='gate'&&t.ready).map(t=>({name:t.name+' boarding gate',island:t.name,destination:t.anchor}))};
+}
