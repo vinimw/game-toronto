@@ -45,3 +45,5 @@ Arquivos: `src/tutorial/*`, `public/assets/tutorial/*` (8 poses), `src/main.js`,
 
 ## Notas posteriores
 *(append-only)*
+
+- 0239 acrescenta duas etapas antes da cama para ensinar a lâmpada das dicas, com demonstração sem cobrança. Roteiro versionado e índices legados migrados por IDs, inclusive em jornadas importadas; replay/skip/trava mantidos.

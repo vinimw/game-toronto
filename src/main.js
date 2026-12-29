@@ -1373,6 +1373,7 @@ function payForHint(){
 }
 function askHint(){
   if(manager.loading||modalOpen||mapOpen||farewellRide)return;
+  if(tutorialUi.hintButton())return; // Spec 0239: guided preview, no payment or work mission
   if(tutorial.tip){showToast('Finish the tips first. Then you can ask me for a hint.',3500);return;}
   // The Kream errand has the objective (the GPS): a hint waits until she is done with it.
   if(kreamBusy()){showHintCard('kream-busy',['You are in the middle of the Kream errand. Finish it, then ask me for a hint.'],{pose:'playful'});return;}
