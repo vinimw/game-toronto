@@ -23,3 +23,7 @@ O som é `createTipSounds.appear`, com Sounds e soundVolume da configuração. A
 Medição Chrome desktop 1440×1000, mesma sequência e espera de leitura: antes 983,2 ms do clique 02→03 até dois frames, com tarefas longas de 621 e 353 ms; preparado 29,1 ms, sem tarefa longa nesse intervalo. Controle com a versão nova e aquecimento desligado: 635,7 ms, tarefas longas de 523 e 108 ms. São observações locais, não garantias para toda máquina/rede.
 
 1.281 testes JS passaram; 21 testes focados de apresentação/seleção/preload/som passaram. Build/Pages passaram. Chrome confirmou imagens das próximas telas solicitadas antes de Next, preparo GPU anterior à revelação, mesmo aviso por aparição, Back/Skip/escolha e entrada no jogo. Emulação de toque 390×844: Next funcionou sem repetir som antigo e sem overflow horizontal. Com Sounds desativado e reduced-motion ativo, as três telas ficaram silenciosas e navegáveis. Sem nova arte, áudio, dependência ou alteração geográfica. Sem medição em aparelho físico. PR e URL local para aprovação antes do merge.
+
+
+## Notas posteriores
+- 0242: [Música baixa na apresentação](0242-musica-baixa-na-apresentacao.md) acrescenta Evening piano em volume baixo durante apresentação/seleção, mantendo os avisos e o pré-carregamento.

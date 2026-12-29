@@ -16,6 +16,7 @@ import {selectionText as text,selectionConfig} from './selection-config.js';
 import {createSelectionScene} from './selection-scene.js';
 import {createSelectionWarmup} from '../intro/intro-preload.js';
 import {createIntroSounds} from '../intro/intro-sounds.js';
+import {createIntroMusic} from '../intro/intro-music.js';
 import {createSettings} from '../settings.js';
 
 const $=id=>document.getElementById(id);
@@ -114,7 +115,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
 
   const app=$('app');
   const element=markup(mobile);
-  let view=null,revealed=false,warmup=null; // Spec 0167: the illustrated intro, drawn over this screen until its last step lets this one through.
+  let view=null,revealed=false,warmup=null,introMusic=null; // Spec 0167: the illustrated intro, drawn over this screen until its last step lets this one through.
   element.prepend(renderer.domElement);
   document.body.append(element);
   app.inert=true;
@@ -156,7 +157,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
 
   async function confirm(){
     if(confirmed)return;
-    confirmed=true;warmup?.dispose();view?.dispose();
+    confirmed=true;warmup?.dispose();view?.dispose();introMusic?.dispose();
     saveCharacterChoice(storage,selected);
     start.disabled=true;start.querySelector('span').textContent=text.starting;
     for(const button of names.values())button.disabled=true;
@@ -199,6 +200,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
     const {createIntro}=await import('../intro/intro-screen.js');
     element.classList.add('intro-on');
     const settings=createSettings(storage),sounds=createIntroSounds({volume:()=>settings.get('soundVolume'),enabled:()=>settings.get('sounds')});
+    introMusic=createIntroMusic({volume:()=>settings.get('musicVolume'),enabled:()=>settings.get('music')});
     view=createIntro({steps:intro,sounds,startAt:Number(flags?.get('step'))-1||0,landscape:selectionConfig.landscape.image,portrait:selectionConfig.portrait.image,
       reveal(step){
         revealed=step.last;
@@ -248,6 +250,7 @@ export async function chooseCharacter({flags,greeting,intro=null}){
   renderer.setAnimationLoop(now=>{
     const dt=Math.min(.05,Math.max(0,(now-previous)/1000));
     previous=now;
+    introMusic?.update();
     stage.update(dt);
     placeNames();
     if(!view||revealed)renderer.render(stage.scene,stage.camera); // hidden under the intro until its last step
