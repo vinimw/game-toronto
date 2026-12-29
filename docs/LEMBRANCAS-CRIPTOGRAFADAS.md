@@ -29,3 +29,7 @@ Sem a chave, os testes usam textos inventados e os que dependem dos textos reais
 ## O que isto protege
 
 O site publicado e o repositório mostram só bytes selados. Quem não tem o código não vê imagens nem textos novos. **Não protege** o que já foi publicado em claro antes: as imagens antigas da cama e da varanda e os textos antigos estão no histórico do git, e as imagens do endereço `https://viniciusweber.com.br/toronto/` seguem abertas até serem removidas de lá. Quem tem o código e a chave abre tudo, e quem abre o jogo com o código pode ler a chave no navegador.
+
+
+## Catálogo local após atualizar o projeto (0243)
+O servidor de desenvolvimento conserva os textos e imagens locais existentes, mas completa entradas/arquivos ausentes usando as versões aprovadas seladas e a chave local já configurada. Isso não altera as regras de coleta nem o save. `npm run memories -- unlock` também passa a acrescentar IDs de texto ausentes, preservando entradas personalizadas. Sem conteúdo disponível, o desenvolvimento informa que o conteúdo não carregou, em vez de dizer que a descoberta está bloqueada. A proteção e o fluxo do site publicado continuam os mesmos.

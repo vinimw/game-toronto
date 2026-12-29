@@ -6,3 +6,6 @@ export const LANGUAGES={en:'English','pt-BR':'Português',ko:'한국어'};
 
 // What a memory says where nothing can open it: a build or a development server without the key.
 export const LOCKED_TEXTS={en:{label:'LOCKED MEMORY',title:'A locked memory',paragraphs:['This memory is locked.'],imageAlt:''}};
+
+// Development content unavailable is different from an undiscovered memory.
+export const UNAVAILABLE_TEXTS={en:{label:'MEMORY CONTENT',title:'Memory content unavailable',paragraphs:['This memory was found, but its content could not be loaded. Please reload the game. Your discovery is saved.'],imageAlt:''}};

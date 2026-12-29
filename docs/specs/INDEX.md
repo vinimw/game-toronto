@@ -241,3 +241,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0241](0241-precarregar-apresentacao-e-som.md) | Pré-carregamento da apresentação e som de aparecimento das dicas | implementada | ui, performance, personagem | Next, imagens, aquecimento GPU, áudio e seleção |
 
 | [0242](0242-musica-baixa-na-apresentacao.md) | Música original do jogo em volume baixo durante apresentação e seleção | implementada | ui, performance | loop, preferências de áudio e handoff |
+
+| [0243](0243-nova-jornada-isolada-e-acervo-local.md) | Nova jornada sem herdar save do navegador e reparo de acervo local parcial | implementada | memorias, ui, processo | códigos, tutorial, personagem e conteúdo local |

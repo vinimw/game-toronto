@@ -3,9 +3,9 @@
 // See docs/LEMBRANCAS-CRIPTOGRAFADAS.md.
 import {mkdir,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
-import {sealedPath} from '../src/memory-art.js';
+import {sealedPath,TEXTS_FILE} from '../src/memory-art.js';
 import {fromBase64,seal} from '../src/memory-cipher.js';
-import {MEMORY_FILES,memoryArtDir,memoryKey,openSealed,originalPath} from './memory-art.mjs';
+import {MEMORY_FILES,memoryArtDir,memoryKey,openSealed,originalPath,mergeMemoryCatalogs} from './memory-art.mjs';
 
 const directory=memoryArtDir(),key=await memoryKey(directory),command=process.argv[2];
 const fail=message=>{console.error(message);process.exit(1);};
@@ -32,7 +32,10 @@ if(command==='lock'){
   const path=originalPath(file,directory),data=await openSealed(file,key).catch(()=>fail('This key does not open '+file+'.'));
   const mine=await readFile(path).catch(()=>null);
   if(mine?.equals(data))continue;
-  if(mine)console.warn('Kept your own '+path+': it is different from the sealed one.');
+  if(mine&&file===TEXTS_FILE){
+    const local=JSON.parse(mine),approved=JSON.parse(data),added=Object.keys(approved).filter(id=>!Object.hasOwn(local,id));
+    if(added.length){await write(path,JSON.stringify(mergeMemoryCatalogs(local,approved),null,2)+'\n');changed++;}
+  }else if(mine)console.warn('Kept your own '+path+': it is different from the sealed one.');
   else{await write(path,data);changed++;}
 }
 console.log(`${changed} of ${MEMORY_FILES.length} files ${command}ed.`);

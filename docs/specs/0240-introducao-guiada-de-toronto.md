@@ -47,3 +47,7 @@ Decisão: incluir a entrada principal no ajuste já existente (`indoor: strict`,
 Resultado do acesso: entrada jogável de `[4368.12, -12233.04]` para `[4363.18, -12231.55]`, chegada `[4360.88, -12230.86]`; porta na parede `[4364.38, -12231.91]`. Cálculo seletivo reproduziu o registro anterior integralmente antes do ajuste e o novo registro integralmente depois. Comparação semântica confirmou que todo o restante do JSON e as seis entradas extras são idênticos. Teste de regressão verifica normal externa, posição fora do prédio e folga de 2,15 m para aura/chegada; 22 testes de acesso/portais/Yonge passaram, além de 1.274 testes JS da suíte. Chrome confirmou 13 pontos caminháveis da calçada até a aura, abertura do menu por caminhada real, viagem a Eglinton, retorno a Sheppard–Yonge e movimento após a chegada. Build/Pages passaram.
 
 A reconstrução completa dos arquivos geográficos também passou: 17 testes Python, incluindo comparação byte a byte do snapshot e setores produzidos pelo importador.
+
+
+## Notas posteriores
+- 0243: [Nova jornada isolada e acervo local](0243-nova-jornada-isolada-e-acervo-local.md) nova jornada limpa também personagem e flags antigas e mantém um marcador fresh até iniciar o tutorial/guia; saves retomados pelo código continuam preservados.

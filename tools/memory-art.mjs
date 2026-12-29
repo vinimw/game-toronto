@@ -7,6 +7,7 @@ import {createReadStream} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {LOCKED_FILES,TEXTS_FILE,sealedPath} from '../src/memory-art.js';
 import {fromBase64,unseal} from '../src/memory-cipher.js';
+import {memories} from '../src/memories.js';
 
 export function memoryArtDir(root=process.cwd()){
   if(process.env.MEMORY_ART_DIR)return process.env.MEMORY_ART_DIR;
@@ -36,6 +37,14 @@ export async function memoryTexts(root=process.cwd()){
   return JSON.parse(new TextDecoder().decode(words));
 }
 
+// Spec 0243: retain local customizations while filling entries added in newer approved releases.
+export const mergeMemoryCatalogs=(local={},approved={})=>({...approved,...local});
+export async function developmentMemoryTexts(root,{directory=memoryArtDir(root),fallback=()=>memoryTexts(root)}={}){
+  const local=await readFile(originalPath(TEXTS_FILE,directory),'utf8').then(JSON.parse).catch(()=>null);
+  if(local&&memories.filter(m=>m.texts).every(m=>Object.hasOwn(local,m.id)))return local;
+  const approved=await fallback().catch(()=>null);
+  return local||approved?mergeMemoryCatalogs(local??{},approved??{}):null;
+}
 export const memoryArt=()=>({
   name:'memory-art',
   configureServer(server){
@@ -43,11 +52,19 @@ export const memoryArt=()=>({
     server.middlewares.use(async(request,response,next)=>{
       const file=request.url.split('?')[0].slice(1);
       if(!MEMORY_FILES.includes(file))return next();
+      if(file===TEXTS_FILE){
+        const words=await developmentMemoryTexts(server.config.root,{directory});
+        if(!words){response.statusCode=503;return response.end('Memory content is unavailable.');}
+        const data=Buffer.from(JSON.stringify(words));response.setHeader('Content-Type','application/json');
+        response.setHeader('Cache-Control','no-cache');response.setHeader('Content-Length',data.length);return response.end(data);
+      }
       const path=originalPath(file,directory),found=await stat(path).catch(()=>null);
-      if(!found?.isFile()){response.statusCode=404;return response.end('Missing '+path);}
-      response.setHeader('Content-Type',file===TEXTS_FILE?'application/json':'image/webp');
-      response.setHeader('Content-Length',found.size);response.setHeader('Cache-Control','no-cache');
-      createReadStream(path).pipe(response);
+      response.setHeader('Content-Type','image/webp');response.setHeader('Cache-Control','no-cache');
+      if(found?.isFile()){response.setHeader('Content-Length',found.size);return createReadStream(path).pipe(response);}
+      // Normal authenticated opening with the owner's existing local key; published files remain sealed.
+      const key=await memoryKey(directory),data=key?await openSealed(file,key,server.config.root).catch(()=>null):null;
+      if(data){response.setHeader('Content-Length',data.length);return response.end(Buffer.from(data));}
+      response.statusCode=404;response.end('Memory image is unavailable.');
     });
   },
 });

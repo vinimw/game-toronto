@@ -41,8 +41,14 @@ async function boot(){
   await openMemories(memoryKey); // Spec 0145: before the game reads any memory.
   mark('boot:memories-open');
   const flags=new URLSearchParams(location.search);
-  const direct=directEntry(flags,{dev:import.meta.env.DEV});
-  if(!direct)await openJourney(flags);
+  let direct=directEntry(flags,{dev:import.meta.env.DEV});
+  const switching=flags.get('journey')==='1';
+  if(!direct||switching)await openJourney(flags);
+  // Spec 0243: an explicit new/continued journey must not inherit old developer spawn/character flags.
+  if(journey.fresh||switching){
+    for(const key of [...flags.keys()])flags.delete(key);
+    const url=new URL(location.href);url.search='';url.hash='';history.replaceState(null,'',url);direct=false;
+  }
   // Spec 0167: a new player (no saved character) sees the intro before choosing; ?intro=1 shows it again.
   const intro=flags.get('intro')==='1';
   if(!direct&&(flags.get('select')==='1'||intro||!saved())){

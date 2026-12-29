@@ -7,6 +7,9 @@ import {createJourney,usableStorage} from '../src/journey/journey.js';
 import {memoryProgress,playerStats} from '../src/journey/player-stats.js';
 import {createAutosave} from '../src/journey/autosave.js';
 import {cloudConfig} from '../src/journey/firebase-config.js';
+import {savedCharacterChoice,saveCharacterChoice} from '../src/characters/selection-store.js';
+import {createCityIntro} from '../src/tutorial/city-intro.js';
+import {createTutorial,beginJourney} from '../src/tutorial/tutorial.js';
 import {createGameState,readSave} from '../src/game-state.js';
 import {createEconomy} from '../src/economy.js';
 import {createJobs} from '../src/delivery-jobs.js';
@@ -109,16 +112,25 @@ test('a lost answer or a deleted document repairs itself',async()=>{
   cloud.docs.clear();phone.play(gs=>gs.unlockMemory('home-balcony'));
   assert.equal(await phone.journey.sync(),'saved');assert.equal(cloud.docs.get(phone.journey.code).revision,1);
 });
-test('progress from before names joins the first journey; a named one stays under its own code',async()=>{
+test('a new name discards anonymous browser progress; explicit code opens only that journey',async()=>{
   const cloud=fakeCloud(),phone=device(cloud),laptop=device(cloud);
-  phone.play(gs=>gs.unlockMemory('home-bed'));laptop.play(gs=>gs.unlockMemory('home-balcony'));
-  await phone.journey.start('Ana');await phone.journey.sync();assert.deepEqual(phone.save().unlockedMemories,['home-bed']);
-  await laptop.journey.adopt(phone.journey.code);assert.equal(laptop.save().unlockedMemories.length,2);
-  await laptop.journey.sync();
-  const ana=laptop.journey.code;
-  assert.equal((await laptop.journey.start('Bia')).ok,true);
-  assert.notEqual(laptop.journey.code,ana);assert.equal(hasProgress(laptop.save()),false);
-  await laptop.journey.adopt(ana);assert.equal(laptop.journey.name,'Ana');assert.equal(laptop.save().unlockedMemories.length,2);
+  phone.play(gs=>{gs.unlockMemory('home-bed');gs.state.wallet=95;gs.state.inventory.push('parcel');gs.state.progress={tutorial:{step:11},cityIntro:{status:'completed'},location:{region:'toronto',x:10,z:20,yaw:1}};});
+  saveCharacterChoice(phone.storage,'woman');phone.storage.setItem('toronto-live-settings-v1','kept');
+  await phone.journey.start('Ana');assert.equal(savedCharacterChoice(phone.storage),null);assert.equal(phone.storage.getItem('toronto-live-settings-v1'),'kept');
+  let gs=createGameState(phone.storage);assert.deepEqual(gs.state.unlockedMemories,[]);assert.deepEqual(gs.state.inventory,[]);assert.deepEqual(gs.state.progress,{});assert.equal(phone.journey.fresh,true);
+  const intro=createCityIntro({progress:()=>gs.state.progress,save:gs.save}),tutorial=createTutorial({progress:()=>gs.state.progress,save:gs.save});
+  if(phone.journey.fresh&&tutorial.isNewPlayer(gs.state))intro.enroll();beginJourney(tutorial,gs.state);phone.journey.markStarted();
+  assert.equal(gs.state.wallet,0);assert.equal(intro.phase(),'offer');assert.equal(intro.enrolled(),true);assert.equal(phone.journey.fresh,false);
+  phone.play(s=>s.unlockMemory('ec-english'));await phone.journey.sync();
+  laptop.play(s=>{s.unlockMemory('kushi');s.state.wallet=999;});await laptop.journey.adopt(phone.journey.code);
+  assert.deepEqual(laptop.save().unlockedMemories,['ec-english']);assert.equal(laptop.save().wallet,0);
+  const ana=laptop.journey.code;await laptop.journey.start('Bia');assert.notEqual(laptop.journey.code,ana);assert.equal(hasProgress(laptop.save()),false);
+  await laptop.journey.adopt(ana);assert.deepEqual(laptop.save().unlockedMemories,['ec-english']);
+});
+test('starting over resets an attached live state too, and the fresh marker survives reload until home starts',async()=>{
+ const cloud=fakeCloud(),d=device(cloud);await d.journey.start('First');const gs=createGameState(d.storage);gs.unlockMemory('kushi');gs.state.wallet=50;gs.save();d.journey.attach({read:gs.snapshot,replace:gs.replace});
+ const old=d.journey.code;assert.equal((await d.journey.start('Second')).ok,true);assert.deepEqual(gs.state.unlockedMemories,[]);assert.deepEqual(gs.state.progress,{});assert.equal(cloud.docs.get(old).save.unlockedMemories[0],'kushi');
+ const reopened=createJourney({storage:d.storage,cloud});assert.equal(reopened.fresh,true);reopened.markStarted();assert.equal(createJourney({storage:d.storage,cloud}).fresh,false);
 });
 test('without a cloud there is a name, no code, and the journey cannot be replaced',async()=>{
   const {journey}=device(null);
