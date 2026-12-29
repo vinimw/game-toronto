@@ -33,3 +33,5 @@ Arquivos: `src/tutorial/main-objective.js`, `tips.js`, `tutorial.js`, `tutorial-
 
 ## Notas posteriores
 *(append-only)*
+
+- 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.

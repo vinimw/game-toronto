@@ -7,7 +7,7 @@ export const TUTORIAL_VERSION=2; // Spec 0239: two hint lessons inserted before 
 export const WAIT_FALLBACK_SECONDS=8;
 export const MOVE_DISTANCE=3; // metres walked before the movement tip is satisfied
 
-export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor}){
+export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor,allowLeaveTip=()=>true}){
   const data=()=>progress();
   const raw=()=>{
     const p=data().tutorial;if(!p||typeof p!=='object'||Array.isArray(p))return null;
@@ -52,7 +52,7 @@ export function createTutorial({progress,save,isUnlocked=()=>false,tips=tipsFor}
       return null;
     },
     // Spec 0181: the tip for the first walk out of the house, once the bed memory is found. Never in a replay or for a save with no tutorial.
-    leaveTip:()=>raw()&&!raw().replay&&!raw().leftHome&&isUnlocked(BED_MEMORY)?LEAVE_HOME_TIP:null,
+    leaveTip:()=>allowLeaveTip()&&raw()&&!raw().replay&&!raw().leftHome&&isUnlocked(BED_MEMORY)?LEAVE_HOME_TIP:null,
     finishLeaveTip(){if(!raw())return;data().tutorial.leftHome=true;save();},
     // After the balcony memory: a hint about what is still missing at home (cooking, coffee, delivery). Once, and only for the tutorial's player.
     get hint(){

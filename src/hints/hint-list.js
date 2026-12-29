@@ -1,3 +1,4 @@
+import {TORONTO_ORDER} from '../memory-collections.js';
 import {SQUARE_MEMORY} from '../square-memory.js';
 // Spec 0188: one hint for each memory, in the order of the owner's cards. Her next hint is always the first memory of this list that is not found yet
 // (found 15 but not 1: the hint is for 1). `place` is how the memory is named in the "finish the last one" warning; `text` is his hint, in his voice.
@@ -95,4 +96,4 @@ export const HINTS=Object.freeze([
   {memory:'kushi',place:'Sake Bar Kushi, 257 Eglinton Avenue West',go:{anchor:'sake-bar-kushi:entrance',radius:8},
     text:'Find Sake Bar Kushi on Eglinton Avenue West and open the beer menu. Choose a Sapporo to uncover our memory.'},
   {memory:'second-home',place:'Line 5 Condos, 117 Broadway Avenue',go:{anchor:'line-5-condos:entrance',radius:4},text:'Our second home has a story waiting for you. Find the lobby entrance of Line 5 Condos on Broadway Avenue and open our memory there.'},
-]);
+].sort((a,b)=>(a.memory.startsWith('home-')?-1:TORONTO_ORDER.indexOf(a.memory))-(b.memory.startsWith('home-')?-1:TORONTO_ORDER.indexOf(b.memory))));

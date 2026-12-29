@@ -266,3 +266,6 @@ kbd { font: 700 12px 'DM Sans', system-ui, sans-serif; color: var(--ink); }
 
 /* Spec 0238: no test speed controls outside active admin mode, including during boot. */
 .move-hud .speed-panel[hidden] { display: none; }
+
+/* Spec 0240: paid hints are unlocked by completing the city introduction. */
+#btn-hints:disabled { opacity: .45; cursor: not-allowed; }

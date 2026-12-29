@@ -23,3 +23,8 @@ Implementado com a mesma condição de admin já usada por mapa/álbum. Config r
 Flag metroAllStations removida; valor legado false ignorado e omitido nas próximas gravações. Jogo usa requireDiscovery:false, preservando destinos construídos, conectividade, custo e cores de visita.
 
 Validação: 1.255 testes JavaScript completos aprovados, sem skips; 66 direcionados aprovados também após o ajuste final da ajuda. Build de produção e Pages aprovados. Chrome desktop e touch confirmam modo normal, código digitado com interruptor desligado, admin ativo, Add $10, neve, horário/pausa, slider/atalhos de velocidade e reset ao desligar. Referências antigas a controles removidos não modificam saldo/horário/neve; slider oculto/atalhos não aumentam velocidade. Links e preferências antigas não liberam testes no modo normal. No metrô de St Patrick, Union e outros destinos não visitados continuam disponíveis mesmo com a flag antiga false. Capturas locais em artifacts/reviews/admin-controls (ignoradas). Sem alteração geográfica, de assets pessoais ou do mundo 3D. Aparelho móvel físico não testado. PR para revisão, sem merge.
+
+
+## Notas posteriores
+
+- 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.

@@ -4,7 +4,7 @@ import {createTipCard} from './tip-card.js';
 import {createTipSounds,TIP_SOUND_GAP_MS} from './tip-sounds.js';
 import {OBJECTIVE_TEXT} from './tips.js';
 
-export function createTutorialUi({root,tutorial,touch=false,atHome,position,looking,modalOpen,mapOpen,loading,volume,soundsOn,onLeaveTip=()=>{},subwayView=()=>null,
+export function createTutorialUi({root,tutorial,touch=false,atHome,position,looking,modalOpen,mapOpen,loading,volume,soundsOn,onLeaveTip=()=>{},subwayView=()=>null,guidedCity=()=>false,
   byId=id=>document.getElementById(id),sounds=createTipSounds({volume,enabled:soundsOn})}){
   const card=createTipCard(root);
   const chip=document.createElement('div');
@@ -22,6 +22,9 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
   // A tip leaves with a sound, and the next one waits a moment so the two sounds do not run into each other.
   const leave=()=>{sounds.dismiss();quietUntil=performance.now()+TIP_SOUND_GAP_MS;};
   const current=()=>tutorial.tip??tutorial.hint;
+  const cityContext=tip=>!guidedCity()?tip:tip.id==='after-bed'?{...tip,text:[
+    'You found your first memory at home! When you leave the house, I will guide you through your first memories in Toronto. The light bulb will unlock after we finish that introduction.'
+  ]}:tip.id==='hints-how'?{...tip,text:[...tip.text,'Paid hints unlock after the guided introduction in Toronto. This preview is free.']}:tip;
   const handlers={
     next(){
       // Spec 0181: the tip outside the house lets go with its button and gives the main objective.
@@ -73,7 +76,7 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
       if(side){
         light(null);chip.classList.add('hidden');
         const fresh=hidden||card.tip?.id!==side.id;
-        card.show(side,{touch,position:null,showSkip:false,handlers:sideHandlers});
+        card.show(cityContext(side),{touch,position:null,showSkip:false,handlers:sideHandlers});
         card.element.classList.add('tip-over-modal');card.element.classList.remove('hidden');hidden=false;sideId=side.id;
         if(fresh)sounds.appear();
         return;
@@ -86,7 +89,7 @@ export function createTutorialUi({root,tutorial,touch=false,atHome,position,look
       if(show){
         const waiting=Boolean(tip.waitFor)&&!tutorial.canContinue();
         const fresh=hidden||card.tip?.id!==tip.id;
-        card.show(tip,{touch,position:atHome()?tutorial.position:undefined,waiting,showSkip:atHome(),handlers});
+        card.show(cityContext(tip),{touch,position:atHome()?tutorial.position:undefined,waiting,showSkip:atHome(),handlers});
         card.element.classList.remove('hidden');hidden=false;
         if(fresh)sounds.appear();
       }else if(!hidden){card.hide();hidden=true;}

@@ -1,3 +1,4 @@
+import {TORONTO_ORDER} from '../src/memory-collections.js';
 // Spec 0188: paid hints.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,8 +25,7 @@ test('the price is $15 and lives in the economy',()=>{assert.equal(HINT_PRICE,15
 test('there is a hint for every memory the game has, in the order of the owner\'s cards (home 1-6, then the city)',()=>{
   const ids=HINTS.map(h=>h.memory);
   for(const m of memories.filter(m=>!m.demo||m.id.startsWith('home-')))assert.ok(ids.includes(m.id),'no hint for '+m.id);
-  const numbers=ids.map(id=>memories.find(m=>m.id===id)?.number).filter(Number.isFinite);
-  assert.deepEqual(numbers,[...numbers].sort((a,b)=>a-b));
+  assert.deepEqual(ids,[...memories.filter(m=>m.kind==='home').sort((a,b)=>a.number-b.number).map(m=>m.id),...TORONTO_ORDER]);
   for(const h of HINTS){assert.ok(h.text.length>20&&h.place&&h.go);assert.equal(Object.keys(h.go).filter(k=>['at','anchor','arrival'].includes(k)).length,1);}
 });
 
@@ -87,9 +87,9 @@ test('the blocked words name the last hint and keep his joke; the other lines sa
 
 test('a hint becomes a main objective at its place; the work mission points at the pickup; clearIf drops only hint missions',()=>{
   const {hints,gs}=setup({wallet:15});
-  const m=hints.missionFor(HINTS[6],go=>go.anchor==='second-cup:entrance'?[10,20]:null);
+  const m=hints.missionFor(HINTS.find(h=>h.memory==='second-cup'),go=>go.anchor==='second-cup:entrance'?[10,20]:null);
   assert.equal(m.id,'hint:second-cup');assert.deepEqual(m.place.destination,[10,20]);
-  assert.equal(hints.missionFor(HINTS[6],()=>null),null,'a place that is not on the map gives no mission');
+  assert.equal(hints.missionFor(HINTS.find(h=>h.memory==='second-cup'),()=>null),null,'a place that is not on the map gives no mission');
   const obj=createMainObjective({progress:()=>gs.state.progress,save:()=>{}});
   assert.equal(obj.give(m.id,m.place),true);assert.equal(obj.target().destination[0],10);
   const w=hints.workMission({name:'Osgoode Station',at:[1,2]});assert.equal(w.id,WORK_MISSION_ID);assert.match(w.place.text,/\$15/);
@@ -103,7 +103,7 @@ test('the debit is idempotent and never goes below zero',()=>{
 });
 
 test('the card: one answer each, walking away sets nothing',()=>{
-  const log=[],card={element:{classList:{remove(){}},querySelector:()=>({})},show:(t,o)=>log.push(['show',t,o]),hide(){}};
+  const log=[],card={element:{classList:{remove(){},toggle(){}},querySelector:()=>({})},show:(t,o)=>log.push(['show',t,o]),hide(){}};
   const ui=createHintDialog({root:null,card,sounds:{appear(){},dismiss(){}}});
   let a=0,b=0;
   const ask=()=>ui.show({text:['x'],primary:{label:'Pay',run:()=>a++},secondary:{label:'No',run:()=>b++},position:[0,0]});

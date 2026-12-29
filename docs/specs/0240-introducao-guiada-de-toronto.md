@@ -1,0 +1,32 @@
+# 0240 · Introdução obrigatória de Toronto para jornadas novas
+
+- Status: implementada
+- Área: memorias, ui, controles, render
+- Depende de: 0182/0180/0181 (tutorial/casa/objetivos), 0183 (dicas e compras), 0162 (relógio), 0172 (neve), 0125 (álbum), 0236/0238/0239
+- Afeta: elegibilidade de memórias, marcadores, compras/progressão, objetivos/rotas, guia, neve/horários, álbum/ordem e saves
+- Specs lidas: INDEX, README e código atual de tutorial, dicas, objetivos, álbum, progressão, relógio, marcadores, compras e merge de jornadas; 0182, 0180, 0183, 0162, 0172, 0238 e 0239.
+
+## Decisões confirmadas pelo dono
+Somente jornadas novas participam; saves existentes ficam livres, sem resetar coleções. Casa separada no álbum; Toronto começa com EC 1 → biblioteca da Yonge 2 → Street Grill 3 → MUJAE 4 → The Parker 5. IDs/nomes dos arquivos das artes aprovadas e datas de coleta permanecem estáveis; nova numeração da coleção é separada da numeração de origem das artes. Demais memórias de Toronto seguem a ordem relativa original após essas cinco.
+
+## Fluxo
+Ao sair da casa, iniciar neve e oferecer rota para EC com o personagem. Recusar não impede caminhar; sem o destino atual ativo, repetir convite a cada 10 s. Cada etapa é objetivo persistente e pode ser roteada em Objetivos; chegar ao local não conclui o objetivo, só coletar/fechar a memória. Só a memória EC fica disponível inicialmente; próximas da sequência ficam disponíveis ao aceitar suas rotas. Memórias já coletadas podem ser relidas. Outras memórias não abrem nem exibem sinais no chão; compras/trabalhos/cafés/restaurantes continuam aplicando pagamento e efeitos sem liberar cartas fora da etapa. Admin mantém ferramentas de revisão existentes.
+
+Após fechar EC: parabéns, OK e convite à biblioteca. Após biblioteca: 19:30 e convite ao jantar no Street Grill. No menu do Street Grill, antes da carta: crédito único de $10 com som já existente, explicação e recomendação de Matcha Beer ($8); repetir recomendação nas visitas ao menu, nunca o crédito. Após Street Grill: 21:30 e convite ao MUJAE. Após MUJAE: 01:00 e convite ao The Parker. Após Parker: neve desliga, 10:00, parabéns, dicas disponíveis e mensagem sobre encontrar as demais memórias para o final.
+
+Dicas pagas ficam indisponíveis até concluir a introdução; a demonstração sem cobrança do tutorial em casa permanece praticável. Reutilizar diálogos de personagem e rotas existentes. Avanço só ao sair do cartão, não ao trocar idioma. Estado, convites pendentes, crédito e transições de horário devem ser idempotentes e sobreviver a reload/importação. Horários mudam por evento de história, sem pausar o relógio.
+
+## Alternativas
+Não reiniciar saves existentes nem marcar todas as memórias como coletadas ao terminar. Não usar só CSS para bloquear cartas, pois compras/álbum/markers poderiam contornar. Não bloquear compras e entregas para ensinar o percurso. Não repetir presente em cada abertura de menu. Não recriar geografia, trajetos ou arquitetura. Não renomear assets privados aprovados ao renumerar a coleção.
+
+## Validação prevista
+Estado/etapas, liberação progressiva, recusa/lembretes, objetivo até coleta, compras fora de etapa sem carta, crédito uma vez/reload, horários/neve, pistas bloqueadas/liberadas, legado livre, separação/numeração do álbum e save/importação. Testes relevantes e suíte completa, build/Pages, roteiro no navegador desktop/touch com pagamentos e transições, sem forçar usuário a perder progresso. PR e link local para revisão, sem merge.
+
+## Resultado
+Implementada em módulos de estado e guia (`city-intro.js`/`city-intro-ui.js`), elegibilidade compartilhada por progressão, interação e marcadores, objetivos persistentes concluídos pela carta e coleções independentes no álbum. Nenhuma arte/ID aprovado foi renomeado. A orientação anterior à St Clair Station é substituída somente para jornadas inscritas no novo guia; dicas e tutorial existentes continuam para saves anteriores.
+
+O guia usa as ilustrações e sons existentes. O presente usa um recibo estável da economia e uma flag persistente; recomendações posteriores não creditam dinheiro. Fechar/trocar o cartão avança uma vez; trocar idioma mantém a etapa. Um reload com a carta já coletada conta como saída dela e retoma a próxima etapa, com horário pendente aplicado uma vez. Rotas da introdução permanecem no destino até a carta ser fechada. Se a pessoa visitar outra região, a rota usa o portal de volta a Toronto existente, sem inventar geografia.
+
+Validação: 1.272 testes JS passaram, incluindo onze novos testes de estado, elegibilidade, compras, crédito idempotente, reconciliação, merge, objetivos, álbum e temporização do guia. Build de produção e inspeção de artefato Pages passaram. Chrome desktop: jornada nova em casa, saída com neve, recusa e reapresentação em 10 s, cinco cartas por interação/compra, horários 19:30/21:30/01:00/10:00, presente +10, Matcha Beer −8 e saldo final 2, conclusão e liberação de dicas; sem erros de página. Chrome com emulação de toque: aceitar/recusar o guia e lembrete em 10 s funcionaram; inspeção dos grupos da cena confirmou somente o marcador EC visível, com todos os outros marcadores de memórias ocultos. Chrome adicional: retomada com presente já concedido manteve saldo e repetiu apenas recomendação; álbum com EC 1 e seis slots da casa; viewport 390×844 sem overflow; save legado manteve saldo, memórias e dicas livres. Registros de saves anteriores, mesmo sem cartas coletadas, não são inscritos; apenas armazenamento ausente ou recém-limpo inicia a nova sequência.
+
+A validação de tela estreita em navegador não substitui medição em aparelho móvel real. Não houve expansão do mapa, alteração de arquitetura ou novos efeitos de renderização; neve/sons/ilustrações usam recursos já existentes. PR para revisão, sem merge.

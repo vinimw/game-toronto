@@ -91,3 +91,8 @@
   content: ''; position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%);
   border: 5px solid transparent; border-top: 0; border-bottom: 6px solid var(--gold, #d9ad55); pointer-events: none;
 }
+
+/* Spec 0240: keep the city guide clear of the minimap on larger screens. */
+@media (min-width: 701px) and (pointer: fine), (min-width: 701px) and (min-height: 521px) {
+  .tip-card[data-tip^="city-intro"] { left: max(14px, min(236px, calc(100vw - 620px))); }
+}

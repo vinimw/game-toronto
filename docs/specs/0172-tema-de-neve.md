@@ -41,3 +41,5 @@ Implementada. Testes em `tests/snow-theme.test.js` (link, prioridade link/regra/
 **Revisão 3 (2026-12-26): padrão sem neve.** O dono aprovou a neve e pediu que ela comece desligada e possa ser ligada. `FLAGS.snow.default` e o padrão de `wantsSnow` passaram a `false`; a nota da opção diz que vale na hora, sem recarregar.
 
 - 0238 restringe preferência e links de neve manuais ao admin ativo; SNOW_RULE automático permanece separado.
+
+- 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.

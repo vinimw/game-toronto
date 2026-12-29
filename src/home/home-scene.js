@@ -63,7 +63,7 @@ function buildHome(scene,world,{pack,release}){
     standAt:()=>0,terrain:undefined,streaming:undefined,environment:'home',landmarks:[],
     setQuality(profile){quality=profile;},
     updateCharacterShadow:position=>shadow(position,quality),
-    animateMemoryMarkers(time){glow(time);art.animate(time);markers.update(time,[0,0],{wanted:offered});},
+    animateMemoryMarkers(time,position,isUnlocked,camera,isAvailable){glow(time,position,isUnlocked,camera,isAvailable);art.animate(time);markers.update(time,[0,0],{wanted:offered});},
     // The pictures of the trees belong to the asset manager, which may still use them outside.
     dispose(){sounds?.dispose();for(const tree of [...art.trees.children]){tree.removeFromParent();tree.geometry.dispose();tree.material.dispose();tree.dispose();}release();},
     home:{

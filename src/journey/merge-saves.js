@@ -29,6 +29,15 @@ function joinJobs(newest,other,paid){
   return jobs;
 }
 
+// Spec 0240: a city introduction never moves backwards when two devices synchronize.
+function joinCityIntro(a,b){
+  const valid=p=>p&&p.version===1&&['pending','active','completed'].includes(p.status);
+  if(!valid(a))return valid(b)?b:undefined;if(!valid(b))return a;
+  const score=p=>(p.status==='completed'?100:p.status==='active'?10:0)+(Number(p.step)||0)+({travel:.3,offer:.2,'ec-success':.1,outro:.2,finished:.3}[p.phase]??0);
+  const best=score(a)>=score(b)?a:b;
+  return {...best,giftGiven:Boolean(a.giftGiven||b.giftGiven),unlockedThrough:Math.max(a.unlockedThrough??0,b.unlockedThrough??0)};
+}
+
 // `prefer:'local'` keeps the situation of the game being played right now, whatever the clocks say.
 export function mergeSaves(local,remote,{prefer}={}){
   if(!local||!remote)return structuredClone(local??remote);
@@ -56,6 +65,7 @@ export function mergeSaves(local,remote,{prefer}={}){
   if(now.seenEvents||before.seenEvents)out.progress.seenEvents=union(before.seenEvents,now.seenEvents).slice(-SEEN_LIMIT);
   if(now.economy||before.economy)out.progress.economy=joinEconomy(plain(now.economy),plain(before.economy));
   if(now.jobs||before.jobs)out.progress.jobs=joinJobs(plain(now.jobs),plain(before.jobs),plain(out.progress.economy?.receipts));
+  const cityIntro=joinCityIntro(now.cityIntro,before.cityIntro);if(cityIntro)out.progress.cityIntro=cityIntro;
   out.savedAt=most(newest.savedAt,other.savedAt);
   return out;
 }

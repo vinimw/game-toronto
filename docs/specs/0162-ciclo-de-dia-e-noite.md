@@ -39,3 +39,5 @@ Implementada. Verificação: testes de `tests/game-clock.test.js` (ritmo 16+8, p
 - 2026-12-28: 0234 usa o relógio existente para a janela de interação da memória 28 (19:30–05:00), sem modificar o ciclo, a iluminação ou a persistência.
 
 - 0238 restringe os controles manuais de horário/pausa e links hour/hold ao admin ativo; ao sair, o relógio retoma sem mudar hora/data.
+
+- 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.

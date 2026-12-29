@@ -16,12 +16,13 @@ export function createHintDialog({root,touch=false,volume,soundsOn,sounds=create
     card,
     get visible(){return shown;},
     // `text`: paragraphs (`**bold**` allowed). `primary`/`secondary`: {label,run}. `who`/`pose`: the drawing.
-    show({id='hint',text,primary,secondary=null,who='him',pose='explain',position=[0,0]}){
+    show({id='hint',text,primary,secondary=null,who='him',pose='explain',position=[0,0],overModal=false}){
       anchor=position;answers={primary:primary?.run,secondary:secondary?.run};
       const fresh=!shown;shown=true;
       card.show({id,who,pose,side:'left',hint:true,button:primary?.label??'Got it',text},
         {touch,showSkip:Boolean(secondary),handlers:{next:()=>close('primary'),skip:()=>close('secondary')}});
       const skip=card.element.querySelector('.tip-skip');if(skip&&secondary)skip.textContent=secondary.label;
+      card.element.classList.toggle('tip-over-modal',overModal);
       card.element.classList.remove('hidden');
       if(fresh)sounds.appear();
       return true;
