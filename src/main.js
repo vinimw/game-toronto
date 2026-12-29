@@ -1,3 +1,4 @@
+import {highParkExitRoute,exitInstruction,regionRouteSteps} from './navigation-region.js';
 import {ensureMapDetail} from './map-detail.js';
 import {createCoyoteSounds} from './coyote-sounds.js';
 import {createCoyoteEncounter,COYOTE_NOTICES} from './coyote-encounter.js';
@@ -614,11 +615,16 @@ function showStationObjective(city,scene=null){
 }
 // Spec 0181: the main objective (`src/tutorial/main-objective.js`): the chip and Objectives show it, a click draws or hides its route.
 const mainObjective=createMainObjective({progress:()=>gameState.state.progress,save:()=>gameState.save()});
+function objectiveRouteTarget(){
+  const target=mainObjective.target();
+  if(target?.cityIntro&&cityIntro.step())target.name=cityIntro.step().name;
+  return highParkExitRoute(target,{regionId:manager.active?.id,destinationRegion:target?.regionId,portals:manager.active?.portals});
+}
 function toggleObjectiveRoute(on=null){
-  const target=mainObjective.target();if(!target||world?.home)return false;
+  const target=objectiveRouteTarget();if(!target||world?.home)return false;
   if(target.cityIntro&&on!==false)cityIntro.accept();
   const shown=navigation?.target.id===target.id;
-  if(shown&&on!==true)navigation=null;else if(!shown){stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};}
+  if(shown&&on!==true)navigation=null;else if(!shown){stopNavigationWorker();navigation={target,points:null,steps:['Calculating route…']};navigationWorld=world;}
   navigationAt=null;minimapFrame=null;
   if(!navigation)stopNavigationWorker();
   renderNavigationSteps();renderObjective();updateNavigation([avatar.root.position.x,avatar.root.position.z]);
@@ -647,12 +653,12 @@ function updateStationObjective(position){
   const hr=navigation?.target.hint?navigation.target:null;
   if(hr&&!manager.loading){
     const d=Math.hypot(hr.destination[0]-position[0],hr.destination[1]-position[1]);
-    if(d<=Math.max(10,hr.arrivalRadius)){stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;renderNavigationSteps();renderObjective();showToast(hr.reached,6500);}
+    if(!hr.regionExit&&d<=Math.max(10,hr.arrivalRadius)){stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;renderNavigationSteps();renderObjective();showToast(hr.reached,6500);}
     else if(!mainObjective.current())$('objective-distance').textContent='· '+Math.round(d)+' m';
   }
   // After a reload the hint (saved) puts its route back once, when the city is ready and nothing else is routed.
   // Spec 0210: also once on each new world (arriving in High Park puts the hint's route back, from the gate to the memory).
-  if(hintRouteRestored!==world&&!manager.loading&&!world?.home&&hintAnchors.length&&hints.phase()==='active'){hintRouteRestored=world;if(!navigation)toggleHintRoute(true);}
+  if(hintRouteRestored!==world&&!manager.loading&&!world?.home&&(hintAnchors.length||manager.active?.id==='high-park')&&hints.phase()==='active'){hintRouteRestored=world;if(!navigation)toggleHintRoute(true);}
   if(!stationObjective)return;
   const main=mainObjective.current();
   if(main&&!manager.loading){
@@ -1383,7 +1389,11 @@ const kreamBusy=()=>Boolean(mainObjective.current())&&isKreamObjectiveId(gameSta
 function hintTarget(){
   const phase=hints.phase();
   if(phase==='active'){
-    const hint=hints.activeHint(),at=hint&&hintPlace(hint.go);
+    const hint=hints.activeHint();if(!hint)return null;
+    const exit=highParkExitRoute({id:'hint:'+hint.memory,name:hint.place,text:`Find the memory: ${hint.place}`,objective:true,hint:true},
+      {regionId:manager.active?.id,destinationRegion:hint.go.region??'toronto',portals:manager.active?.portals});
+    if(exit.regionExit)return exit;
+    const at=hintPlace(hint.go);
     const subway=hint&&hintByMetro(hint.go);
     if(subway)return {id:'hint:'+hint.memory,name:'Subway station',text:`Find the memory: ${hint.place}. Ride the subway, Line 2 to Woodbine Station`,destination:at,entrance:at,arrivalRadius:hint.go.radius??10,objective:true,hint:true,walkOnly:true,metro:true,
       reached:'You are at the station. Take the subway and choose Woodbine Station on Line 2.'};
@@ -2210,14 +2220,17 @@ function updateNavigation(position){
   if(world?.home)return; // the route outside waits for her
   if(navigationWorld!==world){
     stopNavigationWorker();
-    const wasHint=Boolean(navigation?.target.hint);
+    const previousTarget=navigation?.target,wasHint=Boolean(previousTarget?.hint);
     navigation=null;navigationWorld=world;navigationAt=null;
     // Spec 0210: a hint's route follows her through the High Park gate (and back): it is worked out again for the new world.
-    const next=wasHint&&hints.phase()==='active'?hintTarget():null;
+    if(previousTarget?.cityIntro&&cityIntro.active())ensureCityIntroObjective();
+    const objective=mainObjective.target();
+    const next=wasHint&&hints.phase()==='active'?hintTarget():
+      previousTarget?.objective&&objective?.id===previousTarget.id?objectiveRouteTarget():null;
     if(next)navigation={target:next,points:null,steps:['Calculating route…']};
   }
   // Spec 0130: arriving at the chosen place takes the route, the minimap ring and the instruction card away.
-  if(navigation&&!navigation.target.job&&!navigation.target.cityIntro&&navigation.target.destination&&
+  if(navigation&&!navigation.target.job&&!navigation.target.cityIntro&&!navigation.target.regionExit&&navigation.target.destination&&
     Math.hypot(position[0]-navigation.target.destination[0],position[1]-navigation.target.destination[1])<=Math.max(10,navigation.target.arrivalRadius??0)){
     const wasPin=navigation.target.pin;
     stopNavigationWorker();navigation=null;navigationAt=null;minimapFrame=null;
@@ -2231,7 +2244,7 @@ function updateNavigation(position){
   // Spec 0183: close to the destination the steps are refreshed sooner (a 14 m step used to stay on the panel while she stood on the spot).
   const toTarget=navigation.target.destination?Math.hypot(position[0]-navigation.target.destination[0],position[1]-navigation.target.destination[1]):Infinity;
   if(toTarget<=2.5){
-    const here=`You have arrived at ${navigation.target.name}.`;
+    const here=navigation.target.regionExit?exitInstruction(navigation.target):`You have arrived at ${navigation.target.name}.`;
     if(navigation.steps?.[0]!==here){navigation.steps=[here];renderNavigationSteps();}
     return;
   }
@@ -2255,7 +2268,7 @@ function updateNavigation(position){
       if(!navigation)return;
       if(data.error){
         navigation.steps=['Route calculation could not finish. Select the destination to try again.'];
-      }else Object.assign(navigation,data.result);
+      }else {Object.assign(navigation,data.result);navigation.steps=regionRouteSteps(navigation.target,navigation.steps);}
       minimapFrame=null;
       renderNavigationSteps();
       if(mapOpen)drawExpandedMap();
@@ -2271,7 +2284,7 @@ function updateNavigation(position){
   navigationAt=[...position];
   navigationPending=true;
   navigationGraph.postMessage({type:'plan',id:++navigationRequest,position:[...position],
-    target:{id:navigation.target.id,name:navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)},money:economy.balance()});
+    target:{id:navigation.target.id,name:navigation.target.routeName??navigation.target.name,destination:navigation.target.destination,walkOnly:Boolean(navigation.target.walkOnly)},money:economy.balance()});
 }
 
 $('navigation-clear').addEventListener('click',()=>{

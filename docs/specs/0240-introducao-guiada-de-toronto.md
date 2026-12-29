@@ -51,3 +51,7 @@ A reconstrução completa dos arquivos geográficos também passou: 17 testes Py
 
 ## Notas posteriores
 - 0243: [Nova jornada isolada e acervo local](0243-nova-jornada-isolada-e-acervo-local.md) nova jornada limpa também personagem e flags antigas e mantém um marcador fresh até iniciar o tutorial/guia; saves retomados pelo código continuam preservados.
+
+
+## Atualização relacionada · 0245
+[0245](0245-rota-de-saida-do-high-park.md) acrescenta o trecho de saída do High Park para dicas/objetivos externos, preserva a missão junto ao portal e recalcula sua rota em Toronto após a travessia.

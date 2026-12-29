@@ -30,6 +30,6 @@ export function createMainObjective({progress,save,places=PLACES}){
     // Is `position` ([x,z]) within reach of the place?
     reached(position){const p=this.current();return Boolean(p)&&Math.hypot(p.destination[0]-position[0],p.destination[1]-position[1])<=p.arrivalRadius;},
     // The map's target for the route (what a click on a place on the map selects).
-    target(){const p=this.current();return p?{id:'objective:'+p.id,name:p.name,destination:p.destination,entrance:p.destination,arrivalRadius:p.arrivalRadius,objective:true,...(p.completeOn==='memory'?{cityIntro:true}:{} )}:null;},
+    target(){const p=this.current();return p?{id:'objective:'+p.id,name:p.name,regionId:p.regionId??'toronto',destination:p.destination,entrance:p.destination,arrivalRadius:p.arrivalRadius,objective:true,...(p.completeOn==='memory'?{cityIntro:true}:{} )}:null;},
   };
 }

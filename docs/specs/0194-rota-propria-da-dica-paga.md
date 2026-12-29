@@ -37,3 +37,7 @@ Implementada como acima.
 
 ## Notas posteriores
 *(append-only)*
+
+
+## Atualização relacionada · 0245
+[0245](0245-rota-de-saida-do-high-park.md) acrescenta o trecho de saída do High Park para dicas/objetivos externos, preserva a missão junto ao portal e recalcula sua rota em Toronto após a travessia.
