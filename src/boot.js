@@ -22,8 +22,16 @@ async function openJourney(flags){
     const {askJourney}=await import('./journey/journey-screen.js');
     await askJourney(journey);
     const url=new URL(location.href);url.searchParams.delete('journey');history.replaceState(null,'',url);
-  }else await Promise.race([journey.sync({pull:true}).catch(error=>console.warn('Journey not checked online:',error)),
-    new Promise(resolve=>setTimeout(resolve,CLOUD_WAIT))]);
+  }else{
+    let acceptPull=true;
+    let timer;
+    try{
+      await Promise.race([
+        journey.sync({pull:true,acceptPull:()=>acceptPull}).catch(error=>console.warn('Journey not checked online:',error)),
+        new Promise(resolve=>{timer=setTimeout(()=>{acceptPull=false;resolve();},CLOUD_WAIT);}),
+      ]);
+    }finally{clearTimeout(timer);}
+  }
 }
 
 mountLoadingScene();

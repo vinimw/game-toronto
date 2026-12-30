@@ -32,8 +32,9 @@ export function writeSave(storage,save){
 }
 // An empty save, for a new journey on a browser that had another one.
 export function clearSave(storage){
-  writeSave(storage,{version:SAVE_VERSION});
+  if(!writeSave(storage,{version:SAVE_VERSION}))return false;
   try{storage?.removeItem?.(LEGACY_MEMORY_KEY);}catch{}
+  return true;
 }
 const contentOf=raw=>{try{const {savedAt,...content}=JSON.parse(raw);return JSON.stringify(content);}catch{return undefined;}};
 
@@ -63,10 +64,12 @@ export function createGameState(storage,{now=()=>Date.now()}={}) {
   function save(){
     try{
       const next=JSON.stringify({version:SAVE_VERSION,...state});
-      if(next===serialized)return;
-      savedAt=now();serialized=next;
-      storage?.setItem(SAVE_KEY,JSON.stringify({version:SAVE_VERSION,savedAt,...state}));
-    }catch{}
+      if(next===serialized)return true;
+      const writtenAt=now();
+      storage.setItem(SAVE_KEY,JSON.stringify({version:SAVE_VERSION,savedAt:writtenAt,...state}));
+      savedAt=writtenAt;serialized=next;
+      return true;
+    }catch{return false;}
   }
   // Spec 0126: the whole save, as it travels to another device, and a save that came from one, put in place of the current state.
   function snapshot(){save();return structuredClone({version:SAVE_VERSION,savedAt,...state});}

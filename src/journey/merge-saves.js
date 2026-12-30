@@ -1,7 +1,7 @@
 // Spec 0126: joins two saves of the same journey that grew apart on two devices. Nothing earned on either side is lost:
-// discoveries add up, money and items keep the larger amount, and the situation of the moment (place, job, effects) comes from the
-// save played last. Pure: no DOM, no storage, no network.
-import {PARCEL,canAdd,countOf} from '../inventory.js';
+// discoveries add up and the current situation comes from the save being played.
+// Wallet and bag are reconciled together against their last acknowledged cloud state.
+import {PARCEL} from '../inventory.js';
 
 const plain=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
 const union=(a,b)=>[...new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])])];
@@ -38,28 +38,41 @@ function joinCityIntro(a,b){
   return {...best,giftGiven:Boolean(a.giftGiven||b.giftGiven),unlockedThrough:Math.max(a.unlockedThrough??0,b.unlockedThrough??0)};
 }
 
+export function economySnapshot(save){
+  return {
+    wallet:save?.wallet??10,
+    inventory:(save?.inventory??[]).filter(id=>id!==PARCEL).toSorted(),
+    ferryTicket:save?.progress?.ferryTicket??null,
+  };
+}
+
+// If both devices changed the economy, retain the server's accepted wallet and bag as one unit.
+// Older saves without a common baseline use the same rule until the first acknowledged sync.
+function economySource(local,remote,base){
+  const value=save=>JSON.stringify(economySnapshot(save));
+  return base&&value(remote)===JSON.stringify(base)?local:remote;
+}
+
 // `prefer:'local'` keeps the situation of the game being played right now, whatever the clocks say.
-export function mergeSaves(local,remote,{prefer}={}){
+export function mergeSaves(local,remote,{prefer,economyBase=null}={}){
   if(!local||!remote)return structuredClone(local??remote);
   const localWins=prefer==='local'||(local.savedAt??0)>=(remote.savedAt??0);
   const [newest,other]=(localWins?[local,remote]:[remote,local]).map(save=>structuredClone(save));
   const now=plain(newest.progress),before=plain(other.progress);
+  const economy=economySource(local,remote,economyBase);
   const out={...other,...newest,
     discoveredMemories:union(newest.discoveredMemories,other.discoveredMemories),
     unlockedMemories:union(newest.unlockedMemories,other.unlockedMemories),
     achievements:earliest(plain(newest.achievements),plain(other.achievements),entry=>entry?.at),
-    wallet:most(newest.wallet,other.wallet),
-    inventory:[...(newest.inventory??[])],
+    wallet:economySnapshot(economy).wallet,
+    inventory:[...(economy.inventory??[]).filter(id=>id!==PARCEL),...(newest.inventory??[]).filter(id=>id===PARCEL)],
     progress:{...before,...now},
   };
   if(newest.memoryDates||other.memoryDates)out.memoryDates=earliest(plain(newest.memoryDates),plain(other.memoryDates),at=>at);
-  // The parcel belongs to the job, which comes whole from one side (delivery-jobs.js puts it back or takes it away).
-  for(const id of new Set(other.inventory??[])){
-    if(id===PARCEL)continue;
-    for(let missing=countOf(other.inventory,id)-countOf(out.inventory,id);missing>0&&canAdd(out.inventory,id);missing--)out.inventory.push(id);
-  }
-  // What only makes sense together with "now" is not inherited from the older side.
-  for(const key of ['location','effects','ferryTicket'])if(!(key in now))delete out.progress[key];
+  for(const key of ['location','effects'])if(!(key in now))delete out.progress[key];
+  // The ferry ticket status must describe the inventory chosen above.
+  if(economy.progress?.ferryTicket)out.progress.ferryTicket=structuredClone(economy.progress.ferryTicket);
+  else delete out.progress.ferryTicket;
   if(now.arrivals||before.arrivals)out.progress.arrivals=earliest(plain(now.arrivals),plain(before.arrivals),entry=>entry?.firstArrivedAt);
   if(now.playSeconds||before.playSeconds)out.progress.playSeconds=most(now.playSeconds,before.playSeconds);
   if(now.seenEvents||before.seenEvents)out.progress.seenEvents=union(before.seenEvents,now.seenEvents).slice(-SEEN_LIMIT);

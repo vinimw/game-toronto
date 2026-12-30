@@ -82,7 +82,7 @@ test('a code typed in the name field opens its journey, never an empty one named
   const other=device(cloud);assert.equal((await other.journey.start('2345-6789-ABCD')).ok,false);assert.equal(other.journey.name,null);
   assert.equal((await other.journey.start('Bartbrentham')).ok,true);assert.equal(other.journey.name,'Bartbrentham'); // a name can look like a code
 });
-test('two devices that both went on lose nothing',async()=>{
+test('discoveries merge across devices while concurrent wallet and bag changes use the accepted cloud copy',async()=>{
   const cloud=fakeCloud(),phone=device(cloud),laptop=device(cloud);
   await phone.journey.start('Ana');await phone.journey.sync();await laptop.journey.adopt(phone.journey.code);
   phone.play(gs=>{gs.unlockMemory('home-bed');gs.state.wallet=30;});
@@ -92,7 +92,7 @@ test('two devices that both went on lose nothing',async()=>{
   assert.equal(await phone.journey.sync({pull:true}),'updated');
   for(const {save} of [phone,laptop]){
     assert.deepEqual(save().unlockedMemories.toSorted(),['home-balcony','home-bed']);
-    assert.equal(save().wallet,30);assert.deepEqual(save().inventory,['soft-drink']);
+    assert.equal(save().wallet,30);assert.deepEqual(save().inventory,[]);
   }
 });
 test('without connection the browser save stays and goes out later',async()=>{
@@ -154,8 +154,8 @@ test('merging keeps an open job payable when its number was already paid on the 
 test('merging takes the place and effects of the save played last and the first date of each arrival',()=>{
   const older={savedAt:1,wallet:50,progress:{location:{region:'high-park'},effects:{x:1},arrivals:{a:{firstArrivedAt:'2026-01-01'}}}};
   const newer={savedAt:2,wallet:5,progress:{location:{region:'toronto'},arrivals:{a:{firstArrivedAt:'2026-02-01'},b:{firstArrivedAt:'2026-02-02'}}}};
-  for(const joined of [mergeSaves(older,newer),mergeSaves(newer,older)]){
-    assert.equal(joined.progress.location.region,'toronto');assert.equal(joined.progress.effects,undefined);assert.equal(joined.wallet,50);
+  for(const joined of [mergeSaves(older,newer),mergeSaves(newer,older,{economyBase:{wallet:50,inventory:[],ferryTicket:null}})]){
+    assert.equal(joined.progress.location.region,'toronto');assert.equal(joined.progress.effects,undefined);assert.equal(joined.wallet,5);
     assert.equal(joined.progress.arrivals.a.firstArrivedAt,'2026-01-01');assert.ok(joined.progress.arrivals.b);
   }
 });
@@ -197,4 +197,64 @@ test('a saved place that no longer fits moves to the closest free spot, or gives
   assert.deepEqual(freeSpot([0,0],()=>true),[0,0]);
   const [x,z]=freeSpot([0,0],(a,b)=>Math.hypot(a,b)>2);assert.ok(Math.hypot(x,z)<=3);
   assert.equal(freeSpot([0,0],()=>false),null);
+});
+
+test('a failed local write retries identical progress when storage becomes available',()=>{
+  const stored=memory();let blocked=false;
+  const gs=createGameState({...stored,setItem(key,value){
+    if(blocked)throw Error('Storage temporarily unavailable');
+    stored.setItem(key,value);
+  }});
+  gs.save();
+  blocked=true;gs.unlockMemory('island');
+  assert.deepEqual(readSave(stored).saved.unlockedMemories,[]);
+  blocked=false;assert.equal(gs.save(),true);
+  assert.deepEqual(readSave(stored).saved.unlockedMemories,['island']);
+});
+
+test('a remote spend and consumed ticket survive local progress and a stale wallet',async()=>{
+  const cloud=fakeCloud(),phone=device(cloud),laptop=device(cloud);
+  await phone.journey.start('Ana');phone.play(gs=>gs.addItem('ferry-ticket'));await phone.journey.sync();
+  await laptop.journey.adopt(phone.journey.code);
+  phone.play(gs=>{gs.state.wallet=2;gs.removeItem('ferry-ticket');});
+  laptop.play(gs=>{gs.unlockMemory('island');gs.state.progress.location={region:'toronto',x:5,z:6,yaw:1};});
+  await phone.journey.sync();await laptop.journey.sync();
+  assert.equal(laptop.save().wallet,2);assert.deepEqual(laptop.save().inventory,[]);
+  assert.deepEqual(laptop.save().unlockedMemories,['island']);
+});
+
+test('after a lost cloud reply, later spending still uses the acknowledged purchase as its base',async()=>{
+  const cloud=fakeCloud(),d=device(cloud);await d.journey.start('Ana');await d.journey.sync();
+  const write=cloud.write;cloud.write=async(...args)=>{await write(...args);cloud.write=write;throw Error('Lost reply');};
+  d.play(gs=>{gs.state.wallet=8;gs.addItem('ferry-ticket');});await assert.rejects(d.journey.sync());
+  d.play(gs=>gs.removeItem('ferry-ticket'));await d.journey.sync();
+  assert.deepEqual(cloud.docs.get(d.journey.code).save.inventory,[]);
+  assert.equal(d.save().wallet,8);
+});
+
+test('a startup pull that finishes after its deadline leaves the live game alone',async()=>{
+  const cloud=fakeCloud(),d=device(cloud);await d.journey.start('Ana');await d.journey.sync();
+  let resolveRead;
+  cloud.read=()=>new Promise(resolve=>{resolveRead=resolve;});
+  let allowed=true;
+  const pull=d.journey.sync({pull:true,acceptPull:()=>allowed});
+  const gs=createGameState(d.journey.storage);
+  d.journey.attach({read:gs.snapshot,replace:gs.replace});
+  allowed=false;
+  resolveRead({revision:2,name:'Ana',save:{version:3,wallet:2}});
+  assert.equal(await pull,'same');assert.equal(gs.state.wallet,10);
+});
+
+test('New Game flush stamps and persists the current location before awaiting cloud backup',async()=>{
+  const cloud=fakeCloud(),d=device(cloud);await d.journey.start('Ana');
+  const gs=createGameState(d.journey.storage);d.journey.attach({read:gs.snapshot,replace:gs.replace});
+  const location={region:'toronto',x:5,z:6,yaw:1};
+  const autosave=createAutosave({gameState:gs,journey:d.journey,place:()=>location});
+  gs.unlockMemory('island');cloud.down=true;
+  assert.equal(await autosave.flush(),'offline');
+  assert.deepEqual(d.save().progress.location,location);
+  cloud.down=false;assert.equal(await autosave.flush(),'saved');
+  assert.deepEqual(cloud.docs.get(d.journey.code).save.unlockedMemories,['island']);
+  autosave.pause();
+  assert.equal(autosave.leave(),null);
 });

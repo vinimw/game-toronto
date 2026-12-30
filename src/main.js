@@ -832,9 +832,29 @@ function showNewGame(){
   const box=$('modal-content'),cancel=box.querySelector('[data-new-game-cancel]'),confirm=box.querySelector('[data-new-game-confirm]');
   box.querySelector('[data-new-game-copy]')?.addEventListener('click',event=>copyCode(event.currentTarget,journey.code));
   cancel.onclick=showConfig;cancel.focus({preventScroll:true});
-  confirm.onclick=()=>{
-    if(!requestNewGame(journey.storage)){box.querySelector('[data-new-game-error]').textContent='Could not prepare a new game. Please check browser storage access and try again.';return;}
-    confirm.disabled=true;location.replace(newGameUrl(location.href));
+  let allowUnsynced=false;
+  confirm.onclick=async()=>{
+    const message=box.querySelector('[data-new-game-error]');
+    if(!journey.isCurrent()){message.textContent='Your journey changed in another tab. Reload this page to continue.';return;}
+    confirm.disabled=true;cancel.disabled=true;
+    if(journey.online&&journey.code&&!allowUnsynced){
+      confirm.textContent='Saving your journey…';
+      const result=await autosave.flush();
+      if(!confirm.isConnected)return;
+      if(!['saved','same','updated'].includes(result)){
+        allowUnsynced=true;
+        confirm.disabled=false;cancel.disabled=false;
+        confirm.textContent='Start without online backup';
+        message.textContent='The latest progress could not be saved online. Cancel to keep playing, or confirm again to start over without that backup.';
+        return;
+      }
+    }
+    if(!requestNewGame(journey.storage)){
+      message.textContent='Could not prepare a new game. Please check browser storage access and try again.';
+      confirm.textContent='Yes, start a new game';confirm.disabled=false;cancel.disabled=false;allowUnsynced=false;
+      return;
+    }
+    autosave.pause();location.replace(newGameUrl(location.href));
   };
 }
 function showConfig(){
@@ -3156,7 +3176,7 @@ Modo: ${recentering.mode} · ${diagnostics.followState}`;
   });
 }
 // ---- Spec 0126: automatic saving -------------------------------------------------------------------------------------------------
-const SAVE_NOTICE={saved:'✓ Saved',updated:'✓ Updated from your other device',offline:'Saved on this device. No connection to your online save.'};
+const SAVE_NOTICE={stale:'Journey changed in another tab. Reload this page to continue saving.',unsaved:'Progress could not be saved. Check storage or connection.',saved:'✓ Saved',updated:'✓ Updated from your other device',offline:'Saved on this device. No connection to your online save.'};
 function showSaveNotice(kind){
   const note=$('save-note');
   note.textContent=SAVE_NOTICE[kind];note.classList.add('visible');
