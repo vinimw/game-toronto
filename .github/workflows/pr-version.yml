@@ -1,0 +1,26 @@
+name: Check PR version
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Compare package version with main
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_version=$(git show "${BASE_SHA}:package.json" | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version")
+          node tools/check-pr-version.mjs "$base_version"

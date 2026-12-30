@@ -21,3 +21,6 @@ Descartamos o maior valor por campo, que revive gastos e consumos, e a soma de s
 
 ## Validação
 Regressões com armazenamento e nuvem simulados cobrem falha temporária, aba antiga, pedido de reset obsoleto, gasto e consumo remotos, resposta perdida, consulta tardia e confirmação do backup. Chrome com nuvem simulada verifica sucesso e falha do New Game. Nenhum save real foi usado.
+
+## Versão de publicação
+A primeira versão desta série é 1.0.0. O Config mostra o número do pacote em inglês, e o lockfile acompanha o manifesto. Cada nova PR destinada à main incrementa o patch uma vez em relação à main, inclusive se outra PR tiver sido integrada primeiro. Mudanças de série dependem de solicitação explícita do dono e começam no patch zero. O CI confere o formato, a consistência e o avanço do número. A aprovação para mudar de série é verificada na revisão.

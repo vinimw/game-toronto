@@ -1,3 +1,4 @@
+import {version as appVersion} from '../package.json';
 import {highParkExitRoute,exitInstruction,regionRouteSteps} from './navigation-region.js';
 import {ensureMapDetail} from './map-detail.js';
 import {createCoyoteSounds} from './coyote-sounds.js';
@@ -878,7 +879,8 @@ function showConfig(){
     <div class="config-action-options">${gestureActions.map(({id,label,description})=>
       `<button id="${id}" type="button" aria-label="${description}" disabled>${label}</button>`
     ).join('')}</div>
-  </details>`);
+  </details>
+  <p class="map-note" id="config-version">Version ${appVersion}</p>`);
   bindJourneyPanel($('modal-content'),journey);
   $('config-help').onclick=()=>{closeModal();showHelp();};
   $('config-tutorial').onclick=()=>{closeModal();showReplayTutorial();};
