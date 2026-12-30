@@ -32,7 +32,9 @@ export function askJourney(journey){
     async function attempt(button,action,then){
       const label=button.textContent;
       button.disabled=true;button.textContent='One moment…';say('');
-      const result=await action();
+      let result;
+      try{result=await action();}
+      catch(error){result={ok:false,message:error.message||'Could not save this journey.'};}
       if(result.ok){await then(result);return;}
       button.disabled=false;button.textContent=label;say(result.message);
     }

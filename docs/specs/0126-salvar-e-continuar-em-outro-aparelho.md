@@ -70,3 +70,5 @@ em outro aparelho. Entre as opções, escolheu **nome + código** com Firebase, 
 - 0243: [Nova jornada isolada e acervo local](0243-nova-jornada-isolada-e-acervo-local.md) substitui a herança de progresso anônimo ao cadastrar um nome: nova jornada começa limpa; abrir outro código usa só o save escolhido. Merge entre dispositivos do mesmo código permanece.
 
 - 0244: [New game nas configurações](0244-new-game-nas-configuracoes.md) acrescenta reinício confirmado em Config, com código copiável e aviso de perda das mudanças não salvas. Essa ação explícita permite descartar a cópia local, inclusive sem conexão; não exclui o documento remoto nem altera a rotina existente de troca por código.
+
+- [0249](0249-auditoria-de-saves.md) substitui o maior saldo/quantidade por uma decisão conjunta de carteira e mochila com base na última revisão sincronizada, e impede a aplicação tardia da consulta inicial.

@@ -253,3 +253,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0247](0247-remover-memoria-demo-antiga.md) | Remover a lembrança demo do catálogo, marcador e álbum | implementada | memorias, ui | High Park, contagem e compatibilidade dos saves |
 
 | [0248](0248-acesso-e-sinalizacao-dos-portais.md) | Portais de metrô acessíveis e mais claros, com revisão geral | implementada | ui, render, mapa-dados, controles | St Clair West, sinalização e auditoria |
+
+| [0249](0249-auditoria-de-saves.md) | Recuperação de gravação, proteção entre abas e backup antes do New Game | implementada | ui, memorias | persistência, conflitos e reset |
