@@ -251,3 +251,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0246](0246-rota-da-balsa-apos-comprar-ticket.md) | Compra do ticket atualiza a rota para o portão da balsa | implementada | ui, memorias, controles | inventário, worker e destino intermediário |
 
 | [0247](0247-remover-memoria-demo-antiga.md) | Remover a lembrança demo do catálogo, marcador e álbum | implementada | memorias, ui | High Park, contagem e compatibilidade dos saves |
+
+| [0248](0248-acesso-e-sinalizacao-dos-portais.md) | Portais de metrô acessíveis e mais claros, com revisão geral | implementada | ui, render, mapa-dados, controles | St Clair West, sinalização e auditoria |

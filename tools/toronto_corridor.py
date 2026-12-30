@@ -1644,12 +1644,13 @@ STATIONS = [
     # after its street. Eglinton: the Yonge St entrance; the corner entrances of the Line 5 works are listed too.
     {'id': 'eglinton-station', 'name': 'Eglinton', 'line': 1, 'main': 392509130,
      'entrances': [392509130, 392509132, 6710383793, 8639114977, 13003549645, 13003549646]},
-    {'id': 'st-clair-west-station', 'name': 'St Clair West', 'line': 1, 'main': 209248121,
+    # Spec 0248: the two additional public doors need the same exterior clearance as Osgoode.
+    {'id': 'st-clair-west-station', 'name': 'St Clair West', 'line': 1, 'main': 209248121, 'indoor': 'strict', 'wall_out': True, 'snap': [209248120, 243633329],
      'entrances': [209248121, 209248120, 243633329]},
     # Spec 0109: North York Centre, an accessible street entrance first (OSM, wheelchair=yes). `indoor`: OSM maps these doors inside the
     # complexes, so each is brought out to the wall it opens through.
     # Specs 0222/0240: the kiosk and Sheppard Centre main door open outward from their walls, with a walkable aura.
-    {'id': 'sheppard-yonge-station', 'name': 'Sheppard–Yonge', 'line': 1, 'main': 4316214947, 'indoor': 'strict', 'wall_out': True, 'snap': [4316214947, 5802396020],
+    {'id': 'sheppard-yonge-station', 'name': 'Sheppard–Yonge', 'line': 1, 'main': 4316214947, 'indoor': 'strict', 'wall_out': True, 'snap': [4316214947, 5802396020, 3501591758, 927183316, 927183343, 11285040601],
      'entrances': [4316214947, 3501591758, 272329435, 927183316, 927183343, 5802396020, 11285040601]},
     {'id': 'north-york-centre-station', 'name': 'North York Centre', 'line': 1, 'main': 540270520, 'indoor': True,
      'entrances': [540270520, 859545361, 6230972945]},

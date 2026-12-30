@@ -138,6 +138,16 @@ export function buildPortal({box,variant='park',label=null,radius=null,facing=nu
     for(const s of [-1,1]){const e=new THREE.Mesh(edge,glow);e.position.set(s*(w/2-.02),h/2+.02,0);around.add(e);}
     const t=new THREE.Mesh(top,glow);t.position.set(0,h,0);around.add(t);
   }
+  // Spec 0248: a blue threshold stays legible on bright pavement and snow. No dynamic lights.
+  let threshold=null;
+  if(style.station){
+    const geometry=new THREE.RingGeometry(.95,1.16,32);
+    const material=new THREE.MeshBasicMaterial({color:0x319bd5,transparent:true,opacity:.9,
+      side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+    owned.push(geometry,material);
+    threshold=new THREE.Mesh(geometry,material);threshold.name='portal:interactive-threshold';
+    threshold.rotation.x=-Math.PI/2;threshold.position.set(0,.16,.12);threshold.renderOrder=6;around.add(threshold);
+  }
   // The column of light: two crossed planes, additive, taller than any wall of the entrance.
   const map=columnTexture();let column=null;
   if(map&&style.beacon){
@@ -170,10 +180,10 @@ export function buildPortal({box,variant='park',label=null,radius=null,facing=nu
     root.add(group);door={group,owned:doorOwned};
   };
   let sprite=null;
-  const labelHeight=variant==='ring'?3.4:variant==='metro'?5.7:box.height+.7;
+  const labelHeight=variant==='ring'?3.4:variant==='metro'?2.05:box.height+.7;
   const place=text=>{
     if(!text||typeof document==='undefined')return;
-    sprite=labelSprite(text);sprite.sprite.position.set(0,labelHeight,0);around.add(sprite.sprite);
+    sprite=labelSprite(text);sprite.sprite.position.set(0,labelHeight,style.station ? .4 : 0);around.add(sprite.sprite);
   };
   let touching=false,time=Math.random()*6,nearAmount=0;
   const centre=box.center;
@@ -187,6 +197,7 @@ export function buildPortal({box,variant='park',label=null,radius=null,facing=nu
       touching=inside;aura.setTouching(inside);aura.tick(dt);
       const near=distance<LABEL_FADE.near?1:0;nearAmount+=(near-nearAmount)*Math.min(1,dt*4);
       glow.opacity=.55+.2*nearAmount+.25*(inside?1:0)+.06*Math.sin(time*2);
+      if(threshold)threshold.material.opacity=.78+nearAmount*.12+.06*Math.sin(time*2);
       if(column)column.userData.material.opacity=(.4+.12*Math.sin(time*1.7))*(1+nearAmount*.5)*(distance<LABEL_FADE.hide?1:0);
       if(distance<LABEL_FADE.build)buildDoor();
       if(label&&!sprite&&distance<LABEL_FADE.show)place(label);
