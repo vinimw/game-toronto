@@ -59,3 +59,7 @@ A reconstrução completa dos arquivos geográficos também passou: 17 testes Py
 
 ## Nota posterior · 0247
 [0247](0247-remover-memoria-demo-antiga.md) retira a carta fictícia `memory-001` do catálogo normal, dos marcadores e do álbum. O total passa a 30 cartas aprovadas, sem alterar IDs/números das cartas reais nem apagar saves antigos.
+
+
+## Nota posterior · 0248
+[0248](0248-acesso-e-sinalizacao-dos-portais.md) habilita os três acessos mapeados de St Clair West, ajusta o afastamento dos dois adicionais e de quatro entradas adicionais de Sheppard–Yonge e reforça a indicação de interação do metrô. Portas OSM, chegada principal e regras da introdução são preservadas.

@@ -34,3 +34,7 @@ Osgoode e Queen's Park abrem para fora da parede, com a moldura e os letreiros i
 *(append-only)*
 
 - 0240: revisão do percurso da introdução corrige também a entrada principal Sheppard Centre: ajuste externo pela normal da parede, portal e chegada caminháveis, preservando as outras entradas.
+
+
+## Nota posterior · 0248
+[0248](0248-acesso-e-sinalizacao-dos-portais.md) habilita os três acessos mapeados de St Clair West, ajusta o afastamento dos dois adicionais e de quatro entradas adicionais de Sheppard–Yonge e reforça a indicação de interação do metrô. Portas OSM, chegada principal e regras da introdução são preservadas.

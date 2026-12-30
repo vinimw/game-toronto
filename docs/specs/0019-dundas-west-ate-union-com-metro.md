@@ -199,3 +199,7 @@ Implementado no branch `feat/toronto-union`, em commits por fase (dados; corredo
 - [0123](0123-postcard-da-memoria-da-cama.md): o jogo passa a começar em casa, na Parkwood; o primeiro objetivo é o lugar não visitado mais próximo.
 
 - 0238 substitui o interruptor metroAllStations por viagem sempre liberada a todas as estações construídas/conectadas; preferência antiga false é ignorada.
+
+
+## Nota posterior · 0248
+[0248](0248-acesso-e-sinalizacao-dos-portais.md) habilita os três acessos mapeados de St Clair West, ajusta o afastamento dos dois adicionais e de quatro entradas adicionais de Sheppard–Yonge e reforça a indicação de interação do metrô. Portas OSM, chegada principal e regras da introdução são preservadas.

@@ -22,7 +22,7 @@ export const REMOTE_STATIONS=new Set(['eglinton-station','st-clair-west-station'
 // Spec 0083 (revisão 2): stations with a metro portal at every street entrance, not only the main one (St Patrick: the
 // walk to Chinatown and Baldwin Village starts at any of its four corners). Each extra portal stands 2.4 m from its
 // entrance toward the nearest car road (`toRoad`, tools/toronto_corridor.py); the trip still ends at the main exit.
-export const PORTAL_AT_EVERY_ENTRANCE=new Set(['st-patrick-station','sheppard-yonge-station','north-york-centre-station',
+export const PORTAL_AT_EVERY_ENTRANCE=new Set(['st-clair-west-station','st-patrick-station','sheppard-yonge-station','north-york-centre-station',
   // Spec 0119: downtown east of University Ave.
   'king-station','queen-station','dundas-station','college-station','wellesley-station','bloor-yonge-station','rosedale-station','bay-station','sherbourne-station','castle-frank-station']);
 const extraPortals=s=>PORTAL_AT_EVERY_ENTRANCE.has(s.id)?s.entrances.filter(e=>!e.main&&e.toRoad).map(e=>({osmEntrance:e.osmId,name:e.name,
@@ -156,7 +156,7 @@ export function metroMarkup(stations,from,hasArrived,{requireDiscovery=false,vie
 export function buildMetroPortals(stations,groundY){
   const root=new THREE.Group();root.name='toronto:metro-portals';
   const auras=stations.filter(s=>s.ready).flatMap(portalSites).map(s=>{
-    const box=portalAura(s),aura=buildPortal({box,variant:'metro',label:'Subway · '+s.name,facing:portalFacing(s),
+    const box=portalAura(s),aura=buildPortal({box,variant:'metro',label:'Enter subway',facing:portalFacing(s),
       station:{name:s.name,lines:stationLines(s.id).map(id=>({id,name:TTC_LINES[id].name,color:TTC_LINES[id].color}))}});aura.root.position.y+=groundY(...box.center);aura.root.name='toronto:metro-portal:'+s.id+(s.portals?.length?':'+s.osmEntrance:'');
     root.add(aura.root);return {id:s.id,box,aura};
   });

@@ -44,3 +44,7 @@ O card V19.1 (issue 60) pede portais melhores. Os três tipos (portão do High P
 
 ## Notas posteriores
 *(append-only)*
+
+
+## Nota posterior · 0248
+[0248](0248-acesso-e-sinalizacao-dos-portais.md) habilita os três acessos mapeados de St Clair West, ajusta o afastamento dos dois adicionais e de quatro entradas adicionais de Sheppard–Yonge e reforça a indicação de interação do metrô. Portas OSM, chegada principal e regras da introdução são preservadas.
