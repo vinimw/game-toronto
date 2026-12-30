@@ -21,6 +21,7 @@ import {SQUARE_MEMORY} from './square-memory.js';
 import {SECOND_HOME_MEMORY} from './second-home-memory.js';
 import {DEFAULT_LANGUAGE,LOCKED_TEXTS,UNAVAILABLE_TEXTS} from './memory-texts.js';
 
+// Spec 0247: retained only for backward-compatible save migration; no longer a playable memory.
 export const MEMORY_ID='memory-001';
 
 // How special a memory is. It sets how its card looks and how it makes its entrance; a memory without `rarity` is normal.
@@ -36,28 +37,11 @@ export const DEFAULT_KIND='toronto';
 export const kindOf=memory=>Object.hasOwn(KINDS,memory?.kind)?memory.kind:DEFAULT_KIND;
 
 // Spec 0125: how many blocks the album has. Blocks without a memory yet stay locked; above one page of 15 the album gains pages.
-export const ALBUM_SLOTS=31; // Spec 0237: the demo follows the owner’s numbered cards, including 30.
+export const ALBUM_SLOTS=30; // Spec 0247: only the owner’s approved cards.
 
 // `number` is the memory's own block in the album: never reuse or renumber one, or a player's album changes under them.
 // `cover` is the picture on that block, only downloaded once the memory is unlocked.
-export const memories=[{
-  id:MEMORY_ID,
-  number:31, // the demo follows the owner's numbered cards through 30 (spec 0237)
-  cover:{src:'/assets/memories/album/memory-001.webp'},
-  regionId:'high-park',
-  kind:'toronto',
-  rarity:'normal',
-  anchor:{lat:43.65142833,lon:-79.46384251,pathId:225583279},
-  title:'A pause in the park',
-  shortTitle:'Pause in the park',
-  description:'A quiet afternoon near the Nature Centre.',
-  narrative:'The wind stirred the leaves near the path. Our traveller stopped for a moment, letting the sound of footsteps give way to the quiet of the park. Moving on, they took with them the wish to come back and walk more slowly.',
-  image:null, // Optional {src:'/memories/filename.jpg', alt:'Description'}
-  radius:5,
-  visual:'glow',
-  demo:true,
-  useDemoAnchor:true,
-},
+export const memories=[
 // Spec 0118 (V20): the memories at home, all six written by the owner.
 ...[
   // Spec 0123: the first memory written by the owner, drawn as a postcard. The words of all of them arrive with openMemoryTexts().

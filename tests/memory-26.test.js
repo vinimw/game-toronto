@@ -35,7 +35,7 @@ test('the orange bikes stand beside the spot, inside one sector, and block the w
   assert.equal(ISLAND_BIKES.count,6);
 });
 
-test('memory 26 has its own album block (the demo memory moved after it), a normal card with its layers, the highlight and a paid hint',()=>{
+test('memory 26 has its own album block, a normal card with its layers, the highlight and a paid hint',()=>{
   const memory=memories.find(m=>m.id==='island');
   assert.equal(memory.number,26);assert.equal(memory.regionId,'toronto');assert.equal(kindOf(memory),'toronto');assert.equal(rarityOf(memory),'normal');
   assert.equal(memory.scene,'island');assert.equal(memory.motion,'island');assert.ok(hasAura(memory));assert.deepEqual(memory.at,ISLAND_MEMORY);

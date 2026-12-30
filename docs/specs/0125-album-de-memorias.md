@@ -46,3 +46,7 @@ Para a próxima memória: dar o próximo `number`, um `cover` em `public/assets/
 - 2026-12-24 · [0142](0142-memoria-do-second-cup.md): a memória do High Park foi para o bloco 15; o 07 é a do Second Cup.
 
 - 0240: [Introdução guiada de Toronto](0240-introducao-guiada-de-toronto.md) adiciona sequência obrigatória somente em jornadas novas, acesso progressivo às memórias/dicas, horários e neve por história e numeração de Toronto separada da casa; saves anteriores permanecem livres. Substitui a orientação inicial à estação e a numeração global do álbum apenas nos pontos descritos na nova spec.
+
+
+## Nota posterior · 0247
+[0247](0247-remover-memoria-demo-antiga.md) retira a carta fictícia `memory-001` do catálogo normal, dos marcadores e do álbum. O total passa a 30 cartas aprovadas, sem alterar IDs/números das cartas reais nem apagar saves antigos.

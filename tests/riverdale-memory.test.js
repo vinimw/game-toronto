@@ -22,7 +22,7 @@ test('the memory is the sixteenth block, opens on the sit interaction and glows 
   assert.deepEqual(resolveMemoryPoints('toronto',{mode:'osm',origin:{lat:43.65,lon:-79.4},features:[]},()=>true).filter(({memory})=>memory.id==='riverdale').map(p=>p.position),[OFFER_AT]);
   assert.ok(ALBUM_SLOTS>=16);
   assert.ok(memories.filter(({number})=>number===16).length===1,'only one memory in block 16');
-  assert.ok(memories.find(({demo,id})=>demo&&id==='memory-001').number>16,'the demo memory moved past the owner\'s cards');
+  assert.equal(memories.some(m=>m.demo),false,'only owner memories remain');
 });
 
 test('its card layers are listed and sealed',()=>{

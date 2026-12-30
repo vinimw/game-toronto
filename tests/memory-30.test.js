@@ -23,9 +23,9 @@ test('a save that already visited Line 5 can still collect memory 30 exactly onc
  gs.markArrival('line-5-condos');gs.unlockMemory(MEMORY_ID);assert.equal(gs.unlockMemory(memory.id),true);assert.equal(gs.unlockMemory(memory.id),false);
  const restored=createGameState(store);assert.ok(restored.hasArrived('line-5-condos'));assert.deepEqual(restored.state.unlockedMemories,[MEMORY_ID,memory.id]);
 });
-test('rare personal slot 30 and demo slot 31 preserve all owner numbers and existing save IDs',()=>{
- assert.equal(memory.number,30);assert.equal(rarityOf(memory),'rare');assert.equal(ALBUM_SLOTS,31);assert.equal(memories.find(m=>m.id===MEMORY_ID).number,31);
- assert.equal(new Set(memories.map(m=>m.number)).size,31);assert.equal(albumSlots(memories)[29].id,memory.id);assert.equal(albumSlots(memories)[30].id,MEMORY_ID);
+test('rare personal slot 30 preserves owner numbers and ignores the retired demo',()=>{
+ assert.equal(memory.number,30);assert.equal(rarityOf(memory),'rare');assert.equal(ALBUM_SLOTS,30);assert.equal(memories.some(m=>m.id===MEMORY_ID),false);
+ assert.equal(new Set(memories.map(m=>m.number)).size,30);assert.equal(albumSlots(memories)[29].id,memory.id);assert.equal(albumSlots(memories).length,30);
  assert.equal(HINTS.find(h=>h.memory===memory.id).go.anchor,'line-5-condos:entrance');
 });
 test('second-home has private art, three independently moving photos and localized rare entrance',()=>{
