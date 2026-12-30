@@ -16,7 +16,6 @@ import {LANGUAGES} from '../src/memory-texts.js';
 import {createProgression,validateDefinitions} from '../src/progression.js';
 import {COFFEE,DELIVERY,DISHES,PICK_UP} from '../src/home/home-actions.js';
 import {createSettings} from '../src/settings.js';
-import {nearestOnPath} from '../src/geo.js';
 import {prepareHighParkMap} from '../src/map-loader.js';
 import {buildWorld} from '../src/world.js';
 import {PARK_BENCH_MEMORY} from '../src/park-bench.js';
@@ -35,23 +34,22 @@ import {CNE_MEMORY} from '../src/cne-memory.js';
 import {ISLAND_MEMORY} from '../src/island-memory.js';
 import {SECOND_HOME_MEMORY} from '../src/second-home-memory.js';
 
-test('location uses the OSM footway by the Nature Centre and matches its scene marker',async()=>{
+test('the retired demo has no High Park marker, interaction or album slot',async()=>{
   const data=JSON.parse(await readFile(new URL('../public/data/high-park.osm.json',import.meta.url)));
   const world=prepareHighParkMap(data);
   const scene=new THREE.Scene();scene.name='region:high-park';
   const stats=buildWorld(scene,world);
-  assert.equal(stats.memoryPoints.length,1);
-  const [point]=stats.memoryPoints,[x,z]=point.position;
-  assert.ok(stats.canWalk(x,z));
-  assert.ok(Math.hypot(x-93.23,z-102.6)<.01);
-  assert.equal(nearestOnPath(point.position,world.features,f=>f.osmId===point.memory.anchor.pathId).dist,0);
-  assert.deepEqual(scene.getObjectByName('memory:'+MEMORY_ID).position.toArray(),[x,0,z]);
-  assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius+.01,z]),null);
-  assert.equal(nearbyMemory(stats.memoryPoints,[x+point.memory.radius-.01,z]),point);
+  assert.equal(stats.memoryPoints.some(p=>p.memory.id===MEMORY_ID),false);
+  assert.equal(scene.getObjectByName('memory:'+MEMORY_ID),undefined);
+  assert.equal(memories.some(m=>m.demo||m.id===MEMORY_ID),false);
+  assert.equal(albumSlots(memories).length,30);
+  const html=albumMarkup(memories,{unlockedMemories:[MEMORY_ID],discoveredMemories:[MEMORY_ID],memoryDates:{}},{collection:'toronto',selected:MEMORY_ID});
+  assert(!html.includes('data-album-collection="demo"'));assert(!html.includes('A pause in the park'));
+  assert.deepEqual(albumProgress(memories,{unlockedMemories:[MEMORY_ID]}),{unlocked:0,total:30});
   // Specs 0146 and 0151: the Toronto memories with a place of their own (the park bench, the Loblaws sidewalk) are at spots in local metres.
   assert.deepEqual(resolveMemoryPoints('toronto',world,stats.canWalk).map(({memory,position})=>[memory.id,position]),[['park-bench',PARK_BENCH_MEMORY],['loblaws-market',LOBLAWS_MEMORY],['casa-loma',CASA_LOMA_MEMORY],['wychwood-library',WYCHWOOD_MEMORY],['mujae',MUJAE_MEMORY],['coliseum',COLISEUM_MEMORY],['riverdale',OFFER_AT],['ec-english',EC_ENGLISH_MEMORY],['hay-sushi',HAY_SUSHI_MEMORY],['the-parker',THE_PARKER_MEMORY],['no-frills',NO_FRILLS_MEMORY],['rogers-centre',ROGERS_CENTRE_MEMORY],['reference-library',REFERENCE_LIBRARY_MEMORY],['cne',CNE_MEMORY],['island',ISLAND_MEMORY],['beavertails',BEAVERTAILS_MEMORY],['square',SQUARE_MEMORY],['second-home',SECOND_HOME_MEMORY]]);
   assert.deepEqual(resolveMemoryPoints('toronto',{...world,mode:'demo'},stats.canWalk),[]);
-  assert.deepEqual(resolveMemoryPoints('high-park',{...world,features:[]},stats.canWalk),[]);
+  assert.equal(resolveMemoryPoints('high-park',{...world,features:[]},stats.canWalk).some(p=>p.memory.id===MEMORY_ID),false);
 });
 
 test('migration, discovery and explicit unlock persist once without duplicating entries',()=>{
@@ -96,7 +94,7 @@ const save=(...ids)=>({discoveredMemories:ids,unlockedMemories:ids,memoryDates:{
 const tile=(html,number)=>html.match(/<ol[^]*<\/ol>/)[0].match(/<li[^]*?<\/li>/g)[number-1];
 
 test('album hides locked content and supports configured images and illustration fallback',()=>{
-  const [definition]=memories;
+  const definition={id:'plain-test',number:1,regionId:'high-park',kind:'toronto',title:'Test'};
   const memory={...definition,title:'Título secreto',narrative:'Trecho <privado>',description:'Resumo fictício',cover:{src:'/memories/demo.jpg'},image:{src:'/memories/demo.jpg',alt:'Uma árvore'}};
   const locked=albumMarkup([memory],{...save(),discoveredMemories:[memory.id]},{selected:memory.id});
   for(const value of ['secreto','Trecho','Resumo','High Park','demo.jpg',memory.id,'data-open-memory','data-rarity'])assert.ok(!locked.includes(value),value);
@@ -129,11 +127,11 @@ test('the bed memory is a postcard in real text, in English by default and in ea
 test('a plain memory with translations also gets the language buttons; one without does not',()=>{
   const plain={...bed,style:undefined,image:null};
   assert.match(memoryMarkup(plain,false,{language:'pt-BR'}),new RegExp(MEMORY_WORDS['home-bed']['pt-BR'].title+'[^]*data-memory-language="ko"'));
-  assert.doesNotMatch(memoryMarkup(memories[0],false,{language:'ko'}),/data-memory-language/);
+  assert.doesNotMatch(memoryMarkup({id:'plain-test',title:'Test',narrative:'Test'},false,{language:'ko'}),/data-memory-language/);
 });
 
 test('an open memory only offers the album, never another memory',()=>{
-  for(const memory of [bed,memories[0]]){
+  for(const memory of [bed,{id:'plain-test',title:'Test',narrative:'Test'}]){
     const nav=memoryMarkup(memory,false).match(/<nav[^]*<\/nav>/)[0];
     assert.equal(nav.match(/<button/g).length,1);assert.match(nav,/data-memory-album>Album</);
   }
@@ -245,7 +243,7 @@ const MADE_AT_HOME={ // number on the card, layers that move over the picture
   bathtub:[6,['vine','towel','steam','thumb','scent','spark','glow','blink']],
 };
 test('spec 0128: the kitchen, coffee, delivery and bathtub memories are 03 to 06, in three languages, with pictures that move',async()=>{
-  assert.equal(memories.find(m=>m.id===MEMORY_ID).number,31,'clear of the numbers on the cards');
+  assert.equal(memories.some(m=>m.id===MEMORY_ID),false);
   for(const [name,[number,layers]] of Object.entries(MADE_AT_HOME)){
     const memory=memories.find(m=>m.id==='home-'+name);
     assert.equal(memory.number,number,'as its postcard says');assert.equal(rarityOf(memory),'normal');

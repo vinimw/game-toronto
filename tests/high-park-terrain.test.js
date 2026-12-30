@@ -27,8 +27,10 @@ test('expanded data retains the original coordinate origin and verified sources'
   assert.ok(walk(...world.spawn));
   assert.ok(raw.features.some(f=>f.kind==='water'&&f.osmId===174225267));
   assert.ok(raw.features.some(f=>f.kind==='sport'&&f.osmId===14344509));
-  const [memory]=resolveMemoryPoints('high-park',world,walk);
-  assert.deepEqual(memory.position,resolveMemoryPoints('high-park',north,createWalkTest(north.features,north.bbox))[0].position);
+  const points=resolveMemoryPoints('high-park',world,walk);
+  assert.ok(points.some(p=>p.memory.id==='cherry-blossoms'));
+  assert.equal(points.some(p=>p.memory.id==='memory-001'),false);
+  assert.equal(resolveMemoryPoints('high-park',north,createWalkTest(north.features,north.bbox)).some(p=>p.memory.id==='cherry-blossoms'),false);
   assert.ok(terrain.at(...world.spawn)>terrain.at(-173,1050)+25);
   const pond=raw.features.find(f=>f.osmId===174225267);
   assert.ok(pond.points.every(point=>!walk(...point)));

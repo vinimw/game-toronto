@@ -55,3 +55,7 @@ A reconstrução completa dos arquivos geográficos também passou: 17 testes Py
 
 ## Atualização relacionada · 0245
 [0245](0245-rota-de-saida-do-high-park.md) acrescenta o trecho de saída do High Park para dicas/objetivos externos, preserva a missão junto ao portal e recalcula sua rota em Toronto após a travessia.
+
+
+## Nota posterior · 0247
+[0247](0247-remover-memoria-demo-antiga.md) retira a carta fictícia `memory-001` do catálogo normal, dos marcadores e do álbum. O total passa a 30 cartas aprovadas, sem alterar IDs/números das cartas reais nem apagar saves antigos.

@@ -35,9 +35,9 @@ test('Street Grill collection persists; buying again does not repeat its discove
  const {economy,storage}=setup();economy.purchase({eventId:'first',locationId:shop.id,productId:'matcha-beer'});
  const gs=createGameState(storage),prog=createProgression(gs,{memories}),eco=createEconomy(gs),found=[];eco.subscribe(e=>found.push(...prog.handle(e).memories));assert.ok(gs.state.unlockedMemories.includes(memory.id));assert.ok(eco.purchase({eventId:'second',locationId:shop.id,productId:'matcha-beer'}).ok);assert.deepEqual(found,[]);
 });
-test('13 fills its reserved slot with protected art and navigation hint, preserving 29 and the demo',()=>{
+test('13 fills its reserved slot with protected art and navigation hint, preserving 29 and excluding the retired demo',()=>{
  assert.equal(memory.number,13);assert.equal(rarityOf(memory),'legendary');assert.deepEqual(memory.trigger,{type:'purchase',locationId:shop.id,productId:'matcha-beer'});assert.equal(memory.at,undefined);assert.equal(memory.timeWindow,undefined);
- assert.equal(memories.find(m=>m.id==='kushi').number,29);assert.equal(memories.find(m=>m.demo===true).number,31);assert.equal(ALBUM_SLOTS,31);assert.equal(new Set(memories.map(m=>m.number)).size,31);
+ assert.equal(memories.find(m=>m.id==='kushi').number,29);assert.equal(memories.some(m=>m.demo===true),false);assert.equal(ALBUM_SLOTS,30);assert.equal(new Set(memories.map(m=>m.number)).size,30);
  for(const layer of ['scene','illustration',...MOTION_LAYERS['street-grill']])assert.ok(LOCKED_FILES.includes(`assets/memories/street-grill-${layer}.webp`));assert.ok(LOCKED_FILES.includes('assets/memories/album/street-grill.webp'));
  const hint=HINTS.find(h=>h.memory===memory.id);assert.equal(hint.go.anchor,shop.anchor);assert.match(hint.text,/Matcha Beer/);
 });

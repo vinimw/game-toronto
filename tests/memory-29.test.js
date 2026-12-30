@@ -48,7 +48,7 @@ test('a collected Kushi survives reload and repeat purchases do not unlock it ag
 test('Kushi has its own rare album slot, protected art and paid navigation hint, without a street marker or night restriction',()=>{
   assert.equal(memory.number,29);assert.equal(rarityOf(memory),'rare');assert.equal(memory.kind,'toronto');assert.equal(memory.scene,'kushi');
   assert.deepEqual(memory.trigger,{type:'purchase',locationId:shop.id,productId:'sapporo'});assert.equal(memory.at,undefined);assert.equal(memory.timeWindow,undefined);
-  assert.equal(ALBUM_SLOTS,31);assert.equal(memories.find(m=>m.id===MEMORY_ID).number,31);assert.equal(new Set(memories.map(m=>m.number)).size,memories.length);
+  assert.equal(ALBUM_SLOTS,30);assert.equal(memories.some(m=>m.id===MEMORY_ID),false);assert.equal(new Set(memories.map(m=>m.number)).size,memories.length);
   for(const layer of ['scene','illustration',...MOTION_LAYERS.kushi])assert.ok(LOCKED_FILES.includes(`assets/memories/kushi-${layer}.webp`));
   assert.ok(LOCKED_FILES.includes('assets/memories/album/kushi.webp'));const hint=HINTS.find(h=>h.memory==='kushi');assert.equal(hint.go.anchor,shop.anchor);assert.match(hint.text,/Sapporo/);
 });

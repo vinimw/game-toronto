@@ -249,3 +249,5 @@ Os IDs 0069 e 0070 foram incorporados à spec 0068 antes do merge da PR #39 e se
 | [0245](0245-rota-de-saida-do-high-park.md) | Rotas externas ao High Park passam pela saída e continuam em Toronto | implementada | ui, controles, memorias | dica, objetivo, portal e troca de região |
 
 | [0246](0246-rota-da-balsa-apos-comprar-ticket.md) | Compra do ticket atualiza a rota para o portão da balsa | implementada | ui, memorias, controles | inventário, worker e destino intermediário |
+
+| [0247](0247-remover-memoria-demo-antiga.md) | Remover a lembrança demo do catálogo, marcador e álbum | implementada | memorias, ui | High Park, contagem e compatibilidade dos saves |
